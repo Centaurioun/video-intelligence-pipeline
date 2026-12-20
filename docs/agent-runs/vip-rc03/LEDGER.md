@@ -83,3 +83,7 @@ Shared the selected-source cached sample hover identity between Library's Contac
 ## Research cached-sample preview visibility continuation
 
 Moved the cached preview presentation above the display-mode branch so Research Contact Sheet can render the same preview that Filmstrip/List already rendered. Re-ran `xcrun swift test --package-path apps/macos/VIPDesktop --scratch-path /private/tmp/vip-rc03-research-hover`: 385 tests, seven skipped, zero failures. The generated candidate app showed 10 ranked `generated fixture` results, exact source PTS/timebase, and a populated whole-source sample grid. A pointer was placed over a visible cached tile, but no inspector PTS transition was observed; this Research hover witness remains open and is not counted as accepted GUI behavior. Existing Library Contact Sheet hover witness remains separately verified.
+
+## Generated collection save continuation
+
+Created `RC03 generated qualification` in the private generated workspace. In Discover, reloaded and explicitly selected that collection, then saved the selected generated search hit. The UI confirmed `Saved to "RC03 generated qualification"`; the bridge receipt recorded `collection_add_window` status `OK`. Reopening Collections and selecting the saved WINDOW reference displayed the same occurrence, source revision, content SHA-256, stream 0, exact PTS `2752512..<2883584` at `1/16384`, and the UI's historical-source warning. Restart persistence and source playback/seek remain unverified. No real-library state was accessed or changed.
