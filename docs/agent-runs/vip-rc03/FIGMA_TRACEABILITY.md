@@ -18,7 +18,7 @@ The authoritative Figma connector returned metadata, prototype interactions and 
 | 16:427 | Collections / retained candidates | Existing collection browser mounted. Generated persistence pending. | Open |
 | 16:508 | Index & System / archive lifecycle | Personal library job controls mounted. Generated cancellation pending. | Open |
 | 16:609 | Settings / local and AI routes | Settings now groups persisted appearance/browsing preferences and reports registered-library count and selected index coverage from the connected generated bridge. Its generated harness has no runtime/current symlink, so the runtime label is honestly Unavailable; production pointer evidence and AI-route design comparison remain open. | Open |
-| 17:457 | Research / selected candidate sample 42:22 | Frame-specific native witness pending. | Open |
+| 17:457 | Research / selected candidate sample 42:22 | The connected generated Research result and whole-source sample grid were observed. A native pointer was placed over a visible cached sample, but no exact PTS change appeared in the inspector; Research hover remains unverified. | Open |
 | 17:633 | Focus / selected candidate sample 42:22 | Native generated Focus opens and returns without losing the search result. Exact target sample and previous/next stepping remain outstanding. | Open |
 | 17:702 | Contact sheet / selected source sample 1:02:16 | Source isolation observed for one generated source. Hovering a different cached contact-sheet sample updated the shared inspector's exact source PTS/timebase. The specific Figma timestamp 1:02:16 and click/selection behavior remain unverified. | Open |
 | 17:796 | Research / retained reference (planned) | Frame-specific native witness pending. | Open |

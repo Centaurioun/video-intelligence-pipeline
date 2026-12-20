@@ -149,6 +149,19 @@ struct PersonalSourceSamples: View {
         VStack(alignment: .leading) {
             Text("\(source.relative_path) · \(samples.count) of \(total) indexed windows")
             if failed { Text("Indexed windows unavailable.") }
+            if showsHoverPreview {
+                if let previewSample = samples.first(where: { $0.id == hoveredSampleID }) ?? samples.first,
+                   let image = images[hit(for: previewSample).id] {
+                    Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 150)
+                    Text(verbatim: SourceTimingFormatting.windowSummary(
+                        startPTS: previewSample.start_pts, endPTSExclusive: previewSample.end_pts_exclusive,
+                        timebaseNumerator: previewSample.timebase_num, timebaseDenominator: previewSample.timebase_den,
+                        evidenceClass: "MATCHED")).font(.caption.monospaced())
+                } else {
+                    Text("Hover over an available cached sample to preview it.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             if display == .cards {
                 if let first = samples.first { card(first) }
             } else if display == .contactSheet {
@@ -158,19 +171,6 @@ struct PersonalSourceSamples: View {
                     }
                 }.frame(maxHeight: 320)
             } else {
-                if showsHoverPreview {
-                    if let previewSample = samples.first(where: { $0.id == hoveredSampleID }) ?? samples.first,
-                       let image = images[hit(for: previewSample).id] {
-                        Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 150)
-                        Text(verbatim: SourceTimingFormatting.windowSummary(
-                            startPTS: previewSample.start_pts, endPTSExclusive: previewSample.end_pts_exclusive,
-                            timebaseNumerator: previewSample.timebase_num, timebaseDenominator: previewSample.timebase_den,
-                            evidenceClass: "MATCHED")).font(.caption.monospaced())
-                    } else {
-                        Text("Hover over an available cached sample to preview it.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
                 ScrollView(.horizontal) {
                     LazyHStack { ForEach(samples) { card($0) } }
                 }
