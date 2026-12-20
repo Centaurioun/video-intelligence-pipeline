@@ -65,3 +65,7 @@ Replaced the Settings route's generic toolbar with grouped Appearance, Visual br
 ## Settings regression recheck
 
 After the final density control adjustment, `xcrun swift test --package-path apps/macos/VIPDesktop --scratch-path /private/tmp/vip-rc03-swift-final-settings` executed 385 tests with seven skipped and zero failures. The build emitted existing Swift concurrency warnings in `BridgeEnvelopeTests`; no test failed. This is source regression evidence only and does not close the remaining native GUI, Figma, Release, or operational qualification gates.
+
+## Generated indexing cancellation fixture correction
+
+Re-ran `tests/vip_fvs/integration/test_personal_library_generated.py::test_shared_generated_library_lifecycle` with the existing Python 3.13.18 / pytest 8.3.3 shared project environment, importing this worktree's `src`, `experiments` and integration tests. The test first exposed a stale test baseline: after a no-op indexing job publishes a new immutable revision, the test compared current hits against an earlier revision ID. Updating the fixture to re-search the same unchanged published generation fixed the expectation without changing production code. With `umask 077`, the test passed (`1 passed`, 2.60 s), covering generated cancellation, worker confirmation, retry and stable publication while a later generated update runs. An initial run without restrictive umask was rejected by the fixture registry's permission check; no production data was touched. This backend test does not count as a native GUI cancellation/retry witness.

@@ -81,6 +81,11 @@ def test_shared_generated_library_lifecycle(short_root):
                     return wait_for(lambda row: row.get("generation", previous) != previous)
                 unchanged = advanced(status["generation"])
                 assert count() == original_count
+                # A no-op indexing job can publish a new immutable revision for the
+                # same source content. Refresh the baseline search so hit revision IDs
+                # belong to the currently published generation under test.
+                desktop = call("search", **args)
+                assert desktop["generation"] == unchanged["generation"]
                 clip = folder / "One.mp4"
                 assert sources == {p: p.read_bytes() for p in folder.iterdir()}
                 clip.write_bytes(sources[clip] + b" changed")
