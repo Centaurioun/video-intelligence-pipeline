@@ -10,7 +10,7 @@ The authoritative Figma connector returned metadata, prototype interactions and 
 | 15:821 | Discover / grouped compact results | List display available. Group semantics unverified. | Open |
 | 15:920 | Research / candidate & source context | Native Research now separates ranked query results, same-occurrence query matches and whole-source indexed samples; selected candidate inspector and exact source PTS/timebase observed. Composition still differs from Figma. | Open |
 | 15:1095 | Focus / cached visual inspection | Native generated Focus opens the selected cached candidate with PTS/timebase and returns to the same query and selection. Figma sample navigation and stepping remain incomplete. | Open |
-| 15:1163 | Library / hover scrub state | Hover scrub outstanding. | Open |
+| 15:1163 | Library / hover scrub state | Cached sample hover preview is wired into the selected-source inspector and displays the sample's exact MATCHED PTS/timebase without issuing a new preview request. A 34-window generated fixture launched with the inspector and paged sample strip; the available native pointer tooling did not produce a reliable hover transition witness, so transition and full Figma parity remain unverified. | Open |
 | 15:1303 | Library / light theme | Appearance preference available. Light-state capture pending. | Open |
 | 15:1434 | Research / compact inspector closed | Frame-specific native witness pending. | Open |
 | 15:1558 | State board / actions & archive lifecycle | Frame-specific native witness pending. | Open |

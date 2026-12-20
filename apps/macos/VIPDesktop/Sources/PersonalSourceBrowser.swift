@@ -79,7 +79,8 @@ struct PersonalSourceBrowser: View {
                     Text("Source revision \(selected.source_revision_id)")
                         .font(.caption.monospaced()).textSelection(.enabled)
                     Divider()
-                    samples(for: selected, display: .filmstrip).id("inspector-\(selected.id)-\(generation)")
+                    samples(for: selected, display: .filmstrip, showsHoverPreview: true)
+                        .id("inspector-\(selected.id)-\(generation)")
                 } else {
                     Text("Select a registered source to inspect its cached windows.")
                         .foregroundStyle(.secondary)
@@ -99,6 +100,16 @@ struct PersonalSourceBrowser: View {
         PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
             display: display, images: images, states: states, onVisible: onVisible,
             onHidden: onHidden, source: source)
+    }
+
+    private func samples(
+        for source: ManagedLibraryReply.CatalogSource,
+        display: WorkspaceDisplay,
+        showsHoverPreview: Bool
+    ) -> some View {
+        PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
+            display: display, images: images, states: states, onVisible: onVisible,
+            onHidden: onHidden, source: source, showsHoverPreview: showsHoverPreview)
     }
 
     private func load(offset: Int) async {
@@ -126,9 +137,11 @@ struct PersonalSourceSamples: View {
     let onVisible: (ManagedLibraryReply.Hit) -> Void
     let onHidden: (String) -> Void
     let source: ManagedLibraryReply.CatalogSource
+    var showsHoverPreview = false
     @State private var samples: [ManagedLibraryReply.SourceSample] = []
     @State private var total = 0
     @State private var failed = false
+    @State private var hoveredSampleID: String?
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -143,6 +156,19 @@ struct PersonalSourceSamples: View {
                     }
                 }.frame(maxHeight: 320)
             } else {
+                if showsHoverPreview {
+                    if let previewSample = samples.first(where: { $0.id == hoveredSampleID }) ?? samples.first,
+                       let image = images[hit(for: previewSample).id] {
+                        Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 150)
+                        Text(verbatim: SourceTimingFormatting.windowSummary(
+                            startPTS: previewSample.start_pts, endPTSExclusive: previewSample.end_pts_exclusive,
+                            timebaseNumerator: previewSample.timebase_num, timebaseDenominator: previewSample.timebase_den,
+                            evidenceClass: "MATCHED")).font(.caption.monospaced())
+                    } else {
+                        Text("Hover over an available cached sample to preview it.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 ScrollView(.horizontal) {
                     LazyHStack { ForEach(samples) { card($0) } }
                 }
@@ -155,10 +181,7 @@ struct PersonalSourceSamples: View {
     }
 
     private func card(_ sample: ManagedLibraryReply.SourceSample) -> some View {
-        let hit = ManagedLibraryReply.Hit(occurrence_id: source.occurrence_id, window_fingerprint: sample.window_fingerprint,
-            score: 0, start_pts: sample.start_pts, end_pts_exclusive: sample.end_pts_exclusive,
-            timebase_num: sample.timebase_num, timebase_den: sample.timebase_den,
-            source_revision_id: source.source_revision_id, relative_path: source.relative_path)
+        let hit = hit(for: sample)
         return VStack(alignment: .leading) {
             if let image = images[hit.id] {
                 Image(nsImage: image).resizable().scaledToFit().frame(width: 150, height: 88)
@@ -173,6 +196,16 @@ struct PersonalSourceSamples: View {
         }
         .onAppear { onVisible(hit) }
         .onDisappear { onHidden(hit.id) }
+        .onHover { inside in
+            hoveredSampleID = inside && images[hit.id] != nil ? sample.id : nil
+        }
+    }
+
+    private func hit(for sample: ManagedLibraryReply.SourceSample) -> ManagedLibraryReply.Hit {
+        ManagedLibraryReply.Hit(occurrence_id: source.occurrence_id, window_fingerprint: sample.window_fingerprint,
+            score: 0, start_pts: sample.start_pts, end_pts_exclusive: sample.end_pts_exclusive,
+            timebase_num: sample.timebase_num, timebase_den: sample.timebase_den,
+            source_revision_id: source.source_revision_id, relative_path: source.relative_path)
     }
 
     private func load() async {
