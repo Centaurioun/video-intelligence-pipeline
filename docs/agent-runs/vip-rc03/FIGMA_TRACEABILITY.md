@@ -1,0 +1,36 @@
+# RC03 Figma traceability
+
+The authoritative Figma connector returned metadata, prototype interactions and screenshot references for the 30 audit frames. Native observations below are partial and use a generated library. No frame has full visual parity clearance.
+
+| Frame | Design state | RC03 evidence or deviation | Visual verdict |
+|---|---|---|---|
+| 15:335 | Library / visual gallery | Source cards implemented. Gallery image layout awaiting comparison. | Open |
+| 15:466 | Library / filmstrip & contact sheet | Two native rows with images. Scroll independence needs multiple windows per source. | Open |
+| 15:702 | Discover / visual ranked results | Native search and automatic thumbnails observed. Navigation and composition differ. | Open |
+| 15:821 | Discover / grouped compact results | List display available. Group semantics unverified. | Open |
+| 15:920 | Research / candidate & source context | Candidate inspector available. Whole-source context composition incomplete. | Open |
+| 15:1095 | Focus / cached visual inspection | Focus sheet rendered a cached image. Figma navigation and sample stepping incomplete. | Open |
+| 15:1163 | Library / hover scrub state | Hover scrub outstanding. | Open |
+| 15:1303 | Library / light theme | Appearance preference available. Light-state capture pending. | Open |
+| 15:1434 | Research / compact inspector closed | Frame-specific native witness pending. | Open |
+| 15:1558 | State board / actions & archive lifecycle | Frame-specific native witness pending. | Open |
+| 16:334 | Library / full contact sheet | Selected-source grid rendered one window. Multi-page witness pending. | Open |
+| 16:427 | Collections / retained candidates | Existing collection browser mounted. Generated persistence pending. | Open |
+| 16:508 | Index & System / archive lifecycle | Personal library job controls mounted. Generated cancellation pending. | Open |
+| 16:609 | Settings / local and AI routes | Bound workspace and backend surface shown. Runtime diagnostics need qualification. | Open |
+| 17:457 | Research / selected candidate sample 42:22 | Frame-specific native witness pending. | Open |
+| 17:633 | Focus / selected candidate sample 42:22 | Focus sheet available. Sample stepping outstanding. | Open |
+| 17:702 | Contact sheet / selected source sample 1:02:16 | Source isolation observed for one generated source. Selected timestamp interaction pending. | Open |
+| 17:796 | Research / retained reference (planned) | Frame-specific native witness pending. | Open |
+| 19:519 | Research / expanded evidence | Frame-specific native witness pending. | Open |
+| 19:727 | Source viewer / independently eligible scenario | Backend playback verified. Native PTS mapping refused the fixture edit list. | Open |
+| 21:557 | Discover / ready and explicit route | Ready search UI and returned results observed. Design comparison pending. | Open |
+| 21:710 | Discover / pending new query | Frame-specific native witness pending. | Open |
+| 21:873 | Discover / completed with no hits | Frame-specific native witness pending. | Open |
+| 21:1034 | Discover / runtime unavailable | Frame-specific native witness pending. | Open |
+| 21:1195 | Discover / partial scope and preview states | Frame-specific native witness pending. | Open |
+| 21:1320 | Research / minimum 900×620 | Minimum-size visual comparison pending. | Open |
+| 23:677 | Discover / raw compact list | Frame-specific native witness pending. | Open |
+| 23:776 | Discover / grouped gallery | Frame-specific native witness pending. | Open |
+| 24:749 | Discover / terminal request failure | Frame-specific native witness pending. | Open |
+| 24:814 | Research / minimum 900×620 next sample | Minimum-size interaction comparison pending. | Open |
