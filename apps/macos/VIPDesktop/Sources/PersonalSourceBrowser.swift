@@ -71,7 +71,7 @@ struct PersonalSourceBrowser: View {
     }
 }
 
-private struct PersonalSourceSamples: View {
+struct PersonalSourceSamples: View {
     let model: DiscoveryModel
     let libraryID: String
     let generation: String
@@ -112,7 +112,8 @@ private struct PersonalSourceSamples: View {
     private func card(_ sample: ManagedLibraryReply.SourceSample) -> some View {
         let hit = ManagedLibraryReply.Hit(occurrence_id: source.occurrence_id, window_fingerprint: sample.window_fingerprint,
             score: 0, start_pts: sample.start_pts, end_pts_exclusive: sample.end_pts_exclusive,
-            timebase_num: sample.timebase_num, timebase_den: sample.timebase_den)
+            timebase_num: sample.timebase_num, timebase_den: sample.timebase_den,
+            source_revision_id: source.source_revision_id, relative_path: source.relative_path)
         return VStack(alignment: .leading) {
             if let image = images[hit.id] {
                 Image(nsImage: image).resizable().scaledToFit().frame(width: 150, height: 88)

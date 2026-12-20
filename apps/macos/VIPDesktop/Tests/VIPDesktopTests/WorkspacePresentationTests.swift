@@ -15,6 +15,33 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertTrue(LibraryPageFilter().isEmpty)
     }
 
+    func testResearchCandidateLocalEvidenceIsLimitedToSelectedSourceOccurrence() {
+        let selected = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-A",
+            score: 0.9, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            source_revision_id: nil, relative_path: nil)
+        let sameSource = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-B",
+            score: 0.8, start_pts: 10, end_pts_exclusive: 20, timebase_num: 1, timebase_den: 24,
+            source_revision_id: nil, relative_path: nil)
+        let otherSource = ManagedLibraryReply.Hit(occurrence_id: "occ-B", window_fingerprint: "window-C",
+            score: 0.7, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            source_revision_id: nil, relative_path: nil)
+
+        XCTAssertEqual(ResearchResultProjection.candidateLocalHits([selected, sameSource, otherSource],
+            selectedOccurrenceID: "occ-A").map(\.window_fingerprint), ["window-A", "window-B"])
+        XCTAssertTrue(ResearchResultProjection.candidateLocalHits([selected, sameSource, otherSource],
+            selectedOccurrenceID: "missing").isEmpty)
+        let source = ManagedLibraryReply.CatalogSource(occurrence_id: "occ-A", source_revision_id: "rev-A",
+            relative_path: "Portrait.mp4", index_state: "INDEXED")
+        let pinnedHit = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-A",
+            score: 0.9, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            source_revision_id: "rev-A", relative_path: nil)
+        let staleHit = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-A",
+            score: 0.9, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            source_revision_id: "rev-old", relative_path: nil)
+        XCTAssertEqual(ResearchResultProjection.sourceContext(in: [source], for: pinnedHit)?.relative_path, "Portrait.mp4")
+        XCTAssertNil(ResearchResultProjection.sourceContext(in: [source], for: staleHit))
+    }
+
     func testLibraryPreviewMetadataRequiresCompleteHonestContract() {
         func metadata(_ requestedKind: String = "CONTACT_SHEET", _ responseKind: String? = "CONTACT_SHEET", envelope: String? = "OK", result: String? = "OK", availability: String? = "AVAILABLE", layout: String? = "3x2", frames: Int? = 6, offsets: [Double]? = [0, 1, 2, 3, 4, 5], timing: String? = "REQUESTED_OFFSETS_NOT_NATIVE_PTS") -> LibraryPreviewMetadata? {
             LibraryPreviewMetadata.accepted(envelopeStatus: envelope, resultStatus: result, availability: availability, requestedKind: requestedKind, responseKind: responseKind, streamIndex: 0, layout: layout, frameCount: frames, offsets: offsets, timingBasis: timing)

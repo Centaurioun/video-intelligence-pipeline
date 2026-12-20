@@ -225,3 +225,130 @@ struct PersonalDiscoveryHitView: View {
         }
     }
 }
+
+struct PersonalResearchResults: View {
+    let model: DiscoveryModel
+    let libraryID: String
+    let generation: String
+    let query: String
+    let hits: [ManagedLibraryReply.Hit]
+    let selected: String?
+    let previewImages: [String: NSImage]
+    let previewStates: [String: PersonalPreviewCardState]
+    let onPreviewVisible: (ManagedLibraryReply.Hit) -> Void
+    let onPreviewHidden: (String) -> Void
+    let onSelect: (String) -> Void
+    let onPlay: (ManagedLibraryReply.Hit) -> Void
+    let onSave: (ManagedLibraryReply.Hit) -> Void
+
+    @State private var sources: [ManagedLibraryReply.CatalogSource] = []
+    @State private var sourceCatalogStatus = "Loading source catalog…"
+
+    private var selectedHit: ManagedLibraryReply.Hit? {
+        hits.first { $0.id == selected } ?? hits.first
+    }
+
+    private var selectedSource: ManagedLibraryReply.CatalogSource? {
+        guard let selectedHit else { return nil }
+        return ResearchResultProjection.sourceContext(in: sources, for: selectedHit)
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Search session").font(.headline)
+                Text(query.isEmpty ? "No query entered" : query).font(.callout).lineLimit(3)
+                Text("\(hits.count) ranked moments · this index contains sampled windows").font(.caption).foregroundStyle(.secondary)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(hits) { hit in
+                            let sourceName = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
+                            let timing = SourceTimingFormatting.windowSummary(
+                                startPTS: hit.start_pts, endPTSExclusive: hit.end_pts_exclusive,
+                                timebaseNumerator: hit.timebase_num,
+                                timebaseDenominator: hit.timebase_den, evidenceClass: "MATCHED")
+                            Button { onSelect(hit.id) } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(sourceName).font(.caption.weight(.medium)).lineLimit(1)
+                                    Text(timing).font(.caption2.monospaced()).lineLimit(2)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(8)
+                                .background(selected == hit.id ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.06),
+                                            in: RoundedRectangle(cornerRadius: 8))
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(12).frame(width: 155).frame(maxHeight: .infinity, alignment: .topLeading)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let selectedHit {
+                        PersonalDiscoveryHitView(hit: selectedHit, compact: false, layout: .research,
+                            selected: true, previewImage: previewImages[selectedHit.id],
+                            previewState: previewStates[selectedHit.id] ?? .notRequested,
+                            onPreviewVisible: { onPreviewVisible(selectedHit) },
+                            onPreviewHidden: { onPreviewHidden(selectedHit.id) },
+                            onSelect: { onSelect(selectedHit.id) },
+                            onPlay: { onPlay(selectedHit) }, onSaveToCollection: { onSave(selectedHit) })
+
+                        let local = ResearchResultProjection.candidateLocalHits(hits,
+                            selectedOccurrenceID: selectedHit.occurrence_id)
+                        Text("Candidate-local matches · this query · \(local.count)")
+                            .font(.subheadline.weight(.semibold))
+                        ScrollView(.horizontal) {
+                            LazyHStack(alignment: .top, spacing: 8) {
+                                ForEach(local) { hit in
+                                    Button { onSelect(hit.id) } label: {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            if let image = previewImages[hit.id] {
+                                                Image(nsImage: image).resizable().scaledToFit().frame(width: 112, height: 68)
+                                            } else {
+                                                Text((previewStates[hit.id] ?? .notRequested).accessibilityDescription)
+                                                    .font(.caption2).frame(width: 112, height: 68)
+                                            }
+                                            Text("PTS \(hit.start_pts) · \(hit.timebase_num)/\(hit.timebase_den)")
+                                                .font(.caption2.monospaced())
+                                        }
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }
+
+                        Text("Whole-source indexed samples").font(.subheadline.weight(.semibold))
+                        Text("Indexed/cached windows only; this does not represent every native video frame.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if let source = selectedSource {
+                            PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
+                                display: .contactSheet, images: previewImages, states: previewStates,
+                                onVisible: onPreviewVisible, onHidden: onPreviewHidden, source: source)
+                                .id(source.id + generation).frame(maxHeight: 250)
+                        } else {
+                            Text(sourceCatalogStatus).font(.caption).foregroundStyle(.secondary)
+                        }
+                    } else {
+                        ContentUnavailableView("No research result", systemImage: "magnifyingglass",
+                            description: Text("Search the indexed library to inspect a candidate and its source context."))
+                    }
+                }.padding(12)
+            }
+        }
+        .task(id: libraryID + generation) { await loadSourceCatalog() }
+    }
+
+    @MainActor
+    private func loadSourceCatalog() async {
+        guard !libraryID.isEmpty, !generation.isEmpty else { return }
+        do {
+            let reply = try await model.manageLibrary(.library_catalog,
+                ["library_id": libraryID, "limit": 50, "offset": 0])
+            guard !Task.isCancelled, reply.library_id == libraryID, reply.offset == 0,
+                  let page = reply.items else { return }
+            sources = page
+            sourceCatalogStatus = page.isEmpty ? "No indexed source context is available." : "Source context loaded."
+        } catch {
+            if !Task.isCancelled { sourceCatalogStatus = "Source catalog unavailable." }
+        }
+    }
+}

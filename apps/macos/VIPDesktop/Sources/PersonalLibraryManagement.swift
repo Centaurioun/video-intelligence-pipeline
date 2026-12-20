@@ -19,6 +19,8 @@ struct ManagedLibraryReply: Decodable {
         let occurrence_id, window_fingerprint: String
         let score: Double
         let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
+        let source_revision_id: String?
+        let relative_path: String?
         var id: String { occurrence_id + window_fingerprint }
     }
     struct CatalogSource: Decodable, Identifiable {
@@ -265,27 +267,42 @@ struct PersonalLibraryManagementView: View {
                                 .id(generation + model.workspacePresentation.display.rawValue)
                         } else if destination == .discover {
                             AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
-                                PersonalDiscoveryResults(
-                                    hits: presentationState.hits, presentation: model.workspacePresentation,
-                                    selected: presentationState.selectedHit, hasSearched: presentationState.generation != nil,
-                                    previewImages: previewCache.images,
-                                    previewStates: previewStates,
-                                    onPreviewVisible: enqueuePreviewIfNeeded,
-                                    onPreviewHidden: previewDidDisappear,
-                                    onSelect: { hitID in
-                                        if hitID != presentationState.selectedHit {
-                                            player?.pause(); player = nil
-                                            presentationState.selectHit(hitID)
-                                        }
-                                    },
-                                    onPlay: { hit in
-                                        presentationState.selectHit(hit.id)
-                                        play(hit)
-                                    },
-                                    onSaveToCollection: { hit in
-                                        presentationState.selectHit(hit.id)
-                                        saveToCollection(hit)
-                                    })
+                                if model.workspacePresentation.layout == .research {
+                                    PersonalResearchResults(
+                                        model: model, libraryID: selection,
+                                        generation: presentationState.generation ?? "",
+                                        query: presentationState.query, hits: presentationState.hits,
+                                        selected: presentationState.selectedHit,
+                                        previewImages: previewCache.images, previewStates: previewStates,
+                                        onPreviewVisible: enqueuePreviewIfNeeded,
+                                        onPreviewHidden: previewDidDisappear,
+                                        onSelect: selectResearchHit,
+                                        onPlay: play,
+                                        onSave: saveToCollection
+                                    )
+                                } else {
+                                    PersonalDiscoveryResults(
+                                        hits: presentationState.hits, presentation: model.workspacePresentation,
+                                        selected: presentationState.selectedHit, hasSearched: presentationState.generation != nil,
+                                        previewImages: previewCache.images,
+                                        previewStates: previewStates,
+                                        onPreviewVisible: enqueuePreviewIfNeeded,
+                                        onPreviewHidden: previewDidDisappear,
+                                        onSelect: { hitID in
+                                            if hitID != presentationState.selectedHit {
+                                                player?.pause(); player = nil
+                                                presentationState.selectHit(hitID)
+                                            }
+                                        },
+                                        onPlay: { hit in
+                                            presentationState.selectHit(hit.id)
+                                            play(hit)
+                                        },
+                                        onSaveToCollection: { hit in
+                                            presentationState.selectHit(hit.id)
+                                            saveToCollection(hit)
+                                        })
+                                }
                             } inspection: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text("Inspector").font(.headline)
@@ -576,6 +593,12 @@ struct PersonalLibraryManagementView: View {
                 message = "Could not verify or play this source. Refresh the library and search again."
             }
         }
+    }
+
+    private func selectResearchHit(_ hitID: String) {
+        guard hitID != presentationState.selectedHit else { return }
+        player?.pause(); player = nil
+        presentationState.selectHit(hitID)
     }
 
     private func choose(_ operation: BridgeOperation) {

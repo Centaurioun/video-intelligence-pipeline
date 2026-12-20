@@ -20,6 +20,21 @@ struct ResearchFocusPresentation: Equatable {
     }
 }
 
+enum ResearchResultProjection {
+    static func candidateLocalHits(_ hits: [ManagedLibraryReply.Hit], selectedOccurrenceID: String) -> [ManagedLibraryReply.Hit] {
+        guard !selectedOccurrenceID.isEmpty else { return [] }
+        return hits.filter { $0.occurrence_id == selectedOccurrenceID }
+    }
+
+    static func sourceContext(in sources: [ManagedLibraryReply.CatalogSource],
+                              for hit: ManagedLibraryReply.Hit) -> ManagedLibraryReply.CatalogSource? {
+        sources.first { source in
+            source.occurrence_id == hit.occurrence_id &&
+                (hit.source_revision_id == nil || source.source_revision_id == hit.source_revision_id)
+        }
+    }
+}
+
 struct ResearchFocusControl: View {
     @Binding var isRequested: Bool
 
