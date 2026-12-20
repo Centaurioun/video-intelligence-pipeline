@@ -23,6 +23,7 @@ from .personal_library_indexing import (
     IndexingCancelled, execute_video_index_job, finish_video_index_job, live_index_execution,
 )
 from .personal_library_publication import reopen, publish
+from .personal_model_client import PersonalModelExecutionError
 from .personal_production import prepare_library, production_release
 
 
@@ -121,14 +122,18 @@ class DeliveryService(LibraryManagement):
                                 stage=stage_dir,
                             )
             raise ValueError("PLAYBACK_NOT_FOUND")
+        result = super().desktop(operation, arguments)
         if operation == "library_cancel" and "job_id" in arguments:
             with self._active_lock:
                 live = self._active_live.get(arguments["job_id"])
-            if live is not None:
+            if live is not None and getattr(live, "library_id", None) == arguments.get("library_id"):
                 active_req = getattr(getattr(live, "client", None), "active_request_id", None)
                 if active_req is not None:
-                    live.cancel_request(active_req)
-        result = super().desktop(operation, arguments)
+                    try:
+                        live.cancel_request(active_req)
+                    except PersonalModelExecutionError as exc:
+                        if exc.code != "CLIENT_CLOSED":
+                            raise
         if operation == "library_status":
             job = self.jobs.latest(arguments["library_id"])
             if job and job.error_code:

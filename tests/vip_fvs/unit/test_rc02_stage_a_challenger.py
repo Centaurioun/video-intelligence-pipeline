@@ -1,4 +1,4 @@
-"""Gate 2 Challenger regression tests for Stage A & Stage B (Defects A2, A3, A5)."""
+"""Gate 2 Challenger regression tests for Stage A & Stage B (Defects A2, A3, A5, A6)."""
 from __future__ import annotations
 
 import hashlib
@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from types import SimpleNamespace
 import uuid
 
@@ -45,6 +46,10 @@ from vip_fvs.personal_library_publication import (
     publish,
 )
 from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+from vip_fvs.personal_model_client import (
+    PersonalModelExecutionClient,
+    PersonalModelExecutionError,
+)
 from vip_fvs.personal_model_controller import PersonalModelController
 from vip_fvs.personal_preview_adapter import PersonalPreviewService
 from vip_fvs.personal_production import prepare_library, production_release
@@ -148,6 +153,10 @@ def _build_sealed_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
     )
     return {
         "server": server,
+        "service": service,
+        "state": state,
+        "lib_dir": lib_dir,
+        "ffmpeg": ffmpeg,
         "registry": registry,
         "jobs": jobs,
         "library_id": library_id,
@@ -340,3 +349,107 @@ def test_a5_prepare_library_with_preview_sink_populates_preview_cache(
             assert record.sample_id != ""
             assert record.window_fingerprint == expected_fp
             assert record.window_fingerprint != ""
+
+
+def test_a6_library_cancel_transitions_to_cancelling_before_aborting_in_flight_embed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A6: library_cancel must transition RUNNING -> CANCELLING before aborting in-flight EMBED_VIDEOS."""
+    env = _build_sealed_env(tmp_path, monkeypatch)
+    service: DeliveryService = env["service"]
+    jobs: JobStore = env["jobs"]
+    library_id: str = env["library_id"]
+    prior_generation: str = env["manifest"].sha256
+
+    # Add a second clip so a new library_index job must embed fresh windows rather than reusing current.
+    clip2 = env["lib_dir"] / "clip2.mp4"
+    subprocess.run(
+        [
+            env["ffmpeg"], "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=red:s=64x64:d=2:r=2",
+            "-c:v", "mpeg4", "-pix_fmt", "yuv420p",
+            str(clip2),
+        ],
+        check=True,
+        timeout=30,
+    )
+
+    embed_entered = threading.Event()
+    cancel_triggered = threading.Event()
+    embed_exited = threading.Event()
+
+    class _DummyConn:
+        def shutdown(self, _how: int) -> None:
+            pass
+
+        def close(self) -> None:
+            pass
+
+    def _blocking_embed_videos(self, videos, *, timeout):
+        req_id = "req_a6_in_flight"
+        with self._lock:
+            self._active[req_id] = (_DummyConn(), "0" * 64)
+        embed_entered.set()
+        try:
+            assert cancel_triggered.wait(timeout=10.0), "Timed out waiting for library_cancel"
+            raise PersonalModelExecutionError("WORKER_REQUEST_CANCELED")
+        finally:
+            with self._lock:
+                self._active.pop(req_id, None)
+            embed_exited.set()
+
+    def _synchronized_cancel(self, request_id: str, *, timeout: float) -> bool:
+        with self._lock:
+            if request_id not in self._active:
+                return False
+        cancel_triggered.set()
+        embed_exited.wait(timeout=5.0)
+        for thread in list(service.threads):
+            thread.join(timeout=5.0)
+        return True
+
+    monkeypatch.setattr(PersonalModelExecutionClient, "embed_videos", _blocking_embed_videos)
+    monkeypatch.setattr(PersonalModelExecutionClient, "cancel", _synchronized_cancel)
+
+    try:
+        started = service.desktop("library_index", {"library_id": library_id})
+        assert started["status"] == "OK"
+        job_id = started["job_id"]
+
+        assert embed_entered.wait(timeout=15.0), "EMBED_VIDEOS never became active"
+        assert jobs.get(job_id).state == "RUNNING"
+
+        cancel_resp = service.desktop(
+            "library_cancel", {"library_id": library_id, "job_id": job_id}
+        )
+        for thread in list(service.threads):
+            thread.join(timeout=10.0)
+
+        assert cancel_resp["status"] == "OK"
+        assert cancel_resp["job_id"] == job_id
+        assert cancel_resp["state"] in {"CANCELLING", "CANCELLED"}, (
+            f"Expected CANCELLING/CANCELLED from library_cancel, got {cancel_resp}"
+        )
+
+        final_job = jobs.get(job_id)
+        assert final_job.state == "CANCELLED", (
+            f"Expected clean CANCELLED state after aborting in-flight embed, got {final_job.state}"
+        )
+
+        status = service.desktop("library_status", {"library_id": library_id})
+        assert status["status"] == "OK"
+        assert status["state"] == "CANCELLED"
+        assert status["generation"] == prior_generation
+        assert status["coverage"] == "COMPLETE"
+
+        manifest, _identity, _snapshot = completed_generation_with_inventory(
+            env["state"] / "index", library_id, jobs
+        )
+        assert manifest.sha256 == prior_generation
+    finally:
+        cancel_triggered.set()
+        for thread in list(service.threads):
+            thread.join(timeout=5.0)
+        env["server"].close()
+        jobs.close()
+        env["registry"].close()
