@@ -8,18 +8,18 @@ The authoritative Figma connector returned metadata, prototype interactions and 
 | 15:466 | Library / filmstrip & contact sheet | Two native rows with images. Scroll independence needs multiple windows per source. | Open |
 | 15:702 | Discover / visual ranked results | Native search and automatic thumbnails observed. Navigation and composition differ. | Open |
 | 15:821 | Discover / grouped compact results | List display available. Group semantics unverified. | Open |
-| 15:920 | Research / candidate & source context | Candidate inspector available. Whole-source context composition incomplete. | Open |
-| 15:1095 | Focus / cached visual inspection | Focus sheet rendered a cached image. Figma navigation and sample stepping incomplete. | Open |
+| 15:920 | Research / candidate & source context | Native Research now separates ranked query results, same-occurrence query matches and whole-source indexed samples; selected candidate inspector and exact source PTS/timebase observed. Composition still differs from Figma. | Open |
+| 15:1095 | Focus / cached visual inspection | Native generated Focus opens the selected cached candidate with PTS/timebase and returns to the same query and selection. Figma sample navigation and stepping remain incomplete. | Open |
 | 15:1163 | Library / hover scrub state | Hover scrub outstanding. | Open |
 | 15:1303 | Library / light theme | Appearance preference available. Light-state capture pending. | Open |
 | 15:1434 | Research / compact inspector closed | Frame-specific native witness pending. | Open |
 | 15:1558 | State board / actions & archive lifecycle | Frame-specific native witness pending. | Open |
-| 16:334 | Library / full contact sheet | Selected-source grid rendered one window. Multi-page witness pending. | Open |
+| 16:334 | Library / full contact sheet | Generated selected-source grid loaded 32 then 34 of 34 windows through the bounded second page; final native PTS/timebase observed. Visual layout and source-switch comparison remain open. | Open |
 | 16:427 | Collections / retained candidates | Existing collection browser mounted. Generated persistence pending. | Open |
 | 16:508 | Index & System / archive lifecycle | Personal library job controls mounted. Generated cancellation pending. | Open |
 | 16:609 | Settings / local and AI routes | Bound workspace and backend surface shown. Runtime diagnostics need qualification. | Open |
 | 17:457 | Research / selected candidate sample 42:22 | Frame-specific native witness pending. | Open |
-| 17:633 | Focus / selected candidate sample 42:22 | Focus sheet available. Sample stepping outstanding. | Open |
+| 17:633 | Focus / selected candidate sample 42:22 | Native generated Focus opens and returns without losing the search result. Exact target sample and previous/next stepping remain outstanding. | Open |
 | 17:702 | Contact sheet / selected source sample 1:02:16 | Source isolation observed for one generated source. Selected timestamp interaction pending. | Open |
 | 17:796 | Research / retained reference (planned) | Frame-specific native witness pending. | Open |
 | 19:519 | Research / expanded evidence | Frame-specific native witness pending. | Open |
