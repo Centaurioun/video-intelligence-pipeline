@@ -14,7 +14,7 @@ The authoritative Figma connector returned metadata, prototype interactions and 
 | 15:1303 | Library / light theme | Appearance preference available. Light-state capture pending. | Open |
 | 15:1434 | Research / compact inspector closed | Frame-specific native witness pending. | Open |
 | 15:1558 | State board / actions & archive lifecycle | Frame-specific native witness pending. | Open |
-| 16:334 | Library / full contact sheet | Generated selected-source grid loaded 32 then 34 of 34 windows through the bounded second page; final native PTS/timebase observed. Visual layout and source-switch comparison remain open. | Open |
+| 16:334 | Library / full contact sheet | Candidate native Contact Sheet loaded the selected generated source from 32 to 34 of 34 indexed windows via its bounded page control; the lazy grid displayed exact PTS/timebase labels. Inspector Filmstrip remained 32 of 34, so timestamp/inspector synchronization and source-switch comparison remain open. | Open |
 | 16:427 | Collections / retained candidates | Existing collection browser mounted. Generated persistence pending. | Open |
 | 16:508 | Index & System / archive lifecycle | Personal library job controls mounted. Generated cancellation pending. | Open |
 | 16:609 | Settings / local and AI routes | Settings now groups persisted appearance/browsing preferences and reports registered-library count and selected index coverage from the connected generated bridge. Its generated harness has no runtime/current symlink, so the runtime label is honestly Unavailable; production pointer evidence and AI-route design comparison remain open. | Open |

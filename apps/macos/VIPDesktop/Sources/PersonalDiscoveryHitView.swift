@@ -243,6 +243,7 @@ struct PersonalResearchResults: View {
 
     @State private var sources: [ManagedLibraryReply.CatalogSource] = []
     @State private var sourceCatalogStatus = "Loading source catalog…"
+    @State private var hoveredSampleID: String?
 
     private var selectedHit: ManagedLibraryReply.Hit? {
         hits.first { $0.id == selected } ?? hits.first
@@ -322,7 +323,8 @@ struct PersonalResearchResults: View {
                         if let source = selectedSource {
                             PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
                                 display: .contactSheet, images: previewImages, states: previewStates,
-                                onVisible: onPreviewVisible, onHidden: onPreviewHidden, source: source)
+                                onVisible: onPreviewVisible, onHidden: onPreviewHidden, source: source,
+                                showsHoverPreview: true, hoveredSampleID: $hoveredSampleID)
                                 .id(source.id + generation).frame(maxHeight: 250)
                         } else {
                             Text(sourceCatalogStatus).font(.caption).foregroundStyle(.secondary)

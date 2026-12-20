@@ -15,6 +15,7 @@ struct PersonalSourceBrowser: View {
     @State private var total = 0
     @State private var failed = false
     @State private var selected: ManagedLibraryReply.CatalogSource?
+    @State private var hoveredSampleID: String?
 
     var body: some View {
         AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
@@ -28,7 +29,7 @@ struct PersonalSourceBrowser: View {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 220))], alignment: .leading) {
                                 ForEach(sources) { source in
                                     if source.index_state == "INDEXED" {
-                                        Button { selected = source } label: {
+                                        Button { selected = source; hoveredSampleID = nil } label: {
                                             samples(for: source, display: .cards)
                                                 .padding(8)
                                                 .background(selected?.id == source.id ? Color.accentColor.opacity(0.12) : Color.clear,
@@ -50,11 +51,11 @@ struct PersonalSourceBrowser: View {
                             ForEach(sources) { source in
                                 if display == .filmstrip && source.index_state == "INDEXED" {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Button(source.relative_path) { selected = source }
+                                        Button(source.relative_path) { selected = source; hoveredSampleID = nil }
                                         samples(for: source, display: .filmstrip)
                                     }
                                 } else {
-                                    Button(source.relative_path) { selected = source }
+                                    Button(source.relative_path) { selected = source; hoveredSampleID = nil }
                                         .disabled(source.index_state != "INDEXED")
                                 }
                             }
@@ -99,7 +100,7 @@ struct PersonalSourceBrowser: View {
     private func samples(for source: ManagedLibraryReply.CatalogSource, display: WorkspaceDisplay) -> some View {
         PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
             display: display, images: images, states: states, onVisible: onVisible,
-            onHidden: onHidden, source: source)
+            onHidden: onHidden, source: source, hoveredSampleID: $hoveredSampleID)
     }
 
     private func samples(
@@ -109,7 +110,8 @@ struct PersonalSourceBrowser: View {
     ) -> some View {
         PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
             display: display, images: images, states: states, onVisible: onVisible,
-            onHidden: onHidden, source: source, showsHoverPreview: showsHoverPreview)
+            onHidden: onHidden, source: source, showsHoverPreview: showsHoverPreview,
+            hoveredSampleID: $hoveredSampleID)
     }
 
     private func load(offset: Int) async {
@@ -138,10 +140,10 @@ struct PersonalSourceSamples: View {
     let onHidden: (String) -> Void
     let source: ManagedLibraryReply.CatalogSource
     var showsHoverPreview = false
+    @Binding var hoveredSampleID: String?
     @State private var samples: [ManagedLibraryReply.SourceSample] = []
     @State private var total = 0
     @State private var failed = false
-    @State private var hoveredSampleID: String?
 
     var body: some View {
         VStack(alignment: .leading) {
