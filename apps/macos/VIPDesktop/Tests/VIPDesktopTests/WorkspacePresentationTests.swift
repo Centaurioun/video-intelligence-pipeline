@@ -42,6 +42,15 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertNil(ResearchResultProjection.sourceContext(in: [source], for: staleHit))
     }
 
+    func testSettingsCoverageLabelsSampledWindowsAndFailsClosedOnInvalidCounts() {
+        XCTAssertEqual(PersonalSettingsProjection.coverage("COMPLETE", completed: 77, total: 77),
+                       "COMPLETE · 77 of 77 sampled windows")
+        XCTAssertEqual(PersonalSettingsProjection.coverage(nil, completed: nil, total: nil),
+                       "Select a registered library to see index coverage.")
+        XCTAssertEqual(PersonalSettingsProjection.coverage("PARTIAL", completed: 4, total: 3),
+                       "PARTIAL · sampled-window counts unavailable")
+    }
+
     func testLibraryPreviewMetadataRequiresCompleteHonestContract() {
         func metadata(_ requestedKind: String = "CONTACT_SHEET", _ responseKind: String? = "CONTACT_SHEET", envelope: String? = "OK", result: String? = "OK", availability: String? = "AVAILABLE", layout: String? = "3x2", frames: Int? = 6, offsets: [Double]? = [0, 1, 2, 3, 4, 5], timing: String? = "REQUESTED_OFFSETS_NOT_NATIVE_PTS") -> LibraryPreviewMetadata? {
             LibraryPreviewMetadata.accepted(envelopeStatus: envelope, resultStatus: result, availability: availability, requestedKind: requestedKind, responseKind: responseKind, streamIndex: 0, layout: layout, frameCount: frames, offsets: offsets, timingBasis: timing)

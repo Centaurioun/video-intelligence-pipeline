@@ -17,7 +17,7 @@ The authoritative Figma connector returned metadata, prototype interactions and 
 | 16:334 | Library / full contact sheet | Generated selected-source grid loaded 32 then 34 of 34 windows through the bounded second page; final native PTS/timebase observed. Visual layout and source-switch comparison remain open. | Open |
 | 16:427 | Collections / retained candidates | Existing collection browser mounted. Generated persistence pending. | Open |
 | 16:508 | Index & System / archive lifecycle | Personal library job controls mounted. Generated cancellation pending. | Open |
-| 16:609 | Settings / local and AI routes | Bound workspace and backend surface shown. Runtime diagnostics need qualification. | Open |
+| 16:609 | Settings / local and AI routes | Settings now groups persisted appearance/browsing preferences and reports registered-library count and selected index coverage from the connected generated bridge. Its generated harness has no runtime/current symlink, so the runtime label is honestly Unavailable; production pointer evidence and AI-route design comparison remain open. | Open |
 | 17:457 | Research / selected candidate sample 42:22 | Frame-specific native witness pending. | Open |
 | 17:633 | Focus / selected candidate sample 42:22 | Native generated Focus opens and returns without losing the search result. Exact target sample and previous/next stepping remain outstanding. | Open |
 | 17:702 | Contact sheet / selected source sample 1:02:16 | Source isolation observed for one generated source. Selected timestamp interaction pending. | Open |

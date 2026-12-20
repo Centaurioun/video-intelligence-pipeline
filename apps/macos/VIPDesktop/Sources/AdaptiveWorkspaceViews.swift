@@ -1,5 +1,75 @@
 import SwiftUI
 
+enum PersonalSettingsProjection {
+    static func coverage(_ coverage: String?, completed: Int?, total: Int?) -> String {
+        guard let coverage, !coverage.isEmpty else {
+            return "Select a registered library to see index coverage."
+        }
+        guard let completed, let total, completed >= 0, total >= completed else {
+            return "\(coverage) · sampled-window counts unavailable"
+        }
+        return "\(coverage) · \(completed) of \(total) sampled windows"
+    }
+}
+
+struct PersonalSettingsContent: View {
+    @Binding var presentation: WorkspacePresentation
+    let runtimeRelease: String
+    let registeredLibraryCount: Int
+    let selectedLibraryName: String?
+    let coverage: String?
+    let completedWindows: Int?
+    let totalWindows: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Settings").font(.title2.weight(.semibold))
+            GroupBox("Appearance") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Choose the workspace color scheme.").font(.caption).foregroundStyle(.secondary)
+                    Picker("Appearance", selection: $presentation.appearance) {
+                        ForEach(WorkspaceAppearance.allCases) { value in Text(value.rawValue).tag(value) }
+                    }.pickerStyle(.segmented).fixedSize()
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            GroupBox("Visual browsing") {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { browsingControls }
+                    VStack(alignment: .leading, spacing: 8) { browsingControls }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            GroupBox("Runtime status") {
+                VStack(alignment: .leading, spacing: 8) {
+                    LabeledContent("Runtime release", value: runtimeRelease)
+                    LabeledContent("Backend surface", value: "Personal Desktop")
+                    LabeledContent("Registered libraries", value: "\(registeredLibraryCount)")
+                    LabeledContent("Selected library", value: selectedLibraryName ?? "None selected")
+                    LabeledContent("Index coverage", value: PersonalSettingsProjection.coverage(coverage,
+                        completed: completedWindows, total: totalWindows))
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(16)
+            .environment(\.controlSize, presentation.density == .compact ? .small : .regular)
+    }
+
+    @ViewBuilder
+    private var browsingControls: some View {
+        Picker("Layout", selection: $presentation.layout) {
+            ForEach(WorkspaceLayout.allCases) { value in Text(value.rawValue).tag(value) }
+        }.pickerStyle(.menu).fixedSize()
+        Picker("Display", selection: $presentation.display) {
+            ForEach(WorkspaceDisplay.allCases) { value in Text(value.rawValue).tag(value) }
+        }.pickerStyle(.menu).fixedSize()
+        Picker("Density", selection: $presentation.density) {
+            ForEach(WorkspaceDensity.allCases) { value in Text(value.rawValue).tag(value) }
+        }.pickerStyle(.menu).fixedSize()
+        Toggle(isOn: $presentation.inspectorOpen) {
+            Label("Inspector", systemImage: "sidebar.right")
+        }.toggleStyle(.button).fixedSize()
+    }
+}
+
 struct WorkspacePresentationControls: View {
     @Binding var presentation: WorkspacePresentation
 

@@ -213,15 +213,16 @@ struct PersonalLibraryManagementView: View {
                         player = nil
                         if target == .collections { model.loadCollections() }
                     }
-                if destination == .discover || destination == .library || destination == .settings {
+                if destination == .discover || destination == .library {
                     WorkspacePresentationControls(presentation: $model.workspacePresentation)
                 }
                 if destination == .settings {
-                    if let workspace = discoveryWorkspace {
-                        LabeledContent("Workspace", value: workspace)
-                        LabeledContent("Runtime", value: runtimeRelease(at: workspace))
-                        LabeledContent("Backend surface", value: "Personal Desktop")
-                    }
+                    PersonalSettingsContent(presentation: $model.workspacePresentation,
+                        runtimeRelease: discoveryWorkspace.map(runtimeRelease(at:)) ?? "Unavailable",
+                        registeredLibraryCount: libraries.count,
+                        selectedLibraryName: libraries.first(where: { $0.id == selection })?.name,
+                        coverage: detail?.coverage, completedWindows: detail?.completed,
+                        totalWindows: detail?.total)
                 }
                 if destination == .discover || destination == .library || destination == .index {
                     HStack {
