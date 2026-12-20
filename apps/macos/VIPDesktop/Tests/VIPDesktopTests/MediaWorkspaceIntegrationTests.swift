@@ -700,6 +700,40 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                         "The valid image must be decoded and admitted")
     }
 
+    func testPersonalPreviewLoadsAuthenticatedCardWithoutSemanticSearch() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        let hit = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ","window_fingerprint":"window","score":0.8,
+         "start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":1000}
+        """.utf8))
+
+        let result = await model.fetchPersonalPreviewImage(libraryID: "library", generationID: "g", hit: hit)
+
+        guard case .available(let image) = result else { return XCTFail("The generated CARD fixture must be admitted.") }
+        XCTAssertGreaterThan(image.size.width, 0)
+        XCTAssertEqual(child.observedOperations, ["media_manifest", "media_image"])
+        XCTAssertEqual(child.operationCount("search_personal_local_library"), 0)
+        XCTAssertEqual(child.operationCount("library_index"), 0)
+    }
+
+    func testPersonalPreviewPreservesUnavailableAndBackendFailureOutcomes() async throws {
+        let child = makeChild()
+        let model = configuredModel(child: child)
+        let hit = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ","window_fingerprint":"window","score":0.8,
+         "start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":1000}
+        """.utf8))
+        child.markSelectedSampleMissing("card-0")
+        let unavailable = await model.fetchPersonalPreviewImage(libraryID: "library", generationID: "g", hit: hit)
+        guard case .unavailable = unavailable else { return XCTFail("A non-ready source sample is unavailable.") }
+
+        child.failNextManifestResponse()
+        let failed = await model.fetchPersonalPreviewImage(libraryID: "library", generationID: "g", hit: hit)
+        guard case .failed = failed else { return XCTFail("A structured backend error must remain a failure.") }
+        XCTAssertEqual(child.operationCount("search_personal_local_library"), 0)
+    }
+
     func testHistoricalHitCannotIssueWindowRequestAfterNewAcknowledgement() async {
         let child = makeChild()
         let model = configuredModel(child: child)

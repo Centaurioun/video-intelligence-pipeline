@@ -1,12 +1,33 @@
 import AppKit
 import SwiftUI
 
+enum PersonalPreviewCardState: Equatable {
+    case notRequested
+    case loading
+    case available
+    case unavailable
+    case failed(String)
+
+    var accessibilityDescription: String {
+        switch self {
+        case .notRequested: "Preview not requested"
+        case .loading: "Loading preview"
+        case .available: "Preview available"
+        case .unavailable: "Preview unavailable for this source sample"
+        case .failed(let code): "Preview failed: \(code)"
+        }
+    }
+}
+
 struct PersonalDiscoveryResults: View {
     let hits: [ManagedLibraryReply.Hit]
     let presentation: WorkspacePresentation
     let selected: String?
     let hasSearched: Bool
     let previewImages: [String: NSImage]
+    let previewStates: [String: PersonalPreviewCardState]
+    let onPreviewVisible: (ManagedLibraryReply.Hit) -> Void
+    let onPreviewHidden: (String) -> Void
     let onSelect: (String) -> Void
     let onPlay: (ManagedLibraryReply.Hit) -> Void
     let onSaveToCollection: ((ManagedLibraryReply.Hit) -> Void)?
@@ -17,6 +38,9 @@ struct PersonalDiscoveryResults: View {
         selected: String?,
         hasSearched: Bool,
         previewImages: [String: NSImage] = [:],
+        previewStates: [String: PersonalPreviewCardState] = [:],
+        onPreviewVisible: @escaping (ManagedLibraryReply.Hit) -> Void = { _ in },
+        onPreviewHidden: @escaping (String) -> Void = { _ in },
         onSelect: @escaping (String) -> Void,
         onPlay: @escaping (ManagedLibraryReply.Hit) -> Void,
         onSaveToCollection: ((ManagedLibraryReply.Hit) -> Void)? = nil
@@ -26,6 +50,9 @@ struct PersonalDiscoveryResults: View {
         self.selected = selected
         self.hasSearched = hasSearched
         self.previewImages = previewImages
+        self.previewStates = previewStates
+        self.onPreviewVisible = onPreviewVisible
+        self.onPreviewHidden = onPreviewHidden
         self.onSelect = onSelect
         self.onPlay = onPlay
         self.onSaveToCollection = onSaveToCollection
@@ -38,6 +65,9 @@ struct PersonalDiscoveryResults: View {
             layout: presentation.layout,
             selected: selected == hit.id,
             previewImage: previewImages[hit.id],
+            previewState: previewStates[hit.id] ?? .notRequested,
+            onPreviewVisible: { onPreviewVisible(hit) },
+            onPreviewHidden: { onPreviewHidden(hit.id) },
             onSelect: { onSelect(hit.id) },
             onPlay: { onPlay(hit) },
             onSaveToCollection: onSaveToCollection.map { handler in { handler(hit) } }
@@ -69,6 +99,9 @@ struct PersonalDiscoveryHitView: View {
     let layout: WorkspaceLayout
     let selected: Bool
     let previewImage: NSImage?
+    let previewState: PersonalPreviewCardState
+    let onPreviewVisible: () -> Void
+    let onPreviewHidden: () -> Void
     let onSelect: () -> Void
     let onPlay: () -> Void
     let onSaveToCollection: (() -> Void)?
@@ -79,6 +112,9 @@ struct PersonalDiscoveryHitView: View {
         layout: WorkspaceLayout,
         selected: Bool,
         previewImage: NSImage? = nil,
+        previewState: PersonalPreviewCardState = .notRequested,
+        onPreviewVisible: @escaping () -> Void = {},
+        onPreviewHidden: @escaping () -> Void = {},
         onSelect: @escaping () -> Void,
         onPlay: @escaping () -> Void,
         onSaveToCollection: (() -> Void)? = nil
@@ -88,6 +124,9 @@ struct PersonalDiscoveryHitView: View {
         self.layout = layout
         self.selected = selected
         self.previewImage = previewImage
+        self.previewState = previewState
+        self.onPreviewVisible = onPreviewVisible
+        self.onPreviewHidden = onPreviewHidden
         self.onSelect = onSelect
         self.onPlay = onPlay
         self.onSaveToCollection = onSaveToCollection
@@ -106,6 +145,22 @@ struct PersonalDiscoveryHitView: View {
         VStack(alignment: .leading, spacing: compact ? 3 : 9) {
             Button(action: onSelect) {
                 VStack(alignment: .leading, spacing: 6) {
+                    if compact && (layout == .gallery || layout == .discovery || layout == .research) {
+                        HStack(spacing: 8) {
+                            if let previewImage {
+                                Image(nsImage: previewImage).resizable().scaledToFill()
+                                    .frame(width: 52, height: 38).clipped()
+                                    .clipShape(RoundedRectangle(cornerRadius: 5))
+                            } else {
+                                Image(systemName: previewState == .loading ? "hourglass" : "photo")
+                                    .frame(width: 52, height: 38)
+                                    .foregroundStyle(.secondary)
+                                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                            }
+                            Text(previewState.accessibilityDescription)
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
                     if !compact && (layout == .gallery || layout == .discovery || layout == .research) {
                         if let previewImage {
                             Image(nsImage: previewImage)
@@ -113,11 +168,8 @@ struct PersonalDiscoveryHitView: View {
                                 .scaledToFit()
                                 .frame(maxWidth: .infinity, maxHeight: 120)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                        } else if layout == .gallery {
-                            Label("Source preview unavailable", systemImage: "photo")
-                                .font(.caption).foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, minHeight: 72)
-                                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                        } else {
+                            previewPlaceholder
                         }
                     }
                     Text(title).font(.headline)
@@ -140,5 +192,36 @@ struct PersonalDiscoveryHitView: View {
         .padding(compact ? 5 : 12)
         .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06),
                     in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
+        .onAppear(perform: onPreviewVisible)
+        .onDisappear(perform: onPreviewHidden)
+    }
+
+    @ViewBuilder
+    private var previewPlaceholder: some View {
+        switch previewState {
+        case .notRequested:
+            Label("Preview not requested", systemImage: "photo")
+                .font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 72)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        case .loading:
+            ProgressView("Loading preview")
+                .frame(maxWidth: .infinity, minHeight: 72)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        case .available:
+            Label("Preview is being displayed", systemImage: "photo")
+                .font(.caption).foregroundStyle(.secondary)
+        case .unavailable:
+            Label("Source preview unavailable", systemImage: "photo.badge.exclamationmark")
+                .font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 72)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        case .failed(let code):
+            Label("Preview failed · \(code)", systemImage: "exclamationmark.triangle")
+                .font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 72)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        }
     }
 }

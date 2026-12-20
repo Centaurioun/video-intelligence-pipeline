@@ -84,27 +84,68 @@ func decodeManagedLibraryReply(_ data: Data, requestID: String) throws -> Manage
 }
 
 struct PersonalPreviewCache {
+    static let maximumDecodedBytes = 16 * 1_024 * 1_024
     private(set) var library = ""
     private(set) var generation: String?
     private(set) var images: [String: NSImage] = [:]
+    private(set) var decodedBytes = 0
+    private var insertionOrder: [String] = []
 
     mutating func sync(library: String, generation: String?) -> Bool {
         guard self.library != library || self.generation != generation else { return false }
         self.library = library
         self.generation = generation
         images.removeAll()
+        decodedBytes = 0
+        insertionOrder = []
         return true
     }
 
     mutating func store(_ image: NSImage, for hitID: String, library: String, generation: String?) {
         guard self.library == library, self.generation == generation else { return }
+        let cost = Self.decodedCost(image)
+        guard cost > 0, cost <= Self.maximumDecodedBytes else { return }
+        if let previous = images.removeValue(forKey: hitID) {
+            decodedBytes = max(0, decodedBytes - Self.decodedCost(previous))
+        }
+        insertionOrder.removeAll { $0 == hitID }
+        while decodedBytes + cost > Self.maximumDecodedBytes, !insertionOrder.isEmpty {
+            let oldest = insertionOrder.removeFirst()
+            if let evicted = images.removeValue(forKey: oldest) {
+                decodedBytes = max(0, decodedBytes - Self.decodedCost(evicted))
+            }
+        }
         images[hitID] = image
+        decodedBytes += cost
+        insertionOrder.append(hitID)
     }
 
     mutating func clear() {
         library = ""
         generation = nil
         images.removeAll()
+        decodedBytes = 0
+        insertionOrder = []
+    }
+
+    private static func decodedCost(_ image: NSImage) -> Int {
+        var total = 0
+        for representation in image.representations where representation.pixelsWide > 0 && representation.pixelsHigh > 0 {
+            let (pixels, overflow) = representation.pixelsWide.multipliedReportingOverflow(by: representation.pixelsHigh)
+            guard !overflow else { return maximumDecodedBytes + 1 }
+            let (bytes, byteOverflow) = pixels.multipliedReportingOverflow(by: 4)
+            guard !byteOverflow else { return maximumDecodedBytes + 1 }
+            let (sum, sumOverflow) = total.addingReportingOverflow(bytes)
+            guard !sumOverflow else { return maximumDecodedBytes + 1 }
+            total = sum
+        }
+        if total > 0 { return total }
+        let width = max(1, Int(image.size.width.rounded(.up)))
+        let height = max(1, Int(image.size.height.rounded(.up)))
+        let (pixels, overflow) = width.multipliedReportingOverflow(by: height)
+        guard !overflow else { return maximumDecodedBytes + 1 }
+        let (bytes, byteOverflow) = pixels.multipliedReportingOverflow(by: 4)
+        return byteOverflow ? maximumDecodedBytes + 1 : bytes
     }
 }
 
@@ -125,10 +166,15 @@ struct PersonalLibraryManagementView: View {
     @State private var statusObservation = PersonalStatusObservation()
     @State private var previewCache = PersonalPreviewCache()
     @State private var previewImages: [String: NSImage] = [:]
+    @State private var previewStates: [String: PersonalPreviewCardState] = [:]
     @State private var collectionMessage = ""
     @State private var newCollectionTitle = ""
     @State private var selectedCollectionID = ""
-    @State private var previewTask: Task<Void, Never>?
+    @State private var visiblePreviewIDs: Set<String> = []
+    @State private var pendingPreviewIDs: [String] = []
+    @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
+    @State private var previewTasks: [String: Task<Void, Never>] = [:]
+    @State private var previewInFlightCount = 0
 
     var body: some View {
         GroupBox("Personal libraries") {
@@ -143,6 +189,8 @@ struct PersonalLibraryManagementView: View {
                         }.onChange(of: selection) { _, _ in
                             _ = statusObservation.beginRequest()
                             presentationState.selectLibrary(selection)
+                            cancelPreviewWork()
+                            previewStates = [:]
                             if previewCache.sync(library: selection, generation: nil) {
                                 previewImages = previewCache.images
                             }
@@ -169,13 +217,13 @@ struct PersonalLibraryManagementView: View {
                                 hits: presentationState.hits, presentation: model.workspacePresentation,
                                 selected: presentationState.selectedHit, hasSearched: presentationState.generation != nil,
                                 previewImages: previewImages,
+                                previewStates: previewStates,
+                                onPreviewVisible: enqueuePreviewIfNeeded,
+                                onPreviewHidden: previewDidDisappear,
                                 onSelect: { hitID in
                                     if hitID != presentationState.selectedHit {
                                         player?.pause(); player = nil
                                         presentationState.selectHit(hitID)
-                                    }
-                                    if let hit = presentationState.hits.first(where: { $0.id == hitID }) {
-                                        loadPreviewIfAvailable(for: hit)
                                     }
                                 },
                                 onPlay: { hit in
@@ -265,39 +313,85 @@ struct PersonalLibraryManagementView: View {
                 .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
                 .onDisappear {
                     _ = statusObservation.beginRequest()
-                    previewTask?.cancel(); previewTask = nil
+                    cancelPreviewWork()
                     player?.pause(); player = nil
-                    previewCache.clear(); previewImages = [:]
+                    previewCache.clear(); previewImages = [:]; previewStates = [:]
                 }
         }
     }
 
-    private func loadPreviewIfAvailable(for hit: ManagedLibraryReply.Hit) {
-        let library = selection
-        guard let generation = presentationState.generation else { return }
-        if previewCache.sync(library: library, generation: generation) {
+    private func enqueuePreviewIfNeeded(_ hit: ManagedLibraryReply.Hit) {
+        let id = hit.id
+        visiblePreviewIDs.insert(id)
+        guard let generation = presentationState.generation, !selection.isEmpty else { return }
+        if previewCache.sync(library: selection, generation: generation) {
             previewImages = previewCache.images
+            previewStates = [:]
+            cancelPreviewWork()
         }
-        if previewCache.images[hit.id] != nil {
-            previewImages = previewCache.images
+        if previewCache.images[id] != nil {
+            previewStates[id] = .available
             return
         }
-        previewTask?.cancel()
-        previewTask = Task { @MainActor in
-            let image = await model.fetchPersonalPreviewImage(
-                libraryID: library,
-                generationID: generation,
-                hit: hit,
-                profile: "CARD"
-            )
-            guard !Task.isCancelled,
-                  selection == library,
-                  presentationState.generation == generation else { return }
-            if let image {
-                previewCache.store(image, for: hit.id, library: library, generation: generation)
-                previewImages = previewCache.images
+        if previewTasks[id] != nil { return }
+        guard previewStates[id] == nil || previewStates[id] == .notRequested else { return }
+        previewStates[id] = .loading
+        pendingPreviewHits[id] = hit
+        if !pendingPreviewIDs.contains(id) { pendingPreviewIDs.append(id) }
+        drainPreviewQueue()
+    }
+
+    private func previewDidDisappear(_ id: String) {
+        visiblePreviewIDs.remove(id)
+        pendingPreviewHits[id] = nil
+        pendingPreviewIDs.removeAll { $0 == id }
+        previewTasks[id]?.cancel()
+        if previewCache.images[id] == nil { previewStates[id] = .notRequested }
+        drainPreviewQueue()
+    }
+
+    private func drainPreviewQueue() {
+        let maximumConcurrentRequests = 3
+        while previewInFlightCount < maximumConcurrentRequests, !pendingPreviewIDs.isEmpty {
+            let id = pendingPreviewIDs.removeFirst()
+            guard visiblePreviewIDs.contains(id), let hit = pendingPreviewHits.removeValue(forKey: id),
+                  let generation = presentationState.generation else { continue }
+            let library = selection
+            previewInFlightCount += 1
+            previewTasks[id] = Task { @MainActor in
+                let result = await model.fetchPersonalPreviewImage(
+                    libraryID: library, generationID: generation, hit: hit, profile: "CARD"
+                )
+                let cancelled = Task.isCancelled
+                previewTasks[id] = nil
+                previewInFlightCount = max(0, previewInFlightCount - 1)
+                let current = selection == library && presentationState.generation == generation
+                if !cancelled && current && visiblePreviewIDs.contains(id) {
+                    switch result {
+                    case .available(let image):
+                        previewCache.store(image, for: id, library: library, generation: generation)
+                        previewImages = previewCache.images
+                        previewStates[id] = .available
+                    case .unavailable:
+                        previewStates[id] = .unavailable
+                    case .failed(let code):
+                        previewStates[id] = .failed(code)
+                    }
+                } else if visiblePreviewIDs.contains(id),
+                          let currentHit = presentationState.hits.first(where: { $0.id == id }) {
+                    previewStates[id] = .notRequested
+                    if !current { enqueuePreviewIfNeeded(currentHit) }
+                }
+                drainPreviewQueue()
             }
         }
+    }
+
+    private func cancelPreviewWork() {
+        previewTasks.values.forEach { $0.cancel() }
+        pendingPreviewIDs = []
+        pendingPreviewHits = [:]
+        visiblePreviewIDs = []
     }
 
     private func createCollection() {
@@ -440,8 +534,14 @@ struct PersonalLibraryManagementView: View {
                 if let searchToken, let generationID = result.generation {
                     let found = result.hits ?? []
                     if presentationState.accept(searchToken, generation: generationID, hits: found) {
+                        let previouslyVisible = visiblePreviewIDs
+                        cancelPreviewWork()
+                        previewStates = [:]
                         if previewCache.sync(library: selection, generation: generationID) {
                             previewImages = previewCache.images
+                        }
+                        for hit in found where previouslyVisible.contains(hit.id) {
+                            enqueuePreviewIfNeeded(hit)
                         }
                     }
                 }
