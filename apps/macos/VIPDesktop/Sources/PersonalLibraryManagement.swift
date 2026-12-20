@@ -21,6 +21,20 @@ struct ManagedLibraryReply: Decodable {
         let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
         var id: String { occurrence_id + window_fingerprint }
     }
+    struct CatalogSource: Decodable, Identifiable {
+        let occurrence_id, source_revision_id, relative_path, index_state: String
+        var id: String { occurrence_id }
+    }
+    struct SourceSample: Decodable, Identifiable {
+        let window_fingerprint: String
+        let expected_ordinal, stream_index: Int
+        let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
+        var id: String { window_fingerprint }
+    }
+    let items: [CatalogSource]?
+    let samples: [SourceSample]?
+    let occurrence_id, source_revision_id: String?
+    let offset: Int?
     let hits: [Hit]?
     let status: String
     let libraries: [Item]?
@@ -200,6 +214,13 @@ struct PersonalLibraryManagementView: View {
                     }
                 }.disabled(busy || model.isWorking)
                 if let detail, detail.library_id == selection {
+                    if let generation = detail.generation {
+                        DisclosureGroup("Browse sources") {
+                            PersonalSourceBrowser(model: model, libraryID: selection, generation: generation)
+                                .id(generation)
+                        }
+                    }
+
                     if ["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
                         HStack {
                             TextField("Search this library", text: Binding(get: { presentationState.query }, set: {

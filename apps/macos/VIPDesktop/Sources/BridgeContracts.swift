@@ -5,7 +5,7 @@ enum BridgeOperation: String, CaseIterable {
     case inspect_visual_evidence, search_by_image, search_by_video
     case candidate_detail, source_playback, cached_preview, similarity
     case library_playback, library_list, library_status, library_search, library_create, library_relink
-    case library_index, library_retry, library_cancel, library_reconcile, library_catalog
+    case library_index, library_retry, library_cancel, library_reconcile, library_catalog, library_samples
     case library, source_identity_playback, cached_preview_identity
     case collection_list, collection_detail, collection_create, collection_rename
     case collection_add_candidate, collection_add_window, collection_remove_selection
@@ -22,6 +22,7 @@ enum BridgeOperation: String, CaseIterable {
         case .library_relink: ["library_id", "path"]
         case .library_index, .library_status: ["library_id"]
         case .library_catalog: ["library_id", "limit", "offset"]
+        case .library_samples: ["library_id", "generation", "occurrence_id", "source_revision_id", "limit", "offset"]
         case .library_cancel, .library_retry, .library_reconcile: ["library_id", "job_id"]
         case .library_playback: ["library_id", "occurrence_id", "window_fingerprint", "generation"]
         case .library_search: ["library_id", "query", "top_k"]
@@ -61,6 +62,7 @@ enum BridgeOperation: String, CaseIterable {
              .library_cancel, .library_retry, .library_search, .library_playback,
              .library_reconcile: allowedArguments
         case .library_catalog: ["library_id"]
+        case .library_samples: ["library_id", "generation", "occurrence_id", "source_revision_id"]
         case .search, .search_hybrid, .search_video, .search_video_v2, .search_actual_pilot_video,
              .search_personal_local, .search_personal_local_library:
             ["query"]
@@ -100,6 +102,7 @@ enum BridgeOperation: String, CaseIterable {
                                 "completed": .integer, "total": .integer, "availability": .string]]
         case .library_reconcile: [["library_id": .string, "state": .string]]
         case .library_catalog: [["items": .array, "total": .integer, "offset": .integer]]
+        case .library_samples: [["samples": .array, "generation": .string, "total": .integer, "offset": .integer]]
         case .search, .search_hybrid: [["candidates": .array]]
         case .search_video, .search_video_v2, .search_actual_pilot_video, .search_personal_local,
              .search_by_image, .search_by_video: [["hits": .array], ["candidates": .array]]

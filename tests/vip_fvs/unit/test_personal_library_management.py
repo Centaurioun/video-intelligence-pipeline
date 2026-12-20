@@ -82,6 +82,15 @@ def test_library_catalog_reconcile_and_error_code_preservation(management):
     assert cat["result"]["total"] == 0
     assert cat["result"]["offset"] == 0
 
+    missing_generation = call("samples", library_id=key, generation="not-published",
+                              occurrence_id="occ-1", source_revision_id="rev-1")
+    assert missing_generation["status"] == "ERROR"
+    assert missing_generation["error_code"] == "LIBRARY_GENERATION_UNAVAILABLE"
+    oversized = call("samples", library_id=key, generation="x",
+                     occurrence_id="occ-1", source_revision_id="rev-1", limit=33)
+    assert oversized["status"] == "ERROR"
+    assert oversized["error_code"] == "BRIDGE_ARGUMENTS_INVALID"
+
     job = service.jobs.create_job(key, unit_ids=("u",))
     denied = call("reconcile", library_id=key, job_id="wrong-job-id")
     assert denied["status"] == "ERROR"
