@@ -494,6 +494,12 @@ private struct MediaAckPayload: Decodable {
     let accepted_hit_count: Int?
 }
 
+enum PersonalPreviewImageResult {
+    case available(NSImage)
+    case unavailable
+    case failed(String)
+}
+
 private struct MediaManifestPayload: Decodable {
     let status: String
     let scope: MediaScope
@@ -1098,8 +1104,8 @@ private struct MediaStatusScope: Decodable {
 }
 
 enum WorkspaceSection: String, CaseIterable, Identifiable {
-    case search = "AI Search", library = "Video Library", collections = "Collections"
-    case indexManager = "Index Manager", settings = "Settings"
+    case search = "Discover", library = "Library", collections = "Collections"
+    case indexManager = "Index & System", settings = "Settings"
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -2695,40 +2701,68 @@ final class DiscoveryModel: ObservableObject {
         return try decodeManagedLibraryReply(exchange.data, requestID: exchange.requestID)
     }
 
+    func loadPersonalLibraryCatalog(libraryID: String, offset: Int = 0, limit: Int = 50) async throws -> ManagedLibraryReply {
+        guard !libraryID.isEmpty, offset >= 0, (1...100).contains(limit) else { throw BridgeError.invalidArguments }
+        return try await manageLibrary(.library_catalog, [
+            "library_id": libraryID, "limit": limit, "offset": offset,
+        ])
+    }
+
     func fetchPersonalPreviewImage(libraryID: String, generationID: String,
-                                   hit: ManagedLibraryReply.Hit, profile: String = "CARD") async -> NSImage? {
-        guard !Task.isCancelled, !libraryID.isEmpty, !generationID.isEmpty else { return nil }
+                                   hit: ManagedLibraryReply.Hit, profile: String = "CARD") async -> PersonalPreviewImageResult {
+        guard !Task.isCancelled, !libraryID.isEmpty, !generationID.isEmpty else { return .unavailable }
         let settings = startupSettings
         let contextID = startupContextID
+        let selectionID = "personal:\(libraryID):\(generationID):\(hit.occurrence_id):\(hit.window_fingerprint)"
         let scope: [String: Any] = [
             "kind": "RETAINED_WINDOW",
-            "selection_id": "personal:\(libraryID):\(generationID):\(hit.occurrence_id):\(hit.window_fingerprint)",
+            "selection_id": selectionID,
         ]
         do {
             let manifest = try await mediaExchange("media_manifest", arguments: [
                 "scope": scope, "limit": 8, "offset": 0,
             ], settings: settings, as: MediaManifestPayload.self)
-            guard !Task.isCancelled, contextID == startupContextID, settings == startupSettings else { return nil }
-            guard manifest.status == "OK", manifest.result?.status == "OK",
-                  let samples = manifest.result?.samples,
-                  let sample = samples.first(where: { $0.profile == profile && $0.mediaState == .ready }),
-                  let derivativeID = sample.derivativeID else {
-                return nil
+            guard !Task.isCancelled, contextID == startupContextID, settings == startupSettings else { return .unavailable }
+            guard manifest.status == "OK" else { return .failed("MANIFEST_\(manifest.status)") }
+            guard let manifestResult = manifest.result, manifestResult.status == "OK" else {
+                return .failed("MANIFEST_INVALID")
+            }
+            guard let sample = manifestResult.samples.first(where: { $0.profile == profile }) else {
+                return .unavailable
+            }
+            guard sample.mediaState == .ready, let derivativeID = sample.derivativeID else {
+                return .unavailable
             }
             let imageResponse = try await mediaExchange("media_image", arguments: [
                 "scope": scope, "derivative_id": derivativeID,
             ], settings: settings, as: MediaImagePayload.self)
-            guard !Task.isCancelled, contextID == startupContextID, settings == startupSettings else { return nil }
-            guard imageResponse.status == "OK", imageResponse.result?.status == "OK",
-                  let encoded = imageResponse.result?.image_bytes_base64,
-                  let data = Data(base64Encoded: encoded),
+            guard !Task.isCancelled, contextID == startupContextID, settings == startupSettings else { return .unavailable }
+            guard imageResponse.status == "OK" else { return .failed("IMAGE_\(imageResponse.status)") }
+            guard let imageResult = imageResponse.result, imageResult.status == "OK",
+                  imageResult.scope == .retainedWindow(selectionID),
+                  imageResult.manifest_commitment_sha256 == manifestResult.manifest_commitment_sha256,
+                  imageResult.sample.sampleID == sample.sampleID,
+                  imageResult.sample.derivativeID == sample.derivativeID,
+                  imageResult.sample.mediaState == .ready else {
+                return .failed("IMAGE_IDENTITY_MISMATCH")
+            }
+            guard let data = Data(base64Encoded: imageResult.image_bytes_base64),
                   data.count <= 40_960,
                   let image = NSImage(data: data) else {
-                return nil
+                return .failed("IMAGE_DECODE_FAILED")
             }
-            return image
+            guard PersonalPreviewCache.decodedCost(image) <= PersonalPreviewCache.maximumSingleImageDecodedBytes else {
+                return .failed("IMAGE_DECODE_LIMIT")
+            }
+            return .available(image)
+        } catch let error as BridgeError {
+            switch error {
+            case .operationFailure(let code), .transportFailure(let code): return .failed(code)
+            case .transportUncertain(let detail): return .failed("TRANSPORT_UNCERTAIN: \(detail)")
+            default: return .failed("PREVIEW_REQUEST_FAILED")
+            }
         } catch {
-            return nil
+            return .failed("PREVIEW_REQUEST_FAILED")
         }
     }
 
@@ -5379,15 +5413,9 @@ struct VIPDesktopApp: App {
 
     var body: some Scene {
         WindowGroup("VIP Discovery") {
-            if discoveryWorkspace != nil {
-                ScrollView {
-                    PersonalLibraryManagementView(model: model).padding(24)
-                }.frame(minWidth: 800, minHeight: 620)
-            } else {
-                DiscoveryView(model: model)
-                    .frame(minWidth: WorkspacePresentation.minimumWindowWidth,
-                           minHeight: WorkspacePresentation.minimumWindowHeight)
-            }
+            DiscoveryView(model: model)
+                .frame(minWidth: WorkspacePresentation.minimumWindowWidth,
+                       minHeight: WorkspacePresentation.minimumWindowHeight)
         }
     }
 }

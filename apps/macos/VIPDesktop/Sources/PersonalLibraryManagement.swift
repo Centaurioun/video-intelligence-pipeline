@@ -21,13 +21,19 @@ struct ManagedLibraryReply: Decodable {
         let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
         var id: String { occurrence_id + window_fingerprint }
     }
+    struct CatalogItem: Decodable, Identifiable, Equatable {
+        let occurrence_id, source_revision_id, relative_path, source_sha256, index_state: String
+        var id: String { occurrence_id + ":" + source_revision_id }
+    }
     let hits: [Hit]?
+    let items: [CatalogItem]?
     let status: String
     let libraries: [Item]?
     let library_id, state, job_id, coverage, availability: String?
     let completed, total, included, excluded: Int?
     let can_index: Bool?
     let generation, source_path, error_code: String?
+    let offset: Int?
     let relative_pts, timebase_num, timebase_den: Int64?
 
     func validateStatus(for key: String) throws {
@@ -84,27 +90,69 @@ func decodeManagedLibraryReply(_ data: Data, requestID: String) throws -> Manage
 }
 
 struct PersonalPreviewCache {
+    static let maximumDecodedBytes = 10 * 1_024 * 1_024
+    static let maximumSingleImageDecodedBytes = 2 * 1_024 * 1_024
     private(set) var library = ""
     private(set) var generation: String?
     private(set) var images: [String: NSImage] = [:]
+    private(set) var decodedBytes = 0
+    private var insertionOrder: [String] = []
 
     mutating func sync(library: String, generation: String?) -> Bool {
         guard self.library != library || self.generation != generation else { return false }
         self.library = library
         self.generation = generation
         images.removeAll()
+        decodedBytes = 0
+        insertionOrder = []
         return true
     }
 
     mutating func store(_ image: NSImage, for hitID: String, library: String, generation: String?) {
         guard self.library == library, self.generation == generation else { return }
+        let cost = Self.decodedCost(image)
+        guard cost > 0, cost <= Self.maximumDecodedBytes else { return }
+        if let previous = images.removeValue(forKey: hitID) {
+            decodedBytes = max(0, decodedBytes - Self.decodedCost(previous))
+        }
+        insertionOrder.removeAll { $0 == hitID }
+        while decodedBytes + cost > Self.maximumDecodedBytes, !insertionOrder.isEmpty {
+            let oldest = insertionOrder.removeFirst()
+            if let evicted = images.removeValue(forKey: oldest) {
+                decodedBytes = max(0, decodedBytes - Self.decodedCost(evicted))
+            }
+        }
         images[hitID] = image
+        decodedBytes += cost
+        insertionOrder.append(hitID)
     }
 
     mutating func clear() {
         library = ""
         generation = nil
         images.removeAll()
+        decodedBytes = 0
+        insertionOrder = []
+    }
+
+    static func decodedCost(_ image: NSImage) -> Int {
+        var total = 0
+        for representation in image.representations where representation.pixelsWide > 0 && representation.pixelsHigh > 0 {
+            let (pixels, overflow) = representation.pixelsWide.multipliedReportingOverflow(by: representation.pixelsHigh)
+            guard !overflow else { return maximumDecodedBytes + 1 }
+            let (bytes, byteOverflow) = pixels.multipliedReportingOverflow(by: 4)
+            guard !byteOverflow else { return maximumDecodedBytes + 1 }
+            let (sum, sumOverflow) = total.addingReportingOverflow(bytes)
+            guard !sumOverflow else { return maximumDecodedBytes + 1 }
+            total = sum
+        }
+        if total > 0 { return total }
+        let width = max(1, Int(image.size.width.rounded(.up)))
+        let height = max(1, Int(image.size.height.rounded(.up)))
+        let (pixels, overflow) = width.multipliedReportingOverflow(by: height)
+        guard !overflow else { return maximumDecodedBytes + 1 }
+        let (bytes, byteOverflow) = pixels.multipliedReportingOverflow(by: 4)
+        return byteOverflow ? maximumDecodedBytes + 1 : bytes
     }
 }
 
@@ -124,11 +172,18 @@ struct PersonalLibraryManagementView: View {
     @State private var message = ""
     @State private var statusObservation = PersonalStatusObservation()
     @State private var previewCache = PersonalPreviewCache()
-    @State private var previewImages: [String: NSImage] = [:]
+    @State private var previewStates: [String: PersonalPreviewCardState] = [:]
     @State private var collectionMessage = ""
     @State private var newCollectionTitle = ""
     @State private var selectedCollectionID = ""
-    @State private var previewTask: Task<Void, Never>?
+    @State private var visiblePreviewIDs: Set<String> = []
+    @State private var pendingPreviewIDs: [String] = []
+    @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
+    @State private var previewTasks: [String: Task<Void, Never>] = [:]
+    @State private var previewInFlightCount = 0
+    @State private var sourceCatalog: [ManagedLibraryReply.CatalogItem] = []
+    @State private var sourceCatalogTotal: Int?
+    @State private var catalogMessage = ""
 
     var body: some View {
         GroupBox("Personal libraries") {
@@ -143,8 +198,9 @@ struct PersonalLibraryManagementView: View {
                         }.onChange(of: selection) { _, _ in
                             _ = statusObservation.beginRequest()
                             presentationState.selectLibrary(selection)
+                            cancelPreviewWork()
+                            previewStates = [:]
                             if previewCache.sync(library: selection, generation: nil) {
-                                previewImages = previewCache.images
                             }
                             player?.pause(); player = nil
                             detail = nil
@@ -153,6 +209,39 @@ struct PersonalLibraryManagementView: View {
                     }
                 }.disabled(busy || model.isWorking)
                 if let detail, detail.library_id == selection {
+                    GroupBox("Registered source videos") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("\(sourceCatalog.count) shown · \(sourceCatalogTotal.map(String.init) ?? "unknown") indexed occurrences")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                Spacer()
+                                Button("Refresh sources", systemImage: "arrow.clockwise") { loadSourceCatalog() }
+                                    .disabled(busy || model.isWorking)
+                            }
+                            if sourceCatalog.isEmpty {
+                                ContentUnavailableView(
+                                    detail.coverage == "UNPUBLISHED" ? "No published source catalog" : "No indexed source occurrences",
+                                    systemImage: "film.stack",
+                                    description: Text(catalogMessage.isEmpty
+                                        ? "This list comes from the selected personal library's authenticated generation. It is independent of semantic search."
+                                        : catalogMessage)
+                                )
+                            } else {
+                                ForEach(sourceCatalog) { item in
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(URL(fileURLWithPath: item.relative_path).lastPathComponent)
+                                            .font(.subheadline.weight(.medium))
+                                        Text("Occurrence \(item.occurrence_id) · revision \(item.source_revision_id)")
+                                            .font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                        Text("\(item.index_state) · source digest \(item.source_sha256)")
+                                            .font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, 3)
+                                }
+                            }
+                        }
+                    }
                     if ["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
                         HStack {
                             TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
@@ -168,14 +257,14 @@ struct PersonalLibraryManagementView: View {
                             PersonalDiscoveryResults(
                                 hits: presentationState.hits, presentation: model.workspacePresentation,
                                 selected: presentationState.selectedHit, hasSearched: presentationState.generation != nil,
-                                previewImages: previewImages,
+                                previewImages: previewCache.images,
+                                previewStates: previewStates,
+                                onPreviewVisible: enqueuePreviewIfNeeded,
+                                onPreviewHidden: previewDidDisappear,
                                 onSelect: { hitID in
                                     if hitID != presentationState.selectedHit {
                                         player?.pause(); player = nil
                                         presentationState.selectHit(hitID)
-                                    }
-                                    if let hit = presentationState.hits.first(where: { $0.id == hitID }) {
-                                        loadPreviewIfAvailable(for: hit)
                                     }
                                 },
                                 onPlay: { hit in
@@ -262,42 +351,86 @@ struct PersonalLibraryManagementView: View {
                     }
                 }
             }.preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
-                .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
+        .onAppear { request(.library_list) }
                 .onDisappear {
                     _ = statusObservation.beginRequest()
-                    previewTask?.cancel(); previewTask = nil
+                    cancelPreviewWork()
                     player?.pause(); player = nil
-                    previewCache.clear(); previewImages = [:]
+                    previewCache.clear(); previewStates = [:]
                 }
         }
     }
 
-    private func loadPreviewIfAvailable(for hit: ManagedLibraryReply.Hit) {
-        let library = selection
-        guard let generation = presentationState.generation else { return }
-        if previewCache.sync(library: library, generation: generation) {
-            previewImages = previewCache.images
+    private func enqueuePreviewIfNeeded(_ hit: ManagedLibraryReply.Hit) {
+        let id = hit.id
+        visiblePreviewIDs.insert(id)
+        guard let generation = presentationState.generation, !selection.isEmpty else { return }
+        if previewCache.sync(library: selection, generation: generation) {
+            previewStates = [:]
+            cancelPreviewWork()
         }
-        if previewCache.images[hit.id] != nil {
-            previewImages = previewCache.images
+        if previewCache.images[id] != nil {
+            previewStates[id] = .available
             return
         }
-        previewTask?.cancel()
-        previewTask = Task { @MainActor in
-            let image = await model.fetchPersonalPreviewImage(
-                libraryID: library,
-                generationID: generation,
-                hit: hit,
-                profile: "CARD"
-            )
-            guard !Task.isCancelled,
-                  selection == library,
-                  presentationState.generation == generation else { return }
-            if let image {
-                previewCache.store(image, for: hit.id, library: library, generation: generation)
-                previewImages = previewCache.images
+        if previewTasks[id] != nil { return }
+        guard previewStates[id] == nil || previewStates[id] == .notRequested else { return }
+        previewStates[id] = .loading
+        pendingPreviewHits[id] = hit
+        if !pendingPreviewIDs.contains(id) { pendingPreviewIDs.append(id) }
+        drainPreviewQueue()
+    }
+
+    private func previewDidDisappear(_ id: String) {
+        visiblePreviewIDs.remove(id)
+        pendingPreviewHits[id] = nil
+        pendingPreviewIDs.removeAll { $0 == id }
+        previewTasks[id]?.cancel()
+        if previewCache.images[id] == nil { previewStates[id] = .notRequested }
+        drainPreviewQueue()
+    }
+
+    private func drainPreviewQueue() {
+        let maximumConcurrentRequests = 3
+        while previewInFlightCount < maximumConcurrentRequests, !pendingPreviewIDs.isEmpty {
+            let id = pendingPreviewIDs.removeFirst()
+            guard visiblePreviewIDs.contains(id), let hit = pendingPreviewHits.removeValue(forKey: id),
+                  let generation = presentationState.generation else { continue }
+            let library = selection
+            previewInFlightCount += 1
+            previewTasks[id] = Task { @MainActor in
+                let result = await model.fetchPersonalPreviewImage(
+                    libraryID: library, generationID: generation, hit: hit, profile: "CARD"
+                )
+                let cancelled = Task.isCancelled
+                previewTasks[id] = nil
+                previewInFlightCount = max(0, previewInFlightCount - 1)
+                let current = selection == library && presentationState.generation == generation
+                if !cancelled && current && visiblePreviewIDs.contains(id) {
+                    switch result {
+                    case .available(let image):
+                        previewCache.store(image, for: id, library: library, generation: generation)
+                        previewStates[id] = .available
+                    case .unavailable:
+                        previewStates[id] = .unavailable
+                    case .failed(let code):
+                        previewStates[id] = .failed(code)
+                    }
+                } else if visiblePreviewIDs.contains(id),
+                          let currentHit = presentationState.hits.first(where: { $0.id == id }) {
+                    previewStates[id] = .notRequested
+                    if !current { enqueuePreviewIfNeeded(currentHit) }
+                }
+                drainPreviewQueue()
             }
         }
+    }
+
+    private func cancelPreviewWork() {
+        previewTasks.values.forEach { $0.cancel() }
+        pendingPreviewIDs = []
+        pendingPreviewHits = [:]
+        visiblePreviewIDs = []
     }
 
     private func createCollection() {
@@ -407,6 +540,12 @@ struct PersonalLibraryManagementView: View {
                     currentLibrary: selection, currentJob: detail?.job_id), !busy,
                     current.job_id == job else { return }
                 detail = current
+                if ["COMPLETE", "PARTIAL"].contains(current.coverage ?? "") {
+                    loadSourceCatalog()
+                } else {
+                    sourceCatalog = []
+                    sourceCatalogTotal = nil
+                }
                 if ["PREPARING", "RUNNING", "QUEUED", "CANCELLING"].contains(current.state ?? "") {
                     observeStatus(library: library, job: job, token: token)
                 }
@@ -440,8 +579,13 @@ struct PersonalLibraryManagementView: View {
                 if let searchToken, let generationID = result.generation {
                     let found = result.hits ?? []
                     if presentationState.accept(searchToken, generation: generationID, hits: found) {
+                        let previouslyVisible = visiblePreviewIDs
+                        cancelPreviewWork()
+                        previewStates = [:]
                         if previewCache.sync(library: selection, generation: generationID) {
-                            previewImages = previewCache.images
+                        }
+                        for hit in found where previouslyVisible.contains(hit.id) {
+                            enqueuePreviewIfNeeded(hit)
                         }
                     }
                 }
@@ -458,6 +602,29 @@ struct PersonalLibraryManagementView: View {
                 }
             } catch {
                 message = personalLibraryErrorMessage(error)
+            }
+        }
+    }
+
+    private func loadSourceCatalog() {
+        guard !selection.isEmpty else { return }
+        let library = selection
+        let generation = detail?.generation
+        catalogMessage = ""
+        Task { @MainActor in
+            do {
+                let response = try await model.loadPersonalLibraryCatalog(libraryID: library)
+                guard selection == library, detail?.generation == generation,
+                      response.status == "OK", response.library_id == library,
+                      response.offset == 0, let items = response.items, let total = response.total,
+                      total >= items.count, items.count <= 50 else { throw BridgeError.invalidPayload }
+                sourceCatalog = items
+                sourceCatalogTotal = total
+            } catch {
+                guard selection == library else { return }
+                sourceCatalog = []
+                sourceCatalogTotal = nil
+                catalogMessage = "Authenticated source catalog unavailable: \(error.localizedDescription)"
             }
         }
     }

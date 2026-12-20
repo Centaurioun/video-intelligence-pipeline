@@ -88,6 +88,41 @@ final class PersonalDiscoveryStateTests: XCTestCase {
 }
 
 extension PersonalDiscoveryStateTests {
+    func testManagedLibraryCatalogDecodesAuthenticatedSourceIdentityRows() throws {
+        let data = Data(#"{"protocol_version":1,"request_id":"catalog-1","status":"OK","result":{"status":"OK","library_id":"lib_123","items":[{"occurrence_id":"occ_123","source_revision_id":"rev_123","relative_path":"One.mp4","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","index_state":"INDEXED"}],"total":1,"offset":0}}"#.utf8)
+        let reply = try decodeManagedLibraryReply(data, requestID: "catalog-1")
+        XCTAssertEqual(reply.library_id, "lib_123")
+        XCTAssertEqual(reply.offset, 0)
+        XCTAssertEqual(reply.total, 1)
+        XCTAssertEqual(reply.items?.first?.relative_path, "One.mp4")
+        XCTAssertEqual(reply.items?.first?.source_revision_id, "rev_123")
+    }
+
+    func testAutomaticPreviewPresentationStatesRemainDistinct() {
+        let states: [PersonalPreviewCardState] = [
+            .notRequested, .loading, .available, .unavailable, .failed("MEDIA_IMAGE_FAILED"),
+        ]
+        XCTAssertEqual(Set(states.map(\.accessibilityDescription)).count, states.count)
+    }
+
+    func testPersonalPreviewCacheBoundsDecodedMemoryAndClearsOnGenerationChange() {
+        var cache = PersonalPreviewCache()
+        XCTAssertTrue(cache.sync(library: "library", generation: "g1"))
+        let image = NSImage(size: NSSize(width: 1024, height: 512))
+        image.addRepresentation(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 512,
+                                                  bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                                  isPlanar: false, colorSpaceName: .deviceRGB,
+                                                  bytesPerRow: 0, bitsPerPixel: 0)!)
+        for index in 0..<12 {
+            cache.store(image, for: "hit-\(index)", library: "library", generation: "g1")
+        }
+        XCTAssertLessThanOrEqual(cache.decodedBytes, PersonalPreviewCache.maximumDecodedBytes)
+        XCTAssertLessThanOrEqual(cache.images.count, 5)
+        XCTAssertTrue(cache.sync(library: "library", generation: "g2"))
+        XCTAssertTrue(cache.images.isEmpty)
+        XCTAssertEqual(cache.decodedBytes, 0)
+    }
+
     func testStatusObservationRejectsSupersededJobAndRequest() {
         var observation = PersonalStatusObservation()
         let token = observation.beginRequest()
@@ -121,19 +156,19 @@ extension PersonalDiscoveryStateTests {
     }
 
     @MainActor
-    func testFetchPersonalPreviewImageReturnsNilWhenCancelledOrMissingScope() async throws {
+    func testFetchPersonalPreviewImageReturnsUnavailableWhenCancelledOrMissingScope() async throws {
         let model = DiscoveryModel()
         let sampleHit = try hit()
         let emptyLib = await model.fetchPersonalPreviewImage(libraryID: "", generationID: "g1", hit: sampleHit)
-        XCTAssertNil(emptyLib)
+        guard case .unavailable = emptyLib else { return XCTFail("Missing library scope must be unavailable.") }
         let emptyGen = await model.fetchPersonalPreviewImage(libraryID: "lib-1", generationID: "", hit: sampleHit)
-        XCTAssertNil(emptyGen)
+        guard case .unavailable = emptyGen else { return XCTFail("Missing generation scope must be unavailable.") }
 
         let cancelledTask = Task { @MainActor in
             withUnsafeCurrentTask { $0?.cancel() }
             return await model.fetchPersonalPreviewImage(libraryID: "lib-1", generationID: "g1", hit: sampleHit)
         }
         let cancelledResult = await cancelledTask.value
-        XCTAssertNil(cancelledResult)
+        guard case .unavailable = cancelledResult else { return XCTFail("Cancelled preview request must be unavailable.") }
     }
 }
