@@ -3,6 +3,29 @@ import XCTest
 @testable import VIPDesktop
 
 final class PersonalLibraryManagementTests: XCTestCase {
+    func testBoundWorkspaceSelectsPersonalDesktopAndIgnoresParentOverrides() throws {
+        let settings = BridgeStartupSettings(pythonPath: "/unused/python", projectRoot: "/unused/project")
+        let workspace = "/qualification/Bound Workspace"
+        let configuration = try makeBridgeLaunchConfiguration(
+            settings: settings,
+            parentEnvironment: ["VIP_WORKSPACE": "/legacy", "PYTHONPATH": "/legacy/src"],
+            bundleWorkspace: workspace
+        )
+        XCTAssertEqual(configuration.executable, "/bin/sh")
+        XCTAssertEqual(configuration.arguments, [workspace + "/runtime/current/launchers/vip-runtime.sh", "personal-desktop"])
+        XCTAssertEqual(configuration.environment["VIP_WORKSPACE"], workspace)
+        XCTAssertNil(configuration.environment["PYTHONPATH"])
+    }
+
+    func testBoundWorkspaceRejectsDevelopmentOverrideAndRelativeBinding() {
+        var settings = BridgeStartupSettings(pythonPath: "/unused/python", projectRoot: "/unused/project")
+        XCTAssertThrowsError(try makeBridgeLaunchConfiguration(settings: settings,
+            parentEnvironment: [:], bundleWorkspace: "relative"))
+        settings.developmentRuntimeOverride = true
+        XCTAssertThrowsError(try makeBridgeLaunchConfiguration(settings: settings,
+            parentEnvironment: [:], bundleWorkspace: "/qualification"))
+    }
+
     func testRejectsMismatchedJobProgressAndDisablesUncertainRetry() throws {
         let data = Data(#"{"status":"OK","library_id":"a","state":"INTERRUPTED_UNCERTAIN","job_id":"j","completed":1,"total":2,"coverage":"PARTIAL","excluded":1,"availability":"AVAILABLE","can_index":true}"#.utf8)
         let reply = try JSONDecoder().decode(ManagedLibraryReply.self, from: data)

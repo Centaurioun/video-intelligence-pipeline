@@ -188,11 +188,12 @@ func generatedQualificationFixture(in environment: [String: String]) -> String? 
 }
 
 func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
-                                   parentEnvironment: [String: String]) throws -> BridgeLaunchConfiguration {
+                                   parentEnvironment: [String: String],
+                                   bundleWorkspace: String? = discoveryWorkspace) throws -> BridgeLaunchConfiguration {
     if generatedQualificationFixture(in: parentEnvironment) != nil && !settings.developmentRuntimeOverride {
         throw BridgeError.invalidArguments
     }
-    if let workspace = discoveryWorkspace {
+    if let workspace = bundleWorkspace {
         guard workspace.hasPrefix("/"), !settings.developmentRuntimeOverride,
               generatedQualificationFixture(in: parentEnvironment) == nil else { throw BridgeError.invalidArguments }
         let launcher = workspace + "/runtime/current/launchers/vip-runtime.sh"
