@@ -1,9 +1,15 @@
+import AppKit
 import SwiftUI
 
 struct PersonalSourceBrowser: View {
     let model: DiscoveryModel
     let libraryID: String
     let generation: String
+    let display: WorkspaceDisplay
+    let images: [String: NSImage]
+    let states: [String: PersonalPreviewCardState]
+    let onVisible: (ManagedLibraryReply.Hit) -> Void
+    let onHidden: (String) -> Void
 
     @State private var sources: [ManagedLibraryReply.CatalogSource] = []
     @State private var total = 0
@@ -15,19 +21,26 @@ struct PersonalSourceBrowser: View {
             VStack(alignment: .leading) {
                 if failed { Text("Source catalog unavailable.") }
                 ForEach(sources) { source in
-                    Button(source.relative_path) { selected = source }
-                        .disabled(source.index_state != "INDEXED")
+                    if display == .filmstrip && source.index_state == "INDEXED" {
+                        samples(for: source)
+                    } else {
+                        Button(source.relative_path) { selected = source }
+                            .disabled(source.index_state != "INDEXED")
+                    }
                 }
                 if sources.count < total {
                     Button("More sources") { Task { await load(offset: sources.count) } }
                 }
-                if let selected {
-                    PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
-                                          source: selected).id(selected.id)
-                }
+                if display != .filmstrip, let selected { samples(for: selected).id(selected.id) }
             }
         }
         .task { await load(offset: 0) }
+    }
+
+    private func samples(for source: ManagedLibraryReply.CatalogSource) -> some View {
+        PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
+            display: display, images: images, states: states, onVisible: onVisible,
+            onHidden: onHidden, source: source)
     }
 
     private func load(offset: Int) async {
@@ -48,6 +61,11 @@ private struct PersonalSourceSamples: View {
     let model: DiscoveryModel
     let libraryID: String
     let generation: String
+    let display: WorkspaceDisplay
+    let images: [String: NSImage]
+    let states: [String: PersonalPreviewCardState]
+    let onVisible: (ManagedLibraryReply.Hit) -> Void
+    let onHidden: (String) -> Void
     let source: ManagedLibraryReply.CatalogSource
     @State private var samples: [ManagedLibraryReply.SourceSample] = []
     @State private var total = 0
@@ -57,15 +75,15 @@ private struct PersonalSourceSamples: View {
         VStack(alignment: .leading) {
             Text("\(source.relative_path) · \(samples.count) of \(total) indexed windows")
             if failed { Text("Indexed windows unavailable.") }
-            ScrollView(.horizontal) {
-                LazyHStack {
-                    ForEach(samples) { sample in
-                        Text(verbatim: SourceTimingFormatting.windowSummary(
-                            startPTS: sample.start_pts, endPTSExclusive: sample.end_pts_exclusive,
-                            timebaseNumerator: sample.timebase_num, timebaseDenominator: sample.timebase_den,
-                            evidenceClass: "MATCHED"))
-                            .font(.caption.monospaced())
+            if display == .contactSheet {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 155))]) {
+                        ForEach(samples) { card($0) }
                     }
+                }.frame(maxHeight: 320)
+            } else {
+                ScrollView(.horizontal) {
+                    LazyHStack { ForEach(samples) { card($0) } }
                 }
             }
             if samples.count < total || failed {
@@ -73,6 +91,26 @@ private struct PersonalSourceSamples: View {
             }
         }
         .task { await load() }
+    }
+
+    private func card(_ sample: ManagedLibraryReply.SourceSample) -> some View {
+        let hit = ManagedLibraryReply.Hit(occurrence_id: source.occurrence_id, window_fingerprint: sample.window_fingerprint,
+            score: 0, start_pts: sample.start_pts, end_pts_exclusive: sample.end_pts_exclusive,
+            timebase_num: sample.timebase_num, timebase_den: sample.timebase_den)
+        return VStack(alignment: .leading) {
+            if let image = images[hit.id] {
+                Image(nsImage: image).resizable().scaledToFit().frame(width: 150, height: 88)
+            } else {
+                Text(states[hit.id]?.accessibilityDescription ?? "Preview not requested")
+                    .font(.caption).frame(width: 150, height: 88)
+            }
+            Text(verbatim: SourceTimingFormatting.windowSummary(
+                startPTS: sample.start_pts, endPTSExclusive: sample.end_pts_exclusive,
+                timebaseNumerator: sample.timebase_num, timebaseDenominator: sample.timebase_den,
+                evidenceClass: "MATCHED")).font(.caption.monospaced())
+        }
+        .onAppear { onVisible(hit) }
+        .onDisappear { onHidden(hit.id) }
     }
 
     private func load() async {

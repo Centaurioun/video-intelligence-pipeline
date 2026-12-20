@@ -214,13 +214,6 @@ struct PersonalLibraryManagementView: View {
                     }
                 }.disabled(busy || model.isWorking)
                 if let detail, detail.library_id == selection {
-                    if let generation = detail.generation {
-                        DisclosureGroup("Browse sources") {
-                            PersonalSourceBrowser(model: model, libraryID: selection, generation: generation)
-                                .id(generation)
-                        }
-                    }
-
                     if ["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
                         HStack {
                             TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
@@ -232,39 +225,47 @@ struct PersonalLibraryManagementView: View {
                             Button("Find moments") { request(.library_search) }
                                 .disabled(presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }.disabled(busy || model.isWorking)
-                        AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
-                            PersonalDiscoveryResults(
-                                hits: presentationState.hits, presentation: model.workspacePresentation,
-                                selected: presentationState.selectedHit, hasSearched: presentationState.generation != nil,
-                                previewImages: previewCache.images,
-                                previewStates: previewStates,
-                                onPreviewVisible: enqueuePreviewIfNeeded,
-                                onPreviewHidden: previewDidDisappear,
-                                onSelect: { hitID in
-                                    if hitID != presentationState.selectedHit {
-                                        player?.pause(); player = nil
-                                        presentationState.selectHit(hitID)
+                        if browsingSourceWindows, let generation = detail.generation {
+                            PersonalSourceBrowser(model: model, libraryID: selection, generation: generation,
+                                display: model.workspacePresentation.display, images: previewCache.images,
+                                states: previewStates, onVisible: enqueuePreviewIfNeeded,
+                                onHidden: previewDidDisappear)
+                                .id(generation + model.workspacePresentation.display.rawValue)
+                        } else {
+                            AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
+                                PersonalDiscoveryResults(
+                                    hits: presentationState.hits, presentation: model.workspacePresentation,
+                                    selected: presentationState.selectedHit, hasSearched: presentationState.generation != nil,
+                                    previewImages: previewCache.images,
+                                    previewStates: previewStates,
+                                    onPreviewVisible: enqueuePreviewIfNeeded,
+                                    onPreviewHidden: previewDidDisappear,
+                                    onSelect: { hitID in
+                                        if hitID != presentationState.selectedHit {
+                                            player?.pause(); player = nil
+                                            presentationState.selectHit(hitID)
+                                        }
+                                    },
+                                    onPlay: { hit in
+                                        presentationState.selectHit(hit.id)
+                                        play(hit)
+                                    },
+                                    onSaveToCollection: { hit in
+                                        presentationState.selectHit(hit.id)
+                                        saveToCollection(hit)
+                                    })
+                            } inspection: {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("Inspector").font(.headline)
+                                    if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
+                                        Text("Occurrence \(hit.occurrence_id)")
+                                        Text("Generation \(presentationState.generation ?? "Unavailable")").font(.caption.monospaced())
+                                        Text("PTS \(hit.start_pts)–\(hit.end_pts_exclusive) · \(hit.timebase_num)/\(hit.timebase_den)")
+                                            .font(.caption.monospaced())
                                     }
-                                },
-                                onPlay: { hit in
-                                    presentationState.selectHit(hit.id)
-                                    play(hit)
-                                },
-                                onSaveToCollection: { hit in
-                                    presentationState.selectHit(hit.id)
-                                    saveToCollection(hit)
-                                })
-                        } inspection: {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Inspector").font(.headline)
-                                if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
-                                    Text("Occurrence \(hit.occurrence_id)")
-                                    Text("Generation \(presentationState.generation ?? "Unavailable")").font(.caption.monospaced())
-                                    Text("PTS \(hit.start_pts)–\(hit.end_pts_exclusive) · \(hit.timebase_num)/\(hit.timebase_den)")
-                                        .font(.caption.monospaced())
-                                }
-                            }.padding(12)
-                        }.frame(height: 300).disabled(busy || model.isWorking)
+                                }.padding(12)
+                            }.frame(height: 300).disabled(busy || model.isWorking)
+                        }
                         if let player { VideoPlayer(player: player).frame(height: 320) }
                     }
                     Text(detail.summary).font(.callout)
@@ -340,15 +341,22 @@ struct PersonalLibraryManagementView: View {
         }
     }
 
+    private var browsingSourceWindows: Bool {
+        [.filmstrip, .contactSheet].contains(model.workspacePresentation.display)
+    }
+
+    private var previewGeneration: String? {
+        browsingSourceWindows ? detail?.generation : presentationState.generation
+    }
+
     private func enqueuePreviewIfNeeded(_ hit: ManagedLibraryReply.Hit) {
         let id = hit.id
-        visiblePreviewIDs.insert(id)
-        guard let generation = presentationState.generation, !selection.isEmpty else { return }
+        guard let generation = previewGeneration, !selection.isEmpty else { return }
         if previewCache.sync(library: selection, generation: generation) {
-
             previewStates = [:]
             cancelPreviewWork()
         }
+        visiblePreviewIDs.insert(id)
         if previewCache.images[id] != nil {
             previewStates[id] = .available
             return
@@ -374,7 +382,7 @@ struct PersonalLibraryManagementView: View {
         while previewInFlightCount < PersonalPreviewCache.maximumConcurrentRequests, !pendingPreviewIDs.isEmpty {
             let id = pendingPreviewIDs.removeFirst()
             guard visiblePreviewIDs.contains(id), let hit = pendingPreviewHits.removeValue(forKey: id),
-                  let generation = presentationState.generation else { continue }
+                  let generation = previewGeneration else { continue }
             let library = selection
             previewInFlightCount += 1
             previewTasks[id] = Task { @MainActor in
@@ -384,22 +392,20 @@ struct PersonalLibraryManagementView: View {
                 let cancelled = Task.isCancelled
                 previewTasks[id] = nil
                 previewInFlightCount = max(0, previewInFlightCount - 1)
-                let current = selection == library && presentationState.generation == generation
+                let current = selection == library && previewGeneration == generation
                 if !cancelled && current && visiblePreviewIDs.contains(id) {
                     switch result {
                     case .available(let image):
                         previewCache.store(image, for: id, library: library, generation: generation)
-
                         previewStates[id] = .available
                     case .unavailable:
                         previewStates[id] = .unavailable
                     case .failed(let code):
                         previewStates[id] = .failed(code)
                     }
-                } else if visiblePreviewIDs.contains(id),
-                          let currentHit = presentationState.hits.first(where: { $0.id == id }) {
+                } else if visiblePreviewIDs.contains(id) {
                     previewStates[id] = .notRequested
-                    if !current { enqueuePreviewIfNeeded(currentHit) }
+                    if current { enqueuePreviewIfNeeded(hit) }
                 }
                 drainPreviewQueue()
             }
