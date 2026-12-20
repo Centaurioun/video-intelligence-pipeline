@@ -26,10 +26,8 @@ struct LibraryWorkspaceView: View {
                         Button("Refresh", systemImage: "arrow.clockwise") { model.loadLibraryCatalog(filter: filter) }
                             .disabled(model.isWorking)
                     }
-                    if model.startupSettings.developmentRuntimeOverride, generatedQualificationFixture(in: ProcessInfo.processInfo.environment) != nil {
-                        PersonalLibraryManagementView(model: model)
-                    }
-                    Text("Metadata catalog browsing is independent of AI search and does not request media imagery.")
+                    PersonalLibraryManagementView(model: model)
+                    Text("Workspace media metadata browsing is separate from registered personal-library sources and semantic search.")
                         .font(.caption).foregroundStyle(.secondary)
                     Text(model.libraryCatalogScope.disclosure)
                         .font(.caption).foregroundStyle(.secondary)

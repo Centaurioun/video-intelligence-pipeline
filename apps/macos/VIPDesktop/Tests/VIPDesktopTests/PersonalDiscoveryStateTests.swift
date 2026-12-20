@@ -88,6 +88,16 @@ final class PersonalDiscoveryStateTests: XCTestCase {
 }
 
 extension PersonalDiscoveryStateTests {
+    func testManagedLibraryCatalogDecodesAuthenticatedSourceIdentityRows() throws {
+        let data = Data(#"{"protocol_version":1,"request_id":"catalog-1","status":"OK","result":{"status":"OK","library_id":"lib_123","items":[{"occurrence_id":"occ_123","source_revision_id":"rev_123","relative_path":"One.mp4","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","index_state":"INDEXED"}],"total":1,"offset":0}}"#.utf8)
+        let reply = try decodeManagedLibraryReply(data, requestID: "catalog-1")
+        XCTAssertEqual(reply.library_id, "lib_123")
+        XCTAssertEqual(reply.offset, 0)
+        XCTAssertEqual(reply.total, 1)
+        XCTAssertEqual(reply.items?.first?.relative_path, "One.mp4")
+        XCTAssertEqual(reply.items?.first?.source_revision_id, "rev_123")
+    }
+
     func testAutomaticPreviewPresentationStatesRemainDistinct() {
         let states: [PersonalPreviewCardState] = [
             .notRequested, .loading, .available, .unavailable, .failed("MEDIA_IMAGE_FAILED"),

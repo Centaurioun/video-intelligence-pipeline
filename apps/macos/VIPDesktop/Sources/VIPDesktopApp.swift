@@ -1104,8 +1104,8 @@ private struct MediaStatusScope: Decodable {
 }
 
 enum WorkspaceSection: String, CaseIterable, Identifiable {
-    case search = "AI Search", library = "Video Library", collections = "Collections"
-    case indexManager = "Index Manager", settings = "Settings"
+    case search = "Discover", library = "Library", collections = "Collections"
+    case indexManager = "Index & System", settings = "Settings"
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -2699,6 +2699,13 @@ final class DiscoveryModel: ObservableObject {
         }.value
         guard settings == startupSettings else { throw BridgeError.staleOperation }
         return try decodeManagedLibraryReply(exchange.data, requestID: exchange.requestID)
+    }
+
+    func loadPersonalLibraryCatalog(libraryID: String, offset: Int = 0, limit: Int = 50) async throws -> ManagedLibraryReply {
+        guard !libraryID.isEmpty, offset >= 0, (1...100).contains(limit) else { throw BridgeError.invalidArguments }
+        return try await manageLibrary(.library_catalog, [
+            "library_id": libraryID, "limit": limit, "offset": offset,
+        ])
     }
 
     func fetchPersonalPreviewImage(libraryID: String, generationID: String,
@@ -5406,15 +5413,9 @@ struct VIPDesktopApp: App {
 
     var body: some Scene {
         WindowGroup("VIP Discovery") {
-            if discoveryWorkspace != nil {
-                ScrollView {
-                    PersonalLibraryManagementView(model: model).padding(24)
-                }.frame(minWidth: 800, minHeight: 620)
-            } else {
-                DiscoveryView(model: model)
-                    .frame(minWidth: WorkspacePresentation.minimumWindowWidth,
-                           minHeight: WorkspacePresentation.minimumWindowHeight)
-            }
+            DiscoveryView(model: model)
+                .frame(minWidth: WorkspacePresentation.minimumWindowWidth,
+                       minHeight: WorkspacePresentation.minimumWindowHeight)
         }
     }
 }

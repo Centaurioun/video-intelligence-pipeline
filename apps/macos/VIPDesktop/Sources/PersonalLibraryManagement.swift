@@ -21,13 +21,19 @@ struct ManagedLibraryReply: Decodable {
         let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
         var id: String { occurrence_id + window_fingerprint }
     }
+    struct CatalogItem: Decodable, Identifiable, Equatable {
+        let occurrence_id, source_revision_id, relative_path, source_sha256, index_state: String
+        var id: String { occurrence_id + ":" + source_revision_id }
+    }
     let hits: [Hit]?
+    let items: [CatalogItem]?
     let status: String
     let libraries: [Item]?
     let library_id, state, job_id, coverage, availability: String?
     let completed, total, included, excluded: Int?
     let can_index: Bool?
     let generation, source_path, error_code: String?
+    let offset: Int?
     let relative_pts, timebase_num, timebase_den: Int64?
 
     func validateStatus(for key: String) throws {
@@ -175,6 +181,9 @@ struct PersonalLibraryManagementView: View {
     @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
     @State private var previewTasks: [String: Task<Void, Never>] = [:]
     @State private var previewInFlightCount = 0
+    @State private var sourceCatalog: [ManagedLibraryReply.CatalogItem] = []
+    @State private var sourceCatalogTotal: Int?
+    @State private var catalogMessage = ""
 
     var body: some View {
         GroupBox("Personal libraries") {
@@ -200,6 +209,39 @@ struct PersonalLibraryManagementView: View {
                     }
                 }.disabled(busy || model.isWorking)
                 if let detail, detail.library_id == selection {
+                    GroupBox("Registered source videos") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("\(sourceCatalog.count) shown · \(sourceCatalogTotal.map(String.init) ?? "unknown") indexed occurrences")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                Spacer()
+                                Button("Refresh sources", systemImage: "arrow.clockwise") { loadSourceCatalog() }
+                                    .disabled(busy || model.isWorking)
+                            }
+                            if sourceCatalog.isEmpty {
+                                ContentUnavailableView(
+                                    detail.coverage == "UNPUBLISHED" ? "No published source catalog" : "No indexed source occurrences",
+                                    systemImage: "film.stack",
+                                    description: Text(catalogMessage.isEmpty
+                                        ? "This list comes from the selected personal library's authenticated generation. It is independent of semantic search."
+                                        : catalogMessage)
+                                )
+                            } else {
+                                ForEach(sourceCatalog) { item in
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(URL(fileURLWithPath: item.relative_path).lastPathComponent)
+                                            .font(.subheadline.weight(.medium))
+                                        Text("Occurrence \(item.occurrence_id) · revision \(item.source_revision_id)")
+                                            .font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                        Text("\(item.index_state) · source digest \(item.source_sha256)")
+                                            .font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, 3)
+                                }
+                            }
+                        }
+                    }
                     if ["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
                         HStack {
                             TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
@@ -309,7 +351,7 @@ struct PersonalLibraryManagementView: View {
                     }
                 }
             }.preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
-                .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
+        .onAppear { request(.library_list) }
                 .onDisappear {
                     _ = statusObservation.beginRequest()
                     cancelPreviewWork()
@@ -498,6 +540,12 @@ struct PersonalLibraryManagementView: View {
                     currentLibrary: selection, currentJob: detail?.job_id), !busy,
                     current.job_id == job else { return }
                 detail = current
+                if ["COMPLETE", "PARTIAL"].contains(current.coverage ?? "") {
+                    loadSourceCatalog()
+                } else {
+                    sourceCatalog = []
+                    sourceCatalogTotal = nil
+                }
                 if ["PREPARING", "RUNNING", "QUEUED", "CANCELLING"].contains(current.state ?? "") {
                     observeStatus(library: library, job: job, token: token)
                 }
@@ -554,6 +602,29 @@ struct PersonalLibraryManagementView: View {
                 }
             } catch {
                 message = personalLibraryErrorMessage(error)
+            }
+        }
+    }
+
+    private func loadSourceCatalog() {
+        guard !selection.isEmpty else { return }
+        let library = selection
+        let generation = detail?.generation
+        catalogMessage = ""
+        Task { @MainActor in
+            do {
+                let response = try await model.loadPersonalLibraryCatalog(libraryID: library)
+                guard selection == library, detail?.generation == generation,
+                      response.status == "OK", response.library_id == library,
+                      response.offset == 0, let items = response.items, let total = response.total,
+                      total >= items.count, items.count <= 50 else { throw BridgeError.invalidPayload }
+                sourceCatalog = items
+                sourceCatalogTotal = total
+            } catch {
+                guard selection == library else { return }
+                sourceCatalog = []
+                sourceCatalogTotal = nil
+                catalogMessage = "Authenticated source catalog unavailable: \(error.localizedDescription)"
             }
         }
     }
