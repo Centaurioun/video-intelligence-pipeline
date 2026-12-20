@@ -131,4 +131,18 @@ extension PersonalLibraryManagementTests {
         let ready = await task.value
         XCTAssertFalse(ready)
     }
+
+    func testSavedCollectionReferenceFormattingAndErrorMapping() throws {
+        let hit = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"fp-1","score":0.9,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+        let ref = formatSavedCollectionReference(library: "lib-1", generation: "gen-2", hit: hit)
+        XCTAssertEqual(ref, "lib-1:gen-2:occ-1:fp-1:10-20@1/30")
+        let fallbackRef = formatSavedCollectionReference(library: "lib-1", generation: nil, hit: hit)
+        XCTAssertEqual(fallbackRef, "lib-1:unknown:occ-1:fp-1:10-20@1/30")
+        XCTAssertEqual(
+            personalLibraryErrorMessage(BridgeError.operationFailure("COLLECTION_UNAVAILABLE")),
+            "Local operation failed (COLLECTION_UNAVAILABLE). Refresh the library and try again."
+        )
+    }
 }

@@ -96,4 +96,27 @@ extension PersonalDiscoveryStateTests {
         _ = observation.beginRequest()
         XCTAssertFalse(observation.matches(token, library: "a", job: "j", currentLibrary: "a", currentJob: "j"))
     }
+
+    func testPreviewCacheClearsOnLibraryOrGenerationChange() {
+        var cache = PersonalPreviewCache()
+        let image = NSImage(size: NSSize(width: 2, height: 2))
+        XCTAssertTrue(cache.sync(library: "lib-a", generation: "g1"))
+        cache.store(image, for: "hit-1", library: "lib-a", generation: "g1")
+        XCTAssertNotNil(cache.images["hit-1"])
+
+        // Mismatched generation store is ignored
+        cache.store(image, for: "hit-stale", library: "lib-a", generation: "g0")
+        XCTAssertNil(cache.images["hit-stale"])
+
+        // Generation change clears cached previews
+        XCTAssertTrue(cache.sync(library: "lib-a", generation: "g2"))
+        XCTAssertTrue(cache.images.isEmpty)
+
+        cache.store(image, for: "hit-2", library: "lib-a", generation: "g2")
+        XCTAssertNotNil(cache.images["hit-2"])
+
+        // Library change clears cached previews
+        XCTAssertTrue(cache.sync(library: "lib-b", generation: "g2"))
+        XCTAssertTrue(cache.images.isEmpty)
+    }
 }

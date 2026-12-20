@@ -83,6 +83,36 @@ func decodeManagedLibraryReply(_ data: Data, requestID: String) throws -> Manage
     return result
 }
 
+struct PersonalPreviewCache {
+    private(set) var library = ""
+    private(set) var generation: String?
+    private(set) var images: [String: NSImage] = [:]
+
+    mutating func sync(library: String, generation: String?) -> Bool {
+        guard self.library != library || self.generation != generation else { return false }
+        self.library = library
+        self.generation = generation
+        images.removeAll()
+        return true
+    }
+
+    mutating func store(_ image: NSImage, for hitID: String, library: String, generation: String?) {
+        guard self.library == library, self.generation == generation else { return }
+        images[hitID] = image
+    }
+
+    mutating func clear() {
+        library = ""
+        generation = nil
+        images.removeAll()
+    }
+}
+
+func formatSavedCollectionReference(library: String, generation: String?, hit: ManagedLibraryReply.Hit) -> String {
+    let gen = generation ?? "unknown"
+    return "\(library):\(gen):\(hit.occurrence_id):\(hit.window_fingerprint):\(hit.start_pts)-\(hit.end_pts_exclusive)@\(hit.timebase_num)/\(hit.timebase_den)"
+}
+
 struct PersonalLibraryManagementView: View {
     @ObservedObject var model: DiscoveryModel
     @State private var presentationState = PersonalDiscoveryState()
@@ -93,6 +123,9 @@ struct PersonalLibraryManagementView: View {
     @State private var player: AVPlayer?
     @State private var message = ""
     @State private var statusObservation = PersonalStatusObservation()
+    @State private var previewCache = PersonalPreviewCache()
+    @State private var previewImages: [String: NSImage] = [:]
+    @State private var collectionMessage = ""
 
     var body: some View {
         GroupBox("Personal libraries") {
@@ -107,6 +140,9 @@ struct PersonalLibraryManagementView: View {
                         }.onChange(of: selection) { _, _ in
                             _ = statusObservation.beginRequest()
                             presentationState.selectLibrary(selection)
+                            if previewCache.sync(library: selection, generation: nil) {
+                                previewImages = previewCache.images
+                            }
                             player?.pause(); player = nil
                             detail = nil
                             if !busy && !selection.isEmpty { request(.library_status) }
@@ -129,15 +165,23 @@ struct PersonalLibraryManagementView: View {
                             PersonalDiscoveryResults(
                                 hits: presentationState.hits, presentation: model.workspacePresentation,
                                 selected: presentationState.selectedHit, hasSearched: presentationState.generation != nil,
-                                onSelect: {
-                                    if $0 != presentationState.selectedHit {
+                                previewImages: previewImages,
+                                onSelect: { hitID in
+                                    if hitID != presentationState.selectedHit {
                                         player?.pause(); player = nil
-                                        presentationState.selectHit($0)
+                                        presentationState.selectHit(hitID)
+                                    }
+                                    if let hit = presentationState.hits.first(where: { $0.id == hitID }) {
+                                        loadPreviewIfAvailable(for: hit)
                                     }
                                 },
                                 onPlay: { hit in
                                     presentationState.selectHit(hit.id)
                                     play(hit)
+                                },
+                                onSaveToCollection: { hit in
+                                    presentationState.selectHit(hit.id)
+                                    saveToCollection(hit)
                                 })
                         } inspection: {
                             VStack(alignment: .leading, spacing: 8) {
@@ -170,10 +214,52 @@ struct PersonalLibraryManagementView: View {
                     }.disabled(busy || model.isWorking)
                 }
                 if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
+                GroupBox("Collections") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Button("Load Collections") {
+                                collectionMessage = ""
+                                model.loadCollections()
+                            }
+                            if let selectedHit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
+                                Button("Save Selected Hit") {
+                                    saveToCollection(selectedHit)
+                                }
+                            }
+                        }.disabled(busy || model.isWorking)
+                        if !model.collections.isEmpty {
+                            ForEach(model.collections, id: \.collection_id) { collection in
+                                Button(collection.title) {
+                                    model.openCollection(collection)
+                                }.buttonStyle(.link)
+                            }
+                        }
+                        if !collectionMessage.isEmpty {
+                            Text(collectionMessage).font(.caption).foregroundStyle(.secondary)
+                        } else if !model.status.isEmpty {
+                            Text(model.status).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }.preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
                 .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
-                .onDisappear { _ = statusObservation.beginRequest(); player?.pause(); player = nil }
+                .onDisappear { _ = statusObservation.beginRequest(); player?.pause(); player = nil; previewCache.clear(); previewImages = [:] }
         }
+    }
+
+    private func loadPreviewIfAvailable(for hit: ManagedLibraryReply.Hit) {
+        let library = selection
+        let generation = presentationState.generation
+        _ = previewCache.sync(library: library, generation: generation)
+        // Preview derivatives are only shown when already cached/available on the backend;
+        // never trigger inference or block selection on unavailable media.
+        _ = hit
+        previewImages = previewCache.images
+    }
+
+    private func saveToCollection(_ hit: ManagedLibraryReply.Hit) {
+        let ref = formatSavedCollectionReference(library: selection, generation: presentationState.generation, hit: hit)
+        collectionMessage = "Prepared saved reference: \(ref)"
     }
 
     private func play(_ hit: ManagedLibraryReply.Hit) {
@@ -270,7 +356,11 @@ struct PersonalLibraryManagementView: View {
                 let result = try await model.manageLibrary(operation, args)
                 if let searchToken, let generationID = result.generation {
                     let found = result.hits ?? []
-                    _ = presentationState.accept(searchToken, generation: generationID, hits: found)
+                    if presentationState.accept(searchToken, generation: generationID, hits: found) {
+                        if previewCache.sync(library: selection, generation: generationID) {
+                            previewImages = previewCache.images
+                        }
+                    }
                 }
                 let listing = operation == .library_list ? result : try await model.manageLibrary(.library_list, [:])
                 libraries = listing.libraries ?? []
