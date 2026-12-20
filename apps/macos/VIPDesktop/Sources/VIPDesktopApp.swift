@@ -1921,6 +1921,7 @@ final class DiscoveryModel: ObservableObject {
         set { libraryPreviewPresentation.setPreview(libraryPreviewPresentation.preview, status: newValue) }
     }
     @Published var collections: [BridgeCollection] = []
+    @Published var personalCollectionError: String? = nil
     @Published var selectedCollection: BridgeCollection?
     @Published var savedSelections: [BridgeSavedSelection] = []
     @Published private(set) var savedWindowReferences: [BridgeSavedWindowReference] = []
@@ -2692,6 +2693,145 @@ final class DiscoveryModel: ObservableObject {
         }.value
         guard settings == startupSettings else { throw BridgeError.staleOperation }
         return try decodeManagedLibraryReply(exchange.data, requestID: exchange.requestID)
+    }
+
+    func fetchPersonalPreviewImage(libraryID: String, generationID: String,
+                                   hit: ManagedLibraryReply.Hit, profile: String = "CARD") async -> NSImage? {
+        guard !Task.isCancelled, !libraryID.isEmpty, !generationID.isEmpty else { return nil }
+        let settings = startupSettings
+        let contextID = startupContextID
+        let scope: [String: Any] = [
+            "library_id": libraryID,
+            "generation": generationID,
+            "occurrence_id": hit.occurrence_id,
+            "window_fingerprint": hit.window_fingerprint,
+            "start_pts": hit.start_pts,
+            "end_pts_exclusive": hit.end_pts_exclusive,
+            "timebase_num": hit.timebase_num,
+            "timebase_den": hit.timebase_den,
+        ]
+        do {
+            let manifest = try await mediaExchange("media_manifest", arguments: [
+                "scope": scope, "limit": 8, "offset": 0,
+            ], settings: settings, as: MediaManifestPayload.self)
+            guard !Task.isCancelled, contextID == startupContextID, settings == startupSettings else { return nil }
+            guard manifest.status == "OK", manifest.result?.status == "OK",
+                  let samples = manifest.result?.samples,
+                  let sample = samples.first(where: { $0.profile == profile && $0.mediaState == .ready }),
+                  let derivativeID = sample.derivativeID else {
+                return nil
+            }
+            let imageResponse = try await mediaExchange("media_image", arguments: [
+                "scope": scope, "derivative_id": derivativeID,
+            ], settings: settings, as: MediaImagePayload.self)
+            guard !Task.isCancelled, contextID == startupContextID, settings == startupSettings else { return nil }
+            guard imageResponse.status == "OK", imageResponse.result?.status == "OK",
+                  let encoded = imageResponse.result?.image_bytes_base64,
+                  let data = Data(base64Encoded: encoded),
+                  data.count <= 40_960,
+                  let image = NSImage(data: data) else {
+                return nil
+            }
+            return image
+        } catch {
+            return nil
+        }
+    }
+
+    func createPersonalCollection(title: String) async throws -> BridgeCollection {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            let error = BridgeError.invalidArguments
+            personalCollectionError = personalLibraryErrorMessage(error)
+            throw error
+        }
+        let settings = startupSettings
+        let contextID = startupContextID
+        do {
+            let data = try await Task.detached { [bridge] in
+                try await bridge.performOnIOWorker {
+                    try bridge.run(settings: settings, operation: "collection_create", arguments: ["title": trimmed])
+                }
+            }.value
+            guard contextID == startupContextID, settings == startupSettings else {
+                throw BridgeError.staleOperation
+            }
+            let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+            guard envelope.status == "OK", let item = envelope.result?.collection,
+                  !item.collection_id.isEmpty,
+                  !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                if ["ERROR", "UNAVAILABLE"].contains(envelope.status) {
+                    throw BridgeError.operationFailure(envelope.error_code ?? envelope.result?.error_code ?? envelope.status)
+                }
+                throw BridgeError.invalidPayload
+            }
+            personalCollectionError = nil
+            if !collections.contains(where: { $0.collection_id == item.collection_id }) {
+                collections.append(item)
+            }
+            selectedCollection = item
+            return item
+        } catch {
+            if contextID == startupContextID, settings == startupSettings {
+                personalCollectionError = personalLibraryErrorMessage(error)
+            }
+            throw error
+        }
+    }
+
+    func savePersonalHitToCollection(collectionID: String, libraryID: String,
+                                     generationID: String, hit: ManagedLibraryReply.Hit) async throws -> BridgeCollection {
+        guard !collectionID.isEmpty, !libraryID.isEmpty, !generationID.isEmpty else {
+            let error = BridgeError.invalidArguments
+            personalCollectionError = personalLibraryErrorMessage(error)
+            throw error
+        }
+        let settings = startupSettings
+        let contextID = startupContextID
+        let hitPayload: [String: Any] = [
+            "library_id": libraryID,
+            "generation": generationID,
+            "occurrence_id": hit.occurrence_id,
+            "window_fingerprint": hit.window_fingerprint,
+            "score": hit.score,
+            "start_pts": hit.start_pts,
+            "end_pts_exclusive": hit.end_pts_exclusive,
+            "timebase_num": hit.timebase_num,
+            "timebase_den": hit.timebase_den,
+        ]
+        let box = BridgeRequestArgumentsBox([
+            "collection_id": collectionID,
+            "hit": hitPayload,
+        ])
+        do {
+            let data = try await Task.detached { [bridge] in
+                try await bridge.performOnIOWorker {
+                    try bridge.run(settings: settings, operation: BridgeOperation.collection_add_window.rawValue,
+                                   arguments: box.arguments)
+                }
+            }.value
+            guard contextID == startupContextID, settings == startupSettings else {
+                throw BridgeError.staleOperation
+            }
+            let envelope = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+            guard envelope.status == "OK" else {
+                throw BridgeError.operationFailure(envelope.error_code ?? envelope.result?.error_code ?? envelope.status)
+            }
+            personalCollectionError = nil
+            if let item = envelope.result?.collection {
+                return item
+            }
+            if let existing = collections.first(where: { $0.collection_id == collectionID }) {
+                return existing
+            }
+            return BridgeCollection(collection_id: collectionID, title: collectionID,
+                                    created_at: "", updated_at: "")
+        } catch {
+            if contextID == startupContextID, settings == startupSettings {
+                personalCollectionError = personalLibraryErrorMessage(error)
+            }
+            throw error
+        }
     }
 
     private func mediaExchange<Result: Decodable>(_ operation: String, arguments: [String: Any],

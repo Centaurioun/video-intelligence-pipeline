@@ -145,4 +145,25 @@ extension PersonalLibraryManagementTests {
             "Local operation failed (COLLECTION_UNAVAILABLE). Refresh the library and try again."
         )
     }
+
+    @MainActor
+    func testPersonalCollectionCreateAndSaveSetSanitizedErrorOnInvalidInput() async throws {
+        let model = DiscoveryModel()
+        do {
+            _ = try await model.createPersonalCollection(title: "   ")
+            XCTFail("Expected invalidArguments error")
+        } catch {
+            XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.invalidArguments))
+        }
+
+        let hit = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"fp-1","score":0.9,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+        do {
+            _ = try await model.savePersonalHitToCollection(collectionID: "", libraryID: "lib-1", generationID: "g1", hit: hit)
+            XCTFail("Expected invalidArguments error")
+        } catch {
+            XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.invalidArguments))
+        }
+    }
 }

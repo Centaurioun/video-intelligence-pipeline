@@ -126,6 +126,9 @@ struct PersonalLibraryManagementView: View {
     @State private var previewCache = PersonalPreviewCache()
     @State private var previewImages: [String: NSImage] = [:]
     @State private var collectionMessage = ""
+    @State private var newCollectionTitle = ""
+    @State private var selectedCollectionID = ""
+    @State private var previewTask: Task<Void, Never>?
 
     var body: some View {
         GroupBox("Personal libraries") {
@@ -217,7 +220,15 @@ struct PersonalLibraryManagementView: View {
                 GroupBox("Collections") {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Button("Load Collections") {
+                            TextField("New collection title", text: $newCollectionTitle)
+                                .textFieldStyle(.roundedBorder)
+                            Button("Create Collection") {
+                                createCollection()
+                            }
+                            .disabled(newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }.disabled(busy || model.isWorking)
+                        HStack {
+                            Button("Reload Collections") {
                                 collectionMessage = ""
                                 model.loadCollections()
                             }
@@ -225,16 +236,25 @@ struct PersonalLibraryManagementView: View {
                                 Button("Save Selected Hit") {
                                     saveToCollection(selectedHit)
                                 }
+                                .disabled(selectedCollectionID.isEmpty)
                             }
                         }.disabled(busy || model.isWorking)
                         if !model.collections.isEmpty {
-                            ForEach(model.collections, id: \.collection_id) { collection in
-                                Button(collection.title) {
+                            Picker("Collection", selection: $selectedCollectionID) {
+                                Text("Select a collection").tag("")
+                                ForEach(model.collections, id: \.collection_id) { collection in
+                                    Text(collection.title).tag(collection.collection_id)
+                                }
+                            }
+                            .onChange(of: selectedCollectionID) { _, newValue in
+                                if let collection = model.collections.first(where: { $0.collection_id == newValue }) {
                                     model.openCollection(collection)
-                                }.buttonStyle(.link)
+                                }
                             }
                         }
-                        if !collectionMessage.isEmpty {
+                        if let error = model.personalCollectionError, !error.isEmpty {
+                            Text(error).font(.caption).foregroundStyle(.red)
+                        } else if !collectionMessage.isEmpty {
                             Text(collectionMessage).font(.caption).foregroundStyle(.secondary)
                         } else if !model.status.isEmpty {
                             Text(model.status).font(.caption).foregroundStyle(.secondary)
@@ -243,23 +263,86 @@ struct PersonalLibraryManagementView: View {
                 }
             }.preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
                 .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
-                .onDisappear { _ = statusObservation.beginRequest(); player?.pause(); player = nil; previewCache.clear(); previewImages = [:] }
+                .onDisappear {
+                    _ = statusObservation.beginRequest()
+                    previewTask?.cancel(); previewTask = nil
+                    player?.pause(); player = nil
+                    previewCache.clear(); previewImages = [:]
+                }
         }
     }
 
     private func loadPreviewIfAvailable(for hit: ManagedLibraryReply.Hit) {
         let library = selection
-        let generation = presentationState.generation
-        _ = previewCache.sync(library: library, generation: generation)
-        // Preview derivatives are only shown when already cached/available on the backend;
-        // never trigger inference or block selection on unavailable media.
-        _ = hit
-        previewImages = previewCache.images
+        guard let generation = presentationState.generation else { return }
+        if previewCache.sync(library: library, generation: generation) {
+            previewImages = previewCache.images
+        }
+        if previewCache.images[hit.id] != nil {
+            previewImages = previewCache.images
+            return
+        }
+        previewTask?.cancel()
+        previewTask = Task { @MainActor in
+            let image = await model.fetchPersonalPreviewImage(
+                libraryID: library,
+                generationID: generation,
+                hit: hit,
+                profile: "CARD"
+            )
+            guard !Task.isCancelled,
+                  selection == library,
+                  presentationState.generation == generation else { return }
+            if let image {
+                previewCache.store(image, for: hit.id, library: library, generation: generation)
+                previewImages = previewCache.images
+            }
+        }
+    }
+
+    private func createCollection() {
+        let title = newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        collectionMessage = ""
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                let created = try await model.createPersonalCollection(title: title)
+                selectedCollectionID = created.collection_id
+                newCollectionTitle = ""
+                collectionMessage = "Created collection \"\(created.title)\"."
+            } catch {
+                collectionMessage = personalLibraryErrorMessage(error)
+            }
+        }
     }
 
     private func saveToCollection(_ hit: ManagedLibraryReply.Hit) {
-        let ref = formatSavedCollectionReference(library: selection, generation: presentationState.generation, hit: hit)
-        collectionMessage = "Prepared saved reference: \(ref)"
+        guard let generation = presentationState.generation else { return }
+        guard !selectedCollectionID.isEmpty else {
+            let ref = formatSavedCollectionReference(library: selection, generation: generation, hit: hit)
+            collectionMessage = "Select or create a collection first. Reference: \(ref)"
+            return
+        }
+        let targetCollectionID = selectedCollectionID
+        let library = selection
+        collectionMessage = ""
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                let saved = try await model.savePersonalHitToCollection(
+                    collectionID: targetCollectionID,
+                    libraryID: library,
+                    generationID: generation,
+                    hit: hit
+                )
+                collectionMessage = "Saved to \"\(saved.title)\"."
+            } catch {
+                collectionMessage = personalLibraryErrorMessage(error)
+            }
+        }
     }
 
     private func play(_ hit: ManagedLibraryReply.Hit) {

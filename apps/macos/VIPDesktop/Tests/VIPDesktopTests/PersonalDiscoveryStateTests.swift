@@ -119,4 +119,21 @@ extension PersonalDiscoveryStateTests {
         XCTAssertTrue(cache.sync(library: "lib-b", generation: "g2"))
         XCTAssertTrue(cache.images.isEmpty)
     }
+
+    @MainActor
+    func testFetchPersonalPreviewImageReturnsNilWhenCancelledOrMissingScope() async throws {
+        let model = DiscoveryModel()
+        let sampleHit = try hit()
+        let emptyLib = await model.fetchPersonalPreviewImage(libraryID: "", generationID: "g1", hit: sampleHit)
+        XCTAssertNil(emptyLib)
+        let emptyGen = await model.fetchPersonalPreviewImage(libraryID: "lib-1", generationID: "", hit: sampleHit)
+        XCTAssertNil(emptyGen)
+
+        let cancelledTask = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await model.fetchPersonalPreviewImage(libraryID: "lib-1", generationID: "g1", hit: sampleHit)
+        }
+        let cancelledResult = await cancelledTask.value
+        XCTAssertNil(cancelledResult)
+    }
 }
