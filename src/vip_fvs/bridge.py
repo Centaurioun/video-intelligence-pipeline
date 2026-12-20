@@ -654,6 +654,9 @@ class BridgeServer:
         if operation == "collection_add_candidate":
             return self._desktop(lambda ws: ws.add_candidate(arguments["collection_id"], arguments["candidate_ref"]))
         if operation == "collection_add_window":
+            if self._personal_workspace is not None:
+                return self._desktop(lambda ws: ws.add_window_reference(
+                    arguments["collection_id"], arguments["hit"]))
             return self._desktop(lambda ws: ws.add_window_reference(
                 arguments["collection_id"], self._accepted_media_hits.resolve_window_reference(arguments["hit"])))
         if operation == "collection_list_references":
@@ -689,7 +692,10 @@ class BridgeServer:
         try:
             return operation(self._workspace)
         except ValueError as exc:
-            return {"status": "ERROR", "error_code": str(exc).partition(":")[0]}
+            code = str(exc).partition(":")[0]
+            if re.fullmatch(r"[A-Z0-9_]{1,64}", code) is None:
+                code = "BRIDGE_REQUEST_INVALID"
+            return {"status": "ERROR", "error_code": code}
         except Exception:
             return {"status": "UNAVAILABLE", "error_code": "DESKTOP_WORKSPACE_UNAVAILABLE"}
 
@@ -705,7 +711,10 @@ class BridgeServer:
         try:
             _validate_authority(service.authority, purpose="SUMMARY")
         except ValueError as exc:
-            return {"status": "ERROR", "error_code": str(exc).partition(":")[0]}
+            code = str(exc).partition(":")[0]
+            if re.fullmatch(r"[A-Z0-9_]{1,64}", code) is None:
+                code = "BRIDGE_REQUEST_INVALID"
+            return {"status": "ERROR", "error_code": code}
         try:
             summary = self._workspace.media_catalog_summary()
         except Exception:
@@ -713,7 +722,10 @@ class BridgeServer:
         try:
             _validate_authority(service.authority, purpose="SUMMARY")
         except ValueError as exc:
-            return {"status": "ERROR", "error_code": str(exc).partition(":")[0]}
+            code = str(exc).partition(":")[0]
+            if re.fullmatch(r"[A-Z0-9_]{1,64}", code) is None:
+                code = "BRIDGE_REQUEST_INVALID"
+            return {"status": "ERROR", "error_code": code}
 
         return {
             "status": "OK",
@@ -738,6 +750,20 @@ class BridgeServer:
             if self._media_presentation is None:
                 return {"status": "UNAVAILABLE", "error_code": "MEDIA_PRESENTATION_UNCONFIGURED"}
             scope = MediaScope.from_dict(arguments["scope"])
+            if (self._personal_preview_service is not None
+                    and self._media_presentation is self._personal_preview_service):
+                if operation == "media_manifest":
+                    return self._personal_preview_service.personal_manifest(
+                        scope,
+                        limit=arguments.get("limit", 8),
+                        offset=arguments.get("offset", 0),
+                    )
+                if operation == "media_image":
+                    derivative_id = arguments["derivative_id"]
+                    if type(derivative_id) is not str or not derivative_id:
+                        raise ValueError("MEDIA_DERIVATIVE_ID_INVALID")
+                    return self._personal_preview_service.personal_image(scope, derivative_id)
+                raise ValueError("MEDIA_OPERATION_UNSUPPORTED")
             if scope.kind == "WINDOW" and not self._accepted_media_hits.resolve_hit(scope.hit):
                 raise ValueError("MEDIA_HIT_UNACKNOWLEDGED")
             if operation == "media_manifest":
@@ -770,7 +796,14 @@ class BridgeServer:
                         "image_byte_length": len(raw)}
             raise ValueError("MEDIA_OPERATION_UNSUPPORTED")
         except (ValueError, TypeError, KeyError) as exc:
-            return {"status": "ERROR", "error_code": str(exc).partition(":")[0] or "MEDIA_REQUEST_INVALID"}
+            if isinstance(exc, KeyError):
+                raw = exc.args[0] if exc.args and isinstance(exc.args[0], str) else ""
+            else:
+                raw = str(exc)
+            code = raw.partition(":")[0]
+            if re.fullmatch(r"[A-Z0-9_]{1,64}", code) is None:
+                code = "BRIDGE_REQUEST_INVALID"
+            return {"status": "ERROR", "error_code": code}
 
     @staticmethod
     def _error(request_id: str | None, code: str) -> dict[str, Any]:

@@ -639,3 +639,514 @@ def test_6_resolve_playback_fd_pinning_and_bridge_library_offline(tmp_path: Path
     assert resp["status"] == "ERROR"
     assert resp["error_code"] == "LIBRARY_OFFLINE"
     assert "result" not in resp
+
+
+# ---------------------------------------------------------------------------
+# Stage A — Defects A2, A3, A4 End-to-End Regression Tests (Real Sealed Generation)
+# ---------------------------------------------------------------------------
+
+_MEDIA_MANIFEST_KEYS = {
+    "status",
+    "scope",
+    "samples",
+    "manifest_commitment_sha256",
+    "physical_sample_count",
+    "rendition_count",
+    "limit",
+    "offset",
+    "next_offset",
+}
+
+_MEDIA_IMAGE_KEYS = {
+    "status",
+    "scope",
+    "sample",
+    "manifest_commitment_sha256",
+    "image_bytes_base64",
+    "image_byte_length",
+}
+
+_MEDIA_SAMPLE_KEYS = {
+    "sample_id",
+    "pts",
+    "timebase_num",
+    "timebase_den",
+    "timing_basis",
+    "requested_position",
+    "media_state",
+    "derivative_id",
+    "profile",
+    "artifact_sha256",
+    "mime",
+    "byte_length",
+    "width",
+    "height",
+    "parent_commitment_sha256",
+}
+
+_SAVED_WINDOW_REFERENCE_KEYS = {
+    "selection_id",
+    "collection_id",
+    "hit_key",
+    "original_query",
+    "original_rank",
+    "score",
+    "evidence_class",
+    "created_at",
+}
+
+_HIT_KEY_FIELDS = {
+    "query_id",
+    "query_sha256",
+    "snapshot_sha256",
+    "compatibility_sha256",
+    "generation_id",
+    "revision_id",
+    "row_id",
+    "expected_ordinal",
+    "window_fingerprint",
+    "occurrence_id",
+    "source_revision_id",
+    "source_sha256",
+    "stream_index",
+    "start_pts",
+    "end_pts_exclusive",
+    "timebase_num",
+    "timebase_den",
+}
+
+
+def _bridge_call(server: BridgeServer, operation: str, arguments: dict) -> dict:
+    payload = json.dumps(
+        {
+            "protocol_version": 1,
+            "request_id": f"req_{uuid.uuid4().hex[:12]}",
+            "operation": operation,
+            "arguments": arguments,
+        }
+    ).encode("utf-8")
+    return json.loads(server.handle_line(payload).decode("utf-8"))
+
+
+def _build_sealed_generated_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Create a real sealed generated generation on disk (zero real media, zero real model)."""
+    from persistent_local_index.video_persistence import (
+        build_video_identity,
+        open_video_revision,
+        video_revision_paths,
+    )
+    from vip_fvs.personal_delivery import DeliveryService
+    from vip_fvs.personal_library_indexing import (
+        execute_video_index_job,
+        finish_video_index_job,
+        live_index_execution,
+    )
+    from vip_fvs.personal_library_publication import completed_generation, publish
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+    from vip_fvs.personal_production import prepare_library, production_release
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if ffmpeg is None or ffprobe is None:
+        pytest.skip("ffmpeg/ffprobe not available")
+    monkeypatch.setenv("VIP_FFMPEG", ffmpeg)
+    monkeypatch.setenv("VIP_FFPROBE", ffprobe)
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+    (state / "stage").mkdir(mode=0o700)
+
+    lib_dir = (tmp_path / "library").resolve()
+    lib_dir.mkdir(mode=0o700)
+    clip = lib_dir / "clip.mp4"
+    subprocess.run(
+        [
+            ffmpeg,
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=128x96:rate=3:duration=3",
+            "-c:v",
+            "mpeg4",
+            "-video_track_timescale",
+            "9000",
+            str(clip),
+        ],
+        check=True,
+        timeout=30,
+    )
+
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+
+    service = DeliveryService(state, registry, jobs, client=None, allowed=None, desktop=True)
+    created = service.desktop("library_create", {"path": str(lib_dir)})
+    library_id = created["library_id"]
+    root = InventoryRoot.create(lib_dir, library_id)
+    inventory = scan_inventory(root)
+
+    prep_stage = tmp_path / "prep_stage"
+    prep_stage.mkdir(mode=0o700)
+    spec, units = prepare_library(root, inventory, prep_stage)
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(state / "index", identity.video_generation_id, identity.video_revision_id)
+    job = jobs.create_job(library_id, unit_ids=tuple(u.fingerprint for u in units))
+    release = production_release()
+
+    class _StubWorker:
+        def request(self, _request, *, timeout):
+            return {"kind": "result", "result": {"vectors": [[1.0] + [0.0] * 767]}}
+
+    with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
+        sock_path = Path(sock_dir) / "o.sock"
+        controller = PersonalModelController(sock_path, _StubWorker(), release)
+        try:
+            with live_index_execution(jobs, job.job_id, sock_path, release) as live:
+                with open_video_revision(paths, identity, create=True) as video_store:
+                    execute_video_index_job(
+                        inventory_root=root,
+                        inventory=inventory,
+                        job_store=jobs,
+                        job_id=job.job_id,
+                        execution_owner=live,
+                        video_store=video_store,
+                        units=units,
+                        client=live.client,
+                    )
+                finish_video_index_job(paths, identity, root, inventory, jobs, job.job_id, live)
+            publish(state / "index", root, inventory, jobs, job.job_id, identity, expected_current=None)
+        finally:
+            controller.close()
+
+    manifest, sealed_identity = completed_generation(state / "index", library_id, jobs)
+    window = sealed_identity.expected_coverage[0]
+    binding = window["occurrence_bindings"][0]
+    # Confirm real sealed generation genuinely lacks relative_path in expected_coverage (Defect A4 root cause)
+    assert "relative_path" not in window
+
+    return {
+        "state": state,
+        "lib_dir": lib_dir,
+        "clip": clip,
+        "library_id": library_id,
+        "registry": registry,
+        "jobs": jobs,
+        "service": service,
+        "generation": manifest.sha256,
+        "window": window,
+        "binding": binding,
+    }
+
+
+def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defect A2: BridgeServer collections CRUD, personal-library hit persistence,
+    Swift-compatible seek_request wire shape, restart persistence, and stale detection."""
+    env = _build_sealed_generated_library(tmp_path, monkeypatch)
+    state = env["state"]
+    service = env["service"]
+    window = env["window"]
+    binding = env["binding"]
+    col_db = state / "collections.sqlite3"
+
+    def _open_bridge():
+        verifier = DeliveryWindowReferenceVerifier(service)
+        store = CollectionStore(col_db, window_reference_verifier=verifier)
+        ws = PersonalCollectionWorkspace(store, service, verifier)
+        preview = PersonalPreviewService(state)
+        srv = BridgeServer(
+            object(),
+            library_management=service,
+            personal_workspace=ws,
+            personal_preview_service=preview,
+        )
+        return srv, ws, store
+
+    server, _ws, _store = _open_bridge()
+    try:
+        # 1. collection_create
+        created = _bridge_call(server, "collection_create", {"title": "Saved Ballet Moments"})
+        assert created["status"] == "OK", created
+        col_id = created["result"]["collection"]["collection_id"]
+
+        # 2. collection_list & collection_detail
+        listed = _bridge_call(server, "collection_list", {"limit": 20, "offset": 0})
+        assert listed["status"] == "OK", listed
+        assert any(c["collection_id"] == col_id for c in listed["result"]["collections"])
+
+        detail = _bridge_call(server, "collection_detail", {"collection_id": col_id})
+        assert detail["status"] == "OK", detail
+        assert detail["result"]["collection"]["collection_id"] == col_id
+        assert detail["result"]["selections"] == []
+
+        # 3. collection_add_window with exact VIPDesktopApp.swift personal-library hit payload
+        swift_hit = {
+            "library_id": env["library_id"],
+            "generation": env["generation"],
+            "occurrence_id": binding["occurrence_id"],
+            "window_fingerprint": window["window_fingerprint"],
+            "score": 0.91,
+            "start_pts": window["start_pts"],
+            "end_pts_exclusive": window["end_pts_exclusive"],
+            "timebase_num": window["timebase_num"],
+            "timebase_den": window["timebase_den"],
+        }
+        added = _bridge_call(
+            server,
+            "collection_add_window",
+            {"collection_id": col_id, "hit": swift_hit},
+        )
+        assert added["status"] == "OK", added
+        ref = added["result"]["reference"]
+        assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
+        assert set(ref["hit_key"]) == _HIT_KEY_FIELDS
+        selection_id = ref["selection_id"]
+
+        # 4. collection_list_references
+        refs = _bridge_call(
+            server,
+            "collection_list_references",
+            {"collection_id": col_id, "limit": 20, "offset": 0},
+        )
+        assert refs["status"] == "OK", refs
+        assert len(refs["result"]["references"]) == 1
+        assert refs["result"]["references"][0]["selection_id"] == selection_id
+
+        # 5. collection_seek_request -> exact Swift wire shape, no source_locator
+        seek = _bridge_call(
+            server,
+            "collection_seek_request",
+            {"collection_id": col_id, "selection_id": selection_id},
+        )
+        assert seek["status"] == "OK", seek
+        res = seek["result"]
+        assert res["status"] == "OK"
+        assert res["resolution_state"] == "AUTHORIZED_AT_RESOLUTION_TIME"
+        assert "source_locator" not in res
+        req = res["seek_request"]
+        assert req["selection_kind"] == "WINDOW"
+        assert req["occurrence_id"] == binding["occurrence_id"]
+        assert req["source_revision_id"] == binding["source_revision_id"]
+        assert req["target_pts"] == window["start_pts"]
+        assert req["end_pts_exclusive"] == window["end_pts_exclusive"]
+        assert req["timebase_num"] == window["timebase_num"]
+        assert req["timebase_den"] == window["timebase_den"]
+    finally:
+        server.close()
+
+    # 6. Persistence across restart
+    server2, _ws2, _store2 = _open_bridge()
+    try:
+        listed2 = _bridge_call(server2, "collection_list", {"limit": 20, "offset": 0})
+        assert listed2["status"] == "OK", listed2
+        assert any(c["collection_id"] == col_id for c in listed2["result"]["collections"])
+
+        refs2 = _bridge_call(
+            server2,
+            "collection_list_references",
+            {"collection_id": col_id, "limit": 20, "offset": 0},
+        )
+        assert refs2["status"] == "OK", refs2
+        assert [r["selection_id"] for r in refs2["result"]["references"]] == [selection_id]
+
+        seek2 = _bridge_call(
+            server2,
+            "collection_seek_request",
+            {"collection_id": col_id, "selection_id": selection_id},
+        )
+        assert seek2["status"] == "OK", seek2
+        assert seek2["result"]["resolution_state"] == "AUTHORIZED_AT_RESOLUTION_TIME"
+
+        # 7. Stale reference detection after source drift -> fail closed
+        env["clip"].write_bytes(env["clip"].read_bytes() + b"drifted")
+        stale_seek = _bridge_call(
+            server2,
+            "collection_seek_request",
+            {"collection_id": col_id, "selection_id": selection_id},
+        )
+        assert stale_seek["status"] == "UNAVAILABLE", stale_seek
+        assert stale_seek["result"] == {
+            "status": "UNAVAILABLE",
+            "error_code": "SOURCE_SEEK_UNAVAILABLE",
+            "source_locator": None,
+        }
+
+        # 8. collection_remove_window
+        removed = _bridge_call(
+            server2,
+            "collection_remove_window",
+            {"collection_id": col_id, "selection_id": selection_id},
+        )
+        assert removed["status"] == "OK", removed
+        refs3 = _bridge_call(
+            server2,
+            "collection_list_references",
+            {"collection_id": col_id, "limit": 20, "offset": 0},
+        )
+        assert refs3["result"]["references"] == []
+    finally:
+        server2.close()
+        env["jobs"].close()
+        env["registry"].close()
+
+
+def test_8_a3_bridge_personal_preview_on_demand_extraction_and_unavailability(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defect A3: BridgeServer media_manifest & media_image with RETAINED_WINDOW scope,
+    exact 9-key/6-key/15-key Swift contracts, on-demand extraction on empty preview-cache,
+    and honest unavailability on missing/drifted source."""
+    import base64
+
+    env = _build_sealed_generated_library(tmp_path, monkeypatch)
+    state = env["state"]
+    service = env["service"]
+    window = env["window"]
+    binding = env["binding"]
+
+    # Ensure preview-cache/ is initially empty (reused generation scenario)
+    assert not (state / "preview-cache").exists()
+
+    verifier = DeliveryWindowReferenceVerifier(service)
+    store = CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)
+    ws = PersonalCollectionWorkspace(store, service, verifier)
+    preview_service = PersonalPreviewService(state)
+    service.preview_service = preview_service
+    if hasattr(preview_service, "bind_service"):
+        preview_service.bind_service(service)
+
+    server = BridgeServer(
+        object(),
+        library_management=service,
+        personal_workspace=ws,
+        personal_preview_service=preview_service,
+    )
+    try:
+        selection_id = (
+            f"personal:{env['library_id']}:{env['generation']}"
+            f":{binding['occurrence_id']}:{window['window_fingerprint']}"
+        )
+        assert len(selection_id) <= 256
+        scope = {"kind": "RETAINED_WINDOW", "selection_id": selection_id}
+
+        # 1. media_manifest triggers on-demand pinned extraction and returns exact 9-key payload
+        manifest_resp = _bridge_call(
+            server,
+            "media_manifest",
+            {"scope": scope, "limit": 8, "offset": 0},
+        )
+        assert manifest_resp["status"] == "OK", manifest_resp
+        manifest_res = manifest_resp["result"]
+        assert set(manifest_res) == _MEDIA_MANIFEST_KEYS
+        assert manifest_res["scope"] == scope
+        assert len(manifest_res["samples"]) >= 1
+        sample = manifest_res["samples"][0]
+        assert set(sample) == _MEDIA_SAMPLE_KEYS
+        assert sample["media_state"] == "READY"
+        assert sample["timing_basis"] == "SOURCE_NATIVE_PTS"
+        assert sample["mime"] == "image/jpeg"
+        assert 0 < sample["byte_length"] <= 40_960
+        assert sample["width"] > 0 and sample["height"] > 0
+        assert sample["width"] * sample["height"] <= 1_000_000
+        assert sample["derivative_id"] is not None
+
+        # 2. media_image returns exact 6-key payload with valid JPEG <= 40,960 B
+        image_resp = _bridge_call(
+            server,
+            "media_image",
+            {"scope": scope, "derivative_id": sample["derivative_id"]},
+        )
+        assert image_resp["status"] == "OK", image_resp
+        image_res = image_resp["result"]
+        assert set(image_res) == _MEDIA_IMAGE_KEYS
+        assert set(image_res["sample"]) == _MEDIA_SAMPLE_KEYS
+        raw = base64.b64decode(image_res["image_bytes_base64"])
+        assert len(raw) == image_res["image_byte_length"]
+        assert 0 < len(raw) <= 40_960
+        with Image.open(io.BytesIO(raw)) as img:
+            assert img.format == "JPEG"
+            assert img.size == (sample["width"], sample["height"])
+
+        # 3. Source drift + empty cache -> honest UNAVAILABLE placeholder (never fabricated)
+        shutil.rmtree(state / "preview-cache", ignore_errors=True)
+        env["clip"].write_bytes(env["clip"].read_bytes() + b"corrupted")
+        unavail_resp = _bridge_call(
+            server,
+            "media_manifest",
+            {"scope": scope, "limit": 8, "offset": 0},
+        )
+        assert unavail_resp["status"] == "OK", unavail_resp
+        unavail_res = unavail_resp["result"]
+        assert set(unavail_res) == _MEDIA_MANIFEST_KEYS
+        assert len(unavail_res["samples"]) >= 1
+        u_sample = unavail_res["samples"][0]
+        assert set(u_sample) == _MEDIA_SAMPLE_KEYS
+        assert u_sample["media_state"] == "UNAVAILABLE"
+        for field in ("derivative_id", "artifact_sha256", "mime", "byte_length", "width", "height"):
+            assert u_sample[field] is None
+    finally:
+        try:
+            server.close()
+        except Exception:
+            store.close()
+        env["jobs"].close()
+        env["registry"].close()
+
+
+def test_9_a4_library_playback_enriches_relative_path_and_fails_closed_on_drift(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defect A4: library_playback resolves a real sealed generation lacking relative_path
+    in expected_coverage by enriching from snapshot.entries, and fails closed on drift/missing."""
+    env = _build_sealed_generated_library(tmp_path, monkeypatch)
+    state = env["state"]
+    service = env["service"]
+    window = env["window"]
+    binding = env["binding"]
+
+    verifier = DeliveryWindowReferenceVerifier(service)
+    store = CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)
+    ws = PersonalCollectionWorkspace(store, service, verifier)
+    server = BridgeServer(
+        object(),
+        library_management=service,
+        personal_workspace=ws,
+    )
+    try:
+        playback_args = {
+            "library_id": env["library_id"],
+            "occurrence_id": binding["occurrence_id"],
+            "window_fingerprint": window["window_fingerprint"],
+            "generation": env["generation"],
+        }
+        # 1. Valid sealed generation resolves playback without STALE_PLAYBACK_SOURCE
+        resp = _bridge_call(server, "library_playback", playback_args)
+        assert resp["status"] == "OK", resp
+        res = resp["result"]
+        assert res["status"] == "OK"
+        assert Path(res["source_path"]).resolve() == env["clip"].resolve()
+        assert res["timebase_num"] == window["timebase_num"]
+        assert res["timebase_den"] == window["timebase_den"]
+        assert isinstance(res["relative_pts"], int) and res["relative_pts"] >= 0
+
+        # 2. Modified source fails closed
+        env["clip"].write_bytes(env["clip"].read_bytes() + b"modified")
+        drifted = _bridge_call(server, "library_playback", playback_args)
+        assert drifted["status"] == "ERROR", drifted
+
+        # 3. Missing source fails closed
+        env["clip"].unlink()
+        missing = _bridge_call(server, "library_playback", playback_args)
+        assert missing["status"] == "ERROR", missing
+    finally:
+        try:
+            server.close()
+        except Exception:
+            store.close()
+        env["jobs"].close()
+        env["registry"].close()

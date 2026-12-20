@@ -2701,14 +2701,8 @@ final class DiscoveryModel: ObservableObject {
         let settings = startupSettings
         let contextID = startupContextID
         let scope: [String: Any] = [
-            "library_id": libraryID,
-            "generation": generationID,
-            "occurrence_id": hit.occurrence_id,
-            "window_fingerprint": hit.window_fingerprint,
-            "start_pts": hit.start_pts,
-            "end_pts_exclusive": hit.end_pts_exclusive,
-            "timebase_num": hit.timebase_num,
-            "timebase_den": hit.timebase_den,
+            "kind": "RETAINED_WINDOW",
+            "selection_id": "personal:\(libraryID):\(generationID):\(hit.occurrence_id):\(hit.window_fingerprint)",
         ]
         do {
             let manifest = try await mediaExchange("media_manifest", arguments: [

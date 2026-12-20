@@ -1,0 +1,228 @@
+"""Gate 2 Challenger regression tests for Stage A (Defects A2 & A3 boundary bugs)."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import uuid
+
+import pytest
+
+from persistent_local_index.video_persistence import (
+    build_video_identity,
+    open_video_revision,
+    video_revision_paths,
+)
+from vip_fvs.bridge import BridgeServer
+from vip_fvs.collections import CollectionStore
+from vip_fvs.personal_delivery import (
+    DeliveryService,
+    DeliveryWindowReferenceVerifier,
+    PersonalCollectionWorkspace,
+)
+from vip_fvs.personal_library_indexing import (
+    execute_video_index_job,
+    finish_video_index_job,
+    live_index_execution,
+)
+from vip_fvs.personal_library_inventory import InventoryRoot, scan_inventory
+from vip_fvs.personal_library_jobs import JobStore
+from vip_fvs.personal_library_publication import (
+    completed_generation_with_inventory,
+    publish,
+)
+from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+from vip_fvs.personal_model_controller import PersonalModelController
+from vip_fvs.personal_preview_adapter import PersonalPreviewService
+from vip_fvs.personal_production import prepare_library, production_release
+
+_VALID_ERROR_CODE_RE = re.compile(r"^[A-Z0-9_]{1,64}$")
+
+
+def _bridge_call(server: BridgeServer, operation: str, arguments: dict) -> dict:
+    payload = json.dumps(
+        {
+            "protocol_version": 1,
+            "request_id": f"req_{uuid.uuid4().hex[:12]}",
+            "operation": operation,
+            "arguments": arguments,
+        }
+    ).encode("utf-8")
+    return json.loads(server.handle_line(payload).decode("utf-8"))
+
+
+def _build_sealed_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if ffmpeg is None or ffprobe is None:
+        pytest.skip("ffmpeg/ffprobe not available")
+    monkeypatch.setenv("VIP_FFMPEG", ffmpeg)
+    monkeypatch.setenv("VIP_FFPROBE", ffprobe)
+
+    state = tmp_path / "state"
+    state.mkdir(parents=True, mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+    (state / "stage").mkdir(mode=0o700)
+
+    lib_dir = (tmp_path / "library").resolve()
+    lib_dir.mkdir(mode=0o700)
+    clip = lib_dir / "clip.mp4"
+    subprocess.run(
+        [
+            ffmpeg, "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=blue:s=64x64:d=2:r=2",
+            "-c:v", "mpeg4", "-pix_fmt", "yuv420p",
+            str(clip),
+        ],
+        check=True,
+        timeout=30,
+    )
+
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    service = DeliveryService(state, registry, jobs, client=None, allowed=None, desktop=True)
+    created = service.desktop("library_create", {"path": str(lib_dir)})
+    library_id = created["library_id"]
+    root = InventoryRoot.create(lib_dir, library_id)
+    snapshot = scan_inventory(root)
+
+    prep_stage = tmp_path / "prep_stage"
+    prep_stage.mkdir(mode=0o700)
+    spec, units = prepare_library(root, snapshot, prep_stage)
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(state / "index", identity.video_generation_id, identity.video_revision_id)
+    job = jobs.create_job(library_id, unit_ids=tuple(u.fingerprint for u in units))
+    release = production_release()
+
+    class _StubWorker:
+        def request(self, _request, *, timeout):
+            return {"kind": "result", "result": {"vectors": [[1.0] + [0.0] * 767]}}
+
+    with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
+        sock_path = Path(sock_dir) / "o.sock"
+        controller = PersonalModelController(sock_path, _StubWorker(), release)
+        try:
+            with live_index_execution(jobs, job.job_id, sock_path, release) as live:
+                with open_video_revision(paths, identity, create=True) as video_store:
+                    execute_video_index_job(
+                        inventory_root=root,
+                        inventory=snapshot,
+                        job_store=jobs,
+                        job_id=job.job_id,
+                        execution_owner=live,
+                        video_store=video_store,
+                        units=units,
+                        client=live.client,
+                    )
+                finish_video_index_job(paths, identity, root, snapshot, jobs, job.job_id, live)
+            publish(state / "index", root, snapshot, jobs, job.job_id, identity, expected_current=None)
+        finally:
+            controller.close()
+
+    manifest, loaded_identity, _snapshot = completed_generation_with_inventory(
+        state / "index", library_id, jobs
+    )
+    preview_service = PersonalPreviewService(state, service=service)
+    service.preview_service = preview_service
+    verifier = DeliveryWindowReferenceVerifier(service)
+    store = CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)
+    workspace = PersonalCollectionWorkspace(store, service, verifier)
+    server = BridgeServer(
+        object(),
+        library_management=service,
+        personal_workspace=workspace,
+        personal_preview_service=preview_service,
+    )
+    return {
+        "server": server,
+        "registry": registry,
+        "jobs": jobs,
+        "library_id": library_id,
+        "manifest": manifest,
+        "window": loaded_identity.expected_coverage[0],
+    }
+
+
+@pytest.mark.parametrize(
+    "label,override",
+    [
+        ("bool_start_pts", {"start_pts": False}),
+        ("bool_score", {"score": True}),
+        ("string_start_pts", {"start_pts": "0"}),
+        ("float_start_pts", {"start_pts": 0.5}),
+        ("string_score", {"score": "not-a-float"}),
+    ],
+)
+def test_a2_collection_add_window_rejects_malformed_types_with_valid_error_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, label: str, override: dict
+) -> None:
+    """A2: collection_add_window must reject bool/str/float timing & invalid score with valid error_code."""
+    env = _build_sealed_env(tmp_path, monkeypatch)
+    server = env["server"]
+    try:
+        col = _bridge_call(server, "collection_create", {"title": f"col-{label}"})
+        assert col["status"] == "OK"
+        col_id = col["result"]["collection"]["collection_id"]
+        window = env["window"]
+        binding = window["occurrence_bindings"][0]
+        hit = {
+            "library_id": env["library_id"],
+            "generation": env["manifest"].sha256,
+            "occurrence_id": binding["occurrence_id"],
+            "window_fingerprint": window["window_fingerprint"],
+            "score": 0.75,
+            "start_pts": window["start_pts"],
+            "end_pts_exclusive": window["end_pts_exclusive"],
+            "timebase_num": window["timebase_num"],
+            "timebase_den": window["timebase_den"],
+            **override,
+        }
+        resp = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": hit})
+        assert resp["status"] == "ERROR", f"{label} should fail with ERROR, got {resp}"
+        error_code = resp.get("error_code") or (resp.get("result") or {}).get("error_code")
+        assert isinstance(error_code, str) and _VALID_ERROR_CODE_RE.fullmatch(error_code), (
+            f"{label} returned non-contract error_code: {error_code!r}"
+        )
+    finally:
+        server.close()
+        env["jobs"].close()
+        env["registry"].close()
+
+
+def test_a3_media_manifest_unknown_valid_library_id_returns_unquoted_error_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A3: unknown valid-format library_id in media_manifest must return valid unquoted error_code."""
+    env = _build_sealed_env(tmp_path, monkeypatch)
+    server = env["server"]
+    try:
+        window = env["window"]
+        binding = window["occurrence_bindings"][0]
+        unknown_lib = "lib_" + "0" * 32
+        selection_id = (
+            f"personal:{unknown_lib}:{env['manifest'].sha256}"
+            f":{binding['occurrence_id']}:{window['window_fingerprint']}"
+        )
+        resp = _bridge_call(
+            server,
+            "media_manifest",
+            {
+                "scope": {"kind": "RETAINED_WINDOW", "selection_id": selection_id},
+                "limit": 8,
+                "offset": 0,
+            },
+        )
+        assert resp["status"] == "ERROR"
+        error_code = resp.get("error_code") or (resp.get("result") or {}).get("error_code")
+        assert isinstance(error_code, str) and _VALID_ERROR_CODE_RE.fullmatch(error_code), (
+            f"Invalid error_code for unknown library_id: {error_code!r}"
+        )
+        assert error_code == "LIBRARY_NOT_FOUND"
+    finally:
+        server.close()
+        env["jobs"].close()
+        env["registry"].close()
