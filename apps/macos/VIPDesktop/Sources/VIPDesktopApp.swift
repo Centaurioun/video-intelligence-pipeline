@@ -2744,6 +2744,9 @@ final class DiscoveryModel: ObservableObject {
                   let image = NSImage(data: data) else {
                 return .failed("IMAGE_DECODE_FAILED")
             }
+            guard PersonalPreviewCache.decodedCost(image) <= PersonalPreviewCache.maximumSingleImageDecodedBytes else {
+                return .failed("IMAGE_DECODE_LIMIT")
+            }
             return .available(image)
         } catch let error as BridgeError {
             switch error {

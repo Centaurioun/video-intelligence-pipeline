@@ -98,8 +98,8 @@ extension PersonalDiscoveryStateTests {
     func testPersonalPreviewCacheBoundsDecodedMemoryAndClearsOnGenerationChange() {
         var cache = PersonalPreviewCache()
         XCTAssertTrue(cache.sync(library: "library", generation: "g1"))
-        let image = NSImage(size: NSSize(width: 1024, height: 1024))
-        image.addRepresentation(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 1024,
+        let image = NSImage(size: NSSize(width: 1024, height: 512))
+        image.addRepresentation(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 512,
                                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
                                                   isPlanar: false, colorSpaceName: .deviceRGB,
                                                   bytesPerRow: 0, bitsPerPixel: 0)!)
@@ -107,7 +107,7 @@ extension PersonalDiscoveryStateTests {
             cache.store(image, for: "hit-\(index)", library: "library", generation: "g1")
         }
         XCTAssertLessThanOrEqual(cache.decodedBytes, PersonalPreviewCache.maximumDecodedBytes)
-        XCTAssertLessThanOrEqual(cache.images.count, 4)
+        XCTAssertLessThanOrEqual(cache.images.count, 5)
         XCTAssertTrue(cache.sync(library: "library", generation: "g2"))
         XCTAssertTrue(cache.images.isEmpty)
         XCTAssertEqual(cache.decodedBytes, 0)

@@ -84,7 +84,8 @@ func decodeManagedLibraryReply(_ data: Data, requestID: String) throws -> Manage
 }
 
 struct PersonalPreviewCache {
-    static let maximumDecodedBytes = 16 * 1_024 * 1_024
+    static let maximumDecodedBytes = 10 * 1_024 * 1_024
+    static let maximumSingleImageDecodedBytes = 2 * 1_024 * 1_024
     private(set) var library = ""
     private(set) var generation: String?
     private(set) var images: [String: NSImage] = [:]
@@ -128,7 +129,7 @@ struct PersonalPreviewCache {
         insertionOrder = []
     }
 
-    private static func decodedCost(_ image: NSImage) -> Int {
+    static func decodedCost(_ image: NSImage) -> Int {
         var total = 0
         for representation in image.representations where representation.pixelsWide > 0 && representation.pixelsHigh > 0 {
             let (pixels, overflow) = representation.pixelsWide.multipliedReportingOverflow(by: representation.pixelsHigh)
@@ -165,7 +166,6 @@ struct PersonalLibraryManagementView: View {
     @State private var message = ""
     @State private var statusObservation = PersonalStatusObservation()
     @State private var previewCache = PersonalPreviewCache()
-    @State private var previewImages: [String: NSImage] = [:]
     @State private var previewStates: [String: PersonalPreviewCardState] = [:]
     @State private var collectionMessage = ""
     @State private var newCollectionTitle = ""
@@ -192,7 +192,6 @@ struct PersonalLibraryManagementView: View {
                             cancelPreviewWork()
                             previewStates = [:]
                             if previewCache.sync(library: selection, generation: nil) {
-                                previewImages = previewCache.images
                             }
                             player?.pause(); player = nil
                             detail = nil
@@ -216,7 +215,7 @@ struct PersonalLibraryManagementView: View {
                             PersonalDiscoveryResults(
                                 hits: presentationState.hits, presentation: model.workspacePresentation,
                                 selected: presentationState.selectedHit, hasSearched: presentationState.generation != nil,
-                                previewImages: previewImages,
+                                previewImages: previewCache.images,
                                 previewStates: previewStates,
                                 onPreviewVisible: enqueuePreviewIfNeeded,
                                 onPreviewHidden: previewDidDisappear,
@@ -315,7 +314,7 @@ struct PersonalLibraryManagementView: View {
                     _ = statusObservation.beginRequest()
                     cancelPreviewWork()
                     player?.pause(); player = nil
-                    previewCache.clear(); previewImages = [:]; previewStates = [:]
+                    previewCache.clear(); previewStates = [:]
                 }
         }
     }
@@ -325,7 +324,6 @@ struct PersonalLibraryManagementView: View {
         visiblePreviewIDs.insert(id)
         guard let generation = presentationState.generation, !selection.isEmpty else { return }
         if previewCache.sync(library: selection, generation: generation) {
-            previewImages = previewCache.images
             previewStates = [:]
             cancelPreviewWork()
         }
@@ -370,7 +368,6 @@ struct PersonalLibraryManagementView: View {
                     switch result {
                     case .available(let image):
                         previewCache.store(image, for: id, library: library, generation: generation)
-                        previewImages = previewCache.images
                         previewStates[id] = .available
                     case .unavailable:
                         previewStates[id] = .unavailable
@@ -538,7 +535,6 @@ struct PersonalLibraryManagementView: View {
                         cancelPreviewWork()
                         previewStates = [:]
                         if previewCache.sync(library: selection, generation: generationID) {
-                            previewImages = previewCache.images
                         }
                         for hit in found where previouslyVisible.contains(hit.id) {
                             enqueuePreviewIfNeeded(hit)
