@@ -199,7 +199,7 @@ class DeliveryService(LibraryManagement):
                     except Exception as exc:
                         from .personal_model_client import PersonalModelExecutionError
                         if (isinstance(exc, PersonalModelExecutionError)
-                                and str(exc) == "WORKER_REQUEST_CANCELED"
+                                and getattr(exc, "code", str(exc)) in {"CANCELED", "WORKER_REQUEST_CANCELED"}
                                 and jobs.get(key).state == "CANCELLING"):
                             class Terminal:
                                 def inspect(self, job_id, execution_id):

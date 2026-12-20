@@ -1,4 +1,4 @@
-"""Gate 2 Challenger regression tests for Stage A & Stage B (Defects A2, A3, A5, A6)."""
+"""Gate 2 Challenger regression tests for Stage A & Stage B (Defects A2, A3, A5, A6, A6-bis)."""
 from __future__ import annotations
 
 import hashlib
@@ -351,10 +351,11 @@ def test_a5_prepare_library_with_preview_sink_populates_preview_cache(
             assert record.window_fingerprint != ""
 
 
+@pytest.mark.parametrize("cancel_error_code", ["WORKER_REQUEST_CANCELED", "CANCELED"])
 def test_a6_library_cancel_transitions_to_cancelling_before_aborting_in_flight_embed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel_error_code: str
 ) -> None:
-    """A6: library_cancel must transition RUNNING -> CANCELLING before aborting in-flight EMBED_VIDEOS."""
+    """A6/A6-bis: library_cancel transitions RUNNING -> CANCELLING -> CANCELLED for worker/controller cancel codes."""
     env = _build_sealed_env(tmp_path, monkeypatch)
     service: DeliveryService = env["service"]
     jobs: JobStore = env["jobs"]
@@ -392,7 +393,7 @@ def test_a6_library_cancel_transitions_to_cancelling_before_aborting_in_flight_e
         embed_entered.set()
         try:
             assert cancel_triggered.wait(timeout=10.0), "Timed out waiting for library_cancel"
-            raise PersonalModelExecutionError("WORKER_REQUEST_CANCELED")
+            raise PersonalModelExecutionError(cancel_error_code)
         finally:
             with self._lock:
                 self._active.pop(req_id, None)
