@@ -4,7 +4,7 @@ The authoritative Figma connector returned metadata, prototype interactions and 
 
 | Frame | Design state | RC03 evidence or deviation | Visual verdict |
 |---|---|---|---|
-| 15:335 | Library / visual gallery | Source cards implemented. Gallery image layout awaiting comparison. | Open |
+| 15:335 | Library / visual gallery | Generated native Gallery shows selectable source cards, selected-source inspector with occurrence/revision identity, and the selected source's cached PTS/timebase sample. The work area now maintains a 420-point minimum height. The two-source generated fixture does not match the six-source Figma composition; metadata filters and the exact card proportions remain different. | Open |
 | 15:466 | Library / filmstrip & contact sheet | Two native rows with images. Scroll independence needs multiple windows per source. | Open |
 | 15:702 | Discover / visual ranked results | Native search and automatic thumbnails observed. Navigation and composition differ. | Open |
 | 15:821 | Discover / grouped compact results | List display available. Group semantics unverified. | Open |

@@ -17,41 +17,85 @@ struct PersonalSourceBrowser: View {
     @State private var selected: ManagedLibraryReply.CatalogSource?
 
     var body: some View {
-        GroupBox("Indexed sources") {
-            VStack(alignment: .leading) {
-                if failed { Text("Source catalog unavailable.") }
-                if display == .cards {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 175))], alignment: .leading) {
-                        ForEach(sources) { source in
-                            if source.index_state == "INDEXED" {
-                                samples(for: source)
-                            } else {
-                                Label(source.relative_path, systemImage: "film")
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityHint("Excluded from index")
+        AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
+            GroupBox("Video library") {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Registered sources · indexed windows are sampled moments, not every native video frame.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if failed { Text("Source catalog unavailable.") }
+                        if display == .cards {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220))], alignment: .leading) {
+                                ForEach(sources) { source in
+                                    if source.index_state == "INDEXED" {
+                                        Button { selected = source } label: {
+                                            samples(for: source, display: .cards)
+                                                .padding(8)
+                                                .background(selected?.id == source.id ? Color.accentColor.opacity(0.12) : Color.clear,
+                                                            in: RoundedRectangle(cornerRadius: 9))
+                                                .overlay(RoundedRectangle(cornerRadius: 9).stroke(
+                                                    selected?.id == source.id ? Color.accentColor : Color.secondary.opacity(0.22), lineWidth: 1))
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("\(source.relative_path), indexed source")
+                                        .accessibilityAddTraits(selected?.id == source.id ? .isSelected : [])
+                                    } else {
+                                        Label(source.relative_path, systemImage: "film")
+                                            .foregroundStyle(.secondary)
+                                            .accessibilityHint("Excluded from index")
+                                    }
+                                }
+                            }
+                        } else {
+                            ForEach(sources) { source in
+                                if display == .filmstrip && source.index_state == "INDEXED" {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Button(source.relative_path) { selected = source }
+                                        samples(for: source, display: .filmstrip)
+                                    }
+                                } else {
+                                    Button(source.relative_path) { selected = source }
+                                        .disabled(source.index_state != "INDEXED")
+                                }
                             }
                         }
-                    }
-                } else {
-                    ForEach(sources) { source in
-                        if display == .filmstrip && source.index_state == "INDEXED" {
-                            samples(for: source)
-                        } else {
-                            Button(source.relative_path) { selected = source }
-                                .disabled(source.index_state != "INDEXED")
+                        if sources.count < total {
+                            Button("More sources") { Task { await load(offset: sources.count) } }
+                        }
+                        if [.contactSheet, .list].contains(display), let selected {
+                            samples(for: selected, display: display).id(selected.id + generation)
                         }
                     }
                 }
-                if sources.count < total {
-                    Button("More sources") { Task { await load(offset: sources.count) } }
-                }
-                if [.contactSheet, .list].contains(display), let selected { samples(for: selected).id(selected.id) }
             }
+        } inspection: {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Source inspector").font(.headline)
+                if let selected {
+                    Text(selected.relative_path).font(.subheadline.weight(.semibold))
+                    Text("Indexed · cached source windows").font(.caption).foregroundStyle(.secondary)
+                    Text("Occurrence \(selected.occurrence_id)")
+                        .font(.caption.monospaced()).textSelection(.enabled)
+                    Text("Source revision \(selected.source_revision_id)")
+                        .font(.caption.monospaced()).textSelection(.enabled)
+                    Divider()
+                    samples(for: selected, display: .filmstrip).id("inspector-\(selected.id)-\(generation)")
+                } else {
+                    Text("Select a registered source to inspect its cached windows.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(12)
         }
+        .frame(minHeight: 420)
         .task { await load(offset: 0) }
     }
 
     private func samples(for source: ManagedLibraryReply.CatalogSource) -> some View {
+        samples(for: source, display: display)
+    }
+
+    private func samples(for source: ManagedLibraryReply.CatalogSource, display: WorkspaceDisplay) -> some View {
         PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
             display: display, images: images, states: states, onVisible: onVisible,
             onHidden: onHidden, source: source)
@@ -65,6 +109,7 @@ struct PersonalSourceBrowser: View {
                   let page = reply.items, let count = reply.total, sources.count == offset,
                   page.count <= 50, count >= offset + page.count else { return }
             sources.append(contentsOf: page)
+            if selected == nil { selected = page.first(where: { $0.index_state == "INDEXED" }) }
             total = count
             failed = false
         } catch { if !Task.isCancelled { failed = true } }
