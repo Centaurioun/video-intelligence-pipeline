@@ -20,18 +20,32 @@ struct PersonalSourceBrowser: View {
         GroupBox("Indexed sources") {
             VStack(alignment: .leading) {
                 if failed { Text("Source catalog unavailable.") }
-                ForEach(sources) { source in
-                    if display == .filmstrip && source.index_state == "INDEXED" {
-                        samples(for: source)
-                    } else {
-                        Button(source.relative_path) { selected = source }
-                            .disabled(source.index_state != "INDEXED")
+                if display == .cards {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 175))], alignment: .leading) {
+                        ForEach(sources) { source in
+                            if source.index_state == "INDEXED" {
+                                samples(for: source)
+                            } else {
+                                Label(source.relative_path, systemImage: "film")
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityHint("Excluded from index")
+                            }
+                        }
+                    }
+                } else {
+                    ForEach(sources) { source in
+                        if display == .filmstrip && source.index_state == "INDEXED" {
+                            samples(for: source)
+                        } else {
+                            Button(source.relative_path) { selected = source }
+                                .disabled(source.index_state != "INDEXED")
+                        }
                     }
                 }
                 if sources.count < total {
                     Button("More sources") { Task { await load(offset: sources.count) } }
                 }
-                if display != .filmstrip, let selected { samples(for: selected).id(selected.id) }
+                if [.contactSheet, .list].contains(display), let selected { samples(for: selected).id(selected.id) }
             }
         }
         .task { await load(offset: 0) }
@@ -75,7 +89,9 @@ private struct PersonalSourceSamples: View {
         VStack(alignment: .leading) {
             Text("\(source.relative_path) · \(samples.count) of \(total) indexed windows")
             if failed { Text("Indexed windows unavailable.") }
-            if display == .contactSheet {
+            if display == .cards {
+                if let first = samples.first { card(first) }
+            } else if display == .contactSheet {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 155))]) {
                         ForEach(samples) { card($0) }
@@ -86,7 +102,7 @@ private struct PersonalSourceSamples: View {
                     LazyHStack { ForEach(samples) { card($0) } }
                 }
             }
-            if samples.count < total || failed {
+            if (display != .cards && samples.count < total) || failed {
                 Button("Load windows") { Task { await load() } }
             }
         }
@@ -115,15 +131,16 @@ private struct PersonalSourceSamples: View {
 
     private func load() async {
         let offset = samples.count
+        let pageSize = display == .cards ? 1 : 32
         do {
             let reply = try await model.manageLibrary(.library_samples, [
                 "library_id": libraryID, "generation": generation, "occurrence_id": source.occurrence_id,
-                "source_revision_id": source.source_revision_id, "limit": 32, "offset": offset
+                "source_revision_id": source.source_revision_id, "limit": pageSize, "offset": offset
             ])
             guard !Task.isCancelled, reply.library_id == libraryID, reply.generation == generation,
                   reply.occurrence_id == source.occurrence_id, reply.source_revision_id == source.source_revision_id,
                   reply.offset == offset, samples.count == offset, let page = reply.samples,
-                  page.count <= 32, let count = reply.total, count >= offset + page.count else { return }
+                  page.count <= pageSize, let count = reply.total, count >= offset + page.count else { return }
             samples.append(contentsOf: page)
             total = count
             failed = false

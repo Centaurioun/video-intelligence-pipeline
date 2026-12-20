@@ -191,47 +191,79 @@ struct PersonalLibraryManagementView: View {
     @State private var previewTasks: [String: Task<Void, Never>] = [:]
     @State private var previewInFlightCount = 0
 
+    private enum Destination: String, CaseIterable, Identifiable {
+        case discover = "Discover", library = "Library", collections = "Collections"
+        case index = "Index & System", settings = "Settings"
+        var id: Self { self }
+    }
+
+    @State private var destination: Destination = .discover
+    @State private var showsFocus = false
+
     var body: some View {
         GroupBox("Personal libraries") {
             VStack(alignment: .leading, spacing: 12) {
-                WorkspacePresentationControls(presentation: $model.workspacePresentation)
-                HStack {
-                    Button("Add folder…") { choose(.library_create) }
-                    Button("Refresh libraries") { request(.library_list) }
-                    if !libraries.isEmpty {
-                        Picker("Library", selection: $selection) {
-                            ForEach(libraries) { Text($0.name).tag($0.id) }
-                        }.onChange(of: selection) { _, _ in
-                            _ = statusObservation.beginRequest()
-                            presentationState.selectLibrary(selection)
-                            cancelPreviewWork()
-                            previewStates = [:]
-                            _ = previewCache.sync(library: selection, generation: nil)
-                            player?.pause(); player = nil
-                            detail = nil
-                            if !busy && !selection.isEmpty { request(.library_status) }
-                        }
+                Picker("Destination", selection: $destination) {
+                    ForEach(Destination.allCases) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented)
+                    .onChange(of: destination) { _, target in
+                        player?.pause()
+                        player = nil
+                        if target == .collections { model.loadCollections() }
                     }
-                }.disabled(busy || model.isWorking)
+                if destination == .discover || destination == .library || destination == .settings {
+                    WorkspacePresentationControls(presentation: $model.workspacePresentation)
+                }
+                if destination == .settings {
+                    if let workspace = discoveryWorkspace {
+                        LabeledContent("Workspace", value: workspace)
+                        LabeledContent("Runtime", value: runtimeRelease(at: workspace))
+                        LabeledContent("Backend surface", value: "Personal Desktop")
+                    }
+                }
+                if destination == .discover || destination == .library || destination == .index {
+                    HStack {
+                        if destination == .library {
+                            Button("Add folder…") { choose(.library_create) }
+                        }
+                        Button("Refresh libraries") { request(.library_list) }
+                        if !libraries.isEmpty {
+                            Picker("Library", selection: $selection) {
+                                ForEach(libraries) { Text($0.name).tag($0.id) }
+                            }.onChange(of: selection) { _, _ in
+                                _ = statusObservation.beginRequest()
+                                presentationState.selectLibrary(selection)
+                                cancelPreviewWork()
+                                previewStates = [:]
+                                _ = previewCache.sync(library: selection, generation: nil)
+                                player?.pause(); player = nil
+                                detail = nil
+                                if !busy && !selection.isEmpty { request(.library_status) }
+                            }
+                        }
+                    }.disabled(busy || model.isWorking)
+                }
                 if let detail, detail.library_id == selection {
                     if ["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
-                        HStack {
-                            TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
-                                if $0 != presentationState.query {
-                                    player?.pause(); player = nil
-                                    presentationState.setQuery($0)
-                                }
-                            })).textFieldStyle(.roundedBorder)
-                            Button("Find moments") { request(.library_search) }
-                                .disabled(presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }.disabled(busy || model.isWorking)
-                        if browsingSourceWindows, let generation = detail.generation {
+                        if destination == .discover {
+                            HStack {
+                                TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
+                                    if $0 != presentationState.query {
+                                        player?.pause(); player = nil
+                                        presentationState.setQuery($0)
+                                    }
+                                })).textFieldStyle(.roundedBorder)
+                                Button("Find moments") { request(.library_search) }
+                                    .disabled(presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }.disabled(busy || model.isWorking)
+                        }
+                        if destination == .library, let generation = detail.generation {
                             PersonalSourceBrowser(model: model, libraryID: selection, generation: generation,
                                 display: model.workspacePresentation.display, images: previewCache.images,
                                 states: previewStates, onVisible: enqueuePreviewIfNeeded,
                                 onHidden: previewDidDisappear)
                                 .id(generation + model.workspacePresentation.display.rawValue)
-                        } else {
+                        } else if destination == .discover {
                             AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
                                 PersonalDiscoveryResults(
                                     hits: presentationState.hits, presentation: model.workspacePresentation,
@@ -258,6 +290,9 @@ struct PersonalLibraryManagementView: View {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text("Inspector").font(.headline)
                                     if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
+                                        Text("Candidate window").font(.subheadline.weight(.medium))
+                                        Button("Focus") { showsFocus = true }
+                                            .disabled(previewCache.images[hit.id] == nil)
                                         Text("Occurrence \(hit.occurrence_id)")
                                         Text("Generation \(presentationState.generation ?? "Unavailable")").font(.caption.monospaced())
                                         Text("PTS \(hit.start_pts)–\(hit.end_pts_exclusive) · \(hit.timebase_num)/\(hit.timebase_den)")
@@ -268,69 +303,102 @@ struct PersonalLibraryManagementView: View {
                         }
                         if let player { VideoPlayer(player: player).frame(height: 320) }
                     }
-                    Text(detail.summary).font(.callout)
-                    if let total = detail.total, total > 0 {
-                        ProgressView(value: Double(detail.completed ?? 0), total: Double(total)) {
-                            Text("\(detail.completed ?? 0) of \(total) windows")
+                    if destination == .index || destination == .library || destination == .discover {
+                        Text(detail.summary).font(.callout)
+                        if let total = detail.total, total > 0 {
+                            ProgressView(value: Double(detail.completed ?? 0), total: Double(total)) {
+                                Text("\(detail.completed ?? 0) of \(total) windows")
+                            }
                         }
                     }
-                    HStack {
-                        let retry = detail.state == "FAILED" || detail.state == "CANCELLED"
-                        Button(retry ? "Retry" : "Index folder") {
-                            request(retry ? .library_retry : .library_index)
-                        }.disabled(!detail.mayStart)
-                        Button("Cancel indexing") { request(.library_cancel) }.disabled(!detail.mayCancel)
-                        Button("Relink folder…") { choose(.library_relink) }
-                            .disabled(detail.mayCancel || detail.state == "CANCELLING" ||
-                                      detail.state == "INTERRUPTED_UNCERTAIN")
-                    }.disabled(busy || model.isWorking)
+                    if destination == .library || destination == .index {
+                        HStack {
+                            let retry = detail.state == "FAILED" || detail.state == "CANCELLED"
+                            Button(retry ? "Retry" : "Index folder") {
+                                request(retry ? .library_retry : .library_index)
+                            }.disabled(!detail.mayStart)
+                            Button("Cancel indexing") { request(.library_cancel) }.disabled(!detail.mayCancel)
+                            Button("Relink folder…") { choose(.library_relink) }
+                                .disabled(detail.mayCancel || detail.state == "CANCELLING" ||
+                                          detail.state == "INTERRUPTED_UNCERTAIN")
+                        }.disabled(busy || model.isWorking)
+                    }
                 }
                 if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
-                GroupBox("Collections") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            TextField("New collection title", text: $newCollectionTitle)
-                                .textFieldStyle(.roundedBorder)
-                            Button("Create Collection") {
-                                createCollection()
-                            }
-                            .disabled(newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }.disabled(busy || model.isWorking)
-                        HStack {
-                            Button("Reload Collections") {
-                                collectionMessage = ""
-                                model.loadCollections()
-                            }
-                            if let selectedHit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
-                                Button("Save Selected Hit") {
-                                    saveToCollection(selectedHit)
+                if destination == .collections {
+                    CollectionsWorkspaceView(model: model).frame(minHeight: 420)
+                }
+                if destination == .discover {
+                    DisclosureGroup("Save to collection") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                TextField("New collection title", text: $newCollectionTitle)
+                                    .textFieldStyle(.roundedBorder)
+                                Button("Create Collection") {
+                                    createCollection()
                                 }
-                                .disabled(selectedCollectionID.isEmpty)
-                            }
-                        }.disabled(busy || model.isWorking)
-                        if !model.collections.isEmpty {
-                            Picker("Collection", selection: $selectedCollectionID) {
-                                Text("Select a collection").tag("")
-                                ForEach(model.collections, id: \.collection_id) { collection in
-                                    Text(collection.title).tag(collection.collection_id)
+                                .disabled(newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }.disabled(busy || model.isWorking)
+                            HStack {
+                                Button("Reload Collections") {
+                                    collectionMessage = ""
+                                    model.loadCollections()
+                                }
+                                if let selectedHit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
+                                    Button("Save Selected Hit") {
+                                        saveToCollection(selectedHit)
+                                    }
+                                    .disabled(selectedCollectionID.isEmpty)
+                                }
+                            }.disabled(busy || model.isWorking)
+                            if !model.collections.isEmpty {
+                                Picker("Collection", selection: $selectedCollectionID) {
+                                    Text("Select a collection").tag("")
+                                    ForEach(model.collections, id: \.collection_id) { collection in
+                                        Text(collection.title).tag(collection.collection_id)
+                                    }
+                                }
+                                .onChange(of: selectedCollectionID) { _, newValue in
+                                    if let collection = model.collections.first(where: { $0.collection_id == newValue }) {
+                                        model.openCollection(collection)
+                                    }
                                 }
                             }
-                            .onChange(of: selectedCollectionID) { _, newValue in
-                                if let collection = model.collections.first(where: { $0.collection_id == newValue }) {
-                                    model.openCollection(collection)
-                                }
+                            if let error = model.personalCollectionError, !error.isEmpty {
+                                Text(error).font(.caption).foregroundStyle(.red)
+                            } else if !collectionMessage.isEmpty {
+                                Text(collectionMessage).font(.caption).foregroundStyle(.secondary)
+                            } else if !model.status.isEmpty {
+                                Text(model.status).font(.caption).foregroundStyle(.secondary)
                             }
-                        }
-                        if let error = model.personalCollectionError, !error.isEmpty {
-                            Text(error).font(.caption).foregroundStyle(.red)
-                        } else if !collectionMessage.isEmpty {
-                            Text(collectionMessage).font(.caption).foregroundStyle(.secondary)
-                        } else if !model.status.isEmpty {
-                            Text(model.status).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
-            }.preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
+            }
+            .sheet(isPresented: $showsFocus) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Text("Focus").font(.title2)
+                        Spacer()
+                        Button("Back to results") { showsFocus = false }.keyboardShortcut(.cancelAction)
+                    }
+                    if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }),
+                       let image = previewCache.images[hit.id] {
+                        Image(nsImage: image).resizable().scaledToFit()
+                        Text(verbatim: SourceTimingFormatting.windowSummary(
+                            startPTS: hit.start_pts, endPTSExclusive: hit.end_pts_exclusive,
+                            timebaseNumerator: hit.timebase_num, timebaseDenominator: hit.timebase_den,
+                            evidenceClass: "MATCHED")).font(.caption.monospaced())
+                        Button("Play original") {
+                            showsFocus = false
+                            play(hit)
+                        }
+                    } else {
+                        Text("Cached visual unavailable.").foregroundStyle(.secondary)
+                    }
+                }.padding(24).frame(minWidth: 520, minHeight: 340)
+            }
+            .preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
                 .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
                 .onDisappear {
                     _ = statusObservation.beginRequest()
@@ -341,8 +409,16 @@ struct PersonalLibraryManagementView: View {
         }
     }
 
+    private func runtimeRelease(at workspace: String) -> String {
+        let pointer = URL(fileURLWithPath: workspace).appendingPathComponent("runtime/current")
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: pointer.path) else {
+            return "Unavailable"
+        }
+        return URL(fileURLWithPath: target).lastPathComponent
+    }
+
     private var browsingSourceWindows: Bool {
-        [.filmstrip, .contactSheet].contains(model.workspacePresentation.display)
+        destination == .library
     }
 
     private var previewGeneration: String? {
