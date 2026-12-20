@@ -229,3 +229,173 @@ def test_resolve_playback_refuses_symlink(tmp_path: Path, monkeypatch: pytest.Mo
     }
     with pytest.raises(OSError):
         resolve_playback(root, "occ_1", "rev_1", window)
+
+
+# ---------------------------------------------------------------------------
+# Stage A — Defect A1: Lifecycle & Shutdown Regression Tests
+# ---------------------------------------------------------------------------
+
+
+def test_personal_collection_workspace_close_idempotent_and_ownership(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    from vip_fvs.collections import CollectionStore
+    from vip_fvs.personal_delivery import (
+        DeliveryWindowReferenceVerifier,
+        PersonalCollectionWorkspace,
+    )
+
+    service_closed = False
+
+    def _forbid_service_close() -> None:
+        nonlocal service_closed
+        service_closed = True
+
+    fake_service = SimpleNamespace(close=_forbid_service_close)
+    verifier = DeliveryWindowReferenceVerifier(fake_service)
+
+    # owns_store=True (default): close() closes store and is idempotent; never closes service
+    store_owned = CollectionStore(tmp_path / "owned.sqlite3", window_reference_verifier=verifier)
+    ws_owned = PersonalCollectionWorkspace(store_owned, fake_service, verifier)
+    assert ws_owned.collections is store_owned
+    ws_owned.close()
+    ws_owned.close()  # idempotent
+    assert not service_closed
+    with pytest.raises(Exception):
+        store_owned.list_collections()
+
+    # owns_store=False: close() does not close borrowed store
+    store_borrowed = CollectionStore(tmp_path / "borrowed.sqlite3", window_reference_verifier=verifier)
+    try:
+        ws_borrowed = PersonalCollectionWorkspace(
+            store_borrowed, fake_service, verifier, owns_store=False
+        )
+        ws_borrowed.close()
+        ws_borrowed.close()
+        assert store_borrowed.list_collections() == ()
+    finally:
+        store_borrowed.close()
+
+
+def test_bridge_server_close_with_personal_collection_workspace(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    from vip_fvs.bridge import BridgeServer
+    from vip_fvs.collections import CollectionStore
+    from vip_fvs.personal_delivery import (
+        DeliveryWindowReferenceVerifier,
+        PersonalCollectionWorkspace,
+    )
+    from vip_fvs.personal_preview_adapter import PersonalPreviewService
+
+    fake_service = SimpleNamespace(operations=frozenset())
+    verifier = DeliveryWindowReferenceVerifier(fake_service)
+    store = CollectionStore(tmp_path / "bridge_close.sqlite3", window_reference_verifier=verifier)
+    workspace = PersonalCollectionWorkspace(store, fake_service, verifier)
+    preview_service = PersonalPreviewService(tmp_path)
+    server = BridgeServer(
+        object(),
+        library_management=fake_service,
+        personal_workspace=workspace,
+        personal_preview_service=preview_service,
+    )
+    # Must close cleanly without AttributeError and close the owned CollectionStore
+    server.close()
+    server.close()
+    with pytest.raises(Exception):
+        store.list_collections()
+
+
+def test_run_surface_desktop_clean_shutdown_on_eof_and_joins_threads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+    import vip_fvs.bridge as bridge_mod
+    import vip_fvs.collections as collections_mod
+    import vip_fvs.personal_delivery as delivery_mod
+    import vip_fvs.personal_model_client as client_mod
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+
+    class _FakeClient:
+        def __init__(self, *_a, **_kw) -> None:
+            self.closed = False
+
+        def _exchange(self, *_a, **_kw) -> bool:
+            return True
+
+        def close(self) -> None:
+            self.closed = True
+
+    close_calls: list[str] = []
+    real_store_cls = collections_mod.CollectionStore
+
+    class _TrackingStore(real_store_cls):
+        def close(self) -> None:
+            close_calls.append("close")
+            super().close()
+
+    worker_finished = threading.Event()
+
+    def _fake_run_stdio(server) -> None:
+        # Simulate an active background indexing thread still running at EOF
+        def _bg() -> None:
+            time.sleep(0.05)
+            worker_finished.set()
+
+        t = threading.Thread(target=_bg)
+        server._library_management.threads.append(t)
+        t.start()
+        return None  # EOF
+
+    monkeypatch.setattr(client_mod, "PersonalModelExecutionClient", _FakeClient)
+    monkeypatch.setattr(delivery_mod, "ensure_owner", lambda *_a, **_kw: None)
+    monkeypatch.setattr(collections_mod, "CollectionStore", _TrackingStore)
+    monkeypatch.setattr(bridge_mod, "run_stdio", _fake_run_stdio)
+
+    delivery_mod.run_surface("desktop", state, config=None, allowed=None)
+
+    assert len(close_calls) >= 1
+    assert worker_finished.is_set(), "background indexing thread was not joined on shutdown"
+
+
+def test_run_surface_desktop_partial_init_failure_closes_collection_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import vip_fvs.bridge as bridge_mod
+    import vip_fvs.collections as collections_mod
+    import vip_fvs.personal_delivery as delivery_mod
+    import vip_fvs.personal_model_client as client_mod
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+
+    class _FakeClient:
+        def __init__(self, *_a, **_kw) -> None:
+            pass
+
+        def _exchange(self, *_a, **_kw) -> bool:
+            return True
+
+        def close(self) -> None:
+            pass
+
+    store_closed = []
+    real_store_cls = collections_mod.CollectionStore
+
+    class _TrackingStore(real_store_cls):
+        def close(self) -> None:
+            store_closed.append(True)
+            super().close()
+
+    def _failing_bridge(*_a, **_kw):
+        raise RuntimeError("BRIDGE_INIT_FAILED")
+
+    monkeypatch.setattr(client_mod, "PersonalModelExecutionClient", _FakeClient)
+    monkeypatch.setattr(delivery_mod, "ensure_owner", lambda *_a, **_kw: None)
+    monkeypatch.setattr(collections_mod, "CollectionStore", _TrackingStore)
+    monkeypatch.setattr(bridge_mod, "BridgeServer", _failing_bridge)
+
+    with pytest.raises(RuntimeError, match="BRIDGE_INIT_FAILED"):
+        delivery_mod.run_surface("desktop", state, config=None, allowed=None)
+
+    assert store_closed, "CollectionStore.close() must run on partial initialization failure"

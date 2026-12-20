@@ -139,7 +139,7 @@ def _generation(index, snapshot, generation, revision, job_id):
     return manifest, identity
 
 
-def _load(index, library_id, digest=None):
+def _load_with_snapshot(index, library_id, digest=None):
     """Readers pin one pointer value and revalidate without touching source media."""
     directory = _directory(index, library_id)
     current_stat = None
@@ -163,7 +163,7 @@ def _load(index, library_id, digest=None):
                     for a in cached["manifest"].artifacts
                 )
                 if cur_ok and rec_ok and arts_ok:
-                    return cached["manifest"], cached["identity"], cached["job_id"]
+                    return cached["manifest"], cached["identity"], cached["job_id"], cached["snapshot"]
             except (OSError, ValueError, KeyError):
                 pass
     record_stat = _fstat_tuple(record_path)
@@ -195,7 +195,13 @@ def _load(index, library_id, digest=None):
             "artifact_stats": artifact_stats,
             "matrix": None,
         }
-    return manifest, identity, record["job_id"]
+    return manifest, identity, record["job_id"], snapshot
+
+
+def _load(index, library_id, digest=None):
+    """Readers pin one pointer value and revalidate without touching source media."""
+    manifest, identity, job_id, _snapshot = _load_with_snapshot(index, library_id, digest)
+    return manifest, identity, job_id
 
 
 def reopen(index, library_id, digest=None):
@@ -203,8 +209,8 @@ def reopen(index, library_id, digest=None):
     return _load(index, library_id, digest)[0]
 
 
-def completed_generation(index, library_id, jobs):
-    manifest, identity, job_id = _load(index, library_id)
+def completed_generation_with_inventory(index, library_id, jobs):
+    manifest, identity, job_id, snapshot = _load_with_snapshot(index, library_id)
     try:
         job = jobs.get(job_id)
     except KeyError as exc:
@@ -212,6 +218,11 @@ def completed_generation(index, library_id, jobs):
     if (job.state != "COMPLETE" or job.library_id != library_id
             or jobs.checkpoint_refs(job_id) != _references(identity)):
         raise ValueError("PUBLICATION_JOB_MISMATCH")
+    return manifest, identity, snapshot
+
+
+def completed_generation(index, library_id, jobs):
+    manifest, identity, _snapshot = completed_generation_with_inventory(index, library_id, jobs)
     return manifest, identity
 
 
