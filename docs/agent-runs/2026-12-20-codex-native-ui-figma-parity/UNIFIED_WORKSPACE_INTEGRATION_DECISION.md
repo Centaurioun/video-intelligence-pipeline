@@ -41,4 +41,3 @@ Filmstrip and Contact Sheet use source-scoped verified sample data for the selec
 - Personal library search and visible preview integration: `PersonalLibraryManagement.swift` and `PersonalDiscoveryHitView.swift`.
 - Collections and index status: `DiscoveryModel.loadCollections` / `loadIndexManager` and the existing workspace views.
 - Workspace presentation persistence and minimum size: `WorkspacePresentation.swift` and `WorkspacePreferenceStore`.
-
