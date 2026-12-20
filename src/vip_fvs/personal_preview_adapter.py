@@ -354,6 +354,11 @@ class PersonalPreviewService:
 
         def sink(*, entry, window, frame, raw_bytes: bytes) -> None:
             window_fp = getattr(window, "window_fingerprint", "") or ""
+            if not window_fp:
+                from .eg2_runtime import ordered_video_window_fingerprint
+
+                window_fp = ordered_video_window_fingerprint(window)
+            sample_id = getattr(frame, "sample_id", None) or getattr(frame, "frame_id", None)
             for profile in ("CARD", "SELECTED"):
                 cache.put_derivative(
                     generation_id=generation_id,
@@ -361,7 +366,7 @@ class PersonalPreviewService:
                     source_sha256=entry.sha256,
                     stream_index=window.stream_index,
                     window_fingerprint=window_fp,
-                    sample_id=frame.sample_id,
+                    sample_id=sample_id,
                     pts=frame.pts,
                     timebase_num=window.timebase_num,
                     timebase_den=window.timebase_den,

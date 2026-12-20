@@ -1,6 +1,8 @@
-"""Gate 2 Challenger regression tests for Stage A (Defects A2 & A3 boundary bugs)."""
+"""Gate 2 Challenger regression tests for Stage A & Stage B (Defects A2, A3, A5)."""
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -8,8 +10,10 @@ import re
 import shutil
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import uuid
 
+from PIL import Image
 import pytest
 
 from persistent_local_index.video_persistence import (
@@ -19,6 +23,11 @@ from persistent_local_index.video_persistence import (
 )
 from vip_fvs.bridge import BridgeServer
 from vip_fvs.collections import CollectionStore
+from vip_fvs.eg2_runtime import (
+    OrderedVideoFrame,
+    OrderedVideoWindow,
+    ordered_video_window_fingerprint,
+)
 from vip_fvs.personal_delivery import (
     DeliveryService,
     DeliveryWindowReferenceVerifier,
@@ -226,3 +235,108 @@ def test_a3_media_manifest_unknown_valid_library_id_returns_unquoted_error_code(
         server.close()
         env["jobs"].close()
         env["registry"].close()
+
+
+def test_a5_preview_make_sink_accepts_ordered_video_window_and_frame(tmp_path: Path) -> None:
+    """A5: PersonalPreviewService.make_sink must read OrderedVideoFrame.frame_id and compute window_fingerprint."""
+    state = tmp_path / "state"
+    state.mkdir(parents=True, mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), color=(20, 80, 160)).save(buf, format="PNG")
+    raw_png = buf.getvalue()
+    frame_sha = hashlib.sha256(raw_png).hexdigest()
+    source_sha = hashlib.sha256(b"synthetic-source-a5").hexdigest()
+
+    frame = OrderedVideoFrame(
+        frame_id="frame_0000",
+        pts=0,
+        decoded_input_sha256=frame_sha,
+        payload=raw_png,
+    )
+    window = OrderedVideoWindow(
+        source_sha256=source_sha,
+        stream_index=0,
+        start_pts=0,
+        end_pts_exclusive=1000,
+        timebase_num=1,
+        timebase_den=1000,
+        construction_id="personal-window-v1",
+        sampling_policy_id="personal-sampling-v1",
+        sampling_policy_version=1,
+        frames=(frame,),
+    )
+    expected_fp = ordered_video_window_fingerprint(window)
+    assert expected_fp
+
+    entry = SimpleNamespace(source_revision_id="rev_a5_0001", sha256=source_sha)
+    library_id = "lib_" + "a" * 32
+    generation_id = "gen_a5_direct"
+    preview_service = PersonalPreviewService(state)
+    sink = preview_service.make_sink(library_id, generation_id=generation_id)
+
+    sink(entry=entry, window=window, frame=frame, raw_bytes=raw_png)
+
+    cache = preview_service.cache_for(library_id)
+    records = cache.find_derivatives(generation_id=generation_id, window_fingerprint=expected_fp)
+    assert {r.profile for r in records} == {"CARD", "SELECTED"}
+    for record in records:
+        assert record.sample_id == frame.frame_id
+        assert record.sample_id != ""
+        assert record.window_fingerprint == expected_fp
+        assert record.window_fingerprint != ""
+
+
+def test_a5_prepare_library_with_preview_sink_populates_preview_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A5: prepare_library(..., preview_sink=service.make_sink(...)) must succeed and cache PreviewRecords."""
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if ffmpeg is None or ffprobe is None:
+        pytest.skip("ffmpeg/ffprobe not available")
+    monkeypatch.setenv("VIP_FFMPEG", ffmpeg)
+    monkeypatch.setenv("VIP_FFPROBE", ffprobe)
+
+    state = tmp_path / "state"
+    state.mkdir(parents=True, mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+
+    lib_dir = (tmp_path / "library").resolve()
+    lib_dir.mkdir(mode=0o700)
+    clip = lib_dir / "clip.mp4"
+    subprocess.run(
+        [
+            ffmpeg, "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=green:s=64x64:d=2:r=2",
+            "-c:v", "mpeg4", "-pix_fmt", "yuv420p",
+            str(clip),
+        ],
+        check=True,
+        timeout=30,
+    )
+
+    library_id = "lib_" + "b" * 32
+    generation_id = "gen_a5_live"
+    root = InventoryRoot.create(lib_dir, library_id)
+    snapshot = scan_inventory(root)
+    prep_stage = tmp_path / "prep_stage"
+    prep_stage.mkdir(mode=0o700)
+
+    preview_service = PersonalPreviewService(state)
+    sink = preview_service.make_sink(library_id, generation_id=generation_id)
+    _spec, units = prepare_library(root, snapshot, prep_stage, preview_sink=sink)
+    assert len(units) >= 1
+
+    cache = preview_service.cache_for(library_id)
+    for unit in units:
+        expected_fp = ordered_video_window_fingerprint(unit.window)
+        assert expected_fp
+        records = cache.find_derivatives(generation_id=generation_id, window_fingerprint=expected_fp)
+        assert {r.profile for r in records} == {"CARD", "SELECTED"}
+        for record in records:
+            assert record.sample_id == unit.window.frames[0].frame_id
+            assert record.sample_id != ""
+            assert record.window_fingerprint == expected_fp
+            assert record.window_fingerprint != ""
