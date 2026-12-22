@@ -1,6 +1,6 @@
 # RC03 Figma traceability
 
-The authoritative Figma connector returned metadata, prototype interactions and screenshot references for the 30 audit frames. Native observations below are partial and use a generated library. No frame has full visual parity clearance.
+The authoritative Figma connector returned metadata, prototype interactions and screenshot references for the 30 audit frames. The native observations below are historical partial witnesses from generated engineering fixtures; generated clips are not visual-acceptance evidence. Per RUL-527, the eight-video `ballet-samples` library is the primary corpus for final RC03 visual and functional qualification. The exact RC03 Release candidate is accepted for qualification under RUL-528 but has not been activated against the operational workspace. Authentic candidate-bound UI/Figma observations remain pending the Owner-authorized maintenance window. No frame has full visual parity clearance.
 
 | Frame | Design state | RC03 evidence or deviation | Visual verdict |
 |---|---|---|---|
