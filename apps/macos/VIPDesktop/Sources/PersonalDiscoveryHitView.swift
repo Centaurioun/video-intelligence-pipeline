@@ -244,6 +244,7 @@ struct PersonalResearchResults: View {
     @State private var sources: [ManagedLibraryReply.CatalogSource] = []
     @State private var sourceCatalogStatus = "Loading source catalog…"
     @State private var hoveredSampleID: String?
+    @State private var sampleSelection = PersonalSourceSampleSelection()
 
     private var selectedHit: ManagedLibraryReply.Hit? {
         hits.first { $0.id == selected } ?? hits.first
@@ -324,7 +325,13 @@ struct PersonalResearchResults: View {
                             PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
                                 display: .contactSheet, images: previewImages, states: previewStates,
                                 onVisible: onPreviewVisible, onHidden: onPreviewHidden, source: source,
-                                showsHoverPreview: true, hoveredSampleID: $hoveredSampleID)
+                                showsHoverPreview: true, hoveredSampleID: $hoveredSampleID,
+                                sampleSelection: $sampleSelection, onSelect: { sample in
+                                    sampleSelection.select(libraryID: libraryID, generation: generation,
+                                        occurrenceID: source.occurrence_id,
+                                        sourceRevisionID: source.source_revision_id,
+                                        windowFingerprint: sample.window_fingerprint)
+                                })
                                 .id(source.id + generation).frame(maxHeight: 250)
                         } else {
                             Text(sourceCatalogStatus).font(.caption).foregroundStyle(.secondary)
@@ -336,7 +343,12 @@ struct PersonalResearchResults: View {
                 }.padding(12)
             }
         }
-        .task(id: libraryID + generation) { await loadSourceCatalog() }
+        .task(id: libraryID + "|" + generation) {
+            sources = []
+            sourceCatalogStatus = "Loading source catalog…"
+            sampleSelection.reset()
+            await loadSourceCatalog()
+        }
     }
 
     @MainActor

@@ -16,6 +16,7 @@ struct PersonalSourceBrowser: View {
     @State private var failed = false
     @State private var selected: ManagedLibraryReply.CatalogSource?
     @State private var hoveredSampleID: String?
+    @State private var sampleSelection = PersonalSourceSampleSelection()
 
     var body: some View {
         AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
@@ -29,7 +30,7 @@ struct PersonalSourceBrowser: View {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 220))], alignment: .leading) {
                                 ForEach(sources) { source in
                                     if source.index_state == "INDEXED" {
-                                        Button { selected = source; hoveredSampleID = nil } label: {
+                                        Button { select(source) } label: {
                                             samples(for: source, display: .cards)
                                                 .padding(8)
                                                 .background(selected?.id == source.id ? Color.accentColor.opacity(0.12) : Color.clear,
@@ -51,11 +52,11 @@ struct PersonalSourceBrowser: View {
                             ForEach(sources) { source in
                                 if display == .filmstrip && source.index_state == "INDEXED" {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Button(source.relative_path) { selected = source; hoveredSampleID = nil }
+                                        Button(source.relative_path) { select(source) }
                                         samples(for: source, display: .filmstrip)
                                     }
                                 } else {
-                                    Button(source.relative_path) { selected = source; hoveredSampleID = nil }
+                                    Button(source.relative_path) { select(source) }
                                         .disabled(source.index_state != "INDEXED")
                                 }
                             }
@@ -90,7 +91,15 @@ struct PersonalSourceBrowser: View {
             .padding(12)
         }
         .frame(minHeight: 420)
-        .task { await load(offset: 0) }
+        .task(id: libraryID + "|" + generation) {
+            sources = []
+            total = 0
+            failed = false
+            selected = nil
+            hoveredSampleID = nil
+            sampleSelection.reset()
+            await load(offset: 0)
+        }
     }
 
     private func samples(for source: ManagedLibraryReply.CatalogSource) -> some View {
@@ -100,7 +109,8 @@ struct PersonalSourceBrowser: View {
     private func samples(for source: ManagedLibraryReply.CatalogSource, display: WorkspaceDisplay) -> some View {
         PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
             display: display, images: images, states: states, onVisible: onVisible,
-            onHidden: onHidden, source: source, hoveredSampleID: $hoveredSampleID)
+            onHidden: onHidden, source: source, hoveredSampleID: $hoveredSampleID,
+            sampleSelection: $sampleSelection, onSelect: { sample in select(source, sample: sample) })
     }
 
     private func samples(
@@ -111,7 +121,19 @@ struct PersonalSourceBrowser: View {
         PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
             display: display, images: images, states: states, onVisible: onVisible,
             onHidden: onHidden, source: source, showsHoverPreview: showsHoverPreview,
-            hoveredSampleID: $hoveredSampleID)
+            hoveredSampleID: $hoveredSampleID, sampleSelection: $sampleSelection,
+            onSelect: { sample in select(source, sample: sample) })
+    }
+
+    private func select(_ source: ManagedLibraryReply.CatalogSource, sample: ManagedLibraryReply.SourceSample? = nil) {
+        selected = source
+        hoveredSampleID = nil
+        sampleSelection.selectSource(libraryID: libraryID, generation: generation,
+            occurrenceID: source.occurrence_id, sourceRevisionID: source.source_revision_id)
+        if let sample {
+            sampleSelection.select(libraryID: libraryID, generation: generation, occurrenceID: source.occurrence_id,
+                sourceRevisionID: source.source_revision_id, windowFingerprint: sample.window_fingerprint)
+        }
     }
 
     private func load(offset: Int) async {
@@ -141,6 +163,8 @@ struct PersonalSourceSamples: View {
     let source: ManagedLibraryReply.CatalogSource
     var showsHoverPreview = false
     @Binding var hoveredSampleID: String?
+    @Binding var sampleSelection: PersonalSourceSampleSelection
+    let onSelect: (ManagedLibraryReply.SourceSample) -> Void
     @State private var samples: [ManagedLibraryReply.SourceSample] = []
     @State private var total = 0
     @State private var failed = false
@@ -150,7 +174,11 @@ struct PersonalSourceSamples: View {
             Text("\(source.relative_path) · \(samples.count) of \(total) indexed windows")
             if failed { Text("Indexed windows unavailable.") }
             if showsHoverPreview {
-                if let previewSample = samples.first(where: { $0.id == hoveredSampleID }) ?? samples.first,
+                if let previewSample = samples.first(where: { $0.id == hoveredSampleID })
+                    ?? samples.first(where: { sampleSelection.contains(libraryID: libraryID, generation: generation,
+                        occurrenceID: source.occurrence_id,
+                        sourceRevisionID: source.source_revision_id, windowFingerprint: $0.window_fingerprint) })
+                    ?? samples.first,
                    let image = images[hit(for: previewSample).id] {
                     Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 150)
                     Text(verbatim: SourceTimingFormatting.windowSummary(
@@ -184,7 +212,7 @@ struct PersonalSourceSamples: View {
 
     private func card(_ sample: ManagedLibraryReply.SourceSample) -> some View {
         let hit = hit(for: sample)
-        return VStack(alignment: .leading) {
+        let content = VStack(alignment: .leading) {
             if let image = images[hit.id] {
                 Image(nsImage: image).resizable().scaledToFit().frame(width: 150, height: 88)
             } else {
@@ -201,6 +229,16 @@ struct PersonalSourceSamples: View {
         .onHover { inside in
             hoveredSampleID = inside && images[hit.id] != nil ? sample.id : nil
         }
+        if display == .cards {
+            return AnyView(content)
+        }
+        return AnyView(Button { onSelect(sample) } label: {
+            content.padding(4)
+                .background(sampleSelection.contains(libraryID: libraryID, generation: generation,
+                    occurrenceID: source.occurrence_id,
+                    sourceRevisionID: source.source_revision_id, windowFingerprint: sample.window_fingerprint)
+                    ? Color.accentColor.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+        }.buttonStyle(.plain).accessibilityLabel("Select \(source.relative_path) sample at PTS \(sample.start_pts)"))
     }
 
     private func hit(for sample: ManagedLibraryReply.SourceSample) -> ManagedLibraryReply.Hit {

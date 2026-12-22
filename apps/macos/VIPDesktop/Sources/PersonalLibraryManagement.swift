@@ -403,11 +403,64 @@ struct PersonalLibraryManagementView: View {
                     }
                     if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }),
                        let image = previewCache.images[hit.id] {
-                        Image(nsImage: image).resizable().scaledToFit()
+                        let localSamples = ResearchResultProjection.orderedCandidateLocalSamples(
+                            presentationState.hits, selectedOccurrenceID: hit.occurrence_id)
+                        let selectedIndex = localSamples.firstIndex(where: { $0.id == hit.id }) ?? 0
+                        Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 430)
+                            .accessibilityLabel("Selected cached candidate sample")
+                        let sourceLabel = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
+                        Text("\(sourceLabel) · candidate-local indexed samples")
+                            .font(.subheadline.weight(.medium))
                         Text(verbatim: SourceTimingFormatting.windowSummary(
                             startPTS: hit.start_pts, endPTSExclusive: hit.end_pts_exclusive,
                             timebaseNumerator: hit.timebase_num, timebaseDenominator: hit.timebase_den,
                             evidenceClass: "MATCHED")).font(.caption.monospaced())
+                        HStack {
+                            Button("Previous sample") {
+                                if let index = ResearchFocusPresentation.steppedSampleIndex(
+                                    current: selectedIndex, delta: -1, count: localSamples.count) {
+                                    selectResearchHit(localSamples[index].id)
+                                }
+                            }.disabled(ResearchFocusPresentation.steppedSampleIndex(
+                                current: selectedIndex, delta: -1, count: localSamples.count) == selectedIndex)
+                            Button("Next sample") {
+                                if let index = ResearchFocusPresentation.steppedSampleIndex(
+                                    current: selectedIndex, delta: 1, count: localSamples.count) {
+                                    selectResearchHit(localSamples[index].id)
+                                }
+                            }.disabled(ResearchFocusPresentation.steppedSampleIndex(
+                                current: selectedIndex, delta: 1, count: localSamples.count) == selectedIndex)
+                            Text("Candidate-local samples · selected \(selectedIndex + 1) of \(localSamples.count)")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        ScrollView(.horizontal) {
+                            LazyHStack(alignment: .top, spacing: 10) {
+                                ForEach(localSamples) { sample in
+                                    Button { selectResearchHit(sample.id) } label: {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            if let preview = previewCache.images[sample.id] {
+                                                Image(nsImage: preview).resizable().scaledToFit()
+                                                    .frame(width: 150, height: 86)
+                                            } else {
+                                                Text(previewStates[sample.id]?.accessibilityDescription ?? "Cached sample unavailable")
+                                                    .font(.caption).frame(width: 150, height: 86)
+                                            }
+                                            Text(verbatim: SourceTimingFormatting.windowSummary(
+                                                startPTS: sample.start_pts, endPTSExclusive: sample.end_pts_exclusive,
+                                                timebaseNumerator: sample.timebase_num, timebaseDenominator: sample.timebase_den,
+                                                evidenceClass: "MATCHED"))
+                                                .font(.caption2.monospaced()).lineLimit(2)
+                                        }
+                                        .padding(4)
+                                        .background(sample.id == hit.id ? Color.accentColor.opacity(0.16) : Color.clear,
+                                                    in: RoundedRectangle(cornerRadius: 7))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Select candidate sample at PTS \(sample.start_pts)")
+                                    .onAppear { enqueuePreviewIfNeeded(sample) }
+                                }
+                            }.padding(.vertical, 4)
+                        }.frame(height: 124)
                         Button("Play original") {
                             showsFocus = false
                             play(hit)

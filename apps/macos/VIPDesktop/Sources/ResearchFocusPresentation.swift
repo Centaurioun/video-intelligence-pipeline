@@ -21,6 +21,14 @@ struct ResearchFocusPresentation: Equatable {
 }
 
 enum ResearchResultProjection {
+    static func orderedCandidateLocalSamples(_ hits: [ManagedLibraryReply.Hit], selectedOccurrenceID: String) -> [ManagedLibraryReply.Hit] {
+        candidateLocalHits(hits, selectedOccurrenceID: selectedOccurrenceID).sorted {
+            if $0.start_pts != $1.start_pts { return $0.start_pts < $1.start_pts }
+            if $0.end_pts_exclusive != $1.end_pts_exclusive { return $0.end_pts_exclusive < $1.end_pts_exclusive }
+            return $0.window_fingerprint < $1.window_fingerprint
+        }
+    }
+
     static func candidateLocalHits(_ hits: [ManagedLibraryReply.Hit], selectedOccurrenceID: String) -> [ManagedLibraryReply.Hit] {
         guard !selectedOccurrenceID.isEmpty else { return [] }
         return hits.filter { $0.occurrence_id == selectedOccurrenceID }
