@@ -57,4 +57,41 @@ final class PersonalSourceSampleSelectionTests: XCTestCase {
 
         XCTAssertNil(selection.windowFingerprint)
     }
+
+    func testSelectedWindowRequiresNextPageOnlyForTheExactSourceAndGeneration() {
+        var selection = PersonalSourceSampleSelection()
+        selection.select(libraryID: "library-a", generation: "gen-1", occurrenceID: "occ-a",
+                         sourceRevisionID: "rev-1", windowFingerprint: "window-34")
+
+        XCTAssertTrue(selection.needsWindowPage(libraryID: "library-a", generation: "gen-1", occurrenceID: "occ-a",
+            sourceRevisionID: "rev-1", loadedWindowFingerprints: Set((1...32).map { "window-\($0)" }),
+            loadedCount: 32, totalCount: 34))
+        XCTAssertFalse(selection.needsWindowPage(libraryID: "library-a", generation: "gen-1", occurrenceID: "occ-b",
+            sourceRevisionID: "rev-1", loadedWindowFingerprints: Set((1...32).map { "window-\($0)" }),
+            loadedCount: 32, totalCount: 34))
+        XCTAssertFalse(selection.needsWindowPage(libraryID: "library-a", generation: "gen-2", occurrenceID: "occ-a",
+            sourceRevisionID: "rev-1", loadedWindowFingerprints: Set((1...32).map { "window-\($0)" }),
+            loadedCount: 32, totalCount: 34))
+        XCTAssertFalse(selection.needsWindowPage(libraryID: "library-a", generation: "gen-1", occurrenceID: "occ-a",
+            sourceRevisionID: "rev-1", loadedWindowFingerprints: Set((1...34).map { "window-\($0)" }),
+            loadedCount: 34, totalCount: 34))
+    }
+
+    func testRequestContextRejectsCancelledOrReplacedLibraryGenerationAndSource() {
+        let base = PersonalSourceRequestContext(requestID: UUID(), libraryID: "library-a", generation: "gen-1",
+            occurrenceID: "occ-a", sourceRevisionID: "rev-1")
+        XCTAssertTrue(base.isCurrent(base, taskCancelled: false))
+        XCTAssertFalse(base.isCurrent(base, taskCancelled: true))
+        XCTAssertFalse(base.isCurrent(PersonalSourceRequestContext(requestID: UUID(), libraryID: "library-a",
+            generation: "gen-1", occurrenceID: "occ-a", sourceRevisionID: "rev-1"), taskCancelled: false),
+            "A response from a previous inspector lifetime must not be accepted after reopening the same source.")
+        XCTAssertFalse(base.isCurrent(PersonalSourceRequestContext(requestID: UUID(), libraryID: "library-b",
+            generation: "gen-1", occurrenceID: "occ-a", sourceRevisionID: "rev-1"), taskCancelled: false))
+        XCTAssertFalse(base.isCurrent(PersonalSourceRequestContext(requestID: UUID(), libraryID: "library-a",
+            generation: "gen-2", occurrenceID: "occ-a", sourceRevisionID: "rev-1"), taskCancelled: false))
+        XCTAssertFalse(base.isCurrent(PersonalSourceRequestContext(requestID: UUID(), libraryID: "library-a",
+            generation: "gen-1", occurrenceID: "occ-b", sourceRevisionID: "rev-1"), taskCancelled: false))
+        XCTAssertFalse(base.isCurrent(PersonalSourceRequestContext(requestID: UUID(), libraryID: "library-a",
+            generation: "gen-1", occurrenceID: "occ-a", sourceRevisionID: "rev-2"), taskCancelled: false))
+    }
 }

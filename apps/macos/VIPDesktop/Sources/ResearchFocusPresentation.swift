@@ -33,7 +33,7 @@ enum ResearchResultProjection {
                                       denominator: hit.timebase_den) else { return nil }
             return (hit, start, end)
         }
-        guard timed.count == sameStream.count else { return sameStream }
+        guard timed.count == sameStream.count else { return [] }
         return timed.sorted {
             let startOrder = CMTimeCompare($0.1, $1.1)
             if startOrder != 0 { return startOrder < 0 }

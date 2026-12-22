@@ -17,6 +17,8 @@ struct PersonalSourceBrowser: View {
     @State private var selected: ManagedLibraryReply.CatalogSource?
     @State private var hoveredSampleID: String?
     @State private var sampleSelection = PersonalSourceSampleSelection()
+    @State private var catalogContext: PersonalSourceRequestContext?
+    @State private var catalogLoadToken: UUID?
 
     var body: some View {
         AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
@@ -67,7 +69,11 @@ struct PersonalSourceBrowser: View {
                     }
                 }
                 if sources.count < total {
-                    Button("More sources") { Task { await load(offset: sources.count) } }
+                    Button("More sources") {
+                        guard let context = catalogContext else { return }
+                        let offset = sources.count
+                        Task { await load(offset: offset, context: context) }
+                    }
                 }
                 if [.contactSheet, .list].contains(display), let selected {
                     samples(for: selected, display: display).id(selected.id + generation)
@@ -95,13 +101,19 @@ struct PersonalSourceBrowser: View {
         }
         .frame(minHeight: 420)
         .task(id: libraryID + "|" + generation) {
+            let context = PersonalSourceRequestContext(requestID: UUID(), libraryID: libraryID,
+                generation: generation, occurrenceID: nil, sourceRevisionID: nil)
+            catalogContext = context
             sources = []
             total = 0
             failed = false
             selected = nil
             hoveredSampleID = nil
             sampleSelection.reset()
-            await load(offset: 0)
+            await load(offset: 0, context: context)
+        }
+        .onDisappear {
+            catalogContext = nil
         }
     }
 
@@ -139,18 +151,27 @@ struct PersonalSourceBrowser: View {
         }
     }
 
-    private func load(offset: Int) async {
+    private func load(offset: Int, context: PersonalSourceRequestContext) async {
+        while catalogLoadToken != nil {
+            guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) else { return }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled), sources.count == offset else { return }
+        let token = UUID()
+        catalogLoadToken = token
+        defer { if catalogLoadToken == token { catalogLoadToken = nil } }
         do {
             let reply = try await model.manageLibrary(.library_catalog,
                 ["library_id": libraryID, "limit": 50, "offset": offset])
-            guard !Task.isCancelled, reply.library_id == libraryID, reply.offset == offset,
+            guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled),
+                  reply.library_id == context.libraryID, reply.offset == offset,
                   let page = reply.items, let count = reply.total, sources.count == offset,
                   page.count <= 50, count >= offset + page.count else { return }
             sources.append(contentsOf: page)
             if selected == nil { selected = page.first(where: { $0.index_state == "INDEXED" }) }
             total = count
             failed = false
-        } catch { if !Task.isCancelled { failed = true } }
+        } catch { if context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) { failed = true } }
     }
 }
 
@@ -172,6 +193,7 @@ struct PersonalSourceSamples: View {
     @State private var total = 0
     @State private var failed = false
     @State private var activeLoadToken: UUID?
+    @State private var requestContext: PersonalSourceRequestContext?
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -186,50 +208,89 @@ struct PersonalSourceSamples: View {
                 Text("\(source.relative_path) · \(samples.count) of \(total) indexed windows")
             }
             if failed { Text("Indexed windows unavailable.") }
-            if showsHoverPreview {
-                if let previewSample = samples.first(where: { $0.id == hoveredSampleID })
-                    ?? samples.first(where: { sampleSelection.contains(libraryID: libraryID, generation: generation,
-                        occurrenceID: source.occurrence_id,
-                        sourceRevisionID: source.source_revision_id, windowFingerprint: $0.window_fingerprint) })
-                    ?? samples.first,
-                   let image = images[hit(for: previewSample).id] {
-                    Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 150)
-                    Text(verbatim: SourceTimingFormatting.windowSummary(
-                        startPTS: previewSample.start_pts, endPTSExclusive: previewSample.end_pts_exclusive,
-                        timebaseNumerator: previewSample.timebase_num, timebaseDenominator: previewSample.timebase_den,
-                        evidenceClass: "MATCHED")).font(.caption.monospaced())
-                } else {
-                    Text("Hover over an available cached sample to preview it.")
-                        .font(.caption).foregroundStyle(.secondary)
+            if showsHoverPreview { hoverPreviewContent }
+            sampleCollectionContent
+            if (display != .cards && samples.count < total) || failed {
+                Button("Load windows") {
+                    guard let context = requestContext else { return }
+                    Task { await load(context: context) }
                 }
             }
-            if display == .cards {
-                if let first = samples.first { card(first) }
-            } else if display == .contactSheet {
+        }
+        .task(id: libraryID + "|" + generation + "|" + source.occurrence_id + "|" + source.source_revision_id) {
+            let context = PersonalSourceRequestContext(requestID: UUID(), libraryID: libraryID,
+                generation: generation, occurrenceID: source.occurrence_id,
+                sourceRevisionID: source.source_revision_id)
+            requestContext = context
+            samples = []
+            total = 0
+            failed = false
+            await load(context: context)
+            if let identity = matchingSelection { await loadSelectedWindow(identity, context: context) }
+        }
+        .onChange(of: sampleSelection.identity) { _, identity in
+            guard showsHoverPreview, let identity, matchesSource(identity), let context = requestContext else { return }
+            Task { await loadSelectedWindow(identity, context: context) }
+        }
+        .onDisappear {
+            requestContext = nil
+        }
+    }
+
+    @ViewBuilder
+    private var sampleCollectionContent: some View {
+        if display == .cards {
+            if let first = samples.first { card(first) }
+        } else if display == .contactSheet {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 155))]) {
                         ForEach(samples) { card($0) }
                     }
                 }.frame(maxHeight: 320)
+        } else {
+            ScrollView(.horizontal) {
+                LazyHStack { ForEach(samples) { card($0) } }
+            }
+        }
+    }
+
+    private var matchingSelection: PersonalSourceSampleSelection.Identity? {
+        guard showsHoverPreview, let identity = sampleSelection.identity, matchesSource(identity) else { return nil }
+        return identity
+    }
+
+    private var hoverPreviewSample: ManagedLibraryReply.SourceSample? {
+        if let hoveredSampleID, let hovered = samples.first(where: { $0.id == hoveredSampleID }) { return hovered }
+        if let matchingSelection {
+            return samples.first(where: { $0.window_fingerprint == matchingSelection.windowFingerprint })
+        }
+        return samples.first
+    }
+
+    @ViewBuilder
+    private var hoverPreviewContent: some View {
+        if let previewSample = hoverPreviewSample {
+            if let image = images[hit(for: previewSample).id] {
+                Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 150)
+                Text(verbatim: SourceTimingFormatting.windowSummary(
+                    startPTS: previewSample.start_pts, endPTSExclusive: previewSample.end_pts_exclusive,
+                    timebaseNumerator: previewSample.timebase_num, timebaseDenominator: previewSample.timebase_den,
+                    evidenceClass: "MATCHED")).font(.caption.monospaced())
             } else {
-                ScrollView(.horizontal) {
-                    LazyHStack { ForEach(samples) { card($0) } }
-                }
+                Text("Selected sample preview unavailable.").font(.caption).foregroundStyle(.secondary)
             }
-            if (display != .cards && samples.count < total) || failed {
-                Button("Load windows") { Task { await load() } }
-            }
+        } else if matchingSelection != nil {
+            Text("Loading selected sample…").font(.caption).foregroundStyle(.secondary)
+        } else {
+            Text("Hover over an available cached sample to preview it.")
+                .font(.caption).foregroundStyle(.secondary)
         }
-        .task(id: libraryID + "|" + generation + "|" + source.occurrence_id + "|" + source.source_revision_id) {
-            samples = []
-            total = 0
-            failed = false
-            await load()
-        }
-        .onChange(of: sampleSelection.windowFingerprint) { _, fingerprint in
-            guard showsHoverPreview, let fingerprint else { return }
-            Task { await loadSelectedWindow(fingerprint) }
-        }
+    }
+
+    private func matchesSource(_ identity: PersonalSourceSampleSelection.Identity) -> Bool {
+        identity.libraryID == libraryID && identity.generation == generation
+            && identity.occurrenceID == source.occurrence_id
+            && identity.sourceRevisionID == source.source_revision_id
     }
 
     private func card(_ sample: ManagedLibraryReply.SourceSample) -> some View {
@@ -275,8 +336,12 @@ struct PersonalSourceSamples: View {
             source_revision_id: source.source_revision_id, relative_path: source.relative_path)
     }
 
-    private func load() async {
-        guard activeLoadToken == nil else { return }
+    private func load(context: PersonalSourceRequestContext) async {
+        while activeLoadToken != nil {
+            guard context.isCurrent(requestContext, taskCancelled: Task.isCancelled) else { return }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        guard context.isCurrent(requestContext, taskCancelled: Task.isCancelled) else { return }
         let token = UUID()
         activeLoadToken = token
         defer { if activeLoadToken == token { activeLoadToken = nil } }
@@ -287,27 +352,27 @@ struct PersonalSourceSamples: View {
                 "library_id": libraryID, "generation": generation, "occurrence_id": source.occurrence_id,
                 "source_revision_id": source.source_revision_id, "limit": pageSize, "offset": offset
             ])
-            guard !Task.isCancelled, reply.library_id == libraryID, reply.generation == generation,
-                  reply.occurrence_id == source.occurrence_id, reply.source_revision_id == source.source_revision_id,
+            guard context.isCurrent(requestContext, taskCancelled: Task.isCancelled),
+                  reply.library_id == context.libraryID, reply.generation == context.generation,
+                  reply.occurrence_id == context.occurrenceID, reply.source_revision_id == context.sourceRevisionID,
                   reply.offset == offset, samples.count == offset, let page = reply.samples,
                   page.count <= pageSize, let count = reply.total, count >= offset + page.count else { return }
             samples.append(contentsOf: page)
             total = count
             failed = false
-        } catch { if !Task.isCancelled { failed = true } }
+        } catch { if context.isCurrent(requestContext, taskCancelled: Task.isCancelled) { failed = true } }
     }
 
-    private func loadSelectedWindow(_ fingerprint: String) async {
-        while !Task.isCancelled && sampleSelection.windowFingerprint == fingerprint &&
-            ResearchResultProjection.shouldLoadNextSamplePage(selectedWindowFingerprint: fingerprint,
+    private func loadSelectedWindow(_ identity: PersonalSourceSampleSelection.Identity,
+                                    context: PersonalSourceRequestContext) async {
+        while context.isCurrent(requestContext, taskCancelled: Task.isCancelled),
+            sampleSelection.identity == identity, matchesSource(identity),
+            sampleSelection.needsWindowPage(libraryID: libraryID, generation: generation,
+                occurrenceID: source.occurrence_id, sourceRevisionID: source.source_revision_id,
                 loadedWindowFingerprints: Set(samples.map(\.window_fingerprint)),
                 loadedCount: samples.count, totalCount: total) {
-            if activeLoadToken != nil {
-                try? await Task.sleep(for: .milliseconds(20))
-                continue
-            }
             let priorCount = samples.count
-            await load()
+            await load(context: context)
             if samples.count <= priorCount { return }
         }
     }

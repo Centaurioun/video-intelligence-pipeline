@@ -1,5 +1,7 @@
+import Foundation
+
 struct PersonalSourceSampleSelection {
-    private struct Identity: Equatable {
+    struct Identity: Equatable {
         let libraryID: String
         let generation: String
         let occurrenceID: String
@@ -9,6 +11,7 @@ struct PersonalSourceSampleSelection {
 
     private var selected: Identity?
     var windowFingerprint: String? { selected?.windowFingerprint }
+    var identity: Identity? { selected }
 
     mutating func select(libraryID: String, generation: String, occurrenceID: String,
                          sourceRevisionID: String, windowFingerprint: String) {
@@ -30,5 +33,26 @@ struct PersonalSourceSampleSelection {
         selected == Identity(libraryID: libraryID, generation: generation,
                              occurrenceID: occurrenceID, sourceRevisionID: sourceRevisionID,
                              windowFingerprint: windowFingerprint)
+    }
+
+    func needsWindowPage(libraryID: String, generation: String, occurrenceID: String,
+                         sourceRevisionID: String, loadedWindowFingerprints: Set<String>,
+                         loadedCount: Int, totalCount: Int) -> Bool {
+        guard let selected, selected.libraryID == libraryID, selected.generation == generation,
+              selected.occurrenceID == occurrenceID, selected.sourceRevisionID == sourceRevisionID,
+              loadedCount >= 0, totalCount >= loadedCount else { return false }
+        return loadedCount < totalCount && !loadedWindowFingerprints.contains(selected.windowFingerprint)
+    }
+}
+
+struct PersonalSourceRequestContext: Equatable {
+    let requestID: UUID
+    let libraryID: String
+    let generation: String
+    let occurrenceID: String?
+    let sourceRevisionID: String?
+
+    func isCurrent(_ current: Self?, taskCancelled: Bool) -> Bool {
+        !taskCancelled && self == current
     }
 }

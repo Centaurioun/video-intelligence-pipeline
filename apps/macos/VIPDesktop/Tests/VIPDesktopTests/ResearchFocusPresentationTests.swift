@@ -102,6 +102,19 @@ final class ResearchFocusPresentationTests: XCTestCase {
             .map(\.window_fingerprint), ["one-second", "two-seconds"])
     }
 
+    func testFocusOrderingFailsClosedForInvalidOrUnrepresentableTiming() {
+        let valid = hit("valid", occurrenceID: "source-a", startPTS: 20, timebaseNum: 1, timebaseDen: 10)
+        let invalidDenominator = hit("invalid-denominator", occurrenceID: "source-a", startPTS: 1,
+            timebaseNum: 1, timebaseDen: 0)
+        let overflow = hit("overflow", occurrenceID: "source-a", startPTS: Int64.max - 10,
+            timebaseNum: 2, timebaseDen: 1)
+
+        XCTAssertTrue(ResearchResultProjection.orderedCandidateLocalSamples(
+            [valid, invalidDenominator], selectedOccurrenceID: "source-a", selectedStreamIndex: 0).isEmpty)
+        XCTAssertTrue(ResearchResultProjection.orderedCandidateLocalSamples(
+            [valid, overflow], selectedOccurrenceID: "source-a", selectedStreamIndex: 0).isEmpty)
+    }
+
     func testCrossPageSelectionRequestsMoreSourceSamplesUntilSelectedWindowIsLoaded() {
         XCTAssertTrue(ResearchResultProjection.shouldLoadNextSamplePage(
             selectedWindowFingerprint: "window-34", loadedWindowFingerprints: Set((1...32).map { "window-\($0)" }),
