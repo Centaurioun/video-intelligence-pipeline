@@ -5409,9 +5409,7 @@ struct VIPDesktopApp: App {
     var body: some Scene {
         WindowGroup("VIP Discovery") {
             if discoveryWorkspace != nil {
-                ScrollView {
-                    PersonalLibraryManagementView(model: model).padding(24)
-                }.frame(minWidth: 800, minHeight: 620)
+                PersonalLibraryManagementView(model: model)
             } else {
                 DiscoveryView(model: model)
                     .frame(minWidth: WorkspacePresentation.minimumWindowWidth,

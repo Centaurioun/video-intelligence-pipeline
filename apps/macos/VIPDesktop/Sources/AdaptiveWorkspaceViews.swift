@@ -59,7 +59,7 @@ struct PersonalSettingsContent: View {
             ForEach(WorkspaceLayout.allCases) { value in Text(value.rawValue).tag(value) }
         }.pickerStyle(.menu).fixedSize()
         Picker("Display", selection: $presentation.display) {
-            ForEach(WorkspaceDisplay.allCases) { value in Text(value.rawValue).tag(value) }
+            ForEach(WorkspaceDisplay.allCases) { value in Text(value.title).tag(value) }
         }.pickerStyle(.menu).fixedSize()
         Picker("Density", selection: $presentation.density) {
             ForEach(WorkspaceDensity.allCases) { value in Text(value.rawValue).tag(value) }
@@ -88,7 +88,7 @@ struct WorkspacePresentationControls: View {
         if segmented {
             Picker("Display", selection: $presentation.display) {
                 ForEach(WorkspaceDisplay.allCases) { display in
-                    Text(display.rawValue).tag(display)
+                    Text(display.title).tag(display)
                 }
             }
             .pickerStyle(.segmented)
@@ -96,7 +96,7 @@ struct WorkspacePresentationControls: View {
         } else {
             Picker("Display", selection: $presentation.display) {
                 ForEach(WorkspaceDisplay.allCases) { display in
-                    Text(display.rawValue).tag(display)
+                    Text(display.title).tag(display)
                 }
             }
             .pickerStyle(.menu)
@@ -163,6 +163,63 @@ struct WorkspacePresentationControls: View {
                     appearancePicker
                     densityPicker
                 }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .environment(\.controlSize, presentation.density == .compact ? .small : .regular)
+    }
+}
+
+struct WorkspaceBrowseControls: View {
+    @Binding var presentation: WorkspacePresentation
+
+    private var displayPicker: some View {
+        Picker("Display", selection: $presentation.display) {
+            ForEach(WorkspaceDisplay.allCases) { display in
+                Text(display.title).tag(display)
+            }
+        }
+        .pickerStyle(.segmented)
+        .fixedSize()
+    }
+
+    private var inspectorToggle: some View {
+        Toggle(isOn: $presentation.inspectorOpen) {
+            Label("Inspector", systemImage: "sidebar.right")
+        }
+        .toggleStyle(.button)
+        .fixedSize()
+        .accessibilityValue(presentation.inspectorOpen ? "Shown" : "Hidden")
+    }
+
+    private var densityPicker: some View {
+        Picker("Density", selection: $presentation.density) {
+            ForEach(WorkspaceDensity.allCases) { density in
+                Text(density.rawValue).tag(density)
+            }
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+    }
+
+    private var appearancePicker: some View {
+        Picker("Appearance", selection: $presentation.appearance) {
+            ForEach(WorkspaceAppearance.allCases) { appearance in
+                Text(appearance.rawValue).tag(appearance)
+            }
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { displayPicker; densityPicker; inspectorToggle; appearancePicker }
+            VStack(alignment: .leading, spacing: 8) {
+                displayPicker
+                HStack(spacing: 12) { densityPicker; inspectorToggle; appearancePicker }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

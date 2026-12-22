@@ -296,7 +296,8 @@ struct PersonalResearchResults: View {
                             onPlay: { onPlay(selectedHit) }, onSaveToCollection: { onSave(selectedHit) })
 
                         let local = ResearchResultProjection.candidateLocalHits(hits,
-                            selectedOccurrenceID: selectedHit.occurrence_id)
+                            selectedOccurrenceID: selectedHit.occurrence_id,
+                            selectedStreamIndex: selectedHit.stream_index)
                         Text("Candidate-local matches · this query · \(local.count)")
                             .font(.subheadline.weight(.semibold))
                         ScrollView(.horizontal) {

@@ -17,13 +17,13 @@ final class WorkspacePresentationTests: XCTestCase {
 
     func testResearchCandidateLocalEvidenceIsLimitedToSelectedSourceOccurrence() {
         let selected = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-A",
-            score: 0.9, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            score: 0.9, stream_index: 0, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
             source_revision_id: nil, relative_path: nil)
         let sameSource = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-B",
-            score: 0.8, start_pts: 10, end_pts_exclusive: 20, timebase_num: 1, timebase_den: 24,
+            score: 0.8, stream_index: 0, start_pts: 10, end_pts_exclusive: 20, timebase_num: 1, timebase_den: 24,
             source_revision_id: nil, relative_path: nil)
         let otherSource = ManagedLibraryReply.Hit(occurrence_id: "occ-B", window_fingerprint: "window-C",
-            score: 0.7, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            score: 0.7, stream_index: 0, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
             source_revision_id: nil, relative_path: nil)
 
         XCTAssertEqual(ResearchResultProjection.candidateLocalHits([selected, sameSource, otherSource],
@@ -33,10 +33,10 @@ final class WorkspacePresentationTests: XCTestCase {
         let source = ManagedLibraryReply.CatalogSource(occurrence_id: "occ-A", source_revision_id: "rev-A",
             relative_path: "Portrait.mp4", index_state: "INDEXED")
         let pinnedHit = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-A",
-            score: 0.9, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            score: 0.9, stream_index: 0, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
             source_revision_id: "rev-A", relative_path: nil)
         let staleHit = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-A",
-            score: 0.9, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            score: 0.9, stream_index: 0, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
             source_revision_id: "rev-old", relative_path: nil)
         XCTAssertEqual(ResearchResultProjection.sourceContext(in: [source], for: pinnedHit)?.relative_path, "Portrait.mp4")
         XCTAssertNil(ResearchResultProjection.sourceContext(in: [source], for: staleHit))
@@ -677,7 +677,8 @@ final class WorkspacePresentationTests: XCTestCase {
     }
 
     func testPaneWidthRespectsPresetsAndInspectorState() {
-        XCTAssertEqual(WorkspacePresentation(layout: .gallery).leadingPaneWidth(availableWidth: 1280), 870.4, accuracy: 0.01)
+        XCTAssertEqual(WorkspacePresentation(layout: .gallery).leadingPaneWidth(availableWidth: 1280), 960, accuracy: 0.01)
+        XCTAssertEqual(WorkspacePresentation(layout: .gallery).leadingPaneWidth(availableWidth: 1408), 1088, accuracy: 0.01)
         XCTAssertEqual(WorkspacePresentation(layout: .discovery).leadingPaneWidth(availableWidth: 1280), 704, accuracy: 0.01)
         XCTAssertEqual(WorkspacePresentation(layout: .research).leadingPaneWidth(availableWidth: 1280), 460.8, accuracy: 0.01)
         XCTAssertEqual(WorkspacePresentation(layout: .research).leadingPaneWidth(availableWidth: 900), 324, accuracy: 0.01)

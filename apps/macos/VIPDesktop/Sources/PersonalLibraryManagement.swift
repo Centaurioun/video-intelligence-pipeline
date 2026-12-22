@@ -18,6 +18,7 @@ struct ManagedLibraryReply: Decodable {
     struct Hit: Decodable, Identifiable {
         let occurrence_id, window_fingerprint: String
         let score: Double
+        let stream_index: Int?
         let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
         let source_revision_id: String?
         let relative_path: String?
@@ -204,18 +205,46 @@ struct PersonalLibraryManagementView: View {
     @State private var showsFocus = false
 
     var body: some View {
-        GroupBox("Personal libraries") {
-            VStack(alignment: .leading, spacing: 12) {
-                Picker("Destination", selection: $destination) {
-                    ForEach(Destination.allCases) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented)
-                    .onChange(of: destination) { _, target in
-                        player?.pause()
-                        player = nil
-                        if target == .collections { model.loadCollections() }
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Label("VIP", systemImage: "film.stack")
+                    .font(.headline)
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.trailing, 4)
+                Picker("Browse layout", selection: $model.workspacePresentation.layout) {
+                    ForEach(WorkspaceLayout.allCases) { layout in
+                        Text(layout.rawValue).tag(layout)
                     }
+                }
+                .pickerStyle(.menu)
+                .fixedSize()
+                ForEach(Destination.allCases) { target in
+                    Button {
+                        destination = target
+                    } label: {
+                        Text(target.rawValue)
+                            .font(.subheadline.weight(destination == target ? .semibold : .regular))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(destination == target ? Color.accentColor.opacity(0.16) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 7))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(destination == target ? .isSelected : [])
+                }
+                Spacer(minLength: 8)
+                Text("LOCAL · PERSONAL")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Color(nsColor: .controlBackgroundColor))
+            Divider()
+            ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
                 if destination == .discover || destination == .library {
-                    WorkspacePresentationControls(presentation: $model.workspacePresentation)
+                    WorkspaceBrowseControls(presentation: $model.workspacePresentation)
                 }
                 if destination == .settings {
                     PersonalSettingsContent(presentation: $model.workspacePresentation,
@@ -401,13 +430,18 @@ struct PersonalLibraryManagementView: View {
                         Spacer()
                         Button("Back to results") { showsFocus = false }.keyboardShortcut(.cancelAction)
                     }
-                    if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }),
-                       let image = previewCache.images[hit.id] {
+                    if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
                         let localSamples = ResearchResultProjection.orderedCandidateLocalSamples(
-                            presentationState.hits, selectedOccurrenceID: hit.occurrence_id)
+                            presentationState.hits, selectedOccurrenceID: hit.occurrence_id,
+                            selectedStreamIndex: hit.stream_index)
                         let selectedIndex = localSamples.firstIndex(where: { $0.id == hit.id }) ?? 0
-                        Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 430)
-                            .accessibilityLabel("Selected cached candidate sample")
+                        if let image = previewCache.images[hit.id] {
+                            Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 430)
+                                .accessibilityLabel("Selected cached candidate sample")
+                        } else {
+                            Text(previewStates[hit.id]?.accessibilityDescription ?? "Loading selected sample preview…")
+                                .frame(maxWidth: .infinity, minHeight: 180)
+                        }
                         let sourceLabel = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
                         Text("\(sourceLabel) · candidate-local indexed samples")
                             .font(.subheadline.weight(.medium))
@@ -430,7 +464,8 @@ struct PersonalLibraryManagementView: View {
                                 }
                             }.disabled(ResearchFocusPresentation.steppedSampleIndex(
                                 current: selectedIndex, delta: 1, count: localSamples.count) == selectedIndex)
-                            Text("Candidate-local samples · selected \(selectedIndex + 1) of \(localSamples.count)")
+                            Text(hit.stream_index == nil ? "Sample stream identity unavailable" :
+                                "Candidate-local samples · selected \(selectedIndex + 1) of \(localSamples.count)")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         ScrollView(.horizontal) {
@@ -470,14 +505,25 @@ struct PersonalLibraryManagementView: View {
                     }
                 }.padding(24).frame(minWidth: 520, minHeight: 340)
             }
-            .preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
-                .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
-                .onDisappear {
-                    _ = statusObservation.beginRequest()
-                    cancelPreviewWork()
-                    player?.pause(); player = nil
-                    previewCache.clear(); previewStates = [:]
-                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+        .frame(minWidth: WorkspacePresentation.minimumWindowWidth,
+               minHeight: WorkspacePresentation.minimumWindowHeight)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
+        .onChange(of: destination) { _, target in
+            player?.pause()
+            player = nil
+            if target == .collections { model.loadCollections() }
+        }
+        .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
+        .onDisappear {
+            _ = statusObservation.beginRequest()
+            cancelPreviewWork()
+            player?.pause(); player = nil
+            previewCache.clear(); previewStates = [:]
         }
     }
 
