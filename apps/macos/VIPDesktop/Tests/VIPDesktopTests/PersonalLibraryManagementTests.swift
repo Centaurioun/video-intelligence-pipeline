@@ -119,6 +119,156 @@ extension PersonalLibraryManagementTests {
         XCTAssertNil(PlaybackController.mapSourceOffsetToTarget(probe, segments: [seg1, empty]))
     }
 
+    func testPlaybackControllerMapsFFmpegPresentationTimeThroughAVFoundationTargetTimeline() {
+        let editListSegment = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 1024, timescale: 12_288),
+                                duration: CMTime(value: 61_440, timescale: 12_288)),
+            target: CMTimeRange(start: .zero,
+                                duration: CMTime(value: 61_440, timescale: 12_288))
+        )
+
+        let target = PlaybackController.mapPresentationTimeToTarget(
+            CMTime(value: 0, timescale: 12_288), segments: [editListSegment]
+        )
+
+        XCTAssertEqual(target, CMTime.zero)
+    }
+
+    func testPlaybackControllerMapsNonzeroStreamOriginAfterLeadingEmptyEditListSegment() {
+        let emptyEditList = PlaybackSegmentMapping(
+            isEmpty: true,
+            source: CMTimeRange(start: .zero, duration: .zero),
+            target: CMTimeRange(start: .zero, duration: CMTime(value: 5, timescale: 1))
+        )
+        let media = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: .zero, duration: CMTime(value: 4, timescale: 1)),
+            target: CMTimeRange(start: CMTime(value: 5, timescale: 1), duration: CMTime(value: 4, timescale: 1))
+        )
+
+        let valid = PlaybackController.mapPresentationTimeToTarget(
+            CMTime(value: 5, timescale: 1), segments: [emptyEditList, media]
+        )
+        let empty = PlaybackController.mapPresentationTimeToTarget(
+            CMTime(value: 4, timescale: 1), segments: [emptyEditList, media]
+        )
+
+        XCTAssertEqual(CMTimeCompare(valid ?? .invalid, CMTime(value: 5, timescale: 1)), 0)
+        XCTAssertNil(empty)
+    }
+
+    func testPlaybackControllerMapsObservedEditListFixtureFromFFmpegPTS() async throws {
+        guard let path = ProcessInfo.processInfo.environment["VIP_RC03_EDIT_LIST_FIXTURE_PATH"] else {
+            throw XCTSkip("Generated edit-list fixture was not supplied for this qualification run.")
+        }
+        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(tracks.first)
+        let segments = try await track.load(.segments)
+        let ffmpegPTS = CMTime(value: 0, timescale: 12_288)
+
+        let target = PlaybackController.mapPresentationTimeToTarget(ffmpegPTS, trackSegments: segments)
+        XCTAssertNotNil(target)
+        XCTAssertEqual(CMTimeCompare(target!, .zero), 0)
+        XCTAssertNil(PlaybackController.mapSourceOffsetToTarget(ffmpegPTS, trackSegments: segments))
+    }
+
+    func testPlaybackControllerCorrelatesDistinguishableGeneratedFramesWithNonzeroStreamOrigin() async throws {
+        guard let path = ProcessInfo.processInfo.environment["VIP_RC03_NONZERO_STREAM_FIXTURE_PATH"] else {
+            throw XCTSkip("Generated nonzero-origin fixture was not supplied for this qualification run.")
+        }
+        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(tracks.first)
+        let segments = try await track.load(.segments)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        ])
+        reader.add(output)
+        XCTAssertTrue(reader.startReading())
+
+        let expected: [(Int64, String)] = [
+            (81_920, "red"),
+            (98_304, "green"),
+            (114_688, "blue"),
+            (131_072, "yellow"),
+        ]
+        var observed: [Int64: (UInt8, UInt8, UInt8)] = [:]
+        while let sample = output.copyNextSampleBuffer() {
+            let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+            guard let match = expected.first(where: { CMTimeCompare(CMTime(value: $0.0, timescale: 16_384), pts) == 0 }),
+                  let pixel = CMSampleBufferGetImageBuffer(sample) else { continue }
+            CVPixelBufferLockBaseAddress(pixel, .readOnly)
+            let bytes = CVPixelBufferGetBaseAddress(pixel)!.assumingMemoryBound(to: UInt8.self)
+            let stride = CVPixelBufferGetBytesPerRow(pixel)
+            let x = CVPixelBufferGetWidth(pixel) / 2, y = CVPixelBufferGetHeight(pixel) / 2
+            let address = bytes + y * stride + x * 4
+            observed[match.0] = (address[0], address[1], address[2])
+            CVPixelBufferUnlockBaseAddress(pixel, .readOnly)
+        }
+        XCTAssertEqual(reader.status, .completed)
+        for (pts, colorName) in expected {
+            let presentation = CMTime(value: pts, timescale: 16_384)
+            let target = PlaybackController.mapPresentationTimeToTarget(presentation, trackSegments: segments)
+            XCTAssertNotNil(target)
+            XCTAssertEqual(CMTimeCompare(target!, presentation), 0)
+            let color = try XCTUnwrap(observed[pts])
+            switch colorName {
+            case "red": XCTAssertTrue(color.0 < 40 && color.1 < 40 && color.2 > 200, "Unexpected red frame: \(color)")
+            case "green": XCTAssertTrue(color.0 < 40 && color.1 > 90 && color.2 < 40, "Unexpected green frame: \(color)")
+            case "blue": XCTAssertTrue(color.0 > 200 && color.1 < 40 && color.2 < 40, "Unexpected blue frame: \(color)")
+            case "yellow": XCTAssertTrue(color.0 < 40 && color.1 > 200 && color.2 > 200, "Unexpected yellow frame: \(color)")
+            default: XCTFail("Unknown expected color \(colorName)")
+            }
+        }
+    }
+
+    func testPlaybackControllerMapsNonzeroPresentationTimeAcrossContiguousTargetSegments() {
+        let first = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 1024, timescale: 1000),
+                                duration: CMTime(value: 2000, timescale: 1000)),
+            target: CMTimeRange(start: .zero, duration: CMTime(value: 2, timescale: 1))
+        )
+        let second = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 3024, timescale: 1000),
+                                duration: CMTime(value: 3000, timescale: 1000)),
+            target: CMTimeRange(start: CMTime(value: 2, timescale: 1), duration: CMTime(value: 3, timescale: 1))
+        )
+
+        let mapped = PlaybackController.mapPresentationTimeToTarget(
+            CMTime(value: 3500, timescale: 1000), segments: [second, first]
+        )
+        XCTAssertNotNil(mapped)
+        XCTAssertEqual(CMTimeCompare(mapped!, CMTime(value: 7, timescale: 2)), 0)
+    }
+
+    func testPlaybackControllerFailsClosedForPresentationGapsOverlapsAndWarpedSegments() {
+        func segment(_ sourceStart: Int64, _ targetStart: Int64, _ duration: Int64,
+                     targetDuration: Int64? = nil) -> PlaybackSegmentMapping {
+            PlaybackSegmentMapping(
+                isEmpty: false,
+                source: CMTimeRange(start: CMTime(value: sourceStart, timescale: 1000),
+                                    duration: CMTime(value: duration, timescale: 1000)),
+                target: CMTimeRange(start: CMTime(value: targetStart, timescale: 1000),
+                                    duration: CMTime(value: targetDuration ?? duration, timescale: 1000))
+            )
+        }
+
+        XCTAssertNil(PlaybackController.mapPresentationTimeToTarget(
+            CMTime(value: 1500, timescale: 1000), segments: [segment(1000, 0, 1000), segment(2000, 1100, 1000)]
+        ))
+        XCTAssertNil(PlaybackController.mapPresentationTimeToTarget(
+            CMTime(value: 1500, timescale: 1000), segments: [segment(1000, 0, 1000), segment(2000, 900, 1000)]
+        ))
+        XCTAssertNil(PlaybackController.mapPresentationTimeToTarget(
+            CMTime(value: 500, timescale: 1000), segments: [segment(1000, 0, 1000, targetDuration: 900)]
+        ))
+    }
+
     @MainActor
     func testPlaybackControllerRejectsStaleTokenAndTracksSingleOwner() {
         let controller = PlaybackController()
@@ -142,6 +292,20 @@ extension PersonalLibraryManagementTests {
         XCTAssertFalse(PlaybackController.isBindingEligible(nil))
         XCTAssertFalse(PlaybackController.isBindingEligible(false))
         XCTAssertTrue(PlaybackController.isBindingEligible(true))
+    }
+
+    func testLibraryPlaybackDecodesExplicitSourceAndStreamOriginWhileKeepingRC02FieldsOptional() throws {
+        let legacy = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(
+            #"{"status":"OK","source_path":"/generated/clip.mp4","relative_pts":0,"timebase_num":1,"timebase_den":1000}"#.utf8
+        ))
+        XCTAssertNil(legacy.source_pts)
+        XCTAssertNil(legacy.stream_start_pts)
+
+        let explicit = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(
+            #"{"status":"OK","source_path":"/generated/clip.mp4","source_pts":1024,"stream_start_pts":1024,"relative_pts":0,"timebase_num":1,"timebase_den":1000}"#.utf8
+        ))
+        XCTAssertEqual(explicit.source_pts, 1024)
+        XCTAssertEqual(explicit.stream_start_pts, 1024)
     }
 
     func testPlaybackControllerAwaitReadyToPlayReturnsFalseWhenCancelled() async {

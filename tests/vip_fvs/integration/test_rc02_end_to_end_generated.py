@@ -1130,6 +1130,8 @@ def test_9_a4_library_playback_enriches_relative_path_and_fails_closed_on_drift(
         res = resp["result"]
         assert res["status"] == "OK"
         assert Path(res["source_path"]).resolve() == env["clip"].resolve()
+        assert res["source_pts"] == window["start_pts"]
+        assert res["stream_start_pts"] == window["start_pts"] - res["relative_pts"]
         assert res["timebase_num"] == window["timebase_num"]
         assert res["timebase_den"] == window["timebase_den"]
         assert isinstance(res["relative_pts"], int) and res["relative_pts"] >= 0

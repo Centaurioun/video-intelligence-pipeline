@@ -263,7 +263,9 @@ def resolve_playback(root, occurrence, revision, window, *, stage: Path | None =
                 or (tb.numerator, tb.denominator) != (window["timebase_num"], window["timebase_den"])):
             raise ValueError("PLAYBACK_TIMING_MISMATCH")
         _assert_source_stable(fd, before)
-        return dict(status="OK", source_path=str(path), relative_pts=window["start_pts"] - start,
+        return dict(status="OK", source_path=str(path),
+                    source_pts=window["start_pts"], stream_start_pts=start,
+                    relative_pts=window["start_pts"] - start,
                     timebase_num=tb.numerator, timebase_den=tb.denominator)
     finally:
         if copy_dir is not None:

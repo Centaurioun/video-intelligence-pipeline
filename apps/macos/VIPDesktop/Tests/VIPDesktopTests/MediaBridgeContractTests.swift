@@ -2,6 +2,32 @@ import XCTest
 @testable import VIPDesktop
 
 final class MediaBridgeContractTests: XCTestCase {
+    func testLibraryPlaybackAcceptsLegacyAndExplicitTimingPayloads() throws {
+        let legacy = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: wireFrame([
+            "status": "OK", "source_path": "/generated/clip.mp4", "relative_pts": 0,
+            "timebase_num": 1, "timebase_den": 1000,
+        ]))
+        XCTAssertNoThrow(try BridgeResponseContract.validate(legacy, operation: .library_playback))
+
+        let explicit = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: wireFrame([
+            "status": "OK", "source_path": "/generated/clip.mp4", "source_pts": 1024,
+            "stream_start_pts": 1024, "relative_pts": 0, "timebase_num": 1, "timebase_den": 1000,
+        ]))
+        XCTAssertNoThrow(try BridgeResponseContract.validate(explicit, operation: .library_playback))
+
+        let incomplete = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: wireFrame([
+            "status": "OK", "source_path": "/generated/clip.mp4", "source_pts": 1024,
+            "relative_pts": 0, "timebase_num": 1, "timebase_den": 1000,
+        ]))
+        XCTAssertThrowsError(try BridgeResponseContract.validate(incomplete, operation: .library_playback))
+
+        let mismatched = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: wireFrame([
+            "status": "OK", "source_path": "/generated/clip.mp4", "source_pts": 1025,
+            "stream_start_pts": 1024, "relative_pts": 2, "timebase_num": 1, "timebase_den": 1000,
+        ]))
+        XCTAssertThrowsError(try BridgeResponseContract.validate(mismatched, operation: .library_playback))
+    }
+
     func testMediaStatusUsesEmptyRequestAndExactClosedSuccessPayload() throws {
         let operation = try XCTUnwrap(BridgeOperation(rawValue: "media_status"))
         let request = try BridgeRequestContract.encode(requestID: "r", operation: "media_status", arguments: [:])

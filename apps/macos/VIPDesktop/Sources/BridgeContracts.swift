@@ -96,7 +96,11 @@ enum BridgeOperation: String, CaseIterable {
         case .library_list: [["libraries": .array]]
         case .library_create, .library_relink: [["library_id": .string]]
         case .library_index, .library_cancel, .library_retry: [["job_id": .string, "state": .string]]
-        case .library_playback: [["source_path": .string, "relative_pts": .integer, "timebase_num": .integer, "timebase_den": .integer]]
+        case .library_playback: [
+            ["source_path": .string, "relative_pts": .integer, "timebase_num": .integer, "timebase_den": .integer],
+            ["source_path": .string, "source_pts": .integer, "stream_start_pts": .integer,
+             "relative_pts": .integer, "timebase_num": .integer, "timebase_den": .integer],
+        ]
         case .library_search: [["hits": .array, "generation": .string]]
         case .library_status: [["library_id": .string, "coverage": .string, "state": .string,
                                 "completed": .integer, "total": .integer, "availability": .string]]
@@ -287,6 +291,20 @@ enum BridgeResponseContract {
             guard groups.contains(where: { group in
                 group.allSatisfy { key, kind in kind.accepts(object[key]) }
             }) else { throw BridgeError.invalidPayload }
+            if operation == .library_playback {
+                let explicitKeys: Set<String> = ["source_pts", "stream_start_pts"]
+                if !explicitKeys.isDisjoint(with: Set(object.keys)) {
+                    guard case .integer(let sourcePTS)? = object["source_pts"],
+                          case .integer(let streamStartPTS)? = object["stream_start_pts"],
+                          case .integer(let relativePTS)? = object["relative_pts"] else {
+                        throw BridgeError.invalidPayload
+                    }
+                    let (derivedRelativePTS, overflow) = sourcePTS.subtractingReportingOverflow(streamStartPTS)
+                    guard !overflow, relativePTS >= 0, derivedRelativePTS == relativePTS else {
+                        throw BridgeError.invalidPayload
+                    }
+                }
+            }
             if operation == .library, let scope = object["scope"] {
                 guard case .object = scope else { throw BridgeError.invalidPayload }
             }

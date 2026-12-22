@@ -44,6 +44,7 @@ struct ManagedLibraryReply: Decodable {
     let completed, total, included, excluded: Int?
     let can_index: Bool?
     let generation, source_path, error_code: String?
+    let source_pts, stream_start_pts: Int64?
     let relative_pts, timebase_num, timebase_den: Int64?
 
     func validateStatus(for key: String) throws {
@@ -579,8 +580,24 @@ struct PersonalLibraryManagementView: View {
                     throw BridgeError.invalidPayload
                 }
                 let segments = try await track.load(.segments)
-                guard let target = PlaybackController.mapSourceOffsetToTarget(offset, trackSegments: segments) else {
-                    throw BridgeError.invalidPayload
+                let target: CMTime
+                if let sourcePTS = reply.source_pts, let streamStartPTS = reply.stream_start_pts {
+                    let (relativePTS, overflow) = sourcePTS.subtractingReportingOverflow(streamStartPTS)
+                    guard !overflow, relativePTS == pts,
+                          let presentationTime = sourcePTSAsCMTime(
+                            pts: Int(sourcePTS), timebaseNumerator: Int(n), timebaseDenominator: Int(d)
+                          ),
+                          let mapped = PlaybackController.mapPresentationTimeToTarget(
+                            presentationTime, trackSegments: segments
+                          ) else { throw BridgeError.invalidPayload }
+                    target = mapped
+                } else {
+                    // RC02 response compatibility: retain its established
+                    // source-coordinate path for old bridge runtimes.
+                    guard let mapped = PlaybackController.mapSourceOffsetToTarget(offset, trackSegments: segments) else {
+                        throw BridgeError.invalidPayload
+                    }
+                    target = mapped
                 }
                 let next = AVPlayer(playerItem: AVPlayerItem(asset: asset))
                 guard await PlaybackController.seekWhenReady(player: next, to: target) else {
