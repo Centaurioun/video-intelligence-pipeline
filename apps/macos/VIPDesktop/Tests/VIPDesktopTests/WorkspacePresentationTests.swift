@@ -26,6 +26,14 @@ final class WorkspacePresentationTests: XCTestCase {
             relativePath: "Studio/Rehearsal A.mp4", indexState: "INDEXED", query: "orchestra", scope: .all))
         XCTAssertFalse(PersonalSourceCatalogProjection.matches(
             relativePath: "Studio/Rehearsal A.mp4", indexState: "INDEXED", query: "rehearsal", scope: .notIndexed))
+        XCTAssertEqual(PersonalSourceCatalogProjection.noMatchMessage(loadedCount: 50, totalCount: 60),
+                       "No loaded sources match. Load more sources to continue searching.")
+        XCTAssertEqual(PersonalSourceCatalogProjection.noMatchMessage(loadedCount: 60, totalCount: 60),
+                       "No sources match this filter.")
+        XCTAssertTrue(PersonalSourceCatalogProjection.canPreview(indexState: "INDEXED"))
+        XCTAssertFalse(PersonalSourceCatalogProjection.canPreview(indexState: "EXCLUDED"))
+        XCTAssertEqual(PersonalSourceCatalogProjection.inspectorStatus(indexState: "EXCLUDED"),
+                       "EXCLUDED · cached windows unavailable")
     }
 
     func testResearchCandidateLocalEvidenceIsLimitedToSelectedSourceOccurrence() {

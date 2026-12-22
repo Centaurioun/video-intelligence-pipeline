@@ -45,7 +45,8 @@ struct PersonalSourceBrowser: View {
                 }
                 if failed { Text("Source catalog unavailable.").foregroundStyle(.secondary) }
                 if !sources.isEmpty && filteredSources.isEmpty {
-                    Text("No sources match this filter.")
+                    Text(PersonalSourceCatalogProjection.noMatchMessage(
+                        loadedCount: sources.count, totalCount: total))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, minHeight: 120, alignment: .center)
                 } else if display == .cards {
@@ -87,14 +88,19 @@ struct PersonalSourceBrowser: View {
                     }
                 }
                 if sources.count < total {
-                    Button("More sources") {
+                    Button("Load more sources") {
                         guard let context = catalogContext else { return }
                         let offset = sources.count
                         Task { await load(offset: offset, context: context) }
                     }
                 }
                 if [.contactSheet, .list].contains(display), let selected {
-                    samples(for: selected, display: display).id(selected.id + generation)
+                    if PersonalSourceCatalogProjection.canPreview(indexState: selected.index_state) {
+                        samples(for: selected, display: display).id(selected.id + generation)
+                    } else {
+                        Text("Cached windows are unavailable for this source.")
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         } inspection: {
@@ -102,14 +108,20 @@ struct PersonalSourceBrowser: View {
                 Text("Source inspector").font(.headline)
                 if let selected {
                     Text(selected.relative_path).font(.subheadline.weight(.semibold))
-                    Text("Indexed · cached source windows").font(.caption).foregroundStyle(.secondary)
+                    Text(PersonalSourceCatalogProjection.inspectorStatus(indexState: selected.index_state))
+                        .font(.caption).foregroundStyle(.secondary)
                     Text("Occurrence \(selected.occurrence_id)")
                         .font(.caption.monospaced()).textSelection(.enabled)
                     Text("Source revision \(selected.source_revision_id)")
                         .font(.caption.monospaced()).textSelection(.enabled)
                     Divider()
-                    samples(for: selected, display: .filmstrip, showsHoverPreview: true)
-                        .id("inspector-\(selected.id)-\(generation)")
+                    if PersonalSourceCatalogProjection.canPreview(indexState: selected.index_state) {
+                        samples(for: selected, display: .filmstrip, showsHoverPreview: true)
+                            .id("inspector-\(selected.id)-\(generation)")
+                    } else {
+                        Text("This source has no indexed windows available for preview.")
+                            .foregroundStyle(.secondary)
+                    }
                 } else {
                     Text("Select a registered source to inspect its cached windows.")
                         .foregroundStyle(.secondary)
@@ -219,6 +231,20 @@ struct PersonalSourceBrowser: View {
 
 enum PersonalSourceCatalogProjection {
     enum Scope: Hashable { case all, indexed, notIndexed }
+
+    static func noMatchMessage(loadedCount: Int, totalCount: Int) -> String {
+        loadedCount < totalCount
+            ? "No loaded sources match. Load more sources to continue searching."
+            : "No sources match this filter."
+    }
+
+    static func canPreview(indexState: String) -> Bool { indexState == "INDEXED" }
+
+    static func inspectorStatus(indexState: String) -> String {
+        canPreview(indexState: indexState)
+            ? "Indexed · cached source windows"
+            : "\(indexState) · cached windows unavailable"
+    }
 
     static func matches(relativePath: String, indexState: String, query: String, scope: Scope) -> Bool {
         let indexed = indexState == "INDEXED"
