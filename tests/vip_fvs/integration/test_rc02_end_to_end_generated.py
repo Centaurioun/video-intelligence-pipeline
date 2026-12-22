@@ -1134,6 +1134,41 @@ def test_8_a3_bridge_personal_preview_on_demand_extraction_and_unavailability(
         env["registry"].close()
 
 
+def test_personal_preview_does_not_substitute_untimed_first_frame_after_seek_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed PTS-directed extraction must remain unavailable, never use source frame zero."""
+    import vip_fvs.personal_preview_adapter as preview_adapter
+
+    env = _build_sealed_generated_library(tmp_path, monkeypatch)
+    preview = PersonalPreviewService(env["state"], service=env["service"])
+    root, manifest, _identity, window, _binding, entry = preview._resolve_verified_window(
+        env["library_id"],
+        env["generation"],
+        env["binding"]["occurrence_id"],
+        env["window"]["window_fingerprint"],
+    )
+
+    first_frame = io.BytesIO()
+    Image.new("RGB", (32, 24), color=(220, 20, 60)).save(first_frame, format="PNG")
+    calls: list[str] = []
+
+    def fail_timestamped_extraction(command, **kwargs):
+        if "-ss" in command:
+            calls.append("timestamp-directed")
+            return subprocess.CompletedProcess(command, 1, b"", b"timestamped extraction failed")
+        calls.append("untimed-first-frame")
+        return subprocess.CompletedProcess(command, 0, first_frame.getvalue(), b"")
+
+    monkeypatch.setattr(preview_adapter.subprocess, "run", fail_timestamped_extraction)
+    result = preview._extract_on_demand(
+        preview.cache_for(env["library_id"]), root, manifest, window, entry
+    )
+
+    assert result is None
+    assert calls == ["timestamp-directed"]
+
+
 def test_9_a4_library_playback_enriches_relative_path_and_fails_closed_on_drift(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

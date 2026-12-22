@@ -490,19 +490,6 @@ class PersonalPreviewService:
                     proc = subprocess.run(cmd, capture_output=True, timeout=15)
                     if proc.returncode == 0 and proc.stdout:
                         raw_png = proc.stdout
-                    else:
-                        fallback_cmd = [
-                            *base_opts,
-                            "-i", str(copy_path),
-                            "-map", f"0:{stream_idx}",
-                            "-frames:v", "1",
-                            "-f", "image2pipe",
-                            "-vcodec", "png",
-                            "pipe:1",
-                        ]
-                        proc2 = subprocess.run(fallback_cmd, capture_output=True, timeout=15)
-                        if proc2.returncode == 0 and proc2.stdout:
-                            raw_png = proc2.stdout
                     _assert_source_stable(fd, before)
                 finally:
                     if copy_dir is not None:
