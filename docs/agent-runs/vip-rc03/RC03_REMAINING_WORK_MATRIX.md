@@ -10,6 +10,7 @@ Status: frontier reconciliation at the published RC03 checkpoint. This matrix is
 - Fetched `origin/codex/vip-rc03-rc02-preserving-figma-integration`: same HEAD.
 - Worktree status: one untracked path, `apps/macos/VIPDesktop/.build/`; preserved and not inspected as source evidence.
 - Existing history: 26 commits ahead of signed RC02 baseline `c02f53297f5e1d4714932e3d21eeccaeb795659b`; 16 tracked paths changed from that baseline. Draft PR #396 is recorded in the ledger.
+- Following implementation checkpoint: signed 502-C commit `b66aa1fb27ea9cc865e6f5394fd81abf170c8006`, tree `f6f7f1912eede50f583164aa6238d668c439df76`; its source and qualification changes are published on the same RC03 branch. Subsequent documentation-only records may advance the branch tree.
 - No production worktree, installed app, user library, original media, or canonical `main` was touched.
 
 ## Qualification and requirement frontier
