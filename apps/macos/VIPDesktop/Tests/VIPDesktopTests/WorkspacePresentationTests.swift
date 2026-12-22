@@ -15,6 +15,19 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertTrue(LibraryPageFilter().isEmpty)
     }
 
+    func testPersonalSourceMetadataFilterUsesOnlyPathAndIndexState() {
+        XCTAssertTrue(PersonalSourceCatalogProjection.matches(
+            relativePath: "Studio/Rehearsal A.mp4", indexState: "INDEXED", query: "rehearsal", scope: .all))
+        XCTAssertTrue(PersonalSourceCatalogProjection.matches(
+            relativePath: "Studio/Rehearsal A.mp4", indexState: "INDEXED", query: "", scope: .indexed))
+        XCTAssertTrue(PersonalSourceCatalogProjection.matches(
+            relativePath: "Archive/Transfer.mov", indexState: "EXCLUDED", query: "transfer", scope: .notIndexed))
+        XCTAssertFalse(PersonalSourceCatalogProjection.matches(
+            relativePath: "Studio/Rehearsal A.mp4", indexState: "INDEXED", query: "orchestra", scope: .all))
+        XCTAssertFalse(PersonalSourceCatalogProjection.matches(
+            relativePath: "Studio/Rehearsal A.mp4", indexState: "INDEXED", query: "rehearsal", scope: .notIndexed))
+    }
+
     func testResearchCandidateLocalEvidenceIsLimitedToSelectedSourceOccurrence() {
         let selected = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-A",
             score: 0.9, stream_index: 0, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,

@@ -17,6 +17,8 @@ struct PersonalSourceBrowser: View {
     @State private var selected: ManagedLibraryReply.CatalogSource?
     @State private var hoveredSampleID: String?
     @State private var sampleSelection = PersonalSourceSampleSelection()
+    @State private var filterQuery = ""
+    @State private var sourceScope = PersonalSourceCatalogProjection.Scope.all
     @State private var catalogContext: PersonalSourceRequestContext?
     @State private var catalogLoadToken: UUID?
 
@@ -26,14 +28,30 @@ struct PersonalSourceBrowser: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Video library")
                         .font(.system(size: 25, weight: .semibold))
-                    Text("\(total) registered sources · indexed windows are sampled moments, not every native video frame.")
+                    Text("\(filteredSources.count) of \(total) registered sources · indexed windows are sampled moments, not every native video frame.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+                HStack(spacing: 10) {
+                    TextField("Filter by source path", text: $filterQuery)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel("Filter video sources by path")
+                    Picker("Source scope", selection: $sourceScope) {
+                        Text("All sources").tag(PersonalSourceCatalogProjection.Scope.all)
+                        Text("Indexed").tag(PersonalSourceCatalogProjection.Scope.indexed)
+                        Text("Not indexed").tag(PersonalSourceCatalogProjection.Scope.notIndexed)
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: 180)
+                }
                 if failed { Text("Source catalog unavailable.").foregroundStyle(.secondary) }
-                if display == .cards {
+                if !sources.isEmpty && filteredSources.isEmpty {
+                    Text("No sources match this filter.")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 120, alignment: .center)
+                } else if display == .cards {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 12)],
                               alignment: .leading, spacing: 12) {
-                        ForEach(sources) { source in
+                        ForEach(filteredSources) { source in
                             if source.index_state == "INDEXED" {
                                 Button { select(source) } label: {
                                     samples(for: source, display: .cards)
@@ -56,7 +74,7 @@ struct PersonalSourceBrowser: View {
                         }
                     }
                 } else {
-                    ForEach(sources) { source in
+                    ForEach(filteredSources) { source in
                         if display == .filmstrip && source.index_state == "INDEXED" {
                             VStack(alignment: .leading, spacing: 4) {
                                 Button(source.relative_path) { select(source) }
@@ -115,6 +133,25 @@ struct PersonalSourceBrowser: View {
         .onDisappear {
             catalogContext = nil
         }
+        .onChange(of: filterQuery) { _, _ in repairSelectionAfterFiltering() }
+        .onChange(of: sourceScope) { _, _ in repairSelectionAfterFiltering() }
+    }
+
+    private var filteredSources: [ManagedLibraryReply.CatalogSource] {
+        sources.filter { PersonalSourceCatalogProjection.matches(
+            relativePath: $0.relative_path, indexState: $0.index_state,
+            query: filterQuery, scope: sourceScope) }
+    }
+
+    private func repairSelectionAfterFiltering() {
+        if let selected, filteredSources.contains(where: { $0.id == selected.id }) { return }
+        let replacement = filteredSources.first(where: { $0.index_state == "INDEXED" })
+            ?? filteredSources.first
+        if selected?.id != replacement?.id {
+            hoveredSampleID = nil
+            sampleSelection.reset()
+        }
+        selected = replacement
     }
 
     private func samples(for source: ManagedLibraryReply.CatalogSource) -> some View {
@@ -170,10 +207,28 @@ struct PersonalSourceBrowser: View {
                   let page = reply.items, let count = reply.total, sources.count == offset,
                   page.count <= 50, count >= offset + page.count else { return }
             sources.append(contentsOf: page)
-            if selected == nil { selected = page.first(where: { $0.index_state == "INDEXED" }) }
+            if selected == nil {
+                selected = filteredSources.first(where: { $0.index_state == "INDEXED" })
+                    ?? filteredSources.first
+            }
             total = count
             failed = false
         } catch { if context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) { failed = true } }
+    }
+}
+
+enum PersonalSourceCatalogProjection {
+    enum Scope: Hashable { case all, indexed, notIndexed }
+
+    static func matches(relativePath: String, indexState: String, query: String, scope: Scope) -> Bool {
+        let indexed = indexState == "INDEXED"
+        let scopeMatches = switch scope {
+        case .all: true
+        case .indexed: indexed
+        case .notIndexed: !indexed
+        }
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return scopeMatches && (needle.isEmpty || relativePath.localizedCaseInsensitiveContains(needle))
     }
 }
 
