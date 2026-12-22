@@ -81,6 +81,11 @@ final class PersonalSourceSampleSelectionTests: XCTestCase {
         let base = PersonalSourceRequestContext(requestID: UUID(), libraryID: "library-a", generation: "gen-1",
             occurrenceID: "occ-a", sourceRevisionID: "rev-1")
         XCTAssertTrue(base.isCurrent(base, taskCancelled: false))
+        XCTAssertTrue(base.acceptsCatalogGeneration("gen-1"))
+        XCTAssertFalse(base.acceptsCatalogGeneration("gen-2"),
+            "A catalog page from a different published generation must be rejected.")
+        XCTAssertFalse(base.acceptsCatalogGeneration(nil),
+            "A catalog page without a published-generation identity must be rejected.")
         XCTAssertFalse(base.isCurrent(base, taskCancelled: true))
         XCTAssertFalse(base.isCurrent(PersonalSourceRequestContext(requestID: UUID(), libraryID: "library-a",
             generation: "gen-1", occurrenceID: "occ-a", sourceRevisionID: "rev-1"), taskCancelled: false),

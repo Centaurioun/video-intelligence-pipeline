@@ -55,4 +55,8 @@ struct PersonalSourceRequestContext: Equatable {
     func isCurrent(_ current: Self?, taskCancelled: Bool) -> Bool {
         !taskCancelled && self == current
     }
+
+    func acceptsCatalogGeneration(_ responseGeneration: String?) -> Bool {
+        responseGeneration == generation
+    }
 }

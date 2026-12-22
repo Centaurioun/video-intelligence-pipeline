@@ -358,8 +358,12 @@ struct PersonalResearchResults: View {
         do {
             let reply = try await model.manageLibrary(.library_catalog,
                 ["library_id": libraryID, "limit": 50, "offset": 0])
-            guard !Task.isCancelled, reply.library_id == libraryID, reply.offset == 0,
-                  let page = reply.items else { return }
+            guard !Task.isCancelled else { return }
+            guard reply.library_id == libraryID, reply.generation == generation else {
+                sourceCatalogStatus = "Source catalog generation changed; refresh the library."
+                return
+            }
+            guard reply.offset == 0, let page = reply.items else { return }
             sources = page
             sourceCatalogStatus = page.isEmpty ? "No indexed source context is available." : "Source context loaded."
         } catch {

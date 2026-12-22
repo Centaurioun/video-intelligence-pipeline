@@ -119,11 +119,13 @@ class LibraryManagement:
             if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
             items = []
+            generation = None
             try:
                 manifest, _, inventory = completed_generation_with_inventory(self.index, key, self.jobs)
             except (FileNotFoundError, ValueError, OSError, TypeError, KeyError):
                 pass
             else:
+                generation = manifest.sha256
                 included = set(manifest.included_occurrence_ids)
                 for entry in inventory.entries:
                     items.append(dict(
@@ -134,8 +136,8 @@ class LibraryManagement:
                         index_state="INDEXED" if entry.occurrence_id in included else "EXCLUDED",
                     ))
             total = len(items)
-            return dict(status="OK", library_id=key, items=items[offset:offset + limit],
-                        total=total, offset=offset)
+            return dict(status="OK", library_id=key, generation=generation,
+                        items=items[offset:offset + limit], total=total, offset=offset)
         if op == "library_samples":
             limit, offset = args.get("limit", 8), args.get("offset", 0)
             generation = args["generation"]

@@ -105,7 +105,10 @@ enum BridgeOperation: String, CaseIterable {
         case .library_status: [["library_id": .string, "coverage": .string, "state": .string,
                                 "completed": .integer, "total": .integer, "availability": .string]]
         case .library_reconcile: [["library_id": .string, "state": .string]]
-        case .library_catalog: [["items": .array, "total": .integer, "offset": .integer]]
+        case .library_catalog: [
+            ["items": .array, "total": .integer, "offset": .integer],
+            ["items": .array, "total": .integer, "offset": .integer, "generation": .string],
+        ]
         case .library_samples: [["samples": .array, "generation": .string, "total": .integer, "offset": .integer]]
         case .search, .search_hybrid: [["candidates": .array]]
         case .search_video, .search_video_v2, .search_actual_pilot_video, .search_personal_local,

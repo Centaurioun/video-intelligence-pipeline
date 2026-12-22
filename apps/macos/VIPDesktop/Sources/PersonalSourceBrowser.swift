@@ -163,7 +163,9 @@ struct PersonalSourceBrowser: View {
         do {
             let reply = try await model.manageLibrary(.library_catalog,
                 ["library_id": libraryID, "limit": 50, "offset": offset])
-            guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled),
+            guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) else { return }
+            guard context.acceptsCatalogGeneration(reply.generation) else { failed = true; return }
+            guard
                   reply.library_id == context.libraryID, reply.offset == offset,
                   let page = reply.items, let count = reply.total, sources.count == offset,
                   page.count <= 50, count >= offset + page.count else { return }
@@ -192,6 +194,7 @@ struct PersonalSourceSamples: View {
     @State private var samples: [ManagedLibraryReply.SourceSample] = []
     @State private var total = 0
     @State private var failed = false
+    @State private var didFinishInitialLoad = false
     @State private var activeLoadToken: UUID?
     @State private var requestContext: PersonalSourceRequestContext?
 
@@ -225,7 +228,11 @@ struct PersonalSourceSamples: View {
             samples = []
             total = 0
             failed = false
+            didFinishInitialLoad = false
             await load(context: context)
+            if context.isCurrent(requestContext, taskCancelled: Task.isCancelled) {
+                didFinishInitialLoad = true
+            }
             if let identity = matchingSelection { await loadSelectedWindow(identity, context: context) }
         }
         .onChange(of: sampleSelection.identity) { _, identity in
@@ -280,7 +287,11 @@ struct PersonalSourceSamples: View {
                 Text("Selected sample preview unavailable.").font(.caption).foregroundStyle(.secondary)
             }
         } else if matchingSelection != nil {
-            Text("Loading selected sample…").font(.caption).foregroundStyle(.secondary)
+            if failed || (didFinishInitialLoad && samples.count >= total) {
+                Text("Selected sample unavailable.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("Loading selected sample…").font(.caption).foregroundStyle(.secondary)
+            }
         } else {
             Text("Hover over an available cached sample to preview it.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -352,11 +363,15 @@ struct PersonalSourceSamples: View {
                 "library_id": libraryID, "generation": generation, "occurrence_id": source.occurrence_id,
                 "source_revision_id": source.source_revision_id, "limit": pageSize, "offset": offset
             ])
-            guard context.isCurrent(requestContext, taskCancelled: Task.isCancelled),
-                  reply.library_id == context.libraryID, reply.generation == context.generation,
+            guard context.isCurrent(requestContext, taskCancelled: Task.isCancelled) else { return }
+            guard reply.library_id == context.libraryID, reply.generation == context.generation,
                   reply.occurrence_id == context.occurrenceID, reply.source_revision_id == context.sourceRevisionID,
-                  reply.offset == offset, samples.count == offset, let page = reply.samples,
-                  page.count <= pageSize, let count = reply.total, count >= offset + page.count else { return }
+                  reply.offset == offset else { failed = true; return }
+            guard samples.count == offset, let page = reply.samples,
+                  page.count <= pageSize, let count = reply.total, count >= offset + page.count else {
+                failed = true
+                return
+            }
             samples.append(contentsOf: page)
             total = count
             failed = false

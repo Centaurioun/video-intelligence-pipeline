@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -81,6 +82,7 @@ def test_library_catalog_reconcile_and_error_code_preservation(management):
     assert cat["result"]["items"] == []
     assert cat["result"]["total"] == 0
     assert cat["result"]["offset"] == 0
+    assert cat["result"]["generation"] is None
 
     missing_generation = call("samples", library_id=key, generation="not-published",
                               occurrence_id="occ-1", source_revision_id="rev-1")
@@ -101,3 +103,19 @@ def test_library_catalog_reconcile_and_error_code_preservation(management):
     assert ok["result"]["job_id"] == job.job_id
     assert ok["result"]["state"] == job.state
     bridge.close()
+
+
+def test_library_catalog_binds_published_generation(management, monkeypatch):
+    import vip_fvs.personal_library_management as management_module
+
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    generation = "a" * 64
+    manifest = SimpleNamespace(sha256=generation, included_occurrence_ids=())
+    inventory = SimpleNamespace(entries=())
+    monkeypatch.setattr(management_module, "completed_generation_with_inventory",
+                        lambda *_args: (manifest, object(), inventory))
+
+    catalog = service.desktop("library_catalog", {"library_id": key, "limit": 10, "offset": 0})
+
+    assert catalog["generation"] == generation
