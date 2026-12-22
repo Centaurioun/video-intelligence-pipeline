@@ -368,7 +368,8 @@ struct PersonalSourceSamples: View {
                   reply.occurrence_id == context.occurrenceID, reply.source_revision_id == context.sourceRevisionID,
                   reply.offset == offset else { failed = true; return }
             guard samples.count == offset, let page = reply.samples,
-                  page.count <= pageSize, let count = reply.total, count >= offset + page.count else {
+                  page.count <= pageSize, let count = reply.total, count >= offset + page.count,
+                  count == offset || !page.isEmpty else {
                 failed = true
                 return
             }

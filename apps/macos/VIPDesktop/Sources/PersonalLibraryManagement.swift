@@ -449,6 +449,10 @@ struct PersonalLibraryManagementView: View {
                             startPTS: hit.start_pts, endPTSExclusive: hit.end_pts_exclusive,
                             timebaseNumerator: hit.timebase_num, timebaseDenominator: hit.timebase_den,
                             evidenceClass: "MATCHED")).font(.caption.monospaced())
+                        if localSamples.isEmpty {
+                            Text("Chronological sample order unavailable.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else {
                         HStack {
                             Button("Previous sample") {
                                 if let index = ResearchFocusPresentation.steppedSampleIndex(
@@ -496,6 +500,7 @@ struct PersonalLibraryManagementView: View {
                                 }
                             }.padding(.vertical, 4)
                         }.frame(height: 124)
+                        }
                         Button("Play original") {
                             showsFocus = false
                             play(hit)
