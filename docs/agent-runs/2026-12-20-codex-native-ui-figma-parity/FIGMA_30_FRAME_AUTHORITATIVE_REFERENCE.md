@@ -36,7 +36,7 @@
 - interaction 18:520 @ node 15:413 "Action / exploration" | top-level 15:335 | ON_CLICK -> NAVIGATE_TO 16:334
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID → immutable source ID/revision → sample occurrence; preserve source-native integer PTS and rational timebase, order and pagination tokens. Reject stale revision/generation data. Hover previews additionally require bounded decode/cache work and cancellation.
-- **RC03 witness:** NQ01, NQ09, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ01, NQ09, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 15:466 — D4 • 02 Library / filmstrip & contact sheet
 
@@ -57,7 +57,7 @@
 - interaction 18:530 @ node 15:660 "Action / exploration" | top-level 15:466 | ON_CLICK -> NAVIGATE_TO 16:334
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID → immutable source ID/revision → sample occurrence; preserve source-native integer PTS and rational timebase, order and pagination tokens. Reject stale revision/generation data. Hover previews additionally require bounded decode/cache work and cancellation.
-- **RC03 witness:** NQ02, NQ03, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ02, NQ03, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 15:702 — D4 • 03 Discover / visual ranked results
 
@@ -78,7 +78,7 @@
 - interaction 18:543 @ node 15:767 "Action / exploration" | top-level 15:702 | ON_CLICK -> NAVIGATE_TO 15:920
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID, query ID and search-attempt ID to result/candidate ID, source ID/revision, generation and source window. Carry exact source PTS/timebase; represent pending, empty, partial and terminal failure distinctly without replacing the last valid snapshot.
-- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 15:821 — D4 • 04 Discover / grouped compact results
 
@@ -100,7 +100,7 @@
 - interaction 18:546 @ node 15:879 "Action / exploration" | top-level 15:821 | ON_CLICK -> NAVIGATE_TO 15:920
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID, query ID and search-attempt ID to result/candidate ID, source ID/revision, generation and source window. Carry exact source PTS/timebase; represent pending, empty, partial and terminal failure distinctly without replacing the last valid snapshot.
-- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 15:920 — D4 • 05 Research / candidate & source context
 
@@ -121,7 +121,7 @@
 - interaction 19:725 @ node 19:723 "Action / exploration" | top-level 15:920 | ON_CLICK -> NAVIGATE_TO 19:519
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind source ID/revision and candidate ID to generation/window and sample IDs; retain exact source PTS/timebase and distinguish candidate-local from whole-source samples. Playback must verify source identity and eligibility before opening original media.
-- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 15:1095 — D4 • 06 Focus / cached visual inspection
 
@@ -141,7 +141,7 @@
 - interaction 18:558 @ node 15:1130 "Sample 3" | top-level 15:1095 | ON_CLICK -> NAVIGATE_TO 17:633
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind source ID/revision and candidate ID to generation/window and sample IDs; retain exact source PTS/timebase and distinguish candidate-local from whole-source samples. Playback must verify source identity and eligibility before opening original media.
-- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 15:1163 — D4 • 07 Library / hover scrub state
 
@@ -162,7 +162,7 @@
 - interaction 18:523 @ node 15:1250 "Action / exploration" | top-level 15:1163 | ON_CLICK -> NAVIGATE_TO 16:334
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID → immutable source ID/revision → sample occurrence; preserve source-native integer PTS and rational timebase, order and pagination tokens. Reject stale revision/generation data. Hover previews additionally require bounded decode/cache work and cancellation.
-- **RC03 witness:** NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 15:1303 — D4 • 08 Library / light theme
 
@@ -182,7 +182,7 @@
 - interaction 18:526 @ node 15:1381 "Action / exploration" | top-level 15:1303 | ON_CLICK -> NAVIGATE_TO 16:334
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID → immutable source ID/revision → sample occurrence; preserve source-native integer PTS and rational timebase, order and pagination tokens. Reject stale revision/generation data. Hover previews additionally require bounded decode/cache work and cancellation.
-- **RC03 witness:** NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 15:1434 — D4 • 09 Research / compact inspector closed
 
@@ -203,7 +203,7 @@
 - interaction 24:882 @ node 24:880 "Action / exploration" | top-level 15:1434 | ON_CLICK -> NAVIGATE_TO 21:1320
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind source ID/revision and candidate ID to generation/window and sample IDs; retain exact source PTS/timebase and distinguish candidate-local from whole-source samples. Playback must verify source identity and eligibility before opening original media.
-- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 15:1558 — D4 • 10 State board / actions and archive lifecycle
 
@@ -216,7 +216,7 @@
 - interaction 19:815 @ node 15:1571 "Action / exploration" | top-level 15:1558 | ON_CLICK -> NAVIGATE_TO 19:727
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind the visible state to runtime instance, owning route, library/index identity, source revision, job/attempt ID and settings revision. Show stale/partial/unavailable/error state from backend facts, not UI labels.
-- **RC03 witness:** NQ09, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ09, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 16:334 — D4 • 11 Library / full contact sheet
 
@@ -238,7 +238,7 @@
 - interaction 18:537 @ node 16:421 "Action / exploration" | top-level 16:334 | ON_CLICK -> NAVIGATE_TO 17:702
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID → immutable source ID/revision → sample occurrence; preserve source-native integer PTS and rational timebase, order and pagination tokens. Reject stale revision/generation data. Hover previews additionally require bounded decode/cache work and cancellation.
-- **RC03 witness:** NQ02, NQ03, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ02, NQ03, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 16:427 — D4 • 12 Collections / retained candidates
 
@@ -256,7 +256,7 @@
 - interaction 18:564 @ node 16:503 "Action / exploration" | top-level 16:427 | ON_CLICK -> NAVIGATE_TO 15:702
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind collection ID and saved candidate ID to source ID/revision, generation and source window; persist and reload associations without silently retargeting stale candidates.
-- **RC03 witness:** NQ08: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ08: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 16:508 — D4 • 13 Index & System / archive lifecycle
 
@@ -273,7 +273,7 @@
 - interaction 24:885 @ node 24:883 "Action / exploration" | top-level 16:508 | ON_CLICK -> NAVIGATE_TO 15:1558
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind the visible state to runtime instance, owning route, library/index identity, source revision, job/attempt ID and settings revision. Show stale/partial/unavailable/error state from backend facts, not UI labels.
-- **RC03 witness:** NQ09, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ09, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 16:609 — D4 • 14 Settings / local and AI routes
 
@@ -292,7 +292,7 @@
 - interaction 18:570 @ node 16:650 "Action / exploration" | top-level 16:609 | ON_CLICK -> NAVIGATE_TO 15:1434
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind the visible state to runtime instance, owning route, library/index identity, source revision, job/attempt ID and settings revision. Show stale/partial/unavailable/error state from backend facts, not UI labels.
-- **RC03 witness:** NQ09, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ09, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 17:457 — D4 • 15 Research / selected candidate sample 42:22
 
@@ -312,7 +312,7 @@
 - interaction 18:557 @ node 17:532 "Sample 2" | top-level 17:457 | ON_CLICK -> NAVIGATE_TO 15:920
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind source ID/revision and candidate ID to generation/window and sample IDs; retain exact source PTS/timebase and distinguish candidate-local from whole-source samples. Playback must verify source identity and eligibility before opening original media.
-- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 17:633 — D4 • 16 Focus / selected candidate sample 42:22
 
@@ -332,7 +332,7 @@
 - interaction 18:559 @ node 17:663 "Sample 2" | top-level 17:633 | ON_CLICK -> NAVIGATE_TO 15:1095
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind source ID/revision and candidate ID to generation/window and sample IDs; retain exact source PTS/timebase and distinguish candidate-local from whole-source samples. Playback must verify source identity and eligibility before opening original media.
-- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 17:702 — D4 • 17 Contact sheet / selected source sample 1:02:16
 
@@ -354,7 +354,7 @@
 - interaction 18:538 @ node 17:764 "Action / exploration" | top-level 17:702 | ON_CLICK -> NAVIGATE_TO 16:334
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID → immutable source ID/revision → sample occurrence; preserve source-native integer PTS and rational timebase, order and pagination tokens. Reject stale revision/generation data. Hover previews additionally require bounded decode/cache work and cancellation.
-- **RC03 witness:** NQ02, NQ03, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ02, NQ03, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 17:796 — D4 • 18 Research / retained reference (planned)
 
@@ -372,7 +372,7 @@
 - interaction 18:565 @ node 17:971 "Action / exploration" | top-level 17:796 | ON_CLICK -> NAVIGATE_TO 16:427
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind source ID/revision and candidate ID to generation/window and sample IDs; retain exact source PTS/timebase and distinguish candidate-local from whole-source samples. Playback must verify source identity and eligibility before opening original media.
-- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 19:519 — D4 • 19 Research / expanded evidence
 
@@ -393,7 +393,7 @@
 - interaction 19:726 @ node 19:695 "Action / exploration" | top-level 19:519 | ON_CLICK -> NAVIGATE_TO 15:920
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind source ID/revision and candidate ID to generation/window and sample IDs; retain exact source PTS/timebase and distinguish candidate-local from whole-source samples. Playback must verify source identity and eligibility before opening original media.
-- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 19:727 — D4 • 20 Source viewer / independently eligible scenario
 
@@ -411,7 +411,7 @@
 - interaction 19:814 @ node 19:796 "Action / exploration" | top-level 19:727 | ON_CLICK -> NAVIGATE_TO 15:1558
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind source ID/revision and candidate ID to generation/window and sample IDs; retain exact source PTS/timebase and distinguish candidate-local from whole-source samples. Playback must verify source identity and eligibility before opening original media.
-- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 21:557 — D4 • 21 Discover / ready and explicit route
 
@@ -432,7 +432,7 @@
 - interaction 21:1500 @ node 21:707 "Action / exploration" | top-level 21:557 | ON_CLICK -> NAVIGATE_TO 15:335
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID, query ID and search-attempt ID to result/candidate ID, source ID/revision, generation and source window. Carry exact source PTS/timebase; represent pending, empty, partial and terminal failure distinctly without replacing the last valid snapshot.
-- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 21:710 — D4 • 22 Discover / pending new query
 
@@ -453,7 +453,7 @@
 - interaction 21:1501 @ node 21:870 "Action / exploration" | top-level 21:710 | ON_CLICK -> NAVIGATE_TO 15:335
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID, query ID and search-attempt ID to result/candidate ID, source ID/revision, generation and source window. Carry exact source PTS/timebase; represent pending, empty, partial and terminal failure distinctly without replacing the last valid snapshot.
-- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 21:873 — D4 • 23 Discover / completed with no hits
 
@@ -474,7 +474,7 @@
 - interaction 21:1502 @ node 21:1031 "Action / exploration" | top-level 21:873 | ON_CLICK -> NAVIGATE_TO 15:335
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID, query ID and search-attempt ID to result/candidate ID, source ID/revision, generation and source window. Carry exact source PTS/timebase; represent pending, empty, partial and terminal failure distinctly without replacing the last valid snapshot.
-- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 21:1034 — D4 • 24 Discover / runtime unavailable
 
@@ -494,7 +494,7 @@
 - interaction 21:1503 @ node 21:1192 "Action / exploration" | top-level 21:1034 | ON_CLICK -> NAVIGATE_TO 15:335
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID, query ID and search-attempt ID to result/candidate ID, source ID/revision, generation and source window. Carry exact source PTS/timebase; represent pending, empty, partial and terminal failure distinctly without replacing the last valid snapshot.
-- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 21:1195 — D4 • 25 Discover / partial scope and preview states
 
@@ -513,7 +513,7 @@
 - interaction 18:543 @ node 21:1260 "Action / exploration" | top-level 21:1195 | ON_CLICK -> NAVIGATE_TO 15:920
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID, query ID and search-attempt ID to result/candidate ID, source ID/revision, generation and source window. Carry exact source PTS/timebase; represent pending, empty, partial and terminal failure distinctly without replacing the last valid snapshot.
-- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 21:1320 — D4 • 26 Research / minimum 900×620
 
@@ -534,7 +534,7 @@
 - interaction 24:878 @ node 21:1458 "Action / exploration" | top-level 21:1320 | ON_CLICK -> NAVIGATE_TO 24:814
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind source ID/revision and candidate ID to generation/window and sample IDs; retain exact source PTS/timebase and distinguish candidate-local from whole-source samples. Playback must verify source identity and eligibility before opening original media.
-- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 23:677 — D4 • 27 Discover / raw compact list
 
@@ -556,7 +556,7 @@
 - interaction 18:546 @ node 23:735 "Action / exploration" | top-level 23:677 | ON_CLICK -> NAVIGATE_TO 15:920
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID, query ID and search-attempt ID to result/candidate ID, source ID/revision, generation and source window. Carry exact source PTS/timebase; represent pending, empty, partial and terminal failure distinctly without replacing the last valid snapshot.
-- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 23:776 — D4 • 28 Discover / grouped gallery
 
@@ -576,7 +576,7 @@
 - interaction 18:543 @ node 23:842 "Action / exploration" | top-level 23:776 | ON_CLICK -> NAVIGATE_TO 15:920
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID, query ID and search-attempt ID to result/candidate ID, source ID/revision, generation and source window. Carry exact source PTS/timebase; represent pending, empty, partial and terminal failure distinctly without replacing the last valid snapshot.
-- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 24:749 — D4 • 29 Discover / terminal request failure
 
@@ -596,7 +596,7 @@
 - interaction 21:1503 @ node 24:792 "Action / exploration" | top-level 24:749 | ON_CLICK -> NAVIGATE_TO 15:335
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind library ID, query ID and search-attempt ID to result/candidate ID, source ID/revision, generation and source window. Carry exact source PTS/timebase; represent pending, empty, partial and terminal failure distinctly without replacing the last valid snapshot.
-- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ04, NQ10, NQ11: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ### 24:814 — D4 • 30 Research / minimum 900×620 next sample
 
@@ -617,7 +617,7 @@
 - interaction 24:879 @ node 24:833 "Action / exploration" | top-level 24:814 | ON_CLICK -> NAVIGATE_TO 21:1320
 ```
 - **Backend requirements/identity binding (inferred handoff; verify against current RC03 contract):** Bind source ID/revision and candidate ID to generation/window and sample IDs; retain exact source PTS/timebase and distinguish candidate-local from whole-source samples. Playback must verify source identity and eligibility before opening original media.
-- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. No static screenshot or synthetic-only result closes qualification.
+- **RC03 witness:** NQ05, NQ06, NQ07, NQ10: cite exact candidate commit/tree and exercise the named state with a controlled fixture/source identity; preserve backend receipts, generation, source revision and source-native PTS/timebase. Record native output and deviation. Generated qualification requires an exercised connected native application with authorized generated media and actual backend services; static Figma frames, mocks and disconnected UI simulations do not satisfy that witness. This can satisfy applicable generated qualification only; it does not establish real-media operational acceptance, production reliability or archive-scale readiness.
 
 ## Cross-frame evidence limits
 
