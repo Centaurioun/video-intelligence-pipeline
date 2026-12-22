@@ -405,6 +405,42 @@ def test_3_preview_cache_bounds_determinism_separation_and_cap(tmp_path: Path) -
     assert rec1.size_bytes <= 40_960
 
 
+def test_3a_preview_cache_evicts_current_generation_selected_before_card(tmp_path: Path) -> None:
+    """Measure deterministic disk-cache eviction under a deliberately small budget."""
+    mp4 = _synthesize_mp4(tmp_path / "eviction.mp4", duration_s=1)
+    raw_jpeg = _extract_first_frame_jpeg(mp4)
+    library_id = _make_library_id()
+    cache = PersonalPreviewCache(tmp_path / "state", library_id, max_bytes=800)
+
+    def put(sample_id: str, profile: str):
+        return cache.put_derivative(
+            generation_id="gen_current",
+            source_revision_id="rev_1",
+            source_sha256="b" * 64,
+            stream_index=0,
+            window_fingerprint="fp_1",
+            sample_id=sample_id,
+            pts=0,
+            timebase_num=1,
+            timebase_den=2,
+            profile=profile,
+            raw_frame_bytes=raw_jpeg,
+        )
+
+    older_card = put("card-old", "CARD")
+    selected = put("selected", "SELECTED")
+    newer_card = put("card-new", "CARD")
+    # Both CARD derivatives remain; SELECTED is the first current-generation
+    # eviction tier once the measured byte budget is exceeded.
+    assert older_card.size_bytes + selected.size_bytes + newer_card.size_bytes > cache.max_bytes
+    assert cache.get_derivative(selected.derivative_id) is None
+    assert cache.get_derivative(older_card.derivative_id) is not None
+    assert cache.get_derivative(newer_card.derivative_id) is not None
+    entries = json.loads(cache._manifest_path.read_text(encoding="utf-8"))
+    assert set(entries) == {older_card.derivative_id, newer_card.derivative_id}
+    assert sum(entry["size_bytes"] for entry in entries.values()) <= cache.max_bytes
+
+
 def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> None:
     """CollectionStore + DeliveryWindowReferenceVerifier + PersonalCollectionWorkspace:
     create/add/reload/cross-generation collection_seek_request preserving provenance,

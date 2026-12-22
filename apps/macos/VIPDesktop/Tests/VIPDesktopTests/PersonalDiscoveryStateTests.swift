@@ -106,8 +106,11 @@ extension PersonalDiscoveryStateTests {
         for index in 0..<12 {
             cache.store(image, for: "hit-\(index)", library: "library", generation: "g1")
         }
-        XCTAssertLessThanOrEqual(cache.decodedBytes, PersonalPreviewCache.maximumDecodedBytes)
-        XCTAssertLessThanOrEqual(cache.images.count, 4)
+        // Each retained bitmap is 4 MiB; the 10 MiB cache budget therefore
+        // retains exactly two images after FIFO eviction of the first ten.
+        XCTAssertEqual(PersonalPreviewCache.decodedCost(image), 4 * 1_024 * 1_024)
+        XCTAssertEqual(cache.decodedBytes, 8 * 1_024 * 1_024)
+        XCTAssertEqual(Set(cache.images.keys), Set(["hit-10", "hit-11"]))
         XCTAssertTrue(cache.sync(library: "library", generation: "g2"))
         XCTAssertTrue(cache.images.isEmpty)
         XCTAssertEqual(cache.decodedBytes, 0)
