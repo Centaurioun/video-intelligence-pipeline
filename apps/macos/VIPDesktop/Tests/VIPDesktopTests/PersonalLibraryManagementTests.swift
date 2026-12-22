@@ -225,6 +225,54 @@ extension PersonalLibraryManagementTests {
         }
     }
 
+    func testPlaybackControllerSeeksObservedVFRPresentationTimestamps() async throws {
+        guard let path = ProcessInfo.processInfo.environment["VIP_RC03_VFR_FIXTURE_PATH"] else {
+            throw XCTSkip("Generated VFR fixture was not supplied for this qualification run.")
+        }
+        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(tracks.first)
+        let segments = try await track.load(.segments)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        ])
+        reader.add(output)
+        XCTAssertTrue(reader.startReading())
+
+        var presentationTimes: [CMTime] = []
+        while let sample = output.copyNextSampleBuffer() {
+            guard CMSampleBufferGetImageBuffer(sample) != nil else { continue }
+            presentationTimes.append(CMSampleBufferGetPresentationTimeStamp(sample))
+        }
+        XCTAssertEqual(reader.status, .completed)
+        presentationTimes = presentationTimes
+            .filter { $0.isValid && $0.isNumeric && !$0.isIndefinite }
+            .sorted { CMTimeCompare($0, $1) < 0 }
+        XCTAssertGreaterThanOrEqual(presentationTimes.count, 5)
+        let intervals = zip(presentationTimes, presentationTimes.dropFirst()).map {
+            CMTimeSubtract($1, $0)
+        }
+        XCTAssertGreaterThan(Set(intervals.map { CMTimeConvertScale($0, timescale: 1_000_000, method: .roundHalfAwayFromZero).value }).count, 1,
+                             "The fixture must exercise variable presentation intervals, not nominal-FPS arithmetic.")
+
+        let item = AVPlayerItem(asset: asset)
+        let player = AVPlayer(playerItem: item)
+        defer { player.pause() }
+        let ready = await PlaybackController.awaitReadyToPlay(item)
+        XCTAssertTrue(ready)
+        for presentationTime in presentationTimes {
+            let target = try XCTUnwrap(PlaybackController.mapPresentationTimeToTarget(
+                presentationTime, trackSegments: segments
+            ), "Cannot map VFR PTS \(presentationTime) through \(segments.map { String(describing: $0.timeMapping) }).")
+            XCTAssertEqual(CMTimeCompare(target, presentationTime), 0)
+            let sought = await PlaybackController.seekWhenReady(player: player, to: target)
+            XCTAssertTrue(sought, "AVPlayer must complete an exact-tolerance seek at each observed source-native presentation PTS.")
+            XCTAssertEqual(CMTimeCompare(player.currentTime(), target), 0,
+                           "AVPlayer must land on the requested source-native presentation PTS.")
+        }
+    }
+
     func testPlaybackControllerMapsNonzeroPresentationTimeAcrossContiguousTargetSegments() {
         let first = PlaybackSegmentMapping(
             isEmpty: false,
