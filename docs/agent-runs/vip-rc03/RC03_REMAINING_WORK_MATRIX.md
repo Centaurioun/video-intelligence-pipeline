@@ -6,10 +6,10 @@ Status: frontier reconciliation at the published RC03 checkpoint. This matrix is
 
 - Worktree: isolated RC03 worktree (host-local path omitted from published evidence)
 - Branch: `codex/vip-rc03-rc02-preserving-figma-integration`
-- Local HEAD/tree: `aa83a1b008d57ae1d2a450844941cce3e715adbc` / `97c8470b75e1ceca60c52fb1a5d715e06051632e` (current published checkpoint; RUL-524 corrections below are uncommitted).
+- Local HEAD/tree: `8ebb7455084787c6ad97cd97635987a530cbe0aa` / `887854bca2daf838fbcaa295c1a46e8139330994` (current published checkpoint; exact branch remote matched at the RUL-524 correction checkpoint).
 - Fetched `origin/codex/vip-rc03-rc02-preserving-figma-integration`: same HEAD.
 - Worktree status: one untracked path, `apps/macos/VIPDesktop/.build/`; preserved and not inspected as source evidence.
-- Existing history: 39 commits ahead of signed RC02 baseline `c02f53297f5e1d4714932e3d21eeccaeb795659b`; 28 tracked paths changed from that baseline. Draft PR #396 is recorded in the ledger.
+- Existing history: 40 commits ahead of signed RC02 baseline `c02f53297f5e1d4714932e3d21eeccaeb795659b`; 28 tracked paths changed from that baseline. Draft PR #396 is recorded in the ledger.
 - Following implementation checkpoint: signed 502-C commit `b66aa1fb27ea9cc865e6f5394fd81abf170c8006`, tree `f6f7f1912eede50f583164aa6238d668c439df76`; its source and qualification changes are published on the same RC03 branch. Subsequent documentation-only records may advance the branch tree.
 - No production worktree, installed app, user library, original media, or canonical `main` was touched.
 
