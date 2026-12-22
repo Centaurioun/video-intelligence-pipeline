@@ -1,6 +1,6 @@
 # VIP-RUL-499-B — RC03 consultation handoff receipt
 
-**Published design reconciliation checkpoint:** signed commit `f2aa2c5bb8e17b63d2d380140e79af07c45d04b6`, tree `33279e1c95fe0b4108362cc877bea15e3a6b31bf`, branch `codex/vip-nui-rc03-reconciliation`. This receipt and the generated-qualification wording clarification are documentation-only follow-up. Consult the latest signed branch checkpoint; this receipt creates no RC03 implementation authority.
+**Published design reconciliation checkpoint:** signed commit `f2aa2c5bb8e17b63d2d380140e79af07c45d04b6`, tree `33279e1c95fe0b4108362cc877bea15e3a6b31bf`. **Current published follow-up checkpoint:** signed commit `0da47b70e43e7fbb5cca877934c9cdec676e9115`, tree `c7ce9bda39e79fd6895a79409129adca544b27b1`, branch `codex/vip-nui-rc03-reconciliation`. This follow-up includes the generated-qualification wording clarification and this receipt. Consult the latest signed branch checkpoint; this receipt creates no RC03 implementation authority.
 
 ## Consult for P3 — source browsing
 
