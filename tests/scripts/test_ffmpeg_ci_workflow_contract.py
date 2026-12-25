@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -65,6 +66,31 @@ def _make_stub_tool(directory: Path, name: str) -> Path:
     return tool
 
 
+def _make_stub_bin(tmp_path: Path) -> Path:
+    stub_bin = tmp_path / "stub-bin"
+    stub_bin.mkdir()
+    for tool in ("ffmpeg", "ffprobe"):
+        _make_stub_tool(stub_bin, tool)
+    return stub_bin
+
+
+def _run_guard_probe(
+    tmp_path: Path,
+    files: dict[str, str],
+    *,
+    require_ffmpeg: bool,
+) -> subprocess.CompletedProcess[str]:
+    stub_bin = _make_stub_bin(tmp_path)
+    targets: list[str] = []
+    for filename, content in files.items():
+        path = tmp_path / filename
+        path.write_text(content, encoding="utf-8")
+        targets.append(str(path))
+    env = _subprocess_env(require_ffmpeg=require_ffmpeg, path_value=str(stub_bin))
+    env["PYTHONPATH"] = os.pathsep.join((str(ROOT), env["PYTHONPATH"]))
+    return _run_pytest(["-p", "conftest", *targets], env=env)
+
+
 def test_ensure_ffmpeg_composite_action_contract() -> None:
     text = _read_text(ACTION_PATH)
     _assert_no_forbidden_tokens(text, str(ACTION_PATH))
@@ -76,6 +102,8 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
         "command -v ffprobe",
         "apt-get update",
         "apt-get install -y ffmpeg",
+        "ffmpeg -version",
+        "ffprobe -version",
     )
     _assert_contains_all(text, required, str(ACTION_PATH))
 
@@ -135,20 +163,122 @@ def test_missing_ffmpeg_guard_behavior(
     _assert_contains_all(combined, expected_tokens, "pytest output")
 
 
-def test_ci_skip_guard_fails_closed_on_unexpected_skip_even_with_tools_present(tmp_path: Path) -> None:
-    stub_bin = tmp_path / "stub-bin"
-    stub_bin.mkdir()
-    for tool in ("ffmpeg", "ffprobe"):
-        _make_stub_tool(stub_bin, tool)
+@dataclass(frozen=True)
+class _GuardCase:
+    files: dict[str, str]
+    require_ffmpeg: bool
+    expected_rc: int
+    expected_tokens: tuple[str, ...]
+    forbidden_tokens: tuple[str, ...] = ()
 
-    dummy_test = tmp_path / "test_unexpected_skip.py"
-    dummy_test.write_text(
-        "import pytest\n\ndef test_skips() -> None:\n    pytest.skip('unexpected skip')\n",
-        encoding="utf-8",
-    )
-    env = _subprocess_env(require_ffmpeg=True, path_value=str(stub_bin))
-    env["PYTHONPATH"] = os.pathsep.join((str(ROOT), env["PYTHONPATH"]))
-    proc = _run_pytest(["-p", "conftest", str(dummy_test)], env=env)
+
+_GUARD_BEHAVIOR_CASES = [
+    pytest.param(
+        _GuardCase(
+            files={
+                "test_runtime_skip.py": (
+                    "import pytest\n\ndef test_skips() -> None:\n"
+                    "    pytest.skip('unexpected runtime skip')\n"
+                ),
+            },
+            require_ffmpeg=True,
+            expected_rc=1,
+            expected_tokens=("VIP_REQUIRE_FFMPEG skip guard", "unexpected runtime skip"),
+        ),
+        id="runtime-skip-fails-closed",
+    ),
+    pytest.param(
+        _GuardCase(
+            files={
+                "test_setup_skip.py": (
+                    "import pytest\n\n@pytest.mark.skip(reason='unexpected setup skip')\n"
+                    "def test_marked_skip() -> None:\n    assert True\n"
+                ),
+            },
+            require_ffmpeg=True,
+            expected_rc=1,
+            expected_tokens=("VIP_REQUIRE_FFMPEG skip guard", "unexpected setup skip"),
+        ),
+        id="setup-skip-fails-closed",
+    ),
+    pytest.param(
+        _GuardCase(
+            files={
+                "test_collection_skip.py": (
+                    "import pytest\n"
+                    "pytest.skip('unexpected collection skip', allow_module_level=True)\n"
+                ),
+                "test_passes.py": "def test_ok() -> None:\n    assert True\n",
+            },
+            require_ffmpeg=True,
+            expected_rc=1,
+            expected_tokens=(
+                "1 passed",
+                "VIP_REQUIRE_FFMPEG skip guard",
+                "unexpected collection skip",
+            ),
+        ),
+        id="collection-skip-with-passing-test-fails-closed",
+    ),
+    pytest.param(
+        _GuardCase(
+            files={
+                "test_xfail.py": (
+                    "import pytest\n\n@pytest.mark.xfail(reason='legitimate xfail')\n"
+                    "def test_expected_fail() -> None:\n    assert False\n"
+                    "def test_ok() -> None:\n    assert True\n"
+                ),
+            },
+            require_ffmpeg=True,
+            expected_rc=0,
+            expected_tokens=("1 passed", "1 xfailed"),
+            forbidden_tokens=("VIP_REQUIRE_FFMPEG skip guard",),
+        ),
+        id="legitimate-xfail-preserved",
+    ),
+    pytest.param(
+        _GuardCase(
+            files={
+                "test_collection_skip.py": (
+                    "import pytest\n"
+                    "pytest.skip('local collection skip', allow_module_level=True)\n"
+                ),
+                "test_passes.py": "def test_ok() -> None:\n    assert True\n",
+            },
+            require_ffmpeg=False,
+            expected_rc=0,
+            expected_tokens=("1 passed", "1 skipped"),
+            forbidden_tokens=("VIP_REQUIRE_FFMPEG skip guard",),
+        ),
+        id="guard-disabled-allows-collection-skip",
+    ),
+    pytest.param(
+        _GuardCase(
+            files={
+                "test_collection_skip.py": (
+                    "import pytest\n"
+                    "pytest.skip('skipped alongside failure', allow_module_level=True)\n"
+                ),
+                "test_fails.py": "def test_boom() -> None:\n    assert False\n",
+            },
+            require_ffmpeg=True,
+            expected_rc=1,
+            expected_tokens=(
+                "1 failed",
+                "VIP_REQUIRE_FFMPEG skip guard",
+                "skipped alongside failure",
+            ),
+        ),
+        id="nonzero-failure-exit-preserved",
+    ),
+]
+
+
+@pytest.mark.parametrize("case", _GUARD_BEHAVIOR_CASES)
+def test_ci_skip_guard_behavioral_matrix(tmp_path: Path, case: _GuardCase) -> None:
+    proc = _run_guard_probe(tmp_path, case.files, require_ffmpeg=case.require_ffmpeg)
     combined = proc.stdout + proc.stderr
-    assert proc.returncode == 1, combined
-    _assert_contains_all(combined, ("VIP_REQUIRE_FFMPEG skip guard", "unexpected skip"), "pytest output")
+    assert proc.returncode == case.expected_rc, combined
+    _assert_contains_all(combined, case.expected_tokens, "pytest output")
+    for token in case.forbidden_tokens:
+        assert token not in combined, f"Unexpected token {token!r} in pytest output:\n{combined}"
