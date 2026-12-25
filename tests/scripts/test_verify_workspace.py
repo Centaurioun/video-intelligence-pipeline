@@ -198,9 +198,9 @@ def test_01_canonical_main_verification(base_test_repo: Path, isolated_worktree)
     assert "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA" in (proc_env_bad.stdout + proc_env_bad.stderr)
 
 
-def test_02_valid_isolated_feature_worktree(isolated_worktree):
+def test_02_valid_isolated_feature_worktree(isolated_worktree, mock_github_env):
     wt_dir, branch_name = isolated_worktree
-    proc = run_verifier(wt_dir, "--feature-worktree")
+    proc = run_verifier(wt_dir, "--feature-worktree", env=mock_github_env)
     combined = proc.stdout + proc.stderr
     assert "PASS  verification mode: feature-worktree" in combined
     assert f"PASS  feature worktree branch is {branch_name}" in combined
@@ -264,7 +264,7 @@ def test_03_wrong_repository_or_invalid_worktree_context(base_test_repo: Path, i
         run_git(base_test_repo, "branch", "-D", "temp-switch-branch", check=False)
 
 
-def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
+def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree, mock_github_env):
     wt_dir, branch_name = isolated_worktree
     head_sha = run_git(wt_dir, "rev-parse", "HEAD").stdout.strip()
     parent_sha = run_git(wt_dir, "rev-parse", "HEAD~1").stdout.strip()
@@ -276,29 +276,28 @@ def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
         head_sha[:7], head_sha.upper(), head_sha[:39], head_sha + "a",
         head_sha[:-1] + "g", "g" * 40, "not-a-sha",
     ):
-        proc_bad = run_verifier(wt_dir, "--feature-worktree", "--expected-head", bad_expr)
+        proc_bad = run_verifier(wt_dir, "--feature-worktree", "--expected-head", bad_expr, env=mock_github_env)
         assert proc_bad.returncode != 0
         assert "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA" in (proc_bad.stdout + proc_bad.stderr)
 
     # Valid SHA on feature branch that matches HEAD: passes
-    proc_branch_good = run_verifier(wt_dir, "--feature-worktree", "--expected-head", head_sha)
+    proc_branch_good = run_verifier(wt_dir, "--feature-worktree", "--expected-head", head_sha, env=mock_github_env)
     assert proc_branch_good.returncode == 0
     assert f"PASS  feature worktree branch is {branch_name} (HEAD matches expected: {head_sha})" in proc_branch_good.stdout
 
     # Valid matching SHA via EXPECTED_HEAD environment variable in feature branch mode: passes
-    env_branch = os.environ.copy()
-    env_branch["EXPECTED_HEAD"] = head_sha
+    env_branch = {**mock_github_env, "EXPECTED_HEAD": head_sha}
     proc_env_branch = run_verifier(wt_dir, "--feature-worktree", env=env_branch)
     assert proc_env_branch.returncode == 0
     assert f"PASS  feature worktree branch is {branch_name} (HEAD matches expected: {head_sha})" in proc_env_branch.stdout
 
     # Non-existent 40-character hexadecimal SHA on feature branch: fails closed
-    proc_branch_nonexist = run_verifier(wt_dir, "--feature-worktree", "--expected-head", "0" * 40)
+    proc_branch_nonexist = run_verifier(wt_dir, "--feature-worktree", "--expected-head", "0" * 40, env=mock_github_env)
     assert proc_branch_nonexist.returncode != 0
     assert "expected HEAD commit does not exist" in (proc_branch_nonexist.stdout + proc_branch_nonexist.stderr)
 
     # Valid SHA on feature branch that exists but does not match HEAD: fails closed
-    proc_branch_mismatch = run_verifier(wt_dir, "--feature-worktree", "--expected-head", parent_sha)
+    proc_branch_mismatch = run_verifier(wt_dir, "--feature-worktree", "--expected-head", parent_sha, env=mock_github_env)
     assert proc_branch_mismatch.returncode != 0
     assert "does not match expected-head" in (proc_branch_mismatch.stdout + proc_branch_mismatch.stderr)
 
@@ -307,7 +306,7 @@ def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
     run_git(wt_dir, "checkout", "--detach", head_sha)
 
     # Without identity evidence: MUST fail closed
-    proc_no_id = run_verifier(wt_dir, "--feature-worktree")
+    proc_no_id = run_verifier(wt_dir, "--feature-worktree", env=mock_github_env)
     assert proc_no_id.returncode != 0
     assert "lacks required identity evidence" in (proc_no_id.stdout + proc_no_id.stderr)
 
@@ -317,41 +316,39 @@ def test_04_detached_head_with_and_without_identity_evidence(isolated_worktree):
         head_sha[:7], head_sha.upper(), head_sha[:39], head_sha + "a",
         head_sha[:-1] + "g", "g" * 40, "not-a-sha",
     ):
-        proc_bad = run_verifier(wt_dir, "--feature-worktree", "--expected-head", bad_expr)
+        proc_bad = run_verifier(wt_dir, "--feature-worktree", "--expected-head", bad_expr, env=mock_github_env)
         assert proc_bad.returncode != 0
         assert "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA" in (proc_bad.stdout + proc_bad.stderr)
 
     # With non-existent commit sha (40 hex chars but non-existent): MUST fail closed
-    proc_bad_id = run_verifier(wt_dir, "--feature-worktree", "--expected-head", "0" * 40)
+    proc_bad_id = run_verifier(wt_dir, "--feature-worktree", "--expected-head", "0" * 40, env=mock_github_env)
     assert proc_bad_id.returncode != 0
     assert "expected HEAD commit does not exist" in (proc_bad_id.stdout + proc_bad_id.stderr)
 
     # With mismatched commit sha (exists in repo, but not HEAD): MUST fail closed
-    proc_detached_mismatch = run_verifier(wt_dir, "--feature-worktree", "--expected-head", parent_sha)
+    proc_detached_mismatch = run_verifier(wt_dir, "--feature-worktree", "--expected-head", parent_sha, env=mock_github_env)
     assert proc_detached_mismatch.returncode != 0
     assert "does not match expected identity evidence" in (proc_detached_mismatch.stdout + proc_detached_mismatch.stderr)
 
     # With correct identity evidence via CLI flag: MUST pass
-    proc_good_id = run_verifier(wt_dir, "--feature-worktree", "--expected-head", head_sha)
+    proc_good_id = run_verifier(wt_dir, "--feature-worktree", "--expected-head", head_sha, env=mock_github_env)
     assert proc_good_id.returncode == 0
     assert f"PASS  isolated feature worktree has verified detached HEAD: {head_sha}" in proc_good_id.stdout
 
     # With correct identity evidence via EXPECTED_HEAD environment variable: MUST pass
-    env_override = os.environ.copy()
-    env_override["EXPECTED_HEAD"] = head_sha
+    env_override = {**mock_github_env, "EXPECTED_HEAD": head_sha}
     proc_env = run_verifier(wt_dir, "--feature-worktree", env=env_override)
     assert proc_env.returncode == 0
     assert f"PASS  isolated feature worktree has verified detached HEAD: {head_sha}" in proc_env.stdout
 
     # With invalid EXPECTED_HEAD environment variable (e.g. HEAD): MUST fail closed
-    env_bad = os.environ.copy()
-    env_bad["EXPECTED_HEAD"] = "HEAD"
+    env_bad = {**mock_github_env, "EXPECTED_HEAD": "HEAD"}
     proc_bad_env = run_verifier(wt_dir, "--feature-worktree", env=env_bad)
     assert proc_bad_env.returncode != 0
     assert "expected HEAD must be an exact 40-character lowercase hexadecimal commit SHA" in (proc_bad_env.stdout + proc_bad_env.stderr)
 
 
-def test_05_entire_external_reference_set_absent(isolated_worktree):
+def test_05_entire_external_reference_set_absent(isolated_worktree, mock_github_env):
     wt_dir, _ = isolated_worktree
     # In isolated worktree, external/ is empty or absent.
     external_dir = wt_dir / "external"
@@ -359,12 +356,12 @@ def test_05_entire_external_reference_set_absent(isolated_worktree):
         shutil.rmtree(external_dir)
 
     # In canonical-main mode, missing external references must fail closed
-    proc_canonical = run_verifier(wt_dir)
+    proc_canonical = run_verifier(wt_dir, env=mock_github_env)
     assert proc_canonical.returncode != 0
     assert "FAIL  reference-pack source/map integrity check failed" in (proc_canonical.stdout + proc_canonical.stderr)
 
     # In feature-worktree mode, absent external references must report SKIPPED / NOT_OBSERVED, not PASS
-    proc_feature = run_verifier(wt_dir, "--feature-worktree")
+    proc_feature = run_verifier(wt_dir, "--feature-worktree", env=mock_github_env)
     combined = proc_feature.stdout + proc_feature.stderr
     assert "SKIPPED  reference-pack source/map integrity: SKIPPED / NOT_OBSERVED" in combined
     assert "PASS  reference-pack source/map integrity" not in combined
@@ -376,7 +373,7 @@ def test_05_entire_external_reference_set_absent(isolated_worktree):
     orig_text = selection_file.read_text(encoding="utf-8")
     try:
         selection_file.write_text(json.dumps({"version": 1, "references": []}))
-        proc_empty = run_verifier(wt_dir, "--feature-worktree")
+        proc_empty = run_verifier(wt_dir, "--feature-worktree", env=mock_github_env)
         assert proc_empty.returncode != 0
         assert "reference-pack selection manifest contains no files" in (proc_empty.stdout + proc_empty.stderr)
     finally:
@@ -436,14 +433,14 @@ def test_07_reference_source_curated_file_mismatch(isolated_worktree):
     assert "FAIL  reference-pack source/map integrity check failed" in (proc.stdout + proc.stderr)
 
 
-def test_08_env_local_absent_and_properly_ignored(isolated_worktree):
+def test_08_env_local_absent_and_properly_ignored(isolated_worktree, mock_github_env):
     wt_dir, _ = isolated_worktree
     env_local = wt_dir / "prototypes" / "google-video-analyzer" / ".env.local"
     if env_local.exists():
         env_local.unlink()
 
     # Must pass when .env.local is absent and ignored
-    proc = run_verifier(wt_dir, "--feature-worktree")
+    proc = run_verifier(wt_dir, "--feature-worktree", env=mock_github_env)
     assert proc.returncode == 0
     assert "PASS  prototype .env.local is absent and properly ignored" in proc.stdout
 
