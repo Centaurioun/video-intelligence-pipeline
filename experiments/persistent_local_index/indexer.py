@@ -210,6 +210,32 @@ def _observe_source_locator(
     return observation, before
 
 
+def _check_unchanged_fingerprint(
+    video: Path,
+    initial_fingerprint: tuple[int, int, int, int, int],
+) -> None:
+    """Fail closed if locator stat fingerprint changed since initial observation."""
+    if _source_stat_fingerprint(video) != initial_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+
+
+def _stage_verified_snapshot(
+    video: Path,
+    staging: Path,
+    expected_sha256: str,
+    initial_fingerprint: tuple[int, int, int, int, int],
+) -> tuple[_LocatorObservation, Path]:
+    """Create staging dir, copy snapshot, and verify it matches initial observation."""
+    staging.mkdir(parents=True, exist_ok=True)
+    snapshot = staging / "source.snapshot"
+    copied_observation, copied_fingerprint = _copy_source_snapshot(video, snapshot)
+    if copied_observation.source_sha256 != expected_sha256:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    if copied_fingerprint != initial_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    return copied_observation, snapshot
+
+
 def _copy_source_snapshot(
     locator: Path, snapshot: Path
 ) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
@@ -346,8 +372,7 @@ def index_one_source(
                     _validate_v2_source_embedder(spec, image_embedder(), _v2_write_permit)
                 # Verify locator stat fingerprint did not mutate since the
                 # streaming SHA-256 pass before recording the location.
-                if _source_stat_fingerprint(video) != initial_fingerprint:
-                    raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+                _check_unchanged_fingerprint(video, initial_fingerprint)
                 if spec.schema_version != 2 or not unchanged_location:
                     with conn:
                         _upsert_location(conn, observation)
@@ -358,15 +383,9 @@ def index_one_source(
         finally:
             conn.close()
 
-        staging.mkdir(parents=True, exist_ok=True)
-        snapshot = staging / "source.snapshot"
-        copied_observation, copied_fingerprint = _copy_source_snapshot(video, snapshot)
-        if (
-            copied_observation.source_sha256 != source_sha256
-            or copied_fingerprint != initial_fingerprint
-        ):
-            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
-        observation = copied_observation
+        observation, snapshot = _stage_verified_snapshot(
+            video, staging, source_sha256, initial_fingerprint,
+        )
 
         stream = probe_stream(snapshot)
         frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")

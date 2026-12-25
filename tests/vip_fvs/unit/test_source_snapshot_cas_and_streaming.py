@@ -23,11 +23,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import gate3.container as container_module
 from gate3.fixturegen import build_mp4
 import persistent_local_index.indexer as indexer_module
 from persistent_local_index.model_space import build_generation_spec, SemanticSpace
 from persistent_local_index.storage import connect_db, open_or_create_generation
+import vip_fvs._streaming_iso_bmff as streaming_bmff_module
 import vip_fvs.core_analysis as core_analysis_module
 import vip_fvs.source_snapshot as snapshot_module
 from vip_fvs.source_snapshot import (
@@ -56,12 +56,11 @@ def _build_padded_mp4(total_size: int) -> bytes:
 def _write_legacy_v1_snapshot(
     store: SourceSnapshotStore,
     source: Path,
-    *,
     authorization_id: str,
     source_revision_id: str | None = "rev:legacy-v1",
-    snapshot_id: str = "a" * 32,
 ) -> VerifiedSourceSnapshot:
     """Create a genuine schema_version: 1 UUID snapshot directory without CAS index."""
+    snapshot_id = _sha256(authorization_id.encode("utf-8"))[:32]
     content = source.read_bytes()
     digest = _sha256(content)
     snap_dir = store.snapshots / snapshot_id
@@ -279,7 +278,7 @@ def test_find_verified_snapshot_legacy_v1_skips_hashing_unrelated_blobs(
             src,
             _write_legacy_v1_snapshot(
                 store, src, authorization_id=f"auth:v1-{i}",
-                source_revision_id=f"rev:v1-{i}", snapshot_id=f"{i:032x}",
+                source_revision_id=f"rev:v1-{i}",
             ),
         ))
 
@@ -507,7 +506,7 @@ def test_streaming_iso_bmff_binding_and_parse_stay_bounded_in_ram(
 
     tracemalloc.start()
     try:
-        parsed = container_module.parse_iso_bmff_timing(snap.snapshot_path)
+        parsed = streaming_bmff_module.parse_iso_bmff_timing_streaming(snap.snapshot_path)
         binding_v1 = store.bind_temporal_authority(
             snap, selected_stream_index=0, declared_vfr=True, declared_reordering=True,
         )
@@ -544,9 +543,8 @@ def test_core_analysis_streaming_digest_avoids_read_bytes(
 # ---------------------------------------------------------------------------
 
 
-def test_indexer_skips_copy_and_double_hash_for_unchanged_and_duplicate_sources(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def _seed_complete_indexer_generation(tmp_path: Path):
+    """Create a synthetic generation with one COMPLETE source and two identical files."""
     media = tmp_path / "media"
     media.mkdir()
     src_a = media / "clip-a.mp4"
@@ -570,7 +568,6 @@ def test_indexer_skips_copy_and_double_hash_for_unchanged_and_duplicate_sources(
     spec = build_generation_spec(space, sampling_interval_seconds=2.0)
     generation = open_or_create_generation(tmp_path / "index-root", spec)
 
-    # Pre-seed source_objects with COMPLETE for digest + src_a location.
     conn = connect_db(generation)
     try:
         with conn:
@@ -598,6 +595,25 @@ def test_indexer_skips_copy_and_double_hash_for_unchanged_and_duplicate_sources(
         generation.vectors.write_bytes(np.zeros((1, 4), dtype="<f4").tobytes())
     finally:
         conn.close()
+    return generation, spec, src_a, src_b, digest
+
+
+def _forbid_copy_and_embed(monkeypatch: pytest.MonkeyPatch):
+    def forbid_copy(*_args, **_kwargs):
+        raise AssertionError("_copy_source_snapshot must not be called for COMPLETE sources")
+
+    def dummy_embedder(_paths):
+        raise AssertionError("embedder must not be called for COMPLETE sources")
+
+    monkeypatch.setattr(indexer_module, "_copy_source_snapshot", forbid_copy)
+    return dummy_embedder
+
+
+def test_indexer_skips_copy_and_double_hash_for_unchanged_and_duplicate_sources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    generation, spec, src_a, src_b, digest = _seed_complete_indexer_generation(tmp_path)
+    dummy_embedder = _forbid_copy_and_embed(monkeypatch)
 
     hash_calls: list[Path] = []
     real_sha256 = indexer_module.sha256_file
@@ -606,29 +622,26 @@ def test_indexer_skips_copy_and_double_hash_for_unchanged_and_duplicate_sources(
         hash_calls.append(Path(path))
         return real_sha256(path)
 
-    def forbid_copy(*args, **kwargs):
-        raise AssertionError("_copy_source_snapshot must not be called for COMPLETE sources")
-
     monkeypatch.setattr(indexer_module, "sha256_file", counting_sha256)
-    monkeypatch.setattr(indexer_module, "_copy_source_snapshot", forbid_copy)
 
-    def dummy_embedder(paths):
-        raise AssertionError("embedder must not be called for COMPLETE sources")
-
-    # 1. Unchanged source -> SKIPPED_UNCHANGED, 1 SHA-256 pass, 0 copies.
     res_unchanged = indexer_module.index_one_source(src_a, generation, spec, dummy_embedder)
     assert res_unchanged.disposition == "SKIPPED_UNCHANGED"
     assert res_unchanged.source_sha256 == digest
     assert hash_calls == [src_a]
 
-    # 2. Duplicate source at new path -> REUSED_DUPLICATE, 1 SHA-256 pass, 0 copies.
     hash_calls.clear()
     res_dup = indexer_module.index_one_source(src_b, generation, spec, dummy_embedder)
     assert res_dup.disposition == "REUSED_DUPLICATE"
     assert res_dup.source_sha256 == digest
     assert hash_calls == [src_b]
 
-    # 3. Mid-check mutation fails closed with SOURCE_CHANGED_DURING_INDEXING.
+
+def test_indexer_reuse_fails_closed_on_mid_check_mutation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    generation, spec, src_a, _src_b, _digest = _seed_complete_indexer_generation(tmp_path)
+    dummy_embedder = _forbid_copy_and_embed(monkeypatch)
+
     real_fp = indexer_module._source_stat_fingerprint
     fp_calls = 0
 
@@ -636,7 +649,7 @@ def test_indexer_skips_copy_and_double_hash_for_unchanged_and_duplicate_sources(
         nonlocal fp_calls
         fp_calls += 1
         fp = real_fp(video)
-        if fp_calls == 3:  # third call is the post-query change-detection check
+        if fp_calls == 3:
             return (fp[0], fp[1], fp[2] + 1, fp[3], fp[4])
         return fp
 
