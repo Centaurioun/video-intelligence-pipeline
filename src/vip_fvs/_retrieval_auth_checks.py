@@ -17,30 +17,46 @@ from ._retrieval_auth_primitives import (
 )
 
 
+def _reject_build_token(authorization: Any) -> None:
+    if hasattr(authorization, "source_path") or hasattr(authorization, "source_sha256"):
+        raise _fail("RETRIEVAL_AUTHORIZATION_BUILD_TOKEN_FORBIDDEN")
+
+
 def _require_token_instance(authorization: Any, token_cls: type[Any]) -> Any:
     if isinstance(authorization, token_cls):
         return authorization
-    if hasattr(authorization, "source_path") or hasattr(authorization, "source_sha256"):
-        raise _fail("RETRIEVAL_AUTHORIZATION_BUILD_TOKEN_FORBIDDEN")
+    _reject_build_token(authorization)
     raise _fail("RETRIEVAL_AUTHORIZATION_REQUIRED")
 
 
-def _check_token_status(authorization: Any) -> None:
+def _check_token_digest(authorization: Any) -> None:
     if authorization.record_digest != authorization.computed_record_digest():
         raise _fail("RETRIEVAL_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+
+
+def _check_token_flags(authorization: Any) -> None:
     if authorization.revoked:
         raise _fail("RETRIEVAL_AUTHORIZATION_REVOKED")
     if authorization.local_only is not True:
         raise _fail("RETRIEVAL_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
 
 
-def _check_token_expiry(authorization: Any, now: datetime | None) -> None:
-    expiry = parse_rfc3339(authorization.expires_at)
+def _resolve_utc_now(now: datetime | None) -> datetime:
     instant = now or datetime.now(timezone.utc)
     if not is_tz_aware(instant):
         raise _fail("RETRIEVAL_AUTHORIZATION_EXPIRY_INVALID")
-    if expiry <= instant:
+    return instant
+
+
+def _check_token_expiry(authorization: Any, now: datetime | None) -> None:
+    expiry = parse_rfc3339(authorization.expires_at)
+    if expiry <= _resolve_utc_now(now):
         raise _fail("RETRIEVAL_AUTHORIZATION_EXPIRED")
+
+
+def _check_model_root(authorization: Any, model_root: Any) -> None:
+    if model_root is not None and not same_path(authorization.model_root, Path(model_root)):
+        raise _fail("RETRIEVAL_AUTHORIZATION_MODEL_ROOT_MISMATCH")
 
 
 def _check_index_scope(authorization: Any, scope: Any) -> None:
@@ -49,21 +65,20 @@ def _check_index_scope(authorization: Any, scope: Any) -> None:
         raise _fail("RETRIEVAL_AUTHORIZATION_INDEX_ROOT_MISMATCH")
     if authorization.index_digest != compute_index_digest(root):
         raise _fail("RETRIEVAL_AUTHORIZATION_INDEX_DIGEST_MISMATCH")
-    if scope.model_root is not None and not same_path(authorization.model_root, Path(scope.model_root)):
-        raise _fail("RETRIEVAL_AUTHORIZATION_MODEL_ROOT_MISMATCH")
+    _check_model_root(authorization, scope.model_root)
+
+
+def _check_field_binding(actual: Any, expected: Any, code: str) -> None:
+    if expected is not None and actual != expected:
+        raise _fail(code)
 
 
 def _check_model_and_space_scope(authorization: Any, scope: Any) -> None:
-    pairs = (
-        (authorization.model_identity, scope.model_identity, "RETRIEVAL_AUTHORIZATION_MODEL_IDENTITY_MISMATCH"),
-        (authorization.model_revision, scope.model_revision, "RETRIEVAL_AUTHORIZATION_MODEL_REVISION_MISMATCH"),
-        (authorization.weights_sha256, scope.weights_sha256, "RETRIEVAL_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH"),
-        (authorization.generation_id, scope.generation_id, "RETRIEVAL_AUTHORIZATION_GENERATION_ID_MISMATCH"),
-        (authorization.semantic_space_id, scope.semantic_space_id, "RETRIEVAL_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH"),
-    )
-    for actual, expected, code in pairs:
-        if expected is not None and actual != expected:
-            raise _fail(code)
+    _check_field_binding(authorization.model_identity, scope.model_identity, "RETRIEVAL_AUTHORIZATION_MODEL_IDENTITY_MISMATCH")
+    _check_field_binding(authorization.model_revision, scope.model_revision, "RETRIEVAL_AUTHORIZATION_MODEL_REVISION_MISMATCH")
+    _check_field_binding(authorization.weights_sha256, scope.weights_sha256, "RETRIEVAL_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
+    _check_field_binding(authorization.generation_id, scope.generation_id, "RETRIEVAL_AUTHORIZATION_GENERATION_ID_MISMATCH")
+    _check_field_binding(authorization.semantic_space_id, scope.semantic_space_id, "RETRIEVAL_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
 
 
 def _check_required_manifest_digest(authorization: Any, manifest_digest: Any) -> None:
@@ -74,8 +89,7 @@ def _check_required_manifest_digest(authorization: Any, manifest_digest: Any) ->
 def _check_manifest_scope(authorization: Any, scope: Any) -> None:
     if scope.require_manifest_digest:
         _check_required_manifest_digest(authorization, scope.manifest_digest)
-    if scope.manifest_digest is not None and authorization.manifest_digest != scope.manifest_digest:
-        raise _fail("RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_MISMATCH")
+    _check_field_binding(authorization.manifest_digest, scope.manifest_digest, "RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_MISMATCH")
 
 
 def _check_query_scope(authorization: Any, scope: Any) -> None:
@@ -94,7 +108,8 @@ def validate_retrieval_common(
     now: datetime | None = None,
 ) -> Any:
     token = _require_token_instance(authorization, token_cls)
-    _check_token_status(token)
+    _check_token_digest(token)
+    _check_token_flags(token)
     _check_token_expiry(token, now)
     validate_stages(token.allowed_stages)
     _check_index_scope(token, scope)

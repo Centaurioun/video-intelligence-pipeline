@@ -48,9 +48,13 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _lstat_regular_file(path: Path) -> os.stat_result:
+def _reject_nul_in_path(path: Path) -> None:
     if "\x00" in os.fspath(path):
         raise _fail("RETRIEVAL_AUTHORIZATION_PATH_INVALID")
+
+
+def _lstat_regular_file(path: Path) -> os.stat_result:
+    _reject_nul_in_path(path)
     try:
         return path.lstat()
     except FileNotFoundError as exc:
@@ -59,24 +63,32 @@ def _lstat_regular_file(path: Path) -> os.stat_result:
         raise _fail("RETRIEVAL_AUTHORIZATION_UNREADABLE") from exc
 
 
+def _require_regular_file_mode(mode: int) -> None:
+    if stat.S_ISLNK(mode):
+        raise _fail("RETRIEVAL_AUTHORIZATION_SYMLINK_REFUSED")
+    if not stat.S_ISREG(mode):
+        raise _fail("RETRIEVAL_AUTHORIZATION_NOT_REGULAR_FILE")
+
+
 def _validate_regular_file_nofollow(path: Path) -> None:
     info = _lstat_regular_file(path)
-    if stat.S_ISLNK(info.st_mode):
-        raise _fail("RETRIEVAL_AUTHORIZATION_SYMLINK_REFUSED")
-    if not stat.S_ISREG(info.st_mode):
-        raise _fail("RETRIEVAL_AUTHORIZATION_NOT_REGULAR_FILE")
+    _require_regular_file_mode(info.st_mode)
     if info.st_nlink != 1:
         raise _fail("RETRIEVAL_AUTHORIZATION_HARDLINK_REFUSED")
 
 
-def read_authorization_mapping(candidate: Path) -> Mapping[str, Any]:
-    _validate_regular_file_nofollow(candidate)
+def _load_json_text(candidate: Path) -> Any:
     try:
-        raw = json.loads(candidate.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object)
+        return json.loads(candidate.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object)
     except RetrievalAuthorizationError:
         raise
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise _fail("RETRIEVAL_AUTHORIZATION_UNREADABLE") from exc
+
+
+def read_authorization_mapping(candidate: Path) -> Mapping[str, Any]:
+    _validate_regular_file_nofollow(candidate)
+    raw = _load_json_text(candidate)
     if not isinstance(raw, Mapping):
         raise _fail("RETRIEVAL_AUTHORIZATION_SCHEMA_INVALID")
     return raw
@@ -87,20 +99,28 @@ def _reject_legacy_build_payload(raw: Mapping[str, Any]) -> None:
         raise _fail("RETRIEVAL_AUTHORIZATION_BUILD_TOKEN_FORBIDDEN")
 
 
-def validate_raw_envelope(raw: Mapping[str, Any]) -> None:
-    _reject_legacy_build_payload(raw)
-    if raw.get("schema_version") != RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION:
-        raise _fail("RETRIEVAL_AUTHORIZATION_SCHEMA_INVALID")
+def _require_schema_keys(raw: Mapping[str, Any]) -> None:
     keys = set(raw)
     if not _REQUIRED_FIELDS.issubset(keys) or not keys.issubset(_ALL_FIELDS):
         raise _fail("RETRIEVAL_AUTHORIZATION_SCHEMA_INVALID")
 
 
-def validate_raw_flags_and_stages(raw: Mapping[str, Any]) -> tuple[str, ...]:
+def validate_raw_envelope(raw: Mapping[str, Any]) -> None:
+    _reject_legacy_build_payload(raw)
+    if raw.get("schema_version") != RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION:
+        raise _fail("RETRIEVAL_AUTHORIZATION_SCHEMA_INVALID")
+    _require_schema_keys(raw)
+
+
+def _validate_raw_bool_flags(raw: Mapping[str, Any]) -> None:
     if type(raw.get("revoked")) is not bool:
         raise _fail("RETRIEVAL_AUTHORIZATION_REVOCATION_FLAG_INVALID")
     if type(raw.get("local_only")) is not bool or raw.get("local_only") is not True:
         raise _fail("RETRIEVAL_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
+
+
+def validate_raw_flags_and_stages(raw: Mapping[str, Any]) -> tuple[str, ...]:
+    _validate_raw_bool_flags(raw)
     stages = raw.get("allowed_stages")
     if not isinstance(stages, list):
         raise _fail("RETRIEVAL_AUTHORIZATION_ALLOWED_STAGES_INVALID")
@@ -123,13 +143,17 @@ def extract_optional_sha256(raw: Mapping[str, Any], field: str) -> str | None:
     return sha256_str(value, field)
 
 
+def _require_directory_mode(mode: int) -> None:
+    if stat.S_ISLNK(mode):
+        raise ValueError("INDEX_ROOT_SYMLINK_REFUSED")
+    if not stat.S_ISDIR(mode):
+        raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
+
+
 def check_index_root_directory(root_path: Path) -> None:
     """Refuse symlinks and non-directories for an existing index root path."""
     try:
         root_lstat = root_path.lstat()
     except FileNotFoundError:
         return
-    if stat.S_ISLNK(root_lstat.st_mode):
-        raise ValueError("INDEX_ROOT_SYMLINK_REFUSED")
-    if not stat.S_ISDIR(root_lstat.st_mode):
-        raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
+    _require_directory_mode(root_lstat.st_mode)

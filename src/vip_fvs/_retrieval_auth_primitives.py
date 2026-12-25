@@ -43,7 +43,9 @@ def same_path(left: Path, right: Path) -> bool:
 
 
 def absolute_path(value: Any, field: str) -> Path:
-    if not isinstance(value, str) or not value or "\x00" in value:
+    if not isinstance(value, str) or not value:
+        raise _fail(f"RETRIEVAL_AUTHORIZATION_{field.upper()}_INVALID")
+    if "\x00" in value:
         raise _fail(f"RETRIEVAL_AUTHORIZATION_{field.upper()}_INVALID")
     path = Path(value)
     if not path.is_absolute():
