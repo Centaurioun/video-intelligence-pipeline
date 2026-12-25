@@ -128,21 +128,55 @@ def _assertion_coordinate(value) -> tuple:
     return (rational["numerator"], rational["denominator"])
 
 
+def _assertion_group_key(event: Mapping) -> tuple:
+    return (
+        event.get("query_id"),
+        event.get("revision_id"),
+        _assertion_coordinate(event.get("start")),
+        _assertion_coordinate(event.get("end")),
+    )
+
+def _valid_adjudication_ref(value) -> bool:
+    return isinstance(value, str) and bool(value)
+
+def _resolve_adjudicated_grade(group: list[Mapping]) -> int:
+    refs = {event.get("adjudication_ref") for event in group}
+    if len(refs) != 1:
+        raise ValueError("reviewer disagreement requires consistent adjudication")
+    if not _valid_adjudication_ref(next(iter(refs))):
+        raise ValueError("reviewer disagreement requires consistent adjudication")
+    adjudicated_values = [event.get("adjudicated_grade") for event in group]
+    if not all(_valid_grade(value) for value in adjudicated_values):
+        raise ValueError("reviewer disagreement requires consistent adjudication")
+    if len(set(adjudicated_values)) != 1:
+        raise ValueError("reviewer disagreement requires consistent adjudication")
+    return int(adjudicated_values[0])
+
+def _validate_gold_event(event: Mapping, query_map: Mapping[str, Mapping]) -> None:
+    required = ("query_id", "revision_id", "reviewer_id", "grade", "rationale", "stream_index", "start", "end")
+    if any(key not in event for key in required):
+        raise ValueError("reviewer and typed gold fields required")
+    query = query_map.get(event["query_id"])
+    if query is None:
+        raise ValueError("typed query/gold join failed")
+    if query["split"] != "EVALUATION":
+        raise ValueError("gold labels require evaluation query")
+    if not _valid_grade(event["grade"]):
+        raise ValueError("invalid grade")
+    adjudicated_grade = event.get("adjudicated_grade")
+    if adjudicated_grade is not None and not _valid_grade(adjudicated_grade):
+        raise ValueError("invalid adjudicated_grade")
+
+
 def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_version: str, *, reviewer_count: int = 2) -> tuple[dict, ...]:
     query_map = {r["payload"]["query_id"]: r["payload"] for r in queries}
     if reviewer_count != 2: raise ValueError("exactly two independent reviewers required")
     events = tuple(events)
     if not events:
         raise ValueError("gold event set cannot be empty")
-    groups = {}
+    groups: dict[tuple, list[Mapping]] = {}
     for event in events:
-        key = (
-            event.get("query_id"),
-            event.get("revision_id"),
-            _assertion_coordinate(event.get("start")),
-            _assertion_coordinate(event.get("end")),
-        )
-        groups.setdefault(key, []).append(event)
+        groups.setdefault(_assertion_group_key(event), []).append(event)
     adjudicated_by_key: dict[tuple, int] = {}
     for key, group in groups.items():
         reviewers = {str(event.get("reviewer_id")) for event in group if event.get("reviewer_id")}
@@ -150,33 +184,12 @@ def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_
             raise ValueError("exactly two distinct reviewers required per assertion")
         grades = {(type(event.get("grade")), event.get("grade")) for event in group}
         if len(grades) > 1:
-            refs = {event.get("adjudication_ref") for event in group}
-            adjudicated_values = [event.get("adjudicated_grade") for event in group]
-            if (
-                len(refs) != 1
-                or any(not isinstance(ref, str) or not ref for ref in refs)
-                or any(not _valid_grade(value) for value in adjudicated_values)
-                or len(set(adjudicated_values)) != 1
-            ):
-                raise ValueError("reviewer disagreement requires consistent adjudication")
-            adjudicated_by_key[key] = int(adjudicated_values[0])
+            adjudicated_by_key[key] = _resolve_adjudicated_grade(group)
     rows = []
     for event in events:
-        required = ("query_id", "revision_id", "reviewer_id", "grade", "rationale", "stream_index", "start", "end")
-        if any(key not in event for key in required): raise ValueError("reviewer and typed gold fields required")
-        query = query_map.get(event["query_id"])
-        if query is None: raise ValueError("typed query/gold join failed")
-        if query["split"] != "EVALUATION": raise ValueError("gold labels require evaluation query")
-        if not _valid_grade(event["grade"]): raise ValueError("invalid grade")
-        if "adjudicated_grade" in event and event["adjudicated_grade"] is not None and not _valid_grade(event["adjudicated_grade"]):
-            raise ValueError("invalid adjudicated_grade")
-        key = (
-            event.get("query_id"),
-            event.get("revision_id"),
-            _assertion_coordinate(event.get("start")),
-            _assertion_coordinate(event.get("end")),
-        )
-        canonical_grade = adjudicated_by_key[key] if key in adjudicated_by_key else int(event["grade"])
+        _validate_gold_event(event, query_map)
+        key = _assertion_group_key(event)
+        canonical_grade = adjudicated_by_key.get(key, int(event["grade"]))
         payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": _assertion_coordinate(event["start"]), "end": _assertion_coordinate(event["end"])}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": canonical_grade, "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": _declared_evidence_class(event), "stream_index": int(event["stream_index"]), "time_domain": _declared_time_domain(event), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "uncertainty": _declared_uncertainty(event), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
         if event.get("adjudication_ref") is not None:
             payload["adjudication_ref"] = str(event["adjudication_ref"])
