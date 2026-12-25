@@ -664,14 +664,46 @@ struct PersonalLibraryManagementView: View {
         }
     }
 
-    private func stopPlayback() {
-        playbackTaskID = UUID()
-        playbackTask?.cancel()
-        playbackTask = nil
+    private func disposeCurrentPlayer() {
         if let existing = player {
             PlaybackController.disposePlayer(existing)
         }
         player = nil
+    }
+
+    private func stopPlayback() {
+        playbackTaskID = UUID()
+        playbackTask?.cancel()
+        playbackTask = nil
+        disposeCurrentPlayer()
+    }
+
+    private func isCurrentPlaybackRequest(
+        taskID: UUID,
+        library: String,
+        generation: Int,
+        hitID: String
+    ) -> Bool {
+        !Task.isCancelled
+            && playbackTaskID == taskID
+            && selection == library
+            && presentationState.isCurrentPlayback(library: library, generation: generation, hit: hitID)
+    }
+
+    private func applyPlaybackOutcome(_ outcome: PlaybackSeekOutcome) {
+        switch outcome {
+        case .completed(let next, _):
+            if let existing = player, existing !== next {
+                PlaybackController.disposePlayer(existing)
+            }
+            player = next
+            next.play()
+        case .cancelled:
+            disposeCurrentPlayer()
+        case .editListRejected, .readinessFailed, .seekFailed, .seekTimedOut, .abandonedWorkLimitReached:
+            disposeCurrentPlayer()
+            message = "Could not verify or play this source. Refresh the library and search again."
+        }
     }
 
     private func play(_ hit: ManagedLibraryReply.Hit) {
@@ -692,10 +724,7 @@ struct PersonalLibraryManagementView: View {
                 let reply = try await model.manageLibrary(.library_playback, [
                     "library_id": library, "occurrence_id": hit.occurrence_id,
                     "window_fingerprint": hit.window_fingerprint, "generation": generation])
-                guard !Task.isCancelled,
-                      playbackTaskID == taskID,
-                      selection == library,
-                      presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
+                guard isCurrentPlaybackRequest(taskID: taskID, library: library, generation: generation, hitID: hit.id) else { return }
                 guard let path = reply.source_path,
                       let mode = PlaybackController.discoverValidationMode(
                           sourcePTS: reply.source_pts,
@@ -706,41 +735,15 @@ struct PersonalLibraryManagementView: View {
                       ) else {
                     throw BridgeError.invalidPayload
                 }
-                let outcome = await model.playbackSeekCoordinator.seek(
-                    url: URL(fileURLWithPath: path),
-                    mode: mode
-                )
-                guard !Task.isCancelled,
-                      playbackTaskID == taskID,
-                      selection == library,
-                      presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else {
-                    if case .completed(let next, _) = outcome {
-                        PlaybackController.disposePlayer(next)
-                    }
+                let outcome = await model.playbackSeekCoordinator.seek(url: URL(fileURLWithPath: path), mode: mode)
+                guard isCurrentPlaybackRequest(taskID: taskID, library: library, generation: generation, hitID: hit.id) else {
+                    if case .completed(let next, _) = outcome { PlaybackController.disposePlayer(next) }
                     return
                 }
-                switch outcome {
-                case .completed(let next, _):
-                    if let existing = player, existing !== next {
-                        PlaybackController.disposePlayer(existing)
-                    }
-                    player = next
-                    next.play()
-                case .cancelled:
-                    if let existing = player { PlaybackController.disposePlayer(existing) }
-                    player = nil
-                case .editListRejected, .readinessFailed, .seekFailed, .seekTimedOut, .abandonedWorkLimitReached:
-                    if let existing = player { PlaybackController.disposePlayer(existing) }
-                    player = nil
-                    message = "Could not verify or play this source. Refresh the library and search again."
-                }
+                applyPlaybackOutcome(outcome)
             } catch {
-                guard !Task.isCancelled,
-                      playbackTaskID == taskID,
-                      selection == library,
-                      presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
-                if let existing = player { PlaybackController.disposePlayer(existing) }
-                player = nil
+                guard isCurrentPlaybackRequest(taskID: taskID, library: library, generation: generation, hitID: hit.id) else { return }
+                disposeCurrentPlayer()
                 message = "Could not verify or play this source. Refresh the library and search again."
             }
         }

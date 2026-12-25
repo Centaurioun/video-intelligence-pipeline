@@ -1929,7 +1929,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         }
     }
 
-    func testStaleVideoHitSeekCompletionIsDiscardedAfterContextSwitch() async throws {
+    private func assertStaleVideoHitSeekDiscarded(resumeWith seekSucceeded: Bool) async throws {
         let hit = Self.makeSyntheticVideoHit()
         let child = AcknowledgementBarrierChild(imageData: Data())
         let stalePlayer = AVPlayer()
@@ -1950,46 +1950,22 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         model.playVideoHitOriginalSource(hit)
         await fulfillment(of: [seekEntered], timeout: 2)
 
-        // Switching startup context invalidates the in-flight playback token and cancels its task.
-        model.indexRoot = "/synthetic/switched-context"
+        model.indexRoot = "/synthetic/switched-context-\(seekSucceeded)"
+        let statusAfterSwitch = model.previewStatus
         XCTAssertNil(model.player)
         XCTAssertFalse(model.isWorking)
 
-        releaseSeek?.resume(returning: true)
+        releaseSeek?.resume(returning: seekSucceeded)
         try await Task.sleep(for: .milliseconds(30))
 
-        XCTAssertNil(model.player, "Stale seek completion must not bind an abandoned player after context switch")
+        XCTAssertNil(model.player, "Stale seek result must not bind an abandoned player after context switch")
         XCTAssertNil(stalePlayer.currentItem, "Abandoned player must be disposed")
+        XCTAssertEqual(model.previewStatus, statusAfterSwitch, "Stale seek result must not overwrite current preview status")
     }
 
-    func testStaleVideoHitSeekFailureIsDiscardedAfterContextSwitch() async throws {
-        let hit = Self.makeSyntheticVideoHit()
-        let child = AcknowledgementBarrierChild(imageData: Data())
-        let seekEntered = expectation(description: "video-hit failing seek entered coordinator")
-        var releaseSeek: CheckedContinuation<Bool, Never>?
-        let model = configuredModel(child: child, playbackSeekCoordinator: PlaybackSeekCoordinator(
-            loadVideoSegments: { _ in Self.validPlaybackSegments() },
-            makePlayer: { _ in AVPlayer() },
-            awaitReadiness: { _, _ in .ready },
-            performSeek: { _, _ in
-                await withCheckedContinuation { continuation in
-                    releaseSeek = continuation
-                    seekEntered.fulfill()
-                }
-            }
-        ))
-        model.selectVideoHit(hit)
-        model.playVideoHitOriginalSource(hit)
-        await fulfillment(of: [seekEntered], timeout: 2)
-
-        model.indexRoot = "/synthetic/switched-context-failure"
-        let statusAfterSwitch = model.previewStatus
-
-        releaseSeek?.resume(returning: false)
-        try await Task.sleep(for: .milliseconds(30))
-
-        XCTAssertNil(model.player)
-        XCTAssertEqual(model.previewStatus, statusAfterSwitch, "Stale seek failure must not overwrite current preview status")
+    func testStaleVideoHitSeekCompletionAndFailureAreDiscardedAfterContextSwitch() async throws {
+        try await assertStaleVideoHitSeekDiscarded(resumeWith: true)
+        try await assertStaleVideoHitSeekDiscarded(resumeWith: false)
     }
 
     func testCustomMakePlaybackPlayerReconcilesWithDefaultSeekCoordinatorFactory() {

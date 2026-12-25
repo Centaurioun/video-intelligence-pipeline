@@ -39,6 +39,23 @@ enum PlaybackEditListRejectionReason: Equatable, Sendable {
     case preparationTimedOut
     case unmappedOrUnsupportedEditList
     case assetPlayerMismatch
+
+    var statusMessage: String {
+        switch self {
+        case .missingVideoTrack:
+            return "Playback authorized · source timing could not be verified (no video track)."
+        case .ambiguousVideoTrack(let count):
+            return "Playback authorized · source timing could not be verified (ambiguous container with \(count) video tracks)."
+        case .segmentLoadFailed:
+            return "Playback authorized · source timing could not be verified (track segments unavailable)."
+        case .preparationTimedOut:
+            return "Playback authorized · source track segment inspection timed out."
+        case .unmappedOrUnsupportedEditList:
+            return "Playback authorized · source timing could not be verified (unsupported edit list)."
+        case .assetPlayerMismatch:
+            return "Playback authorized · player asset did not match validated source context."
+        }
+    }
 }
 
 enum PlaybackReadinessResult: Equatable, Sendable {
@@ -63,6 +80,27 @@ enum PlaybackSeekOutcome: Equatable {
     case seekTimedOut
     case abandonedWorkLimitReached
     case cancelled
+
+    var statusMessage: String {
+        switch self {
+        case .completed:
+            return "Source seek completed."
+        case .editListRejected(let reason):
+            return reason.statusMessage
+        case .readinessFailed(let timedOut):
+            return timedOut
+                ? "Playback authorized · player readiness timed out."
+                : "Playback authorized · player item failed to become ready."
+        case .seekFailed:
+            return "Playback authorized · source seek failed."
+        case .seekTimedOut:
+            return "Playback authorized · source seek timed out."
+        case .abandonedWorkLimitReached:
+            return "Playback paused · previous framework operations are still unwinding."
+        case .cancelled:
+            return "Playback cancelled before seek completed."
+        }
+    }
 }
 
 struct PlaybackSeekDeadlines: Equatable, Sendable {
@@ -595,27 +633,43 @@ final class PlaybackController {
         let box = OneShotBox<PlaybackReadinessResult>()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                guard box.attach(continuation: continuation) else {
-                    continuation.resume(returning: .cancelled)
-                    return
-                }
-                let invalidate = observeStatus { status in
-                    if let settled = immediateReadinessResult(for: status) {
-                        box.finish(returning: settled)
-                    }
-                }
-                box.registerCleanup(invalidate)
-                if let settled = immediateReadinessResult(for: currentStatus()) {
-                    box.finish(returning: settled)
-                    return
-                }
-                box.registerTimeout(makeTimeoutTask(duration: timeout) {
-                    box.finish(returning: .timedOut)
-                })
+                startReadinessWait(
+                    box: box,
+                    currentStatus: currentStatus,
+                    observeStatus: observeStatus,
+                    timeout: timeout,
+                    continuation: continuation
+                )
             }
         } onCancel: {
             box.finish(returning: .cancelled)
         }
+    }
+
+    private static func startReadinessWait(
+        box: OneShotBox<PlaybackReadinessResult>,
+        currentStatus: ReadinessStatusProvider,
+        observeStatus: ReadinessObserverRegistrar,
+        timeout: Duration,
+        continuation: CheckedContinuation<PlaybackReadinessResult, Never>
+    ) {
+        guard box.attach(continuation: continuation) else {
+            continuation.resume(returning: .cancelled)
+            return
+        }
+        let invalidate = observeStatus { status in
+            if let settled = immediateReadinessResult(for: status) {
+                box.finish(returning: settled)
+            }
+        }
+        box.registerCleanup(invalidate)
+        if let settled = immediateReadinessResult(for: currentStatus()) {
+            box.finish(returning: settled)
+            return
+        }
+        box.registerTimeout(makeTimeoutTask(duration: timeout) {
+            box.finish(returning: .timedOut)
+        })
     }
 
     static func awaitReadyToPlay(
@@ -855,6 +909,14 @@ final class PlaybackController {
         }
 
         let seekResult = await coordinator.performBoundedSeek(player, target, coordinator.deadlines.seek)
+        return finalizeSeekOutcome(player: player, target: target, seekResult: seekResult)
+    }
+
+    private static func finalizeSeekOutcome(
+        player: AVPlayer,
+        target: CMTime,
+        seekResult: PlaybackSeekStageResult
+    ) -> PlaybackSeekOutcome {
         if Task.isCancelled {
             disposePlayer(player)
             return .cancelled
@@ -943,23 +1005,21 @@ final class PlaybackController {
         time.isValid && time.isNumeric && !time.isIndefinite && CMTimeCompare(time, .zero) >= 0
     }
 
+    nonisolated private static func isValidPositiveRange(_ range: CMTimeRange) -> Bool {
+        range.isValid && !range.isEmpty && !range.isIndefinite && CMTimeCompare(range.duration, .zero) > 0
+    }
+
     nonisolated private static func isValidNonEmptySegment(_ segment: PlaybackSegmentMapping) -> Bool {
         !segment.isEmpty
-            && segment.source.isValid && !segment.source.isEmpty && !segment.source.isIndefinite
-            && segment.target.isValid && !segment.target.isEmpty && !segment.target.isIndefinite
-            && CMTimeCompare(segment.source.duration, .zero) > 0
-            && CMTimeCompare(segment.target.duration, .zero) > 0
+            && isValidPositiveRange(segment.source)
+            && isValidPositiveRange(segment.target)
             && CMTimeCompare(segment.source.duration, segment.target.duration) == 0
     }
 
     nonisolated private static func isValidPresentationSegment(_ segment: PlaybackSegmentMapping) -> Bool {
-        guard segment.target.isValid, !segment.target.isEmpty, !segment.target.isIndefinite,
-              CMTimeCompare(segment.target.duration, .zero) > 0 else {
-            return false
-        }
+        guard isValidPositiveRange(segment.target) else { return false }
         if segment.isEmpty { return true }
-        return segment.source.isValid && !segment.source.isEmpty && !segment.source.isIndefinite
-            && CMTimeCompare(segment.source.duration, .zero) > 0
+        return isValidPositiveRange(segment.source)
             && CMTimeCompare(segment.source.duration, segment.target.duration) == 0
     }
 

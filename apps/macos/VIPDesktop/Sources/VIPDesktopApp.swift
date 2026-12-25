@@ -3071,19 +3071,28 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    private func resetActiveBackgroundWorkIfNeeded() {
+        let activeFlags = [
+            activeCollectionOperationID != nil,
+            activeMediaStatusRequestID != nil,
+            activeIndexManagerRequestID != nil,
+            activeLibraryCatalogRequestID != nil,
+            activeVideoHitPlaybackTask != nil,
+        ]
+        guard activeFlags.contains(true) else { return }
+        activeCollectionOperationID = nil
+        activeMediaStatusRequestID = nil
+        activeIndexManagerRequestID = nil
+        activeLibraryCatalogRequestID = nil
+        isWorking = false
+    }
+
     func handleStartupSettingsChange() {
         bridge.invalidatePresentation()
         startupContextID = UUID()
         sourceMediaInteractionRevision &+= 1
         hoveredSourceSampleIdentity = nil
-        if activeCollectionOperationID != nil || activeMediaStatusRequestID != nil || activeIndexManagerRequestID != nil
-            || activeLibraryCatalogRequestID != nil || activeVideoHitPlaybackTask != nil {
-            activeCollectionOperationID = nil
-            activeMediaStatusRequestID = nil
-            activeIndexManagerRequestID = nil
-            activeLibraryCatalogRequestID = nil
-            isWorking = false
-        }
+        resetActiveBackgroundWorkIfNeeded()
         collections = []
         selectedCollection = nil
         collectionTitle = ""
@@ -3178,41 +3187,7 @@ final class DiscoveryModel: ObservableObject {
     }
 
     static func playbackCoordinatorFailureMessage(for outcome: PlaybackSeekOutcome) -> String {
-        switch outcome {
-        case .completed:
-            return "Source seek completed."
-        case .editListRejected(let reason):
-            return editListRejectionMessage(for: reason)
-        case .readinessFailed(let timedOut):
-            return timedOut
-                ? "Playback authorized · player readiness timed out."
-                : "Playback authorized · player item failed to become ready."
-        case .seekFailed:
-            return "Playback authorized · source seek failed."
-        case .seekTimedOut:
-            return "Playback authorized · source seek timed out."
-        case .abandonedWorkLimitReached:
-            return "Playback paused · previous framework operations are still unwinding."
-        case .cancelled:
-            return "Playback cancelled before seek completed."
-        }
-    }
-
-    private static func editListRejectionMessage(for reason: PlaybackEditListRejectionReason) -> String {
-        switch reason {
-        case .missingVideoTrack:
-            return "Playback authorized · source timing could not be verified (no video track)."
-        case .ambiguousVideoTrack(let count):
-            return "Playback authorized · source timing could not be verified (ambiguous container with \(count) video tracks)."
-        case .segmentLoadFailed:
-            return "Playback authorized · source timing could not be verified (track segments unavailable)."
-        case .preparationTimedOut:
-            return "Playback authorized · source track segment inspection timed out."
-        case .unmappedOrUnsupportedEditList:
-            return "Playback authorized · source timing could not be verified (unsupported edit list)."
-        case .assetPlayerMismatch:
-            return "Playback authorized · player asset did not match validated source context."
-        }
+        outcome.statusMessage
     }
 
     func navigate(to destination: WorkspaceSection) {

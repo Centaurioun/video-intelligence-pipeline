@@ -123,7 +123,7 @@ final class PlaybackControllerTests: XCTestCase {
         XCTAssertEqual(rc02Outcome, .completed(player: probePlayer, targetTime: CMTime(value: 40, timescale: 30)))
     }
 
-    func testCoordinateSeekRejectsMissingTrackLoadErrorWarpedEditAndAmbiguousVideoTracks() async {
+    func testCoordinateSeekRejectsMissingTrackAndSegmentLoadError() async {
         var playerCreated = false
         var seekCalled = false
         let makeUnreachedPlayer: (URL) -> AVPlayer = { _ in
@@ -158,7 +158,13 @@ final class PlaybackControllerTests: XCTestCase {
             )
         )
         XCTAssertEqual(loadErrorOutcome, .editListRejected(reason: .segmentLoadFailed))
+        XCTAssertFalse(playerCreated)
+        XCTAssertFalse(seekCalled)
+    }
 
+    func testCoordinateSeekRejectsWarpedEditListAndAmbiguousVideoTracks() async {
+        var playerCreated = false
+        var seekCalled = false
         let warped = PlaybackSegmentMapping(
             isEmpty: false,
             source: CMTimeRange(start: .zero, duration: CMTime(value: 1000, timescale: 1000)),
@@ -169,29 +175,22 @@ final class PlaybackControllerTests: XCTestCase {
             mode: .presentationTime(CMTime(value: 500, timescale: 1000)),
             coordinator: PlaybackSeekCoordinator(
                 loadVideoSegments: { _ in [warped] },
-                makePlayer: makeUnreachedPlayer,
+                makePlayer: { _ in playerCreated = true; return AVPlayer() },
                 awaitReadiness: { _, _ in .ready },
-                performSeek: unreachedSeek
+                performSeek: { _, _ in seekCalled = true; return true }
             )
         )
         XCTAssertEqual(warpedOutcome, .editListRejected(reason: .unmappedOrUnsupportedEditList))
 
-        let ambiguousCoordinator = PlaybackSeekCoordinator(
-            prepareAsset: { _, _ in .ambiguousVideoTrack(count: 2) },
-            makePlayerForContext: { _ in
-                playerCreated = true
-                return AVPlayer()
-            },
-            awaitReadiness: { _, _ in .ready },
-            performBoundedSeek: { _, _, _ in
-                seekCalled = true
-                return .completed
-            }
-        )
         let ambiguousOutcome = await PlaybackController.coordinateSeek(
             url: probeURL,
             mode: .presentationTime(.zero),
-            coordinator: ambiguousCoordinator
+            coordinator: PlaybackSeekCoordinator(
+                prepareAsset: { _, _ in .ambiguousVideoTrack(count: 2) },
+                makePlayerForContext: { _ in playerCreated = true; return AVPlayer() },
+                awaitReadiness: { _, _ in .ready },
+                performBoundedSeek: { _, _, _ in seekCalled = true; return .completed }
+            )
         )
         XCTAssertEqual(ambiguousOutcome, .editListRejected(reason: .ambiguousVideoTrack(count: 2)))
         XCTAssertFalse(playerCreated)
