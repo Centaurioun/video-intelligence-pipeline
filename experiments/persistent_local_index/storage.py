@@ -531,6 +531,27 @@ def _validate_generation_dimension(
     return generation_dim
 
 
+def _append_vector_payload(
+    vector_path: Path, committed_bytes: int, vectors: np.ndarray
+) -> int:
+    """Truncate any uncommitted vector tail, append ``vectors``, and fsync."""
+    physical = vector_path.stat().st_size if vector_path.exists() else 0
+    if physical < committed_bytes:
+        raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
+    if physical > committed_bytes:
+        with vector_path.open("r+b") as handle:
+            handle.truncate(committed_bytes)
+            handle.flush()
+            os.fsync(handle.fileno())
+
+    payload = vectors.tobytes(order="C")
+    with vector_path.open("ab") as handle:
+        handle.write(payload)
+        handle.flush()
+        os.fsync(handle.fileno())
+    return len(payload)
+
+
 def append_source_segment(
     paths: GenerationPaths,
     conn: sqlite3.Connection,
@@ -569,24 +590,11 @@ def append_source_segment(
             f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
         )
 
-    physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
-    if physical < committed_bytes:
-        raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
-    if physical > committed_bytes:
-        with paths.vectors.open("r+b") as handle:
-            handle.truncate(committed_bytes)
-            handle.flush()
-            os.fsync(handle.fileno())
-
-    payload = vectors.tobytes(order="C")
-    with paths.vectors.open("ab") as handle:
-        handle.write(payload)
-        handle.flush()
-        os.fsync(handle.fileno())
+    payload_bytes = _append_vector_payload(paths.vectors, committed_bytes, vectors)
 
     row_start = committed_rows
     row_end = committed_rows + len(samples)
-    new_bytes = committed_bytes + len(payload)
+    new_bytes = committed_bytes + payload_bytes
     stream = int(stream_index if stream_index is not None else source_metadata["stream_index"])
 
     # One transaction: provenance + authoritative counts advance together.

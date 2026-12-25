@@ -235,6 +235,42 @@ def _cmd_index(args) -> int:
     return 0
 
 
+def _validate_attestation_digest(expected_attestation: object) -> str:
+    if not isinstance(expected_attestation, str) or len(expected_attestation) != 64:
+        raise ValueError("ATTESTATION_DIGEST_INVALID")
+    if any(char not in "0123456789abcdef" for char in expected_attestation):
+        raise ValueError("ATTESTATION_DIGEST_INVALID")
+    return expected_attestation
+
+
+def _resolve_authentic_siglip2_query_spec(
+    candidates: list[tuple[Path, GenerationSpec]],
+    space: SemanticSpace,
+    expected_attestation: object,
+) -> GenerationSpec:
+    if expected_attestation is None:
+        compatible = []
+        for _candidate_root, candidate in candidates:
+            try:
+                assert_same_space(space, candidate.space)
+                compatible.append(candidate)
+            except ValueError:
+                continue
+        if not compatible:
+            assert_same_space(space, candidates[0][1].space)
+        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+    digest = _validate_attestation_digest(expected_attestation)
+    matches = [
+        candidate for candidate_root, candidate in candidates
+        if (candidate_root / "provenance" / "attestations" / f"{digest}.json").is_file()
+    ]
+    if len(matches) != 1:
+        raise ValueError(f"ATTESTATION_GENERATION_MATCH_COUNT:{len(matches)}")
+    spec = matches[0]
+    assert_same_space(space, spec.space)
+    return spec
+
+
 def _cmd_query(args) -> int:
     device = require_device(args.device)
     if not args.fake_embedder and (not args.model_identity or not args.model_revision):
@@ -248,32 +284,11 @@ def _cmd_query(args) -> int:
         not args.fake_embedder and _is_siglip2(Path(args.model_root), args.weights_sha256, args.model_identity)
     )
     expected_attestation = getattr(args, "generation_attestation_sha256", None)
-    spec = None
-    if authentic_siglip2:
-        if expected_attestation is not None:
-            if (
-                not isinstance(expected_attestation, str)
-                or len(expected_attestation) != 64
-                or any(c not in "0123456789abcdef" for c in expected_attestation)
-            ):
-                raise ValueError("ATTESTATION_DIGEST_INVALID")
-            matches = [candidate for candidate_root, candidate in candidates
-                       if (candidate_root / "provenance" / "attestations" / f"{expected_attestation}.json").is_file()]
-            if len(matches) != 1:
-                raise ValueError(f"ATTESTATION_GENERATION_MATCH_COUNT:{len(matches)}")
-            spec = matches[0]
-            assert_same_space(space, spec.space)
-        else:
-            compatible = []
-            for _candidate_root, candidate in candidates:
-                try:
-                    assert_same_space(space, candidate.space)
-                    compatible.append(candidate)
-                except ValueError:
-                    continue
-            if not compatible:
-                assert_same_space(space, candidates[0][1].space)
-            raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+    spec = (
+        _resolve_authentic_siglip2_query_spec(candidates, space, expected_attestation)
+        if authentic_siglip2
+        else None
+    )
     for _root, candidate in candidates:
         if spec is not None:
             break

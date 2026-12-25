@@ -33,6 +33,7 @@ import uuid
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -249,6 +250,35 @@ def _validate_v2_source_embedder(
         raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
 
 
+def _commit_location_and_supersede(
+    conn, observation: _LocatorObservation, source_sha256: str
+) -> None:
+    _upsert_location(conn, observation)
+    _supersede_unreferenced_objects(conn, source_sha256)
+
+
+def _stage_frame_thumbnails(
+    frames: Sequence[Any], thumbs_dir: Path
+) -> tuple[list[Path], list[PersistedSample]]:
+    thumbnail_paths: list[Path] = []
+    samples: list[PersistedSample] = []
+    for index, frame in enumerate(frames):
+        thumbnail = thumbs_dir / f"{index:06d}.jpg"
+        make_thumbnail(frame.image_path, thumbnail)
+        thumbnail_paths.append(thumbnail)
+        samples.append(
+            PersistedSample(
+                pts=frame.pts,
+                timebase_num=frame.timebase_num,
+                timebase_den=frame.timebase_den,
+                pts_time=frame.pts_time,
+                timestamp_human=frame.timestamp_human,
+                thumbnail_stage_path=thumbnail,
+            )
+        )
+    return thumbnail_paths, samples
+
+
 def index_one_source(
     video: Path,
     generation: GenerationPaths,
@@ -323,8 +353,7 @@ def index_one_source(
                 _check_locator_for_change_detection(observation, initial_fingerprint)
                 if spec.schema_version != 2 or not unchanged_location:
                     with conn:
-                        _upsert_location(conn, observation)
-                        _supersede_unreferenced_objects(conn, source_sha256)
+                        _commit_location_and_supersede(conn, observation, source_sha256)
                 return SourceIndexResult(
                     display_path, source_sha256, disposition,
                     int(existing["row_start"]), int(existing["row_end"]), None,
@@ -337,22 +366,7 @@ def index_one_source(
         if not frames:
             raise ValueError("NO_SAMPLES")
 
-        thumbnail_paths: list[Path] = []
-        samples: list[PersistedSample] = []
-        for index, frame in enumerate(frames):
-            thumbnail = staging / "thumbs" / f"{index:06d}.jpg"
-            make_thumbnail(frame.image_path, thumbnail)
-            thumbnail_paths.append(thumbnail)
-            samples.append(
-                PersistedSample(
-                    pts=frame.pts,
-                    timebase_num=frame.timebase_num,
-                    timebase_den=frame.timebase_den,
-                    pts_time=frame.pts_time,
-                    timestamp_human=frame.timestamp_human,
-                    thumbnail_stage_path=thumbnail,
-                )
-            )
+        thumbnail_paths, samples = _stage_frame_thumbnails(frames, staging / "thumbs")
 
         resolved_embedder = image_embedder() if lazy_factory else image_embedder
         if lazy_factory and spec.schema_version == 2:
@@ -372,10 +386,6 @@ def index_one_source(
                 generation, conn, row_width_bytes,
                 _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
             )
-            def _commit_location_and_supersede(tx_conn) -> None:
-                _upsert_location(tx_conn, observation)
-                _supersede_unreferenced_objects(tx_conn, source_sha256)
-
             row_start, row_end = append_source_segment(
                 generation,
                 conn,
@@ -385,7 +395,11 @@ def index_one_source(
                 normalized_vectors=vectors,
                 expected_dim=spec.space.embedding_dim,
                 stream_index=stream.stream_index,
-                on_commit=_commit_location_and_supersede,
+                on_commit=partial(
+                    _commit_location_and_supersede,
+                    observation=observation,
+                    source_sha256=source_sha256,
+                ),
                 _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
             )
         finally:
