@@ -291,20 +291,21 @@ def test_retrieve_local_semantic_accepts_matching_provenance_and_preserves_contr
 
 
 @pytest.mark.parametrize(
-    ("runtime_fake", "returned_value", "expected_error"),
+    "case",
     [
-        pytest.param(True, False, "FAKE_EMBEDDER_PROVENANCE_MISMATCH", id="fake_runtime_real_result"),
-        pytest.param(False, True, "FAKE_EMBEDDER_PROVENANCE_MISMATCH", id="real_runtime_fake_result"),
-        pytest.param(True, 1, "INVALID_FAKE_MODE", id="fake_runtime_int_1_result"),
-        pytest.param(False, 0, "INVALID_FAKE_MODE", id="real_runtime_int_0_result"),
-        pytest.param(True, "true", "INVALID_FAKE_MODE", id="fake_runtime_str_result"),
-        pytest.param(False, None, "INVALID_FAKE_MODE", id="real_runtime_none_result"),
-        pytest.param(True, np.bool_(True), "INVALID_FAKE_MODE", id="fake_runtime_np_bool_result"),
+        pytest.param((True, False, "FAKE_EMBEDDER_PROVENANCE_MISMATCH"), id="fake_runtime_real_result"),
+        pytest.param((False, True, "FAKE_EMBEDDER_PROVENANCE_MISMATCH"), id="real_runtime_fake_result"),
+        pytest.param((True, 1, "INVALID_FAKE_MODE"), id="fake_runtime_int_1_result"),
+        pytest.param((False, 0, "INVALID_FAKE_MODE"), id="real_runtime_int_0_result"),
+        pytest.param((True, "true", "INVALID_FAKE_MODE"), id="fake_runtime_str_result"),
+        pytest.param((False, None, "INVALID_FAKE_MODE"), id="real_runtime_none_result"),
+        pytest.param((True, np.bool_(True), "INVALID_FAKE_MODE"), id="fake_runtime_np_bool_result"),
     ],
 )
 def test_retrieve_local_semantic_rejects_mismatched_or_malformed_result(
-    monkeypatch, tmp_path, runtime_fake, returned_value, expected_error
+    monkeypatch, tmp_path, case
 ):
+    runtime_fake, returned_value, expected_error = case
     space = adapter.fake_semantic_space() if runtime_fake else _real_space()
     spec = build_generation_spec(space)
     runtime = checked_runtime(
