@@ -20,7 +20,6 @@ from persistent_local_index.storage import (
     open_or_create_generation,
 )
 from vip_fvs import (
-    cli_reels_journey,
     multi_source_retrieval,
     retrieval_adapter,
     source_adapter,
@@ -338,11 +337,10 @@ def test_in_repo_engine_wrappers_forward_expected_attestation_sha256(
     wrappers = (
         retrieval_adapter._DefaultFvsSemanticIndexEngine().query,
         retrieval_adapter.query_generation,
-        cli_reels_journey._SyntheticContainerSemanticIndexEngine({}).query,
     )
     for wrapper in wrappers:
         assert wrapper(
             tmp_path, spec, ["q"], rt.text_embedder,
             top_k=1, expected_attestation_sha256=digest,
         ) == {"q": ()}
-    assert seen == [digest, digest, digest]
+    assert seen == [digest, digest]

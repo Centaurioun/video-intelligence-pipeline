@@ -207,6 +207,12 @@ def retrieve_multi_source(
     ``SOURCE_OCCURRENCE_AMBIGUOUS`` semantics. When True, invokes
     ``engine.query_multi_locations`` (falling back to ``engine.query`` on fake
     3-method engines) and executes 6-way provenance-verified attribution.
+
+    When ``expected_attestation_sha256`` is supplied, it is validated as
+    canonical lowercase SHA-256 and forwarded fail-closed without digest-less
+    retry. ``PersistentLocalSemanticIndexEngine`` enforces it through
+    ``verify_generation_attestation`` before encoding or scoring; an arbitrary
+    injected engine that accepts the keyword or ``**kwargs`` may ignore it.
     """
     if not isinstance(manifest, MultiSourceManifest):
         raise TypeError("manifest must be MultiSourceManifest")

@@ -1,4 +1,15 @@
-"""Attestation digest validation and engine query dispatch helpers."""
+"""Attestation digest validation and engine query dispatch helpers.
+
+Signature inspection checks call compatibility only (an explicit
+``expected_attestation_sha256`` keyword parameter or ``**kwargs``). Actual
+cryptographic enforcement of canonical lowercase SHA-256 is performed by
+``PersistentLocalSemanticIndexEngine`` via
+``persistent_local_index.generation_provenance.verify_generation_attestation``
+before encoding, scoring, or delivering candidates. Because ``engine`` is an
+explicit injection boundary, an arbitrary injected engine that accepts the
+keyword or ``**kwargs`` may ignore it; enforcing verification across untrusted
+arbitrary engines requires a broader trust architecture outside this module.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,7 +18,7 @@ from pathlib import Path
 import re
 from typing import Sequence
 
-_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
 
 
 @dataclass(frozen=True)
@@ -21,7 +32,7 @@ class EngineQueryRequest:
 
 
 def validate_expected_attestation_sha256(expected_attestation_sha256: object) -> None:
-    """Validate optional 64-char lowercase hex attestation digest."""
+    """Validate optional canonical 64-char lowercase hex attestation digest."""
     if expected_attestation_sha256 is None:
         return
     if not isinstance(expected_attestation_sha256, str):
@@ -40,7 +51,11 @@ def _is_keyword_parameter(param: inspect.Parameter | None) -> bool:
 
 
 def supports_expected_attestation_kwarg(fn: object) -> bool:
-    """Return True iff ``fn`` accepts ``expected_attestation_sha256`` by keyword."""
+    """Return True iff ``fn`` accepts ``expected_attestation_sha256`` by keyword.
+
+    Proves call compatibility only (explicit keyword or ``**kwargs``), not
+    that an arbitrary injected engine enforces the digest.
+    """
     try:
         sig = inspect.signature(fn)
     except (TypeError, ValueError):
@@ -54,7 +69,7 @@ def invoke_engine_query(
     query_fn: object,
     request: EngineQueryRequest,
 ) -> dict[str, Sequence[object]]:
-    """Invoke an engine query callable, failing closed on unsupported attestation."""
+    """Invoke an engine query callable, failing closed without digest-less retry."""
     digest = request.expected_attestation_sha256
     if digest is None:
         return query_fn(  # type: ignore[operator]
