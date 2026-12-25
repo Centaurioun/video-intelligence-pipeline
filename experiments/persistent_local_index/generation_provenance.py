@@ -266,18 +266,21 @@ def _is_nonempty_str(value: object) -> bool:
     return isinstance(value, str) and bool(value)
 
 
+def _is_positive_int(value: object) -> bool:
+    return type(value) is int and value >= 1
+
+
 def _validate_receipt_runtime_space(
     spec: GenerationSpec, receipt: Mapping[str, object],
 ) -> str:
     expected_device = _PROFILE_DEVICE.get(spec.space.device_backend)
-    version = spec.space.precision_policy_version
-    if expected_device is None or not _is_nonempty_str(spec.space.device_backend):
-        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
-    if not _is_nonempty_str(spec.space.precision_policy_id):
-        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
-    if type(version) is not int or version < 1:
-        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
-    if type(receipt.get("precision_policy_version")) is not int:
+    checks = (
+        expected_device is not None,
+        _is_nonempty_str(spec.space.precision_policy_id),
+        _is_positive_int(spec.space.precision_policy_version),
+        _is_positive_int(receipt.get("precision_policy_version")),
+    )
+    if not all(checks):
         raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
     return expected_device
 
@@ -303,13 +306,26 @@ def _validate_receipt_source_shas(
 def _validate_receipt_metadata(
     receipt: Mapping[str, object], current_source_shas: tuple[str, ...],
 ) -> None:
-    revision = receipt.get("artifact_revision")
-    if type(revision) is not int or revision < 1:
+    if not _is_positive_int(receipt.get("artifact_revision")):
         raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
     if not receipt.get("runtime_identity") or not receipt.get("execution_authorization_ref"):
         raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
     _validate_receipt_producer_identity(receipt)
     _validate_receipt_source_shas(receipt, current_source_shas)
+
+
+def _read_canonical_json_file(
+    path: Path, expected_sha256: str, missing_error: str, digest_error: str,
+) -> object:
+    try:
+        raw = path.read_bytes()
+        payload = json.loads(raw)
+    except (OSError, ValueError) as exc:
+        raise ValueError(missing_error) from exc
+    canonical_raw, digest = _canonical_digest(payload)
+    if (raw, expected_sha256) != (canonical_raw, digest):
+        raise ValueError(digest_error)
+    return payload
 
 
 def _load_receipt_payload(
@@ -318,14 +334,10 @@ def _load_receipt_payload(
     if not _is_hex_digest(receipt_sha256):
         raise ValueError("RECEIPT_DIGEST_INVALID")
     receipt_path = paths.root / "provenance" / "receipts" / f"{receipt_sha256}.json"
-    try:
-        raw = receipt_path.read_bytes()
-        receipt = json.loads(raw)
-    except (OSError, ValueError) as exc:
-        raise ValueError("RECEIPT_NOT_FOUND_OR_INVALID") from exc
-    canonical_receipt = canonical_json(receipt).encode("utf-8")
-    if raw != canonical_receipt or hashlib.sha256(canonical_receipt).hexdigest() != receipt_sha256:
-        raise ValueError("RECEIPT_DIGEST_MISMATCH")
+    receipt = _read_canonical_json_file(
+        receipt_path, receipt_sha256,
+        "RECEIPT_NOT_FOUND_OR_INVALID", "RECEIPT_DIGEST_MISMATCH",
+    )
     if not isinstance(receipt, dict) or receipt.get("generation_id") != paths.root.name:
         raise ValueError("RECEIPT_GENERATION_MISMATCH")
     return receipt
