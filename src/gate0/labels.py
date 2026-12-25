@@ -22,6 +22,15 @@ CANONICAL_TIME_DOMAINS = frozenset({
     "RENDERED_OUTPUT",
 })
 DEFAULT_GOLD_TIME_DOMAIN = "SEMANTIC_SECONDS"
+# CANONICAL_CONTRACTS.md §2: the five closed assertion-level evidence classes.
+CANONICAL_EVIDENCE_CLASSES = frozenset({
+    "MEASURED",
+    "MATCHED",
+    "VISUALLY_OBSERVED",
+    "AUDIO_OBSERVED",
+    "EDITORIAL_INFERENCE",
+})
+DEFAULT_GOLD_EVIDENCE_CLASS = "VISUALLY_OBSERVED"
 
 def label_version_digest(records: Iterable[Mapping]) -> str:
     return digest_bytes(canonical_bytes(sorted((dict(row) for row in records), key=lambda row: str(row.get("query_id", row.get("assertion_id", ""))))))
@@ -90,6 +99,17 @@ def _declared_time_domain(event: Mapping) -> str:
         raise ValueError("GOLD_TIME_DOMAIN_NOT_CANONICAL")
     return declared
 
+def _declared_evidence_class(event: Mapping) -> str:
+    if "evidence_class" not in event:
+        return DEFAULT_GOLD_EVIDENCE_CLASS
+    declared = event["evidence_class"]
+    if not isinstance(declared, str) or declared not in CANONICAL_EVIDENCE_CLASSES:
+        raise ValueError("GOLD_EVIDENCE_CLASS_NOT_CANONICAL")
+    return declared
+
+def _valid_grade(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value in (0, 1, 2)
+
 def _assertion_coordinate(value) -> tuple:
     """Reduce a declared coordinate to an exact rational identity pair.
 
@@ -123,16 +143,23 @@ def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_
             _assertion_coordinate(event.get("end")),
         )
         groups.setdefault(key, []).append(event)
+    adjudicated_by_key: dict[tuple, int] = {}
     for key, group in groups.items():
         reviewers = {str(event.get("reviewer_id")) for event in group if event.get("reviewer_id")}
         if len(group) != 2 or len(reviewers) != 2:
             raise ValueError("exactly two distinct reviewers required per assertion")
-        grades = {event.get("grade") for event in group}
+        grades = {(type(event.get("grade")), event.get("grade")) for event in group}
         if len(grades) > 1:
             refs = {event.get("adjudication_ref") for event in group}
-            adjudicated = {event.get("adjudicated_grade") for event in group}
-            if len(refs) != 1 or None in refs or len(adjudicated) != 1 or None in adjudicated:
+            adjudicated_values = [event.get("adjudicated_grade") for event in group]
+            if (
+                len(refs) != 1
+                or any(not isinstance(ref, str) or not ref for ref in refs)
+                or any(not _valid_grade(value) for value in adjudicated_values)
+                or len(set(adjudicated_values)) != 1
+            ):
                 raise ValueError("reviewer disagreement requires consistent adjudication")
+            adjudicated_by_key[key] = int(adjudicated_values[0])
     rows = []
     for event in events:
         required = ("query_id", "revision_id", "reviewer_id", "grade", "rationale", "stream_index", "start", "end")
@@ -140,8 +167,17 @@ def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_
         query = query_map.get(event["query_id"])
         if query is None: raise ValueError("typed query/gold join failed")
         if query["split"] != "EVALUATION": raise ValueError("gold labels require evaluation query")
-        if event["grade"] not in (0, 1, 2): raise ValueError("invalid grade")
-        payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": _assertion_coordinate(event["start"]), "end": _assertion_coordinate(event["end"])}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": int(event["grade"]), "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": event.get("evidence_class", "VISUALLY_OBSERVED"), "stream_index": int(event["stream_index"]), "time_domain": _declared_time_domain(event), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "uncertainty": _declared_uncertainty(event), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
+        if not _valid_grade(event["grade"]): raise ValueError("invalid grade")
+        if "adjudicated_grade" in event and event["adjudicated_grade"] is not None and not _valid_grade(event["adjudicated_grade"]):
+            raise ValueError("invalid adjudicated_grade")
+        key = (
+            event.get("query_id"),
+            event.get("revision_id"),
+            _assertion_coordinate(event.get("start")),
+            _assertion_coordinate(event.get("end")),
+        )
+        canonical_grade = adjudicated_by_key[key] if key in adjudicated_by_key else int(event["grade"])
+        payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": _assertion_coordinate(event["start"]), "end": _assertion_coordinate(event["end"])}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": canonical_grade, "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": _declared_evidence_class(event), "stream_index": int(event["stream_index"]), "time_domain": _declared_time_domain(event), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "uncertainty": _declared_uncertainty(event), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
         if event.get("adjudication_ref") is not None:
             payload["adjudication_ref"] = str(event["adjudication_ref"])
         rows.append(_record("gold_event", payload, "gold"))
