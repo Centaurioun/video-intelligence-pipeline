@@ -36,14 +36,75 @@ class SemanticIndexEngine(Protocol):
 class PersistentLocalSemanticIndexEngine:
     """Delegate the stable interface to the existing persistent engine."""
 
+    def __init__(
+        self,
+        *,
+        schema_version: int = model_space.SCHEMA_VERSION,
+        provenance_contract_version: int | None = None,
+    ) -> None:
+        self._schema_version = schema_version
+        self._provenance_contract_version = provenance_contract_version
+
     def build_generation_spec(self, space: SemanticSpace) -> GenerationSpec:
-        return model_space.build_generation_spec(space)
+        return model_space.build_generation_spec(
+            space,
+            schema_version=self._schema_version,
+            provenance_contract_version=self._provenance_contract_version,
+        )
 
     def index_source(
         self, input_path: Path, index_root: Path, spec: GenerationSpec,
         image_embedder: ImageEmbedder,
     ) -> IndexSummary:
         return indexer.index_inputs(input_path, index_root, spec, image_embedder)
+
+    def open_working_generation(
+        self,
+        index_root: Path,
+        spec: GenerationSpec,
+        image_embedder: object,
+        *,
+        base_attestation_sha256: str | None = None,
+        execution_authorization_ref: str,
+    ) -> indexer.WorkingGenerationWindow:
+        return indexer.open_working_generation(
+            index_root,
+            spec,
+            image_embedder,
+            base_attestation_sha256=base_attestation_sha256,
+            execution_authorization_ref=execution_authorization_ref,
+        )
+
+    def index_source_in_working_generation(
+        self,
+        input_path: Path,
+        window: indexer.WorkingGenerationWindow,
+        image_embedder: object,
+    ) -> indexer.SourceIndexResult:
+        return indexer.append_source_to_working_generation(window, input_path, image_embedder)
+
+    def remove_source_location_in_working_generation(
+        self,
+        window: indexer.WorkingGenerationWindow,
+        source_path: Path,
+    ) -> indexer.LocationRemovalResult:
+        return indexer.remove_source_location_from_working_generation(window, source_path)
+
+    def seal_working_generation(
+        self,
+        window: indexer.WorkingGenerationWindow,
+        image_embedder: object,
+        *,
+        base_attestation_sha256: str | None = None,
+    ) -> indexer.SealedWorkingGenerationResult:
+        return indexer.seal_working_generation(
+            window,
+            image_embedder,
+            base_attestation_sha256=base_attestation_sha256,
+        )
+
+    def abort_working_generation(self, window: indexer.WorkingGenerationWindow) -> None:
+        indexer.abort_working_generation(window)
 
     def query(
         self, index_root: Path, spec: GenerationSpec, texts: Sequence[str],

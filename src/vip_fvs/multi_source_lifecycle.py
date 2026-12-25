@@ -41,6 +41,7 @@ class MultiSourceReconciliationResult:
     current_manifest_digest: str
     generation_id: str
     space_id: str
+    sealed_receipt_sha256: str | None = None
 
 
 def _entries_by_locator(manifest: Any) -> dict[str, Any]:
@@ -88,6 +89,7 @@ def reconcile_multi_source_manifests(
     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
     authorize_source: Callable[[Any], bool] | None = None,
     preflight_output_root: str | Path | None = None,
+    seal_checkpoint: Callable[[], Any] | None = None,
 ) -> MultiSourceReconciliationResult:
     """Apply a plan with add/change-before-remove ordering and move protection.
 
@@ -160,6 +162,20 @@ def reconcile_multi_source_manifests(
         except Exception as exc:
             outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
 
+    clean = not deferred and all(
+        item.disposition in {
+            "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE",
+            "UNCHANGED", "REMOVED", "ALREADY_ABSENT",
+        }
+        for item in outcomes
+    )
+    sealed_receipt_sha256: str | None = None
+    if clean and seal_checkpoint is not None:
+        sealed = seal_checkpoint()
+        sealed_receipt_sha256 = getattr(
+            sealed, "receipt_sha256", sealed if isinstance(sealed, str) else None
+        )
+
     return MultiSourceReconciliationResult(
         plan=plan,
         dispositions=tuple(outcomes),
@@ -168,6 +184,7 @@ def reconcile_multi_source_manifests(
         current_manifest_digest=current.manifest_digest,
         generation_id=generation_id,
         space_id=space_id,
+        sealed_receipt_sha256=sealed_receipt_sha256,
     )
 
 
@@ -182,6 +199,8 @@ def reconcile_multi_source_index(
     authorize_source: Callable[[Any], bool],
     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
+    base_attestation_sha256: str | None = None,
+    execution_authorization_ref: str | None = None,
 ) -> MultiSourceReconciliationResult:
     """Bind reconciliation to the accepted H3-C02 and H3-B02 APIs."""
     from persistent_local_index.indexer import remove_source_location
@@ -215,6 +234,23 @@ def reconcile_multi_source_index(
         from .multi_source_index import _preflight_source_bytes
         _preflight_source_bytes(current.entries, authorize_source)
 
+    use_working_window = (
+        getattr(spec, "schema_version", 1) == 2
+        and callable(getattr(engine, "open_working_generation", None))
+        and callable(getattr(engine, "index_source_in_working_generation", None))
+        and callable(getattr(engine, "remove_source_location_in_working_generation", None))
+        and callable(getattr(engine, "seal_working_generation", None))
+    )
+    working_window = None
+    if use_working_window:
+        working_window = engine.open_working_generation(
+            Path(index_root),
+            spec,
+            image_embedder,
+            base_attestation_sha256=base_attestation_sha256,
+            execution_authorization_ref=execution_authorization_ref,
+        )
+
     def index_entry(entry: Any) -> Any:
         # The C02 API consumes a closed manifest snapshot. Preserve the exact
         # entry, and use a deterministic digest for this one-operation view.
@@ -233,18 +269,44 @@ def reconcile_multi_source_index(
             one, index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
             authorize_source=authorize_source, _defer_manifest_binding=True,
+            _working_window=working_window,
         )
         if len(outcome.results) != 1:
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
         return outcome.results[0]
 
-    result = reconcile_multi_source_manifests(
-        previous, current,
-        index_entry=index_entry,
-        remove_location=lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
-        generation_id=spec.generation_id,
-        space_id=spec.space_id,
+    def _remove_location(locator: str) -> Any:
+        if use_working_window:
+            return engine.remove_source_location_in_working_generation(
+                working_window, Path(locator)
+            )
+        return remove_source_location(Path(index_root), spec, Path(locator))
+
+    seal_cb = (
+        (lambda: engine.seal_working_generation(
+            working_window, image_embedder, base_attestation_sha256=base_attestation_sha256
+        ))
+        if use_working_window
+        else None
     )
+
+    try:
+        result = reconcile_multi_source_manifests(
+            previous, current,
+            index_entry=index_entry,
+            remove_location=_remove_location,
+            generation_id=spec.generation_id,
+            space_id=spec.space_id,
+            seal_checkpoint=seal_cb,
+        )
+        if use_working_window and result.sealed_receipt_sha256 is None:
+            if callable(getattr(engine, "abort_working_generation", None)):
+                engine.abort_working_generation(working_window)
+    except BaseException:
+        if use_working_window and callable(getattr(engine, "abort_working_generation", None)):
+            engine.abort_working_generation(working_window)
+        raise
+
     if not result.deferred_removals and all(
         item.disposition in {
             "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE",

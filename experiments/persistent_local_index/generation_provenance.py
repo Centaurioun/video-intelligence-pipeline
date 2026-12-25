@@ -16,7 +16,7 @@ from persistent_local_index.model_space import (
 )
 from persistent_local_index.storage import (
     GenerationPaths, WriterLock, read_committed_counts, read_generation_state,
-    require_committed_geometry,
+    require_committed_geometry, require_sealed_generation,
 )
 from persistent_local_index.siglip2_native import authentic_session_matches_space
 
@@ -193,6 +193,7 @@ def finalize_generation_receipt(
 def _verify_generation_receipt(
     paths: GenerationPaths, receipt_sha256: str,
 ) -> VerifiedGenerationReceipt:
+    require_sealed_generation(paths)
     if len(receipt_sha256) != 64 or any(c not in "0123456789abcdef" for c in receipt_sha256):
         raise ValueError("RECEIPT_DIGEST_INVALID")
     receipt_path = paths.root / "provenance" / "receipts" / f"{receipt_sha256}.json"
@@ -284,6 +285,7 @@ def write_generation_review_attestation(
 def verify_generation_attestation(
     paths: GenerationPaths, expected_attestation_sha256: str,
 ) -> VerifiedGenerationAttestation:
+    require_sealed_generation(paths)
     if len(expected_attestation_sha256) != 64 or any(c not in "0123456789abcdef" for c in expected_attestation_sha256):
         raise ValueError("ATTESTATION_DIGEST_INVALID")
     att_path = paths.root / "provenance" / "attestations" / f"{expected_attestation_sha256}.json"
