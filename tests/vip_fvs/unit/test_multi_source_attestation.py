@@ -95,7 +95,7 @@ def _fake_hit(query_text: str, src: Path, source_sha256: str) -> SimpleNamespace
     )
 
 
-class _AttestingThreeMethodEngine:
+class _BaseThreeMethodEngine:
     def __init__(self, spec, src: Path, source_sha256: str) -> None:
         self._spec = spec
         self._src = src
@@ -108,33 +108,20 @@ class _AttestingThreeMethodEngine:
     def index_source(self, *args, **kwargs):
         raise AssertionError
 
-    def query(
-        self, *args, top_k, expected_attestation_sha256: str | None = None
-    ):
-        texts = args[2]
-        self.recorded.append(("query", expected_attestation_sha256))
+    def _record_and_hit(self, texts, digest: str | None = None):
+        self.recorded.append(("query", digest))
         hit = _fake_hit(texts[0], self._src, self._source_sha256)
         return {t: (hit,) for t in texts}
 
 
-class _LegacyThreeMethodEngine:
-    def __init__(self, spec, src: Path, source_sha256: str) -> None:
-        self._spec = spec
-        self._src = src
-        self._source_sha256 = source_sha256
-        self.calls = 0
+class _AttestingThreeMethodEngine(_BaseThreeMethodEngine):
+    def query(self, *args, top_k, expected_attestation_sha256: str | None = None):
+        return self._record_and_hit(args[2], expected_attestation_sha256)
 
-    def build_generation_spec(self, space):
-        return self._spec
 
-    def index_source(self, *args, **kwargs):
-        raise AssertionError
-
+class _LegacyThreeMethodEngine(_BaseThreeMethodEngine):
     def query(self, *args, top_k):
-        texts = args[2]
-        self.calls += 1
-        hit = _fake_hit(texts[0], self._src, self._source_sha256)
-        return {t: (hit,) for t in texts}
+        return self._record_and_hit(args[2])
 
 
 def _write_json_artifact(directory: Path, payload: dict) -> str:
@@ -145,7 +132,8 @@ def _write_json_artifact(directory: Path, payload: dict) -> str:
     return digest
 
 
-def _receipt_payload(paths, spec, artifacts, rows: int, vector_bytes: int) -> dict:
+def _receipt_payload(paths, spec, artifact_info: tuple) -> dict:
+    artifacts, rows, vector_bytes = artifact_info
     return {
         "schema_version": spec.schema_version,
         "provenance_contract_version": 1,
@@ -182,15 +170,15 @@ def _write_valid_generation_attestation(paths, spec) -> str:
     finally:
         conn.close()
 
-    artifacts, rows, vector_bytes = generation_provenance.artifact_set(paths, spec)
-    receipt = _receipt_payload(paths, spec, artifacts, rows, vector_bytes)
+    artifact_info = generation_provenance.artifact_set(paths, spec)
+    receipt = _receipt_payload(paths, spec, artifact_info)
     receipt_sha = _write_json_artifact(paths.root / "provenance" / "receipts", receipt)
     attestation = {
         "attestation_contract_version": 1,
         "generation_id": spec.generation_id,
         "artifact_revision": 1,
         "receipt_sha256": receipt_sha,
-        "artifacts": artifacts,
+        "artifacts": artifact_info[0],
         "reviewer_identity": "test-reviewer",
         "finding": "approved-for-synthetic-test",
     }
@@ -245,125 +233,93 @@ def _seed_generation_row(paths, spec, *, permit) -> None:
         conn.close()
 
 
-@pytest.mark.parametrize("allow_multi", [False, True])
-def test_retrieve_multi_source_forwards_expected_attestation(
-    tmp_path: Path, allow_multi: bool
-) -> None:
+def _make_multi_source_runner(tmp_path: Path, engine_cls):
     src, binding, manifest = _build_manifest_fixture(tmp_path)
     rt = _runtime()
     spec = model_space.build_generation_spec(rt.semantic_space)
-    engine = _AttestingThreeMethodEngine(spec, src, binding.source_sha256)
-    digest = "a" * 64
+    engine = engine_cls(spec, src, binding.source_sha256)
 
-    res = multi_source_retrieval.retrieve_multi_source(
-        tmp_path / "no_idx", manifest, "red",
-        runtime=rt, semantic_space=rt.semantic_space, engine=engine,
-        top_k=1, allow_verified_multi_occurrence_attribution=allow_multi,
-        expected_attestation_sha256=digest,
-    )
+    def _run(digest: str | None, *, allow_multi: bool = False):
+        return multi_source_retrieval.retrieve_multi_source(
+            tmp_path / "no_idx", manifest, "red",
+            runtime=rt, semantic_space=rt.semantic_space, engine=engine,
+            top_k=1, allow_verified_multi_occurrence_attribution=allow_multi,
+            expected_attestation_sha256=digest,
+        )
+
+    return engine, _run
+
+
+def _counting_embedder(rt):
+    calls: list[int] = []
+
+    def _embed(texts):
+        calls.append(len(texts))
+        return rt.text_embedder(texts)
+
+    return _embed, calls
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        (_AttestingThreeMethodEngine, "a" * 64, False),
+        (_AttestingThreeMethodEngine, "a" * 64, True),
+        (_LegacyThreeMethodEngine, None, False),
+    ],
+)
+def test_retrieve_multi_source_forwards_or_allows_unattested(
+    tmp_path: Path, case: tuple
+) -> None:
+    engine_cls, digest, allow_multi = case
+    engine, run = _make_multi_source_runner(tmp_path, engine_cls)
+    res = run(digest, allow_multi=allow_multi)
     assert len(res.candidates) == 1
     assert engine.recorded == [("query", digest)]
 
 
-def test_retrieve_multi_source_rejects_malformed_attestation_before_engine_call(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    "case",
+    [
+        (_AttestingThreeMethodEngine, "not-a-valid-sha256", False, "ATTESTATION_DIGEST_INVALID"),
+        (_LegacyThreeMethodEngine, "b" * 64, False, "ENGINE_ATTESTATION_UNSUPPORTED"),
+        (_LegacyThreeMethodEngine, "b" * 64, True, "ENGINE_ATTESTATION_UNSUPPORTED"),
+    ],
+)
+def test_retrieve_multi_source_fails_closed_before_engine_call(
+    tmp_path: Path, case: tuple
 ) -> None:
-    src, binding, manifest = _build_manifest_fixture(tmp_path)
-    rt = _runtime()
-    spec = model_space.build_generation_spec(rt.semantic_space)
-    engine = _AttestingThreeMethodEngine(spec, src, binding.source_sha256)
-
-    with pytest.raises(ValueError, match="ATTESTATION_DIGEST_INVALID"):
-        multi_source_retrieval.retrieve_multi_source(
-            tmp_path / "no_idx", manifest, "red",
-            runtime=rt, semantic_space=rt.semantic_space, engine=engine,
-            top_k=1, expected_attestation_sha256="not-a-valid-sha256",
-        )
+    engine_cls, digest, allow_multi, match = case
+    engine, run = _make_multi_source_runner(tmp_path, engine_cls)
+    with pytest.raises(ValueError, match=match):
+        run(digest, allow_multi=allow_multi)
     assert engine.recorded == []
 
 
-@pytest.mark.parametrize("allow_multi", [False, True])
-def test_retrieve_multi_source_fails_closed_for_legacy_engine_with_attestation(
-    tmp_path: Path, allow_multi: bool
-) -> None:
-    src, binding, manifest = _build_manifest_fixture(tmp_path)
-    rt = _runtime()
-    spec = model_space.build_generation_spec(rt.semantic_space)
-    engine = _LegacyThreeMethodEngine(spec, src, binding.source_sha256)
-
-    with pytest.raises(ValueError, match="ENGINE_ATTESTATION_UNSUPPORTED"):
-        multi_source_retrieval.retrieve_multi_source(
-            tmp_path / "no_idx", manifest, "red",
-            runtime=rt, semantic_space=rt.semantic_space, engine=engine,
-            top_k=1, allow_verified_multi_occurrence_attribution=allow_multi,
-            expected_attestation_sha256="b" * 64,
-        )
-    assert engine.calls == 0
-
-
-def test_retrieve_multi_source_allows_legacy_engine_without_attestation(
-    tmp_path: Path,
-) -> None:
-    src, binding, manifest = _build_manifest_fixture(tmp_path)
-    rt = _runtime()
-    spec = model_space.build_generation_spec(rt.semantic_space)
-    engine = _LegacyThreeMethodEngine(spec, src, binding.source_sha256)
-
-    res = multi_source_retrieval.retrieve_multi_source(
-        tmp_path / "no_idx", manifest, "red",
-        runtime=rt, semantic_space=rt.semantic_space, engine=engine,
-        top_k=1, allow_verified_multi_occurrence_attribution=False,
-        expected_attestation_sha256=None,
-    )
-    assert len(res.candidates) == 1
-    assert engine.calls == 1
-
-
 @pytest.mark.parametrize("schema_version", [1, 2])
-def test_persistent_local_engine_query_accepts_valid_attestation(
-    tmp_path: Path, schema_version: int
-) -> None:
-    rt, index_root, spec, valid_digest = _setup_attested_persistent_generation(
-        tmp_path, schema_version
-    )
-    embedder_calls = 0
-
-    def direct_text_embedder(texts):
-        nonlocal embedder_calls
-        embedder_calls += 1
-        return rt.text_embedder(texts)
-
-    engine = PersistentLocalSemanticIndexEngine()
-    result = engine.query(
-        index_root, spec, ["hello"], direct_text_embedder,
-        top_k=1, expected_attestation_sha256=valid_digest,
-    )
-    assert len(result["hello"]) == 1
-    assert embedder_calls == 1
-
-
-@pytest.mark.parametrize("schema_version", [1, 2])
-def test_persistent_local_engine_query_rejects_tampered_attestation(
+def test_persistent_local_engine_query_verifies_valid_and_tampered_attestation(
     tmp_path: Path, schema_version: int
 ) -> None:
     rt, index_root, spec, valid_digest = _setup_attested_persistent_generation(
         tmp_path, schema_version
     )
     tampered_digest = ("f" if valid_digest[0] != "f" else "0") + valid_digest[1:]
-    embedder_calls = 0
-
-    def direct_text_embedder(texts):
-        nonlocal embedder_calls
-        embedder_calls += 1
-        return rt.text_embedder(texts)
-
+    embedder, calls = _counting_embedder(rt)
     engine = PersistentLocalSemanticIndexEngine()
+
     with pytest.raises(ValueError, match="ATTESTATION_NOT_FOUND_OR_INVALID"):
         engine.query(
-            index_root, spec, ["hello"], direct_text_embedder,
+            index_root, spec, ["hello"], embedder,
             top_k=1, expected_attestation_sha256=tampered_digest,
         )
-    assert embedder_calls == 0
+    assert calls == []
+
+    result = engine.query(
+        index_root, spec, ["hello"], embedder,
+        top_k=1, expected_attestation_sha256=valid_digest,
+    )
+    assert len(result["hello"]) == 1
+    assert calls == [1]
 
 
 def test_in_repo_engine_wrappers_forward_expected_attestation_sha256(
@@ -374,27 +330,19 @@ def test_in_repo_engine_wrappers_forward_expected_attestation_sha256(
     digest = "c" * 64
     seen: list[str | None] = []
 
-    def fake_query_generation(
-        *args, top_k, expected_attestation_sha256=None
-    ):
-        texts = args[2]
+    def fake_query_generation(*args, top_k, expected_attestation_sha256=None):
         seen.append(expected_attestation_sha256)
-        return {t: () for t in texts}
+        return {t: () for t in args[2]}
 
     monkeypatch.setattr(pli_search, "query_generation", fake_query_generation)
-
-    default_engine = retrieval_adapter._DefaultFvsSemanticIndexEngine()
-    assert default_engine.query(
-        tmp_path, spec, ["q"], rt.text_embedder, top_k=1,
-        expected_attestation_sha256=digest,
-    ) == {"q": ()}
-    assert retrieval_adapter.query_generation(
-        tmp_path, spec, ["q"], rt.text_embedder, top_k=1,
-        expected_attestation_sha256=digest,
-    ) == {"q": ()}
-    synth_engine = cli_reels_journey._SyntheticContainerSemanticIndexEngine({})
-    assert synth_engine.query(
-        tmp_path, spec, ["q"], rt.text_embedder, top_k=1,
-        expected_attestation_sha256=digest,
-    ) == {"q": ()}
+    wrappers = (
+        retrieval_adapter._DefaultFvsSemanticIndexEngine().query,
+        retrieval_adapter.query_generation,
+        cli_reels_journey._SyntheticContainerSemanticIndexEngine({}).query,
+    )
+    for wrapper in wrappers:
+        assert wrapper(
+            tmp_path, spec, ["q"], rt.text_embedder,
+            top_k=1, expected_attestation_sha256=digest,
+        ) == {"q": ()}
     assert seen == [digest, digest, digest]

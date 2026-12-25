@@ -70,7 +70,8 @@ def _seed_synthetic_row(paths, spec, *, permit) -> None:
         conn.close()
 
 
-def _build_receipt_payload(paths, spec, artifacts, rows: int, vector_bytes: int) -> dict:
+def _build_receipt_payload(paths, spec, artifact_info: tuple) -> dict:
+    artifacts, rows, vector_bytes = artifact_info
     return {
         "schema_version": spec.schema_version,
         "provenance_contract_version": 1,
@@ -107,15 +108,15 @@ def _write_valid_test_attestation(paths, spec) -> str:
     finally:
         conn.close()
 
-    artifacts, rows, vector_bytes = generation_provenance.artifact_set(paths, spec)
-    receipt = _build_receipt_payload(paths, spec, artifacts, rows, vector_bytes)
+    artifact_info = generation_provenance.artifact_set(paths, spec)
+    receipt = _build_receipt_payload(paths, spec, artifact_info)
     receipt_sha = _write_json_artifact(paths.root / "provenance" / "receipts", receipt)
     attestation = {
         "attestation_contract_version": 1,
         "generation_id": spec.generation_id,
         "artifact_revision": 1,
         "receipt_sha256": receipt_sha,
-        "artifacts": artifacts,
+        "artifacts": artifact_info[0],
         "reviewer_identity": "test-reviewer",
         "finding": "approved-for-synthetic-test",
     }
