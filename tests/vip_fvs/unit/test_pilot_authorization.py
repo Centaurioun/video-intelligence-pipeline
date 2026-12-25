@@ -436,3 +436,184 @@ def test_pilot_authorization_duplicate_json_key_refuses(tmp_path: Path) -> None:
     path.write_text(encoded, encoding="utf-8")
     with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_SCHEMA_INVALID"):
         pilot_authorization.load_pilot_authorization(path)
+
+
+def _extended_authorization_payload(
+    tmp_path: Path,
+    *,
+    query: str = "target phrase",
+    include_v2: bool = False,
+    **overrides: object,
+) -> dict[str, object]:
+    payload = _authorization_payload(tmp_path)
+    payload.update({
+        "authorization_id": "auth:prepare-unit",
+        "source_revision_id": "revision:prepare-unit",
+        "query_digest": pilot_authorization.canonical_query_digest(query),
+        "semantic_space_id": "2" * 64,
+        "model_identity": "model:prepare-unit",
+        "index_digest": pilot_authorization.canonical_index_digest(Path(str(payload["index_root"]))),
+        "local_only": True,
+        "expires_at": "2099-01-01T00:00:00+00:00",
+        "revoked": False,
+        "selected_stream_index": 0,
+        "policy_digest": "4" * 64,
+        "scope_digest": "5" * 64,
+        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+    })
+    if include_v2:
+        payload.update({
+            "schema_version": "vip_fvs.pilot_authorization.v2",
+            "corpus_separation_ref": {
+                "schema_version": "vip_fvs.corpus_separation_ref.v1",
+                "artifact_id": "synthetic:evidence",
+                "artifact_schema_version": "vip_fvs.corpus_separation_evidence.v1",
+                "canonical_content_sha256": "a" * 64,
+                "authorized_root_id": "synthetic-root",
+                "issuer_policy_ref": "synthetic-policy:v1",
+            },
+        })
+    payload.update(overrides)
+    if "record_digest" not in overrides:
+        body = {k: v for k, v in payload.items() if k != "record_digest"}
+        payload["record_digest"] = hashlib.sha256(
+            json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
+    return payload
+
+
+@pytest.mark.parametrize("include_v2", [False, True])
+@pytest.mark.parametrize("bad_local_only", [None, False, 1, "true"])
+def test_extended_and_v2_records_reject_null_false_or_nonbool_local_only(
+    tmp_path: Path, include_v2: bool, bad_local_only: object,
+) -> None:
+    payload = _extended_authorization_payload(tmp_path, include_v2=include_v2, local_only=bad_local_only)
+    path = tmp_path / f"bad-local-only-{include_v2}.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match="PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED"):
+        pilot_authorization.load_pilot_authorization(path)
+
+    valid_payload = _extended_authorization_payload(tmp_path, include_v2=include_v2)
+    valid_path = tmp_path / f"valid-{include_v2}.json"
+    valid_path.write_text(json.dumps(valid_payload), encoding="utf-8")
+    valid_auth = pilot_authorization.load_pilot_authorization(valid_path)
+
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match="PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED"):
+        pilot_authorization.PilotAuthorization(
+            **{**valid_auth.__dict__, "local_only": bad_local_only}
+        )
+
+    mutated = pilot_authorization.load_pilot_authorization(valid_path)
+    object.__setattr__(mutated, "local_only", bad_local_only)
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match="PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED"):
+        pilot_authorization.require_pilot_authorization(
+            mutated,
+            source_path=valid_auth.source_path,
+            model_contract=_model_contract(valid_payload),
+            index_root=valid_auth.index_root,
+            output_root=valid_auth.output_root,
+        )
+
+
+def test_direct_require_prepare_authorization_rejects_missing_malformed_or_tampered_record_digest(
+    tmp_path: Path,
+) -> None:
+    payload = _extended_authorization_payload(tmp_path, include_v2=True)
+    path = tmp_path / "valid-v2.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    auth = pilot_authorization.load_pilot_authorization(path)
+
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match="PILOT_AUTHORIZATION_RECORD_DIGEST_INVALID"):
+        pilot_authorization.PilotAuthorization(**{**auth.__dict__, "record_digest": "not-a-sha256"})
+
+    common = dict(
+        source_path=auth.source_path,
+        source_revision_id=str(auth.source_revision_id),
+        query="target phrase",
+        model_root=auth.model_root,
+        model_identity=str(auth.model_identity),
+        model_revision=auth.model_revision,
+        weights_sha256=auth.weights_sha256,
+        semantic_space_id=auth.semantic_space_id,
+        index_root=auth.index_root,
+        output_root=auth.output_root,
+        selected_stream_index=auth.selected_stream_index,
+    )
+    # Valid record passes
+    pilot_authorization.require_prepare_authorization(auth, **common)
+
+    # Missing record_digest
+    missing = pilot_authorization.load_pilot_authorization(path)
+    object.__setattr__(missing, "record_digest", None)
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match="PREPARE_AUTHORIZATION_RECORD_DIGEST_REQUIRED"):
+        pilot_authorization.require_prepare_authorization(missing, **common)
+
+    # Malformed record_digest (bypassing __post_init__)
+    for malformed in ("record", "A" * 64, "g" * 64, 123):
+        bad = pilot_authorization.load_pilot_authorization(path)
+        object.__setattr__(bad, "record_digest", malformed)
+        with pytest.raises(pilot_authorization.PilotAuthorizationError, match="PREPARE_AUTHORIZATION_RECORD_DIGEST_INVALID"):
+            pilot_authorization.require_prepare_authorization(bad, **common)
+
+    # Tampered record_digest (valid 64-char hex, wrong digest)
+    tampered = pilot_authorization.load_pilot_authorization(path)
+    object.__setattr__(tampered, "record_digest", "0" * 64)
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match="PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH"):
+        pilot_authorization.require_prepare_authorization(tampered, **common)
+
+
+@pytest.mark.parametrize("query", ["target phrase", "café", " red kite ", "  café au lait  "])
+def test_query_digest_canonicalization_matches_across_modules(tmp_path: Path, query: str) -> None:
+    from vip_fvs import core_analysis, real_source_service
+
+    expected = hashlib.sha256(
+        json.dumps(query.strip(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    assert pilot_authorization.canonical_query_digest(query) == expected
+    assert core_analysis._query_digest(query) == expected
+    assert real_source_service.canonical_query_digest(query) == expected
+
+    # Verify require_prepare_authorization accepts the unified digest for ASCII, non-ASCII, and padded queries
+    payload = _extended_authorization_payload(tmp_path, query=query, include_v2=True)
+    path = tmp_path / "query-auth.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    auth = pilot_authorization.load_pilot_authorization(path)
+    pilot_authorization.require_prepare_authorization(
+        auth,
+        source_path=auth.source_path,
+        source_revision_id=str(auth.source_revision_id),
+        query=query,
+        model_root=auth.model_root,
+        model_identity=str(auth.model_identity),
+        model_revision=auth.model_revision,
+        weights_sha256=auth.weights_sha256,
+        semantic_space_id=auth.semantic_space_id,
+        index_root=auth.index_root,
+        output_root=auth.output_root,
+        selected_stream_index=auth.selected_stream_index,
+    )
+
+
+def test_existing_ascii_v2_fixture_passes_and_deferred_path_index_digest_is_documented(tmp_path: Path) -> None:
+    schema_path = Path(__file__).resolve().parents[3] / "schemas" / "vip_fvs" / "pilot_authorization.v2.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema, format_checker=FormatChecker())
+
+    payload = _extended_authorization_payload(tmp_path, query="target phrase", include_v2=True)
+    # Historical ASCII v2 preimage matches canonical_query_digest and canonical_index_digest
+    assert payload["query_digest"] == hashlib.sha256(
+        json.dumps("target phrase", sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    assert payload["index_digest"] == hashlib.sha256(
+        json.dumps(str(Path(str(payload["index_root"])).resolve()), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    assert validator.is_valid(payload)
+
+    path = tmp_path / "ascii-v2.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    auth = pilot_authorization.load_pilot_authorization(path)
+    assert auth.schema_version == "vip_fvs.pilot_authorization.v2"
+    doc = pilot_authorization.canonical_index_digest.__doc__ or ""
+    assert "Deferred contract limitation" in doc
+    assert "Principal Architect ADR" in doc
+

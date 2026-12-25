@@ -13,7 +13,12 @@ import json
 from pathlib import Path
 import re
 
-from .pilot_authorization import PilotAuthorization, PilotAuthorizationError
+from .pilot_authorization import (
+    PilotAuthorization,
+    PilotAuthorizationError,
+    canonical_index_digest,
+    canonical_record_digest,
+)
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -178,34 +183,7 @@ def _refuse(code: str) -> PilotAuthorizationError:
 
 def _loaded_authorization_record_digest(authorization: PilotAuthorization) -> str:
     """Reconstruct the canonical extended record before trusting its loader claim."""
-    body: dict[str, Any] = {
-        "source_path": str(authorization.source_path),
-        "source_sha256": authorization.source_sha256,
-        "purpose": authorization.purpose,
-        "model_root": str(authorization.model_root),
-        "model_revision": authorization.model_revision,
-        "weights_sha256": authorization.weights_sha256,
-        "runtime_root": str(authorization.runtime_root),
-        "index_root": str(authorization.index_root),
-        "output_root": str(authorization.output_root),
-        "allowed_stages": list(authorization.allowed_stages),
-        "authorization_id": authorization.authorization_id,
-        "source_revision_id": authorization.source_revision_id,
-        "query_digest": authorization.query_digest,
-        "semantic_space_id": authorization.semantic_space_id,
-        "model_identity": authorization.model_identity,
-        "index_digest": authorization.index_digest,
-        "local_only": authorization.local_only,
-        "expires_at": authorization.expires_at,
-        "revoked": authorization.revoked,
-        "selected_stream_index": authorization.selected_stream_index,
-        "policy_digest": authorization.policy_digest,
-        "scope_digest": authorization.scope_digest,
-    }
-    if authorization.corpus_separation_ref is not None or authorization.schema_version is not None:
-        body["corpus_separation_ref"] = authorization.corpus_separation_ref
-        body["schema_version"] = authorization.schema_version
-    return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+    return canonical_record_digest(authorization)
 
 
 def _valid_stream_index(value: Any) -> bool:
@@ -283,9 +261,7 @@ def _validate_authorization_common(
     for matched, name in checks:
         if not matched:
             raise _refuse(f"QUERY_ANALYSIS_{name}_SCOPE_MISMATCH")
-    expected_index_digest = hashlib.sha256(
-        json.dumps(str(Path(scope.index_root).resolve()), sort_keys=True, separators=(",", ":")).encode()
-    ).hexdigest()
+    expected_index_digest = canonical_index_digest(scope.index_root)
     if authorization.index_digest != expected_index_digest:
         raise _refuse("QUERY_ANALYSIS_INDEX_DIGEST_MISMATCH")
     return authorization

@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from vip_fvs import cli
+from vip_fvs.pilot_authorization import canonical_record_digest
 
 
 class RuntimeReached(RuntimeError):
@@ -41,7 +42,9 @@ def _owner(tmp_path: Path, source: Path, **overrides: object) -> SimpleNamespace
         "scope_digest": "c" * 64, "record_digest": "d" * 64,
     }
     values.update(overrides)
-    return SimpleNamespace(**values)
+    owner = SimpleNamespace(**values)
+    owner.record_digest = canonical_record_digest(owner)
+    return owner
 
 
 def _args(tmp_path: Path, source: Path) -> SimpleNamespace:
@@ -85,6 +88,7 @@ def test_scope_mismatch_is_rejected_before_real_runtime(
 ) -> None:
     args, owner = auth_boundary
     setattr(owner, field, value)
+    owner.record_digest = canonical_record_digest(owner)
     monkeypatch.setattr(cli, "_real_runtime", lambda _args: pytest.fail("_real_runtime reached"))
     with pytest.raises(SystemExit, match=reason):
         cli._prepare_real(args)
@@ -103,6 +107,7 @@ def test_expiry_revocation_and_operation_scope_fail_before_real_runtime(
 ) -> None:
     args, owner = auth_boundary
     setattr(owner, field, value)
+    owner.record_digest = canonical_record_digest(owner)
     monkeypatch.setattr(cli, "_real_runtime", lambda _args: pytest.fail("_real_runtime reached"))
     with pytest.raises(SystemExit, match=reason):
         cli._prepare_real(args)
@@ -118,6 +123,7 @@ def test_malformed_locality_and_stream_scope_fail_before_real_runtime(
 ) -> None:
     args, owner = auth_boundary
     setattr(owner, field, value)
+    owner.record_digest = canonical_record_digest(owner)
     monkeypatch.setattr(cli, "_real_runtime", lambda _args: pytest.fail("_real_runtime reached"))
     with pytest.raises(SystemExit, match=reason):
         cli._prepare_real(args)

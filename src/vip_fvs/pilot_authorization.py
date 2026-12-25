@@ -37,6 +37,21 @@ _FIELDS = frozenset(
 _PREPARE_FIELDS = frozenset({"authorization_id", "source_revision_id", "query_digest", "semantic_space_id", "model_identity",
                              "index_digest", "local_only", "expires_at", "revoked", "selected_stream_index",
                              "record_digest", "policy_digest", "scope_digest"})
+_EXTENDED_OPTIONAL_FIELDS = (
+    "authorization_id",
+    "source_revision_id",
+    "model_identity",
+    "query_digest",
+    "semantic_space_id",
+    "index_digest",
+    "expires_at",
+    "selected_stream_index",
+    "record_digest",
+    "policy_digest",
+    "scope_digest",
+    "corpus_separation_ref",
+    "schema_version",
+)
 _SHA256 = 64
 _REQUIRED_STAGES = frozenset({"decode", "embed", "index"})
 _CORPUS_REF_FIELD = "corpus_separation_ref"
@@ -72,6 +87,64 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
             raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
         result[key] = value
     return result
+
+
+def _is_extended_authorization(authorization: Any) -> bool:
+    return any(getattr(authorization, name, None) is not None for name in _EXTENDED_OPTIONAL_FIELDS)
+
+
+def canonical_query_digest(query: str) -> str:
+    """Return the canonical UTF-8 SHA-256 digest for a whitespace-trimmed query."""
+    canonical = json.dumps(query.strip(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def canonical_index_digest(index_root: Path | str) -> str:
+    """Return the v2 path-string SHA-256 digest for a resolved ``index_root``.
+
+    Deferred contract limitation: this helper intentionally preserves the
+    ``pilot_authorization.v2`` resolved-path preimage for backward compatibility
+    with existing v2 fixtures. It does NOT bind ``index_digest`` to index
+    manifest or content bytes (see ``docs/architecture/CANONICAL_CONTRACTS.md``
+    Sections 1 and 6); content-bound index digests remain deferred pending a
+    Principal Architect ADR and schema migration.
+    """
+    resolved = str(Path(index_root).resolve())
+    return hashlib.sha256(json.dumps(resolved, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def canonical_record_digest(authorization: Any) -> str:
+    """Reconstruct the canonical SHA-256 record digest over extended authorization fields."""
+    body: dict[str, Any] = {
+        "source_path": str(authorization.source_path),
+        "source_sha256": authorization.source_sha256,
+        "purpose": authorization.purpose,
+        "model_root": str(authorization.model_root),
+        "model_revision": authorization.model_revision,
+        "weights_sha256": authorization.weights_sha256,
+        "runtime_root": str(authorization.runtime_root),
+        "index_root": str(authorization.index_root),
+        "output_root": str(authorization.output_root),
+        "allowed_stages": list(authorization.allowed_stages),
+        "authorization_id": authorization.authorization_id,
+        "source_revision_id": authorization.source_revision_id,
+        "query_digest": authorization.query_digest,
+        "semantic_space_id": authorization.semantic_space_id,
+        "model_identity": authorization.model_identity,
+        "index_digest": authorization.index_digest,
+        "local_only": authorization.local_only,
+        "expires_at": authorization.expires_at,
+        "revoked": authorization.revoked,
+        "selected_stream_index": authorization.selected_stream_index,
+        "policy_digest": authorization.policy_digest,
+        "scope_digest": authorization.scope_digest,
+    }
+    if getattr(authorization, "corpus_separation_ref", None) is not None or getattr(authorization, "schema_version", None) is not None:
+        body["corpus_separation_ref"] = authorization.corpus_separation_ref
+        body["schema_version"] = authorization.schema_version
+    return hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -129,6 +202,7 @@ class PilotAuthorization:
             raise _fail("PILOT_AUTHORIZATION_REQUIRED_STAGE_ABSENT")
         if self.query_digest is not None: _digest(self.query_digest, "query_digest")
         if self.index_digest is not None: _digest(self.index_digest, "index_digest")
+        if self.record_digest is not None: _digest(self.record_digest, "record_digest")
         if self.policy_digest is not None: _digest(self.policy_digest, "policy_digest")
         if self.scope_digest is not None: _digest(self.scope_digest, "scope_digest")
         if self.corpus_separation_ref is not None:
@@ -149,7 +223,10 @@ class PilotAuthorization:
                 raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID") from exc
             if expiry.tzinfo is None or expiry.utcoffset() is None:
                 raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID")
-        if self.local_only is not None and self.local_only is not True:
+        if _is_extended_authorization(self):
+            if self.local_only is not True:
+                raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
+        elif self.local_only is not None and self.local_only is not True:
             raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
         if self.selected_stream_index is not None and (type(self.selected_stream_index) is not int or self.selected_stream_index < 0):
             raise _fail("PILOT_AUTHORIZATION_STREAM_INVALID")
@@ -176,6 +253,8 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
     if extended:
         if type(raw.get("revoked")) is not bool:
             raise _fail("PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID")
+        if raw.get("local_only") is not True:
+            raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
         supplied = raw.get("record_digest")
         body = dict(raw); body.pop("record_digest", None)
         expected = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
@@ -246,7 +325,10 @@ def require_pilot_authorization(
         raise _fail("REAL_MEDIA_AUTHORIZATION_REQUIRED")
     if authorization.revoked:
         raise _fail("PILOT_AUTHORIZATION_REVOKED")
-    if authorization.local_only is False:
+    if _is_extended_authorization(authorization):
+        if authorization.local_only is not True:
+            raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
+    elif authorization.local_only is not None and authorization.local_only is not True:
         raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
     if authorization.expires_at is not None:
         try:
@@ -301,14 +383,26 @@ def require_prepare_authorization(
     verify_source_digest: bool = True,
 ) -> None:
     """Validate the extended REAL prepare envelope before model construction."""
-    if authorization is None or authorization.record_digest is None:
+    if authorization is None or getattr(authorization, "record_digest", None) is None:
         raise _fail("PREPARE_AUTHORIZATION_RECORD_DIGEST_REQUIRED")
+    try:
+        _digest(authorization.record_digest, "record_digest")
+    except PilotAuthorizationError as exc:
+        raise _fail("PREPARE_AUTHORIZATION_RECORD_DIGEST_INVALID") from exc
+    if getattr(authorization, "local_only", None) is not True:
+        raise _fail("PREPARE_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
     required = ("authorization_id", "source_revision_id", "query_digest", "semantic_space_id",
                 "model_identity", "index_digest", "local_only", "expires_at", "policy_digest", "scope_digest")
     if any(getattr(authorization, field, None) is None for field in required):
         raise _fail("PREPARE_AUTHORIZATION_EXACT_SCOPE_REQUIRED")
-    if not authorization.local_only or authorization.revoked:
-        raise _fail("PREPARE_AUTHORIZATION_REVOKED" if authorization.revoked else "PREPARE_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
+    try:
+        expected_record_digest = canonical_record_digest(authorization)
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise _fail("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH") from exc
+    if authorization.record_digest != expected_record_digest:
+        raise _fail("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+    if authorization.revoked:
+        raise _fail("PREPARE_AUTHORIZATION_REVOKED")
     source = Path(source_path)
     if not _same_path(authorization.source_path, source):
         raise _fail("PREPARE_AUTHORIZATION_SOURCE_PATH_MISMATCH")
@@ -317,7 +411,7 @@ def require_prepare_authorization(
     # compare source bytes only after this complete scope validation succeeds.
     if source_revision_id != authorization.source_revision_id:
         raise _fail("PREPARE_AUTHORIZATION_SOURCE_REVISION_ID_MISMATCH")
-    query_digest = hashlib.sha256(json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    query_digest = canonical_query_digest(query)
     if query_digest != authorization.query_digest:
         raise _fail("PREPARE_AUTHORIZATION_QUERY_DIGEST_MISMATCH")
     if not _same_path(authorization.model_root, Path(model_root)):
@@ -332,7 +426,7 @@ def require_prepare_authorization(
         raise _fail("PREPARE_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
     if not _same_path(authorization.index_root, Path(index_root)):
         raise _fail("PREPARE_AUTHORIZATION_INDEX_ROOT_MISMATCH")
-    if authorization.index_digest != hashlib.sha256(json.dumps(str(Path(index_root).resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest():
+    if authorization.index_digest != canonical_index_digest(index_root):
         raise _fail("PREPARE_AUTHORIZATION_INDEX_DIGEST_MISMATCH")
     if not _same_path(authorization.output_root, Path(output_root)):
         raise _fail("PREPARE_AUTHORIZATION_OUTPUT_ROOT_MISMATCH")
@@ -378,4 +472,14 @@ def require_snapshot_lifecycle(authorization: PilotAuthorization | None, *, requ
         raise _fail("PILOT_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
 
 
-__all__ = ["PilotAuthorization", "PilotAuthorizationError", "load_pilot_authorization", "require_pilot_authorization", "require_prepare_authorization", "require_snapshot_lifecycle"]
+__all__ = [
+    "PilotAuthorization",
+    "PilotAuthorizationError",
+    "canonical_index_digest",
+    "canonical_query_digest",
+    "canonical_record_digest",
+    "load_pilot_authorization",
+    "require_pilot_authorization",
+    "require_prepare_authorization",
+    "require_snapshot_lifecycle",
+]
