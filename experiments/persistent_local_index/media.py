@@ -26,7 +26,6 @@ import math
 import re
 import subprocess
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from pathlib import Path
 
@@ -136,6 +135,79 @@ def probe_stream(video: Path, *, stream_index: int | None = None) -> StreamInfo:
     )
 
 
+def probe_stream_pts(video: Path, info: StreamInfo) -> frozenset[int]:
+    """Probe integer packet PTS values for ``info.stream_index`` via ffprobe.
+
+    Verifies that the probed stream ``time_base`` matches ``info`` before
+    returning the set of observed non-negative integer packet PTS values.
+    Never invokes ``FORBIDDEN_ENUMERATION_FLAG`` (``-show_frames``).
+    """
+    video = Path(video)
+    completed = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            str(info.stream_index),
+            "-show_entries",
+            "stream=index,time_base:packet=pts",
+            "-of",
+            "json",
+            str(video),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    payload = json.loads(completed.stdout)
+    if not isinstance(payload, dict):
+        raise ValueError("STREAM_PTS_PROBE_INVALID")
+    streams = payload.get("streams")
+    if not isinstance(streams, list) or not streams:
+        raise ValueError("STREAM_TIMEBASE_MISSING")
+    matched_stream = None
+    for candidate in streams:
+        if not isinstance(candidate, dict):
+            continue
+        candidate_index = candidate.get("index")
+        if type(candidate_index) is int and candidate_index == info.stream_index:
+            matched_stream = candidate
+            break
+    if matched_stream is None:
+        raise ValueError(f"STREAM_INDEX_NOT_FOUND:{info.stream_index}")
+    raw_timebase = str(matched_stream.get("time_base") or "")
+    if "/" not in raw_timebase:
+        raise ValueError(f"STREAM_TIMEBASE_INVALID:{raw_timebase!r}")
+    try:
+        num_text, den_text = raw_timebase.split("/", 1)
+        num, den = int(num_text), int(den_text)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"STREAM_TIMEBASE_INVALID:{raw_timebase!r}") from exc
+    if num <= 0 or den <= 0:
+        raise ValueError(f"STREAM_TIMEBASE_INVALID:{raw_timebase!r}")
+    if num * info.timebase_den != info.timebase_num * den:
+        raise ValueError(
+            f"STREAM_TIMEBASE_MISMATCH:{num}/{den}!={info.timebase_num}/{info.timebase_den}"
+        )
+    packets = payload.get("packets")
+    if not isinstance(packets, list):
+        raise ValueError("STREAM_PTS_PACKETS_MISSING")
+    stream_pts: set[int] = set()
+    for packet in packets:
+        if not isinstance(packet, dict):
+            continue
+        raw_pts = packet.get("pts")
+        if raw_pts is None or isinstance(raw_pts, bool):
+            continue
+        if isinstance(raw_pts, int):
+            if raw_pts >= 0:
+                stream_pts.add(raw_pts)
+        elif isinstance(raw_pts, str) and re.fullmatch(r"[0-9]+", raw_pts):
+            stream_pts.add(int(raw_pts))
+    return frozenset(stream_pts)
+
+
 def sample_one_pass(
     video: Path, every_seconds: float, staging_dir: Path, *, stream_index: int | None = None
 ) -> list[SampledFrame]:
@@ -184,30 +256,22 @@ def sample_one_pass(
     if len(matches) != len(images):
         raise ValueError(f"SAMPLE_PTS_MISMATCH:{len(images)}!={len(matches)}")
 
+    stream_pts = probe_stream_pts(video, info)
+
     frames: list[SampledFrame] = []
     for image_path, match in zip(images, matches):
-        raw_pts_time = match.group("pts_time")
-        try:
-            pts_time = float(raw_pts_time)
-            exact_time = Fraction(Decimal(raw_pts_time))
-        except (ValueError, InvalidOperation, ZeroDivisionError) as exc:
-            raise ValueError(f"INVALID_PTS_TIME:{raw_pts_time!r}") from exc
-        if not math.isfinite(pts_time) or pts_time < 0:
-            raise ValueError(f"INVALID_PTS_TIME:{raw_pts_time!r}")
         raw_pts = match.group("pts")
         if raw_pts is None:
             raise ValueError("SAMPLE_PTS_NOT_OBSERVED")
         if not re.fullmatch(r"[0-9]+", raw_pts):
             raise ValueError(f"INVALID_PTS:{raw_pts!r}")
         pts = int(raw_pts)
-        reconstructed = Fraction(pts * info.timebase_num, info.timebase_den)
-        tolerance = min(max(1e-6, abs(pts_time) * 1e-5),
-                        0.49 * info.timebase_num / info.timebase_den)
-        if pts < 0 or abs(float(reconstructed - exact_time)) > tolerance:
+        if pts < 0 or pts not in stream_pts:
             raise ValueError(
-                f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts_time}:{pts}:"
+                f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts}:"
                 f"{info.timebase_num}/{info.timebase_den}"
             )
+        pts_time = float(Fraction(pts * info.timebase_num, info.timebase_den))
         if frames and pts == frames[-1].pts:
             raise ValueError(f"DUPLICATE_PTS:{pts}")
         if frames and pts < frames[-1].pts:

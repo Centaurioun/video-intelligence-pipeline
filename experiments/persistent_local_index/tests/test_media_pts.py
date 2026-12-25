@@ -13,16 +13,19 @@ from __future__ import annotations
 
 import json
 import subprocess
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
 from PIL import Image
 
 from persistent_local_index.media import (
+    FORBIDDEN_ENUMERATION_FLAG,
     SampledFrame,
     StreamInfo,
     make_thumbnail,
     probe_stream,
+    probe_stream_pts,
     sample_one_pass,
     sha256_file,
 )
@@ -254,10 +257,15 @@ def test_audio_first_stream_uses_absolute_ffprobe_index(monkeypatch, tmp_path: P
     def run(cmd, **kwargs):
         calls.append(cmd)
         if cmd[0] == "ffprobe":
+            if any("packet=pts" in str(arg) for arg in cmd):
+                return SimpleNamespace(stdout=json.dumps({
+                    "streams": [{"index": 1, "time_base": "1/1000"}],
+                    "packets": [{"pts": 0}],
+                }), stderr="", returncode=0)
             return SimpleNamespace(stdout=json.dumps({"streams": [
                 {"index": 1, "codec_type": "video", "time_base": "1/1000",
                  "codec_name": "h264", "width": 16, "height": 16}
-            ]}), stderr="")
+            ]}), stderr="", returncode=0)
         (tmp_path / "stage" / "s_000001.png").write_bytes(b"generated pixel")
         return SimpleNamespace(stdout="", stderr=(
             "[Parsed_showinfo_1] config in time_base: 1/1000, frame_rate: 25/1\n"
@@ -267,6 +275,9 @@ def test_audio_first_stream_uses_absolute_ffprobe_index(monkeypatch, tmp_path: P
     assert frames[0].pts == 0
     assert any("0:1" in cmd for cmd in calls if cmd[0] == "ffmpeg")
     assert calls[0][calls[0].index("-select_streams") + 1] == "v"
+    packet_probes = [cmd for cmd in calls if cmd[0] == "ffprobe" and any("packet=pts" in str(a) for a in cmd)]
+    assert len(packet_probes) == 1
+    assert packet_probes[0][packet_probes[0].index("-select_streams") + 1] == "1"
 
 
 @pytest.mark.parametrize("stderr,code", [
@@ -299,6 +310,11 @@ def test_sampler_refuses_missing_invalid_or_inconsistent_pts(
 
     def run(cmd, **kwargs):
         if cmd[0] == "ffprobe":
+            if any("packet=pts" in str(arg) for arg in cmd):
+                return SimpleNamespace(stdout=json.dumps({
+                    "streams": [{"index": 0, "time_base": "1/1000"}],
+                    "packets": [{"pts": 0}, {"pts": 1}],
+                }), stderr="", returncode=0)
             return SimpleNamespace(stdout=json.dumps({"streams": [{
                 "index": 0, "codec_type": "video", "time_base": "1/1000",
             }]}))
@@ -322,6 +338,11 @@ def test_sampler_refuses_duplicate_pts_for_distinct_decoded_frames(monkeypatch, 
 
     def run(cmd, **kwargs):
         if cmd[0] == "ffprobe":
+            if any("packet=pts" in str(arg) for arg in cmd):
+                return SimpleNamespace(stdout=json.dumps({
+                    "streams": [{"index": 0, "time_base": "1/1000"}],
+                    "packets": [{"pts": 0}],
+                }), stderr="", returncode=0)
             return SimpleNamespace(stdout=json.dumps({"streams": [{
                 "index": 0, "codec_type": "video", "time_base": "1/1000",
             }]}), stderr="", returncode=0)
@@ -349,6 +370,11 @@ def test_nonuniform_vfr_pts_never_uses_nominal_fps(monkeypatch, tmp_path: Path):
     )
     def run(cmd, **kwargs):
         if cmd[0] == "ffprobe":
+            if any("packet=pts" in str(arg) for arg in cmd):
+                return SimpleNamespace(stdout=json.dumps({
+                    "streams": [{"index": 0, "time_base": "1/1000"}],
+                    "packets": [{"pts": 0}, {"pts": 40}, {"pts": 120}],
+                }), stderr="", returncode=0)
             return SimpleNamespace(stdout=json.dumps({"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}]}))
         for i in range(1, 4):
             (tmp_path / "stage" / f"s_{i:06d}.png").write_bytes(b"generated pixel")
@@ -380,3 +406,158 @@ def test_generated_audio_first_video_stream_binds_sample_pts_to_selected_pixels(
     assert sha256_file(video) == before
     if vfr:
         assert len({frame.pts for frame in frames}) == len(frames)
+
+
+@pytest.mark.parametrize(("timebase_num", "timebase_den"), [
+    (1, 90_000),
+    (1, 1_000_000),
+])
+@pytest.mark.parametrize("seconds", [10, 300, 7200])
+def test_sampler_accepts_long_video_pts_across_timebases_with_rounded_showinfo(
+    monkeypatch, tmp_path: Path, timebase_num: int, timebase_den: int, seconds: int,
+) -> None:
+    from types import SimpleNamespace
+
+    # Pick an integer PTS with a non-terminating decimal seconds value (seconds + 1/30s)
+    # so %.6g showinfo formatting introduces rounding error well beyond 0.49 ticks.
+    pts_values = [0, int(round((seconds + 1 / 30) * timebase_den / timebase_num))]
+    timebase_str = f"{timebase_num}/{timebase_den}"
+    stderr_lines = [f"[Parsed_showinfo_1] config in time_base: {timebase_str}, frame_rate: 30/1\n"]
+    for idx, pts in enumerate(pts_values):
+        lossy_pts_time = f"{pts * timebase_num / timebase_den:.6g}"
+        stderr_lines.append(f"[Parsed_showinfo_1] n: {idx} pts: {pts} pts_time:{lossy_pts_time}\n")
+
+    calls: list[list[str]] = []
+
+    def run(cmd, **kwargs):
+        calls.append([str(c) for c in cmd])
+        if cmd[0] == "ffprobe":
+            if any("packet=pts" in str(arg) for arg in cmd):
+                return SimpleNamespace(stdout=json.dumps({
+                    "streams": [{"index": 0, "time_base": timebase_str}],
+                    "packets": [{"pts": p} for p in pts_values] + [{"pts": None}, {"pts": "N/A"}],
+                }), stderr="", returncode=0)
+            return SimpleNamespace(stdout=json.dumps({"streams": [{
+                "index": 0, "codec_type": "video", "time_base": timebase_str,
+                "codec_name": "h264", "width": 32, "height": 32,
+            }]}), stderr="", returncode=0)
+        stage = tmp_path / "stage"
+        stage.mkdir(exist_ok=True)
+        for i in range(1, len(pts_values) + 1):
+            (stage / f"s_{i:06d}.png").write_bytes(b"generated pixel")
+        return SimpleNamespace(stdout="", stderr="".join(stderr_lines), returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    frames = sample_one_pass(tmp_path / "long.mp4", 10.0, tmp_path / "stage")
+    assert [f.pts for f in frames] == pts_values
+    assert [f.pts_time for f in frames] == [
+        float(Fraction(p * timebase_num, timebase_den)) for p in pts_values
+    ]
+    flat = " ".join(" ".join(c) for c in calls)
+    assert FORBIDDEN_ENUMERATION_FLAG not in flat
+    assert "packet=pts" in flat
+
+
+@pytest.mark.parametrize(("timebase_num", "timebase_den"), [
+    (1, 90_000),
+    (1, 1_000_000),
+])
+@pytest.mark.parametrize("seconds", [10, 300, 7200])
+def test_sampler_rejects_fabricated_pts_absent_from_ffprobe_across_timebases(
+    monkeypatch, tmp_path: Path, timebase_num: int, timebase_den: int, seconds: int,
+) -> None:
+    from types import SimpleNamespace
+
+    valid_pts = int(round((seconds + 1 / 30) * timebase_den / timebase_num))
+    fabricated_pts = valid_pts + 1
+    timebase_str = f"{timebase_num}/{timebase_den}"
+    lossy_pts_time = f"{fabricated_pts * timebase_num / timebase_den:.6g}"
+
+    def run(cmd, **kwargs):
+        if cmd[0] == "ffprobe":
+            if any("packet=pts" in str(arg) for arg in cmd):
+                return SimpleNamespace(stdout=json.dumps({
+                    "streams": [{"index": 0, "time_base": timebase_str}],
+                    "packets": [{"pts": 0}, {"pts": valid_pts}],
+                }), stderr="", returncode=0)
+            return SimpleNamespace(stdout=json.dumps({"streams": [{
+                "index": 0, "codec_type": "video", "time_base": timebase_str,
+            }]}), stderr="", returncode=0)
+        stage = tmp_path / "stage"
+        stage.mkdir(exist_ok=True)
+        (stage / "s_000001.png").write_bytes(b"generated pixel")
+        return SimpleNamespace(stdout="", stderr=(
+            f"[Parsed_showinfo_1] config in time_base: {timebase_str}\n"
+            f"[Parsed_showinfo_1] n: 0 pts: {fabricated_pts} pts_time:{lossy_pts_time}\n"
+        ), returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(ValueError, match="SAMPLE_PTS_ROUNDTRIP_FAILED"):
+        sample_one_pass(tmp_path / "long.mp4", 10.0, tmp_path / "stage")
+
+
+@pytest.mark.parametrize(("payload", "code"), [
+    ({"streams": [], "packets": []}, "STREAM_TIMEBASE_MISSING"),
+    ({"streams": [{"index": 1, "time_base": "1/90000"}], "packets": []}, "STREAM_INDEX_NOT_FOUND"),
+    ({"streams": [{"index": 0, "time_base": "invalid"}], "packets": []}, "STREAM_TIMEBASE_INVALID"),
+    ({"streams": [{"index": 0, "time_base": "1/1000"}], "packets": []}, "STREAM_TIMEBASE_MISMATCH"),
+    ({"streams": [{"index": 0, "time_base": "1/90000"}]}, "STREAM_PTS_PACKETS_MISSING"),
+])
+def test_probe_stream_pts_rejects_timebase_mismatch_or_invalid_payload(
+    monkeypatch, tmp_path: Path, payload: dict, code: str,
+) -> None:
+    from types import SimpleNamespace
+
+    info = StreamInfo(
+        stream_index=0, codec="h264", width=32, height=32,
+        timebase_num=1, timebase_den=90_000, duration_seconds=10.0,
+    )
+    monkeypatch.setattr(
+        subprocess, "run",
+        lambda cmd, **kwargs: SimpleNamespace(stdout=json.dumps(payload), stderr="", returncode=0),
+    )
+    with pytest.raises(ValueError, match=code):
+        probe_stream_pts(tmp_path / "fixture.mp4", info)
+
+
+def test_generated_long_mp4_90khz_crosscheck_and_no_show_frames(monkeypatch, tmp_path: Path) -> None:
+    video = tmp_path / "long-90k.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=32x32:rate=30:duration=12",
+         "-c:v", "libx264", "-bf", "2", "-video_track_timescale", "90000", "-y", str(video)],
+        capture_output=True, text=True, check=True,
+    )
+    calls: list[list[str]] = []
+    real_run = subprocess.run
+
+    def spy(cmd, *args, **kwargs):
+        calls.append([str(c) for c in cmd])
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", spy)
+    info = probe_stream(video)
+    assert (info.timebase_num, info.timebase_den) == (1, 90_000)
+    frames = sample_one_pass(video, 1.15, tmp_path / "samples")
+    assert len(frames) >= 10
+    assert frames[-1].pts_time >= 10.0
+    for frame in frames:
+        assert frame.pts_time == float(Fraction(frame.pts * info.timebase_num, info.timebase_den))
+    flat = " ".join(" ".join(c) for c in calls)
+    assert FORBIDDEN_ENUMERATION_FLAG not in flat
+    assert "packet=pts" in flat
+
+
+def test_generated_vfr_mkv_crosscheck(tmp_path: Path) -> None:
+    video = tmp_path / "vfr-clip.mkv"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=32x32:rate=25:duration=2",
+         "-vf", "setpts='if(lt(N,5),N,5+(N-5)*2)'", "-fps_mode", "vfr",
+         "-c:v", "libx264", "-y", str(video)],
+        capture_output=True, text=True, check=True,
+    )
+    info = probe_stream(video)
+    frames = sample_one_pass(video, 0.3, tmp_path / "samples")
+    assert len(frames) >= 3
+    assert len({f.pts for f in frames}) == len(frames)
+    for frame in frames:
+        assert frame.pts_time == float(Fraction(frame.pts * info.timebase_num, info.timebase_den))
