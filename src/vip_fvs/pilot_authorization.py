@@ -416,6 +416,16 @@ def _require_retrieval_record_integrity(authorization: PilotAuthorization) -> No
     _require_nonempty_str(authorization.semantic_space_id, "PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_REQUIRED")
 
 
+def _require_optional_path(expected: Path, actual: Path | None, error_code: str) -> None:
+    if actual is not None and not _same_path(expected, Path(actual)):
+        raise _fail(error_code)
+
+
+def _require_matching_str(actual: Any, expected: Any, error_code: str) -> None:
+    if not isinstance(actual, str) or actual != expected:
+        raise _fail(error_code)
+
+
 def _require_retrieval_paths(
     authorization: PilotAuthorization,
     index_root: Path,
@@ -430,10 +440,12 @@ def _require_retrieval_paths(
     ).hexdigest()
     if authorization.index_digest != expected_index_digest:
         raise _fail("PILOT_AUTHORIZATION_INDEX_DIGEST_MISMATCH")
-    if output_root is not None and not _same_path(authorization.output_root, Path(output_root)):
-        raise _fail("PILOT_AUTHORIZATION_OUTPUT_ROOT_MISMATCH")
-    if model_root is not None and not _same_path(authorization.model_root, Path(model_root)):
-        raise _fail("PILOT_AUTHORIZATION_MODEL_ROOT_MISMATCH")
+    _require_optional_path(
+        authorization.output_root, output_root, "PILOT_AUTHORIZATION_OUTPUT_ROOT_MISMATCH"
+    )
+    _require_optional_path(
+        authorization.model_root, model_root, "PILOT_AUTHORIZATION_MODEL_ROOT_MISMATCH"
+    )
 
 
 def _require_retrieval_model_binding(
@@ -442,12 +454,15 @@ def _require_retrieval_model_binding(
     model_revision: str,
     weights_sha256: str,
 ) -> None:
-    if not isinstance(model_identity, str) or model_identity != authorization.model_identity:
-        raise _fail("PILOT_AUTHORIZATION_MODEL_IDENTITY_MISMATCH")
-    if not isinstance(model_revision, str) or model_revision != authorization.model_revision:
-        raise _fail("PILOT_AUTHORIZATION_MODEL_REVISION_MISMATCH")
-    if not isinstance(weights_sha256, str) or weights_sha256 != authorization.weights_sha256:
-        raise _fail("PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
+    _require_matching_str(
+        model_identity, authorization.model_identity, "PILOT_AUTHORIZATION_MODEL_IDENTITY_MISMATCH"
+    )
+    _require_matching_str(
+        model_revision, authorization.model_revision, "PILOT_AUTHORIZATION_MODEL_REVISION_MISMATCH"
+    )
+    _require_matching_str(
+        weights_sha256, authorization.weights_sha256, "PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH"
+    )
 
 
 def _require_retrieval_semantic_space(
