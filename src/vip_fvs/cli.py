@@ -1035,6 +1035,7 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
 def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
     """Validate on-disk model weights, processor assets, and revision before load."""
     from persistent_local_index.local_model import LocalModelSpec, validate_local_model
+    from persistent_local_index.model_profile import profile_semantic_space
     from persistent_local_index.model_space import (
         EMBEDDING_DIM,
         EMBEDDING_DTYPE,
@@ -1047,6 +1048,8 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
     from persistent_local_index.siglip2_native import (
         AUTHENTIC_TEXT_CONTRACT,
         PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+        build_declared_siglip2_base_profile,
+        require_declared_siglip2_device,
     )
 
     root = Path(args.model_root).resolve(strict=False)
@@ -1058,6 +1061,8 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
         or getattr(args, "weights_sha256", None) == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
         or (root / "tokenizer.model").is_file()
     )
+    if is_siglip2:
+        require_declared_siglip2_device(args.device)
 
     processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
     try:
@@ -1078,18 +1083,28 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
     )
     validate_local_model(spec)
 
-    text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
-    space = SemanticSpace(
-        args.model_identity,
-        args.model_revision,
-        args.weights_sha256,
-        processor_digest,
-        digest_image_preprocessing_assets(root),
-        text_contract,
-        EMBEDDING_DIM,
-        EMBEDDING_DTYPE,
-        "l2",
-    )
+    if is_siglip2:
+        profile = build_declared_siglip2_base_profile(
+            root,
+            model_identity=args.model_identity,
+            frozen_revision=args.model_revision,
+            weights_sha256=args.weights_sha256,
+            device=args.device,
+            text_preprocessing_contract=AUTHENTIC_TEXT_CONTRACT,
+        )
+        space = profile_semantic_space(profile)
+    else:
+        space = SemanticSpace(
+            args.model_identity,
+            args.model_revision,
+            args.weights_sha256,
+            processor_digest,
+            digest_image_preprocessing_assets(root),
+            TEXT_PREPROCESSING_CONTRACT,
+            EMBEDDING_DIM,
+            EMBEDDING_DTYPE,
+            "l2",
+        )
     return spec, space
 
 

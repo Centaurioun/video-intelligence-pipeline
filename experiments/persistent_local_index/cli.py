@@ -32,10 +32,15 @@ from persistent_local_index.model_space import (
     generation_spec_from_manifest,
     load_manifest,
 )
+from persistent_local_index.model_profile import profile_semantic_space
 from persistent_local_index.search import query_generation
 from persistent_local_index.siglip2_native import (
     AUTHENTIC_TEXT_CONTRACT,
+    DECLARED_SIGLIP2_DEVICE,
+    PINNED_SIGLIP2_BASE_REVISION,
     PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+    build_declared_siglip2_base_profile,
+    require_declared_siglip2_device,
 )
 
 FIXED_SAMPLING_INTERVAL_SECONDS = 4.5
@@ -56,20 +61,31 @@ def _build_space(args) -> SemanticSpace:
     model_identity = args.model_identity or model_root.name
     model_revision = args.model_revision
     is_siglip2 = _is_siglip2(model_root, weights_sha256, model_identity)
-    processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
-    if processor_assets is not None:
-        processor_digest = digest_processor_assets(model_root, asset_names=processor_assets)
-    else:
-        processor_digest = digest_processor_assets(model_root)
+    if is_siglip2:
+        device = require_declared_siglip2_device(
+            getattr(args, "device", DECLARED_SIGLIP2_DEVICE)
+        )
+        text_contract = (
+            "vip-v2-siglip2-base-224:text-synthetic:v1"
+            if getattr(args, "fake_embedder", False)
+            else AUTHENTIC_TEXT_CONTRACT
+        )
+        siglip2_identity = args.model_identity or "google/siglip2-base-patch16-224"
+        siglip2_revision = model_revision or PINNED_SIGLIP2_BASE_REVISION
+        profile = build_declared_siglip2_base_profile(
+            model_root,
+            model_identity=siglip2_identity,
+            frozen_revision=siglip2_revision,
+            weights_sha256=weights_sha256,
+            device=device,
+            text_preprocessing_contract=text_contract,
+        )
+        return profile_semantic_space(profile)
+    processor_digest = digest_processor_assets(model_root)
     preprocessing_asset = model_root / "preprocessor_config.json"
     if not preprocessing_asset.is_file():
         raise ValueError("PROCESSOR_ASSET_MISSING:preprocessor_config.json")
     image_digest = hashlib.sha256(preprocessing_asset.read_bytes()).hexdigest()
-    text_contract = TEXT_PREPROCESSING_CONTRACT
-    if is_siglip2:
-        text_contract = AUTHENTIC_TEXT_CONTRACT
-        if args.fake_embedder:
-            text_contract = "vip-v2-siglip2-base-224:text-synthetic:v1"
     return SemanticSpace(
         model_identity=model_identity,
         # Synthetic compatibility retains the historical digest-derived space;
@@ -78,7 +94,7 @@ def _build_space(args) -> SemanticSpace:
         weights_sha256=weights_sha256,
         processor_digest=processor_digest,
         image_preprocessing_digest=image_digest,
-        text_preprocessing_contract=text_contract,
+        text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT,
         embedding_dim=EMBEDDING_DIM,
         dtype="float32",
         normalization="l2",
@@ -179,6 +195,11 @@ def _cmd_index(args) -> int:
     if not input_path.exists():
         print(f"INPUT_NOT_FOUND:{input_path}", file=sys.stderr)
         return 2
+    is_siglip2 = _is_siglip2(
+        Path(args.model_root), args.weights_sha256, args.model_identity or Path(args.model_root).name
+    )
+    if is_siglip2:
+        require_declared_siglip2_device(args.device)
     device = require_device(args.device)
     if not args.fake_embedder and (not args.model_identity or not args.model_revision):
         raise ValueError("REAL_MODEL_IDENTITY_AND_REVISION_REQUIRED")
@@ -214,6 +235,11 @@ def _cmd_index(args) -> int:
 
 
 def _cmd_query(args) -> int:
+    is_siglip2 = _is_siglip2(
+        Path(args.model_root), args.weights_sha256, args.model_identity or Path(args.model_root).name
+    )
+    if is_siglip2:
+        require_declared_siglip2_device(args.device)
     device = require_device(args.device)
     if not args.fake_embedder and (not args.model_identity or not args.model_revision):
         raise ValueError("REAL_MODEL_IDENTITY_AND_REVISION_REQUIRED")

@@ -151,6 +151,96 @@ def test_validate_real_model_space_siglip2_base_never_demands_spiece_model(tmp_p
     assert space is not None
 
 
+def test_validate_real_model_space_siglip2_uses_effective_digest_and_rejects_mps(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    from vip_fvs import cli
+    from persistent_local_index.model_profile import (
+        _effective_image_preprocessing_digest,
+        profile_semantic_space,
+    )
+    from persistent_local_index.model_space import digest_image_preprocessing_assets
+    from persistent_local_index.siglip2_native import (
+        AUTHENTIC_TEXT_CONTRACT,
+        build_declared_siglip2_base_profile,
+    )
+
+    model_root = tmp_path / "siglip2-model"
+    weights_sha256 = _create_siglip2_dummy_model(model_root)
+    revision = "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+    args_cpu = SimpleNamespace(
+        model_root=str(model_root),
+        model_identity="google/siglip2-base-patch16-224",
+        model_revision=revision,
+        weights_sha256=weights_sha256,
+        device="cpu",
+    )
+    _spec, space = cli._validate_real_model_space(args_cpu)
+    expected_profile = build_declared_siglip2_base_profile(
+        model_root,
+        model_identity="google/siglip2-base-patch16-224",
+        frozen_revision=revision,
+        weights_sha256=weights_sha256,
+        device="cpu",
+        text_preprocessing_contract=AUTHENTIC_TEXT_CONTRACT,
+    )
+    assert space == profile_semantic_space(expected_profile)
+    assert space.image_preprocessing_digest == _effective_image_preprocessing_digest(expected_profile)
+    assert space.image_preprocessing_digest != digest_image_preprocessing_assets(model_root)
+
+    args_mps = SimpleNamespace(
+        model_root=str(model_root),
+        model_identity="google/siglip2-base-patch16-224",
+        model_revision=revision,
+        weights_sha256=weights_sha256,
+        device="mps",
+    )
+    with pytest.raises(ValueError, match="SIGLIP2_BACKEND_POLICY_UNSUPPORTED"):
+        cli._validate_real_model_space(args_mps)
+
+
+def test_validate_real_model_space_preserves_v1_raw_digest_and_mps_policy(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+    from vip_fvs import cli
+    from persistent_local_index.model_space import (
+        TEXT_PREPROCESSING_CONTRACT,
+        V1_PROCESSOR_ASSETS,
+        digest_image_preprocessing_assets,
+    )
+
+    v1_root = tmp_path / "v1-model"
+    v1_root.mkdir()
+    weights = b"v1-dummy-weights"
+    (v1_root / "model.safetensors").write_bytes(weights)
+    weights_sha = hashlib.sha256(weights).hexdigest()
+    (v1_root / "revision.txt").write_text(
+        "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed\n", encoding="utf-8"
+    )
+    for name in V1_PROCESSOR_ASSETS:
+        (v1_root / name).write_text(f'{{"asset": "{name}"}}\n', encoding="utf-8")
+
+    args_v1_cpu = SimpleNamespace(
+        model_root=str(v1_root),
+        model_identity="google/siglip-base-patch16-224",
+        model_revision="7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+        weights_sha256=weights_sha,
+        device="cpu",
+    )
+    _spec, space = cli._validate_real_model_space(args_v1_cpu)
+    assert space.text_preprocessing_contract == TEXT_PREPROCESSING_CONTRACT
+    assert space.image_preprocessing_digest == digest_image_preprocessing_assets(v1_root)
+
+    args_v1_mps = SimpleNamespace(
+        model_root=str(v1_root),
+        model_identity="google/siglip-base-patch16-224",
+        model_revision="7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed",
+        weights_sha256=weights_sha,
+        device="mps",
+    )
+    spec_mps, space_mps = cli._validate_real_model_space(args_v1_mps)
+    assert spec_mps.device == "mps"
+    assert space_mps.image_preprocessing_digest == digest_image_preprocessing_assets(v1_root)
+
+
 def test_query_local_cli_accepts_pilot_authorization_and_output_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
 ) -> None:

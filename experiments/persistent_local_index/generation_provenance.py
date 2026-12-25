@@ -18,7 +18,10 @@ from persistent_local_index.storage import (
     GenerationPaths, WriterLock, read_committed_counts, read_generation_state,
     require_committed_geometry,
 )
-from persistent_local_index.siglip2_native import authentic_session_matches_space
+from persistent_local_index.siglip2_native import (
+    DECLARED_SIGLIP2_DEVICE,
+    authentic_session_matches_space,
+)
 
 
 @dataclass(frozen=True)
@@ -170,7 +173,7 @@ def finalize_generation_receipt(
         spec.generation_id, spec.space_id, spec.sampling_policy_id,
         spec.sampling_policy_version, spec.sampling_interval_seconds,
         spec.selected_stream_policy, profile.model_id, profile.frozen_revision,
-        profile.weights_sha256, profile.processor_digest, profile.image_preprocessing_digest,
+        profile.weights_sha256, profile.processor_digest, spec.space.image_preprocessing_digest,
         session.runtime_identity, session.device, execution_authorization_ref,
         producer_source_sha, producer_source_tree_sha256, source_sha256s,
         rows, vector_bytes, artifacts,
@@ -228,6 +231,8 @@ def _verify_generation_receipt(
         "committed_rows": rows,
         "committed_vector_bytes": vector_bytes,
     }
+    if receipt.get("device") != DECLARED_SIGLIP2_DEVICE:
+        raise ValueError("SIGLIP2_BACKEND_POLICY_UNSUPPORTED")
     if (any(receipt.get(key) != value for key, value in expected_receipt_fields.items())
             or not isinstance(receipt.get("artifact_revision"), int)
             or receipt["artifact_revision"] < 1

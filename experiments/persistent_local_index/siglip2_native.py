@@ -20,13 +20,22 @@ from typing import Any, Callable, Protocol, Sequence, runtime_checkable
 
 import numpy as np
 
-from .model_profile import ModelProfile, validate_model_profile
+from .model_profile import (
+    ModelProfile,
+    _effective_image_preprocessing_digest,
+    validate_model_profile,
+)
 
 _PROFILE_DEVICE = {
     "cpu": "cpu",
     "pytorch-cpu": "cpu",
     "pytorch-mps": "mps",
 }
+
+DECLARED_SIGLIP2_DEVICE = "cpu"
+DECLARED_SIGLIP2_DEVICE_BACKEND = "pytorch-cpu"
+DECLARED_SIGLIP2_PRECISION_POLICY_ID = "siglip2-fp32-compute-fp32-output"
+DECLARED_SIGLIP2_PRECISION_POLICY_VERSION = 1
 
 _SESSION_METHODS = ("encode_image_paths", "encode_texts")
 
@@ -301,15 +310,83 @@ def open_siglip2_session(
 # --------------------------------------------------------------------------
 
 
+def require_declared_siglip2_device(device: str) -> str:
+    """Enforce the single declared SigLIP2 device policy (cpu / pytorch-cpu)."""
+    if device in ("mps", "pytorch-mps"):
+        raise ValueError("SIGLIP2_BACKEND_POLICY_UNSUPPORTED")
+    if device != DECLARED_SIGLIP2_DEVICE:
+        raise ValueError(f"UNSUPPORTED_DEVICE:{device!r}")
+    return device
+
+
+def require_declared_siglip2_backend(device_backend: str) -> str:
+    """Enforce the single declared SigLIP2 backend policy (pytorch-cpu)."""
+    if device_backend != DECLARED_SIGLIP2_DEVICE_BACKEND:
+        raise ValueError("SIGLIP2_BACKEND_POLICY_UNSUPPORTED")
+    return device_backend
+
+
+def build_declared_siglip2_base_profile(
+    model_root: Path | str,
+    *,
+    model_identity: str,
+    frozen_revision: str,
+    weights_sha256: str,
+    device: str = DECLARED_SIGLIP2_DEVICE,
+    text_preprocessing_contract: str = AUTHENTIC_TEXT_CONTRACT,
+    precision_policy_id: str = DECLARED_SIGLIP2_PRECISION_POLICY_ID,
+    precision_policy_version: int = DECLARED_SIGLIP2_PRECISION_POLICY_VERSION,
+) -> ModelProfile:
+    """Build a validated SigLIP2 Base profile bound to the declared CPU backend."""
+    require_declared_siglip2_device(device)
+    if precision_policy_id != DECLARED_SIGLIP2_PRECISION_POLICY_ID:
+        raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
+    root = Path(model_root)
+    from .model_space import (
+        SIGLIP2_BASE_PROCESSOR_ASSETS,
+        build_processor_asset_digests,
+        digest_image_preprocessing_assets,
+        digest_processor_assets,
+    )
+
+    asset_digests = build_processor_asset_digests(root, SIGLIP2_BASE_PROCESSOR_ASSETS)
+    processor_digest = digest_processor_assets(root, SIGLIP2_BASE_PROCESSOR_ASSETS)
+    image_preprocessing_digest = digest_image_preprocessing_assets(root)
+
+    profile = ModelProfile(
+        profile_id="vip-v2-siglip2-base-224",
+        model_id=model_identity,
+        family="siglip2",
+        frozen_revision=frozen_revision,
+        weights_sha256=weights_sha256,
+        processor_asset_digests=asset_digests,
+        processor_digest=processor_digest,
+        image_preprocessing_digest=image_preprocessing_digest,
+        text_preprocessing_contract=text_preprocessing_contract,
+        image_size=224,
+        patch_size=16,
+        embedding_dim=768,
+        output_dtype="float32",
+        normalization="l2",
+        loader_kind="siglip2-auto",
+        device_backend=DECLARED_SIGLIP2_DEVICE_BACKEND,
+        precision_policy_id=precision_policy_id,
+        precision_policy_version=precision_policy_version,
+    )
+    validate_model_profile(profile)
+    return profile
+
+
 def build_authentic_siglip2_base_profile(
     model_root: Path | str = PINNED_SIGLIP2_BASE_ROOT,
     *,
-    device_backend: str = "pytorch-cpu",
-    precision_policy_id: str = "siglip2-fp32-compute-fp32-output",
-    precision_policy_version: int = 1,
+    device_backend: str = DECLARED_SIGLIP2_DEVICE_BACKEND,
+    precision_policy_id: str = DECLARED_SIGLIP2_PRECISION_POLICY_ID,
+    precision_policy_version: int = DECLARED_SIGLIP2_PRECISION_POLICY_VERSION,
 ) -> ModelProfile:
     """Build a validated ModelProfile bound to the authentic SigLIP2 Base local files."""
-    if precision_policy_id != "siglip2-fp32-compute-fp32-output":
+    require_declared_siglip2_backend(device_backend)
+    if precision_policy_id != DECLARED_SIGLIP2_PRECISION_POLICY_ID:
         raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
     root = Path(model_root)
     weights = root / "model.safetensors"
@@ -369,12 +446,17 @@ def authentic_session_matches_space(session: object, space: object) -> bool:
     if not is_loader_issued_authentic_session(session):
         return False
     profile = session.profile
+    if (
+        profile.device_backend != DECLARED_SIGLIP2_DEVICE_BACKEND
+        or getattr(session, "device", None) != DECLARED_SIGLIP2_DEVICE
+    ):
+        return False
     bindings = (
         ("model_identity", profile.model_id),
         ("frozen_revision", profile.frozen_revision),
         ("weights_sha256", profile.weights_sha256),
         ("processor_digest", profile.processor_digest),
-        ("image_preprocessing_digest", profile.image_preprocessing_digest),
+        ("image_preprocessing_digest", _effective_image_preprocessing_digest(profile)),
         ("text_preprocessing_contract", profile.text_preprocessing_contract),
         ("embedding_dim", profile.embedding_dim),
         ("dtype", profile.output_dtype),
@@ -502,14 +584,16 @@ def open_authentic_siglip2_session(
     profile: ModelProfile | None = None,
     model_root: Path | str = PINNED_SIGLIP2_BASE_ROOT,
     *,
-    device: str = "cpu",
+    device: str = DECLARED_SIGLIP2_DEVICE,
 ) -> AuthenticSiglip2Session:
     """Open an authentic SigLIP2 Base native session loading local model assets.
 
-    Verifies profile consistency, absolute model root, weights digest, processor
-    asset digests, and explicit device availability (cpu or mps) without silent fallback.
-    Loads AutoProcessor and AutoModel with local_files_only=True and trust_remote_code=False.
+    Verifies single-backend policy (pytorch-cpu / cpu), profile consistency,
+    absolute model root, weights digest, and processor asset digests without
+    silent fallback. Loads AutoProcessor and AutoModel with
+    local_files_only=True and trust_remote_code=False.
     """
+    device = require_declared_siglip2_device(device)
     device = require_device(device)
     root = Path(model_root)
     if not root.is_absolute():
@@ -551,12 +635,14 @@ def _validate_authentic_open_profile(
     profile: ModelProfile | None, root: Path, device: str
 ) -> ModelProfile:
     if profile is None:
-        device_backend = "pytorch-mps" if device == "mps" else "pytorch-cpu"
-        return build_authentic_siglip2_base_profile(root, device_backend=device_backend)
+        return build_authentic_siglip2_base_profile(
+            root, device_backend=DECLARED_SIGLIP2_DEVICE_BACKEND
+        )
     validate_model_profile(profile)
     _validate_siglip2_base_profile(profile)
     _validate_profile_device(profile, device)
-    if profile.precision_policy_id != "siglip2-fp32-compute-fp32-output":
+    require_declared_siglip2_backend(profile.device_backend)
+    if profile.precision_policy_id != DECLARED_SIGLIP2_PRECISION_POLICY_ID:
         raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
     return profile
 
