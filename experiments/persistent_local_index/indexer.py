@@ -279,6 +279,7 @@ def index_one_source(
                 _check_locator_for_change_detection(observation, initial_fingerprint)
                 with conn:
                     _upsert_location(conn, observation)
+                    _supersede_unreferenced_objects(conn, source_sha256)
                 return SourceIndexResult(
                     display_path, source_sha256, disposition,
                     int(existing["row_start"]), int(existing["row_end"]), None,
@@ -323,6 +324,10 @@ def index_one_source(
                 generation, conn, row_width_bytes,
                 _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
             )
+            def _commit_location_and_supersede(tx_conn) -> None:
+                _upsert_location(tx_conn, observation)
+                _supersede_unreferenced_objects(tx_conn, source_sha256)
+
             row_start, row_end = append_source_segment(
                 generation,
                 conn,
@@ -332,11 +337,9 @@ def index_one_source(
                 normalized_vectors=vectors,
                 expected_dim=spec.space.embedding_dim,
                 stream_index=stream.stream_index,
+                on_commit=_commit_location_and_supersede,
                 _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
             )
-            with conn:
-                _upsert_location(conn, observation)
-                _supersede_unreferenced_objects(conn, source_sha256)
         finally:
             conn.close()
 

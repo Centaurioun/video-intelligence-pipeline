@@ -17,7 +17,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 import numpy as np
 
@@ -541,6 +541,7 @@ def append_source_segment(
     normalized_vectors: np.ndarray,
     expected_dim: int,
     stream_index: int | None = None,
+    on_commit: Callable[[sqlite3.Connection], None] | None = None,
     _v2_write_permit: object | None = None,
 ) -> tuple[int, int]:
     """Append one source's vectors and commit its provenance in one transaction.
@@ -636,6 +637,8 @@ def append_source_segment(
             "WHERE singleton=1",
             (row_end, new_bytes),
         )
+        if on_commit is not None:
+            on_commit(conn)
 
     # Mirror refresh happens strictly after the DB commit; a crash in between
     # leaves a stale-lower mirror that the next writer repairs.
