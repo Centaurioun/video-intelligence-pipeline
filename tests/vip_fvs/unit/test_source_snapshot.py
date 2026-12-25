@@ -54,7 +54,7 @@ def test_load_verified_snapshot_reuses_existing_object_without_copy(tmp_path: Pa
     )
     before = sorted(path.name for path in store.snapshots.iterdir())
 
-    reused = store.load_verified_snapshot(original.snapshot_path.parent.name)
+    reused = store.load_verified_snapshot(original.manifest_path.parent.name)
 
     assert reused == original
     assert sorted(path.name for path in store.snapshots.iterdir()) == before
@@ -91,7 +91,8 @@ def test_find_verified_snapshot_reuses_existing_without_copy(tmp_path: Path) -> 
 
 
 @pytest.mark.parametrize(("field", "value"), [
-    ("schema_version", 2),
+    ("schema_version", 3),
+    ("schema_version", 1),
     ("schema_version", True),
     ("retention", "expire_after_days:30"),
 ])

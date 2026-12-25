@@ -373,7 +373,7 @@ def test_revision_id_is_verbatim_provenance_not_byte_identity(tmp_path: Path) ->
     # digest: the digest, not the revision string, is the identity authority.
     assert snapshot_a.sha256 == snapshot_b.sha256 == _digest(content)
     assert snapshot_a.byte_count == snapshot_b.byte_count
-    assert snapshot_a.snapshot_path.parent.name != snapshot_b.snapshot_path.parent.name
+    assert snapshot_a.manifest_path.parent.name != snapshot_b.manifest_path.parent.name
 
     # The same revision label over different bytes does *not* preserve identity.
     store_c, _source_c, snapshot_c = _capture_bytes(
@@ -437,7 +437,7 @@ def test_bundle_and_receipt_carry_both_revision_strings_and_bind_by_digest(
     assert source["source_sha256"] == embedded["snapshot_sha256"] == snapshot.sha256
     assert source["source_byte_count"] == embedded["source_byte_count"]
     assert source["source_locator"] == embedded["source_locator"]
-    assert embedded["snapshot_id"] == snapshot.snapshot_path.parent.name
+    assert embedded["snapshot_id"] == snapshot.manifest_path.parent.name
     assert embedded["authorization_id"] == "authorization:synthetic"
     assert Path(embedded["snapshot_path"]).parent.parent.parent == (
         tmp_path / "snapshot-store"

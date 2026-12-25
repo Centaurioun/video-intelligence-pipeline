@@ -7,6 +7,8 @@ accidental changes and other users, not a malicious process under this user.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import ctypes
+import errno
 import fcntl
 import hashlib
 import json
@@ -15,6 +17,7 @@ from pathlib import Path
 import re
 import stat
 import struct
+import sys
 import uuid
 from typing import Any
 
@@ -38,7 +41,7 @@ class VerifiedSourceSnapshot:
 
     def as_evidence(self) -> dict[str, Any]:
         return {
-            "snapshot_id": self.snapshot_path.parent.name,
+            "snapshot_id": self.manifest_path.parent.name,
             "snapshot_path": str(self.snapshot_path),
             "manifest_path": str(self.manifest_path),
             "snapshot_sha256": self.sha256,
@@ -182,6 +185,67 @@ _DURATION_CONSISTENCY_STATES = ("MATCH", "MISMATCH")
 
 # D-2: the only stream handler admissible for a timing-bearing video trak.
 _VIDEO_STREAM_HANDLER = "vide"
+
+# macOS APFS clonefile(2) flag from <sys/clonefile.h>.
+_CLONE_NOFOLLOW = 0x0001
+_CLONEFILE_FALLBACK_ERRNOS = frozenset(
+    err for err in (
+        errno.EXDEV,
+        getattr(errno, "ENOTSUP", errno.EXDEV),
+        getattr(errno, "EOPNOTSUPP", errno.EXDEV),
+        errno.ENOSYS,
+    ) if isinstance(err, int)
+)
+_CAPTURE_METHODS = frozenset({"cas_reuse", "apfs_clonefile", "streaming_copy"})
+_RETENTION_POLICY = "retain_while_evidence_replayable"
+_THREAT_MODEL = (
+    "protects_against_other_users_and_accidental_changes_not_malicious_same_user_processes"
+)
+_V1_MANIFEST_FIELDS = frozenset({
+    "schema_version", "snapshot_id", "source_locator", "source_revision_id",
+    "authorization_id", "snapshot_sha256", "source_byte_count",
+    "max_source_bytes", "max_store_bytes", "retention", "threat_model",
+    "manifest_sha256",
+})
+_V2_MANIFEST_FIELDS = _V1_MANIFEST_FIELDS | frozenset({"blob_relpath", "capture_method"})
+
+
+def _blob_relpath(sha256: str) -> str:
+    return f"blobs/{sha256[:2]}/{sha256}"
+
+
+def _receipt_index_key(
+    expected_sha256: str,
+    source_locator: str,
+    authorization_id: str,
+    source_revision_id: str | None,
+) -> str:
+    payload = [expected_sha256, source_locator, authorization_id, source_revision_id]
+    return hashlib.sha256(_canonical_json(payload).encode("utf-8")).hexdigest()
+
+
+def _same_device(source_stat: os.stat_result, stage_fd: int) -> bool:
+    return source_stat.st_dev == os.fstat(stage_fd).st_dev
+
+
+def _clonefile_nofollow(source: Path, destination: Path) -> None:
+    """Create a private copy-on-write clone on macOS APFS with CLONE_NOFOLLOW."""
+    if sys.platform != "darwin":
+        raise OSError(errno.ENOSYS, "clonefile is only available on macOS")
+    try:
+        libc = ctypes.CDLL("libSystem.B.dylib", use_errno=True)
+    except OSError:
+        libc = ctypes.CDLL(None, use_errno=True)
+    clonefile_fn = getattr(libc, "clonefile", None)
+    if clonefile_fn is None:
+        raise OSError(errno.ENOSYS, "clonefile symbol unavailable")
+    clonefile_fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
+    clonefile_fn.restype = ctypes.c_int
+    ctypes.set_errno(0)
+    rc = clonefile_fn(os.fsencode(source), os.fsencode(destination), _CLONE_NOFOLLOW)
+    if rc != 0:
+        err = ctypes.get_errno()
+        raise OSError(err, os.strerror(err), str(source), None, str(destination))
 
 
 def _canonical_json(value: Any) -> str:
@@ -379,33 +443,24 @@ def _digest_fd(fd: int, *, limit: int | None = None) -> tuple[int, str]:
     return total, digest.hexdigest()
 
 
-def _read_snapshot_bytes(path: Path, *, limit: int) -> memoryview:
-    """Materialize snapshot bytes once through an O_NOFOLLOW descriptor.
+def _read_snapshot_bytes(path: Path, *, limit: int) -> bytes:
+    """Stream snapshot through an O_NOFOLLOW descriptor, buffering only ISO-BMFF metadata.
 
-    Returns a read-only view so the box-bounds validator and the timing parser
-    observe the same single materialization; the read is bounded by ``limit`` so
-    an oversized snapshot fails closed like the digest path does.
+    Computes full-file SHA-256 in 1 MiB chunks without allocating a full-file
+    ``bytearray(size)``, validates top-level box bounds, and returns a read-only
+    bytes buffer of ISO-BMFF metadata boxes carrying the full-file digest.
     """
+    from gate3.container import read_iso_bmff_moov_from_fd
+
     fd = _open_regular_nofollow(path)
     try:
-        size = os.fstat(fd).st_size
-        if size > limit:
-            raise _error("SOURCE_QUOTA_EXCEEDED")
-        buffer = bytearray(size)
-        view = memoryview(buffer)
-        total = 0
-        while total < size:
-            # Bounded read chunks: ``os.read`` returns a ``bytes`` copy, so an
-            # unbounded read would transiently hold a second copy of the whole
-            # snapshot and defeat the single-copy peak contract.
-            chunk = os.read(fd, min(size - total, 1 << 20))
-            if not chunk:
-                break
-            buffer[total : total + len(chunk)] = chunk
-            total += len(chunk)
-        if total != size:
-            raise _error("SNAPSHOT_READ_INCOMPLETE")
-        return view.toreadonly()
+        return read_iso_bmff_moov_from_fd(
+            fd,
+            limit=limit,
+            box_bounds_error=lambda: _error("SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID"),
+            quota_error=lambda: _error("SOURCE_QUOTA_EXCEEDED"),
+            incomplete_error=lambda: _error("SNAPSHOT_READ_INCOMPLETE"),
+        )
     finally:
         os.close(fd)
 
@@ -425,9 +480,16 @@ def _owned_private_dir(path: Path, *, create: bool) -> None:
 
 
 class SourceSnapshotStore:
-    """Serialized finite-quota snapshot store with durable successful objects."""
+    """Serialized finite-quota CAS snapshot store with durable successful objects."""
 
-    def __init__(self, root: Path, *, max_source_bytes: int, max_store_bytes: int) -> None:
+    def __init__(
+        self,
+        root: Path,
+        *,
+        max_source_bytes: int,
+        max_store_bytes: int,
+        enable_clonefile: bool = False,
+    ) -> None:
         self.root = Path(root)
         if not self.root.is_absolute():
             raise _error("SNAPSHOT_ROOT_MUST_BE_ABSOLUTE")
@@ -435,14 +497,19 @@ class SourceSnapshotStore:
             raise _error("SNAPSHOT_ROOT_PATH_SUBSTITUTED")
         self.max_source_bytes = _positive_limit(max_source_bytes, "MAX_SOURCE_BYTES")
         self.max_store_bytes = _positive_limit(max_store_bytes, "MAX_STORE_BYTES")
+        self.enable_clonefile = bool(enable_clonefile)
         # The configured parent must already exist. This avoids silently
         # creating an unbounded chain outside the service-owned boundary.
         if not self.root.parent.is_dir() or self.root.parent.is_symlink():
             raise _error("SNAPSHOT_ROOT_PARENT_UNAVAILABLE")
         _owned_private_dir(self.root, create=True)
         self.snapshots = self.root / "snapshots"
+        self.blobs = self.root / "blobs"
+        self.index = self.root / "index"
         self.staging = self.root / "staging"
         _owned_private_dir(self.snapshots, create=True)
+        _owned_private_dir(self.blobs, create=True)
+        _owned_private_dir(self.index, create=True)
         _owned_private_dir(self.staging, create=True)
         self.lock_path = self.root / ".snapshot-store.lock"
         flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
@@ -462,6 +529,21 @@ class SourceSnapshotStore:
         fcntl.flock(fd, fcntl.LOCK_EX)
         return fd
 
+    def _blob_path(self, sha256: str) -> Path:
+        return self.blobs / sha256[:2] / sha256
+
+    def _index_path(
+        self,
+        expected_sha256: str,
+        source_locator: str,
+        authorization_id: str,
+        source_revision_id: str | None,
+    ) -> Path:
+        key = _receipt_index_key(
+            expected_sha256, source_locator, authorization_id, source_revision_id,
+        )
+        return self.index / key[:2] / f"{key}.json"
+
     @staticmethod
     def _manifest_bytes(payload: dict[str, Any]) -> bytes:
         body = dict(payload)
@@ -471,8 +553,16 @@ class SourceSnapshotStore:
         return (json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
 
     def _retained_bytes(self) -> int:
+        """Deterministic logical byte accounting across CAS blobs, receipts, index, and staging.
+
+        Each unique CAS blob in ``blobs/<sha[:2]>/<sha>`` is counted once by its
+        logical ``st_size`` regardless of whether it was created via streaming
+        copy or APFS copy-on-write ``clonefile``.
+        """
         total = 0
-        for parent in (self.snapshots, self.staging):
+        for parent in (self.snapshots, self.blobs, self.index, self.staging):
+            if not parent.exists():
+                continue
             for child in parent.iterdir():
                 if child.is_symlink() or not child.is_dir():
                     raise _error("SNAPSHOT_STORE_ENTRY_INVALID")
@@ -481,6 +571,39 @@ class SourceSnapshotStore:
                         raise _error("SNAPSHOT_STORE_ENTRY_INVALID")
                     total += item.lstat().st_size
         return total
+
+    def _verify_existing_cas_blob(self, blob_path: Path, expected_sha256: str, expected_count: int) -> None:
+        """Verify an existing CAS blob before reusing it for a new capture receipt."""
+        _owned_private_dir(self.blobs, create=False)
+        _owned_private_dir(blob_path.parent, create=False)
+        blob_fd = _open_regular_nofollow(blob_path)
+        try:
+            blob_stat = os.fstat(blob_fd)
+            if stat.S_IMODE(blob_stat.st_mode) != 0o400:
+                raise _error("SNAPSHOT_FILE_PERMISSIONS_UNSAFE")
+            blob_count, blob_digest = _digest_fd(blob_fd, limit=self.max_source_bytes)
+        finally:
+            os.close(blob_fd)
+        if blob_count != expected_count or blob_digest != expected_sha256:
+            raise _error("SNAPSHOT_DIGEST_MISMATCH")
+
+    @staticmethod
+    def _discard_private_file(path: Path) -> None:
+        try:
+            info = path.lstat()
+        except OSError:
+            return
+        if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+            return
+        try:
+            path.chmod(0o600)
+            path.unlink()
+        except OSError:
+            pass
+        try:
+            path.parent.rmdir()
+        except OSError:
+            pass
 
     def capture(
         self,
@@ -513,40 +636,89 @@ class SourceSnapshotStore:
         stage_dir = self.staging / uuid.uuid4().hex
         stage_fd = source_fd = out_fd = -1
         published = False
+        created_blob = False
+        blob_path = self._blob_path(expected_sha256)
+        index_path = self._index_path(
+            expected_sha256, str(source), authorization_id, source_revision_id,
+        )
+        prior_index_bytes: bytes | None = None
+        index_written = False
         try:
             retained_before = self._retained_bytes()
-            # Reserve bounded room for the manifest as well as captured bytes.
-            # This is conservative by design: capacity is never assumed based
-            # only on media bytes while omitting replay metadata.
-            if retained_before + source_stat.st_size + 4096 > self.max_store_bytes:
-                raise _error("STORE_QUOTA_EXCEEDED")
             try:
-                stage_dir.mkdir(mode=0o700)
                 source_fd = _open_regular_nofollow(source)
                 opened = os.fstat(source_fd)
                 if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (source_stat.st_dev, source_stat.st_ino):
                     raise _error("SOURCE_PATH_IDENTITY_CHANGED")
-                stage_fd = os.open(stage_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
-                suffix = source.suffix.lower()
-                if suffix and (len(suffix) > 16 or not suffix[1:].isalnum()):
-                    suffix = ""
-                snapshot_name = f"source{suffix}"
-                out_fd = os.open(
-                    stage_dir / snapshot_name,
-                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
-                    0o600,
-                )
-                count, snapshot_sha256 = _copy_source_bytes(
-                    source_fd, out_fd, self.max_source_bytes,
-                    self.max_store_bytes - retained_before,
-                )
-                _verify_copied_source_identity(source_fd, opened, count)
-                _verify_copied_source_digest(snapshot_sha256, expected_sha256)
-                os.fchmod(out_fd, 0o400)
-                os.fsync(out_fd)
+
+                blob_exists = blob_path.exists() or blob_path.is_symlink()
+                if blob_exists:
+                    # Stream full SHA-256 of the source locator once and skip
+                    # payload copying when the CAS already holds a verified blob.
+                    count, snapshot_sha256 = _digest_fd(source_fd, limit=self.max_source_bytes)
+                    _verify_copied_source_identity(source_fd, opened, count)
+                    _verify_copied_source_digest(snapshot_sha256, expected_sha256)
+                    self._verify_existing_cas_blob(blob_path, expected_sha256, count)
+                    capture_method = "cas_reuse"
+                    stage_dir.mkdir(mode=0o700)
+                    stage_fd = os.open(stage_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                else:
+                    # Reserve bounded room for the manifest/index as well as captured bytes.
+                    if retained_before + source_stat.st_size + 4096 > self.max_store_bytes:
+                        raise _error("STORE_QUOTA_EXCEEDED")
+                    stage_dir.mkdir(mode=0o700)
+                    stage_fd = os.open(stage_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                    staged_blob = stage_dir / "blob"
+                    used_clonefile = False
+                    if (
+                        self.enable_clonefile
+                        and sys.platform == "darwin"
+                        and _same_device(opened, stage_fd)
+                    ):
+                        try:
+                            _clonefile_nofollow(source, staged_blob)
+                            used_clonefile = True
+                        except OSError as exc:
+                            if exc.errno in _CLONEFILE_FALLBACK_ERRNOS:
+                                self._discard_private_file(staged_blob)
+                                used_clonefile = False
+                            else:
+                                raise _error("SOURCE_SNAPSHOT_CAPTURE_FAILED") from exc
+                    if used_clonefile:
+                        cloned_fd = _open_regular_nofollow(staged_blob)
+                        try:
+                            os.fchmod(cloned_fd, 0o400)
+                            count, snapshot_sha256 = _digest_fd(cloned_fd, limit=self.max_source_bytes)
+                            _check_copy_quotas(count, self.max_source_bytes, self.max_store_bytes - retained_before)
+                            _verify_copied_source_identity(source_fd, opened, count)
+                            _verify_copied_source_digest(snapshot_sha256, expected_sha256)
+                            os.fsync(cloned_fd)
+                        finally:
+                            os.close(cloned_fd)
+                        capture_method = "apfs_clonefile"
+                    else:
+                        out_fd = os.open(
+                            staged_blob,
+                            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                            0o600,
+                        )
+                        count, snapshot_sha256 = _copy_source_bytes(
+                            source_fd, out_fd, self.max_source_bytes,
+                            self.max_store_bytes - retained_before,
+                        )
+                        _verify_copied_source_identity(source_fd, opened, count)
+                        _verify_copied_source_digest(snapshot_sha256, expected_sha256)
+                        os.fchmod(out_fd, 0o400)
+                        os.fsync(out_fd)
+                        os.close(out_fd)
+                        out_fd = -1
+                        capture_method = "streaming_copy"
+
                 manifest = {
-                    "schema_version": 1,
+                    "schema_version": 2,
                     "snapshot_id": stage_dir.name,
+                    "blob_relpath": _blob_relpath(snapshot_sha256),
+                    "capture_method": capture_method,
                     "source_locator": str(source),
                     "source_revision_id": source_revision_id,
                     "authorization_id": authorization_id,
@@ -554,12 +726,38 @@ class SourceSnapshotStore:
                     "source_byte_count": count,
                     "max_source_bytes": self.max_source_bytes,
                     "max_store_bytes": self.max_store_bytes,
-                    "retention": "retain_while_evidence_replayable",
-                    "threat_model": "protects_against_other_users_and_accidental_changes_not_malicious_same_user_processes",
+                    "retention": _RETENTION_POLICY,
+                    "threat_model": _THREAT_MODEL,
                 }
                 manifest_bytes = self._manifest_bytes(manifest)
-                if retained_before + count + len(manifest_bytes) > self.max_store_bytes:
+                index_payload = {
+                    "schema_version": 2,
+                    "snapshot_id": stage_dir.name,
+                    "snapshot_sha256": snapshot_sha256,
+                    "source_locator": str(source),
+                    "authorization_id": authorization_id,
+                    "source_revision_id": source_revision_id,
+                }
+                index_bytes = (_canonical_json(index_payload) + "\n").encode("utf-8")
+                if index_path.is_file() and not index_path.is_symlink():
+                    prior_index_fd = _open_regular_nofollow(index_path)
+                    try:
+                        prior_index_bytes = os.read(prior_index_fd, 1024 * 1024)
+                    finally:
+                        os.close(prior_index_fd)
+                index_delta = len(index_bytes) - (len(prior_index_bytes) if prior_index_bytes is not None else 0)
+                new_blob_bytes = 0 if blob_exists else count
+                if retained_before + new_blob_bytes + len(manifest_bytes) + max(0, index_delta) > self.max_store_bytes:
                     raise _error("STORE_QUOTA_EXCEEDED")
+
+                if not blob_exists:
+                    _owned_private_dir(blob_path.parent, create=True)
+                    if blob_path.exists() or blob_path.is_symlink():
+                        raise _error("SNAPSHOT_ID_COLLISION")
+                    os.rename(stage_dir / "blob", blob_path)
+                    created_blob = True
+                    _fsync_dir(blob_path.parent)
+
                 manifest_fd = os.open(
                     stage_dir / "manifest.json",
                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
@@ -578,9 +776,27 @@ class SourceSnapshotStore:
                 os.rename(stage_dir, snapshot_dir)
                 published = True
                 _fsync_dir(self.snapshots)
+
+                _owned_private_dir(index_path.parent, create=True)
+                staged_index = index_path.parent / f".tmp-{stage_dir.name}"
+                idx_fd = os.open(
+                    staged_index,
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+                    0o600,
+                )
+                try:
+                    _write_all(idx_fd, index_bytes)
+                    os.fchmod(idx_fd, 0o400)
+                    os.fsync(idx_fd)
+                finally:
+                    os.close(idx_fd)
+                os.replace(staged_index, index_path)
+                index_written = True
+                _fsync_dir(index_path.parent)
+
                 result = VerifiedSourceSnapshot(
                     source_locator=str(source),
-                    snapshot_path=snapshot_dir / snapshot_name,
+                    snapshot_path=blob_path,
                     manifest_path=snapshot_dir / "manifest.json",
                     sha256=snapshot_sha256,
                     byte_count=count,
@@ -599,10 +815,29 @@ class SourceSnapshotStore:
                     # store quota and be reported as a successful capture.
                     _discard_published_snapshot(snapshot_dir)
                     _fsync_dir(self.snapshots)
+                    if index_written:
+                        if prior_index_bytes is not None:
+                            try:
+                                index_path.chmod(0o600)
+                                index_path.write_bytes(prior_index_bytes)
+                                index_path.chmod(0o400)
+                            except OSError:
+                                pass
+                        else:
+                            self._discard_private_file(index_path)
+                        if index_path.parent.exists():
+                            _fsync_dir(index_path.parent)
+                    if created_blob:
+                        self._discard_private_file(blob_path)
+                        _fsync_dir(self.blobs)
                     raise
             except SourceSnapshotError:
+                if created_blob and not published:
+                    self._discard_private_file(blob_path)
                 raise
             except OSError as exc:
+                if created_blob and not published:
+                    self._discard_private_file(blob_path)
                 raise _error("SOURCE_SNAPSHOT_CAPTURE_FAILED") from exc
         finally:
             for fd in (out_fd, source_fd, stage_fd):
@@ -629,42 +864,85 @@ class SourceSnapshotStore:
 
     def verify(self, snapshot: VerifiedSourceSnapshot) -> None:
         """Revalidate snapshot bytes and manifest immediately before consumption."""
-        expected_dir = self.snapshots / snapshot.snapshot_path.parent.name
-        if snapshot.snapshot_path.parent != expected_dir or snapshot.manifest_path != expected_dir / "manifest.json":
+        snapshot_id = snapshot.manifest_path.parent.name
+        expected_dir = self.snapshots / snapshot_id
+        if snapshot.manifest_path != expected_dir / "manifest.json":
             raise _error("SNAPSHOT_PATH_OUTSIDE_STORE")
         try:
             dstat = expected_dir.lstat()
             if not stat.S_ISDIR(dstat.st_mode) or stat.S_IMODE(dstat.st_mode) & 0o077:
                 raise _error("SNAPSHOT_DIRECTORY_PERMISSIONS_UNSAFE")
-            source_fd = _open_regular_nofollow(snapshot.snapshot_path)
             manifest_fd = _open_regular_nofollow(snapshot.manifest_path)
             try:
-                source_stat = os.fstat(source_fd)
                 manifest_stat = os.fstat(manifest_fd)
-                if stat.S_IMODE(source_stat.st_mode) != 0o400 or stat.S_IMODE(manifest_stat.st_mode) != 0o400:
+                if stat.S_IMODE(manifest_stat.st_mode) != 0o400:
                     raise _error("SNAPSHOT_FILE_PERMISSIONS_UNSAFE")
-                source_count, digest = _digest_fd(source_fd, limit=self.max_source_bytes)
                 manifest_count, manifest_file_digest = _digest_fd(manifest_fd, limit=1024 * 1024)
                 if manifest_count > 1024 * 1024:
                     raise _error("SNAPSHOT_MANIFEST_TOO_LARGE")
                 os.lseek(manifest_fd, 0, os.SEEK_SET)
                 manifest_data = os.read(manifest_fd, manifest_count + 1)
             finally:
-                os.close(source_fd)
                 os.close(manifest_fd)
             manifest = json.loads(manifest_data)
         except SourceSnapshotError:
             raise
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise _error("SNAPSHOT_EVIDENCE_UNREADABLE") from exc
-        if digest != snapshot.sha256 or source_count != snapshot.byte_count:
-            raise _error("SNAPSHOT_DIGEST_MISMATCH")
+
         if manifest_file_digest != snapshot.manifest_sha256:
             raise _error("SNAPSHOT_MANIFEST_DIGEST_MISMATCH")
-        if (not isinstance(manifest, dict) or manifest.get("snapshot_sha256") != digest
-                or type(manifest.get("schema_version")) is not int
-                or manifest.get("schema_version") != 1
-                or manifest.get("retention") != "retain_while_evidence_replayable"
+        if not isinstance(manifest, dict) or type(manifest.get("schema_version")) is not int:
+            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+        schema_version = manifest["schema_version"]
+        if schema_version == 1:
+            if set(manifest) != _V1_MANIFEST_FIELDS:
+                raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+            if snapshot.snapshot_path.parent != expected_dir:
+                raise _error("SNAPSHOT_PATH_OUTSIDE_STORE")
+        elif schema_version == 2:
+            if set(manifest) != _V2_MANIFEST_FIELDS:
+                raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+            expected_relpath = _blob_relpath(snapshot.sha256)
+            expected_blob = self.root / expected_relpath
+            if (
+                manifest.get("blob_relpath") != expected_relpath
+                or manifest.get("capture_method") not in _CAPTURE_METHODS
+            ):
+                raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+            if snapshot.snapshot_path != expected_blob:
+                raise _error("SNAPSHOT_PATH_OUTSIDE_STORE")
+            try:
+                for blob_dir in (self.blobs, expected_blob.parent):
+                    bstat = blob_dir.lstat()
+                    if not stat.S_ISDIR(bstat.st_mode) or stat.S_IMODE(bstat.st_mode) & 0o077:
+                        raise _error("SNAPSHOT_DIRECTORY_PERMISSIONS_UNSAFE")
+            except SourceSnapshotError:
+                raise
+            except OSError as exc:
+                raise _error("SNAPSHOT_EVIDENCE_UNREADABLE") from exc
+        else:
+            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+
+        try:
+            source_fd = _open_regular_nofollow(snapshot.snapshot_path)
+            try:
+                source_stat = os.fstat(source_fd)
+                if stat.S_IMODE(source_stat.st_mode) != 0o400:
+                    raise _error("SNAPSHOT_FILE_PERMISSIONS_UNSAFE")
+                source_count, digest = _digest_fd(source_fd, limit=self.max_source_bytes)
+            finally:
+                os.close(source_fd)
+        except SourceSnapshotError:
+            raise
+        except OSError as exc:
+            raise _error("SNAPSHOT_EVIDENCE_UNREADABLE") from exc
+
+        if digest != snapshot.sha256 or source_count != snapshot.byte_count:
+            raise _error("SNAPSHOT_DIGEST_MISMATCH")
+        if (manifest.get("snapshot_sha256") != digest
+                or manifest.get("retention") != _RETENTION_POLICY
+                or manifest.get("threat_model") != _THREAT_MODEL
                 or any(type(manifest.get(key)) is not int for key in (
                     "source_byte_count", "max_source_bytes", "max_store_bytes"))
                 or manifest.get("source_byte_count") != source_count
@@ -690,21 +968,72 @@ class SourceSnapshotStore:
         authorization_id: str,
         source_revision_id: str | None = None,
     ) -> VerifiedSourceSnapshot | None:
-        """Find and return an existing verified snapshot matching criteria without copying."""
+        """Resolve a matching verified snapshot in O(1) via the CAS receipt index.
+
+        Falls back to manifest-only metadata matching for legacy ``schema_version: 1``
+        directories without hashing unrelated blobs, and always runs full streaming
+        ``verify()`` on the matched snapshot before returning it.
+        """
         locator_str = str(Path(source_locator).expanduser().absolute())
+        expected_identity = (
+            locator_str,
+            expected_sha256,
+            str(authorization_id),
+            source_revision_id,
+        )
+
+        # Fast path: O(1) lookup by (expected_sha256, source_locator, authorization_id, source_revision_id).
+        if _digest(expected_sha256):
+            idx_path = self._index_path(
+                expected_sha256, locator_str, str(authorization_id), source_revision_id,
+            )
+            if idx_path.is_file() and not idx_path.is_symlink():
+                try:
+                    idx_fd = _open_regular_nofollow(idx_path)
+                    try:
+                        idx_raw = os.read(idx_fd, 64 * 1024)
+                    finally:
+                        os.close(idx_fd)
+                    idx_entry = json.loads(idx_raw)
+                    candidate_id = idx_entry.get("snapshot_id") if isinstance(idx_entry, dict) else None
+                    if isinstance(candidate_id, str):
+                        snapshot = self.load_verified_snapshot(candidate_id)
+                        if _snapshot_matches(snapshot, expected_identity):
+                            return snapshot
+                except (SourceSnapshotError, OSError, UnicodeError, json.JSONDecodeError):
+                    pass
+
+        # Read-only backward compatibility for legacy schema_version: 1 (or unindexed)
+        # directories: inspect only small manifest metadata before full payload verify().
         if not self.snapshots.is_dir():
             return None
         for candidate in sorted(self.snapshots.iterdir()):
             if not _is_snapshot_candidate(candidate):
                 continue
+            manifest_path = candidate / "manifest.json"
+            try:
+                manifest_fd = _open_regular_nofollow(manifest_path)
+                try:
+                    manifest_raw = os.read(manifest_fd, 1024 * 1024)
+                finally:
+                    os.close(manifest_fd)
+                manifest = json.loads(manifest_raw)
+            except (SourceSnapshotError, OSError, UnicodeError, json.JSONDecodeError):
+                continue
+            if not isinstance(manifest, dict):
+                continue
+            if (
+                manifest.get("source_locator"),
+                manifest.get("snapshot_sha256"),
+                manifest.get("authorization_id"),
+                manifest.get("source_revision_id"),
+            ) != expected_identity:
+                continue
             try:
                 snapshot = self.load_verified_snapshot(candidate.name)
             except SourceSnapshotError:
                 continue
-            if _snapshot_matches(
-                snapshot,
-                (locator_str, expected_sha256, str(authorization_id), source_revision_id),
-            ):
+            if _snapshot_matches(snapshot, expected_identity):
                 return snapshot
         return None
 
@@ -732,17 +1061,19 @@ class SourceSnapshotStore:
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise _error("SNAPSHOT_EVIDENCE_UNREADABLE") from exc
 
-        required = {
-            "schema_version", "snapshot_id", "source_locator", "source_revision_id",
-            "authorization_id", "snapshot_sha256", "source_byte_count",
-            "max_source_bytes", "max_store_bytes", "retention", "threat_model",
-            "manifest_sha256",
-        }
-        if (not isinstance(manifest, dict) or set(manifest) != required
-                or type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1
+        if not isinstance(manifest, dict) or type(manifest.get("schema_version")) is not int:
+            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+        schema_version = manifest["schema_version"]
+        expected_fields = (
+            _V1_MANIFEST_FIELDS if schema_version == 1
+            else _V2_MANIFEST_FIELDS if schema_version == 2
+            else None
+        )
+        if (expected_fields is None
+                or set(manifest) != expected_fields
                 or manifest.get("snapshot_id") != snapshot_id
-                or manifest.get("retention") != "retain_while_evidence_replayable"
-                or manifest.get("threat_model") != "protects_against_other_users_and_accidental_changes_not_malicious_same_user_processes"
+                or manifest.get("retention") != _RETENTION_POLICY
+                or manifest.get("threat_model") != _THREAT_MODEL
                 or not isinstance(manifest.get("source_locator"), str)
                 or not Path(manifest["source_locator"]).is_absolute()
                 or not isinstance(manifest.get("authorization_id"), str)
@@ -767,12 +1098,26 @@ class SourceSnapshotStore:
                          or manifest["max_source_bytes"] > self.max_source_bytes
                          else "STORE_QUOTA_EXCEEDED")
         source_files = [item for item in entries if item.name != "manifest.json"]
-        if (len(source_files) != 1 or not source_files[0].name.startswith("source")
-                or source_files[0].is_symlink() or not source_files[0].is_file()):
-            raise _error("SNAPSHOT_ENTRY_INVALID")
+        if schema_version == 1:
+            if (len(source_files) != 1 or not source_files[0].name.startswith("source")
+                    or source_files[0].is_symlink() or not source_files[0].is_file()):
+                raise _error("SNAPSHOT_ENTRY_INVALID")
+            resolved_snapshot_path = source_files[0]
+        else:
+            if source_files:
+                raise _error("SNAPSHOT_ENTRY_INVALID")
+            expected_rel = _blob_relpath(manifest["snapshot_sha256"])
+            if (
+                manifest.get("blob_relpath") != expected_rel
+                or manifest.get("capture_method") not in _CAPTURE_METHODS
+            ):
+                raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+            resolved_snapshot_path = self.root / expected_rel
+            if resolved_snapshot_path.is_symlink() or not resolved_snapshot_path.is_file():
+                raise _error("SNAPSHOT_ENTRY_INVALID")
         snapshot = VerifiedSourceSnapshot(
             source_locator=manifest["source_locator"],
-            snapshot_path=source_files[0], manifest_path=manifest_path,
+            snapshot_path=resolved_snapshot_path, manifest_path=manifest_path,
             sha256=manifest["snapshot_sha256"], byte_count=manifest["source_byte_count"],
             authorization_id=manifest["authorization_id"],
             source_revision_id=manifest["source_revision_id"],
@@ -852,7 +1197,7 @@ class SourceSnapshotStore:
         self.verify(snapshot)
         body = {
             "schema_version": 1,
-            "snapshot_id": snapshot.snapshot_path.parent.name,
+            "snapshot_id": snapshot.manifest_path.parent.name,
             "snapshot_manifest_sha256": snapshot.manifest_sha256,
             "source_revision_id": snapshot.source_revision_id,
             "source_sha256": snapshot.sha256,
@@ -982,7 +1327,7 @@ class SourceSnapshotStore:
         self.verify(snapshot)
         body = {
             "schema_version": 2,
-            "snapshot_id": snapshot.snapshot_path.parent.name,
+            "snapshot_id": snapshot.manifest_path.parent.name,
             "snapshot_manifest_sha256": snapshot.manifest_sha256,
             "source_revision_id": snapshot.source_revision_id,
             "source_sha256": snapshot.sha256,
@@ -1147,19 +1492,30 @@ def verify_snapshot_evidence(evidence: Any) -> None:
         raise SourceSnapshotError("SNAPSHOT_EVIDENCE_LIMIT_OR_DIGEST_INVALID")
     snapshot_path = Path(evidence["snapshot_path"])
     manifest_path = Path(evidence["manifest_path"])
-    snapshot_dir = snapshot_path.parent
+    receipt_dir = manifest_path.parent
     if (not snapshot_path.is_absolute() or not manifest_path.is_absolute()
-            or snapshot_dir.name != evidence["snapshot_id"]
-            or snapshot_dir.parent.name != "snapshots"
-            or manifest_path != snapshot_dir / "manifest.json"):
+            or receipt_dir.name != evidence["snapshot_id"]
+            or receipt_dir.parent.name != "snapshots"
+            or manifest_path != receipt_dir / "manifest.json"):
+        raise SourceSnapshotError("SNAPSHOT_PATH_BINDING_INVALID")
+    store_root = receipt_dir.parent.parent
+    is_v1_layout = snapshot_path.parent == receipt_dir
+    is_v2_layout = (
+        snapshot_path.parent.parent == store_root / "blobs"
+        and _digest(snapshot_path.name)
+        and snapshot_path.parent.name == snapshot_path.name[:2]
+    )
+    if not (is_v1_layout or is_v2_layout):
         raise SourceSnapshotError("SNAPSHOT_PATH_BINDING_INVALID")
     # Enforce the private path components without following symlinks.
-    for directory in (snapshot_dir.parent.parent, snapshot_dir.parent, snapshot_dir):
+    checked_dirs = [store_root, receipt_dir.parent, receipt_dir]
+    if is_v2_layout:
+        checked_dirs.extend((store_root / "blobs", snapshot_path.parent))
+    for directory in checked_dirs:
         info = directory.lstat()
         if (not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700
                 or info.st_uid != os.getuid()):
             raise SourceSnapshotError("SNAPSHOT_DIRECTORY_PERMISSIONS_UNSAFE")
-    store_root = snapshot_dir.parent.parent
     if store_root.is_symlink() or store_root.parent.is_symlink():
         raise SourceSnapshotError("SNAPSHOT_STORE_PATH_SUBSTITUTED")
     source_fd = _open_regular_nofollow(snapshot_path)
@@ -1182,9 +1538,25 @@ def verify_snapshot_evidence(evidence: Any) -> None:
         manifest = json.loads(manifest_raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise SourceSnapshotError("SNAPSHOT_MANIFEST_UNREADABLE") from exc
-    if (type(manifest.get("schema_version")) is not int
-            or manifest.get("schema_version") != 1
-            or manifest.get("retention") != "retain_while_evidence_replayable"
+    if not isinstance(manifest, dict) or type(manifest.get("schema_version")) is not int:
+        raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
+    schema_version = manifest["schema_version"]
+    if schema_version == 1:
+        if not is_v1_layout or set(manifest) != _V1_MANIFEST_FIELDS:
+            raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
+    elif schema_version == 2:
+        if (
+            not is_v2_layout
+            or snapshot_path != store_root / _blob_relpath(source_digest)
+            or set(manifest) != _V2_MANIFEST_FIELDS
+            or manifest.get("blob_relpath") != _blob_relpath(source_digest)
+            or manifest.get("capture_method") not in _CAPTURE_METHODS
+        ):
+            raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
+    else:
+        raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
+    if (manifest.get("retention") != _RETENTION_POLICY
+            or manifest.get("threat_model") != _THREAT_MODEL
             or any(type(manifest.get(key)) is not int for key in (
                 "source_byte_count", "max_source_bytes", "max_store_bytes"))
             or manifest.get("snapshot_sha256") != source_digest

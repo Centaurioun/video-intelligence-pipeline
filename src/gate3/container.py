@@ -6,8 +6,122 @@ unsupported ``ctts``/``elst``/ambiguous-multi-track shapes fail closed with a
 deterministic, attributable reason instead of being silently reinterpreted.
 """
 from __future__ import annotations
-import hashlib,pathlib,struct
-from collections.abc import Mapping
+import hashlib,os,pathlib,struct
+from collections.abc import Callable,Mapping
+
+_STREAM_CHUNK_BYTES=1<<20
+_BUFFERED_TOP_LEVEL_BOXES=frozenset({b"moov",b"trak",b"mdia",b"minf",b"stbl",b"edts",b"mdhd",b"stts",b"elst"})
+_DEFAULT_MAX_METADATA_BYTES=64<<20
+
+
+class _StreamedMoovBuffer(bytes):
+    """Read-only bytes subclass holding only ISO-BMFF metadata boxes plus full-file SHA-256."""
+
+    source_bytes_sha256: str
+
+    def __new__(cls,data:bytes,source_bytes_sha256:str)->"_StreamedMoovBuffer":
+        obj=super().__new__(cls,data)
+        obj.source_bytes_sha256=source_bytes_sha256
+        return obj
+
+
+def _sha256_file_streaming(path:pathlib.Path)->str:
+    """Compute SHA-256 of ``path`` in 1 MiB streaming chunks without full-file RAM buffering."""
+    digest=hashlib.sha256()
+    with path.open("rb") as handle:
+        while True:
+            chunk=handle.read(_STREAM_CHUNK_BYTES)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _read_exact_fd(fd:int,count:int,digest,*,incomplete_error:Callable[[],Exception])->bytes:
+    buf=bytearray()
+    remaining=count
+    while remaining>0:
+        chunk=os.read(fd,min(remaining,_STREAM_CHUNK_BYTES))
+        if not chunk:
+            raise incomplete_error()
+        digest.update(chunk)
+        buf.extend(chunk)
+        remaining-=len(chunk)
+    return bytes(buf)
+
+
+def read_iso_bmff_moov_from_fd(
+    fd:int,
+    *,
+    limit:int|None=None,
+    max_metadata_bytes:int=_DEFAULT_MAX_METADATA_BYTES,
+    box_bounds_error:Callable[[],Exception]|None=None,
+    quota_error:Callable[[],Exception]|None=None,
+    incomplete_error:Callable[[],Exception]|None=None,
+)->_StreamedMoovBuffer:
+    """Stream an ISO-BMFF file descriptor in 1 MiB chunks, buffering only metadata boxes.
+
+    Computes the full-file SHA-256 over every byte, validates every top-level box header
+    and size bound, and skips bulk media payloads (such as ``mdat``/``free``) without
+    materializing them in RAM.
+    """
+    make_bounds_err=box_bounds_error or (lambda:ValueError("invalid box"))
+    make_quota_err=quota_error or (lambda:ValueError("source quota exceeded"))
+    make_incomplete_err=incomplete_error or (lambda:ValueError("incomplete read"))
+
+    file_size=os.fstat(fd).st_size
+    if limit is not None and file_size>limit:
+        raise make_quota_err()
+    os.lseek(fd,0,os.SEEK_SET)
+    digest=hashlib.sha256()
+    meta_buf=bytearray()
+    pos=0
+    while pos<file_size:
+        rem_file=file_size-pos
+        if rem_file<8:
+            # Hash remaining bytes before failing closed on truncated box header.
+            _read_exact_fd(fd,rem_file,digest,incomplete_error=make_incomplete_err)
+            raise make_bounds_err()
+        header8=_read_exact_fd(fd,8,digest,incomplete_error=make_incomplete_err)
+        size,kind=struct.unpack(">I4s",header8)
+        header_bytes=header8
+        hdr_size=8
+        if size==1:
+            if rem_file<16:
+                raise make_bounds_err()
+            ext8=_read_exact_fd(fd,8,digest,incomplete_error=make_incomplete_err)
+            size=struct.unpack(">Q",ext8)[0]
+            header_bytes=header8+ext8
+            hdr_size=16
+        elif size==0:
+            size=rem_file
+        if size<hdr_size or size>rem_file:
+            raise make_bounds_err()
+        payload_len=size-hdr_size
+        if kind in _BUFFERED_TOP_LEVEL_BOXES:
+            if len(meta_buf)+size>max_metadata_bytes:
+                raise make_quota_err()
+            meta_buf.extend(header_bytes)
+            rem_payload=payload_len
+            while rem_payload>0:
+                chunk=os.read(fd,min(rem_payload,_STREAM_CHUNK_BYTES))
+                if not chunk:
+                    raise make_incomplete_err()
+                digest.update(chunk)
+                meta_buf.extend(chunk)
+                rem_payload-=len(chunk)
+        else:
+            rem_payload=payload_len
+            while rem_payload>0:
+                chunk=os.read(fd,min(rem_payload,_STREAM_CHUNK_BYTES))
+                if not chunk:
+                    raise make_incomplete_err()
+                digest.update(chunk)
+                rem_payload-=len(chunk)
+        pos+=size
+    if os.read(fd,1):
+        raise make_incomplete_err()
+    return _StreamedMoovBuffer(bytes(meta_buf),digest.hexdigest())
 DERIVATION="iso-bmff: mdhd.timescale + stts + elst"
 CTTS_DERIVATION_SUFFIX=" + ctts composition offsets"
 VIDEO_HANDLER=b"vide"
@@ -53,7 +167,7 @@ def _resolved_byte_source_path(artifact,digest):
         try:
             path=pathlib.Path(candidate)
             if not path.is_file():continue
-            if hashlib.sha256(path.read_bytes()).hexdigest()==digest:return str(path)
+            if _sha256_file_streaming(path)==digest:return str(path)
         except OSError:
             continue
     return None
@@ -187,6 +301,9 @@ def parse_iso_bmff_timing_bytes(raw,*,selected_stream_index=None):
     tail=deltas[-1];computed=presentation[-1]+tail
     el=_find_path(raw,[b"edts",b"elst"],a,b)
     origin=_parse_elst(raw,el[0]) if el else 0
+    source_digest=getattr(raw,"source_bytes_sha256",None)
+    if not isinstance(source_digest,str):
+        source_digest=hashlib.sha256(raw).hexdigest()
     return {"media_timescale":ts,"duration_ts":dur,"duration_consistency":"MATCH" if dur==computed else "MISMATCH",
             # ``pts_ticks`` is the retained presentation-order enumeration used
             # by PtsTable and refinement.  Keep decode-order evidence separate
@@ -198,10 +315,15 @@ def parse_iso_bmff_timing_bytes(raw,*,selected_stream_index=None):
             "media_time_offset":origin,"presentation_origin_ticks":origin,"stream_index":stream_index,
             "stream_count":len(traks),"stream_handler":(selected["handler"] or b"").decode("ascii","replace"),
             "stream_identity_derivation":identity,"selected_stream_index":stream_index,
-            "derivation":derivation,"source_bytes_sha256":hashlib.sha256(raw).hexdigest()}
+            "derivation":derivation,"source_bytes_sha256":source_digest}
 def parse_iso_bmff_timing(path,*,selected_stream_index=None):
-    """Measure timing from the whole file at ``path`` (convenience entry point)."""
-    return parse_iso_bmff_timing_bytes(pathlib.Path(path).read_bytes(),selected_stream_index=selected_stream_index)
+    """Measure timing from the file at ``path`` using bounded streaming I/O."""
+    fd=os.open(pathlib.Path(path),os.O_RDONLY)
+    try:
+        raw=read_iso_bmff_moov_from_fd(fd)
+    finally:
+        os.close(fd)
+    return parse_iso_bmff_timing_bytes(raw,selected_stream_index=selected_stream_index)
 def verified_measurement_artifact(artifact,*,require_resolved_bytes=False):
     """Validate a persisted measurement artifact as an admissible byte-bound basis.
 

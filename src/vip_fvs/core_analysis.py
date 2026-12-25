@@ -79,6 +79,15 @@ def _query_digest(query: str) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
+def _sha256_file_streaming(path: Path) -> str:
+    """Compute SHA-256 of ``path`` using bounded 1 MiB streaming chunks."""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _preflight_report_target(report_path: str | Path, output_root: str | Path) -> Path:
     root = Path(output_root).expanduser().resolve(strict=True)
     if not root.is_dir():
@@ -180,11 +189,7 @@ def _analyze_real_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutco
         raise _refuse("QUERY_ANALYSIS_SNAPSHOT_BINDING_MISMATCH")
 
     try:
-        source_bytes_digest = hashlib.sha256()
-        with source_path.open("rb") as source_file:
-            for chunk in iter(lambda: source_file.read(1 << 20), b""):
-                source_bytes_digest.update(chunk)
-        source_sha256 = source_bytes_digest.hexdigest()
+        source_sha256 = _sha256_file_streaming(source_path)
         source_byte_count = source_path.stat().st_size
     except OSError as exc:
         raise _refuse("LOCAL_SOURCE_UNREADABLE") from exc
@@ -328,7 +333,11 @@ def _analyze_real_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutco
             "editorial suitability",
         ],
     }
-    if hashlib.sha256(source_path.read_bytes()).hexdigest() != source_sha256:
+    try:
+        current_source_sha256 = _sha256_file_streaming(source_path)
+    except OSError as exc:
+        raise _refuse("SOURCE_CHANGED_BEFORE_PUBLICATION") from exc
+    if current_source_sha256 != source_sha256:
         raise _refuse("SOURCE_CHANGED_BEFORE_PUBLICATION")
     try:
         if request.authorization_path is not None:
@@ -413,11 +422,7 @@ def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
     if source_path.is_symlink() or not source_path.is_file():
         raise _refuse("LOCAL_SOURCE_REQUIRED")
     try:
-        source_bytes_digest = hashlib.sha256()
-        with source_path.open("rb") as source_file:
-            for chunk in iter(lambda: source_file.read(1 << 20), b""):
-                source_bytes_digest.update(chunk)
-        source_sha256 = source_bytes_digest.hexdigest()
+        source_sha256 = _sha256_file_streaming(source_path)
         source_byte_count = source_path.stat().st_size
     except OSError as exc:
         raise _refuse("LOCAL_SOURCE_UNREADABLE") from exc
@@ -544,7 +549,11 @@ def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
         "NOT_OBSERVED": ["authentic model inference", "semantic event bounds", "editorial suitability"],
     }
     # Recheck exact synthetic source bytes before publishing its report.
-    if hashlib.sha256(source_path.read_bytes()).hexdigest() != source_sha256:
+    try:
+        current_source_sha256 = _sha256_file_streaming(source_path)
+    except OSError as exc:
+        raise _refuse("SOURCE_CHANGED_BEFORE_PUBLICATION") from exc
+    if current_source_sha256 != source_sha256:
         raise _refuse("SOURCE_CHANGED_BEFORE_PUBLICATION")
     try:
         if request.fixture_grant_path is not None:
