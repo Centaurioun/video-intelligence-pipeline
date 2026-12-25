@@ -10,6 +10,32 @@ import re
 import sys
 
 
+K_CF_STRING_ENCODING_UTF8 = 0x08000100
+K_CF_NUMBER_SINT64_TYPE = 4
+
+# Security.framework SecCSFlags (CSCommon.h / SecStaticCode.h)
+K_SEC_CS_CHECK_ALL_ARCHITECTURES = 1 << 0
+K_SEC_CS_CHECK_NESTED_CODE = 1 << 3
+K_SEC_CS_STRICT_VALIDATE = 1 << 4
+STRICT_VALIDATION_FLAGS = (
+    K_SEC_CS_CHECK_ALL_ARCHITECTURES
+    | K_SEC_CS_CHECK_NESTED_CODE
+    | K_SEC_CS_STRICT_VALIDATE
+)
+K_SEC_CS_SIGNING_INFORMATION = 1 << 1
+
+# Security.framework SecCodeSignatureFlags (CSCommon.h)
+K_SEC_CODE_SIGNATURE_LIBRARY_VALIDATION = 0x00002000
+K_SEC_CODE_SIGNATURE_RUNTIME = 0x00010000
+REQUIRED_CODE_SIGNING_FLAGS = (
+    K_SEC_CODE_SIGNATURE_RUNTIME | K_SEC_CODE_SIGNATURE_LIBRARY_VALIDATION
+)
+
+# Apple Developer ID Application certificate OIDs
+DEVELOPER_ID_CA_OID = "1.2.840.113635.100.6.2.6"
+DEVELOPER_ID_APPLICATION_OID = "1.2.840.113635.100.6.1.13"
+
+
 @dataclass(frozen=True)
 class HelperIdentity:
     bundle_identifier: str
@@ -42,6 +68,10 @@ def _security_framework():
     cf.CFStringCreateWithCString.restype = c_void_p
     cf.CFURLCreateFromFileSystemRepresentation.argtypes = [c_void_p, ctypes.c_char_p, ctypes.c_long, ctypes.c_bool]
     cf.CFURLCreateFromFileSystemRepresentation.restype = c_void_p
+    cf.CFDictionaryGetValue.argtypes = [c_void_p, c_void_p]
+    cf.CFDictionaryGetValue.restype = c_void_p
+    cf.CFNumberGetValue.argtypes = [c_void_p, ctypes.c_long, c_void_p]
+    cf.CFNumberGetValue.restype = ctypes.c_bool
     cf.CFRelease.argtypes = [c_void_p]
     security.SecStaticCodeCreateWithPath.argtypes = [c_void_p, c_uint32, ctypes.POINTER(c_void_p)]
     security.SecStaticCodeCreateWithPath.restype = c_int32
@@ -49,6 +79,8 @@ def _security_framework():
     security.SecRequirementCreateWithString.restype = c_int32
     security.SecStaticCodeCheckValidity.argtypes = [c_void_p, c_uint32, c_void_p]
     security.SecStaticCodeCheckValidity.restype = c_int32
+    security.SecCodeCopySigningInformation.argtypes = [c_void_p, c_uint32, ctypes.POINTER(c_void_p)]
+    security.SecCodeCopySigningInformation.restype = c_int32
     return security, cf
 
 
@@ -64,19 +96,50 @@ def _check_static_code(security, cf, path: Path, identity: HelperIdentity) -> bo
     try:
         if security.SecStaticCodeCreateWithPath(url, 0, ctypes.byref(code)) != 0:
             return False
-        return security.SecStaticCodeCheckValidity(code, 0, requirement) == 0
+        if security.SecStaticCodeCheckValidity(code, STRICT_VALIDATION_FLAGS, requirement) != 0:
+            return False
+        return _has_required_signing_flags(security, cf, code)
     finally:
         for ref in (code, requirement, url):
             if ref:
                 cf.CFRelease(ref)
 
 
-def _create_requirement(security, cf, identity: HelperIdentity) -> ctypes.c_void_p | None:
-    requirement_text = (
-        f'identifier "{identity.bundle_identifier}" and anchor apple generic '
+def _has_required_signing_flags(security, cf, code: ctypes.c_void_p) -> bool:
+    info = ctypes.c_void_p()
+    flags_key = None
+    try:
+        if security.SecCodeCopySigningInformation(code, K_SEC_CS_SIGNING_INFORMATION, ctypes.byref(info)) != 0 or not info:
+            return False
+        flags_key = cf.CFStringCreateWithCString(None, b"flags", K_CF_STRING_ENCODING_UTF8)
+        if not flags_key:
+            return False
+        flags_ref = cf.CFDictionaryGetValue(info, flags_key)
+        if not flags_ref:
+            return False
+        flags_value = ctypes.c_int64()
+        if not cf.CFNumberGetValue(flags_ref, K_CF_NUMBER_SINT64_TYPE, ctypes.byref(flags_value)):
+            return False
+        return (flags_value.value & REQUIRED_CODE_SIGNING_FLAGS) == REQUIRED_CODE_SIGNING_FLAGS
+    finally:
+        for ref in (flags_key, info):
+            if ref:
+                cf.CFRelease(ref)
+
+
+def _build_requirement_text(identity: HelperIdentity) -> str:
+    return (
+        f'identifier "{identity.bundle_identifier}" '
+        f"and anchor apple generic "
+        f"and certificate 1[field.{DEVELOPER_ID_CA_OID}] "
+        f"and certificate leaf[field.{DEVELOPER_ID_APPLICATION_OID}] "
         f'and certificate leaf[subject.OU] = "{identity.team_identifier}"'
     )
-    requirement_text_ref = cf.CFStringCreateWithCString(None, requirement_text.encode("ascii"), 0x08000100)
+
+
+def _create_requirement(security, cf, identity: HelperIdentity) -> ctypes.c_void_p | None:
+    requirement_text = _build_requirement_text(identity)
+    requirement_text_ref = cf.CFStringCreateWithCString(None, requirement_text.encode("ascii"), K_CF_STRING_ENCODING_UTF8)
     if not requirement_text_ref:
         return None
     ref = ctypes.c_void_p()

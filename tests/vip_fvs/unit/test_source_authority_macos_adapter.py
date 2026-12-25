@@ -374,3 +374,240 @@ def test_auth2_enroll_protocol_response_is_not_an_owner_attestation(helper_runti
     assert enrolled.key_reference == key_ref
     assert enrolled.fingerprint == VECTOR_FINGERPRINT
     assert json.loads(runner.calls[0][1])["operation"] == "enroll"
+
+
+class CapturingRunner:
+    def __init__(self, response: bytes) -> None:
+        self.response = response
+        self.calls: list[tuple[list[str], dict[str, object]]] = []
+        self.returncode = 0
+
+    def __call__(self, argv, **kwargs):
+        self.calls.append((argv, kwargs))
+        return subprocess.CompletedProcess(argv, self.returncode, self.response, b"")
+
+
+def test_auth2_invoke_helper_scrubs_dyld_and_untrusted_env(helper_runtime: HelperRuntime, monkeypatch):
+    monkeypatch.setenv("DYLD_INSERT_LIBRARIES", "/tmp/evil.dylib")
+    monkeypatch.setenv("DYLD_LIBRARY_PATH", "/tmp/evil-libs")
+    monkeypatch.setenv("DYLD_FRAMEWORK_PATH", "/tmp/evil-frameworks")
+    monkeypatch.setenv("UNTRUSTED_PARENT_VAR", "should-not-leak")
+    monkeypatch.setenv("PATH", "/tmp/evil-bin:/usr/bin")
+    monkeypatch.setenv("HOME", "/Users/tester")
+    monkeypatch.setenv("TERM", "xterm-256color")
+
+    runner = CapturingRunner(b'{"version":1,"ok":true,"valid":true}')
+    runtime = replace(helper_runtime, runner=runner)
+    assert MacOSSignatureVerifier(runtime).verify(PUBLIC_KEY, MESSAGE, SIGNATURE) is True
+
+    _, kwargs = runner.calls[0]
+    env = kwargs["env"]
+    assert isinstance(env, dict)
+    assert not any(key.startswith("DYLD_") for key in env)
+    assert "UNTRUSTED_PARENT_VAR" not in env
+    assert env["PATH"] == "/usr/bin:/bin:/usr/sbin:/sbin"
+    assert env["HOME"] == "/Users/tester"
+    assert env["TERM"] == "xterm-256color"
+
+
+def test_auth2_timeout_separation_for_interactive_and_non_interactive_ops(helper_runtime: HelperRuntime):
+    key_ref = "vip.source-authority.owner.12345678-1234-1234-1234-123456789abc"
+    summary = {"grant_id": "grant-vector-1", "purpose": "DISCOVER", "scope_summary": "1 synthetic source occurrence"}
+
+    verify_runner = CapturingRunner(b'{"version":1,"ok":true,"valid":true}')
+    assert MacOSSignatureVerifier(replace(helper_runtime, runner=verify_runner)).verify(PUBLIC_KEY, MESSAGE, SIGNATURE) is True
+    assert verify_runner.calls[0][1]["timeout"] == 10.0
+
+    cap_runner = CapturingRunner(json.dumps({
+        "version": 1,
+        "ok": True,
+        "macos_supported": True,
+        "secure_enclave_host_candidate": True,
+        "user_presence_capability": True,
+        "secure_enclave_signing": "NOT_OBSERVED",
+    }, separators=(",", ":")).encode())
+    MacOSSignatureVerifier(replace(helper_runtime, runner=cap_runner)).capabilities()
+    assert cap_runner.calls[0][1]["timeout"] == 10.0
+
+    pubkey_runner = CapturingRunner(json.dumps({
+        "version": 1,
+        "ok": True,
+        "algorithm": "ECDSA_P256_SHA256",
+        "key_ref": key_ref,
+        "public_key_encoding": "X963",
+        "public_key": base64.b64encode(VECTOR_PUBLIC_KEY).decode("ascii"),
+        "fingerprint": VECTOR_FINGERPRINT,
+    }, separators=(",", ":")).encode())
+    MacOSSignatureVerifier(replace(helper_runtime, runner=pubkey_runner)).public_key(key_ref)
+    assert pubkey_runner.calls[0][1]["timeout"] == 10.0
+
+    sign_runner = CapturingRunner(json.dumps({
+        "version": 1,
+        "ok": True,
+        "signature_encoding": "X962_DER",
+        "signature": base64.b64encode(VECTOR_SIGNATURE).decode("ascii"),
+    }, separators=(",", ":")).encode())
+    MacOSSignatureVerifier(replace(helper_runtime, runner=sign_runner)).sign(VECTOR_MESSAGE, summary, key_ref)
+    assert sign_runner.calls[0][1]["timeout"] == 120.0
+
+    enroll_runner = CapturingRunner(json.dumps({
+        "version": 1,
+        "ok": True,
+        "key_ref": key_ref,
+        "algorithm": "ECDSA_P256_SHA256",
+        "public_key_encoding": "X963",
+        "public_key": base64.b64encode(VECTOR_PUBLIC_KEY).decode("ascii"),
+        "fingerprint": VECTOR_FINGERPRINT,
+    }, separators=(",", ":")).encode())
+    MacOSSignatureVerifier(replace(helper_runtime, runner=enroll_runner)).enroll()
+    assert enroll_runner.calls[0][1]["timeout"] == 120.0
+
+    custom_sign_runner = CapturingRunner(sign_runner.response)
+    custom_runtime = replace(helper_runtime, runner=custom_sign_runner, timeout_seconds=15.0, interactive_timeout_seconds=180.0)
+    MacOSSignatureVerifier(custom_runtime).sign(VECTOR_MESSAGE, summary, key_ref)
+    assert custom_sign_runner.calls[0][1]["timeout"] == 180.0
+
+    bad_timeout_runner = CapturingRunner(verify_runner.response)
+    with pytest.raises(NativeAuthorityError) as error:
+        MacOSSignatureVerifier(replace(helper_runtime, runner=bad_timeout_runner, timeout_seconds=0.0)).verify(
+            PUBLIC_KEY, MESSAGE, SIGNATURE
+        )
+    assert error.value.code is NativeErrorCode.INVALID_INPUT
+    assert bad_timeout_runner.calls == []
+
+
+def test_auth2_identity_check_requires_strict_flags_developer_id_oids_and_hardened_runtime():
+    import ctypes
+    from vip_fvs.source_authority import macos_identity as macos_identity_module
+
+    class FakeCF:
+        def __init__(self, signing_flags: int) -> None:
+            self.signing_flags = signing_flags
+            self.strings: list[bytes] = []
+            self.released: list[object] = []
+
+        def CFURLCreateFromFileSystemRepresentation(self, _alloc, _path_bytes, _length, _is_dir):
+            return 101
+
+        def CFStringCreateWithCString(self, _alloc, raw_bytes, _encoding):
+            self.strings.append(raw_bytes)
+            return 200 + len(self.strings)
+
+        def CFDictionaryGetValue(self, _info, _key):
+            return 301
+
+        def CFNumberGetValue(self, _num_ref, _num_type, out_ptr):
+            ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_int64))[0] = self.signing_flags
+            return True
+
+        def CFRelease(self, ref):
+            self.released.append(ref)
+
+    class FakeSecurity:
+        def __init__(self, copy_info_status: int = 0) -> None:
+            self.copy_info_status = copy_info_status
+            self.validity_flags: list[int] = []
+            self.copy_info_flags: list[int] = []
+
+        def SecRequirementCreateWithString(self, _req_str, _flags, out_ptr):
+            ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_void_p))[0] = 401
+            return 0
+
+        def SecStaticCodeCreateWithPath(self, _url, _flags, out_ptr):
+            ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_void_p))[0] = 501
+            return 0
+
+        def SecStaticCodeCheckValidity(self, _code, flags, _requirement):
+            self.validity_flags.append(flags)
+            return 0
+
+        def SecCodeCopySigningInformation(self, _code, flags, out_ptr):
+            self.copy_info_flags.append(flags)
+            if self.copy_info_status == 0:
+                ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_void_p))[0] = 601
+            return self.copy_info_status
+
+    hardened_and_libval = (
+        macos_identity_module.K_SEC_CODE_SIGNATURE_RUNTIME
+        | macos_identity_module.K_SEC_CODE_SIGNATURE_LIBRARY_VALIDATION
+    )
+    cf_ok = FakeCF(hardened_and_libval)
+    sec_ok = FakeSecurity()
+    assert macos_identity_module._check_static_code(sec_ok, cf_ok, Path("/usr/local/bin/helper"), IDENTITY) is True
+    assert sec_ok.validity_flags == [macos_identity_module.STRICT_VALIDATION_FLAGS]
+    assert macos_identity_module.STRICT_VALIDATION_FLAGS == (
+        macos_identity_module.K_SEC_CS_CHECK_ALL_ARCHITECTURES
+        | macos_identity_module.K_SEC_CS_CHECK_NESTED_CODE
+        | macos_identity_module.K_SEC_CS_STRICT_VALIDATE
+    )
+    assert sec_ok.copy_info_flags == [macos_identity_module.K_SEC_CS_SIGNING_INFORMATION]
+
+    requirement_text = cf_ok.strings[0].decode("ascii")
+    assert f'identifier "{IDENTITY.bundle_identifier}"' in requirement_text
+    assert "anchor apple generic" in requirement_text
+    assert "certificate 1[field.1.2.840.113635.100.6.2.6]" in requirement_text
+    assert "certificate leaf[field.1.2.840.113635.100.6.1.13]" in requirement_text
+    assert f'certificate leaf[subject.OU] = "{IDENTITY.team_identifier}"' in requirement_text
+
+    # Missing library validation flag must fail closed.
+    assert macos_identity_module._check_static_code(
+        FakeSecurity(), FakeCF(macos_identity_module.K_SEC_CODE_SIGNATURE_RUNTIME), Path("/usr/local/bin/helper"), IDENTITY
+    ) is False
+    # Missing Hardened Runtime flag must fail closed.
+    assert macos_identity_module._check_static_code(
+        FakeSecurity(), FakeCF(macos_identity_module.K_SEC_CODE_SIGNATURE_LIBRARY_VALIDATION), Path("/usr/local/bin/helper"), IDENTITY
+    ) is False
+    # Zero flags or signing-info error must fail closed.
+    assert macos_identity_module._check_static_code(
+        FakeSecurity(), FakeCF(0), Path("/usr/local/bin/helper"), IDENTITY
+    ) is False
+    assert macos_identity_module._check_static_code(
+        FakeSecurity(copy_info_status=-67062), FakeCF(hardened_and_libval), Path("/usr/local/bin/helper"), IDENTITY
+    ) is False
+
+
+@pytest.mark.parametrize(
+    "unsafe_char",
+    [
+        "\u007f",  # DEL
+        "\u0080",  # C1 start
+        "\u009b",  # C1 CSI
+        "\u009f",  # C1 end
+        "\u061c",  # Arabic Letter Mark
+        "\u200e",  # LRM
+        "\u200f",  # RLM
+        "\u202a",  # LRE
+        "\u202e",  # RLO
+        "\u2066",  # LRI
+        "\u2069",  # PDI
+    ],
+)
+def test_auth2_sign_rejects_del_c1_and_bidi_controls_before_runner(helper_runtime: HelperRuntime, unsafe_char: str):
+    key_ref = "vip.source-authority.owner.12345678-1234-1234-1234-123456789abc"
+    valid_summary = {"grant_id": "grant-vector-1", "purpose": "DISCOVER", "scope_summary": "1 synthetic source occurrence"}
+    runner = CapturingRunner(b'{"version":1,"ok":true,"signature_encoding":"X962_DER","signature":"AA=="}')
+    verifier = MacOSSignatureVerifier(replace(helper_runtime, runner=runner))
+
+    unsafe_message = VECTOR_MESSAGE + unsafe_char.encode("utf-8")
+    with pytest.raises(NativeAuthorityError) as msg_error:
+        verifier.sign(unsafe_message, valid_summary, key_ref)
+    assert msg_error.value.code is NativeErrorCode.INVALID_INPUT
+    assert runner.calls == []
+
+    unsafe_summary = {**valid_summary, "scope_summary": f"1 clip {unsafe_char} safe"}
+    with pytest.raises(NativeAuthorityError) as summary_error:
+        verifier.sign(VECTOR_MESSAGE, unsafe_summary, key_ref)
+    assert summary_error.value.code is NativeErrorCode.INVALID_INPUT
+    assert runner.calls == []
+
+
+def test_auth2_sign_rejects_non_utf8_message_before_runner(helper_runtime: HelperRuntime):
+    key_ref = "vip.source-authority.owner.12345678-1234-1234-1234-123456789abc"
+    valid_summary = {"grant_id": "grant-vector-1", "purpose": "DISCOVER", "scope_summary": "1 synthetic source occurrence"}
+    runner = CapturingRunner(b'{"version":1,"ok":true,"signature_encoding":"X962_DER","signature":"AA=="}')
+    verifier = MacOSSignatureVerifier(replace(helper_runtime, runner=runner))
+
+    with pytest.raises(NativeAuthorityError) as error:
+        verifier.sign(b"VIP-SOURCE-AUTHORITY-GRANT/v1\x00\xff", valid_summary, key_ref)
+    assert error.value.code is NativeErrorCode.INVALID_INPUT
+    assert runner.calls == []
