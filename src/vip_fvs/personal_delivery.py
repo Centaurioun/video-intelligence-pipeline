@@ -855,6 +855,8 @@ def run_surface(mode, state, config, allowed):
                             view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
                             ids = [item.library_id for item in db.libraries() if view.restore(item)]
                             return view.mcp_handlers(ids)[operation](**args)
+                        except (ValueError, KeyError) as exc:
+                            return _personal_mcp_error_response(operation, exc)
                         finally:
                             store.close()
                             db.close()
@@ -865,6 +867,28 @@ def run_surface(mode, state, config, allowed):
             client.close()
             jobs.close()
             registry.close()
+
+
+_PERSONAL_MCP_ERROR_CODES = frozenset({
+    "LIBRARY_SCOPE_DENIED",
+    "LIBRARY_NOT_FOUND",
+    "LIBRARY_QUERY_INVALID",
+    "LIBRARY_QUERY_TOO_LONG",
+    "LIBRARY_CLIENT_PROFILE_MISMATCH",
+    "LIBRARY_INDEX_PROFILE_MISMATCH",
+    "BRIDGE_ARGUMENTS_INVALID",
+})
+
+
+def _personal_mcp_error_response(operation: str, exc: Exception) -> dict[str, object]:
+    raw = exc.args[0] if isinstance(exc, KeyError) and exc.args and isinstance(exc.args[0], str) else str(exc)
+    code = raw.partition(":")[0].strip()
+    if code not in _PERSONAL_MCP_ERROR_CODES:
+        code = "DISCOVERY_FAILED"
+    payload: dict[str, object] = {"status": "ERROR", "error_code": code}
+    if operation == "library_search":
+        payload["hits"] = []
+    return payload
 
 
 def main():

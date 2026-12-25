@@ -267,6 +267,111 @@ class SearchToolTests(unittest.TestCase):
         self.assertEqual(result["error_code"], "DISCOVERY_CONTEXT_CHANGED_DURING_RESOLUTION")
         self.assertIsNone(result["candidate"])
 
+    def test_safe_handler_error_codes_include_all_public_reference_codes(self):
+        from vip_fvs.mcp_tools import _SAFE_HANDLER_ERROR_CODES
+        from vip_fvs.reference_admission import _ALLOWED_PUBLIC_ERROR_CODES
+
+        missing = _ALLOWED_PUBLIC_ERROR_CODES - _SAFE_HANDLER_ERROR_CODES
+        self.assertEqual(missing, frozenset())
+        self.assertIn("IMAGE_REFERENCE_DISABLED", _SAFE_HANDLER_ERROR_CODES)
+        self.assertIn("REFERENCE_UNKNOWN_OR_EXPIRED", _SAFE_HANDLER_ERROR_CODES)
+
+    def test_search_by_image_returns_structured_error_envelopes_and_mcp_is_error(self):
+        import json
+        from vip_fvs.mcp_server import _invoke_handler
+        from vip_fvs.mcp_tools import build_search_by_image_tool
+        from vip_fvs.query_modality import QueryModality
+
+        disabled_ctx = SimpleNamespace(enabled=False)
+        disabled_tool = build_search_by_image_tool(disabled_ctx)
+        for bad_args, expected_code in (
+            ({"reference_id": ""}, "REFERENCE_IDENTITY_INVALID"),
+            ({"reference_id": 123}, "REFERENCE_IDENTITY_INVALID"),
+            ({"reference_id": "ref-1", "top_k": 0}, "INVALID_TOP_K"),
+            ({"reference_id": "ref-1", "top_k": True}, "INVALID_TOP_K"),
+            ({"reference_id": "ref-1", "top_k": 101}, "INVALID_TOP_K"),
+            ({"reference_id": "ref-1"}, "IMAGE_REFERENCE_DISABLED"),
+        ):
+            with self.subTest(bad_args=bad_args):
+                res = disabled_tool(**bad_args)
+                self.assertEqual(res["status"], "ERROR")
+                self.assertEqual(res["error_code"], expected_code)
+                self.assertEqual(res["candidates"], [])
+                content, is_err = _invoke_handler(disabled_tool, bad_args)
+                self.assertTrue(is_err)
+                self.assertEqual(json.loads(content[0].text)["error_code"], expected_code)
+
+        video_entry = SimpleNamespace(
+            reference_id="vid-ref",
+            modality=QueryModality.VIDEO_REFERENCE,
+            provenance_ref="prov-1",
+            source_revision_id="rev-1",
+        )
+        image_entry = SimpleNamespace(
+            reference_id="img-ref",
+            modality=QueryModality.IMAGE_REFERENCE,
+            provenance_ref="prov-2",
+            source_revision_id="rev-2",
+        )
+
+        class _FailingEngine:
+            def __init__(self, exc: Exception):
+                self._exc = exc
+
+            def query_image_reference(self, *_a, **_kw):
+                raise self._exc
+
+        def _make_ctx(exc: Exception):
+            return SimpleNamespace(
+                enabled=True,
+                registry=SimpleNamespace(entries={"vid-ref": video_entry, "img-ref": image_entry}),
+                startup_context=SimpleNamespace(
+                    allow_image_reference=True,
+                    expected_profile_fingerprint="a" * 64,
+                ),
+                engine=_FailingEngine(exc),
+                index_root=Path("/tmp/idx"),
+                generation_spec=object(),
+                runtime=object(),
+                expected_attestation_sha256="b" * 64,
+                metadata_snapshot=object(),
+                expected_metadata_snapshot_sha256="c" * 64,
+                expected_metadata_scope=object(),
+                expected_manifest_digest="d" * 64,
+            )
+
+        tool = build_search_by_image_tool(_make_ctx(ValueError("REFERENCE_DIGEST_MISMATCH")))
+
+        unknown = tool("missing-ref")
+        self.assertEqual(unknown["status"], "ERROR")
+        self.assertEqual(unknown["error_code"], "REFERENCE_UNKNOWN_OR_EXPIRED")
+        self.assertEqual(unknown["candidates"], [])
+        content, is_err = _invoke_handler(tool, {"reference_id": "missing-ref"})
+        self.assertTrue(is_err)
+        self.assertEqual(json.loads(content[0].text)["error_code"], "REFERENCE_UNKNOWN_OR_EXPIRED")
+
+        mismatch = tool("vid-ref")
+        self.assertEqual(mismatch["status"], "ERROR")
+        self.assertEqual(mismatch["error_code"], "REFERENCE_MODALITY_MISMATCH")
+        self.assertEqual(mismatch["candidates"], [])
+        content, is_err = _invoke_handler(tool, {"reference_id": "vid-ref"})
+        self.assertTrue(is_err)
+        self.assertEqual(json.loads(content[0].text)["error_code"], "REFERENCE_MODALITY_MISMATCH")
+
+        projected = tool("img-ref")
+        self.assertEqual(projected["status"], "ERROR")
+        self.assertEqual(projected["error_code"], "REFERENCE_DIGEST_MISMATCH")
+        self.assertEqual(projected["candidates"], [])
+
+        sanitized_tool = build_search_by_image_tool(
+            _make_ctx(RuntimeError("/private/secret/image.png"))
+        )
+        sanitized = sanitized_tool("img-ref")
+        self.assertEqual(sanitized["status"], "ERROR")
+        self.assertEqual(sanitized["error_code"], "REFERENCE_ADMISSION_FAILED")
+        self.assertEqual(sanitized["candidates"], [])
+        self.assertNotIn("/private", repr(sanitized))
+
 
 if __name__ == "__main__":
     unittest.main()
