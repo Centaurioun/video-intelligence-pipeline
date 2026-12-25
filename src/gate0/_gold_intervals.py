@@ -39,11 +39,15 @@ def validate_endpoint_semantics(event: Mapping[str, Any]) -> str:
     return HALF_OPEN
 
 
+def _default_stream_index(required: bool) -> int:
+    if required:
+        raise ValueError("reviewer and typed gold fields required")
+    return 0
+
+
 def validate_stream_index(event: Mapping[str, Any], *, required: bool = False) -> int:
     if "stream_index" not in event:
-        if required:
-            raise ValueError("reviewer and typed gold fields required")
-        return 0
+        return _default_stream_index(required)
     value = event["stream_index"]
     if not is_exact_int(value) or value < 0:
         raise ValueError("invalid gold stream_index")
@@ -76,19 +80,21 @@ def gold_group_key(
     )
 
 
+def _parse_candidate_rational(candidate: Mapping[str, Any], key: str, *, positive: bool = False) -> Fraction:
+    try:
+        return parse_exact_rational(candidate[key], field=f"candidate {key}", positive=positive)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"candidate {key} evidence is invalid protocol") from exc
+
+
 def _candidate_meta(candidate: Mapping[str, Any]) -> tuple[Fraction, Fraction]:
     mapping_ref = candidate.get("mapping_ref")
     if not isinstance(mapping_ref, str) or not mapping_ref:
         raise ValueError("candidate mapping/origin/time-base evidence is required")
-    try:
-        c_origin = parse_exact_rational(candidate["origin"], field="candidate origin")
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError("candidate origin evidence is invalid protocol") from exc
-    try:
-        c_time_base = parse_exact_rational(candidate["time_base"], field="candidate time_base", positive=True)
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError("candidate time_base evidence is invalid protocol") from exc
-    return c_origin, c_time_base
+    return (
+        _parse_candidate_rational(candidate, "origin"),
+        _parse_candidate_rational(candidate, "time_base", positive=True),
+    )
 
 
 def _parse_uncertainty_bound(uncertainty: Mapping[str, Any], key: str) -> Fraction:
@@ -121,14 +127,12 @@ def _coordinates_compatible(
 ) -> bool:
     validate_endpoint_semantics(candidate)
     validate_endpoint_semantics(gold)
-    if validate_stream_index(candidate) != validate_stream_index(gold):
-        return False
     c_domain = validate_time_domain(candidate)
-    if c_domain != validate_time_domain(gold):
-        return False
     g_origin = optional_rational(gold, "origin", Fraction(0, 1))
     g_time_base = optional_rational(gold, "time_base", _UNIT_TIME_BASE, positive=True)
-    if c_origin != g_origin:
+    c_coord = (validate_stream_index(candidate), c_domain, c_origin)
+    g_coord = (validate_stream_index(gold), validate_time_domain(gold), g_origin)
+    if c_coord != g_coord:
         return False
     return _time_base_compatible(c_domain, c_time_base, g_time_base)
 
