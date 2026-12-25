@@ -247,7 +247,7 @@ def _json_result(value: object, *, is_error: bool = False) -> list[types.TextCon
 
 def _unexpected_error_result() -> tuple[list[types.TextContent], bool]:
     return _json_result(
-        {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []},
+        {"status": "ERROR", "error_code": "DISCOVERY_FAILED"},
     ), True
 
 

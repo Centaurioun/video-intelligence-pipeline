@@ -23,7 +23,6 @@ from vip_fvs.reference_admission import _ALLOWED_PUBLIC_ERROR_CODES
 _UNEXPECTED_ENVELOPE = {
     "status": "ERROR",
     "error_code": "DISCOVERY_FAILED",
-    "candidates": [],
 }
 
 
@@ -290,16 +289,22 @@ def test_personal_delivery_456_envelope_preserved_over_mcp_transport(tmp_path) -
 
 
 def test_search_by_image_transport_refusals_and_internal_code_projection() -> None:
+    expected_disabled = {
+        "status": "ERROR",
+        "error_code": "IMAGE_REFERENCE_DISABLED",
+        "candidates": [],
+        "index_availability": "NOT_OBSERVED",
+    }
     disabled_tool = build_search_by_image_tool(SimpleNamespace(enabled=False))
-    with pytest.raises(PermissionError, match="IMAGE_REFERENCE_DISABLED"):
-        disabled_tool(reference_id="ref-1")
+    assert disabled_tool(reference_id="ref-1") == expected_disabled
 
     disabled_res = _call_server_tool(
         mcp_server._make_server({"search_by_image": disabled_tool}),
         "search_by_image",
         {"reference_id": "ref-1"},
     )
-    _assert_refusal_result(disabled_res.content, disabled_res.is_error, "IMAGE_REFERENCE_DISABLED")
+    assert disabled_res.is_error is True
+    assert json.loads(disabled_res.content[0].text) == expected_disabled
 
     class _Engine:
         def __init__(self, exc: Exception) -> None:
@@ -341,7 +346,13 @@ def test_search_by_image_transport_refusals_and_internal_code_projection() -> No
             "search_by_image",
             {"reference_id": ref_id},
         )
-        _assert_refusal_result(res.content, res.is_error, expected_code)
+        assert res.is_error is True
+        assert json.loads(res.content[0].text) == {
+            "status": "ERROR",
+            "error_code": expected_code,
+            "candidates": [],
+            "index_availability": "NOT_OBSERVED",
+        }
 
 
 @pytest.mark.parametrize("bad_top_k", [None, True, False, 1.5, 10.0, "10", 0, -1, 101])
