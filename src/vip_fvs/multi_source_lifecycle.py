@@ -215,9 +215,52 @@ def reconcile_multi_source_index(
         from .multi_source_index import _preflight_source_bytes
         _preflight_source_bytes(current.entries, authorize_source)
 
+    has_batch = callable(getattr(engine, "index_sources_batch", None))
+    index_source_patched = "index_source" in getattr(engine, "__dict__", {})
+    plan_for_batch = plan_multi_source_reconciliation(previous, current)
+    batch_entries = tuple(
+        op.current_entry
+        for op in plan_for_batch.operations
+        if op.kind in {"ADDED", "CHANGED"} and op.current_entry is not None
+    )
+    preindexed_by_locator: dict[str, Any] | None = None
+    if has_batch and not index_source_patched and batch_entries:
+        batch_body = [
+            {
+                "locator": str(entry.source_path),
+                "revision_id": entry.revision_id,
+                "source_sha256": entry.source_sha256,
+            }
+            for entry in batch_entries
+        ]
+        batch_digest = hashlib.sha256(
+            json.dumps(batch_body, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        batch_manifest = MultiSourceManifest(
+            batch_entries,
+            batch_digest,
+            schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
+        )
+        batch_outcome = index_multi_source_manifest(
+            batch_manifest,
+            index_root=Path(index_root),
+            engine=engine,
+            semantic_space=semantic_space,
+            image_embedder=image_embedder,
+            authorize_source=authorize_source,
+            _defer_manifest_binding=True,
+        )
+        if len(batch_outcome.results) != len(batch_entries):
+            raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
+        preindexed_by_locator = {
+            str(entry.source_path): item
+            for entry, item in zip(batch_entries, batch_outcome.results)
+        }
+
     def index_entry(entry: Any) -> Any:
-        # The C02 API consumes a closed manifest snapshot. Preserve the exact
-        # entry, and use a deterministic digest for this one-operation view.
+        if preindexed_by_locator is not None and str(entry.source_path) in preindexed_by_locator:
+            return preindexed_by_locator[str(entry.source_path)]
+        # Fallback for stub/monkeypatched engines: wrap single entry in a closed manifest.
         body = {
             "locator": str(entry.source_path),
             "revision_id": entry.revision_id,

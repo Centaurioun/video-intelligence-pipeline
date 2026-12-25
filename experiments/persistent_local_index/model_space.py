@@ -94,7 +94,9 @@ class GenerationSpec:
             raise ValueError("PROVENANCE_VERSION_REQUIRES_SCHEMA_V2")
         if self.schema_version == 2 and self.provenance_contract_version != 1:
             raise ValueError("SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1")
-        if self.schema_version not in (1, 2):
+        if self.schema_version == 3 and self.provenance_contract_version != 2:
+            raise ValueError("SCHEMA_V3_REQUIRES_PROVENANCE_CONTRACT_V2")
+        if self.schema_version not in (1, 2, 3):
             raise ValueError(f"UNSUPPORTED_SCHEMA_VERSION:{self.schema_version}")
 
 
@@ -225,7 +227,9 @@ def build_generation_spec(
         raise ValueError("PROVENANCE_VERSION_REQUIRES_SCHEMA_V2")
     if schema_version == 2 and provenance_contract_version != 1:
         raise ValueError("SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1")
-    if schema_version not in (1, 2):
+    if schema_version == 3 and provenance_contract_version != 2:
+        raise ValueError("SCHEMA_V3_REQUIRES_PROVENANCE_CONTRACT_V2")
+    if schema_version not in (1, 2, 3):
         raise ValueError(f"UNSUPPORTED_SCHEMA_VERSION:{schema_version}")
     space_id = semantic_space_id(space)
     return GenerationSpec(
@@ -313,7 +317,7 @@ def write_manifest(
     crash mid-write cannot leave a truncated manifest.
     """
     path = Path(path)
-    if spec.schema_version == 2 and _v2_write_permit is not _V2_MANIFEST_WRITE_PERMIT:
+    if spec.schema_version in (2, 3) and _v2_write_permit is not _V2_MANIFEST_WRITE_PERMIT:
         raise ValueError("V2_MANIFEST_WRITE_GATE_REQUIRED")
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = _manifest_payload(spec, committed_rows)

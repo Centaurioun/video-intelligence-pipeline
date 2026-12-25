@@ -45,6 +45,25 @@ class PersistentLocalSemanticIndexEngine:
     ) -> IndexSummary:
         return indexer.index_inputs(input_path, index_root, spec, image_embedder)
 
+    def index_sources_batch(
+        self,
+        input_paths: Sequence[Path],
+        index_root: Path,
+        spec: GenerationSpec,
+        image_embedder: ImageEmbedder,
+        *,
+        base_attestation_sha256: str | None = None,
+        execution_authorization_ref: str | None = None,
+    ) -> IndexSummary:
+        return indexer.index_sources_batch(
+            input_paths,
+            index_root,
+            spec,
+            image_embedder,
+            base_attestation_sha256=base_attestation_sha256,
+            execution_authorization_ref=execution_authorization_ref,
+        )
+
     def query(
         self, index_root: Path, spec: GenerationSpec, texts: Sequence[str],
         text_embedder: TextEmbedder, *, top_k: int,
