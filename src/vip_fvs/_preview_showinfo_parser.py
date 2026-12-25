@@ -101,20 +101,22 @@ def _validate_single_match(
     return pts
 
 
-def parse_showinfo_attribution(
-    stderr_bytes: bytes,
-    start_pts: int,
-    end_pts_exclusive: int,
-    tb_num: int,
-    tb_den: int,
-) -> tuple[int, tuple[int, int] | None] | str:
-    """Verify exact timebase, single frame, integer PTS bounds, and pts_time consistency."""
-    showinfo_lines = [
+def _extract_showinfo_lines(stderr_bytes: bytes) -> list[str]:
+    return [
         line for line in stderr_bytes.decode(errors="replace").splitlines()
         if line.startswith("[Parsed_showinfo_")
     ]
+
+
+def parse_showinfo_attribution(
+    stderr_bytes: bytes,
+    bounds: tuple[int, int],
+    timebase: tuple[int, int],
+) -> tuple[int, tuple[int, int] | None] | str:
+    """Verify exact timebase, single frame, integer PTS bounds, and pts_time consistency."""
+    showinfo_lines = _extract_showinfo_lines(stderr_bytes)
     joined = "\n".join(showinfo_lines)
-    tb_err = _check_timebase_lines(joined, tb_num, tb_den)
+    tb_err = _check_timebase_lines(joined, timebase[0], timebase[1])
     if tb_err is not None:
         return tb_err
     matches = list(SHOWINFO_FRAME_TIMING.finditer(joined))
@@ -122,7 +124,7 @@ def parse_showinfo_attribution(
         return "NO_FRAME_IN_WINDOW"
     if len(matches) > 1:
         return _classify_multi_matches(matches)
-    pts = _validate_single_match(matches[0], (start_pts, end_pts_exclusive), (tb_num, tb_den))
+    pts = _validate_single_match(matches[0], bounds, timebase)
     if isinstance(pts, str):
         return pts
     return pts, _extract_showinfo_size(showinfo_lines, matches[0].group(0))

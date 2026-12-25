@@ -22,7 +22,8 @@ import time
 from typing import Callable
 
 from ._preview_bounded_proc import ProcBudget, run_bounded_subprocess
-from ._preview_container_checks import parse_single_png, scan_mp4_edit_lists
+from ._preview_elst_scanner import scan_mp4_edit_lists
+from ._preview_png_validator import parse_single_png
 from ._preview_probe_validation import (
     resolve_binaries,
     validate_limits,
@@ -56,6 +57,14 @@ class ExtractionLimits:
 
 
 @dataclass(frozen=True)
+class ExtractionOptions:
+    limits: ExtractionLimits = ExtractionLimits()
+    cancelled: Callable[[], bool] | None = None
+    ffmpeg: str | None = None
+    ffprobe: str | None = None
+
+
+@dataclass(frozen=True)
 class ExtractionResult:
     ok: bool
     refusal_code: str | None = None
@@ -74,6 +83,7 @@ class ExtractionResult:
 class _ExecContext:
     ffmpeg: str
     ffprobe: str
+    stage_dir: Path
     limits: ExtractionLimits
     deadline: float
     cancelled: Callable[[], bool]
@@ -133,7 +143,9 @@ def _verify_decode_output(
     limits: ExtractionLimits,
 ) -> ExtractionResult:
     parsed = parse_showinfo_attribution(
-        stderr, req.start_pts, req.end_pts_exclusive, req.timebase_num, req.timebase_den,
+        stderr,
+        (req.start_pts, req.end_pts_exclusive),
+        (req.timebase_num, req.timebase_den),
     )
     if isinstance(parsed, str):
         return _refuse(parsed)
@@ -179,13 +191,14 @@ def _run_staged_extraction(copy_path: Path, req: ExtractionRequest, ctx: _ExecCo
 
 
 def _execute_with_pinned_fd(
-    fd: int, before, stage_dir: Path, req: ExtractionRequest, ctx: _ExecContext
+    pinned: tuple[int, object], req: ExtractionRequest, ctx: _ExecContext
 ) -> ExtractionResult:
     from .personal_production import _assert_source_stable, _stage_verified_copy
 
+    fd, before = pinned
     copy_dir = None
     try:
-        copy_dir, copy_path = _stage_verified_copy(fd, stage_dir, req.expected_sha256)
+        copy_dir, copy_path = _stage_verified_copy(fd, ctx.stage_dir, req.expected_sha256)
         result = _run_staged_extraction(copy_path, req, ctx)
         _assert_source_stable(fd, before)
         return _refuse("CANCELLED") if ctx.cancelled() else result
@@ -199,43 +212,40 @@ def _execute_with_pinned_fd(
 
 def _preflight_context(
     request: ExtractionRequest,
-    limits: ExtractionLimits,
-    cancelled: Callable[[], bool],
-    tools: tuple[str | None, str | None],
+    stage_dir: Path,
+    options: ExtractionOptions,
 ) -> _ExecContext | ExtractionResult:
-    req_err = validate_request(request) or validate_limits(limits)
+    req_err = validate_request(request) or validate_limits(options.limits)
     if req_err is not None:
         return _refuse(req_err)
-    binaries = resolve_binaries(tools[0], tools[1])
+    binaries = resolve_binaries(options.ffmpeg, options.ffprobe)
     if binaries is None:
         return _refuse("MEDIA_TOOLS_UNAVAILABLE")
+    cancelled = options.cancelled or (lambda: False)
     if cancelled():
         return _refuse("CANCELLED")
-    return _ExecContext(binaries[0], binaries[1], limits, time.monotonic() + limits.timeout_seconds, cancelled)
+    deadline = time.monotonic() + options.limits.timeout_seconds
+    return _ExecContext(binaries[0], binaries[1], Path(stage_dir), options.limits, deadline, cancelled)
 
 
 def extract_attributed_frame(
     request: ExtractionRequest,
     *,
     stage_dir: Path,
-    limits: ExtractionLimits = ExtractionLimits(),
-    cancelled: Callable[[], bool] | None = None,
-    ffmpeg: str | None = None,
-    ffprobe: str | None = None,
+    options: ExtractionOptions | None = None,
 ) -> ExtractionResult:
     """Extract one PNG frame and its verified source-native integer PTS, or fail closed."""
     from .personal_production import _open_pinned_source
 
-    ctx = _preflight_context(request, limits, cancelled or (lambda: False), (ffmpeg, ffprobe))
+    ctx = _preflight_context(request, stage_dir, options or ExtractionOptions())
     if isinstance(ctx, ExtractionResult):
         return ctx
-    stage_dir = Path(stage_dir)
-    stage_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    ctx.stage_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:
-        fd, before = _open_pinned_source(request.source_path)
+        pinned = _open_pinned_source(request.source_path)
     except (OSError, ValueError) as exc:
         return _refuse("SOURCE_PIN_FAILED", str(exc))
     try:
-        return _execute_with_pinned_fd(fd, before, stage_dir, request, ctx)
+        return _execute_with_pinned_fd(pinned, request, ctx)
     finally:
-        os.close(fd)
+        os.close(pinned[0])

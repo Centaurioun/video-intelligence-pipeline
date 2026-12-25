@@ -139,18 +139,16 @@ def expected_first_frame(
 
 
 def make_distinct_color_segments(
-    ffmpeg: str,
     out_dir: Path,
     colors: tuple[tuple[int, int, int], ...],
     *,
-    width: int = 64,
-    height: int = 48,
+    size: tuple[int, int] = (64, 48),
 ) -> list[Path]:
     """Create individual 1-frame lossless PNG images with distinct solid RGB colors."""
     paths: list[Path] = []
     for idx, color in enumerate(colors):
         p = out_dir / f"frame_{idx:02d}.png"
-        Image.new("RGB", (width, height), color=color).save(p, format="PNG")
+        Image.new("RGB", size, color=color).save(p, format="PNG")
         paths.append(p)
     return paths
 
@@ -163,7 +161,7 @@ def make_vfr_lossless_mkv(
 ) -> Path:
     """Build a lossless FFV1 MKV with exact distinct colors at specified ms PTS."""
     work_dir.mkdir(parents=True, exist_ok=True)
-    make_distinct_color_segments(ffmpeg, work_dir, DISTINCT_COLORS[: len(pts_ms)])
+    make_distinct_color_segments(work_dir, DISTINCT_COLORS[: len(pts_ms)])
     origin_ms = pts_ms[0]
     expr = "PTS"
     for idx in range(len(pts_ms) - 1, -1, -1):
@@ -190,7 +188,7 @@ def make_negative_origin_mkv(
 ) -> Path:
     """Build a lossless FFV1 MKV with 5 distinct colors at PTS [-500, -300, -100, 100, 300]."""
     work_dir.mkdir(parents=True, exist_ok=True)
-    make_distinct_color_segments(ffmpeg, work_dir, DISTINCT_COLORS[:5])
+    make_distinct_color_segments(work_dir, DISTINCT_COLORS[:5])
     subprocess.run(
         [
             ffmpeg, "-v", "error", "-y",
@@ -206,13 +204,14 @@ def make_negative_origin_mkv(
     return out_path
 
 
+def _mp4_box(kind: bytes, payload: bytes) -> bytes:
+    return struct.pack(">I4s", 8 + len(payload), kind) + payload
+
+
 def inject_empty_dwell_elst(mp4_path: Path, out_path: Path) -> Path:
     """Create a minimal valid-header MP4 with an unsupported empty-dwell elst box."""
-    def _box(kind: bytes, payload: bytes) -> bytes:
-        return struct.pack(">I4s", 8 + len(payload), kind) + payload
-
     elst_payload = struct.pack(">4sIIihH", b"\x00\x00\x00\x00", 1, 1000, -1, 1, 0)
-    ftyp = _box(b"ftyp", b"isom\x00\x00\x02\x00isom")
-    moov = _box(b"moov", _box(b"trak", _box(b"edts", _box(b"elst", elst_payload))))
+    ftyp = _mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isom")
+    moov = _mp4_box(b"moov", _mp4_box(b"trak", _mp4_box(b"edts", _mp4_box(b"elst", elst_payload))))
     out_path.write_bytes(ftyp + moov + mp4_path.read_bytes()[:64])
     return out_path

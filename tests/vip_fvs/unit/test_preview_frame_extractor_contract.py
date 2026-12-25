@@ -15,10 +15,12 @@ from PIL import Image
 import pytest
 
 from vip_fvs._preview_bounded_proc import ProcBudget, run_bounded_subprocess
-from vip_fvs._preview_container_checks import parse_single_png, scan_mp4_edit_lists
+from vip_fvs._preview_elst_scanner import scan_mp4_edit_lists
+from vip_fvs._preview_png_validator import parse_single_png
 from vip_fvs._preview_showinfo_parser import MAX_SAFE_PTS, parse_showinfo_attribution
 from vip_fvs.preview_frame_extractor import (
     ExtractionLimits,
+    ExtractionOptions,
     ExtractionRequest,
     _verify_decode_output,
     extract_attributed_frame,
@@ -94,8 +96,7 @@ def test_request_validation_refuses_invalid_bounds_and_extreme_ranges(
     res = extract_attributed_frame(
         _base_request(src, sha, **overrides),
         stage_dir=tmp_path / "stage",
-        ffmpeg="/bin/false",
-        ffprobe="/bin/false",
+        options=ExtractionOptions(ffmpeg="/bin/false", ffprobe="/bin/false"),
     )
     assert not res.ok and res.refusal_code == expected_code
 
@@ -107,9 +108,11 @@ def test_limits_validation_refuses_non_positive_values(tmp_path: Path) -> None:
     res = extract_attributed_frame(
         _base_request(src, sha),
         stage_dir=tmp_path / "stage",
-        limits=ExtractionLimits(timeout_seconds=0.0),
-        ffmpeg="/bin/false",
-        ffprobe="/bin/false",
+        options=ExtractionOptions(
+            limits=ExtractionLimits(timeout_seconds=0.0),
+            ffmpeg="/bin/false",
+            ffprobe="/bin/false",
+        ),
     )
     assert not res.ok and res.refusal_code == "INVALID_LIMITS"
 
@@ -170,7 +173,7 @@ def test_limits_validation_refuses_non_positive_values(tmp_path: Path) -> None:
     ],
 )
 def test_showinfo_parser_contract(stderr: bytes, start_pts: int, end_pts: int, expected) -> None:
-    got = parse_showinfo_attribution(stderr, start_pts, end_pts, 1, 1000)
+    got = parse_showinfo_attribution(stderr, (start_pts, end_pts), (1, 1000))
     assert got == expected
 
 
@@ -213,7 +216,7 @@ def test_non_unit_rational_timebase_and_dimension_mismatch_checks(tmp_path: Path
         b"[Parsed_showinfo_2 @ 0x1] config in time_base: 2002/60000\n"
         b"[Parsed_showinfo_2 @ 0x1] n: 0 pts: 30 pts_time:1.001 s:64x48\n"
     )
-    assert parse_showinfo_attribution(stderr, 0, 100, 1001, 30000) == (30, (64, 48))
+    assert parse_showinfo_attribution(stderr, (0, 100), (1001, 30000)) == (30, (64, 48))
 
     req = _base_request(tmp_path / "x.mp4", "a" * 64, start_pts=0, end_pts_exclusive=100, timebase_num=1001, timebase_den=30000)
     res = _verify_decode_output(_make_png(size=(32, 24)), stderr, req, ExtractionLimits())
@@ -276,15 +279,14 @@ def test_pinned_source_refuses_symlink_digest_mismatch_and_live_mutation(
     link.symlink_to(real)
     real_sha = hashlib.sha256(b"real-video-bytes").hexdigest()
 
+    opts = ExtractionOptions(ffmpeg="/bin/false", ffprobe="/bin/false")
     sym_res = extract_attributed_frame(
-        _base_request(link, real_sha), stage_dir=tmp_path / "stage",
-        ffmpeg="/bin/false", ffprobe="/bin/false",
+        _base_request(link, real_sha), stage_dir=tmp_path / "stage", options=opts,
     )
     assert not sym_res.ok and sym_res.refusal_code == "SOURCE_PIN_FAILED"
 
     bad_res = extract_attributed_frame(
-        _base_request(real, "0" * 64), stage_dir=tmp_path / "stage",
-        ffmpeg="/bin/false", ffprobe="/bin/false",
+        _base_request(real, "0" * 64), stage_dir=tmp_path / "stage", options=opts,
     )
     assert not bad_res.ok and bad_res.refusal_code == "SOURCE_REVISION_CHANGED"
 
@@ -294,7 +296,6 @@ def test_pinned_source_refuses_symlink_digest_mismatch_and_live_mutation(
 
     monkeypatch.setattr(extractor, "_run_staged_extraction", _mutate_during_run)
     mut_res = extract_attributed_frame(
-        _base_request(real, real_sha), stage_dir=tmp_path / "stage",
-        ffmpeg="/bin/false", ffprobe="/bin/false",
+        _base_request(real, real_sha), stage_dir=tmp_path / "stage", options=opts,
     )
     assert not mut_res.ok and mut_res.refusal_code == "SOURCE_REVISION_CHANGED"
