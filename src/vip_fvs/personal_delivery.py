@@ -25,7 +25,6 @@ from .personal_library_indexing import (
 from .personal_library_publication import reopen, publish
 from .personal_model_client import PersonalModelExecutionError
 from .personal_production import prepare_library, production_release
-from ._preview_staging_session import PreviewStagingSession
 
 
 class DeliveryService(LibraryManagement):
@@ -188,15 +187,18 @@ class DeliveryService(LibraryManagement):
         jobs = JobStore(self.state / "jobs")
         key = job.job_id
         try:
-            with (WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp,
-                  PreviewStagingSession(self.preview_service, job.library_id, key) as preview_session):
+            with WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp:
                 def cancelled():
                     return jobs.get(key).state != "PREPARING"
                 inventory = scan_inventory(source)
                 from .personal_library_publication import reuse_current
                 if reuse_current(self.index, source, inventory, jobs, job):
                     return
-                spec, units = prepare_library(source, inventory, Path(tmp), cancelled, preview_sink=preview_session.make_sink())
+                spec, units = prepare_library(
+                    source, inventory, Path(tmp), cancelled,
+                    preview_sink=(self.preview_service.make_sink(job.library_id)
+                                  if self.preview_service is not None else None),
+                )
                 if scan_inventory(source, previous=inventory) != inventory:
                     raise ValueError("SOURCE_REVISION_CHANGED")
                 identity = build_video_identity(spec)
@@ -227,6 +229,7 @@ class DeliveryService(LibraryManagement):
                         jobs.complete_cancellation(key, Terminal())
                         return
                     except Exception as exc:
+                        from .personal_model_client import PersonalModelExecutionError
                         if (isinstance(exc, PersonalModelExecutionError)
                                 and getattr(exc, "code", str(exc)) in {"CANCELED", "WORKER_REQUEST_CANCELED"}
                                 and jobs.get(key).state == "CANCELLING"):
@@ -241,8 +244,7 @@ class DeliveryService(LibraryManagement):
                         with self._active_lock:
                             self._active_live.pop(key, None)
                     finish_video_index_job(paths, identity, source, inventory, jobs, key, live)
-                manifest = publish(self.index, source, inventory, jobs, key, identity, expected_current=prior)
-                preview_session.bind_published(manifest.sha256)
+                publish(self.index, source, inventory, jobs, key, identity, expected_current=prior)
         except Exception as exc:
             if jobs.get(key).state == "PREPARING":
                 code = str(exc)

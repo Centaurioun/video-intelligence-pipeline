@@ -17,13 +17,6 @@ import uuid
 
 from PIL import Image
 
-from ._preview_generation_ops import (
-    discard_cache_generation, rekey_cache_generation, resolve_sink_generation_id,
-)
-from ._preview_pts_probe import (
-    build_on_demand_ffmpeg_cmd, extract_verified_frame, is_verified_preview_record,
-)
-
 PREVIEW_CACHE_MAX_BYTES = 256 << 20  # 256 MiB
 PREVIEW_MAX_BYTES = 40_960
 PREVIEW_MAX_DECODED_PIXELS = 1_000_000
@@ -246,9 +239,6 @@ class PersonalPreviewCache:
                     "derivative_id": derivative_id,
                     "library_id": self.library_id,
                     "generation_id": generation_id,
-                    "source_revision_id": str(source_revision_id),
-                    "source_sha256": str(source_sha256),
-                    "stream_index": int(stream_index),
                     "profile": profile,
                     "render_sha256": render_sha256,
                     "size_bytes": len(encoded),
@@ -298,14 +288,6 @@ class PersonalPreviewCache:
             entry["last_access_ns"] = time.monotonic_ns()
             self._save_manifest(manifest)
             return data
-
-    def rekey_generation(self, source_generation_id: str, target_generation_id: str) -> int:
-        """Atomically rebind cached derivatives from a staging generation to a sealed generation."""
-        return rekey_cache_generation(self, source_generation_id, target_generation_id)
-
-    def discard_generation(self, generation_id: str) -> int:
-        """Remove all cached derivatives belonging to a cancelled or failed generation."""
-        return discard_cache_generation(self, generation_id)
 
     def _prune_locked(self, manifest: dict[str, dict], *, current_generation: str) -> None:
         total = sum(int(e["size_bytes"]) for e in manifest.values())
@@ -366,9 +348,8 @@ class PersonalPreviewService:
                 self._caches[library_id] = cache
             return cache
 
-    def make_sink(self, library_id: str, generation_id: str | None = None):
+    def make_sink(self, library_id: str, generation_id: str = "pending"):
         """Return an optional preview_sink callback for prepare_library."""
-        resolved_generation_id = resolve_sink_generation_id(generation_id)
         cache = self.cache_for(library_id)
 
         def sink(*, entry, window, frame, raw_bytes: bytes) -> None:
@@ -380,7 +361,7 @@ class PersonalPreviewService:
             sample_id = getattr(frame, "sample_id", None) or getattr(frame, "frame_id", None)
             for profile in ("CARD", "SELECTED"):
                 cache.put_derivative(
-                    generation_id=resolved_generation_id,
+                    generation_id=generation_id,
                     source_revision_id=entry.source_revision_id,
                     source_sha256=entry.sha256,
                     stream_index=window.stream_index,
@@ -394,14 +375,6 @@ class PersonalPreviewService:
                 )
 
         return sink
-
-    def bind_generation(self, library_id: str, source_generation_id: str, target_generation_id: str) -> int:
-        """Bind staged indexing previews for a library to its published manifest.sha256."""
-        return self.cache_for(library_id).rekey_generation(source_generation_id, target_generation_id)
-
-    def discard_generation(self, library_id: str, generation_id: str) -> int:
-        """Purge staged indexing previews for a cancelled or failed job."""
-        return self.cache_for(library_id).discard_generation(generation_id)
 
     @staticmethod
     def _parse_personal_selection_id(selection_id: str) -> tuple[str, str, str, str]:
@@ -484,7 +457,7 @@ class PersonalPreviewService:
         stage_dir = self.state / "stage"
         stage_dir.mkdir(exist_ok=True, mode=0o700)
 
-        verified: tuple[bytes, int] | None = None
+        raw_png: bytes | None = None
         try:
             with cache._semaphore:
                 fd, before = _open_pinned_source(path)
@@ -494,12 +467,30 @@ class PersonalPreviewService:
                     staged_stat = os.lstat(copy_path)
                     if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
                         return None
-                    cmd = build_on_demand_ffmpeg_cmd(ffmpeg, copy_path, window)
-                    if cmd is None:
-                        return None
+                    start_pts = int(window["start_pts"])
+                    tb_num = int(window["timebase_num"])
+                    tb_den = int(window["timebase_den"])
+                    seek_sec = max(0.0, (start_pts * tb_num) / float(tb_den))
+                    stream_idx = int(window["stream_index"])
+                    base_opts = [
+                        ffmpeg, "-v", "error",
+                        "-protocol_whitelist", "file",
+                        "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
+                    ]
+                    cmd = [
+                        *base_opts,
+                        "-ss", f"{seek_sec:.6f}",
+                        "-i", str(copy_path),
+                        "-map", f"0:{stream_idx}",
+                        "-frames:v", "1",
+                        "-f", "image2pipe",
+                        "-vcodec", "png",
+                        "pipe:1",
+                    ]
                     proc = subprocess.run(cmd, capture_output=True, timeout=15)
+                    if proc.returncode == 0 and proc.stdout:
+                        raw_png = proc.stdout
                     _assert_source_stable(fd, before)
-                    verified = extract_verified_frame(proc, window)
                 finally:
                     if copy_dir is not None:
                         copy_dir.cleanup()
@@ -507,11 +498,10 @@ class PersonalPreviewService:
         except Exception:
             return None
 
-        if verified is None:
+        if not raw_png:
             return None
-        raw_png, decoded_pts = verified
 
-        sample_id = f"w-{window['window_fingerprint'][:16]}-p{decoded_pts}"
+        sample_id = f"w-{window['window_fingerprint'][:16]}-p{int(window['start_pts'])}"
         records: list[PreviewRecord] = []
         try:
             for profile in ("CARD", "SELECTED"):
@@ -522,7 +512,7 @@ class PersonalPreviewService:
                     stream_index=int(window["stream_index"]),
                     window_fingerprint=window["window_fingerprint"],
                     sample_id=sample_id,
-                    pts=decoded_pts,
+                    pts=int(window["start_pts"]),
                     timebase_num=int(window["timebase_num"]),
                     timebase_den=int(window["timebase_den"]),
                     profile=profile,
@@ -558,14 +548,16 @@ class PersonalPreviewService:
             window_fingerprint=window_fingerprint,
         )
         by_profile = {
-            r.profile: r for r in cached
-            if is_verified_preview_record(r, window, PREVIEW_MAX_DECODED_PIXELS)
+            r.profile: r
+            for r in cached
+            if r.width > 0 and r.height > 0 and r.width * r.height <= PREVIEW_MAX_DECODED_PIXELS
         }
         if "CARD" not in by_profile or "SELECTED" not in by_profile:
             extracted = self._extract_on_demand(cache, root, manifest, window, entry)
-            for r in extracted or ():
-                if is_verified_preview_record(r, window, PREVIEW_MAX_DECODED_PIXELS):
-                    by_profile[r.profile] = r
+            if extracted:
+                for r in extracted:
+                    if r.width > 0 and r.height > 0 and r.width * r.height <= PREVIEW_MAX_DECODED_PIXELS:
+                        by_profile[r.profile] = r
 
         default_sample_id = f"w-{window_fingerprint[:16]}-p{int(window['start_pts'])}"
         all_samples: list[dict] = []
@@ -573,10 +565,10 @@ class PersonalPreviewService:
             rec = by_profile.get(profile)
             if rec is not None:
                 all_samples.append({
-                    "sample_id": rec.sample_id,
-                    "pts": int(rec.pts),
-                    "timebase_num": int(rec.timebase_num),
-                    "timebase_den": int(rec.timebase_den),
+                    "sample_id": rec.sample_id or default_sample_id,
+                    "pts": int(rec.pts if rec.sample_id else window["start_pts"]),
+                    "timebase_num": int(rec.timebase_num if rec.sample_id else window["timebase_num"]),
+                    "timebase_den": int(rec.timebase_den if rec.sample_id else window["timebase_den"]),
                     "timing_basis": "SOURCE_NATIVE_PTS",
                     "requested_position": None,
                     "media_state": "READY",

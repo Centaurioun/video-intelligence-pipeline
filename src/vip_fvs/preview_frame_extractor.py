@@ -1,0 +1,241 @@
+"""Isolated, bounded single-frame extraction and source-native PTS attribution.
+
+Selection contract:
+  Selects the first eligible presented frame in ``request.stream_index`` whose
+  exact integer source-native PTS satisfies ``start_pts <= pts < end_pts_exclusive``
+  under the exact rational timebase ``timebase_num / timebase_den``.
+
+Pixel-to-PTS correspondence:
+  Uses ``-copyts`` with exact integer ``trim=start_pts=<S>:end_pts=<E>`` followed
+  by ``trim=start_frame=0:end_frame=1,showinfo`` and ``-fps_mode passthrough`` so
+  the filtergraph emits at most one frame to both ``showinfo`` and the PNG
+  encoder before signaling EOF. Output is further checked to contain exactly one
+  CRC-valid PNG whose ``IHDR`` dimensions match ``showinfo``'s ``s:WxH``.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import stat
+import time
+from typing import Callable
+
+from ._preview_bounded_proc import ProcBudget, run_bounded_subprocess
+from ._preview_container_checks import parse_single_png, scan_mp4_edit_lists
+from ._preview_probe_validation import (
+    resolve_binaries,
+    validate_limits,
+    validate_probed_stream,
+    validate_request,
+)
+from ._preview_showinfo_parser import parse_showinfo_attribution
+
+FORMAT_WHITELIST = "mov,matroska,webm,avi,mpeg,mpegts"
+
+
+@dataclass(frozen=True)
+class ExtractionRequest:
+    source_path: Path
+    expected_sha256: str
+    stream_index: int
+    start_pts: int
+    end_pts_exclusive: int
+    timebase_num: int
+    timebase_den: int
+
+
+@dataclass(frozen=True)
+class ExtractionLimits:
+    timeout_seconds: float = 15.0
+    max_stdout_bytes: int = 8 << 20
+    max_stderr_bytes: int = 256 << 10
+    max_decoded_pixels: int = 16_000_000
+    max_output_width: int = 4096
+    max_output_height: int = 4096
+
+
+@dataclass(frozen=True)
+class ExtractionResult:
+    ok: bool
+    refusal_code: str | None = None
+    png_bytes: bytes | None = None
+    pts: int | None = None
+    timebase_num: int | None = None
+    timebase_den: int | None = None
+    stream_index: int | None = None
+    width: int | None = None
+    height: int | None = None
+    source_sha256: str | None = None
+    detail: str | None = None
+
+
+@dataclass(frozen=True)
+class _ExecContext:
+    ffmpeg: str
+    ffprobe: str
+    limits: ExtractionLimits
+    deadline: float
+    cancelled: Callable[[], bool]
+
+
+def _refuse(code: str, detail: str | None = None) -> ExtractionResult:
+    return ExtractionResult(ok=False, refusal_code=code, detail=detail)
+
+
+def _remaining_timeout(deadline: float) -> float | None:
+    rem = deadline - time.monotonic()
+    return rem if rem > 0 else None
+
+
+def _probe_stream_metadata(copy_path: Path, req: ExtractionRequest, ctx: _ExecContext) -> str | None:
+    rem = _remaining_timeout(ctx.deadline)
+    if rem is None:
+        return "TIMEOUT_EXCEEDED"
+    cmd = [
+        ctx.ffprobe, "-v", "error", "-protocol_whitelist", "file",
+        "-format_whitelist", FORMAT_WHITELIST, "-select_streams", str(req.stream_index),
+        "-show_entries", "stream=index,codec_type,time_base,width,height",
+        "-of", "json", str(copy_path),
+    ]
+    budget = ProcBudget(rem, min(ctx.limits.max_stdout_bytes, 64 << 10), ctx.limits.max_stderr_bytes)
+    res = run_bounded_subprocess(cmd, budget, cancelled=ctx.cancelled)
+    if not res.ok:
+        return res.refusal_code or "PROBE_FAILED"
+    return validate_probed_stream(res.stdout, req, ctx.limits)
+
+
+def build_attributed_ffmpeg_cmd(
+    ffmpeg: str,
+    copy_path: Path,
+    req: ExtractionRequest,
+    limits: ExtractionLimits,
+) -> list[str]:
+    """Construct the exact single-frame -copyts + trim + showinfo FFmpeg command."""
+    vf = (
+        f"trim=start_pts={req.start_pts}:end_pts={req.end_pts_exclusive},"
+        "trim=start_frame=0:end_frame=1,showinfo"
+    )
+    return [
+        ffmpeg, "-nostdin", "-hide_banner", "-nostats", "-copyts",
+        "-max_pixels", str(limits.max_decoded_pixels),
+        "-protocol_whitelist", "file", "-format_whitelist", FORMAT_WHITELIST,
+        "-i", str(copy_path), "-map", f"0:{req.stream_index}",
+        "-vf", vf, "-fps_mode", "passthrough", "-threads", "1",
+        "-f", "image2pipe", "-vcodec", "png", "pipe:1",
+    ]
+
+
+def _verify_decode_output(
+    stdout: bytes,
+    stderr: bytes,
+    req: ExtractionRequest,
+    limits: ExtractionLimits,
+) -> ExtractionResult:
+    parsed = parse_showinfo_attribution(
+        stderr, req.start_pts, req.end_pts_exclusive, req.timebase_num, req.timebase_den,
+    )
+    if isinstance(parsed, str):
+        return _refuse(parsed)
+    pts, showinfo_size = parsed
+    png_info = parse_single_png(
+        stdout, limits.max_output_width, limits.max_output_height, limits.max_decoded_pixels,
+    )
+    if isinstance(png_info, str):
+        return _refuse(png_info)
+    width, height = png_info
+    if showinfo_size is not None and showinfo_size != (width, height):
+        return _refuse("FRAME_DIMENSION_MISMATCH")
+    return ExtractionResult(
+        ok=True, png_bytes=stdout, pts=pts, timebase_num=req.timebase_num,
+        timebase_den=req.timebase_den, stream_index=req.stream_index,
+        width=width, height=height, source_sha256=req.expected_sha256,
+    )
+
+
+def _decode_and_attribute(copy_path: Path, req: ExtractionRequest, ctx: _ExecContext) -> ExtractionResult:
+    rem = _remaining_timeout(ctx.deadline)
+    if rem is None:
+        return _refuse("TIMEOUT_EXCEEDED")
+    cmd = build_attributed_ffmpeg_cmd(ctx.ffmpeg, copy_path, req, ctx.limits)
+    budget = ProcBudget(rem, ctx.limits.max_stdout_bytes, ctx.limits.max_stderr_bytes)
+    proc = run_bounded_subprocess(cmd, budget, cancelled=ctx.cancelled)
+    if not proc.ok:
+        return _refuse(proc.refusal_code or "DECODE_FAILED")
+    return _verify_decode_output(proc.stdout, proc.stderr, req, ctx.limits)
+
+
+def _run_staged_extraction(copy_path: Path, req: ExtractionRequest, ctx: _ExecContext) -> ExtractionResult:
+    staged_stat = os.lstat(copy_path)
+    if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
+        return _refuse("INVALID_STAGED_COPY")
+    edit_err = scan_mp4_edit_lists(copy_path)
+    if edit_err is not None:
+        return _refuse(edit_err)
+    probe_err = _probe_stream_metadata(copy_path, req, ctx)
+    if probe_err is not None:
+        return _refuse(probe_err)
+    return _decode_and_attribute(copy_path, req, ctx)
+
+
+def _execute_with_pinned_fd(
+    fd: int, before, stage_dir: Path, req: ExtractionRequest, ctx: _ExecContext
+) -> ExtractionResult:
+    from .personal_production import _assert_source_stable, _stage_verified_copy
+
+    copy_dir = None
+    try:
+        copy_dir, copy_path = _stage_verified_copy(fd, stage_dir, req.expected_sha256)
+        result = _run_staged_extraction(copy_path, req, ctx)
+        _assert_source_stable(fd, before)
+        return _refuse("CANCELLED") if ctx.cancelled() else result
+    except (OSError, ValueError) as exc:
+        code = "SOURCE_REVISION_CHANGED" if "SOURCE_REVISION_CHANGED" in str(exc) else "SOURCE_STAGE_FAILED"
+        return _refuse(code, str(exc))
+    finally:
+        if copy_dir is not None:
+            copy_dir.cleanup()
+
+
+def _preflight_context(
+    request: ExtractionRequest,
+    limits: ExtractionLimits,
+    cancelled: Callable[[], bool],
+    tools: tuple[str | None, str | None],
+) -> _ExecContext | ExtractionResult:
+    req_err = validate_request(request) or validate_limits(limits)
+    if req_err is not None:
+        return _refuse(req_err)
+    binaries = resolve_binaries(tools[0], tools[1])
+    if binaries is None:
+        return _refuse("MEDIA_TOOLS_UNAVAILABLE")
+    if cancelled():
+        return _refuse("CANCELLED")
+    return _ExecContext(binaries[0], binaries[1], limits, time.monotonic() + limits.timeout_seconds, cancelled)
+
+
+def extract_attributed_frame(
+    request: ExtractionRequest,
+    *,
+    stage_dir: Path,
+    limits: ExtractionLimits = ExtractionLimits(),
+    cancelled: Callable[[], bool] | None = None,
+    ffmpeg: str | None = None,
+    ffprobe: str | None = None,
+) -> ExtractionResult:
+    """Extract one PNG frame and its verified source-native integer PTS, or fail closed."""
+    from .personal_production import _open_pinned_source
+
+    ctx = _preflight_context(request, limits, cancelled or (lambda: False), (ffmpeg, ffprobe))
+    if isinstance(ctx, ExtractionResult):
+        return ctx
+    stage_dir = Path(stage_dir)
+    stage_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        fd, before = _open_pinned_source(request.source_path)
+    except (OSError, ValueError) as exc:
+        return _refuse("SOURCE_PIN_FAILED", str(exc))
+    try:
+        return _execute_with_pinned_fd(fd, before, stage_dir, request, ctx)
+    finally:
+        os.close(fd)
