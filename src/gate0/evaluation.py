@@ -60,7 +60,7 @@ def _input_digest_for(schema_version: str, rows: Sequence[Mapping[str, Any]]) ->
 class Metric:
     metric_id: str
     numerator: int
-    denominator: int
+    denominator: int | None
     population_id: str
     benchmark_status: str
     validity: str
@@ -191,7 +191,7 @@ def reviewer_judgments(envelope: ReviewerInputEnvelope, *, token_map: Sequence[M
     return tuple(sorted(result, key=lambda row: (row["query_id"], row["arm_id"], row["window_id"])))
 
 
-def _metric(metric_id: str, num: int, den: int, pop: str, status: str, validity: str, args: Mapping[str, str], **kwargs: Any) -> Metric:
+def _metric(metric_id: str, num: int, den: int | None, pop: str, status: str, validity: str, args: Mapping[str, str], **kwargs: Any) -> Metric:
     return Metric(metric_id, num, den, pop, status, validity, args["query_version_digest"], args["gold_version_digest"], args["judgment_version_digest"], args["ranking_digest"], args["baseline_digest"], kwargs.pop("calculation_version"), kwargs.get("arm_id"), kwargs.get("family_id"))
 
 
@@ -261,6 +261,59 @@ def _intersects(candidate: Mapping[str, Any], gold: Mapping[str, Any]) -> bool:
     return max(c_start, g_start) < min(c_end, g_end)
 
 
+def _validate_gold_grade(value: Any, field: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value not in (0, 1, 2):
+        raise ValueError(f"invalid gold {field}")
+    return value
+
+
+def _resolve_gold_events(gold_events: Iterable[Mapping[str, Any]]) -> tuple[tuple[Mapping[str, Any], int], ...]:
+    events = tuple(gold_events)
+    if not events:
+        return ()
+    groups: dict[tuple[Any, Any, Fraction, Fraction], list[tuple[Mapping[str, Any], int, int | None]]] = {}
+    ordered_keys: list[tuple[Any, Any, Fraction, Fraction]] = []
+    for event in events:
+        raw_grade = _validate_gold_grade(event.get("grade"), "grade")
+        adjudicated_raw = event.get("adjudicated_grade")
+        adjudicated = _validate_gold_grade(adjudicated_raw, "adjudicated_grade") if adjudicated_raw is not None else None
+        try:
+            start_exact = _exact(event["start"], field="gold interval start")
+            end_exact = _exact(event["end"], field="gold interval end")
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("gold interval evidence is invalid protocol") from exc
+        key = (event.get("query_id"), event.get("revision_id"), start_exact, end_exact)
+        if key not in groups:
+            groups[key] = []
+            ordered_keys.append(key)
+        groups[key].append((event, raw_grade, adjudicated))
+    resolved: list[tuple[Mapping[str, Any], int]] = []
+    for key in ordered_keys:
+        group = groups[key]
+        raw_grades = {raw_grade for _, raw_grade, _ in group}
+        adjudicated_values = {adj for _, _, adj in group}
+        if len(raw_grades) > 1:
+            refs = {event.get("adjudication_ref") for event, _, _ in group}
+            if (
+                len(refs) != 1
+                or any(not isinstance(ref, str) or not ref for ref in refs)
+                or len(adjudicated_values) != 1
+                or None in adjudicated_values
+            ):
+                raise ValueError("gold reviewer disagreement requires consistent adjudication")
+            effective_grade = next(iter(adjudicated_values))
+        elif any(adj is not None for _, _, adj in group):
+            if len(adjudicated_values) != 1 or None in adjudicated_values:
+                raise ValueError("inconsistent adjudicated_grade in gold group")
+            effective_grade = next(iter(adjudicated_values))
+        else:
+            effective_grade = next(iter(raw_grades))
+        assert effective_grade is not None
+        for event, _, _ in group:
+            resolved.append((event, effective_grade))
+    return tuple(resolved)
+
+
 def evaluate(queries: Iterable[Mapping[str, Any]], judgments: Iterable[Mapping[str, Any]], *, ranking_digest: str, baseline_digest: str, gold_version_digest: str, query_version_digest: str, validity: str = "VALID", ranked_candidates: Iterable[Mapping[str, Any]] | None = None, gold_events: Iterable[Mapping[str, Any]] | None = None, coverage: Mapping[str, int] | None = None) -> EvaluationResult:
     query_rows = tuple(queries)
     eval_pos = tuple(row for row in query_rows if row.get("presence") == "POSITIVE" and row.get("split", "EVALUATION") == "EVALUATION")
@@ -270,26 +323,33 @@ def evaluate(queries: Iterable[Mapping[str, Any]], judgments: Iterable[Mapping[s
     if family_counts != {family: 6 for family in FAMILIES}: raise ValueError("each positive family must contain exactly six queries")
     if coverage is not None and sum(int(coverage.get(k, 0)) for k in ("succeeded", "failed", "omitted", "quarantined")) != int(coverage.get("planned", -1)): raise ValueError("incomplete target coverage")
     js = tuple(judgments); jdigest = _digest(js); args = {"query_version_digest": query_version_digest, "gold_version_digest": gold_version_digest, "judgment_version_digest": jdigest, "ranking_digest": ranking_digest, "baseline_digest": baseline_digest}
-    by_q = {(row["query_id"], row["arm_id"]): int(row["grade"] == 2) for row in js}
+    by_q: dict[tuple[str, str], int] = {}
+    for row in js:
+        key = (row["query_id"], row["arm_id"])
+        by_q[key] = max(by_q.get(key, 0), int(row["grade"] == 2))
     if ranked_candidates is not None:
-        candidates = tuple(ranked_candidates); gold = tuple(gold_events or ())
+        candidates = tuple(ranked_candidates); resolved_gold = _resolve_gold_events(gold_events or ())
         by_q = {}
         for query in eval_pos + absent:
             for arm in ("metadata-floor", "offline-development-arm"):
                 eligible = [c for c in candidates if c.get("query_id") == query["query_id"] and c.get("arm_id", c.get("representation_arm_id")) == arm and c.get("rank") is not None and int(c.get("rank")) <= 10]
                 hits = []
                 for candidate in eligible:
-                    matching_gold = [g for g in gold if g.get("query_id") == query["query_id"] and g.get("grade") == 2 and g.get("revision_id", candidate.get("revision_id")) == candidate.get("revision_id") and _intersects(candidate, g)]
+                    matching_gold = [g for g, effective_grade in resolved_gold if g.get("query_id") == query["query_id"] and effective_grade == 2 and g.get("revision_id", candidate.get("revision_id")) == candidate.get("revision_id") and _intersects(candidate, g)]
                     hits.append(any(any(j.get("query_id") == query["query_id"] and j.get("window_id") == candidate.get("window_id") and j.get("arm_id") == arm and j.get("grade") == 2 for j in js) for _ in matching_gold))
                 by_q[(query["query_id"], arm)] = int(any(hits))
     semantic = tuple(by_q.get((row["query_id"], "offline-development-arm"), 0) for row in eval_pos); metadata = tuple(by_q.get((row["query_id"], "metadata-floor"), 0) for row in eval_pos)
+    benchmark_status = validity if validity in {"VALID", "INVALID_PROTOCOL", "NOT_RUN"} else "INVALID_PROTOCOL"
+    absent_den = len(absent) if absent else None
+    absent_status = benchmark_status if absent else ("NOT_RUN" if benchmark_status == "VALID" else benchmark_status)
+    absent_validity = validity if absent else ("NOT_RUN" if validity == "VALID" else validity)
     metrics: dict[str, Metric] = {}
-    metrics["hit_at_10.metadata"] = _metric("hit_at_10.metadata", sum(metadata), 24, "evaluation_positive_24", "VALID" if validity == "VALID" else "INVALID_PROTOCOL", validity, args, calculation_version="hit_at_10.v1", arm_id="metadata-floor")
-    metrics["hit_at_10.semantic"] = _metric("hit_at_10.semantic", sum(semantic), 24, "evaluation_positive_24", "VALID" if validity == "VALID" else "INVALID_PROTOCOL", validity, args, calculation_version="hit_at_10.v1", arm_id="offline-development-arm")
-    metrics["paired_lift.semantic_minus_metadata"] = _metric("paired_lift.semantic_minus_metadata", sum(s - m for s, m in zip(semantic, metadata)), 24, "evaluation_positive_24", "VALID" if validity == "VALID" else "INVALID_PROTOCOL", validity, args, calculation_version="paired_lift.v1")
+    metrics["hit_at_10.metadata"] = _metric("hit_at_10.metadata", sum(metadata), 24, "evaluation_positive_24", benchmark_status, validity, args, calculation_version="hit_at_10.v1", arm_id="metadata-floor")
+    metrics["hit_at_10.semantic"] = _metric("hit_at_10.semantic", sum(semantic), 24, "evaluation_positive_24", benchmark_status, validity, args, calculation_version="hit_at_10.v1", arm_id="offline-development-arm")
+    metrics["paired_lift.semantic_minus_metadata"] = _metric("paired_lift.semantic_minus_metadata", sum(s - m for s, m in zip(semantic, metadata)), 24, "evaluation_positive_24", benchmark_status, validity, args, calculation_version="paired_lift.v1")
     for arm, metric_arm in (("metadata-floor", "metadata"), ("offline-development-arm", "semantic")):
         for family in FAMILIES:
             fam = tuple(row for row in eval_pos if row.get("family") == family)
-            metrics[f"family_hit_at_10.{metric_arm}.{family.lower()}"] = _metric(f"family_hit_at_10.{metric_arm}.{family.lower()}", sum(by_q.get((r["query_id"], arm), 0) for r in fam), len(fam), f"evaluation_family_{family.lower()}_6", "VALID", validity, args, calculation_version="hit_at_10.v1", arm_id=arm, family_id=family)
-        metrics[f"absent_query_diagnostic.{metric_arm}"] = _metric(f"absent_query_diagnostic.{metric_arm}", sum(by_q.get((r["query_id"], arm), 0) for r in absent), len(absent) or 1, "evaluation_absent_8", "VALID", validity, args, calculation_version="absent_query.v1", arm_id=arm)
+            metrics[f"family_hit_at_10.{metric_arm}.{family.lower()}"] = _metric(f"family_hit_at_10.{metric_arm}.{family.lower()}", sum(by_q.get((r["query_id"], arm), 0) for r in fam), len(fam), f"evaluation_family_{family.lower()}_6", benchmark_status, validity, args, calculation_version="hit_at_10.v1", arm_id=arm, family_id=family)
+        metrics[f"absent_query_diagnostic.{metric_arm}"] = _metric(f"absent_query_diagnostic.{metric_arm}", sum(by_q.get((r["query_id"], arm), 0) for r in absent), absent_den, "evaluation_absent_8", absent_status, absent_validity, args, calculation_version="absent_query.v1", arm_id=arm)
     return EvaluationResult(metrics, jdigest, "VALID" if validity == "VALID" else validity, {r["query_id"]: {"semantic": s, "metadata": m} for r, s, m in zip(eval_pos, semantic, metadata)})

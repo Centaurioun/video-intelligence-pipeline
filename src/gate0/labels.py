@@ -21,6 +21,14 @@ CANONICAL_TIME_DOMAINS = frozenset({
     "TIMELINE_TIME",
     "RENDERED_OUTPUT",
 })
+CANONICAL_EVIDENCE_CLASSES = frozenset({
+    "MEASURED",
+    "MATCHED",
+    "VISUALLY_OBSERVED",
+    "AUDIO_OBSERVED",
+    "EDITORIAL_INFERENCE",
+})
+DEFAULT_GOLD_EVIDENCE_CLASS = "VISUALLY_OBSERVED"
 DEFAULT_GOLD_TIME_DOMAIN = "SEMANTIC_SECONDS"
 
 def label_version_digest(records: Iterable[Mapping]) -> str:
@@ -83,6 +91,21 @@ def _declared_uncertainty(event: Mapping) -> dict:
         raise ValueError("GOLD_UNCERTAINTY_INVALID")
     return {"start": _exact_rational(start, "start"), "end": _exact_rational(end, "end")}
 
+def _declared_evidence_class(event: Mapping) -> str:
+    if "evidence_class" not in event:
+        return DEFAULT_GOLD_EVIDENCE_CLASS
+    declared = event["evidence_class"]
+    if not isinstance(declared, str) or declared not in CANONICAL_EVIDENCE_CLASSES:
+        raise ValueError("GOLD_EVIDENCE_CLASS_NOT_CANONICAL")
+    return declared
+
+
+def _validate_grade(value, field: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value not in (0, 1, 2):
+        raise ValueError(f"invalid {field}")
+    return value
+
+
 def _declared_time_domain(event: Mapping) -> str:
     declared = event.get("time_domain")
     if declared is None: return DEFAULT_GOLD_TIME_DOMAIN
@@ -127,11 +150,20 @@ def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_
         reviewers = {str(event.get("reviewer_id")) for event in group if event.get("reviewer_id")}
         if len(group) != 2 or len(reviewers) != 2:
             raise ValueError("exactly two distinct reviewers required per assertion")
-        grades = {event.get("grade") for event in group}
+        grades = set()
+        adjudicated = set()
+        for event in group:
+            if "grade" not in event:
+                raise ValueError("reviewer and typed gold fields required")
+            grades.add(_validate_grade(event["grade"], "grade"))
+            adj = event.get("adjudicated_grade")
+            adjudicated.add(_validate_grade(adj, "adjudicated_grade") if adj is not None else None)
         if len(grades) > 1:
             refs = {event.get("adjudication_ref") for event in group}
-            adjudicated = {event.get("adjudicated_grade") for event in group}
-            if len(refs) != 1 or None in refs or len(adjudicated) != 1 or None in adjudicated:
+            if len(refs) != 1 or any(not isinstance(r, str) or not r for r in refs) or len(adjudicated) != 1 or None in adjudicated:
+                raise ValueError("reviewer disagreement requires consistent adjudication")
+        elif any(adj is not None for adj in adjudicated):
+            if len(adjudicated) != 1 or None in adjudicated:
                 raise ValueError("reviewer disagreement requires consistent adjudication")
     rows = []
     for event in events:
@@ -140,10 +172,14 @@ def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_
         query = query_map.get(event["query_id"])
         if query is None: raise ValueError("typed query/gold join failed")
         if query["split"] != "EVALUATION": raise ValueError("gold labels require evaluation query")
-        if event["grade"] not in (0, 1, 2): raise ValueError("invalid grade")
-        payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": _assertion_coordinate(event["start"]), "end": _assertion_coordinate(event["end"])}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": int(event["grade"]), "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": event.get("evidence_class", "VISUALLY_OBSERVED"), "stream_index": int(event["stream_index"]), "time_domain": _declared_time_domain(event), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "uncertainty": _declared_uncertainty(event), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
+        grade = _validate_grade(event["grade"], "grade")
+        adjudicated_raw = event.get("adjudicated_grade")
+        adjudicated_grade = _validate_grade(adjudicated_raw, "adjudicated_grade") if adjudicated_raw is not None else None
+        payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": _assertion_coordinate(event["start"]), "end": _assertion_coordinate(event["end"])}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": grade, "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": _declared_evidence_class(event), "stream_index": int(event["stream_index"]), "time_domain": _declared_time_domain(event), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "uncertainty": _declared_uncertainty(event), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
         if event.get("adjudication_ref") is not None:
             payload["adjudication_ref"] = str(event["adjudication_ref"])
+        if adjudicated_grade is not None:
+            payload["adjudicated_grade"] = adjudicated_grade
         rows.append(_record("gold_event", payload, "gold"))
     return tuple(sorted(rows, key=lambda row: row["record_id"]))
 

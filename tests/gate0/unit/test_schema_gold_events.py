@@ -180,3 +180,36 @@ def test_time_domain_vocabulary_matches_the_typed_interval_schema():
     )
     typed = window["$defs"]["typed_interval_payload"]["properties"]["time_domain"]["enum"]
     assert tuple(gold) == tuple(typed) == CANONICAL_TIME_DOMAINS
+
+
+def test_adjudicated_grade_is_optional_closed_enum_and_admits_agreed_and_disagreed_pairs():
+    payload_schema = SCHEMA["properties"]["payload"]
+    assert payload_schema["additionalProperties"] is False
+    assert "adjudicated_grade" not in payload_schema["required"]
+    assert payload_schema["properties"]["adjudicated_grade"] == {"enum": [0, 1, 2]}
+
+    agreed = _producer_payload()
+    assert "adjudicated_grade" not in agreed
+    assert _errors(_record(agreed)) == []
+
+    queries = _queries()
+    disagreed = build_gold_events(
+        [
+            _event("u1", grade=2, adjudicated_grade=0, adjudication_ref="adj_round_1"),
+            _event("u2", grade=0, adjudicated_grade=0, adjudication_ref="adj_round_1"),
+        ],
+        queries,
+        "gold-v1",
+    )
+    assert len(disagreed) == 2
+    by_reviewer = {row["payload"]["reviewer_id"]: row["payload"] for row in disagreed}
+    assert by_reviewer["u1"]["grade"] == 2
+    assert by_reviewer["u2"]["grade"] == 0
+    for payload in by_reviewer.values():
+        assert payload["adjudicated_grade"] == 0
+        assert payload["adjudication_ref"] == "adj_round_1"
+        assert _errors(_record(payload)) == []
+
+    for bad_grade in (3, -1, True, False, "2", None, 1.5):
+        assert _errors(_record({**agreed, "adjudicated_grade": bad_grade})), bad_grade
+

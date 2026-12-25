@@ -274,3 +274,142 @@ def test_report_binds_metrics_digest_and_gate_owner(tmp_path):
     assert len(projection.metrics_digest) == 64
     with pytest.raises(ValueError, match="binding"):
         report(result, run_id="run-1", authority="owner", reviewers=(), validity="VALID", policy_status="ALLOW", repeat_status="EQUAL", run_manifest={"run_id": "run-1", "gate_owner_id": "other"})
+
+
+def test_evaluate_resolves_adjudicated_grade_over_raw_grade(tmp_path):
+    judgments = _final_judgments(tmp_path)
+    candidate = _candidate(start=_rational(0), end=_rational(1))
+
+    # Case 1: raw reviewer grades (2, 0) adjudicated down to 0 -> must NOT score as hit.
+    downgraded_gold = [
+        _gold(reviewer_id="u1", grade=2, adjudicated_grade=0, adjudication_ref="adj-1"),
+        _gold(reviewer_id="u2", grade=0, adjudicated_grade=0, adjudication_ref="adj-1"),
+    ]
+    res_down = evaluate(
+        _rows(), judgments,
+        ranking_digest="r" * 64, baseline_digest="m" * 64,
+        gold_version_digest="g" * 64, query_version_digest="q" * 64,
+        ranked_candidates=[candidate], gold_events=downgraded_gold,
+    )
+    assert res_down.per_query["q0"]["semantic"] == 0
+    assert res_down.metrics["hit_at_10.semantic"].numerator == 0
+
+    # Case 2: raw reviewer grades (0, 1) adjudicated up to 2 -> MUST score as hit.
+    upgraded_gold = [
+        _gold(reviewer_id="u1", grade=0, adjudicated_grade=2, adjudication_ref="adj-2"),
+        _gold(reviewer_id="u2", grade=1, adjudicated_grade=2, adjudication_ref="adj-2"),
+    ]
+    res_up = evaluate(
+        _rows(), judgments,
+        ranking_digest="r" * 64, baseline_digest="m" * 64,
+        gold_version_digest="g" * 64, query_version_digest="q" * 64,
+        ranked_candidates=[candidate], gold_events=upgraded_gold,
+    )
+    assert res_up.per_query["q0"]["semantic"] == 1
+    assert res_up.metrics["hit_at_10.semantic"].numerator == 1
+
+
+@pytest.mark.parametrize(
+    "gold_pair",
+    [
+        # Inconsistent adjudicated_grade values across disagreeing pair
+        [
+            _gold(reviewer_id="u1", grade=2, adjudicated_grade=0, adjudication_ref="adj-1"),
+            _gold(reviewer_id="u2", grade=0, adjudicated_grade=2, adjudication_ref="adj-1"),
+        ],
+        # Missing adjudicated_grade on disagreeing pair
+        [
+            _gold(reviewer_id="u1", grade=2, adjudication_ref="adj-1"),
+            _gold(reviewer_id="u2", grade=0, adjudication_ref="adj-1"),
+        ],
+        # Missing adjudication_ref on disagreeing pair
+        [
+            _gold(reviewer_id="u1", grade=2, adjudicated_grade=0),
+            _gold(reviewer_id="u2", grade=0, adjudicated_grade=0),
+        ],
+        # Mismatched adjudication_ref on disagreeing pair
+        [
+            _gold(reviewer_id="u1", grade=2, adjudicated_grade=0, adjudication_ref="adj-1"),
+            _gold(reviewer_id="u2", grade=0, adjudicated_grade=0, adjudication_ref="adj-2"),
+        ],
+        # Inconsistent adjudicated_grade on agreeing pair
+        [
+            _gold(reviewer_id="u1", grade=2, adjudicated_grade=2, adjudication_ref="adj-1"),
+            _gold(reviewer_id="u2", grade=2, adjudicated_grade=0, adjudication_ref="adj-1"),
+        ],
+    ],
+)
+def test_evaluate_rejects_inconsistent_adjudication_in_gold_group(tmp_path, gold_pair):
+    judgments = _final_judgments(tmp_path)
+    with pytest.raises(ValueError, match="adjudication|adjudicated_grade"):
+        evaluate(
+            _rows(), judgments,
+            ranking_digest="r" * 64, baseline_digest="m" * 64,
+            gold_version_digest="g" * 64, query_version_digest="q" * 64,
+            ranked_candidates=[_candidate()], gold_events=gold_pair,
+        )
+
+
+def test_evaluate_retains_multi_window_hits_in_by_q():
+    judgments = [
+        {"query_id": "q0", "window_id": "w0", "arm_id": "offline-development-arm", "grade": 2},
+        {"query_id": "q0", "window_id": "w1", "arm_id": "offline-development-arm", "grade": 0},
+        {"query_id": "q0", "window_id": "w0", "arm_id": "metadata-floor", "grade": 0},
+        {"query_id": "q0", "window_id": "w1", "arm_id": "metadata-floor", "grade": 2},
+    ]
+    result = evaluate(
+        _rows(), judgments,
+        ranking_digest="r" * 64, baseline_digest="m" * 64,
+        gold_version_digest="g" * 64, query_version_digest="q" * 64,
+    )
+    assert result.per_query["q0"]["semantic"] == 1
+    assert result.per_query["q0"]["metadata"] == 1
+    assert result.metrics["hit_at_10.semantic"].numerator == 1
+    assert result.metrics["hit_at_10.metadata"].numerator == 1
+
+
+@pytest.mark.parametrize("validity,expected_status", [
+    ("VALID", "VALID"),
+    ("INVALID_PROTOCOL", "INVALID_PROTOCOL"),
+    ("NOT_RUN", "NOT_RUN"),
+])
+def test_evaluate_propagates_benchmark_status_across_all_thirteen_metrics(tmp_path, validity, expected_status):
+    judgments = _final_judgments(tmp_path)
+    result = evaluate(
+        _rows(), judgments,
+        ranking_digest="r" * 64, baseline_digest="m" * 64,
+        gold_version_digest="g" * 64, query_version_digest="q" * 64,
+        validity=validity,
+    )
+    assert len(result.metrics) == 13
+    for metric_id, metric in result.metrics.items():
+        assert metric.benchmark_status == expected_status, metric_id
+        assert metric.validity == validity, metric_id
+
+
+def test_evaluate_empty_absent_queries_emit_none_denominator_without_fabricating_one(tmp_path):
+    judgments = _final_judgments(tmp_path)
+    positive_only = [row for row in _rows() if row["presence"] == "POSITIVE"]
+    result = evaluate(
+        positive_only, judgments,
+        ranking_digest="r" * 64, baseline_digest="m" * 64,
+        gold_version_digest="g" * 64, query_version_digest="q" * 64,
+    )
+    for metric_id in ("absent_query_diagnostic.metadata", "absent_query_diagnostic.semantic"):
+        metric = result.metrics[metric_id]
+        assert metric.denominator is None
+        assert metric.benchmark_status == "NOT_RUN"
+        assert metric.validity == "NOT_RUN"
+
+    invalid_result = evaluate(
+        positive_only, judgments,
+        ranking_digest="r" * 64, baseline_digest="m" * 64,
+        gold_version_digest="g" * 64, query_version_digest="q" * 64,
+        validity="INVALID_PROTOCOL",
+    )
+    for metric_id in ("absent_query_diagnostic.metadata", "absent_query_diagnostic.semantic"):
+        metric = invalid_result.metrics[metric_id]
+        assert metric.denominator is None
+        assert metric.benchmark_status == "INVALID_PROTOCOL"
+        assert metric.validity == "INVALID_PROTOCOL"
+
