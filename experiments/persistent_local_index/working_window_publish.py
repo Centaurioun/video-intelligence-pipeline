@@ -44,6 +44,22 @@ def _resolve_effective_base_attestation(
     return base_attestation_sha256
 
 
+def _verify_generation_state(conn: object, spec: GenerationSpec) -> None:
+    state = read_generation_state(conn)
+    if state["generation_id"] != spec.generation_id:
+        raise ValueError("GENERATION_MANIFEST_STATE_MISMATCH")
+    if state["space_id"] != spec.space_id:
+        raise ValueError("GENERATION_MANIFEST_STATE_MISMATCH")
+
+
+def _truncate_wal_checkpoint(conn: object) -> None:
+    busy, frames, checkpointed = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    if busy:
+        raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
+    if frames >= 0 and checkpointed != frames:
+        raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
+
+
 def _checkpoint_working_sqlite(window: WorkingGenerationWindow) -> None:
     from persistent_local_index.indexer import _row_width_bytes
 
@@ -51,17 +67,11 @@ def _checkpoint_working_sqlite(window: WorkingGenerationWindow) -> None:
     validate_manifest_compatibility(load_manifest(window.paths.manifest), spec)
     conn = connect_db(window.paths, _v2_write_permit=_V2_WRITE_PERMIT)
     try:
-        state = read_generation_state(conn)
-        if state["generation_id"] != spec.generation_id or state["space_id"] != spec.space_id:
-            raise ValueError("GENERATION_MANIFEST_STATE_MISMATCH")
+        _verify_generation_state(conn, spec)
         reconcile_vector_tail(
             window.paths, conn, _row_width_bytes(spec), _v2_write_permit=_V2_WRITE_PERMIT
         )
-        busy, frames, checkpointed = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
-        if busy:
-            raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
-        if frames >= 0 and checkpointed != frames:
-            raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
+        _truncate_wal_checkpoint(conn)
     finally:
         conn.close()
 
@@ -84,6 +94,15 @@ def _verify_live_prior(
         raise ValueError("BASE_ATTESTATION_MISMATCH")
 
 
+def _replace_with_rollback(source: Path, target: Path, backup: Path) -> None:
+    os.replace(target, backup)
+    try:
+        os.replace(source, target)
+    except BaseException:
+        os.replace(backup, target)
+        raise
+
+
 def _swap_existing_target(
     window: WorkingGenerationWindow,
     target: Path,
@@ -95,12 +114,7 @@ def _swap_existing_target(
     with WriterLock.existing_exclusive(prior_paths.lock):
         _verify_live_prior(prior_paths, window.spec, window, effective_base)
         old_backup = window.workspace_root / ".replaced_prior"
-        os.replace(target, old_backup)
-        try:
-            os.replace(window.paths.root, target)
-        except BaseException:
-            os.replace(old_backup, target)
-            raise
+        _replace_with_rollback(window.paths.root, target, old_backup)
     return old_backup
 
 
@@ -134,6 +148,41 @@ def _cleanup_paths(*targets: Path | None) -> None:
             shutil.rmtree(target, ignore_errors=True)
 
 
+def _finalize_and_publish(
+    window: WorkingGenerationWindow,
+    session: object,
+    effective_base: str | None,
+) -> tuple[object, str, Path | None]:
+    from persistent_local_index.generation_provenance import _canonical_digest, finalize_generation_receipt
+
+    receipt = finalize_generation_receipt(
+        window.paths, window.spec, session=session,
+        revision=window.base_artifact_revision + 1,
+        base_receipt_sha256=window.base_receipt_sha256,
+        base_attestation_sha256=effective_base,
+        execution_authorization_ref=window.execution_authorization_ref,
+    )
+    _, receipt_sha256 = _canonical_digest(asdict(receipt))
+    mark_generation_artifacts_readonly(window.paths)
+    old_backup = _publish_sealed_generation(window, effective_base)
+    return receipt, receipt_sha256, old_backup
+
+
+def _build_sealed_result(
+    window: WorkingGenerationWindow,
+    receipt: object,
+    receipt_sha256: str,
+) -> SealedWorkingGenerationResult:
+    published_paths = generation_paths(window.index_root / "generations" / window.spec.generation_id)
+    return SealedWorkingGenerationResult(
+        generation_id=window.spec.generation_id, space_id=window.spec.space_id,
+        paths=published_paths, receipt=receipt, receipt_sha256=receipt_sha256,
+        artifact_revision=int(receipt.artifact_revision),
+        committed_rows=int(receipt.committed_rows),
+        committed_vector_bytes=int(receipt.committed_vector_bytes),
+    )
+
+
 def seal_working_generation(
     window: WorkingGenerationWindow,
     session: object,
@@ -145,36 +194,17 @@ def seal_working_generation(
     validate_v2_working_session(window.spec, session)
     effective_base = _resolve_effective_base_attestation(window, base_attestation_sha256)
 
-    from persistent_local_index.generation_provenance import _canonical_digest, finalize_generation_receipt
-
     marker_path = working_state_path(window.paths)
     saved_marker_bytes = marker_path.read_bytes()
-    old_backup: Path | None = None
 
     with WriterLock(window.paths.lock):
         _checkpoint_working_sqlite(window)
         marker_path.unlink()
         try:
-            receipt = finalize_generation_receipt(
-                window.paths, window.spec, session=session,
-                revision=window.base_artifact_revision + 1,
-                base_receipt_sha256=window.base_receipt_sha256,
-                base_attestation_sha256=effective_base,
-                execution_authorization_ref=window.execution_authorization_ref,
-            )
-            _, receipt_sha256 = _canonical_digest(asdict(receipt))
-            mark_generation_artifacts_readonly(window.paths)
-            old_backup = _publish_sealed_generation(window, effective_base)
+            receipt, receipt_sha256, old_backup = _finalize_and_publish(window, session, effective_base)
         except BaseException:
             _restore_marker_on_failure(window, marker_path, saved_marker_bytes)
             raise
 
     _cleanup_paths(old_backup, window.workspace_root)
-    published_paths = generation_paths(window.index_root / "generations" / window.spec.generation_id)
-    return SealedWorkingGenerationResult(
-        generation_id=window.spec.generation_id, space_id=window.spec.space_id,
-        paths=published_paths, receipt=receipt, receipt_sha256=receipt_sha256,
-        artifact_revision=int(receipt.artifact_revision),
-        committed_rows=int(receipt.committed_rows),
-        committed_vector_bytes=int(receipt.committed_vector_bytes),
-    )
+    return _build_sealed_result(window, receipt, receipt_sha256)

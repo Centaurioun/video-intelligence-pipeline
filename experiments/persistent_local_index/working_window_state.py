@@ -6,6 +6,7 @@ import json
 import os
 import stat
 import tempfile
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -20,6 +21,16 @@ GENERATION_STATE_SEALED = "SEALED"
 GENERATION_STATE_UNSEALED_WORKING = "UNSEALED_WORKING"
 WORKING_STATE_FILENAME = ".working_state.json"
 WORKING_GENERATIONS_DIRNAME = "working_generations"
+
+
+@dataclass(frozen=True)
+class WorkingStateMetadata:
+    """Lineage and window metadata recorded in ``.working_state.json``."""
+
+    window_id: str
+    base_receipt_sha256: str | None = None
+    base_attestation_sha256: str | None = None
+    base_artifact_revision: int = 0
 
 
 def _utc_now() -> str:
@@ -48,11 +59,7 @@ def _atomic_write_bytes(destination: Path, encoded: bytes) -> None:
 def write_working_state(
     paths: GenerationPaths,
     spec: GenerationSpec,
-    *,
-    window_id: str,
-    base_receipt_sha256: str | None = None,
-    base_attestation_sha256: str | None = None,
-    base_artifact_revision: int = 0,
+    metadata: WorkingStateMetadata,
 ) -> Path:
     """Atomically write the UNSEALED_WORKING lifecycle marker inside a working generation."""
     if spec.schema_version != 2 or spec.provenance_contract_version != 1:
@@ -65,10 +72,10 @@ def write_working_state(
         "space_id": spec.space_id,
         "schema_version": spec.schema_version,
         "provenance_contract_version": spec.provenance_contract_version,
-        "window_id": window_id,
-        "base_receipt_sha256": base_receipt_sha256,
-        "base_attestation_sha256": base_attestation_sha256,
-        "base_artifact_revision": int(base_artifact_revision),
+        "window_id": metadata.window_id,
+        "base_receipt_sha256": metadata.base_receipt_sha256,
+        "base_attestation_sha256": metadata.base_attestation_sha256,
+        "base_artifact_revision": int(metadata.base_artifact_revision),
         "created_at": _utc_now(),
     }
     encoded = (json.dumps(payload, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode("utf-8")

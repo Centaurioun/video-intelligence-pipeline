@@ -158,13 +158,13 @@ def _write_videos(tmp_path: Path, prefix: str, count: int) -> list[Path]:
     return videos
 
 
-def _seed_initial_sealed_v2(index_root: Path, spec, session, videos: list[Path], auth_ref: str):
-    window = open_working_generation(index_root, spec, session, execution_authorization_ref=auth_ref)
+def _seed_initial_sealed_v2(index_root: Path, spec, session, videos: list[Path]):
+    window = open_working_generation(index_root, spec, session, execution_authorization_ref="auth-seed")
     for video in videos:
         assert append_source_to_working_generation(window, video, session).disposition == "INDEXED"
     sealed = seal_working_generation(window, session)
     att = write_generation_review_attestation(
-        sealed.paths, sealed.receipt_sha256, reviewer_identity="rev", finding=f"ok-{auth_ref}"
+        sealed.paths, sealed.receipt_sha256, reviewer_identity="rev", finding="ok-seed"
     )
     return sealed, att
 
@@ -209,7 +209,7 @@ def test_working_window_initial_batch_seals_once_and_passes_attestation(monkeypa
 def test_working_window_incremental_append_from_sealed_snapshot_seals_once(monkeypatch, tmp_path: Path):
     spec, session = _synthetic_authentic_v2_harness(monkeypatch, tmp_path)
     index_root = tmp_path / "index"
-    sealed1, att1 = _seed_initial_sealed_v2(index_root, spec, session, _write_videos(tmp_path, "batch1", 2), "auth-b1")
+    sealed1, att1 = _seed_initial_sealed_v2(index_root, spec, session, _write_videos(tmp_path, "batch1", 2))
     seal_calls = _count_finalize_calls(monkeypatch)
 
     w2 = open_working_generation(index_root, spec, session, base_attestation_sha256=att1, execution_authorization_ref="auth-b2")
@@ -268,7 +268,7 @@ def test_sealed_v2_queries_succeed_concurrently_during_working_window_ingest(mon
 
     spec, session = _synthetic_authentic_v2_harness(monkeypatch, tmp_path, on_embed=on_embed)
     index_root = tmp_path / "index"
-    _, att1 = _seed_initial_sealed_v2(index_root, spec, session, _write_videos(tmp_path, "init", 1), "auth-init")
+    _, att1 = _seed_initial_sealed_v2(index_root, spec, session, _write_videos(tmp_path, "init", 1))
 
     v2 = _write_videos(tmp_path, "second", 1)[0]
     gate_active[0] = True
@@ -297,7 +297,7 @@ def test_sealed_v2_queries_succeed_concurrently_during_working_window_ingest(mon
 def test_working_window_enforces_base_attestation_and_space_id_compatibility(monkeypatch, tmp_path: Path):
     spec, session = _synthetic_authentic_v2_harness(monkeypatch, tmp_path)
     index_root = tmp_path / "index"
-    sealed1, att1 = _seed_initial_sealed_v2(index_root, spec, session, _write_videos(tmp_path, "v1", 1), "auth-1")
+    sealed1, att1 = _seed_initial_sealed_v2(index_root, spec, session, _write_videos(tmp_path, "v1", 1))
 
     with pytest.raises(ValueError, match="BASE_ATTESTATION_REQUIRED"):
         open_working_generation(index_root, spec, session, execution_authorization_ref="auth-2")

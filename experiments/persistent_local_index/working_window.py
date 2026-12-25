@@ -28,6 +28,7 @@ from persistent_local_index.storage import (
 from persistent_local_index.working_window_state import (
     GENERATION_STATE_UNSEALED_WORKING,
     WORKING_GENERATIONS_DIRNAME,
+    WorkingStateMetadata,
     make_tree_writable,
     read_working_state,
     write_working_state,
@@ -132,7 +133,6 @@ def _verify_and_copy_prior(
 
 
 def _seed_from_prior_generation(
-    generations_dir: Path,
     prior_target: Path,
     working_paths: GenerationPaths,
     spec: GenerationSpec,
@@ -143,7 +143,7 @@ def _seed_from_prior_generation(
     if not base_attestation_sha256:
         raise ValueError("BASE_ATTESTATION_REQUIRED")
     prior_paths = generation_paths(prior_target)
-    with WriterLock.existing_shared(generations_dir / ".creation.lock"):
+    with WriterLock.existing_shared(prior_target.parent / ".creation.lock"):
         with WriterLock.existing_shared(prior_paths.lock):
             return _verify_and_copy_prior(prior_paths, working_paths, spec, base_attestation_sha256)
 
@@ -164,7 +164,7 @@ def _initialize_working_workspace(
     working_paths = generation_paths(workspace_root / "generations" / spec.generation_id)
     if prior_target.exists():
         receipt_sha, revision = _seed_from_prior_generation(
-            generations_dir, prior_target, working_paths, spec, base_attestation_sha256
+            prior_target, working_paths, spec, base_attestation_sha256
         )
         return working_paths, receipt_sha, revision
     if base_attestation_sha256 is not None:
@@ -173,17 +173,36 @@ def _initialize_working_workspace(
     return created, None, 0
 
 
+_OPEN_OPTION_KEYS = frozenset({"base_attestation_sha256", "execution_authorization_ref"})
+
+
+def _parse_open_options(options: dict[str, object]) -> tuple[str | None, str]:
+    unknown = sorted(set(options) - _OPEN_OPTION_KEYS)
+    if unknown:
+        raise TypeError(f"open_working_generation() got unexpected keyword argument(s): {', '.join(unknown)}")
+    base_attestation_sha256 = options.get("base_attestation_sha256")
+    execution_authorization_ref = options.get("execution_authorization_ref")
+    _validate_execution_auth_ref(execution_authorization_ref)
+    return (
+        None if base_attestation_sha256 is None else str(base_attestation_sha256),
+        str(execution_authorization_ref),
+    )
+
+
 def open_working_generation(
     index_root: Path,
     spec: GenerationSpec,
     session: object,
-    *,
-    base_attestation_sha256: str | None = None,
-    execution_authorization_ref: str,
+    **options: object,
 ) -> WorkingGenerationWindow:
-    """Open an isolated UNSEALED_WORKING v2 generation without holding .creation.lock across ingest."""
+    """Open an isolated UNSEALED_WORKING v2 generation without holding .creation.lock across ingest.
+
+    Keyword options:
+        base_attestation_sha256: Optional prior sealed review attestation SHA-256.
+        execution_authorization_ref: Required non-empty authorization reference.
+    """
     validate_v2_working_session(spec, session)
-    _validate_execution_auth_ref(execution_authorization_ref)
+    base_attestation_sha256, execution_authorization_ref = _parse_open_options(options)
 
     root = Path(index_root)
     generations_dir = root / "generations"
@@ -197,10 +216,14 @@ def open_working_generation(
         )
         (workspace_root / "generations" / ".creation.lock").touch(exist_ok=True)
         write_working_state(
-            working_paths, spec, window_id=window_id,
-            base_receipt_sha256=base_receipt_sha256,
-            base_attestation_sha256=base_attestation_sha256,
-            base_artifact_revision=base_artifact_revision,
+            working_paths,
+            spec,
+            WorkingStateMetadata(
+                window_id=window_id,
+                base_receipt_sha256=base_receipt_sha256,
+                base_attestation_sha256=base_attestation_sha256,
+                base_artifact_revision=base_artifact_revision,
+            ),
         )
     except BaseException:
         _cleanup_workspace_dir(workspace_root)
