@@ -51,15 +51,19 @@ def _require_int_in_range(value: object, low: int, high: int | None, error: str)
         raise ValueError(error)
 
 
+def _check_watermark_order(high: int | None, low: int | None) -> None:
+    if high is None or low is None:
+        return
+    if low > high:
+        raise ValueError("RSS_LOW_WATERMARK_EXCEEDS_HIGH_WATERMARK")
+
+
 def _validate_watermarks(high: int | None, low: int | None) -> None:
     if high is not None:
         _require_int_in_range(high, 1, None, f"INVALID_RSS_HIGH_WATERMARK:{high!r}")
     if low is not None:
         _require_int_in_range(low, 1, None, f"INVALID_RSS_LOW_WATERMARK:{low!r}")
-    if high is None or low is None:
-        return
-    if low > high:
-        raise ValueError("RSS_LOW_WATERMARK_EXCEEDS_HIGH_WATERMARK")
+    _check_watermark_order(high, low)
 
 
 @dataclass(frozen=True)
@@ -122,6 +126,12 @@ def _default_low_watermark(high: int | None, low: int | None) -> int | None:
     return max(1, int(high * 0.8))
 
 
+@dataclass(frozen=True)
+class WatermarkTiming:
+    poll_interval_seconds: float = 0.01
+    max_wait_seconds: float = 1.0
+
+
 class MemoryWatermarkGate:
     """Admission gate that pauses decode workers when RSS exceeds the high watermark."""
 
@@ -131,16 +141,16 @@ class MemoryWatermarkGate:
         low_watermark_bytes: int | None = None,
         *,
         rss_provider: Callable[[], int] | None = None,
-        poll_interval_seconds: float = 0.01,
-        max_wait_seconds: float = 1.0,
+        timing: WatermarkTiming | None = None,
     ) -> None:
+        cfg = timing or WatermarkTiming()
         self.high_watermark_bytes = high_watermark_bytes
         self.low_watermark_bytes = _default_low_watermark(
             high_watermark_bytes, low_watermark_bytes
         )
         self._rss_provider = rss_provider or _current_process_rss_bytes
-        self._poll_interval = poll_interval_seconds
-        self._max_wait = max_wait_seconds
+        self._poll_interval = cfg.poll_interval_seconds
+        self._max_wait = cfg.max_wait_seconds
         self._cond = threading.Condition()
         self.pause_events = 0
 

@@ -10,6 +10,7 @@ import numpy as np
 
 from persistent_local_index.checkpoints import (
     ChunkContext,
+    ChunkPayload,
     LoadedChunkCheckpoint,
     load_and_verify_chunk_checkpoint,
     write_chunk_checkpoint,
@@ -70,16 +71,16 @@ def _embed_pil_images(
 
 
 def embed_chunk_frames(
+    req: SourceDecodeRequest,
+    decoded: DecodedChunk,
     image_embedder: Callable,
-    frames: Sequence[RawSampledFrame],
-    expected_dim: int,
-    batch_size: int,
-    fallback_stage_dir: Path,
 ) -> np.ndarray:
+    frames = decoded.frames
     if not frames:
-        return np.zeros((0, expected_dim), dtype=np.float32)
+        return np.zeros((0, req.spec.space.embedding_dim), dtype=np.float32)
     if _embedder_accepts_pil_images(image_embedder):
-        return _embed_pil_images(image_embedder, frames, batch_size)
+        return _embed_pil_images(image_embedder, frames, req.profile.batch_size)
+    fallback_stage_dir = req.staging / f"chunk_{decoded.window.chunk_index:06d}_frames"
     fallback_stage_dir.mkdir(parents=True, exist_ok=True)
     png_paths: list[Path] = []
     try:
@@ -214,19 +215,12 @@ def persist_decoded_chunk(
 ) -> LoadedChunkCheckpoint:
     if decoded.reused_checkpoint is not None:
         return decoded.reused_checkpoint
-    vectors = embed_chunk_frames(
-        image_embedder,
-        decoded.frames,
-        req.spec.space.embedding_dim,
-        req.profile.batch_size,
-        req.staging / f"chunk_{decoded.window.chunk_index:06d}_frames",
-    )
+    vectors = embed_chunk_frames(req, decoded, image_embedder)
     ctx = build_chunk_context(req, decoded.window)
     return write_chunk_checkpoint(
         req.generation,
         ctx,
-        decoded.samples,
-        vectors,
+        ChunkPayload(samples=decoded.samples, vectors=vectors),
         req.profile.checkpoint_policy(),
     )
 
@@ -267,6 +261,23 @@ def _check_pts_monotonic(pts: int, last_pts: int | None) -> int:
     return pts
 
 
+def _append_chunk_samples(
+    ckpt: LoadedChunkCheckpoint,
+    all_samples: list[PersistedSample],
+    last_pts: int | None,
+) -> int | None:
+    for sample in ckpt.samples:
+        last_pts = _check_pts_monotonic(sample.pts, last_pts)
+        all_samples.append(sample)
+    return last_pts
+
+
+def _concat_vector_parts(vector_parts: list[np.ndarray]) -> np.ndarray:
+    if len(vector_parts) > 1:
+        return np.concatenate(vector_parts, axis=0)
+    return vector_parts[0]
+
+
 def merge_chunk_outputs(
     completed_chunks: Sequence[LoadedChunkCheckpoint],
 ) -> tuple[list[PersistedSample], np.ndarray]:
@@ -274,16 +285,9 @@ def merge_chunk_outputs(
     vector_parts: list[np.ndarray] = []
     last_pts: int | None = None
     for ckpt in completed_chunks:
-        for sample in ckpt.samples:
-            last_pts = _check_pts_monotonic(sample.pts, last_pts)
-            all_samples.append(sample)
+        last_pts = _append_chunk_samples(ckpt, all_samples, last_pts)
         if ckpt.vectors.shape[0] > 0:
             vector_parts.append(ckpt.vectors)
     if not all_samples:
         raise ValueError("NO_SAMPLES")
-    vectors = (
-        np.concatenate(vector_parts, axis=0)
-        if len(vector_parts) > 1
-        else vector_parts[0]
-    )
-    return all_samples, vectors
+    return all_samples, _concat_vector_parts(vector_parts)

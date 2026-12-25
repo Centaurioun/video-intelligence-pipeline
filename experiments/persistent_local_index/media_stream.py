@@ -75,6 +75,14 @@ def _build_windows(duration_seconds: float, chunk_dur: float) -> tuple[TimeWindo
         chunk_index += 1
 
 
+def _has_chunkable_duration(
+    duration_seconds: float | None, chunk_dur: float
+) -> bool:
+    if duration_seconds is None or not math.isfinite(duration_seconds):
+        return False
+    return duration_seconds > chunk_dur
+
+
 def partition_time_windows(
     duration_seconds: float | None,
     chunk_duration_seconds: float | None,
@@ -85,11 +93,10 @@ def partition_time_windows(
         return single
     if not _is_positive_finite_number(chunk_duration_seconds):
         raise ValueError(f"INVALID_CHUNK_DURATION:{chunk_duration_seconds!r}")
-    if duration_seconds is None or not math.isfinite(duration_seconds):
+    chunk_dur = float(chunk_duration_seconds)
+    if not _has_chunkable_duration(duration_seconds, chunk_dur):
         return single
-    if duration_seconds <= chunk_duration_seconds:
-        return single
-    return _build_windows(duration_seconds, float(chunk_duration_seconds))
+    return _build_windows(duration_seconds, chunk_dur)
 
 
 def _interval_clause(every_seconds: float, prev_selected_pts: int | None) -> str:
@@ -115,6 +122,17 @@ def _is_full_stream_window(
     return window.start_seconds == 0.0 and window.end_seconds is None
 
 
+def _window_bound_clauses(window: TimeWindow | None) -> list[str]:
+    if window is None:
+        return []
+    clauses: list[str] = []
+    if window.start_seconds > 0.0:
+        clauses.append(f"gte(t\\,{window.start_seconds:.9f})")
+    if window.end_seconds is not None:
+        clauses.append(f"lt(t\\,{window.end_seconds:.9f})")
+    return clauses
+
+
 def build_select_expression(
     every_seconds: float,
     window: TimeWindow | None = None,
@@ -125,13 +143,16 @@ def build_select_expression(
             "select='isnan(prev_selected_pts)+gte((pts-start_pts)*TB-"
             "(prev_selected_pts-start_pts)*TB\\,%s)',showinfo" % every_seconds
         )
-    clauses: list[str] = []
-    if window is not None and window.start_seconds > 0.0:
-        clauses.append(f"gte(t\\,{window.start_seconds:.9f})")
-    if window is not None and window.end_seconds is not None:
-        clauses.append(f"lt(t\\,{window.end_seconds:.9f})")
+    clauses = _window_bound_clauses(window)
     clauses.append(_interval_clause(every_seconds, prev_selected_pts))
     return "select='" + "*".join(clauses) + "',showinfo"
+
+
+def _check_frame_dimensions(stream_info: StreamInfo) -> None:
+    if stream_info.width <= 0 or stream_info.height <= 0:
+        raise ValueError(
+            f"INVALID_FRAME_DIMENSIONS:{stream_info.width}x{stream_info.height}"
+        )
 
 
 def _validate_stream_args(
@@ -141,10 +162,7 @@ def _validate_stream_args(
         raise ValueError(f"INVALID_SAMPLING_INTERVAL:{every_seconds!r}")
     if not _is_positive_int(max_queue_size):
         raise ValueError(f"INVALID_QUEUE_SIZE:{max_queue_size!r}")
-    if stream_info.width <= 0 or stream_info.height <= 0:
-        raise ValueError(
-            f"INVALID_FRAME_DIMENSIONS:{stream_info.width}x{stream_info.height}"
-        )
+    _check_frame_dimensions(stream_info)
 
 
 def _drain_frame_queue(runner: StreamPipeRunner) -> Iterator[RawSampledFrame]:

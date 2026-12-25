@@ -38,7 +38,10 @@ from typing import Callable, Sequence
 
 import numpy as np
 
-from persistent_local_index._concurrent_index import index_inputs_concurrent
+from persistent_local_index._concurrent_index import (
+    ConcurrentIndexContext,
+    index_inputs_concurrent,
+)
 from persistent_local_index.checkpoints import (
     cleanup_staging_checkpoints,
     purge_source_checkpoints,
@@ -54,6 +57,7 @@ from persistent_local_index.concurrency import (  # noqa: F401
     MemoryWatermarkGate,
 )
 from persistent_local_index.media import (
+    make_thumbnail,  # noqa: F401
     partition_time_windows,
     probe_stream,
     sample_one_pass as _media_sample_one_pass,
@@ -589,9 +593,8 @@ def _run_discovered_sources(
     profile: ArchiveConcurrencyProfile,
 ) -> tuple[SourceIndexResult, ...]:
     if profile.decode_workers > 1 and len(discovered) > 1:
-        return index_inputs_concurrent(
-            discovered, generation, spec, image_embedder, profile
-        )
+        ctx = ConcurrentIndexContext(generation, spec, image_embedder, profile)
+        return index_inputs_concurrent(discovered, ctx)
     permit = _v2_permit_for(spec) if spec.provenance_contract_version == 1 else None
     return tuple(
         index_one_source(

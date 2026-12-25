@@ -233,6 +233,18 @@ def _parse_and_validate_timing(
     return pts, float(reconstructed), readable_timestamp(pts, info.timebase_num, info.timebase_den)
 
 
+def _resolve_stream_info(
+    video: Path, stream_index: int | None, stream_info: StreamInfo | None
+) -> StreamInfo:
+    if stream_info is None:
+        return probe_stream(video, stream_index=stream_index) if stream_index is not None else probe_stream(video)
+    if stream_index is not None and stream_info.stream_index != stream_index:
+        raise ValueError(
+            f"STREAM_INFO_INDEX_MISMATCH:{stream_info.stream_index}!={stream_index}"
+        )
+    return stream_info
+
+
 def sample_one_pass(
     video: Path,
     every_seconds: float,
@@ -253,14 +265,7 @@ def sample_one_pass(
     if (isinstance(every_seconds, bool) or not isinstance(every_seconds, (int, float))
             or not math.isfinite(every_seconds) or every_seconds <= 0):
         raise ValueError(f"INVALID_SAMPLING_INTERVAL:{every_seconds!r}")
-    if stream_info is not None:
-        if stream_index is not None and stream_info.stream_index != stream_index:
-            raise ValueError(
-                f"STREAM_INFO_INDEX_MISMATCH:{stream_info.stream_index}!={stream_index}"
-            )
-        info = stream_info
-    else:
-        info = probe_stream(video, stream_index=stream_index) if stream_index is not None else probe_stream(video)
+    info = _resolve_stream_info(video, stream_index, stream_info)
     staging_dir.mkdir(parents=True, exist_ok=True)
     for stale in staging_dir.glob("s_*.png"):
         stale.unlink()

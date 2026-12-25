@@ -65,6 +65,12 @@ class CheckpointPolicy:
 
 
 @dataclass(frozen=True)
+class ChunkPayload:
+    samples: Sequence[PersistedSample]
+    vectors: np.ndarray
+
+
+@dataclass(frozen=True)
 class LoadedChunkCheckpoint:
     chunk_index: int
     samples: tuple[PersistedSample, ...]
@@ -121,8 +127,7 @@ def _stage_chunk_thumbnails(
 def _build_manifest_payload(
     ctx: ChunkContext,
     manifest_samples: list[dict[str, object]],
-    vectors_sha: str,
-    vectors_bytes: int,
+    payload_bytes: bytes,
     created_epoch: float,
 ) -> dict[str, object]:
     return {
@@ -145,8 +150,8 @@ def _build_manifest_payload(
         "timebase_den": int(ctx.stream.timebase_den),
         "embedding_dim": int(ctx.expected_dim),
         "sample_count": len(manifest_samples),
-        "vectors_sha256": vectors_sha,
-        "vectors_bytes": vectors_bytes,
+        "vectors_sha256": hashlib.sha256(payload_bytes).hexdigest(),
+        "vectors_bytes": len(payload_bytes),
         "created_at_epoch": created_epoch,
         "samples": manifest_samples,
     }
@@ -175,12 +180,11 @@ def _enforce_staging_quota(
 def write_chunk_checkpoint(
     generation: GenerationPaths,
     ctx: ChunkContext,
-    samples: Sequence[PersistedSample],
-    vectors: np.ndarray,
+    payload: ChunkPayload,
     policy: CheckpointPolicy,
 ) -> LoadedChunkCheckpoint:
     """Persist one completed chunk atomically and enforce staging disk quota."""
-    validated = validate_chunk_vectors(vectors, len(samples), ctx.expected_dim)
+    validated = validate_chunk_vectors(payload.vectors, len(payload.samples), ctx.expected_dim)
     source_dir = source_checkpoint_dir(generation, ctx.source_sha256, ctx.space_id)
     source_dir.mkdir(parents=True, exist_ok=True)
     final_dir = chunk_checkpoint_dir(
@@ -190,17 +194,11 @@ def write_chunk_checkpoint(
     (tmp_dir / "thumbs").mkdir(parents=True, exist_ok=True)
 
     try:
-        manifest_samples, persisted = _stage_chunk_thumbnails(samples, tmp_dir, final_dir)
+        manifest_samples, persisted = _stage_chunk_thumbnails(payload.samples, tmp_dir, final_dir)
         payload_bytes = validated.astype("<f4", copy=False).tobytes(order="C")
         _write_bytes_fsync(tmp_dir / "vectors.f32", payload_bytes)
         created_epoch = float(time.time())
-        manifest = _build_manifest_payload(
-            ctx,
-            manifest_samples,
-            hashlib.sha256(payload_bytes).hexdigest(),
-            len(payload_bytes),
-            created_epoch,
-        )
+        manifest = _build_manifest_payload(ctx, manifest_samples, payload_bytes, created_epoch)
         encoded = json.dumps(manifest, sort_keys=True, indent=2).encode("utf-8")
         _write_bytes_fsync(tmp_dir / "chunk_manifest.json", encoded)
         _enforce_staging_quota(generation, policy, created_epoch, {tmp_dir, source_dir})
@@ -247,13 +245,7 @@ def load_and_verify_chunk_checkpoint(
     manifest_path = chunk_dir / "chunk_manifest.json"
     manifest = _read_manifest_json(manifest_path, ctx.window.chunk_index)
     verify_manifest_header(manifest, ctx)
-    samples = verify_chunk_samples(
-        chunk_dir,
-        manifest.get("samples"),
-        manifest.get("sample_count"),
-        ctx.stream,
-        prev_last_pts,
-    )
+    samples = verify_chunk_samples(chunk_dir, manifest, ctx.stream, prev_last_pts)
     vectors = verify_and_load_vectors(
         chunk_dir, manifest, len(samples), ctx.expected_dim
     )

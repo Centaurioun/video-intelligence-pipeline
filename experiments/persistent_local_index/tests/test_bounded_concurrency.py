@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from persistent_local_index.concurrency import WatermarkTiming
 from persistent_local_index.indexer import (
     ArchiveConcurrencyProfile,
     MemoryWatermarkGate,
@@ -123,8 +124,7 @@ def test_memory_watermark_gate_pauses_when_rss_exceeds_high_watermark():
         high_watermark_bytes=200,
         low_watermark_bytes=160,
         rss_provider=rss_provider,
-        poll_interval_seconds=0.005,
-        max_wait_seconds=0.2,
+        timing=WatermarkTiming(poll_interval_seconds=0.005, max_wait_seconds=0.2),
     )
     gate.wait_for_admission(has_other_inflight=lambda: True)
     assert gate.pause_events == 1

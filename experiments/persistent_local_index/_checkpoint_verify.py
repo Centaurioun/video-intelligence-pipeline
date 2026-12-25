@@ -124,6 +124,28 @@ def verify_manifest_header(manifest: dict[str, object], ctx: ChunkContext) -> No
     _require_eq(manifest.get("embedding_dim"), ctx.expected_dim, "CHECKPOINT_EMBEDDING_DIM_MISMATCH")
 
 
+def _check_vectors_file(
+    vectors_path: Path, manifest: dict[str, object], expected_bytes: int
+) -> None:
+    if not vectors_path.is_file():
+        raise CheckpointIntegrityError("CHECKPOINT_VECTORS_MISSING")
+    actual_bytes = vectors_path.stat().st_size
+    if actual_bytes != expected_bytes:
+        raise CheckpointIntegrityError(
+            f"CHECKPOINT_VECTOR_SIZE_MISMATCH:{actual_bytes}!={expected_bytes}"
+        )
+    _require_eq(
+        manifest.get("vectors_bytes"),
+        expected_bytes,
+        f"CHECKPOINT_VECTOR_SIZE_MISMATCH:{actual_bytes}!={expected_bytes}",
+    )
+    _require_eq(
+        sha256_file(vectors_path),
+        manifest.get("vectors_sha256"),
+        "CHECKPOINT_VECTOR_DIGEST_MISMATCH",
+    )
+
+
 def verify_and_load_vectors(
     chunk_dir: Path,
     manifest: dict[str, object],
@@ -131,19 +153,7 @@ def verify_and_load_vectors(
     expected_dim: int,
 ) -> np.ndarray:
     vectors_path = chunk_dir / "vectors.f32"
-    if not vectors_path.is_file():
-        raise CheckpointIntegrityError("CHECKPOINT_VECTORS_MISSING")
-    expected_bytes = sample_count * expected_dim * 4
-    actual_bytes = vectors_path.stat().st_size
-    if actual_bytes != expected_bytes or manifest.get("vectors_bytes") != expected_bytes:
-        raise CheckpointIntegrityError(
-            f"CHECKPOINT_VECTOR_SIZE_MISMATCH:{actual_bytes}!={expected_bytes}"
-        )
-    _require_eq(
-        sha256_file(vectors_path),
-        manifest.get("vectors_sha256"),
-        "CHECKPOINT_VECTOR_DIGEST_MISMATCH",
-    )
+    _check_vectors_file(vectors_path, manifest, sample_count * expected_dim * 4)
     if sample_count == 0:
         return np.zeros((0, expected_dim), dtype=np.float32)
     raw_bytes = vectors_path.read_bytes()
@@ -164,9 +174,17 @@ def _check_pts_fields(item: dict[str, object], stream: StreamInfo) -> tuple[int,
     tb = (item.get("timebase_num"), item.get("timebase_den"))
     if type(pts) is not int or pts < 0:
         raise CheckpointIntegrityError("CHECKPOINT_SAMPLE_METADATA_INVALID")
-    if tb != (stream.timebase_num, stream.timebase_den):
-        raise CheckpointIntegrityError("CHECKPOINT_SAMPLE_METADATA_INVALID")
+    _require_eq(tb, (stream.timebase_num, stream.timebase_den), "CHECKPOINT_SAMPLE_METADATA_INVALID")
     return pts, _check_finite_number(item.get("pts_time"))
+
+
+def _check_pts_monotonic(pts: int, last_pts: int | None) -> None:
+    if last_pts is None:
+        return
+    if pts == last_pts:
+        raise CheckpointIntegrityError(f"CHECKPOINT_DUPLICATE_PTS:{pts}")
+    if pts < last_pts:
+        raise CheckpointIntegrityError(f"CHECKPOINT_PTS_NON_MONOTONIC:{pts}<{last_pts}")
 
 
 def _check_pts_roundtrip_and_order(
@@ -176,17 +194,10 @@ def _check_pts_roundtrip_and_order(
     tol = min(max(1e-6, abs(pts_time) * 1e-5), 0.49 * stream.timebase_num / stream.timebase_den)
     if abs(float(reconstructed) - pts_time) > tol:
         raise CheckpointIntegrityError(f"CHECKPOINT_PTS_ROUNDTRIP_FAILED:{pts}")
-    if last_pts is None:
-        return
-    if pts == last_pts:
-        raise CheckpointIntegrityError(f"CHECKPOINT_DUPLICATE_PTS:{pts}")
-    if pts < last_pts:
-        raise CheckpointIntegrityError(f"CHECKPOINT_PTS_NON_MONOTONIC:{pts}<{last_pts}")
+    _check_pts_monotonic(pts, last_pts)
 
 
-def _verify_thumbnail(chunk_dir: Path, rel: object, expected_sha: object) -> Path:
-    if not isinstance(rel, str) or not isinstance(expected_sha, str):
-        raise CheckpointIntegrityError("CHECKPOINT_SAMPLE_METADATA_INVALID")
+def _resolve_thumbnail_path(chunk_dir: Path, rel: str) -> Path:
     thumb_path = (chunk_dir / rel).resolve()
     try:
         thumb_path.relative_to(chunk_dir.resolve())
@@ -194,8 +205,18 @@ def _verify_thumbnail(chunk_dir: Path, rel: object, expected_sha: object) -> Pat
         raise CheckpointIntegrityError("CHECKPOINT_THUMBNAIL_PATH_ESCAPE") from exc
     if not thumb_path.is_file():
         raise CheckpointIntegrityError(f"CHECKPOINT_THUMBNAIL_MISSING:{rel}")
-    if sha256_file(thumb_path) != expected_sha:
-        raise CheckpointIntegrityError(f"CHECKPOINT_THUMBNAIL_DIGEST_MISMATCH:{rel}")
+    return thumb_path
+
+
+def _verify_thumbnail(chunk_dir: Path, rel: object, expected_sha: object) -> Path:
+    if not isinstance(rel, str) or not isinstance(expected_sha, str):
+        raise CheckpointIntegrityError("CHECKPOINT_SAMPLE_METADATA_INVALID")
+    thumb_path = _resolve_thumbnail_path(chunk_dir, rel)
+    _require_eq(
+        sha256_file(thumb_path),
+        expected_sha,
+        f"CHECKPOINT_THUMBNAIL_DIGEST_MISMATCH:{rel}",
+    )
     return thumb_path
 
 
@@ -222,17 +243,23 @@ def _verify_one_sample(
     )
 
 
-def verify_chunk_samples(
-    chunk_dir: Path,
-    raw_samples: object,
-    sample_count: object,
-    stream: StreamInfo,
-    prev_last_pts: int | None,
-) -> tuple[PersistedSample, ...]:
+def _extract_raw_samples(manifest: dict[str, object]) -> list[object]:
+    raw_samples = manifest.get("samples")
+    sample_count = manifest.get("sample_count")
     if not isinstance(raw_samples, list) or type(sample_count) is not int:
         raise CheckpointIntegrityError("CHECKPOINT_SAMPLE_COUNT_MISMATCH")
     if sample_count < 0 or len(raw_samples) != sample_count:
         raise CheckpointIntegrityError("CHECKPOINT_SAMPLE_COUNT_MISMATCH")
+    return raw_samples
+
+
+def verify_chunk_samples(
+    chunk_dir: Path,
+    manifest: dict[str, object],
+    stream: StreamInfo,
+    prev_last_pts: int | None,
+) -> tuple[PersistedSample, ...]:
+    raw_samples = _extract_raw_samples(manifest)
     samples: list[PersistedSample] = []
     last_pts = prev_last_pts
     for item in raw_samples:

@@ -34,6 +34,14 @@ from persistent_local_index.model_space import GenerationSpec
 from persistent_local_index.storage import GenerationPaths, connect_db
 
 
+@dataclass(frozen=True)
+class ConcurrentIndexContext:
+    generation: GenerationPaths
+    spec: GenerationSpec
+    image_embedder: Callable
+    profile: ArchiveConcurrencyProfile
+
+
 @dataclass
 class PreparedSource:
     video: Path
@@ -61,14 +69,12 @@ def _is_already_complete(generation: GenerationPaths, source_sha256: str) -> boo
 class _ConcurrentDecodePool:
     def __init__(
         self,
-        generation: GenerationPaths,
-        spec: GenerationSpec,
-        profile: ArchiveConcurrencyProfile,
+        ctx: ConcurrentIndexContext,
         memory_gate: MemoryWatermarkGate,
     ) -> None:
-        self._generation = generation
-        self._spec = spec
-        self._profile = profile
+        self._generation = ctx.generation
+        self._spec = ctx.spec
+        self._profile = ctx.profile
         self._memory_gate = memory_gate
         self._lock = threading.Lock()
         self._inflight = 0
@@ -140,95 +146,87 @@ def _persist_prepared_chunks(
     return completed
 
 
-def _commit_prepared_body(
-    prepared: PreparedSource,
-    generation: GenerationPaths,
-    spec: GenerationSpec,
-    image_embedder: Callable,
-    profile: ArchiveConcurrencyProfile,
-):
+def _commit_prepared_body(prepared: PreparedSource, ctx: ConcurrentIndexContext):
     import persistent_local_index.indexer as idx_mod
 
     if prepared.error is not None:
         raise prepared.error
     obs = prepared.observation
     fp = prepared.initial_fingerprint
-    existing = idx_mod._reuse_if_complete(generation, spec, prepared.video, obs, fp)
+    existing = idx_mod._reuse_if_complete(ctx.generation, ctx.spec, prepared.video, obs, fp)
     if existing is not None:
         return existing
     req = SourceDecodeRequest(
         snapshot=prepared.staging / "source.snapshot",
         staging=prepared.staging,
-        generation=generation,
-        spec=spec,
+        generation=ctx.generation,
+        spec=ctx.spec,
         source_sha256=obs.source_sha256,
         stream=prepared.stream,
-        profile=profile,
+        profile=ctx.profile,
     )
-    completed = _persist_prepared_chunks(req, prepared.decoded_chunks, image_embedder, profile)
+    completed = _persist_prepared_chunks(req, prepared.decoded_chunks, ctx.image_embedder, ctx.profile)
     all_samples, vectors = merge_chunk_outputs(completed)
     result = idx_mod._commit_source_segment(req, obs, fp, all_samples, vectors)
-    purge_source_checkpoints(generation, obs.source_sha256, spec.space_id)
+    purge_source_checkpoints(ctx.generation, obs.source_sha256, ctx.spec.space_id)
     return result
 
 
-def _commit_prepared_source(
-    prepared: PreparedSource,
-    generation: GenerationPaths,
-    spec: GenerationSpec,
-    image_embedder: Callable,
-    profile: ArchiveConcurrencyProfile,
-):
+def _commit_prepared_source(prepared: PreparedSource, ctx: ConcurrentIndexContext):
     import persistent_local_index.indexer as idx_mod
 
     source_sha = prepared.observation.source_sha256 if prepared.observation else ""
     try:
-        return _commit_prepared_body(prepared, generation, spec, image_embedder, profile)
+        return _commit_prepared_body(prepared, ctx)
     except Exception as exc:  # noqa: BLE001
-        return idx_mod._handle_source_failure(generation, prepared.video, source_sha, exc)
+        return idx_mod._handle_source_failure(ctx.generation, prepared.video, source_sha, exc)
     finally:
         shutil.rmtree(prepared.staging, ignore_errors=True)
 
 
-def _submit_next(
-    executor: ThreadPoolExecutor,
-    pool: _ConcurrentDecodePool,
-    discovered: tuple[Path, ...],
-    futures: dict[int, Future[PreparedSource]],
-    next_submit: int,
-) -> int:
-    if next_submit < len(discovered):
-        futures[next_submit] = executor.submit(pool.prepare, discovered[next_submit])
-        return next_submit + 1
-    return next_submit
+class _DecodeQueue:
+    def __init__(
+        self,
+        executor: ThreadPoolExecutor,
+        pool: _ConcurrentDecodePool,
+        discovered: tuple[Path, ...],
+    ) -> None:
+        self._executor = executor
+        self._pool = pool
+        self._discovered = discovered
+        self._futures: dict[int, Future[PreparedSource]] = {}
+        self._next_submit = 0
+
+    def submit_next(self) -> None:
+        if self._next_submit < len(self._discovered):
+            idx = self._next_submit
+            self._futures[idx] = self._executor.submit(self._pool.prepare, self._discovered[idx])
+            self._next_submit += 1
+
+    def pop_result(self, commit_index: int) -> PreparedSource:
+        return self._futures.pop(commit_index).result()
 
 
 def index_inputs_concurrent(
     discovered: tuple[Path, ...],
-    generation: GenerationPaths,
-    spec: GenerationSpec,
-    image_embedder: Callable,
-    profile: ArchiveConcurrencyProfile,
+    ctx: ConcurrentIndexContext,
 ):
     """Decode up to ``decode_workers`` sources in parallel; embed and commit serially."""
-    cleanup_staging_checkpoints(generation, ttl_seconds=profile.checkpoint_ttl_seconds)
+    cleanup_staging_checkpoints(ctx.generation, ttl_seconds=ctx.profile.checkpoint_ttl_seconds)
     memory_gate = MemoryWatermarkGate(
-        profile.rss_high_watermark_bytes,
-        profile.effective_rss_low_watermark_bytes,
-        rss_provider=profile.rss_provider,
+        ctx.profile.rss_high_watermark_bytes,
+        ctx.profile.effective_rss_low_watermark_bytes,
+        rss_provider=ctx.profile.rss_provider,
     )
-    pool = _ConcurrentDecodePool(generation, spec, profile, memory_gate)
+    pool = _ConcurrentDecodePool(ctx, memory_gate)
     results = []
-    with ThreadPoolExecutor(max_workers=profile.decode_workers) as executor:
-        futures: dict[int, Future[PreparedSource]] = {}
-        next_submit = 0
-        for _ in range(min(len(discovered), profile.decode_workers)):
-            next_submit = _submit_next(executor, pool, discovered, futures, next_submit)
+    with ThreadPoolExecutor(max_workers=ctx.profile.decode_workers) as executor:
+        queue = _DecodeQueue(executor, pool, discovered)
+        for _ in range(min(len(discovered), ctx.profile.decode_workers)):
+            queue.submit_next()
         for commit_index in range(len(discovered)):
-            prepared = futures.pop(commit_index).result()
-            next_submit = _submit_next(executor, pool, discovered, futures, next_submit)
-            results.append(
-                _commit_prepared_source(prepared, generation, spec, image_embedder, profile)
-            )
+            prepared = queue.pop_result(commit_index)
+            queue.submit_next()
+            results.append(_commit_prepared_source(prepared, ctx))
             memory_gate.notify_released()
     return tuple(results)
