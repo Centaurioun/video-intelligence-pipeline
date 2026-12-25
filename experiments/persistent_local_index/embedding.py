@@ -64,19 +64,88 @@ def _digest_file(path: Path) -> str:
     return hasher.hexdigest()
 
 
-def _load_adapter(model_root: Path, expected_weights_sha256: str):
-    """Load the real local adapter.  Kept as a seam so tests can intercept it."""
+_LOAD_SESSION_VERIFIED_CAPABILITY = object()
+
+
+def _load_adapter(
+    model_root: Path,
+    expected_weights_sha256: str,
+    *,
+    verified_artifacts: Any = None,
+    _session_verified_token: object | None = None,
+):
+    """Load the real local V1 adapter using 1 MiB streaming or boundary receipt.
+
+    Kept as a seam so tests can intercept it.  Constructs Gate-0's
+    ``LocalSiglipEmbeddingAdapter`` directly so the frozen ``src/gate0/`` tree
+    remains untouched while avoiding unbuffered ``weights.read_bytes()`` and
+    redundant weight hashing.
+    """
+    import os
     import sys
 
     repository_root = Path(__file__).resolve().parents[2]
     source_root = str(repository_root / "src")
     if source_root not in sys.path:
         sys.path.insert(0, source_root)
-    from gate0.adapters.siglip_local import LocalSiglipEmbeddingAdapter
+    from gate0.adapters.siglip_local import LocalSiglipEmbeddingAdapter, SiglipAssetIdentity
 
-    return LocalSiglipEmbeddingAdapter.load_cpu(
-        Path(model_root), expected_weights_sha256=expected_weights_sha256
+    root = Path(model_root)
+    if not root.is_absolute():
+        raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
+    if not root.is_dir():
+        raise ValueError("MODEL_ROOT_NOT_FOUND")
+    weights = root / "model.safetensors"
+    if not weights.is_file():
+        raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
+
+    revision = ""
+    processor_digest = "NOT_OBSERVED"
+    preprocessing_digest = "NOT_OBSERVED"
+    if verified_artifacts is not None:
+        from .local_model import is_boundary_verified_artifacts
+
+        if not is_boundary_verified_artifacts(verified_artifacts, model_root=root):
+            raise ValueError("MODEL_VERIFIED_ARTIFACTS_INVALID")
+        if verified_artifacts.weights_sha256 != expected_weights_sha256:
+            raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+        digest = str(verified_artifacts.weights_sha256)
+        revision = str(verified_artifacts.frozen_revision)
+        processor_digest = str(verified_artifacts.processor_digest)
+        preprocessing_digest = str(verified_artifacts.image_preprocessing_digest)
+    elif _session_verified_token is _LOAD_SESSION_VERIFIED_CAPABILITY:
+        digest = expected_weights_sha256
+    else:
+        digest = _digest_file(weights)
+        if digest != expected_weights_sha256:
+            raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+
+    # Offline flags are an explicit loading invariant, not a fallback.
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    try:
+        from transformers import SiglipModel, SiglipProcessor
+    except ImportError as exc:  # pragma: no cover - exercised by environment
+        raise RuntimeError("TRANSFORMERS_REQUIRED") from exc
+    model = SiglipModel.from_pretrained(
+        str(root), local_files_only=True, trust_remote_code=False, use_safetensors=True
     )
+    processor = SiglipProcessor.from_pretrained(
+        str(root), local_files_only=True, trust_remote_code=False
+    )
+    model = model.to("cpu")
+    model.eval()
+    return LocalSiglipEmbeddingAdapter(
+        model,
+        processor,
+        device="cpu",
+        asset_identity=SiglipAssetIdentity(
+            str(root), revision, digest, processor_digest, preprocessing_digest, EMBEDDING_DIM
+        ),
+    )
+
+
+_DEFAULT_LOAD_ADAPTER = _load_adapter
 
 
 def load_session(
@@ -85,11 +154,15 @@ def load_session(
     *,
     device: str,
     profile: Any = None,
+    verified_artifacts: Any = None,
 ) -> LocalSiglipSession | Any:
     """Load the frozen local model for an explicitly requested device.
 
     The weights digest is verified *before* any model load is attempted, so a
-    wrong or substituted checkpoint fails closed and cheaply.
+    wrong or substituted checkpoint fails closed and cheaply.  When a
+    boundary-issued ``verified_artifacts`` receipt from ``open_local_model`` is
+    supplied, redundant inner weight hashing is skipped while standalone
+    callers continue hashing fail-closed.
 
     Supports loading via authentic SigLIP2 session when requested or when
     model_root / profile / weights indicate SigLIP2 Base, while preserving
@@ -102,8 +175,16 @@ def load_session(
     weights = model_root / "model.safetensors"
     if not weights.is_file():
         raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
-    if _digest_file(weights) != expected_weights_sha256:
-        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    if verified_artifacts is not None:
+        from .local_model import is_boundary_verified_artifacts
+
+        if not is_boundary_verified_artifacts(verified_artifacts, model_root=model_root):
+            raise ValueError("MODEL_VERIFIED_ARTIFACTS_INVALID")
+        if verified_artifacts.weights_sha256 != expected_weights_sha256:
+            raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    else:
+        if _digest_file(weights) != expected_weights_sha256:
+            raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
 
     from .siglip2_native import (
         PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
@@ -119,11 +200,29 @@ def load_session(
         is_siglip2 = True
 
     if is_siglip2:
+        if verified_artifacts is not None:
+            return open_authentic_siglip2_session(
+                profile=profile,
+                model_root=model_root,
+                device=device,
+                verified_artifacts=verified_artifacts,
+            )
         return open_authentic_siglip2_session(
             profile=profile, model_root=model_root, device=device
         )
 
-    adapter = _load_adapter(model_root, expected_weights_sha256)
+    if verified_artifacts is not None:
+        adapter = _load_adapter(
+            model_root, expected_weights_sha256, verified_artifacts=verified_artifacts
+        )
+    elif _load_adapter is _DEFAULT_LOAD_ADAPTER:
+        adapter = _load_adapter(
+            model_root,
+            expected_weights_sha256,
+            _session_verified_token=_LOAD_SESSION_VERIFIED_CAPABILITY,
+        )
+    else:
+        adapter = _load_adapter(model_root, expected_weights_sha256)
     if device == "mps":
         # The Gate-0 adapter is CPU-only by contract.  This experimental wrapper
         # performs the move on the caller's behalf; the adapter itself is not

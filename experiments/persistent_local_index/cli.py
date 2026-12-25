@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -99,6 +100,28 @@ def _build_text_embedder(model_root: Path, weights_sha256: str, device: str,
     return lambda texts: _embed_texts(session, texts)
 
 
+def _call_load_session(
+    checked_root: Path, weights_sha256: str, *, device: str, verified_artifacts=None
+):
+    if verified_artifacts is not None:
+        try:
+            sig = inspect.signature(load_session)
+            accepts = any(
+                p.kind is inspect.Parameter.VAR_KEYWORD or name == "verified_artifacts"
+                for name, p in sig.parameters.items()
+            )
+        except (TypeError, ValueError):
+            accepts = False
+        if accepts:
+            return load_session(
+                checked_root,
+                weights_sha256,
+                device=device,
+                verified_artifacts=verified_artifacts,
+            )
+    return load_session(checked_root, weights_sha256, device=device)
+
+
 def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
                             model_revision: str | None = None):
     """Open the real session only through the checked local-model boundary."""
@@ -120,8 +143,11 @@ def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
     )
     handle = open_local_model(
         spec,
-        loader=lambda checked_root, checked_device: load_session(
-            checked_root, weights_sha256, device=checked_device
+        loader=lambda checked_root, checked_device, *, verified_artifacts=None: _call_load_session(
+            checked_root,
+            weights_sha256,
+            device=checked_device,
+            verified_artifacts=verified_artifacts,
         ),
     )
     return handle.runtime
@@ -194,9 +220,15 @@ def _cmd_index(args) -> int:
         schema_version=2 if authentic_siglip2 else 1,
         provenance_contract_version=1 if authentic_siglip2 else None,
     )
-    embedder = (_fake_image_embedder() if args.fake_embedder else
-                _build_image_embedder(Path(args.model_root), args.weights_sha256, device,
-                                      args.model_revision))
+    embedder = (
+        _fake_image_embedder()
+        if args.fake_embedder
+        else (
+            lambda: _build_image_embedder(
+                Path(args.model_root), args.weights_sha256, device, args.model_revision
+            )
+        )
+    )
     summary = index_inputs(
         input_path, Path(args.index_root), spec, embedder,
         base_attestation_sha256=getattr(args, "generation_attestation_sha256", None),
@@ -263,14 +295,12 @@ def _cmd_query(args) -> int:
     if not texts:
         print("NO_QUERY_SUPPLIED", file=sys.stderr)
         return 2
-    if authentic_siglip2:
+    if args.fake_embedder:
+        embedder = _fake_text_embedder()
+    else:
         embedder = lambda: _build_text_embedder(
             Path(args.model_root), args.weights_sha256, device, args.model_revision
         )
-    else:
-        embedder = (_fake_text_embedder() if args.fake_embedder else
-                    _build_text_embedder(Path(args.model_root), args.weights_sha256, device,
-                                         args.model_revision))
     results = query_generation(
         Path(args.index_root), spec, texts, embedder, top_k=args.top_k,
         expected_attestation_sha256=expected_attestation if authentic_siglip2 else None,

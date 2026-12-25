@@ -649,8 +649,10 @@ def _query_generation_locked(
     generation, matrix, active_mask, close = open_generation_for_query(index_root, live_spec)
     try:
         # One embedding batch for all queries: model cold-load is amortized
-        # without introducing a daemon.
-        query_matrix = np.asarray(text_embedder(queries))
+        # without introducing a daemon.  Resolve any zero-argument lazy thunk
+        # only after the generation has been opened and validated.
+        encoder = _resolve_verified_encoder(text_embedder)
+        query_matrix = np.asarray(encoder(queries))
         if query_matrix.ndim == 1:
             query_matrix = query_matrix.reshape(1, -1)
         if query_matrix.shape[0] != len(queries):
@@ -1398,7 +1400,8 @@ def _query_generation_with_locations_locked(
         if committed_rows == 0:
             return {query_text: () for query_text in queries}
 
-        query_matrix = np.asarray(text_embedder(queries))
+        encoder = _resolve_verified_encoder(text_embedder)
+        query_matrix = np.asarray(encoder(queries))
         if query_matrix.ndim == 1:
             query_matrix = query_matrix.reshape(1, -1)
         if query_matrix.shape[0] != len(queries):

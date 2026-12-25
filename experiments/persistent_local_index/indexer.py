@@ -26,6 +26,7 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 """
 from __future__ import annotations
 
+import inspect
 import os
 import shutil
 import traceback
@@ -34,7 +35,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import Any, Callable, Sequence
 
 import numpy as np
 
@@ -225,23 +226,48 @@ def _check_locator_for_change_detection(
         raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
 
 
+def _is_zero_arg_factory(obj: object) -> bool:
+    if not callable(obj):
+        return False
+    try:
+        sig = inspect.signature(obj)
+    except (TypeError, ValueError):
+        return False
+    return len(sig.parameters) == 0
+
+
+def _validate_v2_source_embedder(
+    spec: GenerationSpec,
+    image_embedder: object,
+    _v2_write_permit: object | None,
+) -> None:
+    session = getattr(image_embedder, "__self__", None)
+    if (
+        _v2_write_permit is not _V2_WRITE_PERMIT
+        or not is_loader_issued_authentic_session(session)
+        or getattr(image_embedder, "__func__", None) is not AuthenticSiglip2Session.embed_images
+    ):
+        raise ValueError("V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE")
+    if not authentic_session_matches_space(session, spec.space):
+        raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+
+
 def index_one_source(
     video: Path,
     generation: GenerationPaths,
     spec: GenerationSpec,
-    image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], Callable[[Sequence[Path]], np.ndarray]],
     *,
     _v2_write_permit: object | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
+    lazy_factory = _is_zero_arg_factory(image_embedder)
     if spec.schema_version == 2:
-        session = getattr(image_embedder, "__self__", None)
-        if (_v2_write_permit is not _V2_WRITE_PERMIT
-                or not is_loader_issued_authentic_session(session)
-                or getattr(image_embedder, "__func__", None) is not AuthenticSiglip2Session.embed_images):
-            raise ValueError("V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE")
-        if not authentic_session_matches_space(session, spec.space):
-            raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+        if lazy_factory:
+            if _v2_write_permit is not _V2_WRITE_PERMIT:
+                raise ValueError("V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE")
+        else:
+            _validate_v2_source_embedder(spec, image_embedder, _v2_write_permit)
     video = Path(video)
     display_path = str(video)
     source_sha256 = ""
@@ -308,7 +334,10 @@ def index_one_source(
                 )
             )
 
-        vectors = np.asarray(image_embedder([f.image_path for f in frames]))
+        resolved_embedder = image_embedder() if lazy_factory else image_embedder
+        if lazy_factory and spec.schema_version == 2:
+            _validate_v2_source_embedder(spec, resolved_embedder, _v2_write_permit)
+        vectors = np.asarray(resolved_embedder([f.image_path for f in frames]))
 
         conn = connect_db(
             generation,
@@ -532,24 +561,50 @@ def index_inputs(
     input_path: Path,
     index_root: Path,
     spec: GenerationSpec,
-    image_embedder: Callable[[Sequence[Path]], np.ndarray] | object,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], object] | object,
     *,
     base_attestation_sha256: str | None = None,
     execution_authorization_ref: str | None = None,
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
     authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
-    session = image_embedder
-    if authentic_v2 and not is_loader_issued_authentic_session(session):
-        raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
-    if authentic_v2 and not authentic_session_matches_space(session, spec.space):
-        raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
     if authentic_v2 and not execution_authorization_ref:
         raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
-    if authentic_v2:
-        image_embedder = session.embed_images
+
+    lazy_factory = _is_zero_arg_factory(image_embedder)
+    cached_session: object | None = None
+    cached_embedder: Callable[[Sequence[Path]], np.ndarray] | None = None
+
+    if lazy_factory:
+        factory = image_embedder
+
+        def _materialize_embedder() -> Callable[[Sequence[Path]], np.ndarray]:
+            nonlocal cached_session, cached_embedder
+            if cached_embedder is None:
+                produced = factory()
+                if authentic_v2:
+                    if not is_loader_issued_authentic_session(produced):
+                        raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
+                    if not authentic_session_matches_space(produced, spec.space):
+                        raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+                    cached_session = produced
+                    cached_embedder = produced.embed_images
+                else:
+                    cached_session = produced
+                    cached_embedder = produced
+            return cached_embedder
+
+        source_embedder: Any = _materialize_embedder
+    else:
+        cached_session = image_embedder
+        if authentic_v2 and not is_loader_issued_authentic_session(cached_session):
+            raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
+        if authentic_v2 and not authentic_session_matches_space(cached_session, spec.space):
+            raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+        source_embedder = cached_session.embed_images if authentic_v2 else image_embedder
+
     with _index_generation_lock(
-        Path(index_root), spec, session=session if authentic_v2 else None,
+        Path(index_root), spec, session=cached_session if authentic_v2 else None,
         base_attestation_sha256=base_attestation_sha256,
     ) as (generation, prior_attestation):
         conn = connect_db(
@@ -566,7 +621,7 @@ def index_inputs(
 
         results = tuple(
             index_one_source(
-                video, generation, spec, image_embedder,
+                video, generation, spec, source_embedder,
                 _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
             )
             for video in discover_inputs(input_path)
@@ -590,8 +645,10 @@ def index_inputs(
                 prior_attestation.receipt.get("artifacts") == artifact_set(generation, spec)[0]
             )
             if not unchanged:
+                if lazy_factory and cached_session is None:
+                    _materialize_embedder()
                 finalize_generation_receipt(
-                    generation, spec, session=session,
+                    generation, spec, session=cached_session,
                     revision=(int(prior_attestation.receipt.get("artifact_revision", 0)) + 1
                               if prior_attestation else 1),
                     base_receipt_sha256=(prior_attestation.receipt_sha256 if prior_attestation else None),

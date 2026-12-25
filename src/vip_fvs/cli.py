@@ -1027,21 +1027,56 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
             _validate_index_product_authorization(args, authorization, model_contract)
         else:
             _validate_query_product_authorization(args, authorization, model_contract)
-    runtime = _real_runtime(args)
+    if _real_runtime is _DEFAULT_REAL_RUNTIME:
+        verified_spec, verified_space, verified_artifacts = _validate_real_model_space_with_artifacts(args)
+        runtime = _lazy_real_runtime(args, (verified_spec, verified_space, verified_artifacts))
+    else:
+        runtime = _real_runtime(args)
     _validate_product_runtime_identity(args, runtime)
     return runtime, authorization
 
 
-def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
-    """Validate on-disk model weights, processor assets, and revision before load."""
-    from persistent_local_index.local_model import LocalModelSpec, validate_local_model
+def _call_load_session(
+    load_session_fn: Any,
+    checked_root: Path,
+    weights_sha256: str,
+    *,
+    device: str,
+    verified_artifacts: Any = None,
+) -> Any:
+    import inspect
+
+    if verified_artifacts is not None:
+        try:
+            sig = inspect.signature(load_session_fn)
+            accepts = any(
+                p.kind is inspect.Parameter.VAR_KEYWORD or name == "verified_artifacts"
+                for name, p in sig.parameters.items()
+            )
+        except (TypeError, ValueError):
+            accepts = False
+        if accepts:
+            return load_session_fn(
+                checked_root,
+                weights_sha256,
+                device=device,
+                verified_artifacts=verified_artifacts,
+            )
+    return load_session_fn(checked_root, weights_sha256, device=device)
+
+
+def _validate_real_model_space_with_artifacts(args: Any) -> tuple[Any, Any, Any]:
+    """Validate on-disk model weights, processor assets, and revision in one pass."""
+    from persistent_local_index.local_model import (
+        LocalModelSpec,
+        validate_local_model_artifacts,
+    )
     from persistent_local_index.model_space import (
         EMBEDDING_DIM,
         EMBEDDING_DTYPE,
         SIGLIP2_BASE_PROCESSOR_ASSETS,
         TEXT_PREPROCESSING_CONTRACT,
         SemanticSpace,
-        digest_image_preprocessing_assets,
         digest_processor_assets,
     )
     from persistent_local_index.siglip2_native import (
@@ -1076,7 +1111,7 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
         device=args.device,
         processor_assets=processor_assets,
     )
-    validate_local_model(spec)
+    artifacts = validate_local_model_artifacts(spec)
 
     text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
     space = SemanticSpace(
@@ -1084,31 +1119,72 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
         args.model_revision,
         args.weights_sha256,
         processor_digest,
-        digest_image_preprocessing_assets(root),
+        artifacts.image_preprocessing_digest,
         text_contract,
         EMBEDDING_DIM,
         EMBEDDING_DTYPE,
         "l2",
     )
+    return spec, space, artifacts
+
+
+def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
+    """Validate on-disk model weights, processor assets, and revision before load."""
+    spec, space, _artifacts = _validate_real_model_space_with_artifacts(args)
     return spec, space
 
 
-def _real_runtime(args: Any, *, verified_model: tuple[Any, Any] | None = None) -> Any:
+def _real_runtime(args: Any, *, verified_model: tuple[Any, ...] | None = None) -> Any:
     """Open the already-authorized local runtime; never a fake fallback."""
     from persistent_local_index.embedding import embed_images, embed_texts, load_session
     from persistent_local_index.local_model import open_local_model
 
-    spec, space = verified_model if verified_model is not None else _validate_real_model_space(args)
+    if verified_model is None:
+        spec, space, preverified = _validate_real_model_space_with_artifacts(args)
+    elif len(verified_model) == 3:
+        spec, space, preverified = verified_model
+    else:
+        spec, space = verified_model
+        preverified = None
+
     handle = open_local_model(
         spec,
-        loader=lambda checked_root, checked_device: load_session(
-            checked_root, args.weights_sha256, device=checked_device
+        loader=lambda checked_root, checked_device, *, verified_artifacts=None: _call_load_session(
+            load_session,
+            checked_root,
+            args.weights_sha256,
+            device=checked_device,
+            verified_artifacts=verified_artifacts,
         ),
+        preverified_artifacts=preverified,
     )
     from .local_semantic import checked_runtime
     return checked_runtime(
         image_embedder=lambda paths: embed_images(handle.runtime, paths),
         text_embedder=lambda texts: embed_texts(handle.runtime, texts),
+        semantic_space=space,
+        runtime_identity=args.model_identity,
+    )
+
+
+_DEFAULT_REAL_RUNTIME = _real_runtime
+
+
+def _lazy_real_runtime(args: Any, verified_model: tuple[Any, Any, Any]) -> Any:
+    """Defer real model weight loading until the first actual embedding call."""
+    from .local_semantic import checked_runtime
+
+    _spec, space, _artifacts = verified_model
+    opened: list[Any] = []
+
+    def _ensure_opened() -> Any:
+        if not opened:
+            opened.append(_real_runtime(args, verified_model=verified_model))
+        return opened[0]
+
+    return checked_runtime(
+        image_embedder=lambda paths: _ensure_opened().image_embedder(paths),
+        text_embedder=lambda texts: _ensure_opened().text_embedder(texts),
         semantic_space=space,
         runtime_identity=args.model_identity,
     )
@@ -1166,19 +1242,38 @@ def _prepare_real(
             )
     except (OSError, TypeError, ValueError) as exc:
         raise SystemExit(f"PREPARE_SOURCE_SNAPSHOT_REFUSED:{exc}") from exc
-    runtime = _real_runtime(args)
-    semantic_space = runtime.semantic_space
     from persistent_local_index.model_space import semantic_space_id
-    try:
-        require_prepare_authorization(owner_authorization, source_path=Path(args.source),
-            source_revision_id=args.source_revision_id, query=args.query,
-            model_root=Path(args.model_root), model_identity=str(semantic_space.model_identity),
-            model_revision=str(semantic_space.frozen_revision),
-            weights_sha256=str(semantic_space.weights_sha256), index_root=Path(args.index_root),
-            output_root=Path(args.output_root), selected_stream_index=getattr(args, "selected_stream_index", None),
-            semantic_space_id=semantic_space_id(semantic_space), verify_source_digest=False)
-    except PilotAuthorizationError as exc:
-        raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
+    verified_model: tuple[Any, Any, Any] | None = None
+    if _real_runtime is _DEFAULT_REAL_RUNTIME or Path(args.model_root).resolve(strict=False).is_dir():
+        verified_spec, verified_space, verified_artifacts = _validate_real_model_space_with_artifacts(args)
+        try:
+            require_prepare_authorization(owner_authorization, source_path=Path(args.source),
+                source_revision_id=args.source_revision_id, query=args.query,
+                model_root=Path(args.model_root), model_identity=str(verified_space.model_identity),
+                model_revision=str(verified_space.frozen_revision),
+                weights_sha256=str(verified_space.weights_sha256), index_root=Path(args.index_root),
+                output_root=Path(args.output_root), selected_stream_index=getattr(args, "selected_stream_index", None),
+                semantic_space_id=semantic_space_id(verified_space), verify_source_digest=False)
+        except PilotAuthorizationError as exc:
+            raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
+        verified_model = (verified_spec, verified_space, verified_artifacts)
+
+    if verified_model is not None and _real_runtime is _DEFAULT_REAL_RUNTIME:
+        runtime = _real_runtime(args, verified_model=verified_model)
+    else:
+        runtime = _real_runtime(args)
+    semantic_space = runtime.semantic_space
+    if verified_model is None or semantic_space != verified_model[1]:
+        try:
+            require_prepare_authorization(owner_authorization, source_path=Path(args.source),
+                source_revision_id=args.source_revision_id, query=args.query,
+                model_root=Path(args.model_root), model_identity=str(semantic_space.model_identity),
+                model_revision=str(semantic_space.frozen_revision),
+                weights_sha256=str(semantic_space.weights_sha256), index_root=Path(args.index_root),
+                output_root=Path(args.output_root), selected_stream_index=getattr(args, "selected_stream_index", None),
+                semantic_space_id=semantic_space_id(semantic_space), verify_source_digest=False)
+        except PilotAuthorizationError as exc:
+            raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
     request = RealSourceRequest(source_path=Path(args.source).expanduser().absolute(), query=args.query,
         authorization=owner_authorization,
         runtime=runtime, index_root=Path(args.index_root), output_root=Path(args.output_root),
@@ -1323,7 +1418,7 @@ def _authorize_and_capture_real_source(
     # and derive SemanticSpace before reading source video bytes or
     # loading the model into memory.
     try:
-        verified_spec, verified_space = _validate_real_model_space(args)
+        verified_spec, verified_space, verified_artifacts = _validate_real_model_space_with_artifacts(args)
     except (OSError, ValueError) as exc:
         raise CoreAnalysisRefusal(str(exc)) from exc
 
@@ -1372,21 +1467,26 @@ def _authorize_and_capture_real_source(
         source_locator=str(source),
         selected_stream_index=selected_stream_index,
     )
-    return auth, verified_spec, verified_space, snapshot, probe_binding, selected_stream_index
+    return auth, (verified_spec, verified_space, verified_artifacts), snapshot, probe_binding, selected_stream_index
 
 
 def _handle_real_analyze_local(args: Any) -> int:
     """Execute REAL-mode ``analyze-local`` through Gates 1-4 and emit one JSON line."""
-    from .core_analysis import CoreAnalysisRefusal
+    from .core_analysis import CoreAnalysisRefusal, _preflight_report_target
 
     source, output_root, model_root, index_root = _validate_real_analyze_local_request(args)
-    auth, verified_spec, verified_space, snapshot, probe_binding, selected_stream_index = (
+    auth, verified_model, snapshot, probe_binding, selected_stream_index = (
         _authorize_and_capture_real_source(args, source, model_root, index_root, output_root)
     )
+    _verified_spec, verified_space, _verified_artifacts = verified_model
+
+    # Recheck report target before opening model weights so REPORT_OUTPUT_EXISTS
+    # refuses with zero model loads.
+    _preflight_report_target(args.report_path, args.output_root)
 
     # Gate 4 (Access Class 4): open model session with before/after TOCTOU
     # validation and execute core indexing, retrieval, and publication.
-    runtime = _real_runtime(args, verified_model=(verified_spec, verified_space))
+    runtime = _real_runtime(args, verified_model=verified_model)
     if runtime.fake:
         raise CoreAnalysisRefusal("QUERY_ANALYSIS_REAL_SCOPE_NOT_AUTHORIZED")
     if runtime.semantic_space != verified_space:
@@ -1738,8 +1838,12 @@ def _open_run_local_runtime(args: Any) -> Any:
     )
     handle = open_local_model(
         spec,
-        loader=lambda checked_root, checked_device: load_session(
-            checked_root, args.weights_sha256, device=checked_device
+        loader=lambda checked_root, checked_device, *, verified_artifacts=None: _call_load_session(
+            load_session,
+            checked_root,
+            args.weights_sha256,
+            device=checked_device,
+            verified_artifacts=verified_artifacts,
         ),
     )
     space = SemanticSpace(
