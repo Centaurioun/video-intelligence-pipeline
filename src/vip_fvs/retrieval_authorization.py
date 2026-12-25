@@ -64,6 +64,21 @@ _REQUIRED_FIELDS = frozenset({
 })
 _OPTIONAL_FIELDS = frozenset({"manifest_digest", "query_digest"})
 _ALL_FIELDS = _REQUIRED_FIELDS | _OPTIONAL_FIELDS
+_REQUIRED_STRING_FIELDS = (
+    "authorization_id",
+    "purpose",
+    "generation_id",
+    "model_identity",
+    "model_revision",
+    "semantic_space_id",
+)
+_REQUIRED_DIGEST_FIELDS = (
+    "index_digest",
+    "weights_sha256",
+    "policy_digest",
+    "scope_digest",
+    "record_digest",
+)
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _RFC3339_DATETIME = re.compile(
     r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})$"
@@ -79,7 +94,9 @@ def _same_path(left: Path, right: Path) -> bool:
 
 
 def _absolute_path(value: Any, field: str) -> Path:
-    if not isinstance(value, str) or not value or "\x00" in value:
+    if not isinstance(value, str) or not value:
+        raise _fail(f"RETRIEVAL_AUTHORIZATION_{field.upper()}_INVALID")
+    if "\x00" in value:
         raise _fail(f"RETRIEVAL_AUTHORIZATION_{field.upper()}_INVALID")
     path = Path(value)
     if not path.is_absolute():
@@ -99,6 +116,10 @@ def _sha256_str(value: Any, field: str) -> str:
     return value
 
 
+def _is_tz_aware(instant: datetime) -> bool:
+    return instant.tzinfo is not None and instant.utcoffset() is not None
+
+
 def _parse_rfc3339(value: Any) -> datetime:
     if not isinstance(value, str) or not _RFC3339_DATETIME.fullmatch(value):
         raise _fail("RETRIEVAL_AUTHORIZATION_EXPIRY_INVALID")
@@ -106,7 +127,7 @@ def _parse_rfc3339(value: Any) -> datetime:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as exc:
         raise _fail("RETRIEVAL_AUTHORIZATION_EXPIRY_INVALID") from exc
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
+    if not _is_tz_aware(parsed):
         raise _fail("RETRIEVAL_AUTHORIZATION_EXPIRY_INVALID")
     return parsed
 
@@ -147,8 +168,12 @@ def compute_retrieval_record_digest(record: Mapping[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _is_valid_stage(stage: Any) -> bool:
+    return isinstance(stage, str) and bool(stage.strip())
+
+
 def _validate_stages(stages: Sequence[Any]) -> tuple[str, ...]:
-    if not stages or any(not isinstance(stage, str) or not stage.strip() for stage in stages):
+    if not stages or not all(_is_valid_stage(stage) for stage in stages):
         raise _fail("RETRIEVAL_AUTHORIZATION_ALLOWED_STAGES_INVALID")
     if len(set(stages)) != len(stages):
         raise _fail("RETRIEVAL_AUTHORIZATION_ALLOWED_STAGES_DUPLICATED")
@@ -158,6 +183,55 @@ def _validate_stages(stages: Sequence[Any]) -> tuple[str, ...]:
     if stage_set != ALLOWED_RETRIEVAL_STAGES:
         raise _fail("RETRIEVAL_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
     return tuple(stages)
+
+
+def _validate_path_attr(value: Any, field: str) -> None:
+    if not isinstance(value, Path) or not value.is_absolute():
+        raise _fail(f"RETRIEVAL_AUTHORIZATION_{field.upper()}_MUST_BE_ABSOLUTE")
+    if "\x00" in os.fspath(value):
+        raise _fail(f"RETRIEVAL_AUTHORIZATION_{field.upper()}_INVALID")
+
+
+def _validate_authorization_fields(auth: RetrievalAuthorization) -> None:
+    if auth.schema_version != RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION:
+        raise _fail("RETRIEVAL_AUTHORIZATION_SCHEMA_INVALID")
+    for field in _REQUIRED_STRING_FIELDS:
+        _non_empty_str(getattr(auth, field), field)
+    for field in ("index_root", "model_root"):
+        _validate_path_attr(getattr(auth, field), field)
+    for field in _REQUIRED_DIGEST_FIELDS:
+        _sha256_str(getattr(auth, field), field)
+
+
+def _validate_authorization_flags_and_optionals(auth: RetrievalAuthorization) -> None:
+    if not isinstance(auth.allowed_stages, tuple):
+        raise _fail("RETRIEVAL_AUTHORIZATION_ALLOWED_STAGES_INVALID")
+    _validate_stages(auth.allowed_stages)
+    if type(auth.local_only) is not bool or auth.local_only is not True:
+        raise _fail("RETRIEVAL_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
+    if type(auth.revoked) is not bool:
+        raise _fail("RETRIEVAL_AUTHORIZATION_REVOCATION_FLAG_INVALID")
+    _parse_rfc3339(auth.expires_at)
+    if auth.manifest_digest is not None:
+        _sha256_str(auth.manifest_digest, "manifest_digest")
+    if auth.query_digest is not None:
+        _sha256_str(auth.query_digest, "query_digest")
+
+
+@dataclass(frozen=True)
+class RetrievalScope:
+    """Execution scope verified against a ``RetrievalAuthorization``."""
+
+    index_root: str | Path
+    model_identity: str
+    model_revision: str
+    weights_sha256: str
+    model_root: str | Path | None = None
+    generation_id: str | None = None
+    semantic_space_id: str | None = None
+    manifest_digest: str | None = None
+    require_manifest_digest: bool = False
+    query: str | Sequence[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -186,37 +260,8 @@ class RetrievalAuthorization:
     query_digest: str | None = None
 
     def __post_init__(self) -> None:
-        if self.schema_version != RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION:
-            raise _fail("RETRIEVAL_AUTHORIZATION_SCHEMA_INVALID")
-        _non_empty_str(self.authorization_id, "authorization_id")
-        _non_empty_str(self.purpose, "purpose")
-        for field in ("index_root", "model_root"):
-            value = getattr(self, field)
-            if not isinstance(value, Path) or not value.is_absolute():
-                raise _fail(f"RETRIEVAL_AUTHORIZATION_{field.upper()}_MUST_BE_ABSOLUTE")
-            if "\x00" in os.fspath(value):
-                raise _fail(f"RETRIEVAL_AUTHORIZATION_{field.upper()}_INVALID")
-        _sha256_str(self.index_digest, "index_digest")
-        _non_empty_str(self.generation_id, "generation_id")
-        _non_empty_str(self.model_identity, "model_identity")
-        _non_empty_str(self.model_revision, "model_revision")
-        _sha256_str(self.weights_sha256, "weights_sha256")
-        _non_empty_str(self.semantic_space_id, "semantic_space_id")
-        if not isinstance(self.allowed_stages, tuple):
-            raise _fail("RETRIEVAL_AUTHORIZATION_ALLOWED_STAGES_INVALID")
-        _validate_stages(self.allowed_stages)
-        if type(self.local_only) is not bool or self.local_only is not True:
-            raise _fail("RETRIEVAL_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
-        if type(self.revoked) is not bool:
-            raise _fail("RETRIEVAL_AUTHORIZATION_REVOCATION_FLAG_INVALID")
-        _parse_rfc3339(self.expires_at)
-        _sha256_str(self.policy_digest, "policy_digest")
-        _sha256_str(self.scope_digest, "scope_digest")
-        _sha256_str(self.record_digest, "record_digest")
-        if self.manifest_digest is not None:
-            _sha256_str(self.manifest_digest, "manifest_digest")
-        if self.query_digest is not None:
-            _sha256_str(self.query_digest, "query_digest")
+        _validate_authorization_fields(self)
+        _validate_authorization_flags_and_optionals(self)
 
     def canonical_body(self) -> dict[str, Any]:
         """Reconstruct the canonical JSON body without ``record_digest``."""
@@ -267,9 +312,7 @@ def _validate_regular_file_nofollow(path: Path) -> None:
         raise _fail("RETRIEVAL_AUTHORIZATION_HARDLINK_REFUSED")
 
 
-def load_retrieval_authorization(path: str | Path) -> RetrievalAuthorization:
-    """Load and strictly validate one ``vip_fvs.retrieval_authorization.v1`` JSON file."""
-    candidate = Path(path)
+def _read_authorization_mapping(candidate: Path) -> Mapping[str, Any]:
     _validate_regular_file_nofollow(candidate)
     try:
         raw = json.loads(candidate.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object)
@@ -279,39 +322,52 @@ def load_retrieval_authorization(path: str | Path) -> RetrievalAuthorization:
         raise _fail("RETRIEVAL_AUTHORIZATION_UNREADABLE") from exc
     if not isinstance(raw, Mapping):
         raise _fail("RETRIEVAL_AUTHORIZATION_SCHEMA_INVALID")
+    return raw
 
-    # Explicitly reject single-source BUILD PilotAuthorization tokens with a clear code.
+
+def _validate_raw_envelope(raw: Mapping[str, Any]) -> None:
     if "source_path" in raw or "source_sha256" in raw:
         raise _fail("RETRIEVAL_AUTHORIZATION_BUILD_TOKEN_FORBIDDEN")
     if raw.get("schema_version") != RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION:
         raise _fail("RETRIEVAL_AUTHORIZATION_SCHEMA_INVALID")
-
     keys = set(raw)
     if not _REQUIRED_FIELDS.issubset(keys) or not keys.issubset(_ALL_FIELDS):
         raise _fail("RETRIEVAL_AUTHORIZATION_SCHEMA_INVALID")
 
+
+def _validate_raw_flags_and_stages(raw: Mapping[str, Any]) -> tuple[str, ...]:
     if type(raw.get("revoked")) is not bool:
         raise _fail("RETRIEVAL_AUTHORIZATION_REVOCATION_FLAG_INVALID")
     if type(raw.get("local_only")) is not bool or raw.get("local_only") is not True:
         raise _fail("RETRIEVAL_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
-
     stages = raw.get("allowed_stages")
     if not isinstance(stages, list):
         raise _fail("RETRIEVAL_AUTHORIZATION_ALLOWED_STAGES_INVALID")
-    validated_stages = _validate_stages(stages)
+    return _validate_stages(stages)
 
+
+def _verify_raw_record_digest(raw: Mapping[str, Any]) -> str:
     supplied_digest = _sha256_str(raw.get("record_digest"), "record_digest")
-    expected_digest = compute_retrieval_record_digest(raw)
-    if supplied_digest != expected_digest:
+    if supplied_digest != compute_retrieval_record_digest(raw):
         raise _fail("RETRIEVAL_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+    return supplied_digest
 
-    manifest_digest = raw.get("manifest_digest")
-    if "manifest_digest" in raw and manifest_digest is None:
-        raise _fail("RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_INVALID")
-    query_digest = raw.get("query_digest")
-    if "query_digest" in raw and query_digest is None:
-        raise _fail("RETRIEVAL_AUTHORIZATION_QUERY_DIGEST_INVALID")
 
+def _extract_optional_sha256(raw: Mapping[str, Any], field: str) -> str | None:
+    if field not in raw:
+        return None
+    value = raw.get(field)
+    if value is None:
+        raise _fail(f"RETRIEVAL_AUTHORIZATION_{field.upper()}_INVALID")
+    return _sha256_str(value, field)
+
+
+def load_retrieval_authorization(path: str | Path) -> RetrievalAuthorization:
+    """Load and strictly validate one ``vip_fvs.retrieval_authorization.v1`` JSON file."""
+    raw = _read_authorization_mapping(Path(path))
+    _validate_raw_envelope(raw)
+    validated_stages = _validate_raw_flags_and_stages(raw)
+    supplied_digest = _verify_raw_record_digest(raw)
     return RetrievalAuthorization(
         schema_version=raw["schema_version"],
         authorization_id=_non_empty_str(raw["authorization_id"], "authorization_id"),
@@ -331,157 +387,117 @@ def load_retrieval_authorization(path: str | Path) -> RetrievalAuthorization:
         policy_digest=_sha256_str(raw["policy_digest"], "policy_digest"),
         scope_digest=_sha256_str(raw["scope_digest"], "scope_digest"),
         record_digest=supplied_digest,
-        manifest_digest=_sha256_str(manifest_digest, "manifest_digest") if manifest_digest is not None else None,
-        query_digest=_sha256_str(query_digest, "query_digest") if query_digest is not None else None,
+        manifest_digest=_extract_optional_sha256(raw, "manifest_digest"),
+        query_digest=_extract_optional_sha256(raw, "query_digest"),
     )
 
 
-def _validate_retrieval_common(
-    authorization: Any,
-    *,
-    index_root: str | Path,
-    model_root: str | Path | None = None,
-    model_identity: str,
-    model_revision: str,
-    weights_sha256: str,
-    generation_id: str | None = None,
-    semantic_space_id: str | None = None,
-    manifest_digest: str | None = None,
-    require_manifest_digest: bool = False,
-    query: str | Sequence[str] | None = None,
-    now: datetime | None = None,
-) -> RetrievalAuthorization:
-    """Enforce record integrity, lifecycle, stage isolation, and scope binding."""
+def _require_token_instance(authorization: Any) -> RetrievalAuthorization:
     if authorization is None:
         raise _fail("RETRIEVAL_AUTHORIZATION_REQUIRED")
-    if not isinstance(authorization, RetrievalAuthorization):
-        # Reject PilotAuthorization or any non-RetrievalAuthorization object.
-        if hasattr(authorization, "source_path") or hasattr(authorization, "source_sha256"):
-            raise _fail("RETRIEVAL_AUTHORIZATION_BUILD_TOKEN_FORBIDDEN")
-        raise _fail("RETRIEVAL_AUTHORIZATION_REQUIRED")
+    if isinstance(authorization, RetrievalAuthorization):
+        return authorization
+    if hasattr(authorization, "source_path") or hasattr(authorization, "source_sha256"):
+        raise _fail("RETRIEVAL_AUTHORIZATION_BUILD_TOKEN_FORBIDDEN")
+    raise _fail("RETRIEVAL_AUTHORIZATION_REQUIRED")
 
+
+def _check_token_lifecycle(authorization: RetrievalAuthorization, now: datetime | None) -> None:
     if authorization.record_digest != authorization.computed_record_digest():
         raise _fail("RETRIEVAL_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
     if authorization.revoked:
         raise _fail("RETRIEVAL_AUTHORIZATION_REVOKED")
     if authorization.local_only is not True:
         raise _fail("RETRIEVAL_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
-
     expiry = _parse_rfc3339(authorization.expires_at)
     instant = now or datetime.now(timezone.utc)
-    if instant.tzinfo is None or instant.utcoffset() is None:
+    if not _is_tz_aware(instant):
         raise _fail("RETRIEVAL_AUTHORIZATION_EXPIRY_INVALID")
     if expiry <= instant:
         raise _fail("RETRIEVAL_AUTHORIZATION_EXPIRED")
-
     _validate_stages(authorization.allowed_stages)
 
-    root = Path(index_root)
+
+def _check_index_and_model_scope(authorization: RetrievalAuthorization, scope: RetrievalScope) -> None:
+    root = Path(scope.index_root)
     if not _same_path(authorization.index_root, root):
         raise _fail("RETRIEVAL_AUTHORIZATION_INDEX_ROOT_MISMATCH")
     if authorization.index_digest != compute_index_digest(root):
         raise _fail("RETRIEVAL_AUTHORIZATION_INDEX_DIGEST_MISMATCH")
-
-    if model_root is not None and not _same_path(authorization.model_root, Path(model_root)):
+    if scope.model_root is not None and not _same_path(authorization.model_root, Path(scope.model_root)):
         raise _fail("RETRIEVAL_AUTHORIZATION_MODEL_ROOT_MISMATCH")
-    if authorization.model_identity != model_identity:
+    if authorization.model_identity != scope.model_identity:
         raise _fail("RETRIEVAL_AUTHORIZATION_MODEL_IDENTITY_MISMATCH")
-    if authorization.model_revision != model_revision:
+    if authorization.model_revision != scope.model_revision:
         raise _fail("RETRIEVAL_AUTHORIZATION_MODEL_REVISION_MISMATCH")
-    if authorization.weights_sha256 != weights_sha256:
+    if authorization.weights_sha256 != scope.weights_sha256:
         raise _fail("RETRIEVAL_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
 
-    if generation_id is not None and authorization.generation_id != generation_id:
+
+def _check_generation_and_space_scope(authorization: RetrievalAuthorization, scope: RetrievalScope) -> None:
+    if scope.generation_id is not None and authorization.generation_id != scope.generation_id:
         raise _fail("RETRIEVAL_AUTHORIZATION_GENERATION_ID_MISMATCH")
-    if semantic_space_id is not None and authorization.semantic_space_id != semantic_space_id:
+    if scope.semantic_space_id is not None and authorization.semantic_space_id != scope.semantic_space_id:
         raise _fail("RETRIEVAL_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
 
-    if require_manifest_digest:
-        if manifest_digest is None or not _SHA256.fullmatch(str(manifest_digest)):
+
+def _check_manifest_scope(authorization: RetrievalAuthorization, scope: RetrievalScope) -> None:
+    if scope.require_manifest_digest:
+        if scope.manifest_digest is None or not _SHA256.fullmatch(str(scope.manifest_digest)):
             raise _fail("RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_REQUIRED")
         if authorization.manifest_digest is None:
             raise _fail("RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_REQUIRED")
-        if authorization.manifest_digest != manifest_digest:
+        if authorization.manifest_digest != scope.manifest_digest:
             raise _fail("RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_MISMATCH")
-    elif manifest_digest is not None:
-        if authorization.manifest_digest is None or authorization.manifest_digest != manifest_digest:
-            raise _fail("RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_MISMATCH")
+        return
+    if scope.manifest_digest is not None and authorization.manifest_digest != scope.manifest_digest:
+        raise _fail("RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_MISMATCH")
 
-    if authorization.query_digest is not None:
-        if query is None:
-            raise _fail("RETRIEVAL_AUTHORIZATION_QUERY_DIGEST_REQUIRED")
-        if authorization.query_digest != compute_query_digest(query):
-            raise _fail("RETRIEVAL_AUTHORIZATION_QUERY_DIGEST_MISMATCH")
 
-    return authorization
+def _check_query_scope(authorization: RetrievalAuthorization, scope: RetrievalScope) -> None:
+    if authorization.query_digest is None:
+        return
+    if scope.query is None:
+        raise _fail("RETRIEVAL_AUTHORIZATION_QUERY_DIGEST_REQUIRED")
+    if authorization.query_digest != compute_query_digest(scope.query):
+        raise _fail("RETRIEVAL_AUTHORIZATION_QUERY_DIGEST_MISMATCH")
+
+
+def _validate_retrieval_common(
+    authorization: Any,
+    scope: RetrievalScope,
+    *,
+    now: datetime | None = None,
+) -> RetrievalAuthorization:
+    token = _require_token_instance(authorization)
+    _check_token_lifecycle(token, now)
+    _check_index_and_model_scope(token, scope)
+    _check_generation_and_space_scope(token, scope)
+    _check_manifest_scope(token, scope)
+    _check_query_scope(token, scope)
+    return token
 
 
 def preflight_retrieval_authorization(
     authorization: Any,
+    scope: RetrievalScope,
     *,
-    index_root: str | Path,
-    model_root: str | Path,
-    model_identity: str,
-    model_revision: str,
-    weights_sha256: str,
-    generation_id: str | None = None,
-    semantic_space_id: str | None = None,
-    manifest_digest: str | None = None,
-    require_manifest_digest: bool = False,
-    query: str | Sequence[str] | None = None,
     now: datetime | None = None,
 ) -> RetrievalAuthorization:
     """CLI preflight validation before local model loading or index access."""
-    return _validate_retrieval_common(
-        authorization,
-        index_root=index_root,
-        model_root=model_root,
-        model_identity=model_identity,
-        model_revision=model_revision,
-        weights_sha256=weights_sha256,
-        generation_id=generation_id,
-        semantic_space_id=semantic_space_id,
-        manifest_digest=manifest_digest,
-        require_manifest_digest=require_manifest_digest,
-        query=query,
-        now=now,
-    )
+    return _validate_retrieval_common(authorization, scope, now=now)
 
 
 def require_retrieval_authorization(
     authorization: Any,
+    scope: RetrievalScope,
     *,
-    index_root: str | Path,
-    generation_id: str,
-    semantic_space_id: str,
-    model_identity: str,
-    model_revision: str,
-    weights_sha256: str,
-    model_root: str | Path | None = None,
-    manifest_digest: str | None = None,
-    require_manifest_digest: bool = False,
-    query: str | Sequence[str] | None = None,
     now: datetime | None = None,
 ) -> RetrievalAuthorization:
     """Full downstream retrieval authorization gate before engine query execution."""
-    if not isinstance(generation_id, str) or not generation_id.strip():
-        raise _fail("RETRIEVAL_AUTHORIZATION_GENERATION_ID_INVALID")
-    if not isinstance(semantic_space_id, str) or not semantic_space_id.strip():
-        raise _fail("RETRIEVAL_AUTHORIZATION_SEMANTIC_SPACE_ID_INVALID")
-    return _validate_retrieval_common(
-        authorization,
-        index_root=index_root,
-        model_root=model_root,
-        model_identity=model_identity,
-        model_revision=model_revision,
-        weights_sha256=weights_sha256,
-        generation_id=generation_id,
-        semantic_space_id=semantic_space_id,
-        manifest_digest=manifest_digest,
-        require_manifest_digest=require_manifest_digest,
-        query=query,
-        now=now,
-    )
+    _non_empty_str(scope.generation_id, "generation_id")
+    _non_empty_str(scope.semantic_space_id, "semantic_space_id")
+    return _validate_retrieval_common(authorization, scope, now=now)
 
 
 __all__ = [
@@ -490,6 +506,7 @@ __all__ = [
     "RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION",
     "RetrievalAuthorization",
     "RetrievalAuthorizationError",
+    "RetrievalScope",
     "compute_index_digest",
     "compute_query_digest",
     "compute_retrieval_record_digest",

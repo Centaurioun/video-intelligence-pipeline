@@ -283,22 +283,11 @@ def test_repeated_queries_preserve_generation_space_identity_and_do_not_mutate_i
     assert after == before
 
 
-def test_real_mode_retrieve_multi_source_enforces_retrieval_authorization_before_engine_query(
-    tmp_path: Path,
-) -> None:
+def _make_real_multi_retrieval_fixture(tmp_path: Path):
     from vip_fvs.local_semantic import checked_runtime
-    from vip_fvs.retrieval_authorization import (
-        RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION,
-        RetrievalAuthorization,
-        RetrievalAuthorizationError,
-        compute_index_digest,
-        compute_retrieval_record_digest,
-    )
 
     path = Path("/fixture/a.mp4")
     manifest = _manifest(_entry(path))
-    index_root = tmp_path / "index"
-    model_root = tmp_path / "model"
     engine = QueryEngine((_hit(path),))
     real_runtime = checked_runtime(
         image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
@@ -307,14 +296,20 @@ def test_real_mode_retrieve_multi_source_enforces_retrieval_authorization_before
         fake=False,
         runtime_identity="fixture-real-runtime",
     )
+    return manifest, tmp_path / "index", tmp_path / "model", engine, real_runtime
 
-    # Missing authorization fails closed before engine.query
-    with pytest.raises(RetrievalAuthorizationError, match="RETRIEVAL_AUTHORIZATION_REQUIRED"):
-        _retrieve(manifest, engine, runtime=real_runtime, index_root=index_root)
-    assert engine.query_calls == []
 
-    # Authorization without manifest_digest fails closed for multi-source retrieval
-    base_body = {
+def _make_multi_retrieval_token(
+    index_root: Path, model_root: Path, engine: QueryEngine, **overrides: object,
+):
+    from vip_fvs.retrieval_authorization import (
+        RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION,
+        RetrievalAuthorization,
+        compute_index_digest,
+        compute_retrieval_record_digest,
+    )
+
+    body: dict[str, object] = {
         "schema_version": RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION,
         "authorization_id": "ret-auth-multi-1",
         "purpose": "synthetic real-mode multi-source retrieval",
@@ -333,15 +328,29 @@ def test_real_mode_retrieve_multi_source_enforces_retrieval_authorization_before
         "policy_digest": "3" * 64,
         "scope_digest": "5" * 64,
     }
-    no_manifest_token = RetrievalAuthorization(
+    body.update(overrides)
+    return RetrievalAuthorization(
         **{
-            **base_body,
+            **body,
             "index_root": index_root.resolve(),
             "model_root": model_root.resolve(),
             "allowed_stages": ("query",),
-            "record_digest": compute_retrieval_record_digest(base_body),
+            "record_digest": compute_retrieval_record_digest(body),
         }
     )
+
+
+def test_real_mode_retrieve_multi_source_rejects_missing_or_unbound_authorization(
+    tmp_path: Path,
+) -> None:
+    from vip_fvs.retrieval_authorization import RetrievalAuthorizationError
+
+    manifest, index_root, model_root, engine, real_runtime = _make_real_multi_retrieval_fixture(tmp_path)
+    with pytest.raises(RetrievalAuthorizationError, match="RETRIEVAL_AUTHORIZATION_REQUIRED"):
+        _retrieve(manifest, engine, runtime=real_runtime, index_root=index_root)
+    assert engine.query_calls == []
+
+    no_manifest_token = _make_multi_retrieval_token(index_root, model_root, engine)
     with pytest.raises(RetrievalAuthorizationError, match="MANIFEST_DIGEST_REQUIRED"):
         _retrieve(
             manifest, engine, runtime=real_runtime, index_root=index_root,
@@ -349,16 +358,13 @@ def test_real_mode_retrieve_multi_source_enforces_retrieval_authorization_before
         )
     assert engine.query_calls == []
 
-    # Valid multi-source RetrievalAuthorization bound to manifest_digest succeeds
-    bound_body = {**base_body, "manifest_digest": manifest.manifest_digest}
-    valid_token = RetrievalAuthorization(
-        **{
-            **bound_body,
-            "index_root": index_root.resolve(),
-            "model_root": model_root.resolve(),
-            "allowed_stages": ("query",),
-            "record_digest": compute_retrieval_record_digest(bound_body),
-        }
+
+def test_real_mode_retrieve_multi_source_accepts_manifest_bound_authorization(
+    tmp_path: Path,
+) -> None:
+    manifest, index_root, model_root, engine, real_runtime = _make_real_multi_retrieval_fixture(tmp_path)
+    valid_token = _make_multi_retrieval_token(
+        index_root, model_root, engine, manifest_digest=manifest.manifest_digest,
     )
     result = _retrieve(
         manifest, engine, runtime=real_runtime, index_root=index_root,

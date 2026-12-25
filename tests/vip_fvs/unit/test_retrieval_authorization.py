@@ -172,45 +172,42 @@ def test_loader_rejects_duplicate_json_keys_and_symlinks(tmp_path: Path) -> None
         ra.load_retrieval_authorization(dup_path)
 
 
-def test_require_retrieval_authorization_enforces_lifecycle_digest_and_scope(tmp_path: Path) -> None:
-    path, payload = _write_auth(
+def _base_scope(tmp_path: Path, **overrides: object) -> ra.RetrievalScope:
+    kwargs: dict[str, object] = {
+        "index_root": tmp_path / "index",
+        "model_root": tmp_path / "model",
+        "generation_id": "gen-abc123",
+        "semantic_space_id": "space-abc123",
+        "manifest_digest": "d" * 64,
+        "require_manifest_digest": True,
+        "model_identity": "google/siglip2-base-patch16-224",
+        "model_revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+        "weights_sha256": "a" * 64,
+        "query": "sunset",
+    }
+    kwargs.update(overrides)
+    return ra.RetrievalScope(**kwargs)
+
+
+def test_require_retrieval_authorization_accepts_valid_token(tmp_path: Path) -> None:
+    path, _ = _write_auth(
         tmp_path,
         manifest_digest="d" * 64,
         query_digest=ra.compute_query_digest("sunset"),
     )
     token = ra.load_retrieval_authorization(path)
     now = datetime(2026, 12, 24, 0, 0, tzinfo=timezone.utc)
+    verified = ra.require_retrieval_authorization(token, _base_scope(tmp_path), now=now)
+    assert verified == token
 
-    # Valid call passes.
-    ra.require_retrieval_authorization(
-        token,
-        index_root=tmp_path / "index",
-        model_root=tmp_path / "model",
-        generation_id="gen-abc123",
-        semantic_space_id="space-abc123",
-        manifest_digest="d" * 64,
-        require_manifest_digest=True,
-        model_identity="google/siglip2-base-patch16-224",
-        model_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-        weights_sha256="a" * 64,
-        query="sunset",
-        now=now,
-    )
 
-    # Missing token fails closed.
+def test_require_retrieval_authorization_rejects_missing_and_build_tokens(tmp_path: Path) -> None:
+    now = datetime(2026, 12, 24, 0, 0, tzinfo=timezone.utc)
+    scope = _base_scope(tmp_path, manifest_digest=None, require_manifest_digest=False)
+
     with pytest.raises(ra.RetrievalAuthorizationError, match="RETRIEVAL_AUTHORIZATION_REQUIRED"):
-        ra.require_retrieval_authorization(
-            None,
-            index_root=tmp_path / "index",
-            generation_id="gen-abc123",
-            semantic_space_id="space-abc123",
-            model_identity="google/siglip2-base-patch16-224",
-            model_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-            weights_sha256="a" * 64,
-            now=now,
-        )
+        ra.require_retrieval_authorization(None, scope, now=now)
 
-    # PilotAuthorization BUILD token fails closed.
     source = tmp_path / "src.mp4"
     source.write_bytes(b"abc")
     build_token = PilotAuthorization(
@@ -226,83 +223,57 @@ def test_require_retrieval_authorization_enforces_lifecycle_digest_and_scope(tmp
         allowed_stages=("decode", "embed", "index", "query"),
     )
     with pytest.raises(ra.RetrievalAuthorizationError, match="BUILD_TOKEN_FORBIDDEN"):
-        ra.require_retrieval_authorization(
-            build_token,
-            index_root=tmp_path / "index",
-            generation_id="gen-abc123",
-            semantic_space_id="space-abc123",
-            model_identity="google/siglip2-base-patch16-224",
-            model_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-            weights_sha256="a" * 64,
-            now=now,
-        )
+        ra.require_retrieval_authorization(build_token, scope, now=now)
 
-    # Forged in-memory record_digest fails closed.
-    tampered = dataclasses.replace(token, generation_id="gen-tampered")
+
+def test_require_retrieval_authorization_rejects_tampered_revoked_and_expired(tmp_path: Path) -> None:
+    now = datetime(2026, 12, 24, 0, 0, tzinfo=timezone.utc)
+    scope = _base_scope(tmp_path, manifest_digest=None, require_manifest_digest=False)
+
+    path, _ = _write_auth(tmp_path)
+    tampered = dataclasses.replace(ra.load_retrieval_authorization(path), generation_id="gen-tampered")
     with pytest.raises(ra.RetrievalAuthorizationError, match="RECORD_DIGEST_MISMATCH"):
-        ra.require_retrieval_authorization(
-            tampered,
-            index_root=tmp_path / "index",
-            generation_id="gen-tampered",
-            semantic_space_id="space-abc123",
-            model_identity="google/siglip2-base-patch16-224",
-            model_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-            weights_sha256="a" * 64,
-            now=now,
-        )
+        ra.require_retrieval_authorization(tampered, _base_scope(tmp_path, generation_id="gen-tampered"), now=now)
 
-    # Revoked and expired fail closed.
     revoked_path, _ = _write_auth(tmp_path, "revoked.json", revoked=True)
     with pytest.raises(ra.RetrievalAuthorizationError, match="RETRIEVAL_AUTHORIZATION_REVOKED"):
-        ra.require_retrieval_authorization(
-            ra.load_retrieval_authorization(revoked_path),
-            index_root=tmp_path / "index",
-            generation_id="gen-abc123",
-            semantic_space_id="space-abc123",
-            model_identity="google/siglip2-base-patch16-224",
-            model_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-            weights_sha256="a" * 64,
-            now=now,
-        )
+        ra.require_retrieval_authorization(ra.load_retrieval_authorization(revoked_path), scope, now=now)
 
     expired_path, _ = _write_auth(tmp_path, "expired.json", expires_at="2020-01-01T00:00:00+00:00")
     with pytest.raises(ra.RetrievalAuthorizationError, match="RETRIEVAL_AUTHORIZATION_EXPIRED"):
-        ra.require_retrieval_authorization(
-            ra.load_retrieval_authorization(expired_path),
-            index_root=tmp_path / "index",
-            generation_id="gen-abc123",
-            semantic_space_id="space-abc123",
-            model_identity="google/siglip2-base-patch16-224",
-            model_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-            weights_sha256="a" * 64,
-            now=now,
-        )
+        ra.require_retrieval_authorization(ra.load_retrieval_authorization(expired_path), scope, now=now)
 
-    # Scope mismatches fail closed.
-    mismatches = [
+
+@pytest.mark.parametrize(
+    ("change", "expected_code"),
+    [
         ({"generation_id": "gen-other"}, "GENERATION_ID_MISMATCH"),
         ({"semantic_space_id": "space-other"}, "SEMANTIC_SPACE_ID_MISMATCH"),
         ({"manifest_digest": "e" * 64, "require_manifest_digest": True}, "MANIFEST_DIGEST_MISMATCH"),
         ({"model_identity": "other/model"}, "MODEL_IDENTITY_MISMATCH"),
         ({"model_revision": "other-rev"}, "MODEL_REVISION_MISMATCH"),
         ({"weights_sha256": "f" * 64}, "WEIGHTS_DIGEST_MISMATCH"),
-        ({"index_root": tmp_path / "other-index"}, "INDEX_ROOT_MISMATCH"),
         ({"query": "different query"}, "QUERY_DIGEST_MISMATCH"),
-    ]
-    for change, code in mismatches:
-        kwargs = dict(
-            index_root=tmp_path / "index",
-            model_root=tmp_path / "model",
-            generation_id="gen-abc123",
-            semantic_space_id="space-abc123",
-            manifest_digest="d" * 64,
-            require_manifest_digest=True,
-            model_identity="google/siglip2-base-patch16-224",
-            model_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-            weights_sha256="a" * 64,
-            query="sunset",
-            now=now,
-        )
-        kwargs.update(change)
-        with pytest.raises(ra.RetrievalAuthorizationError, match=code):
-            ra.require_retrieval_authorization(token, **kwargs)
+    ],
+)
+def test_require_retrieval_authorization_rejects_scope_mismatches(
+    tmp_path: Path, change: dict[str, object], expected_code: str,
+) -> None:
+    path, _ = _write_auth(
+        tmp_path,
+        manifest_digest="d" * 64,
+        query_digest=ra.compute_query_digest("sunset"),
+    )
+    token = ra.load_retrieval_authorization(path)
+    now = datetime(2026, 12, 24, 0, 0, tzinfo=timezone.utc)
+    with pytest.raises(ra.RetrievalAuthorizationError, match=expected_code):
+        ra.require_retrieval_authorization(token, _base_scope(tmp_path, **change), now=now)
+
+
+def test_require_retrieval_authorization_rejects_index_root_mismatch(tmp_path: Path) -> None:
+    path, _ = _write_auth(tmp_path, manifest_digest="d" * 64)
+    token = ra.load_retrieval_authorization(path)
+    now = datetime(2026, 12, 24, 0, 0, tzinfo=timezone.utc)
+    scope = _base_scope(tmp_path, index_root=tmp_path / "other-index")
+    with pytest.raises(ra.RetrievalAuthorizationError, match="INDEX_ROOT_MISMATCH"):
+        ra.require_retrieval_authorization(token, scope, now=now)

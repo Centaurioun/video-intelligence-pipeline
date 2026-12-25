@@ -252,22 +252,20 @@ def test_query_local_cli_accepts_retrieval_authorization_and_versioned_dispatch(
     assert isinstance(captured_query["retrieval_authorization"], RetrievalAuthorization)
 
 
-def test_query_local_cli_rejects_missing_build_revoked_expired_or_mismatched_authorization(
+def test_query_local_cli_rejects_missing_and_legacy_build_authorization(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
 ) -> None:
     from vip_fvs import cli
 
     context = _query_authorization_context(tmp_path)
-    index_root, output_root = context.index_root, context.output_root
     monkeypatch.setattr(
         cli, "_real_runtime", lambda _args: pytest.fail("real runtime must not open before authorization succeeds")
     )
 
-    # 1. Omitting authorization in REAL mode fails closed before _real_runtime
     exit_code_missing = cli.main([
         "query-local",
         "--query", "any query",
-        "--index-root", str(index_root),
+        "--index-root", str(context.index_root),
         "--model-root", str(context.model_root),
         "--model-identity", "google/siglip2-base-patch16-224",
         "--model-revision", "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
@@ -277,67 +275,71 @@ def test_query_local_cli_rejects_missing_build_revoked_expired_or_mismatched_aut
     assert exit_code_missing != 0
     assert "RETRIEVAL_AUTHORIZATION_REQUIRED" in capsys.readouterr().out
 
-    # 2. Legacy BUILD PilotAuthorization is refused on retrieval endpoint
     build_auth = tmp_path / "build_pilot_auth.json"
     _write_legacy_build_pilot_auth(build_auth, context)
     exit_code_build = cli.main([
         "query-local",
         "--query", "any query",
         "--pilot-authorization", str(build_auth),
-        "--index-root", str(index_root),
-        "--output-root", str(output_root),
+        "--index-root", str(context.index_root),
+        "--output-root", str(context.output_root),
         "--device", "cpu",
     ])
     assert exit_code_build != 0
     assert "RETRIEVAL_AUTHORIZATION_BUILD_TOKEN_FORBIDDEN" in capsys.readouterr().out
 
-    # 3. Revoked RetrievalAuthorization
-    revoked_auth = tmp_path / "revoked_auth.json"
-    _write_siglip2_query_auth(revoked_auth, context, _QueryAuthorizationOptions(revoked=True))
-    exit_code_rev = cli.main([
-        "query-local",
-        "--query", "any query",
-        "--retrieval-authorization", str(revoked_auth),
-        "--index-root", str(index_root),
-        "--device", "cpu",
-    ])
-    assert exit_code_rev != 0
-    assert "RETRIEVAL_AUTHORIZATION_REVOKED" in capsys.readouterr().out
 
-    # 4. Expired RetrievalAuthorization
-    expired_auth = tmp_path / "expired_auth.json"
-    _write_siglip2_query_auth(
-        expired_auth, context, _QueryAuthorizationOptions(expires_at="2020-01-01T00:00:00+00:00")
-    )
-    exit_code_exp = cli.main([
-        "query-local",
-        "--query", "any query",
-        "--retrieval-authorization", str(expired_auth),
-        "--index-root", str(index_root),
-        "--device", "cpu",
-    ])
-    assert exit_code_exp != 0
-    assert "RETRIEVAL_AUTHORIZATION_EXPIRED" in capsys.readouterr().out
-
-    # 5. Non-local, index_digest mismatch, model_identity mismatch, BUILD/refine stage
-    for name, opts, extra_args, expected_code in [
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("revoked.json", _QueryAuthorizationOptions(revoked=True), [], "RETRIEVAL_AUTHORIZATION_REVOKED"),
+        (
+            "expired.json",
+            _QueryAuthorizationOptions(expires_at="2020-01-01T00:00:00+00:00"),
+            [],
+            "RETRIEVAL_AUTHORIZATION_EXPIRED",
+        ),
         ("nonlocal.json", _QueryAuthorizationOptions(local_only=False), [], "RETRIEVAL_AUTHORIZATION_LOCAL_ONLY_REQUIRED"),
         ("bad_idx.json", _QueryAuthorizationOptions(index_digest="0" * 64), [], "RETRIEVAL_AUTHORIZATION_INDEX_DIGEST_MISMATCH"),
-        ("bad_model.json", _QueryAuthorizationOptions(), ["--model-identity", "other/model"], "RETRIEVAL_AUTHORIZATION_MODEL_IDENTITY_MISMATCH"),
-        ("refine_stage.json", _QueryAuthorizationOptions(allowed_stages=("query", "refine")), [], "RETRIEVAL_AUTHORIZATION_BUILD_STAGE_FORBIDDEN"),
-    ]:
-        auth_path = tmp_path / name
-        _write_siglip2_query_auth(auth_path, context, opts)
-        code = cli.main([
-            "query-local",
-            "--query", "any query",
-            "--retrieval-authorization", str(auth_path),
-            "--index-root", str(index_root),
-            "--device", "cpu",
-            *extra_args,
-        ])
-        assert code != 0
-        assert expected_code in capsys.readouterr().out
+        (
+            "bad_model.json",
+            _QueryAuthorizationOptions(),
+            ["--model-identity", "other/model"],
+            "RETRIEVAL_AUTHORIZATION_MODEL_IDENTITY_MISMATCH",
+        ),
+        (
+            "refine_stage.json",
+            _QueryAuthorizationOptions(allowed_stages=("query", "refine")),
+            [],
+            "RETRIEVAL_AUTHORIZATION_BUILD_STAGE_FORBIDDEN",
+        ),
+    ],
+)
+def test_query_local_cli_rejects_invalid_retrieval_authorization_variants(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+    case: tuple[str, _QueryAuthorizationOptions, list[str], str],
+) -> None:
+    from vip_fvs import cli
+
+    name, opts, extra_args, expected_code = case
+    context = _query_authorization_context(tmp_path)
+    monkeypatch.setattr(
+        cli, "_real_runtime", lambda _args: pytest.fail("real runtime must not open before authorization succeeds")
+    )
+    auth_path = tmp_path / name
+    _write_siglip2_query_auth(auth_path, context, opts)
+    code = cli.main([
+        "query-local",
+        "--query", "any query",
+        "--retrieval-authorization", str(auth_path),
+        "--index-root", str(context.index_root),
+        "--device", "cpu",
+        *extra_args,
+    ])
+    assert code != 0
+    assert expected_code in capsys.readouterr().out
 
 
 def test_real_runtime_rejects_generation_or_space_mismatch_before_model_load(
@@ -368,12 +370,8 @@ def test_real_runtime_rejects_generation_or_space_mismatch_before_model_load(
     assert "RETRIEVAL_AUTHORIZATION_GENERATION_ID_MISMATCH" in capsys.readouterr().out
 
 
-def test_query_multi_cli_enforces_retrieval_authorization_before_runtime(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
-) -> None:
-    from types import SimpleNamespace
-    from vip_fvs import cli, multi_source_retrieval, source_adapter
-    from vip_fvs.retrieval_authorization import RetrievalAuthorization
+def _setup_query_multi_cli_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from vip_fvs import source_adapter
     from vip_fvs.source_adapter import MultiSourceManifest, SourceManifestEntry
 
     context = _query_authorization_context(tmp_path)
@@ -387,8 +385,15 @@ def test_query_multi_cli_enforces_retrieval_authorization_before_runtime(
     manifest = MultiSourceManifest((entry,), "d" * 64)
     manifest_path.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(source_adapter, "load_multi_source_manifest", lambda _p: manifest)
+    return context, manifest_path
 
-    # Missing authorization fails closed before _real_runtime
+
+def test_query_multi_cli_rejects_missing_or_mismatched_authorization_before_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    from vip_fvs import cli
+
+    context, manifest_path = _setup_query_multi_cli_fixture(tmp_path, monkeypatch)
     monkeypatch.setattr(
         cli, "_real_runtime", lambda _args: pytest.fail("real runtime must not open without retrieval authorization")
     )
@@ -405,7 +410,6 @@ def test_query_multi_cli_enforces_retrieval_authorization_before_runtime(
     assert code_missing != 0
     assert "RETRIEVAL_AUTHORIZATION_REQUIRED" in capsys.readouterr().out
 
-    # Mismatched manifest_digest fails closed before _real_runtime
     wrong_manifest_auth = tmp_path / "wrong-manifest-auth.json"
     _write_siglip2_query_auth(
         wrong_manifest_auth, context, _QueryAuthorizationOptions(manifest_digest="e" * 64)
@@ -420,11 +424,17 @@ def test_query_multi_cli_enforces_retrieval_authorization_before_runtime(
     assert code_mismatch != 0
     assert "RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_MISMATCH" in capsys.readouterr().out
 
-    # Valid multi-source RetrievalAuthorization (no source_path/source_sha256 placeholders) succeeds
+
+def test_query_multi_cli_accepts_valid_retrieval_authorization_without_source_placeholders(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    from types import SimpleNamespace
+    from vip_fvs import cli, multi_source_retrieval
+    from vip_fvs.retrieval_authorization import RetrievalAuthorization
+
+    context, manifest_path = _setup_query_multi_cli_fixture(tmp_path, monkeypatch)
     valid_auth = tmp_path / "multi-auth.json"
-    _write_siglip2_query_auth(
-        valid_auth, context, _QueryAuthorizationOptions(manifest_digest="d" * 64)
-    )
+    _write_siglip2_query_auth(valid_auth, context, _QueryAuthorizationOptions(manifest_digest="d" * 64))
     fake_rt = SimpleNamespace(
         fake=False,
         semantic_space=SimpleNamespace(

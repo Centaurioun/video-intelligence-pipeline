@@ -866,21 +866,9 @@ def test_index_local_loader_uses_pinned_authorization_when_path_is_replaced(
     assert str(received_paths[0]).startswith("/dev/fd/")
 
 
-def test_real_mode_query_local_index_enforces_retrieval_authorization_before_engine_query(
-    tmp_path: Path,
-) -> None:
-    import vip_fvs.coordinator as coordinator
+def _make_real_local_retrieval_fixture(tmp_path: Path):
     from vip_fvs.local_semantic import checked_runtime
-    from vip_fvs.retrieval_authorization import (
-        RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION,
-        RetrievalAuthorization,
-        RetrievalAuthorizationError,
-        compute_index_digest,
-        compute_retrieval_record_digest,
-    )
 
-    index_root = tmp_path / "index"
-    model_root = tmp_path / "model"
     engine = CountingEngine()
     real_runtime = checked_runtime(
         image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
@@ -889,16 +877,20 @@ def test_real_mode_query_local_index_enforces_retrieval_authorization_before_eng
         fake=False,
         runtime_identity="fixture-real-runtime",
     )
+    return tmp_path / "index", tmp_path / "model", engine, real_runtime
 
-    # Missing authorization fails closed before engine.query
-    with pytest.raises(RetrievalAuthorizationError, match="RETRIEVAL_AUTHORIZATION_REQUIRED"):
-        coordinator.query_local_index(
-            index_root, "harbor", runtime=real_runtime, semantic_space=_space(), engine=engine, top_k=1
-        )
-    assert engine.query_calls == []
 
-    # Valid RetrievalAuthorization succeeds
-    body = {
+def _make_local_retrieval_token(
+    index_root: Path, model_root: Path, engine: CountingEngine, **overrides: object,
+):
+    from vip_fvs.retrieval_authorization import (
+        RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION,
+        RetrievalAuthorization,
+        compute_index_digest,
+        compute_retrieval_record_digest,
+    )
+
+    body: dict[str, object] = {
         "schema_version": RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION,
         "authorization_id": "ret-auth-local-1",
         "purpose": "synthetic real-mode api gate test",
@@ -917,7 +909,8 @@ def test_real_mode_query_local_index_enforces_retrieval_authorization_before_eng
         "policy_digest": "3" * 64,
         "scope_digest": "5" * 64,
     }
-    valid_token = RetrievalAuthorization(
+    body.update(overrides)
+    return RetrievalAuthorization(
         **{
             **body,
             "index_root": index_root.resolve(),
@@ -926,28 +919,41 @@ def test_real_mode_query_local_index_enforces_retrieval_authorization_before_eng
             "record_digest": compute_retrieval_record_digest(body),
         }
     )
-    result = coordinator.query_local_index(
-        index_root, "harbor", runtime=real_runtime, semantic_space=_space(),
-        engine=engine, top_k=1, retrieval_authorization=valid_token,
-    )
-    assert result["generation_id"] == engine.spec.generation_id
-    assert len(engine.query_calls) == 1
 
-    # Mismatched generation_id fails closed before engine.query
-    bad_body = {**body, "generation_id": "gen-wrong"}
-    bad_token = RetrievalAuthorization(
-        **{
-            **bad_body,
-            "index_root": index_root.resolve(),
-            "model_root": model_root.resolve(),
-            "allowed_stages": ("query",),
-            "record_digest": compute_retrieval_record_digest(bad_body),
-        }
-    )
+
+def test_real_mode_query_local_index_rejects_missing_or_mismatched_authorization(
+    tmp_path: Path,
+) -> None:
+    import vip_fvs.coordinator as coordinator
+    from vip_fvs.retrieval_authorization import RetrievalAuthorizationError
+
+    index_root, model_root, engine, real_runtime = _make_real_local_retrieval_fixture(tmp_path)
+    with pytest.raises(RetrievalAuthorizationError, match="RETRIEVAL_AUTHORIZATION_REQUIRED"):
+        coordinator.query_local_index(
+            index_root, "harbor", runtime=real_runtime, semantic_space=_space(), engine=engine, top_k=1
+        )
+    assert engine.query_calls == []
+
+    bad_token = _make_local_retrieval_token(index_root, model_root, engine, generation_id="gen-wrong")
     with pytest.raises(RetrievalAuthorizationError, match="GENERATION_ID_MISMATCH"):
         coordinator.query_local_index(
             index_root, "harbor", runtime=real_runtime, semantic_space=_space(),
             engine=engine, top_k=1, retrieval_authorization=bad_token,
         )
+    assert engine.query_calls == []
+
+
+def test_real_mode_query_local_index_accepts_valid_retrieval_authorization(
+    tmp_path: Path,
+) -> None:
+    import vip_fvs.coordinator as coordinator
+
+    index_root, model_root, engine, real_runtime = _make_real_local_retrieval_fixture(tmp_path)
+    valid_token = _make_local_retrieval_token(index_root, model_root, engine)
+    result = coordinator.query_local_index(
+        index_root, "harbor", runtime=real_runtime, semantic_space=_space(),
+        engine=engine, top_k=1, retrieval_authorization=valid_token,
+    )
+    assert result["generation_id"] == engine.spec.generation_id
     assert len(engine.query_calls) == 1
 
