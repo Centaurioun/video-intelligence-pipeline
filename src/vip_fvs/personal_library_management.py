@@ -18,6 +18,7 @@ _FIELDS = {
     "library_reconcile": {"library_id", "job_id"},
 }
 _OPTIONAL_FIELDS = {
+    "library_search": {"top_k"},
     "library_catalog": {"limit", "offset"},
     "library_samples": {"limit", "offset"},
     "library_reconcile": {"execution_id"},
@@ -85,7 +86,7 @@ class LibraryManagement:
             if self.client is None:
                 return dict(status="UNAVAILABLE")
             return dict(status="OK", **search(self.index, key, self.jobs, self.client,
-                                              args["query"], top_k=args["top_k"]))
+                                              args["query"], top_k=args.get("top_k", 10)))
         if op == "library_relink":
             with self.jobs.publication_guard(key):
                 latest = self.jobs.latest(key)

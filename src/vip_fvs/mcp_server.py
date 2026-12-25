@@ -50,7 +50,7 @@ _TOOLS = (
     types.Tool(name="library_search", description="Search an authorized library by ID.", inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"},
         "query": {"type": "string"}, "top_k": _TOP_K},
-        "required": ["library_id", "query", "top_k"], "additionalProperties": False},
+        "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
     types.Tool(name="search", description="Search the trusted local VIP index.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K,
@@ -97,7 +97,7 @@ _TOOLS = (
         "properties": {
             "candidates": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 4},
             "include_images": {"type": "boolean"},
-            "request_source_context_preview": {"type": "string"},
+            "request_source_context_preview": {"type": ["string", "null"]},
         },
         "required": ["candidates"],
         "additionalProperties": False,
@@ -269,7 +269,7 @@ def _invoke_handler(handler: Any, arguments: dict[str, Any]) -> tuple[list[types
         return _json_result(payload), is_err
     except Exception:
         return _json_result(
-            {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []},
+            {"status": "ERROR", "error_code": "DISCOVERY_FAILED"},
         ), True
 
 

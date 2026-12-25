@@ -845,26 +845,70 @@ def run_surface(mode, state, config, allowed):
                     if first_error is not None:
                         raise first_error
             elif mode == "mcp":
-                from .mcp_server import _make_server, _serve
-                def dynamic(operation):
-                    def invoke(**args):
-                        from .personal_library_registry import PersonalLibraryRegistry
-                        db = PersonalLibraryRegistry(state / "registry")
-                        store = JobStore(state / "jobs")
-                        try:
-                            view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
-                            ids = [item.library_id for item in db.libraries() if view.restore(item)]
-                            return view.mcp_handlers(ids)[operation](**args)
-                        finally:
-                            store.close()
-                            db.close()
-                    return invoke
-                handlers = {op: dynamic(op) for op in service.mcp_handlers([])}
-                asyncio.run(_serve(_make_server(handlers)))
+                _run_personal_mcp_surface(state, client, allowed, service)
         finally:
             client.close()
             jobs.close()
             registry.close()
+
+
+def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
+    from .personal_library_registry import PersonalLibraryRegistry
+
+    db = PersonalLibraryRegistry(state / "registry")
+    store = JobStore(state / "jobs")
+    try:
+        view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
+        ids = [item.library_id for item in db.libraries() if view.restore(item)]
+        return view.mcp_handlers(ids)[operation](**args)
+    except (ValueError, KeyError) as exc:
+        return _personal_mcp_error_response(operation, exc)
+    finally:
+        store.close()
+        db.close()
+
+
+def _run_personal_mcp_surface(state, client, allowed, service) -> None:
+    import asyncio
+    from .mcp_server import _make_server, _serve
+
+    def dynamic(operation):
+        def invoke(**args):
+            return _invoke_personal_mcp_operation(state, client, allowed, operation, args)
+        return invoke
+
+    handlers = {op: dynamic(op) for op in service.mcp_handlers([])}
+    asyncio.run(_serve(_make_server(handlers)))
+
+
+_PERSONAL_MCP_ERROR_CODES = frozenset({
+    "LIBRARY_SCOPE_DENIED",
+    "LIBRARY_NOT_FOUND",
+    "LIBRARY_QUERY_INVALID",
+    "LIBRARY_QUERY_TOO_LONG",
+    "LIBRARY_CLIENT_PROFILE_MISMATCH",
+    "LIBRARY_INDEX_PROFILE_MISMATCH",
+    "BRIDGE_ARGUMENTS_INVALID",
+})
+
+
+def _extract_personal_mcp_error_text(exc: Exception) -> str:
+    if not isinstance(exc, KeyError):
+        return str(exc)
+    if not exc.args:
+        return str(exc)
+    first = exc.args[0]
+    return first if isinstance(first, str) else str(exc)
+
+
+def _personal_mcp_error_response(operation: str, exc: Exception) -> dict[str, object]:
+    code = _extract_personal_mcp_error_text(exc).partition(":")[0].strip()
+    if code not in _PERSONAL_MCP_ERROR_CODES:
+        code = "DISCOVERY_FAILED"
+    payload: dict[str, object] = {"status": "ERROR", "error_code": code}
+    if operation == "library_search":
+        payload["hits"] = []
+    return payload
 
 
 def main():
