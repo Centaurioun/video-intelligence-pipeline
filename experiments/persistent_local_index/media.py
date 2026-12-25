@@ -136,29 +136,36 @@ def probe_stream(video: Path, *, stream_index: int | None = None) -> StreamInfo:
     )
 
 
+def _is_matching_stream_entry(candidate: object, stream_index: int) -> bool:
+    if not isinstance(candidate, dict):
+        return False
+    candidate_index = candidate.get("index")
+    return type(candidate_index) is int and candidate_index == stream_index
+
+
 def _find_stream_entry(streams: object, stream_index: int) -> dict:
     if not isinstance(streams, list) or not streams:
         raise ValueError("STREAM_TIMEBASE_MISSING")
     for candidate in streams:
-        if not isinstance(candidate, dict):
-            continue
-        candidate_index = candidate.get("index")
-        if type(candidate_index) is int and candidate_index == stream_index:
+        if _is_matching_stream_entry(candidate, stream_index):
             return candidate
     raise ValueError(f"STREAM_INDEX_NOT_FOUND:{stream_index}")
 
 
-def _validate_probed_stream_timebase(matched_stream: dict, info: StreamInfo) -> None:
-    raw_timebase = str(matched_stream.get("time_base") or "")
-    if "/" not in raw_timebase:
-        raise ValueError(f"STREAM_TIMEBASE_INVALID:{raw_timebase!r}")
+def _parse_positive_timebase(raw_timebase: str) -> tuple[int, int]:
     try:
         num_text, den_text = raw_timebase.split("/", 1)
         num, den = int(num_text), int(den_text)
-    except (ValueError, TypeError) as exc:
+    except ValueError as exc:
         raise ValueError(f"STREAM_TIMEBASE_INVALID:{raw_timebase!r}") from exc
-    if num <= 0 or den <= 0:
+    if min(num, den) <= 0:
         raise ValueError(f"STREAM_TIMEBASE_INVALID:{raw_timebase!r}")
+    return num, den
+
+
+def _validate_probed_stream_timebase(matched_stream: dict, info: StreamInfo) -> None:
+    raw_timebase = str(matched_stream.get("time_base") or "")
+    num, den = _parse_positive_timebase(raw_timebase)
     if num * info.timebase_den != info.timebase_num * den:
         raise ValueError(
             f"STREAM_TIMEBASE_MISMATCH:{num}/{den}!={info.timebase_num}/{info.timebase_den}"
@@ -301,6 +308,15 @@ def _validate_sampling_interval(every_seconds: float) -> None:
         raise ValueError(f"INVALID_SAMPLING_INTERVAL:{every_seconds!r}")
 
 
+def _validate_pts_ordering(pts: int, prev_pts: int | None) -> None:
+    if prev_pts is None:
+        return
+    if pts == prev_pts:
+        raise ValueError(f"DUPLICATE_PTS:{pts}")
+    if pts < prev_pts:
+        raise ValueError(f"NON_MONOTONIC_PTS:{pts}<{prev_pts}")
+
+
 def _build_sampled_frames(
     pairs: list[tuple[Path, re.Match[str]]],
     info: StreamInfo,
@@ -308,6 +324,7 @@ def _build_sampled_frames(
     legacy_format: bool,
 ) -> list[SampledFrame]:
     frames: list[SampledFrame] = []
+    prev_pts: int | None = None
     for image_path, match in pairs:
         pts, reconstructed = _sample_timing(match, info, legacy_format)
         if pts not in stream_pts:
@@ -315,10 +332,8 @@ def _build_sampled_frames(
                 f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts}:"
                 f"{info.timebase_num}/{info.timebase_den}"
             )
-        if frames and pts == frames[-1].pts:
-            raise ValueError(f"DUPLICATE_PTS:{pts}")
-        if frames and pts < frames[-1].pts:
-            raise ValueError(f"NON_MONOTONIC_PTS:{pts}<{frames[-1].pts}")
+        _validate_pts_ordering(pts, prev_pts)
+        prev_pts = pts
         frames.append(
             SampledFrame(
                 pts=pts,
