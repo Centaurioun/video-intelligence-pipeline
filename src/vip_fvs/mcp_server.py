@@ -40,6 +40,42 @@ _LOGGER = logging.getLogger(__name__)
 _MAX_QUERY_BYTES = 1024
 _MAX_ID_BYTES = 256
 _ID_ARGUMENT_KEYS = frozenset({"library_id", "candidate_ref", "reference_id"})
+_ALLOWED_HANDLER_ERROR_CODES = frozenset({
+    # Personal library domain refusal codes
+    "LIBRARY_SCOPE_DENIED",
+    "LIBRARY_NOT_FOUND",
+    "LIBRARY_QUERY_INVALID",
+    "LIBRARY_QUERY_TOO_LONG",
+    "LIBRARY_CLIENT_PROFILE_MISMATCH",
+    "LIBRARY_INDEX_PROFILE_MISMATCH",
+    "BRIDGE_ARGUMENTS_INVALID",
+    # Image-reference domain refusal codes
+    "REFERENCE_IDENTITY_INVALID",
+    "INVALID_TOP_K",
+    "IMAGE_REFERENCE_DISABLED",
+    "REFERENCE_UNKNOWN_OR_EXPIRED",
+    "REFERENCE_MODALITY_MISMATCH",
+    # Public reference admission codes from reference_admission.project_public_reference_error
+    "REFERENCE_ADMISSION_FAILED",
+    "REFERENCE_NOT_REGISTERED",
+    "REFERENCE_NOT_ACTIVE",
+    "REFERENCE_SCOPE_NOT_AUTHORIZED",
+    "REFERENCE_PROVENANCE_MISMATCH",
+    "REFERENCE_ALLOWED_ROOT_REQUIRED",
+    "REFERENCE_PATH_ESCAPE_REFUSED",
+    "REFERENCE_UNREADABLE",
+    "REFERENCE_LIMIT_EXCEEDED",
+    "REFERENCE_DIGEST_MISMATCH",
+    "REFERENCE_IMAGE_MULTIFRAME_REFUSED",
+    "REFERENCE_IMAGE_MALFORMED",
+    "REFERENCE_VIDEO_METADATA_INVALID",
+    "REFERENCE_VIDEO_PTS_INVALID",
+    "REFERENCE_MANIFEST_COMMITMENT_REQUIRED",
+    "REFERENCE_MANIFEST_DIGEST_MISMATCH",
+    "REFERENCE_REGISTRY_DIGEST_MISMATCH",
+    "REFERENCE_REGISTRY_INVALID",
+    "VISUAL_EVIDENCE_SYMLINK_REFUSED",
+})
 _TOOLS = (
     types.Tool(name="library_list", description="List authorized personal libraries.", inputSchema={
         "type": "object", "properties": {}, "required": [], "additionalProperties": False},
@@ -50,7 +86,7 @@ _TOOLS = (
     types.Tool(name="library_search", description="Search an authorized library by ID.", inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"},
         "query": {"type": "string"}, "top_k": _TOP_K},
-        "required": ["library_id", "query", "top_k"], "additionalProperties": False},
+        "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
     types.Tool(name="search", description="Search the trusted local VIP index.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K,
@@ -97,7 +133,7 @@ _TOOLS = (
         "properties": {
             "candidates": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 4},
             "include_images": {"type": "boolean"},
-            "request_source_context_preview": {"type": "string"},
+            "request_source_context_preview": {"type": ["string", "null"]},
         },
         "required": ["candidates"],
         "additionalProperties": False,
@@ -267,10 +303,13 @@ def _invoke_handler(handler: Any, arguments: dict[str, Any]) -> tuple[list[types
                 ), True
             return content, False
         return _json_result(payload), is_err
+    except (ValueError, PermissionError, KeyError) as exc:
+        code = exc.args[0] if exc.args and type(exc.args[0]) is str else None
+        if code in _ALLOWED_HANDLER_ERROR_CODES:
+            return _json_result({"status": "ERROR", "error_code": code}), True
+        return _json_result({"status": "ERROR", "error_code": "DISCOVERY_FAILED"}), True
     except Exception:
-        return _json_result(
-            {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []},
-        ), True
+        return _json_result({"status": "ERROR", "error_code": "DISCOVERY_FAILED"}), True
 
 
 def _build_server(

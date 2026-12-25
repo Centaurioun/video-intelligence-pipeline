@@ -246,7 +246,7 @@ def test_handler_results_keep_status_and_unexpected_errors_are_sanitized() -> No
     failed_content, failed_is_error = _invoke_handler(fail, {})
     assert failed_is_error is True
     assert json.loads(failed_content[0].text) == {
-        "status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []
+        "status": "ERROR", "error_code": "DISCOVERY_FAILED",
     }
     assert "/private" not in failed_content[0].text
 
