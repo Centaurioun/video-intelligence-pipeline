@@ -136,6 +136,29 @@ def probe_stream(video: Path, *, stream_index: int | None = None) -> StreamInfo:
     )
 
 
+def _matches_showinfo_time(
+    text_time: Fraction, pts: int, num: int, den: int, *, legacy_format: bool = False
+) -> bool:
+    """Check FFmpeg av_ts_make_time_string2 text without changing native PTS.
+
+    FFmpeg formats the double product of av_q2d(time_base) and PTS with
+    six fractional digits, increasing precision below one second. Compare
+    numeric values so equivalent decimal and scientific notation are accepted.
+    This check cannot distinguish native PTS values with identical text.
+    """
+    if pts < 0 or text_time < 0:
+        return False
+    value = (num / den) * pts
+    if not math.isfinite(value):
+        return False
+    if legacy_format:
+        return text_time == Fraction(Decimal(format(value, ".6g")))
+    exponent = math.floor(math.log10(value)) if value else 0
+    precision = -exponent + 5 if exponent < 0 else 6
+    expected = Fraction(Decimal(format(value, f".{precision}f")))
+    return text_time == expected
+
+
 def sample_one_pass(
     video: Path, every_seconds: float, staging_dir: Path, *, stream_index: int | None = None
 ) -> list[SampledFrame]:
@@ -155,12 +178,15 @@ def sample_one_pass(
     for stale in staging_dir.glob("s_*.png"):
         stale.unlink()
 
+    # Select on a relative clock while retaining source-native PTS in showinfo.
+    # Subtract integer-domain origins before scaling to avoid cancellation
+    # when a stream begins far from zero.
     expression = (
-        "select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,%s)',showinfo"
-        % every_seconds
+        "select='isnan(prev_selected_pts)+gte((pts-start_pts)*TB-"
+        "(prev_selected_pts-start_pts)*TB\\,%s)',showinfo" % every_seconds
     )
     completed = subprocess.run(
-        ["ffmpeg", "-v", "info", "-i", str(video), "-map", f"0:{info.stream_index}", "-vf", expression,
+        ["ffmpeg", "-v", "info", "-copyts", "-i", str(video), "-map", f"0:{info.stream_index}", "-vf", expression,
          "-fps_mode", "passthrough", "-y", str(staging_dir / "s_%06d.png")],
         capture_output=True, text=True, check=True,
     )
@@ -184,6 +210,14 @@ def sample_one_pass(
     if len(matches) != len(images):
         raise ValueError(f"SAMPLE_PTS_MISMATCH:{len(images)}!={len(matches)}")
 
+    # FFmpeg 6 and earlier use %g. Version 7+ uses fixed fractional
+    # precision. Reject unknown banners and future major versions until
+    # their formatting has been qualified. Captured test logs can omit the
+    # banner and are checked against the current format.
+    version = re.search(r"(?m)^ffmpeg version (?:n)?(\d+)(?:[.\s-]|$)", completed.stderr)
+    if ("ffmpeg version " in completed.stderr and not version) or (version and int(version.group(1)) > 9):
+        raise ValueError("UNSUPPORTED_FFMPEG_VERSION")
+    legacy_format = bool(version and int(version.group(1)) <= 6)
     frames: list[SampledFrame] = []
     for image_path, match in zip(images, matches):
         raw_pts_time = match.group("pts_time")
@@ -201,9 +235,9 @@ def sample_one_pass(
             raise ValueError(f"INVALID_PTS:{raw_pts!r}")
         pts = int(raw_pts)
         reconstructed = Fraction(pts * info.timebase_num, info.timebase_den)
-        tolerance = min(max(1e-6, abs(pts_time) * 1e-5),
-                        0.49 * info.timebase_num / info.timebase_den)
-        if pts < 0 or abs(float(reconstructed - exact_time)) > tolerance:
+        if not _matches_showinfo_time(
+            exact_time, pts, info.timebase_num, info.timebase_den, legacy_format=legacy_format
+        ):
             raise ValueError(
                 f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts_time}:{pts}:"
                 f"{info.timebase_num}/{info.timebase_den}"
@@ -215,7 +249,7 @@ def sample_one_pass(
         frames.append(
             SampledFrame(
                 pts=pts,
-                pts_time=pts_time,
+                pts_time=float(reconstructed),
                 timebase_num=info.timebase_num,
                 timebase_den=info.timebase_den,
                 timestamp_human=readable_timestamp(pts, info.timebase_num, info.timebase_den),
