@@ -300,20 +300,6 @@ def index_local_source(
     }
 
 
-def _enforce_local_retrieval_gate(
-    checked: local_semantic.CheckedLocalSemanticRuntime,
-    retrieval_authorization: Any,
-    scope: Any,
-) -> None:
-    if checked.fake:
-        if retrieval_authorization is not None:
-            raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
-        return
-    from .retrieval_authorization import require_retrieval_authorization
-
-    require_retrieval_authorization(retrieval_authorization, scope)
-
-
 def query_local_index(
     index_root: str | Path,
     query: str | Sequence[str],
@@ -325,7 +311,7 @@ def query_local_index(
     retrieval_authorization: Any = None,
 ) -> dict[str, Any]:
     """Query an existing local generation without accepting a source path."""
-    from .retrieval_authorization import RetrievalScope
+    from .retrieval_authorization import RetrievalScope, enforce_runtime_retrieval_authorization
 
     checked = _checked_product_inputs(runtime, semantic_space)
     if top_k < 1:
@@ -334,7 +320,7 @@ def query_local_index(
     if not texts or any(not text.strip() for text in texts):
         raise ValueError("NO_QUERIES")
     spec = _generation_spec(engine, semantic_space)
-    _enforce_local_retrieval_gate(
+    enforce_runtime_retrieval_authorization(
         checked,
         retrieval_authorization,
         RetrievalScope(

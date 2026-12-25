@@ -901,21 +901,6 @@ def _load_product_authorization(path: str | Path | None) -> Any:
         raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
 
 
-def _load_retrieval_product_authorization(args: Any) -> Any:
-    retrieval_path = getattr(args, "retrieval_authorization", None)
-    pilot_path = getattr(args, "pilot_authorization", None)
-    if retrieval_path and pilot_path:
-        raise ValueError("RETRIEVAL_AUTHORIZATION_INVALID:RETRIEVAL_AUTHORIZATION_AMBIGUOUS")
-    path = retrieval_path or pilot_path
-    if not path:
-        return None
-    from .retrieval_authorization import RetrievalAuthorizationError, load_retrieval_authorization
-    try:
-        return load_retrieval_authorization(Path(path))
-    except (OSError, ValueError, RetrievalAuthorizationError) as exc:
-        raise ValueError(f"RETRIEVAL_AUTHORIZATION_INVALID:{exc}") from exc
-
-
 def _apply_authorized_model_defaults(args: Any, authorization: Any) -> None:
     for field in ("model_root", "model_identity", "model_revision", "weights_sha256"):
         if not getattr(args, field, None) and getattr(authorization, field, None):
@@ -997,99 +982,11 @@ def _validate_index_product_authorization(
         raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
 
 
-def _non_empty_binding_str(mapping: Mapping[str, Any], key: str) -> str | None:
-    value = mapping.get(key)
-    return value if isinstance(value, str) and value.strip() else None
-
-
-def _load_multi_source_preflight_binding(index_root: Path) -> tuple[str | None, str | None]:
-    binding_path = index_root / ".vip_fvs_multi_source_binding.json"
-    if not (binding_path.exists() or binding_path.is_symlink()):
-        return None, None
-    _validate_cli_input_file_nofollow(binding_path, "MANIFEST_BINDING")
-    binding_raw = json.loads(binding_path.read_text(encoding="utf-8"))
-    if not isinstance(binding_raw, Mapping):
-        return None, None
-    return (
-        _non_empty_binding_str(binding_raw, "generation_id"),
-        _non_empty_binding_str(binding_raw, "space_id"),
-    )
-
-
-def _resolve_query_manifest_preflight(
-    args: Any, index_root: Path
-) -> tuple[str | None, str | None, str | None]:
-    manifest_arg = getattr(args, "manifest", None)
-    if not manifest_arg:
-        return None, None, None
-    from .source_adapter import load_multi_source_manifest
-
-    manifest_path = Path(manifest_arg)
-    _validate_cli_input_file_nofollow(manifest_path, "MANIFEST")
-    _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
-    manifest = load_multi_source_manifest(manifest_path)
-    binding_gen_id, binding_space_id = _load_multi_source_preflight_binding(index_root)
-    return manifest.manifest_digest, binding_gen_id, binding_space_id
-
-
-def _validate_query_product_authorization(
-    args: Any, authorization: Any, model_contract: Any
-) -> None:
-    from .retrieval_authorization import (
-        RetrievalAuthorizationError,
-        RetrievalScope,
-        preflight_retrieval_authorization,
-    )
-
-    try:
-        index_root = Path(args.index_root)
-        manifest_digest, binding_gen_id, binding_space_id = _resolve_query_manifest_preflight(
-            args, index_root
-        )
-        require_manifest = bool(manifest_digest) or getattr(args, "command", None) == "query-multi"
-        envelope = getattr(args, "_query_envelope", None)
-        query_text = getattr(envelope, "text", None) if envelope is not None else getattr(args, "query", None)
-        scope = RetrievalScope(
-            index_root=index_root,
-            model_root=model_contract.model_root,
-            model_identity=args.model_identity,
-            model_revision=model_contract.model_revision,
-            weights_sha256=model_contract.weights_sha256,
-            generation_id=binding_gen_id,
-            semantic_space_id=binding_space_id,
-            manifest_digest=manifest_digest,
-            require_manifest_digest=require_manifest,
-            query=query_text,
-        )
-        preflight_retrieval_authorization(authorization, scope)
-    except (OSError, ValueError, RetrievalAuthorizationError) as exc:
-        raise ValueError(f"RETRIEVAL_AUTHORIZATION_INVALID:{exc}") from exc
-
-
-def _resolve_space_generation_ids(space: Any) -> tuple[str | None, str | None]:
-    from persistent_local_index.model_space import SemanticSpace, build_generation_spec
-
-    if isinstance(space, SemanticSpace):
-        gen_spec = build_generation_spec(space)
-        return gen_spec.generation_id, gen_spec.space_id
-    return getattr(space, "generation_id", None), getattr(space, "space_id", None)
-
-
-def _assert_retrieval_space_binding(authorization: Any, space: Any) -> None:
-    from .retrieval_authorization import RetrievalAuthorization
-
-    if not isinstance(authorization, RetrievalAuthorization):
-        return
-    gen_id, space_id = _resolve_space_generation_ids(space)
-    if gen_id is not None and authorization.generation_id != gen_id:
-        raise ValueError("RETRIEVAL_AUTHORIZATION_INVALID:RETRIEVAL_AUTHORIZATION_GENERATION_ID_MISMATCH")
-    if space_id is not None and authorization.semantic_space_id != space_id:
-        raise ValueError("RETRIEVAL_AUTHORIZATION_INVALID:RETRIEVAL_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
-
-
 def _validate_product_runtime_identity(
     args: Any, runtime: Any, *, authorization: Any = None
 ) -> None:
+    from ._cli_retrieval_auth import assert_retrieval_space_binding
+
     if runtime.fake:
         raise ValueError("REAL_RUNTIME_MUST_NOT_BE_FAKE")
     space = runtime.semantic_space
@@ -1097,32 +994,13 @@ def _validate_product_runtime_identity(
             or space.frozen_revision != args.model_revision
             or space.weights_sha256 != args.weights_sha256):
         raise ValueError("LOCAL_RUNTIME_IDENTITY_MISMATCH")
-    _assert_retrieval_space_binding(authorization, space)
-
-
-def _resolve_index_product_authorization(args: Any) -> Any:
-    authorization = _load_product_authorization(getattr(args, "pilot_authorization", None))
-    if authorization is not None:
-        _apply_authorized_model_defaults(args, authorization)
-    model_contract = _require_product_model_inputs(args, index_operation=True)
-    if authorization is not None:
-        _validate_index_product_authorization(args, authorization, model_contract)
-    return authorization
-
-
-def _resolve_query_product_authorization(args: Any) -> Any:
-    authorization = _load_retrieval_product_authorization(args)
-    if authorization is None:
-        raise ValueError("RETRIEVAL_AUTHORIZATION_REQUIRED")
-    _apply_authorized_model_defaults(args, authorization)
-    model_contract = _require_product_model_inputs(args, index_operation=False)
-    _validate_query_product_authorization(args, authorization, model_contract)
-    args._retrieval_authorization = authorization
-    return authorization
+    assert_retrieval_space_binding(authorization, space)
 
 
 def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     """Resolve an explicit fake runtime or a fully specified local one."""
+    from ._cli_retrieval_auth import resolve_real_product_authorization
+
     authorization_path = getattr(args, "pilot_authorization", None)
     retrieval_authorization_path = getattr(args, "retrieval_authorization", None)
     output_root = getattr(args, "output_root", None)
@@ -1139,10 +1017,17 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
             raise ValueError("EXPLICIT_FAKE_RUNTIME_REQUIRED")
         return runtime, None
 
-    authorization = (
-        _resolve_index_product_authorization(args)
-        if index_operation
-        else _resolve_query_product_authorization(args)
+    authorization = resolve_real_product_authorization(
+        args,
+        index_operation=index_operation,
+        callbacks={
+            "load_index": _load_product_authorization,
+            "apply_defaults": _apply_authorized_model_defaults,
+            "require_inputs": _require_product_model_inputs,
+            "validate_index": _validate_index_product_authorization,
+            "validate_file": _validate_cli_input_file_nofollow,
+            "validate_dir": _validate_cli_dir_nofollow,
+        },
     )
     runtime = _real_runtime(args)
     _validate_product_runtime_identity(args, runtime, authorization=authorization)
@@ -1215,8 +1100,10 @@ def _real_runtime(args: Any, *, verified_model: tuple[Any, Any] | None = None) -
     from persistent_local_index.embedding import embed_images, embed_texts, load_session
     from persistent_local_index.local_model import open_local_model
 
+    from ._cli_retrieval_auth import assert_retrieval_space_binding
+
     spec, space = verified_model if verified_model is not None else _validate_real_model_space(args)
-    _assert_retrieval_space_binding(getattr(args, "_retrieval_authorization", None), space)
+    assert_retrieval_space_binding(getattr(args, "_retrieval_authorization", None), space)
     handle = open_local_model(
         spec,
         loader=lambda checked_root, checked_device: load_session(

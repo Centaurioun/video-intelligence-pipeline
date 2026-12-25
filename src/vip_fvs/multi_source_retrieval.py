@@ -179,18 +179,15 @@ def _candidate_sort_key(cand: MultiSourceRetrievalCandidate) -> tuple[Any, ...]:
     )
 
 
-def _enforce_multi_source_retrieval_gate(
-    runtime: local_semantic.CheckedLocalSemanticRuntime,
-    retrieval_authorization: object,
-    scope: object,
-) -> None:
-    if runtime.fake:
-        if retrieval_authorization is not None:
-            raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
+def _check_index_root_directory(root_path: Path) -> None:
+    try:
+        root_lstat = root_path.lstat()
+    except FileNotFoundError:
         return
-    from .retrieval_authorization import require_retrieval_authorization
-
-    require_retrieval_authorization(retrieval_authorization, scope)
+    if stat.S_ISLNK(root_lstat.st_mode):
+        raise ValueError("INDEX_ROOT_SYMLINK_REFUSED")
+    if not stat.S_ISDIR(root_lstat.st_mode):
+        raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
 
 
 def retrieve_multi_source(
@@ -238,15 +235,7 @@ def retrieve_multi_source(
         raise ValueError("ENGINE_QUERY_REQUIRED")
 
     root_path = Path(index_root)
-    try:
-        root_lstat = root_path.lstat()
-    except FileNotFoundError:
-        root_lstat = None
-    if root_lstat is not None:
-        if stat.S_ISLNK(root_lstat.st_mode):
-            raise ValueError("INDEX_ROOT_SYMLINK_REFUSED")
-        if not stat.S_ISDIR(root_lstat.st_mode):
-            raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
+    _check_index_root_directory(root_path)
 
     spec = engine.build_generation_spec(semantic_space)
     if getattr(spec, "space", None) != semantic_space:
@@ -257,9 +246,9 @@ def retrieve_multi_source(
         raise ValueError("ENGINE_GENERATION_ID_MISSING")
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
-    from .retrieval_authorization import RetrievalScope
+    from .retrieval_authorization import RetrievalScope, enforce_runtime_retrieval_authorization
 
-    _enforce_multi_source_retrieval_gate(
+    enforce_runtime_retrieval_authorization(
         runtime,
         retrieval_authorization,
         RetrievalScope(
