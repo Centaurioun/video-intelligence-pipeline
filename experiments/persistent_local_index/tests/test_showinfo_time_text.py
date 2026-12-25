@@ -8,7 +8,7 @@ import pytest
 from persistent_local_index.media import sample_one_pass
 
 
-@pytest.mark.parametrize(("pts", "den", "text", "accepted"), [
+@pytest.mark.parametrize("case", [
     (900000, 90000, "10", True),
     (900000, 90000, "1e1", True),
     (900000, 90000, "10.000004", False),
@@ -22,7 +22,8 @@ from persistent_local_index.media import sample_one_pass
     (0, 90000, "0", True),
     (0, 90000, "0.000001", False),
 ])
-def test_formatted_timestamp_is_consistency_evidence(monkeypatch, tmp_path, pts, den, text, accepted):
+def test_formatted_timestamp_is_consistency_evidence(monkeypatch, tmp_path, case):
+    pts, den, text, accepted = case
     def run(cmd, **kwargs):
         if cmd[0] == "ffprobe":
             return SimpleNamespace(stdout=json.dumps({"streams": [{"index": 0, "codec_type": "video", "time_base": f"1/{den}"}]}))
