@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from audit_active_synthetic_ci_manifest import (
     VALID_TIERS,
     audit_manifest,
@@ -19,7 +21,12 @@ SCRIPT = ROOT / "scripts/audit_active_synthetic_ci_manifest.py"
 WORKFLOW = ROOT / ".github/workflows/active-synthetic-regressions.yml"
 
 
-def _copy_minimal_repo(tmp_path: Path, test_files: list[str], modules: list[dict]) -> tuple[Path, Path]:
+def _copy_minimal_repo(
+    tmp_path: Path,
+    test_files: list[str],
+    modules: list[dict],
+    dedicated_workflows: dict | None = None,
+) -> tuple[Path, Path]:
     for rel in test_files:
         target = tmp_path / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -31,7 +38,6 @@ def _copy_minimal_repo(tmp_path: Path, test_files: list[str], modules: list[dict
         "schema_version": 1,
         "lane_id": "active-synthetic-regressions",
         "owner_repository": "Centaurioun/video-intelligence-pipeline",
-        "canonical_base_sha": "4dda87bdc4e90d2b30cfb23280e91827d7b2ae50",
         "python_versions": ["3.11", "3.14"],
         "excluded_prefixes": ["tests/gate3/"],
         "tiers": {tier: {"description": tier} for tier in VALID_TIERS},
@@ -39,10 +45,18 @@ def _copy_minimal_repo(tmp_path: Path, test_files: list[str], modules: list[dict
             "fast-shard": {"tier": "linux-synthetic-fast"},
             "media-shard": {"tier": "linux-synthetic-media"},
         },
-        "modules": sorted(modules, key=lambda item: item["test_path"]),
+        "dedicated_workflows": dedicated_workflows or {},
+        "modules": modules,
     }
     manifest_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return tmp_path, manifest_path
+
+
+def _base_valid_modules() -> list[dict]:
+    return [
+        {"test_path": "tests/vip_fvs/integration/test_media.py", "tier": "linux-synthetic-media", "shard": "media-shard"},
+        {"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
+    ]
 
 
 def test_repository_manifest_passes_audit_with_zero_drift() -> None:
@@ -50,16 +64,17 @@ def test_repository_manifest_passes_audit_with_zero_drift() -> None:
     assert errors == [], f"Manifest audit failed: {errors}"
     assert summary["unclassified"] == []
     assert summary["dangling"] == []
+    assert summary["total_discovered"] > 0
     assert summary["total_discovered"] == summary["total_manifest_modules"]
-    assert summary["total_discovered"] >= 219
     assert summary["tier_counts"]["linux-synthetic-fast"] > 0
     assert summary["tier_counts"]["linux-synthetic-media"] > 0
-    assert summary["tier_counts"]["macos-native"] > 0
+    assert summary["tier_counts"]["linux-dedicated-workflow"] > 0
     assert summary["tier_counts"]["manual-qualification"] > 0
 
 
 def test_parked_gate3_modules_are_excluded_from_active_discovery() -> None:
     discovered = discover_active_test_modules(ROOT, ("tests/gate3/",))
+    assert discovered
     assert not any(path.startswith("tests/gate3/") for path in discovered)
 
 
@@ -72,16 +87,8 @@ def test_unlisted_active_test_file_causes_audit_to_fail_closed(tmp_path: Path) -
             "tests/vip_fvs/adversarial/test_new_unclassified.py",
             "tests/gate3/test_parked_ignored.py",
         ],
-        modules=[
-            {"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
-            {
-                "test_path": "tests/vip_fvs/integration/test_media.py",
-                "tier": "linux-synthetic-media",
-                "shard": "media-shard",
-            },
-        ],
+        modules=_base_valid_modules(),
     )
-
     proc = subprocess.run(
         [sys.executable, str(SCRIPT), "audit", "--repo-root", str(repo), "--manifest", str(manifest_path)],
         capture_output=True,
@@ -94,77 +101,123 @@ def test_unlisted_active_test_file_causes_audit_to_fail_closed(tmp_path: Path) -
 
 
 def test_dangling_manifest_entry_causes_audit_to_fail_closed(tmp_path: Path) -> None:
+    modules = _base_valid_modules() + [
+        {"test_path": "tests/vip_fvs/unit/test_deleted_module.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"}
+    ]
     repo, manifest_path = _copy_minimal_repo(
         tmp_path,
-        test_files=[
-            "tests/vip_fvs/unit/test_alpha.py",
-            "tests/vip_fvs/integration/test_media.py",
-        ],
-        modules=[
-            {"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
-            {
-                "test_path": "tests/vip_fvs/integration/test_media.py",
-                "tier": "linux-synthetic-media",
-                "shard": "media-shard",
-            },
-            {
-                "test_path": "tests/vip_fvs/unit/test_deleted_module.py",
-                "tier": "linux-synthetic-fast",
-                "shard": "fast-shard",
-            },
-        ],
+        test_files=["tests/vip_fvs/unit/test_alpha.py", "tests/vip_fvs/integration/test_media.py"],
+        modules=sorted(modules, key=lambda item: item["test_path"]),
     )
     errors, summary = audit_manifest(repo, manifest_path)
     assert errors
     assert summary["dangling"] == ["tests/vip_fvs/unit/test_deleted_module.py"]
 
 
-def test_parked_gate3_entry_in_manifest_fails_closed(tmp_path: Path) -> None:
+def test_duplicate_manifest_entry_causes_audit_to_fail_closed(tmp_path: Path) -> None:
+    modules = _base_valid_modules() + [
+        {"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"}
+    ]
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=["tests/vip_fvs/unit/test_alpha.py", "tests/vip_fvs/integration/test_media.py"],
+        modules=sorted(modules, key=lambda item: item["test_path"]),
+    )
+    errors, _ = audit_manifest(repo, manifest_path)
+    assert any("duplicate test_path" in err for err in errors)
+
+
+def test_unauthorized_parked_path_and_invalid_tier_fail_closed(tmp_path: Path) -> None:
+    modules = _base_valid_modules() + [
+        {"test_path": "tests/gate3/test_parked.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
+        {"test_path": "tests/vip_fvs/unit/test_bad_tier.py", "tier": "unapproved-tier", "shard": None},
+    ]
     repo, manifest_path = _copy_minimal_repo(
         tmp_path,
         test_files=[
             "tests/vip_fvs/unit/test_alpha.py",
             "tests/vip_fvs/integration/test_media.py",
+            "tests/vip_fvs/unit/test_bad_tier.py",
             "tests/gate3/test_parked.py",
         ],
-        modules=[
-            {"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
-            {
-                "test_path": "tests/vip_fvs/integration/test_media.py",
-                "tier": "linux-synthetic-media",
-                "shard": "media-shard",
-            },
-            {"test_path": "tests/gate3/test_parked.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
-        ],
+        modules=sorted(modules, key=lambda item: item["test_path"]),
     )
     errors, _ = audit_manifest(repo, manifest_path)
     assert any("excluded/parked path" in err for err in errors)
+    assert any("invalid tier" in err for err in errors)
 
 
-def test_non_linux_tier_requires_rationale_and_null_shard(tmp_path: Path) -> None:
+def test_unauthorized_shard_and_workflow_assignments_fail_closed(tmp_path: Path) -> None:
+    wf_file = tmp_path / ".github/workflows/gate0-broad.yml"
+    wf_file.parent.mkdir(parents=True, exist_ok=True)
+    wf_file.write_text("run: python -m pytest -q tests/gate0\n", encoding="utf-8")
+
+    modules = _base_valid_modules() + [
+        {"test_path": "tests/vip_fvs/unit/test_wrong_shard.py", "tier": "linux-synthetic-fast", "shard": "media-shard"},
+        {"test_path": "tests/vip_fvs/unit/test_macos_only.py", "tier": "macos-native", "shard": "fast-shard"},
+        {
+            "test_path": "tests/vip_fvs/unit/test_wrong_wf.py",
+            "tier": "linux-dedicated-workflow",
+            "shard": None,
+            "workflow": ".github/workflows/gate0-broad.yml",
+            "rationale": "out of prefix",
+        },
+    ]
     repo, manifest_path = _copy_minimal_repo(
         tmp_path,
         test_files=[
             "tests/vip_fvs/unit/test_alpha.py",
             "tests/vip_fvs/integration/test_media.py",
+            "tests/vip_fvs/unit/test_wrong_shard.py",
             "tests/vip_fvs/unit/test_macos_only.py",
+            "tests/vip_fvs/unit/test_wrong_wf.py",
         ],
-        modules=[
-            {"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
-            {
-                "test_path": "tests/vip_fvs/integration/test_media.py",
-                "tier": "linux-synthetic-media",
-                "shard": "media-shard",
-            },
-            {"test_path": "tests/vip_fvs/unit/test_macos_only.py", "tier": "macos-native", "shard": "fast-shard"},
-        ],
+        modules=sorted(modules, key=lambda item: item["test_path"]),
+        dedicated_workflows={
+            ".github/workflows/gate0-broad.yml": {
+                "covered_prefix": "tests/gate0/",
+                "expected_command": "python -m pytest -q tests/gate0",
+            }
+        },
     )
     errors, _ = audit_manifest(repo, manifest_path)
+    assert any("belongs to tier" in err for err in errors)
     assert any("must have shard=null" in err for err in errors)
     assert any("requires a non-empty rationale" in err for err in errors)
+    assert any("outside covered_prefix" in err for err in errors)
 
 
-def test_list_shard_resolves_all_repository_shards() -> None:
+def test_empty_shard_and_unknown_shard_fail_closed_without_writing_output(tmp_path: Path) -> None:
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=["tests/vip_fvs/unit/test_alpha.py"],
+        modules=[{"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"}],
+    )
+    out_file = tmp_path / "shard.txt"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            "list-shard",
+            "--repo-root",
+            str(repo),
+            "--manifest",
+            str(manifest_path),
+            "--shard",
+            "fast-shard",
+            "--output-file",
+            str(out_file),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 1
+    assert "zero assigned test modules" in proc.stderr
+    assert not out_file.exists()
+
+
+def test_list_shard_output_file_resolves_all_repository_shards(tmp_path: Path) -> None:
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
     total_sharded = 0
     for shard_id in payload["shards"]:
@@ -172,32 +225,117 @@ def test_list_shard_resolves_all_repository_shards() -> None:
         assert errors == [], f"list-shard failed for {shard_id}: {errors}"
         assert paths == sorted(paths)
         assert len(paths) > 0
+        out_file = tmp_path / f"{shard_id}.txt"
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "list-shard",
+                "--repo-root",
+                str(ROOT),
+                "--manifest",
+                str(MANIFEST),
+                "--shard",
+                shard_id,
+                "--output-file",
+                str(out_file),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert out_file.read_text(encoding="utf-8").splitlines() == paths
         total_sharded += len(paths)
 
-    linux_total = sum(
+    linux_sharded_total = sum(
         1 for entry in payload["modules"] if entry["tier"] in ("linux-synthetic-fast", "linux-synthetic-media")
     )
-    assert total_sharded == linux_total
+    assert total_sharded == linux_sharded_total
+
+
+@pytest.mark.parametrize(
+    ("selector_body", "expect_ok"),
+    [
+        ("import sys; sys.exit(1)", False),
+        ("import sys; open(sys.argv[1], 'w').write('tests/a.py\\n'); sys.exit(1)", False),
+        ("import sys; open(sys.argv[1], 'w').write(''); sys.exit(0)", False),
+        ("import sys; open(sys.argv[1], 'w').write('tests/missing.py\\n'); sys.exit(0)", False),
+        ("import sys; open(sys.argv[1], 'w').write('tests/a.py\\n'); sys.exit(0)", True),
+    ],
+    ids=["failed", "partial_before_fail", "empty_list", "missing_module", "valid_selection"],
+)
+def test_workflow_shell_selection_guard_blocks_invalid_selections(
+    tmp_path: Path,
+    selector_body: str,
+    expect_ok: bool,
+) -> None:
+    valid_test = tmp_path / "tests/a.py"
+    valid_test.parent.mkdir(parents=True, exist_ok=True)
+    valid_test.write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+
+    selector = tmp_path / "selector.py"
+    selector.write_text(selector_body + "\n", encoding="utf-8")
+    pytest_marker = tmp_path / "pytest_ran.txt"
+
+    shell_script = (
+        "set -euo pipefail\n"
+        'shard_list_file="$(mktemp)"\n'
+        'trap \'rm -f "$shard_list_file"\' EXIT\n'
+        f'"{sys.executable}" "{selector}" "$shard_list_file"\n'
+        'test -s "$shard_list_file"\n'
+        'mapfile -t shard_tests < "$shard_list_file"\n'
+        'test "${#shard_tests[@]}" -gt 0\n'
+        'for test_path in "${shard_tests[@]}"; do\n'
+        '  test -f "$test_path"\n'
+        "done\n"
+        f'printf "%s\\n" "${{shard_tests[@]}}" > "{pytest_marker}"\n'
+    )
+    proc = subprocess.run(
+        ["bash", "-c", shell_script],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if expect_ok:
+        assert proc.returncode == 0, proc.stderr
+        assert pytest_marker.read_text(encoding="utf-8").splitlines() == ["tests/a.py"]
+    else:
+        assert proc.returncode != 0
+        assert not pytest_marker.exists()
 
 
 def test_tiered_workflow_enforces_guardrails_and_references_all_shards() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
-    for forbidden in ("continue-on-error", "xfail", "|| true", "--ignore="):
-        assert forbidden not in text, f"Forbidden failure-masking construct found in workflow: {forbidden}"
+    for forbidden in (
+        "continue-on-error",
+        "xfail",
+        "|| true",
+        "--ignore=",
+        "< <(",
+        "run_macos_native",
+        "macos-latest",
+        "swift test",
+        "pull_request_target",
+        "numpy>=",
+        "pillow>=",
+    ):
+        assert forbidden not in text, f"Forbidden construct found in workflow: {forbidden}"
 
     for required in (
+        "contents: read",
         "python-version: ['3.11', '3.14']",
         "pull_request:",
         "push:",
         "workflow_dispatch:",
+        "requirements/ci-synthetic.lock",
+        "python -m pip list",
         "scripts/audit_active_synthetic_ci_manifest.py audit",
         "scripts/audit_active_synthetic_ci_manifest.py list-shard",
-        "requirements/gate0.lock",
-        "jsonschema==4.26.0",
-        "apt-get install -y --no-install-recommends ffmpeg",
-        "native/source-authority",
-        "swift test",
-        "tests/vip_fvs/unit/test_source_authority_macos_adapter.py",
+        "--output-file",
+        "ffmpeg -version",
+        "ffprobe -version",
     ):
         assert required in text, f"Missing required workflow directive: {required}"
 
