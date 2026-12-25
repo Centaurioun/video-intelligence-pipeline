@@ -5,12 +5,26 @@ Selection contract:
   exact integer source-native PTS satisfies ``start_pts <= pts < end_pts_exclusive``
   under the exact rational timebase ``timebase_num / timebase_den``.
 
-Pixel-to-PTS correspondence:
+Pixel-to-PTS correspondence & PNG validation scope:
   Uses ``-copyts`` with exact integer ``trim=start_pts=<S>:end_pts=<E>`` followed
   by ``trim=start_frame=0:end_frame=1,showinfo`` and ``-fps_mode passthrough`` so
   the filtergraph emits at most one frame to both ``showinfo`` and the PNG
-  encoder before signaling EOF. Output is further checked to contain exactly one
-  CRC-valid PNG whose ``IHDR`` dimensions match ``showinfo``'s ``s:WxH``.
+  encoder before signaling EOF. Output is verified structurally as a single
+  complete, CRC-valid PNG (unique leading ``IHDR``, consecutive non-empty
+  ``IDAT`` chunk(s), length-0 ``IEND`` at exact EOF; does not decompress pixel
+  streams) whose ``IHDR`` dimensions exactly match mandatory ``showinfo``
+  ``s:WxH`` dimension evidence.
+
+Resource-control contract:
+  A single shared wall-clock deadline (``limits.timeout_seconds``) and
+  cooperative ``cancelled`` callback span staging copy, ``ffprobe`` metadata
+  probe, bounded ISO-BMFF edit-list scanning (when ``ffprobe`` identifies an
+  ISO-BMFF/MOV demuxer), ``ffmpeg`` decode, and final source-stability/abort
+  suppression. Staging checks ``max_source_bytes`` and ``max_temp_bytes`` before
+  and during chunked copying (``staging_chunk_bytes`` granularity) and cleans up
+  partial copies on abort. Individual synchronous POSIX syscalls (``os.open``,
+  ``os.read``, ``os.write``, ``os.fstat``, directory cleanup) are unavoidable
+  blocking filesystem operations that cannot be interrupted mid-syscall.
 """
 from __future__ import annotations
 
@@ -22,15 +36,17 @@ import time
 from typing import Callable
 
 from ._preview_bounded_proc import ProcBudget, run_bounded_subprocess
-from ._preview_elst_scanner import scan_mp4_edit_lists
+from ._preview_elst_scanner import ScanBudget, scan_mp4_edit_lists
 from ._preview_png_validator import parse_single_png
 from ._preview_probe_validation import (
+    extract_probed_demuxer,
     resolve_binaries,
     validate_limits,
-    validate_probed_stream,
+    validate_probed_payload,
     validate_request,
 )
 from ._preview_showinfo_parser import parse_showinfo_attribution
+from ._preview_staging import StagingBudget, stage_verified_copy_bounded
 
 FORMAT_WHITELIST = "mov,matroska,webm,avi,mpeg,mpegts"
 
@@ -54,6 +70,12 @@ class ExtractionLimits:
     max_decoded_pixels: int = 16_000_000
     max_output_width: int = 4096
     max_output_height: int = 4096
+    max_source_bytes: int = 512 << 20
+    max_temp_bytes: int = 512 << 20
+    staging_chunk_bytes: int = 64 << 10
+    max_scan_depth: int = 8
+    max_scan_boxes: int = 4096
+    max_scan_bytes: int = 1 << 20
 
 
 @dataclass(frozen=True)
@@ -98,21 +120,27 @@ def _remaining_timeout(deadline: float) -> float | None:
     return rem if rem > 0 else None
 
 
-def _probe_stream_metadata(copy_path: Path, req: ExtractionRequest, ctx: _ExecContext) -> str | None:
+def _post_run_abort(ctx: _ExecContext) -> str | None:
+    if ctx.cancelled():
+        return "CANCELLED"
+    return "TIMEOUT_EXCEEDED" if _remaining_timeout(ctx.deadline) is None else None
+
+
+def _probe_stream_raw(copy_path: Path, req: ExtractionRequest, ctx: _ExecContext) -> tuple[dict, bool] | str:
     rem = _remaining_timeout(ctx.deadline)
     if rem is None:
         return "TIMEOUT_EXCEEDED"
     cmd = [
         ctx.ffprobe, "-v", "error", "-protocol_whitelist", "file",
         "-format_whitelist", FORMAT_WHITELIST, "-select_streams", str(req.stream_index),
-        "-show_entries", "stream=index,codec_type,time_base,width,height",
+        "-show_entries", "format=format_name:stream=index,codec_type,time_base,width,height",
         "-of", "json", str(copy_path),
     ]
     budget = ProcBudget(rem, min(ctx.limits.max_stdout_bytes, 64 << 10), ctx.limits.max_stderr_bytes)
     res = run_bounded_subprocess(cmd, budget, cancelled=ctx.cancelled)
     if not res.ok:
         return res.refusal_code or "PROBE_FAILED"
-    return validate_probed_stream(res.stdout, req, ctx.limits)
+    return extract_probed_demuxer(res.stdout)
 
 
 def build_attributed_ffmpeg_cmd(
@@ -156,7 +184,7 @@ def _verify_decode_output(
     if isinstance(png_info, str):
         return _refuse(png_info)
     width, height = png_info
-    if showinfo_size is not None and showinfo_size != (width, height):
+    if showinfo_size != (width, height):
         return _refuse("FRAME_DIMENSION_MISMATCH")
     return ExtractionResult(
         ok=True, png_bytes=stdout, pts=pts, timebase_num=req.timebase_num,
@@ -177,37 +205,65 @@ def _decode_and_attribute(copy_path: Path, req: ExtractionRequest, ctx: _ExecCon
     return _verify_decode_output(proc.stdout, proc.stderr, req, ctx.limits)
 
 
+def _scan_if_isobmff(copy_path: Path, is_isobmff: bool, ctx: _ExecContext) -> str | None:
+    if not is_isobmff:
+        return None
+    budget = ScanBudget(
+        max_depth=ctx.limits.max_scan_depth,
+        max_boxes=ctx.limits.max_scan_boxes,
+        max_inspected_bytes=ctx.limits.max_scan_bytes,
+        deadline=ctx.deadline,
+        cancelled=ctx.cancelled,
+    )
+    return scan_mp4_edit_lists(copy_path, budget=budget)
+
+
 def _run_staged_extraction(copy_path: Path, req: ExtractionRequest, ctx: _ExecContext) -> ExtractionResult:
     staged_stat = os.lstat(copy_path)
     if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
         return _refuse("INVALID_STAGED_COPY")
-    edit_err = scan_mp4_edit_lists(copy_path)
-    if edit_err is not None:
-        return _refuse(edit_err)
-    probe_err = _probe_stream_metadata(copy_path, req, ctx)
-    if probe_err is not None:
-        return _refuse(probe_err)
-    return _decode_and_attribute(copy_path, req, ctx)
+    probed = _probe_stream_raw(copy_path, req, ctx)
+    if isinstance(probed, str):
+        return _refuse(probed)
+    payload, is_isobmff = probed
+    pre_err = _scan_if_isobmff(copy_path, is_isobmff, ctx) or validate_probed_payload(payload, req, ctx.limits)
+    return _refuse(pre_err) if pre_err is not None else _decode_and_attribute(copy_path, req, ctx)
+
+
+def _finalize_pinned_run(
+    pinned: tuple[int, object], copy_path: Path, req: ExtractionRequest, ctx: _ExecContext
+) -> ExtractionResult:
+    from .personal_production import _assert_source_stable
+
+    fd, before = pinned
+    try:
+        result = _run_staged_extraction(copy_path, req, ctx)
+        _assert_source_stable(fd, before)
+        abort = _post_run_abort(ctx)
+        return _refuse(abort) if abort is not None else result
+    except (OSError, ValueError) as exc:
+        code = "SOURCE_REVISION_CHANGED" if "SOURCE_REVISION_CHANGED" in str(exc) else "SOURCE_STAGE_FAILED"
+        return _refuse(code, str(exc))
 
 
 def _execute_with_pinned_fd(
     pinned: tuple[int, object], req: ExtractionRequest, ctx: _ExecContext
 ) -> ExtractionResult:
-    from .personal_production import _assert_source_stable, _stage_verified_copy
-
-    fd, before = pinned
-    copy_dir = None
+    budget = StagingBudget(
+        max_source_bytes=ctx.limits.max_source_bytes,
+        max_temp_bytes=ctx.limits.max_temp_bytes,
+        chunk_bytes=ctx.limits.staging_chunk_bytes,
+        deadline=ctx.deadline,
+        cancelled=ctx.cancelled,
+    )
+    staged = stage_verified_copy_bounded(pinned[0], ctx.stage_dir, req.expected_sha256, budget)
+    if not staged.ok or staged.copy_path is None:
+        return _refuse(staged.refusal_code or "SOURCE_STAGE_FAILED", staged.detail)
+    assert staged.copy_dir is not None
     try:
-        copy_dir, copy_path = _stage_verified_copy(fd, ctx.stage_dir, req.expected_sha256)
-        result = _run_staged_extraction(copy_path, req, ctx)
-        _assert_source_stable(fd, before)
-        return _refuse("CANCELLED") if ctx.cancelled() else result
-    except (OSError, ValueError) as exc:
-        code = "SOURCE_REVISION_CHANGED" if "SOURCE_REVISION_CHANGED" in str(exc) else "SOURCE_STAGE_FAILED"
-        return _refuse(code, str(exc))
+        return _finalize_pinned_run(pinned, staged.copy_path, req, ctx)
     finally:
-        if copy_dir is not None:
-            copy_dir.cleanup()
+        staged.copy_dir.cleanup()
 
 
 def _preflight_context(

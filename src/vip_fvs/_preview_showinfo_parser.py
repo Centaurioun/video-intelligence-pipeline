@@ -75,12 +75,15 @@ def _check_pts_time_consistent(raw_pts_time: str, pts: int, tb_num: int, tb_den:
     return abs(float(expected - exact_obs)) <= tol
 
 
-def _extract_showinfo_size(lines: list[str], token: str) -> tuple[int, int] | None:
+def _extract_showinfo_size(lines: list[str], token: str) -> tuple[int, int] | str:
     matched_line = next((ln for ln in lines if token in ln), "")
-    match = _SHOWINFO_SIZE_RE.search(matched_line)
-    if match is None:
-        return None
-    return int(match.group("w")), int(match.group("h"))
+    matches = list(_SHOWINFO_SIZE_RE.finditer(matched_line))
+    if len(matches) != 1:
+        return "SHOWINFO_DIMENSIONS_MISSING"
+    width, height = int(matches[0].group("w")), int(matches[0].group("h"))
+    if width <= 0 or height <= 0:
+        return "SHOWINFO_DIMENSIONS_INVALID"
+    return width, height
 
 
 def _validate_single_match(
@@ -112,8 +115,8 @@ def parse_showinfo_attribution(
     stderr_bytes: bytes,
     bounds: tuple[int, int],
     timebase: tuple[int, int],
-) -> tuple[int, tuple[int, int] | None] | str:
-    """Verify exact timebase, single frame, integer PTS bounds, and pts_time consistency."""
+) -> tuple[int, tuple[int, int]] | str:
+    """Verify exact timebase, single frame, integer PTS bounds, pts_time, and s:WxH."""
     showinfo_lines = _extract_showinfo_lines(stderr_bytes)
     joined = "\n".join(showinfo_lines)
     tb_err = _check_timebase_lines(joined, timebase[0], timebase[1])
@@ -127,4 +130,5 @@ def parse_showinfo_attribution(
     pts = _validate_single_match(matches[0], bounds, timebase)
     if isinstance(pts, str):
         return pts
-    return pts, _extract_showinfo_size(showinfo_lines, matches[0].group(0))
+    size = _extract_showinfo_size(showinfo_lines, matches[0].group(0))
+    return size if isinstance(size, str) else (pts, size)

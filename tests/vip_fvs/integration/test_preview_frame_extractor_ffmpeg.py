@@ -25,6 +25,8 @@ from _preview_ffmpeg_oracles import (
     make_distinct_color_segments,
     make_negative_origin_mkv,
     make_vfr_lossless_mkv,
+    patch_mp4_moov_elst,
+    patch_mp4_moov_raw_edts,
     png_mean_rgb,
     sha256_file,
 )
@@ -248,7 +250,7 @@ def test_refusals_for_edit_list_mismatched_metadata_dimensions_and_immutability(
     # Unsupported empty-dwell edit list refused fail-closed
     elst_clip = inject_empty_dwell_elst(clip, tmp_path / "elst_dwell.mp4")
     elst_res = extract_attributed_frame(
-        ExtractionRequest(elst_clip, sha256_file(elst_clip), 0, 0, 100000, 1, 1000),
+        ExtractionRequest(elst_clip, sha256_file(elst_clip), 0, 0, 100000, oracle.timebase_num, oracle.timebase_den),
         stage_dir=stage, options=opts,
     )
     assert not elst_res.ok and elst_res.refusal_code == "UNSUPPORTED_EDIT_LIST"
@@ -256,3 +258,64 @@ def test_refusals_for_edit_list_mismatched_metadata_dimensions_and_immutability(
     # Source bytes and mtime remain strictly unmodified
     assert sha256_file(clip) == before_sha
     assert clip.stat().st_mtime_ns == before_mtime
+
+
+def _make_base_mp4(ffmpeg: str, path: Path) -> Path:
+    subprocess.run(
+        [
+            ffmpeg, "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=red:s=64x48:d=1:r=5",
+            "-c:v", "mpeg4", "-pix_fmt", "yuv420p", str(path),
+        ],
+        check=True,
+        timeout=30,
+    )
+    return path
+
+
+def test_non_ftyp_rate2_elst_variant_refused_in_extraction(tmp_path: Path) -> None:
+    ffmpeg, ffprobe = _require_tools()
+    opts = ExtractionOptions(ffmpeg=ffmpeg, ffprobe=ffprobe)
+    clip = _make_base_mp4(ffmpeg, tmp_path / "rate_base.mp4")
+    oracle = build_independent_oracle(ffmpeg, ffprobe, clip, stream_index=0)
+    stage = tmp_path / "stage"
+
+    rate2 = patch_mp4_moov_elst(clip, tmp_path / "rate2_ftyp.mp4", [(1000, 0, 2, 0)])
+    r_ftyp = extract_attributed_frame(
+        ExtractionRequest(rate2, sha256_file(rate2), 0, 0, 100000, oracle.timebase_num, oracle.timebase_den),
+        stage_dir=stage, options=opts,
+    )
+    assert not r_ftyp.ok and r_ftyp.refusal_code == "UNSUPPORTED_EDIT_LIST"
+
+    raw_free = bytearray(rate2.read_bytes())
+    assert raw_free[4:8] == b"ftyp"
+    raw_free[4:8] = b"free"
+    free_clip = tmp_path / "rate2_free.bin"
+    free_clip.write_bytes(bytes(raw_free))
+    r_free = extract_attributed_frame(
+        ExtractionRequest(free_clip, sha256_file(free_clip), 0, 0, 100000, oracle.timebase_num, oracle.timebase_den),
+        stage_dir=stage, options=opts,
+    )
+    assert not r_free.ok and r_free.refusal_code == "UNSUPPORTED_EDIT_LIST"
+
+
+def test_malformed_truncated_and_nested_box_variants_refused_in_extraction(tmp_path: Path) -> None:
+    ffmpeg, ffprobe = _require_tools()
+    opts = ExtractionOptions(ffmpeg=ffmpeg, ffprobe=ffprobe)
+    clip = _make_base_mp4(ffmpeg, tmp_path / "box_base.mp4")
+    oracle = build_independent_oracle(ffmpeg, ffprobe, clip, stream_index=0)
+    stage = tmp_path / "stage"
+
+    trailing = tmp_path / "trailing_frag.mp4"
+    trailing.write_bytes(clip.read_bytes() + b"\x00\x01\x02")
+    trunc_top = tmp_path / "truncated_top.mp4"
+    trunc_top.write_bytes(clip.read_bytes() + b"\x00\x00\x00\x40free\x00\x00")
+    nested_frag = patch_mp4_moov_raw_edts(clip, tmp_path / "nested_frag.mp4", b"\x01\x02\x03")
+    nested_trunc = patch_mp4_moov_raw_edts(clip, tmp_path / "nested_trunc.mp4", b"\x00\x00\x00\x20elst\x00\x00")
+
+    for bad_clip in (trailing, trunc_top, nested_frag, nested_trunc):
+        res = extract_attributed_frame(
+            ExtractionRequest(bad_clip, sha256_file(bad_clip), 0, 0, 100000, oracle.timebase_num, oracle.timebase_den),
+            stage_dir=stage, options=opts,
+        )
+        assert not res.ok and res.refusal_code == "MALFORMED_CONTAINER_BOX"

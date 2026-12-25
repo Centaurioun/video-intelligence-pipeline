@@ -208,10 +208,58 @@ def _mp4_box(kind: bytes, payload: bytes) -> bytes:
     return struct.pack(">I4s", 8 + len(payload), kind) + payload
 
 
-def inject_empty_dwell_elst(mp4_path: Path, out_path: Path) -> Path:
-    """Create a minimal valid-header MP4 with an unsupported empty-dwell elst box."""
-    elst_payload = struct.pack(">4sIIihH", b"\x00\x00\x00\x00", 1, 1000, -1, 1, 0)
-    ftyp = _mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isom")
-    moov = _mp4_box(b"moov", _mp4_box(b"trak", _mp4_box(b"edts", _mp4_box(b"elst", elst_payload))))
-    out_path.write_bytes(ftyp + moov + mp4_path.read_bytes()[:64])
+def _iter_boxes(data: bytes) -> list[tuple[bytes, bytes]]:
+    boxes: list[tuple[bytes, bytes]] = []
+    pos = 0
+    while pos + 8 <= len(data):
+        size, kind = struct.unpack_from(">I4s", data, pos)
+        assert size >= 8 and pos + size <= len(data)
+        boxes.append((kind, data[pos + 8 : pos + size]))
+        pos += size
+    assert pos == len(data)
+    return boxes
+
+
+def _build_elst_payload(entries: list[tuple[int, int, int, int]]) -> bytes:
+    body = bytearray(struct.pack(">4sI", b"\x00\x00\x00\x00", len(entries)))
+    for seg_dur, media_time, rate_int, rate_frac in entries:
+        body.extend(struct.pack(">IihH", seg_dur, media_time, rate_int, rate_frac))
+    return bytes(body)
+
+
+def _patch_first_trak(moov_body: bytes, edts_box: bytes) -> bytes:
+    out = bytearray()
+    patched = False
+    for kind, body in _iter_boxes(moov_body):
+        if kind == b"trak" and not patched:
+            kept = b"".join(_mp4_box(k, b) for k, b in _iter_boxes(body) if k != b"edts")
+            out.extend(_mp4_box(b"trak", kept + edts_box))
+            patched = True
+        else:
+            out.extend(_mp4_box(kind, body))
+    assert patched
+    return bytes(out)
+
+
+def patch_mp4_moov_raw_edts(mp4_path: Path, out_path: Path, edts_body: bytes) -> Path:
+    """Patch a real FFmpeg MP4 (moov-at-end) to carry a raw edts box body."""
+    edts = _mp4_box(b"edts", edts_body)
+    out = bytearray()
+    for kind, body in _iter_boxes(mp4_path.read_bytes()):
+        out.extend(_mp4_box(b"moov", _patch_first_trak(body, edts)) if kind == b"moov" else _mp4_box(kind, body))
+    out_path.write_bytes(bytes(out))
     return out_path
+
+
+def patch_mp4_moov_elst(
+    mp4_path: Path,
+    out_path: Path,
+    entries: list[tuple[int, int, int, int]],
+) -> Path:
+    """Patch a real FFmpeg MP4 (moov-at-end) to carry a custom elst box."""
+    return patch_mp4_moov_raw_edts(mp4_path, out_path, _mp4_box(b"elst", _build_elst_payload(entries)))
+
+
+def inject_empty_dwell_elst(mp4_path: Path, out_path: Path) -> Path:
+    """Create a playable MP4 with an unsupported empty-dwell elst box."""
+    return patch_mp4_moov_elst(mp4_path, out_path, [(1000, -1, 1, 0)])
