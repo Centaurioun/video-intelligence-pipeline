@@ -151,13 +151,22 @@ def _stub_text_embedder(texts):
     return np.ones((len(list(texts)), 768), dtype=np.float32)
 
 
-def test_retrieve_explicit_real_callables_report_non_fake_provenance(tmp_path):
+@pytest.mark.parametrize(
+    ("fake_embedder", "generation_id", "space_id"),
+    [
+        pytest.param(False, "gen-real", "space-real", id="explicit_real"),
+        pytest.param(True, "gen-fake-explicit", "space-fake-explicit", id="explicit_fake"),
+    ],
+)
+def test_retrieve_explicit_callables_preserve_declared_fake_provenance(
+    tmp_path, fake_embedder, generation_id, space_id
+):
     calls = []
 
     class Engine:
         def build_generation_spec(self, space):
             calls.append(("build", space))
-            return SimpleNamespace(generation_id="gen-real", space_id="space-real")
+            return SimpleNamespace(generation_id=generation_id, space_id=space_id)
 
         def index_source(self, input_path, index_root, spec, image_embedder):
             calls.append(("index", image_embedder))
@@ -171,7 +180,7 @@ def test_retrieve_explicit_real_callables_report_non_fake_provenance(tmp_path):
         {"source_path": tmp_path / "source.mp4"},
         "target phrase",
         tmp_path / "index",
-        fake_embedder=False,
+        fake_embedder=fake_embedder,
         image_embedder=_stub_image_embedder,
         text_embedder=_stub_text_embedder,
         semantic_space=space,
@@ -183,42 +192,7 @@ def test_retrieve_explicit_real_callables_report_non_fake_provenance(tmp_path):
         ("index", _stub_image_embedder),
         ("query", _stub_text_embedder),
     ]
-    assert result.fake_embedder_used is False
-
-
-def test_retrieve_explicit_callables_preserve_fake_embedder_true(tmp_path):
-    calls = []
-
-    class Engine:
-        def build_generation_spec(self, space):
-            calls.append(("build", space))
-            return SimpleNamespace(generation_id="gen-fake-explicit", space_id="space-fake-explicit")
-
-        def index_source(self, input_path, index_root, spec, image_embedder):
-            calls.append(("index", image_embedder))
-
-        def query(self, index_root, spec, texts, text_embedder, *, top_k):
-            calls.append(("query", text_embedder))
-            return {text: () for text in texts}
-
-    space = _real_test_space()
-    result = adapter.retrieve(
-        {"source_path": tmp_path / "source.mp4"},
-        "target phrase",
-        tmp_path / "index",
-        fake_embedder=True,
-        image_embedder=_stub_image_embedder,
-        text_embedder=_stub_text_embedder,
-        semantic_space=space,
-        engine=Engine(),
-    )
-
-    assert calls == [
-        ("build", space),
-        ("index", _stub_image_embedder),
-        ("query", _stub_text_embedder),
-    ]
-    assert result.fake_embedder_used is True
+    assert result.fake_embedder_used is fake_embedder
 
 
 @pytest.mark.parametrize(

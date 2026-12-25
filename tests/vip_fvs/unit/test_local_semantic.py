@@ -122,19 +122,27 @@ def test_real_mode_never_falls_back_to_fake_helpers(monkeypatch, tmp_path):
     assert calls == {"image": 0, "text": 0}
 
 
-def test_explicit_configuration_preserves_space_and_declared_provenance(monkeypatch, tmp_path):
-    """The flag records provenance without replacing the supplied callables or space."""
+def _install_engine_spy(monkeypatch):
     observed = {}
 
     def index(_self, _source, _root, spec, image_embedder):
-        observed["index"] = (spec, image_embedder)
+        observed["image_embedder"] = image_embedder
+        observed["spec"] = spec
 
     def query(_self, _root, spec, texts, text_embedder, *, top_k):
-        observed["query"] = (spec, text_embedder, top_k)
+        observed["text_embedder"] = text_embedder
+        observed["query_spec"] = spec
+        observed["top_k"] = top_k
         return {texts[0]: ()}
 
     monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", index)
     monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "query", query)
+    return observed
+
+
+def test_explicit_configuration_preserves_space_and_declared_provenance(monkeypatch, tmp_path):
+    """The flag records provenance without replacing the supplied callables or space."""
+    observed = _install_engine_spy(monkeypatch)
 
     space = _real_space()
     result = adapter.retrieve(
@@ -147,9 +155,9 @@ def test_explicit_configuration_preserves_space_and_declared_provenance(monkeypa
         fake_embedder=True,
     )
 
-    assert observed["index"][1] is _stub_image_embedder
-    assert observed["query"][1] is _stub_text_embedder
-    assert observed["index"][0].space == space
+    assert observed["image_embedder"] is _stub_image_embedder
+    assert observed["text_embedder"] is _stub_text_embedder
+    assert observed["spec"].space == space
     assert result.fake_embedder_used is True
     assert result.space_id == build_generation_spec(space).space_id
 
@@ -223,51 +231,21 @@ def _closed_siglip2_profile() -> ModelProfile:
     )
 
 
-def test_retrieve_local_semantic_fake_runtime_reports_fake_provenance(monkeypatch, tmp_path):
-    observed = {}
-
-    def index(_self, _source, _root, spec, image_embedder):
-        observed["image_embedder"] = image_embedder
-        observed["spec"] = spec
-
-    def query(_self, _root, spec, texts, text_embedder, *, top_k):
-        observed["text_embedder"] = text_embedder
-        return {texts[0]: ()}
-
-    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", index)
-    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "query", query)
-
-    runtime = fake_runtime()
-    result = retrieve_local_semantic(
-        {"source_path": tmp_path / "source.mp4"},
-        "query",
-        tmp_path / "index",
-        runtime=runtime,
-    )
-
-    assert result.fake is True
-    assert result.fake_embedder_used is True
-    assert result.retrieval.fake_embedder_used is True
-    assert observed["image_embedder"] is runtime.image_embedder
-    assert observed["text_embedder"] is runtime.text_embedder
-    assert result.space_id == build_generation_spec(runtime.semantic_space).space_id
-
-
-def test_retrieve_local_semantic_build_fake_profile_runtime_reports_fake_provenance(monkeypatch, tmp_path):
-    observed = {}
-
-    def index(_self, _source, _root, spec, image_embedder):
-        observed["image_embedder"] = image_embedder
-        observed["spec"] = spec
-
-    def query(_self, _root, spec, texts, text_embedder, *, top_k):
-        observed["text_embedder"] = text_embedder
-        return {texts[0]: ()}
-
-    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", index)
-    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "query", query)
-
-    runtime = build_fake_profile_runtime(_closed_siglip2_profile())
+@pytest.mark.parametrize(
+    "runtime_factory",
+    [
+        pytest.param(fake_runtime, id="fake_runtime"),
+        pytest.param(
+            lambda: build_fake_profile_runtime(_closed_siglip2_profile()),
+            id="fake_profile_runtime",
+        ),
+    ],
+)
+def test_retrieve_local_semantic_fake_runtimes_report_fake_provenance(
+    monkeypatch, tmp_path, runtime_factory
+):
+    observed = _install_engine_spy(monkeypatch)
+    runtime = runtime_factory()
     result = retrieve_local_semantic(
         {"source_path": tmp_path / "source.mp4"},
         "query",
@@ -278,6 +256,7 @@ def test_retrieve_local_semantic_build_fake_profile_runtime_reports_fake_provena
     assert runtime.fake is True
     assert result.fake is True
     assert result.fake_embedder_used is True
+    assert result.retrieval.fake_embedder_used is True
     assert observed["image_embedder"] is runtime.image_embedder
     assert observed["text_embedder"] is runtime.text_embedder
     assert result.space_id == build_generation_spec(runtime.semantic_space).space_id
