@@ -367,6 +367,47 @@ extension PersonalLibraryManagementTests {
         XCTAssertFalse(ready)
     }
 
+    @MainActor
+    func testPlaybackControllerAwaitReadyToPlayTimesOutWithBoundedDuration() async {
+        let item = AVPlayerItem(url: URL(fileURLWithPath: "/nonexistent/vip-timeout-probe.mov"))
+        let clock = ContinuousClock()
+        let start = clock.now
+        let ready = await PlaybackController.awaitReadyToPlay(item, timeout: .milliseconds(40))
+        let elapsed = start.duration(to: clock.now)
+        XCTAssertFalse(ready)
+        XCTAssertLessThan(elapsed, .seconds(2))
+    }
+
+    @MainActor
+    func testPlaybackControllerAwaitReadyToPlayRejectsNonPositiveTimeoutWhenUnready() async {
+        let item = AVPlayerItem(url: URL(fileURLWithPath: "/nonexistent/vip-zero-timeout-probe.mov"))
+        let readyZero = await PlaybackController.awaitReadyToPlay(item, timeout: .zero)
+        let readyNegative = await PlaybackController.awaitReadyToPlay(item, timeout: .milliseconds(-10))
+        XCTAssertFalse(readyZero)
+        XCTAssertFalse(readyNegative)
+    }
+
+    @MainActor
+    func testPlaybackControllerSeekWhenReadyFailsClosedOnMissingItemOrTimeout() async {
+        let emptyPlayer = AVPlayer()
+        let missingItemResult = await PlaybackController.seekWhenReady(
+            player: emptyPlayer,
+            to: .zero,
+            readinessTimeout: .milliseconds(40)
+        )
+        XCTAssertFalse(missingItemResult)
+
+        let item = AVPlayerItem(url: URL(fileURLWithPath: "/nonexistent/vip-seek-timeout-probe.mov"))
+        let player = AVPlayer(playerItem: item)
+        defer { player.pause() }
+        let timedOutResult = await PlaybackController.seekWhenReady(
+            player: player,
+            to: .zero,
+            readinessTimeout: .milliseconds(40)
+        )
+        XCTAssertFalse(timedOutResult)
+    }
+
     func testSavedCollectionReferenceFormattingAndErrorMapping() throws {
         let hit = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
         {"occurrence_id":"occ-1","window_fingerprint":"fp-1","score":0.9,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}

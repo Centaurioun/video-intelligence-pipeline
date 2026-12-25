@@ -1404,18 +1404,33 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         "--personal-local-library-processor-digest", "synthetic-processor",
     ] }
 
+    nonisolated private static let defaultSyntheticPlaybackSegments: [PlaybackSegmentMapping] = [
+        PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: .zero, duration: CMTime(value: 1000, timescale: 1)),
+            target: CMTimeRange(start: .zero, duration: CMTime(value: 1000, timescale: 1))
+        ),
+    ]
+
     private func configuredModel(
         child: AcknowledgementBarrierChild,
         seekPlaybackPlayer: @escaping (AVPlayer, CMTime, @escaping (Bool) -> Void) -> Void = { _, _, completion in completion(true) },
+        loadPlaybackVideoSegments: (@Sendable (URL) async throws -> [PlaybackSegmentMapping]?)? = { _ in
+            MediaWorkspaceIntegrationTests.defaultSyntheticPlaybackSegments
+        },
         includeMediaPresentation: Bool = true
     ) -> DiscoveryModel {
         let mediaArguments = includeMediaPresentation ? [
             "--media-presentation-config", "/synthetic/config.json",
             "--expected-media-presentation-config-sha256", String(repeating: "d", count: 64),
         ] : []
-        let model = DiscoveryModel(launcherArguments: personalLocalArguments + mediaArguments,
-           bridge: PythonBridge(controller: child), makePlaybackPlayer: { _ in AVPlayer() },
-           seekPlaybackPlayer: seekPlaybackPlayer)
+        let model = DiscoveryModel(
+            launcherArguments: personalLocalArguments + mediaArguments,
+            bridge: PythonBridge(controller: child),
+            makePlaybackPlayer: { _ in AVPlayer() },
+            seekPlaybackPlayer: seekPlaybackPlayer,
+            loadPlaybackVideoSegments: loadPlaybackVideoSegments
+        )
         model.discoverSearchMode = .personalLocal
         return model
     }
@@ -1746,6 +1761,277 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
 
         XCTAssertNil(model.player, "Stale AVPlayer must be cleared when fresh playback authorization is refused.")
         XCTAssertFalse(model.ownsPlayer(for: .candidate("collection:c-1:s-1")))
+    }
+
+    private func makeBindingEligibleVideoHit(
+        startPTS: Int = 9001,
+        endPTSExclusive: Int = 18001,
+        timebaseNum: Int = 1001,
+        timebaseDen: Int = 30000
+    ) -> BridgeVideoHit {
+        BridgeVideoHit(
+            rank: 1,
+            score: 0.9,
+            representation_kind: "VIDEO_WINDOW",
+            generation_id: "g-1",
+            revision_id: "r-1",
+            video_space_id: "vs-1",
+            vector_row_id: 1,
+            expected_ordinal: 0,
+            window_fingerprint: String(repeating: "d", count: 64),
+            source_sha256: String(repeating: "a", count: 64),
+            stream_index: 0,
+            start_pts: startPTS,
+            end_pts_exclusive: endPTSExclusive,
+            timebase_num: timebaseNum,
+            timebase_den: timebaseDen,
+            evidence_class: "MATCHED",
+            binding_eligible: true,
+            occurrence_id: "occ-1",
+            source_revision_id: "rev-1",
+            occurrence_bindings: nil
+        )
+    }
+
+    func testCollectionSeekAcceptsPrimingOffsetEditListAndSeeksMappedPresentationTime() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        var observedTime: CMTime?
+        let primingSegments = [
+            PlaybackSegmentMapping(
+                isEmpty: false,
+                source: CMTimeRange(start: CMTime(value: 1024, timescale: 12_288), duration: CMTime(value: 500, timescale: 1)),
+                target: CMTimeRange(start: .zero, duration: CMTime(value: 500, timescale: 1))
+            ),
+        ]
+        let model = configuredModel(
+            child: child,
+            seekPlaybackPlayer: { _, time, completion in
+                observedTime = time
+                completion(true)
+            },
+            loadPlaybackVideoSegments: { _ in primingSegments }
+        )
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
+        model.savedSelections = [selection]
+
+        model.resolveSavedSeekAction(selection)()
+        for _ in 0..<300 where model.collectionSeekStatus["s-1"]?.contains("completed") != true { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertEqual(model.collectionSeekStatus["s-1"], "Source seek completed · PTS 9001 · timebase 1001/30000.")
+        XCTAssertEqual(CMTimeGetSeconds(try XCTUnwrap(observedTime)), 9001.0 * 1001.0 / 30000.0, accuracy: 0.000001)
+        XCTAssertNotNil(model.player)
+    }
+
+    func testCollectionSeekFailsClosedOnEmptySegmentGapOverlapWarpAndMissingTrack() async throws {
+        let cases: [(String, [PlaybackSegmentMapping]?, String)] = [
+            (
+                "leading empty segment",
+                [
+                    PlaybackSegmentMapping(
+                        isEmpty: true,
+                        source: CMTimeRange(start: .zero, duration: .zero),
+                        target: CMTimeRange(start: .zero, duration: CMTime(value: 400, timescale: 1))
+                    ),
+                    PlaybackSegmentMapping(
+                        isEmpty: false,
+                        source: CMTimeRange(start: .zero, duration: CMTime(value: 200, timescale: 1)),
+                        target: CMTimeRange(start: CMTime(value: 400, timescale: 1), duration: CMTime(value: 200, timescale: 1))
+                    ),
+                ],
+                "edit-list or track segment mapping rejected"
+            ),
+            (
+                "gapped target timeline",
+                [
+                    PlaybackSegmentMapping(
+                        isEmpty: false,
+                        source: CMTimeRange(start: .zero, duration: CMTime(value: 200, timescale: 1)),
+                        target: CMTimeRange(start: .zero, duration: CMTime(value: 200, timescale: 1))
+                    ),
+                    PlaybackSegmentMapping(
+                        isEmpty: false,
+                        source: CMTimeRange(start: CMTime(value: 200, timescale: 1), duration: CMTime(value: 300, timescale: 1)),
+                        target: CMTimeRange(start: CMTime(value: 210, timescale: 1), duration: CMTime(value: 300, timescale: 1))
+                    ),
+                ],
+                "edit-list or track segment mapping rejected"
+            ),
+            (
+                "overlapping target timeline",
+                [
+                    PlaybackSegmentMapping(
+                        isEmpty: false,
+                        source: CMTimeRange(start: .zero, duration: CMTime(value: 210, timescale: 1)),
+                        target: CMTimeRange(start: .zero, duration: CMTime(value: 210, timescale: 1))
+                    ),
+                    PlaybackSegmentMapping(
+                        isEmpty: false,
+                        source: CMTimeRange(start: CMTime(value: 210, timescale: 1), duration: CMTime(value: 300, timescale: 1)),
+                        target: CMTimeRange(start: CMTime(value: 200, timescale: 1), duration: CMTime(value: 300, timescale: 1))
+                    ),
+                ],
+                "edit-list or track segment mapping rejected"
+            ),
+            (
+                "duration-warped segment",
+                [
+                    PlaybackSegmentMapping(
+                        isEmpty: false,
+                        source: CMTimeRange(start: .zero, duration: CMTime(value: 500, timescale: 1)),
+                        target: CMTimeRange(start: .zero, duration: CMTime(value: 450, timescale: 1))
+                    ),
+                ],
+                "edit-list or track segment mapping rejected"
+            ),
+            (
+                "missing video track",
+                nil,
+                "no video track"
+            ),
+        ]
+
+        for (label, segments, expectedFragment) in cases {
+            let child = AcknowledgementBarrierChild(imageData: Data())
+            var seekInvoked = false
+            let model = configuredModel(
+                child: child,
+                seekPlaybackPlayer: { _, _, completion in
+                    seekInvoked = true
+                    completion(true)
+                },
+                loadPlaybackVideoSegments: { _ in segments }
+            )
+            model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+            let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
+            model.savedSelections = [selection]
+
+            model.resolveSavedSeekAction(selection)()
+            for _ in 0..<300 where model.isWorking { try await Task.sleep(for: .milliseconds(5)) }
+
+            XCTAssertFalse(seekInvoked, "Seek must not be invoked for \(label)")
+            XCTAssertNil(model.player, "Player must be cleared for \(label)")
+            let status = try XCTUnwrap(model.collectionSeekStatus["s-1"], "Missing status for \(label)")
+            XCTAssertTrue(status.contains("Source timing validation failed"), "Unexpected status for \(label): \(status)")
+            XCTAssertTrue(status.contains(expectedFragment), "Expected '\(expectedFragment)' in status for \(label): \(status)")
+            XCTAssertFalse(status.contains("refused"), "Timing rejection must not masquerade as authorization refusal for \(label): \(status)")
+            XCTAssertFalse(status.contains("completed"), "Timing rejection must not claim seek completion for \(label): \(status)")
+        }
+    }
+
+    func testVideoHitOriginalPlaybackAcceptsPrimingOffsetAndFailsClosedOnUnsupportedEditList() async throws {
+        let primingSegments = [
+            PlaybackSegmentMapping(
+                isEmpty: false,
+                source: CMTimeRange(start: CMTime(value: 1024, timescale: 12_288), duration: CMTime(value: 500, timescale: 1)),
+                target: CMTimeRange(start: .zero, duration: CMTime(value: 500, timescale: 1))
+            ),
+        ]
+        let hit = makeBindingEligibleVideoHit()
+
+        let validChild = AcknowledgementBarrierChild(imageData: Data())
+        var observedTime: CMTime?
+        let validModel = configuredModel(
+            child: validChild,
+            seekPlaybackPlayer: { _, time, completion in
+                observedTime = time
+                completion(true)
+            },
+            loadPlaybackVideoSegments: { _ in primingSegments }
+        )
+        validModel.selectedVideoHit = hit
+        validModel.playVideoHitOriginalSource(hit)
+        for _ in 0..<300 where validModel.isWorking { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertEqual(validChild.operationCount("source_identity_playback"), 1)
+        XCTAssertEqual(validModel.previewStatus, "Source seek completed · PTS 9001 · timebase 1001/30000.")
+        XCTAssertEqual(CMTimeGetSeconds(try XCTUnwrap(observedTime)), 9001.0 * 1001.0 / 30000.0, accuracy: 0.000001)
+        XCTAssertNotNil(validModel.player)
+
+        let invalidCases: [(String, [PlaybackSegmentMapping]?, String)] = [
+            (
+                "empty target segment",
+                [
+                    PlaybackSegmentMapping(
+                        isEmpty: true,
+                        source: CMTimeRange(start: .zero, duration: .zero),
+                        target: CMTimeRange(start: .zero, duration: CMTime(value: 400, timescale: 1))
+                    ),
+                    PlaybackSegmentMapping(
+                        isEmpty: false,
+                        source: CMTimeRange(start: .zero, duration: CMTime(value: 200, timescale: 1)),
+                        target: CMTimeRange(start: CMTime(value: 400, timescale: 1), duration: CMTime(value: 200, timescale: 1))
+                    ),
+                ],
+                "edit-list or track segment mapping rejected"
+            ),
+            (
+                "duration warp",
+                [
+                    PlaybackSegmentMapping(
+                        isEmpty: false,
+                        source: CMTimeRange(start: .zero, duration: CMTime(value: 500, timescale: 1)),
+                        target: CMTimeRange(start: .zero, duration: CMTime(value: 450, timescale: 1))
+                    ),
+                ],
+                "edit-list or track segment mapping rejected"
+            ),
+            (
+                "missing video track",
+                nil,
+                "no video track"
+            ),
+        ]
+
+        for (label, segments, expectedFragment) in invalidCases {
+            let child = AcknowledgementBarrierChild(imageData: Data())
+            var seekInvoked = false
+            let model = configuredModel(
+                child: child,
+                seekPlaybackPlayer: { _, _, completion in
+                    seekInvoked = true
+                    completion(true)
+                },
+                loadPlaybackVideoSegments: { _ in segments }
+            )
+            model.selectedVideoHit = hit
+            model.playVideoHitOriginalSource(hit)
+            for _ in 0..<300 where model.isWorking { try await Task.sleep(for: .milliseconds(5)) }
+
+            XCTAssertFalse(seekInvoked, "Video-hit seek must not run for \(label)")
+            XCTAssertNil(model.player, "Video-hit player must be cleared for \(label)")
+            XCTAssertTrue(model.previewStatus.contains("Source timing validation failed"), "Unexpected previewStatus for \(label): \(model.previewStatus)")
+            XCTAssertTrue(model.previewStatus.contains(expectedFragment), "Expected '\(expectedFragment)' in previewStatus for \(label): \(model.previewStatus)")
+            XCTAssertFalse(model.previewStatus.contains("completed"), "Video-hit timing rejection must not report seek completion for \(label)")
+        }
+    }
+
+    func testDefaultSeekPlaybackPlayerFailsClosedWhenPlayerItemIsNotReady() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        let model = DiscoveryModel(
+            launcherArguments: personalLocalArguments,
+            bridge: PythonBridge(controller: child),
+            makePlaybackPlayer: { _ in AVPlayer() },
+            loadPlaybackVideoSegments: { _ in MediaWorkspaceIntegrationTests.defaultSyntheticPlaybackSegments }
+        )
+        model.discoverSearchMode = .personalLocal
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let selection = try JSONDecoder().decode(BridgeSavedSelection.self, from: Data(#"{"selection_id":"s-1","collection_id":"c-1","occurrence_id":"occ-1","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"pts":9001,"timebase_num":1001,"timebase_den":30000}"#.utf8))
+        model.savedSelections = [selection]
+
+        model.resolveSavedSeekAction(selection)()
+        for _ in 0..<300 where model.isWorking { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertNil(model.player)
+        XCTAssertEqual(model.collectionSeekStatus["s-1"], "Playback authorized · source seek failed.")
+
+        let hit = makeBindingEligibleVideoHit()
+        model.selectedVideoHit = hit
+        model.playVideoHitOriginalSource(hit)
+        for _ in 0..<300 where model.isWorking { try await Task.sleep(for: .milliseconds(5)) }
+
+        XCTAssertNil(model.player)
+        XCTAssertEqual(model.previewStatus, "Playback authorized · source seek failed.")
     }
 
 }
