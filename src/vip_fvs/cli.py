@@ -679,6 +679,10 @@ def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_multi.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
     query_multi.add_argument("--model-profile-json", default=None,
                              help="closed profile identity for an explicitly fake synthetic query")
+    query_multi.add_argument("--pilot-authorization", default=None,
+                             help="exact owner authorization artifact")
+    query_multi.add_argument("--output-root", default=None,
+                             help="authorization-bound local output root")
     query_multi.add_argument("--model-root", default=None)
     query_multi.add_argument("--model-identity", default=None)
     query_multi.add_argument("--model-revision", default=None)
@@ -890,7 +894,9 @@ def _load_product_authorization(path: str | Path | None) -> Any:
     from .pilot_authorization import PilotAuthorizationError
     from .coordinator import load_index_local_authorization
     try:
-        return load_index_local_authorization(Path(path))
+        candidate = Path(path)
+        _validate_cli_input_file_nofollow(candidate, "PILOT_AUTHORIZATION")
+        return load_index_local_authorization(candidate)
     except (OSError, ValueError, PilotAuthorizationError) as exc:
         raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
 
@@ -905,17 +911,15 @@ def _apply_authorized_model_defaults(args: Any, authorization: Any) -> None:
 
 
 def _require_product_model_inputs(args: Any, *, index_operation: bool) -> Any:
+    del index_operation
     required = {
         "--model-root": args.model_root,
         "--model-identity": args.model_identity,
         "--model-revision": args.model_revision,
         "--weights-sha256": args.weights_sha256,
+        "--pilot-authorization": getattr(args, "pilot_authorization", None),
+        "--output-root": getattr(args, "output_root", None),
     }
-    if index_operation:
-        required.update({
-            "--pilot-authorization": getattr(args, "pilot_authorization", None),
-            "--output-root": getattr(args, "output_root", None),
-        })
     missing = [name for name, value in required.items() if not value]
     if missing:
         raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:" + ",".join(missing))
@@ -972,21 +976,39 @@ def _validate_index_product_authorization(
 
 
 def _validate_query_product_authorization(
-    args: Any, authorization: Any, model_contract: Any
+    args: Any, authorization: Any, model_contract: Any, *, runtime: Any = None,
 ) -> None:
     from .pilot_authorization import PilotAuthorizationError, _same_path, require_snapshot_lifecycle
     try:
         require_snapshot_lifecycle(authorization, required_stages={"query"})
-        if getattr(args, "index_root", None) and not _same_path(authorization.index_root, Path(args.index_root)):
+        index_root = getattr(args, "index_root", None)
+        if not index_root or not _same_path(authorization.index_root, Path(index_root)):
             raise ValueError("PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
-        if args.output_root and not _same_path(authorization.output_root, Path(args.output_root)):
+        expected_index_digest = hashlib.sha256(
+            json.dumps(str(Path(index_root).resolve()), sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        if authorization.index_digest != expected_index_digest:
+            raise ValueError("PILOT_AUTHORIZATION_INDEX_DIGEST_MISMATCH")
+        if not getattr(args, "output_root", None) or not _same_path(authorization.output_root, Path(args.output_root)):
             raise ValueError("PILOT_AUTHORIZATION_OUTPUT_ROOT_MISMATCH")
         if not _same_path(authorization.model_root, model_contract.model_root):
             raise ValueError("PILOT_AUTHORIZATION_MODEL_ROOT_MISMATCH")
+        if not authorization.model_identity or getattr(args, "model_identity", None) != authorization.model_identity:
+            raise ValueError("PILOT_AUTHORIZATION_MODEL_IDENTITY_MISMATCH")
         if model_contract.model_revision != authorization.model_revision:
             raise ValueError("PILOT_AUTHORIZATION_MODEL_REVISION_MISMATCH")
         if model_contract.weights_sha256 != authorization.weights_sha256:
             raise ValueError("PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
+        if not isinstance(authorization.semantic_space_id, str) or not authorization.semantic_space_id.strip():
+            raise ValueError("PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
+        if runtime is not None:
+            from persistent_local_index.model_space import semantic_space_id
+            try:
+                runtime_space_id = semantic_space_id(runtime.semantic_space)
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH") from exc
+            if authorization.semantic_space_id != runtime_space_id:
+                raise ValueError("PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
     except (OSError, ValueError, PilotAuthorizationError) as exc:
         raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
 
@@ -1022,13 +1044,16 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     if authorization is not None:
         _apply_authorized_model_defaults(args, authorization)
     model_contract = _require_product_model_inputs(args, index_operation=index_operation)
-    if authorization is not None:
-        if index_operation:
-            _validate_index_product_authorization(args, authorization, model_contract)
-        else:
-            _validate_query_product_authorization(args, authorization, model_contract)
+    if authorization is None:
+        raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:--pilot-authorization")
+    if index_operation:
+        _validate_index_product_authorization(args, authorization, model_contract)
+    else:
+        _validate_query_product_authorization(args, authorization, model_contract)
     runtime = _real_runtime(args)
     _validate_product_runtime_identity(args, runtime)
+    if not index_operation:
+        _validate_query_product_authorization(args, authorization, model_contract, runtime=runtime)
     return runtime, authorization
 
 
@@ -1836,7 +1861,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
         if args.command in {"analyze-local", "index-local", "index-multi", "query-local", "query-multi"}:
             message = str(exc)
-            safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "PRODUCT_COMMAND_FAILED"
+            if (re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message)
+                    or re.fullmatch(
+                        r"REAL_MODE_EXPLICIT_INPUTS_REQUIRED:(?:--[a-z0-9-]+)(?:,--[a-z0-9-]+){0,11}",
+                        message,
+                    )):
+                safe_code = message
+            else:
+                safe_code = "PRODUCT_COMMAND_FAILED"
             error_code = safe_code if args.command == "analyze-local" else "PRODUCT_COMMAND_FAILED"
             print(json.dumps({"command": args.command, "error_code": error_code,
                               "error_type": type(exc).__name__, "error": safe_code}, sort_keys=True))
