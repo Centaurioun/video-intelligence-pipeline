@@ -459,4 +459,3 @@ def test_declared_tool_schemas_match_runtime_argument_validation() -> None:
     }
     jsonschema.validate(instance=vis_str_preview, schema=vis_schema)
     assert mcp_server._valid_arguments("inspect_visual_evidence", vis_str_preview) is True
-

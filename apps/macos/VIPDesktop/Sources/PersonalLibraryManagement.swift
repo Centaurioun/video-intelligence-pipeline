@@ -537,7 +537,7 @@ struct PersonalLibraryManagementView: View {
                                                     Image(nsImage: preview).resizable().scaledToFit()
                                                         .frame(width: 150, height: 86)
                                                 } else {
-                                                    Text(previewStates[sample.id]?.accessibilityDescription ?? "Cached sample unavailable")
+                                                    Text(previewStates[sample.id]?.resolved(hasImage: false).accessibilityDescription ?? "Cached sample unavailable")
                                                         .font(.caption).frame(width: 150, height: 86)
                                                 }
                                                 Text(verbatim: SourceTimingFormatting.windowSummary(

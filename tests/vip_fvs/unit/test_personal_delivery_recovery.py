@@ -541,4 +541,3 @@ def test_run_surface_mcp_maps_domain_and_unhandled_errors(
     assert crash_payload == {"status": "ERROR", "error_code": "DISCOVERY_FAILED"}
     assert "candidates" not in crash_payload
     assert "/private" not in content[0].text
-
