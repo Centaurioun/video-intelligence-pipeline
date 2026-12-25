@@ -26,6 +26,7 @@ import math
 import re
 import subprocess
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from pathlib import Path
 
@@ -208,6 +209,81 @@ def probe_stream_pts(video: Path, info: StreamInfo) -> frozenset[int]:
     return frozenset(stream_pts)
 
 
+def _matches_showinfo_time(
+    text_time: Fraction, pts: int, num: int, den: int, *, legacy_format: bool = False
+) -> bool:
+    """Check FFmpeg av_ts_make_time_string2 text without changing native PTS.
+
+    FFmpeg formats the double product of av_q2d(time_base) and PTS with
+    six fractional digits, increasing precision below one second. Compare
+    numeric values so equivalent decimal and scientific notation are accepted.
+    This check cannot distinguish native PTS values with identical text.
+    """
+    if pts < 0 or text_time < 0:
+        return False
+    value = (num / den) * pts
+    if not math.isfinite(value):
+        return False
+    if legacy_format:
+        return text_time == Fraction(Decimal(format(value, ".6g")))
+    exponent = math.floor(math.log10(value)) if value else 0
+    precision = -exponent + 5 if exponent < 0 else 6
+    expected = Fraction(Decimal(format(value, f".{precision}f")))
+    return text_time == expected
+
+
+def _validate_filter_timebases(stderr: str, info: StreamInfo) -> None:
+    filter_timebases = SHOWINFO_CONFIG_TIMEBASE.findall(stderr)
+    if not filter_timebases:
+        raise ValueError("FILTER_TIMEBASE_MISSING")
+    for raw_timebase in filter_timebases:
+        try:
+            n, d = (int(value) for value in raw_timebase.split("/", 1))
+        except (ValueError, TypeError):
+            raise ValueError(f"FILTER_TIMEBASE_INVALID:{raw_timebase!r}")
+        if n <= 0 or d <= 0:
+            raise ValueError(f"FILTER_TIMEBASE_INVALID:{raw_timebase!r}")
+        if n * info.timebase_den != info.timebase_num * d:
+            raise ValueError(f"FILTER_TIMEBASE_MISMATCH:{n}/{d}!={info.timebase_num}/{info.timebase_den}")
+
+
+def _uses_legacy_showinfo_format(stderr: str) -> bool:
+    # FFmpeg 6 and earlier use %g. Version 7+ uses fixed fractional
+    # precision. Reject unknown banners and future major versions until
+    # their formatting has been qualified. Captured test logs can omit the
+    # banner and are checked against the current format.
+    version = re.search(r"(?m)^ffmpeg version (?:n)?(\d+)(?:[.\s-]|$)", stderr)
+    if ("ffmpeg version " in stderr and not version) or (version and int(version.group(1)) > 9):
+        raise ValueError("UNSUPPORTED_FFMPEG_VERSION")
+    return bool(version and int(version.group(1)) <= 6)
+
+
+def _sample_timing(match: re.Match[str], info: StreamInfo, legacy_format: bool) -> tuple[int, Fraction]:
+    raw_pts_time = match.group("pts_time")
+    try:
+        pts_time = float(raw_pts_time)
+        exact_time = Fraction(Decimal(raw_pts_time))
+    except (ValueError, InvalidOperation, ZeroDivisionError) as exc:
+        raise ValueError(f"INVALID_PTS_TIME:{raw_pts_time!r}") from exc
+    if not math.isfinite(pts_time) or pts_time < 0:
+        raise ValueError(f"INVALID_PTS_TIME:{raw_pts_time!r}")
+    raw_pts = match.group("pts")
+    if raw_pts is None:
+        raise ValueError("SAMPLE_PTS_NOT_OBSERVED")
+    if not re.fullmatch(r"[0-9]+", raw_pts):
+        raise ValueError(f"INVALID_PTS:{raw_pts!r}")
+    pts = int(raw_pts)
+    reconstructed = Fraction(pts * info.timebase_num, info.timebase_den)
+    if not _matches_showinfo_time(
+        exact_time, pts, info.timebase_num, info.timebase_den, legacy_format=legacy_format
+    ):
+        raise ValueError(
+            f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts_time}:{pts}:"
+            f"{info.timebase_num}/{info.timebase_den}"
+        )
+    return pts, reconstructed
+
+
 def sample_one_pass(
     video: Path, every_seconds: float, staging_dir: Path, *, stream_index: int | None = None
 ) -> list[SampledFrame]:
@@ -227,12 +303,15 @@ def sample_one_pass(
     for stale in staging_dir.glob("s_*.png"):
         stale.unlink()
 
+    # Select on a relative clock while retaining source-native PTS in showinfo.
+    # Subtract integer-domain origins before scaling to avoid cancellation
+    # when a stream begins far from zero.
     expression = (
-        "select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,%s)',showinfo"
-        % every_seconds
+        "select='isnan(prev_selected_pts)+gte((pts-start_pts)*TB-"
+        "(prev_selected_pts-start_pts)*TB\\,%s)',showinfo" % every_seconds
     )
     completed = subprocess.run(
-        ["ffmpeg", "-v", "info", "-i", str(video), "-map", f"0:{info.stream_index}", "-vf", expression,
+        ["ffmpeg", "-v", "info", "-copyts", "-i", str(video), "-map", f"0:{info.stream_index}", "-vf", expression,
          "-fps_mode", "passthrough", "-y", str(staging_dir / "s_%06d.png")],
         capture_output=True, text=True, check=True,
     )
@@ -240,38 +319,21 @@ def sample_one_pass(
     if not images:
         raise ValueError("NO_SAMPLES")
 
-    filter_timebases = SHOWINFO_CONFIG_TIMEBASE.findall(completed.stderr)
-    if not filter_timebases:
-        raise ValueError("FILTER_TIMEBASE_MISSING")
-    for raw_timebase in filter_timebases:
-        try:
-            n, d = (int(value) for value in raw_timebase.split("/", 1))
-        except (ValueError, TypeError):
-            raise ValueError(f"FILTER_TIMEBASE_INVALID:{raw_timebase!r}")
-        if n <= 0 or d <= 0:
-            raise ValueError(f"FILTER_TIMEBASE_INVALID:{raw_timebase!r}")
-        if n * info.timebase_den != info.timebase_num * d:
-            raise ValueError(f"FILTER_TIMEBASE_MISMATCH:{n}/{d}!={info.timebase_num}/{info.timebase_den}")
+    _validate_filter_timebases(completed.stderr, info)
     matches = list(SHOWINFO_FRAME_TIMING.finditer(completed.stderr))
     if len(matches) != len(images):
         raise ValueError(f"SAMPLE_PTS_MISMATCH:{len(images)}!={len(matches)}")
 
+    legacy_format = _uses_legacy_showinfo_format(completed.stderr)
     stream_pts = probe_stream_pts(video, info)
-
     frames: list[SampledFrame] = []
     for image_path, match in zip(images, matches):
-        raw_pts = match.group("pts")
-        if raw_pts is None:
-            raise ValueError("SAMPLE_PTS_NOT_OBSERVED")
-        if not re.fullmatch(r"[0-9]+", raw_pts):
-            raise ValueError(f"INVALID_PTS:{raw_pts!r}")
-        pts = int(raw_pts)
-        if pts < 0 or pts not in stream_pts:
+        pts, reconstructed = _sample_timing(match, info, legacy_format)
+        if pts not in stream_pts:
             raise ValueError(
                 f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts}:"
                 f"{info.timebase_num}/{info.timebase_den}"
             )
-        pts_time = float(Fraction(pts * info.timebase_num, info.timebase_den))
         if frames and pts == frames[-1].pts:
             raise ValueError(f"DUPLICATE_PTS:{pts}")
         if frames and pts < frames[-1].pts:
@@ -279,7 +341,7 @@ def sample_one_pass(
         frames.append(
             SampledFrame(
                 pts=pts,
-                pts_time=pts_time,
+                pts_time=float(reconstructed),
                 timebase_num=info.timebase_num,
                 timebase_den=info.timebase_den,
                 timestamp_human=readable_timestamp(pts, info.timebase_num, info.timebase_den),
