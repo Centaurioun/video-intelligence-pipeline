@@ -188,21 +188,15 @@ class DeliveryService(LibraryManagement):
         jobs = JobStore(self.state / "jobs")
         key = job.job_id
         try:
-            with (
-                WriterLock(self.state / "preparation.lock"),
-                tempfile.TemporaryDirectory(dir=self.state) as tmp,
-                PreviewStagingSession(self.preview_service, job.library_id, key) as preview_session,
-            ):
+            with (WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp,
+                  PreviewStagingSession(self.preview_service, job.library_id, key) as preview_session):
                 def cancelled():
                     return jobs.get(key).state != "PREPARING"
                 inventory = scan_inventory(source)
                 from .personal_library_publication import reuse_current
                 if reuse_current(self.index, source, inventory, jobs, job):
                     return
-                spec, units = prepare_library(
-                    source, inventory, Path(tmp), cancelled,
-                    preview_sink=preview_session.make_sink(),
-                )
+                spec, units = prepare_library(source, inventory, Path(tmp), cancelled, preview_sink=preview_session.make_sink())
                 if scan_inventory(source, previous=inventory) != inventory:
                     raise ValueError("SOURCE_REVISION_CHANGED")
                 identity = build_video_identity(spec)
@@ -233,7 +227,6 @@ class DeliveryService(LibraryManagement):
                         jobs.complete_cancellation(key, Terminal())
                         return
                     except Exception as exc:
-                        from .personal_model_client import PersonalModelExecutionError
                         if (isinstance(exc, PersonalModelExecutionError)
                                 and getattr(exc, "code", str(exc)) in {"CANCELED", "WORKER_REQUEST_CANCELED"}
                                 and jobs.get(key).state == "CANCELLING"):

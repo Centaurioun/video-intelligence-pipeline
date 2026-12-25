@@ -114,18 +114,24 @@ def _build_stub_spec(root, entry, window: OrderedVideoWindow) -> tuple[VideoBuil
     return spec, (VideoWindowUnit(entry, window, (binding,)),)
 
 
-def _make_stub_prepare_library(raw_png: bytes, timing: dict | None = None):
-    cfg = timing or {"start_pts": 90_000, "frame_pts": 93_600, "end_pts_exclusive": 270_000}
+class _StubPrepareLibrary:
+    def __init__(self, raw_png: bytes, timing: dict | None = None) -> None:
+        self._raw_png = raw_png
+        self._cfg = timing or {"start_pts": 90_000, "frame_pts": 93_600, "end_pts_exclusive": 270_000}
 
-    def _prepare(root, inventory, *_args, preview_sink=None):
+    def __call__(self, *args, **kwargs):
+        root, inventory = args[0], args[1]
+        preview_sink = kwargs.get("preview_sink")
         entry = inventory.entries[0]
-        frame, window = _build_stub_window(entry, raw_png, cfg)
+        frame, window = _build_stub_window(entry, self._raw_png, self._cfg)
         spec, units = _build_stub_spec(root, entry, window)
         if preview_sink is not None:
-            preview_sink(entry=entry, window=window, frame=frame, raw_bytes=raw_png)
+            preview_sink(entry=entry, window=window, frame=frame, raw_bytes=self._raw_png)
         return spec, units
 
-    return _prepare
+
+def _make_stub_prepare_library(raw_png: bytes, timing: dict | None = None):
+    return _StubPrepareLibrary(raw_png, timing)
 
 
 def _create_delivery_env(tmp_path: Path):
