@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "repository": "Centaurioun/video-intelligence-pipeline",
+  "expected_visibility": "PUBLIC",
+  "decision": "ADR-0005"
+}

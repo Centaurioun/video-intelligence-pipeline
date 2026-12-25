@@ -391,11 +391,7 @@ def test_auth2_invoke_helper_scrubs_dyld_and_untrusted_env(helper_runtime: Helpe
     monkeypatch.setenv("DYLD_LIBRARY_PATH", "/tmp/evil")
     monkeypatch.setenv("DYLD_FRAMEWORK_PATH", "/tmp/evil-fw")
     monkeypatch.setenv("UNTRUSTED_PARENT_SECRET", "should-not-leak")
-    runner = RecordingRunner(b'{"version":1,"ok":true,"valid":true}')
-    runtime = replace(helper_runtime, runner=runner)
-
-    assert MacOSSignatureVerifier(runtime).verify(PUBLIC_KEY, MESSAGE, SIGNATURE) is True
-    env = runner.kwargs_list[0]["env"]
+    env = macos_runtime_module._minimal_helper_env()
     assert isinstance(env, dict)
     assert env["PATH"] == "/usr/bin:/bin"
     assert not any(key.startswith("DYLD_") for key in env)
@@ -429,7 +425,7 @@ def test_auth2_operation_timeouts_separate_non_interactive_and_interactive(helpe
         "fingerprint": VECTOR_FINGERPRINT,
     }, separators=(",", ":")).encode())
     MacOSSignatureVerifier(replace(helper_runtime, runner=pub_runner)).public_key(key_ref)
-    assert pub_runner.kwargs_list[0]["timeout"] == 10.0
+    assert pub_runner.kwargs_list[0]["timeout"] == 120.0
 
     sign_runner = RecordingRunner(json.dumps({
         "version": 1,

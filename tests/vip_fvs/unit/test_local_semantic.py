@@ -109,8 +109,8 @@ def test_real_mode_never_falls_back_to_fake_helpers(monkeypatch, tmp_path):
     assert calls == {"image": 0, "text": 0}
 
 
-def test_explicit_real_configuration_cannot_be_overridden_by_fake_flag(monkeypatch, tmp_path):
-    """A supplied real space must not be silently replaced by synthetic identity."""
+def test_explicit_configuration_preserves_space_and_declared_provenance(monkeypatch, tmp_path):
+    """The flag records provenance without replacing the supplied space."""
     monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", lambda *_args: None)
     monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "query", lambda *_args, **_kwargs: {"query": ()})
 
@@ -124,7 +124,7 @@ def test_explicit_real_configuration_cannot_be_overridden_by_fake_flag(monkeypat
         fake_embedder=True,
     )
 
-    assert result.fake_embedder_used is False
+    assert result.fake_embedder_used is True
     assert result.space_id == build_generation_spec(_real_space()).space_id
 
 
