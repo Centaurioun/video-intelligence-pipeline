@@ -4,6 +4,8 @@ import Foundation
 import LocalAuthentication
 import Security
 
+private nonisolated(unsafe) var sigtermReceived: sig_atomic_t = 0
+
 public struct EnrolledPublicKey: Equatable {
     public let keyReference: String
     public let publicKey: Data
@@ -43,8 +45,9 @@ public enum AuthorityKeyStore {
         let display = try AuthorityCrypto.signingDisplay(message: message)
         guard display.grantID == grantID, display.purpose == purpose else { throw AuthorityRefusal.invalidInput }
         let digest = SHA256.hash(data: message).map { String(format: "%02x", $0) }.joined()
+        let safePayloadText = AuthorityCrypto.sanitizeTerminalText(display.exactPayloadText)
         try confirmOnTerminal(
-            "Sign \(purpose) grant \(grantID); payload SHA-256 \(digest). Caller summary (untrusted): \(scopeSummary). Exact signed Package 1 payload follows:\n\(display.exactPayloadText)\nType SIGN \(digest) to continue:",
+            "Sign \(purpose) grant \(grantID); payload SHA-256 \(digest). Caller summary (untrusted): \(scopeSummary). Exact signed Package 1 payload follows:\n\(safePayloadText)\nType SIGN \(digest) to continue:",
             expected: "SIGN \(digest)"
         )
         let key = try privateKey(keyReference: keyReference, reason: "Sign VIP source-authority grant \(grantID) (\(purpose))")
@@ -61,7 +64,10 @@ public enum AuthorityKeyStore {
 
     public static func enroll() throws -> EnrolledPublicKey {
         guard secureEnclaveHostCandidate() else { throw AuthorityRefusal.secureEnclaveUnavailable }
-        try requireTerminal()
+        try confirmOnTerminal(
+            "Create and enroll a new permanent Secure Enclave Owner key in Keychain?\nType CREATE OWNER KEY to continue:",
+            expected: "CREATE OWNER KEY"
+        )
         let keyReference = "vip.source-authority.owner.\(UUID().uuidString.lowercased())"
         guard let access = SecAccessControlCreateWithFlags(
             nil,
@@ -79,11 +85,27 @@ public enum AuthorityKeyStore {
                 kSecAttrAccessControl: access,
             ],
         ]
+        sigtermReceived = 0
+        var action = sigaction()
+        action.__sigaction_u.__sa_handler = { _ in
+            sigtermReceived = 1
+        }
+        action.sa_mask = 0
+        action.sa_flags = 0
+        var previousAction = sigaction()
+        let sigtermInstalled = sigaction(SIGTERM, &action, &previousAction) == 0
+        defer {
+            if sigtermInstalled {
+                _ = sigaction(SIGTERM, &previousAction, nil)
+            }
+            sigtermReceived = 0
+        }
         var error: Unmanaged<CFError>?
         guard let privateKey = SecKeyCreateRandomKey(attributes as CFDictionary, &error) else {
             throw AuthorityRefusal.secureEnclaveUnavailable
         }
         do {
+            if sigtermReceived != 0 { throw AuthorityRefusal.cancelled }
             let publicKey = try AuthorityCrypto.externalPublicKey(of: privateKey)
             let fingerprint = try AuthorityCrypto.fingerprint(publicKeyBytes: publicKey)
             try confirmOnTerminal("Enroll Secure Enclave Owner key with fingerprint \(fingerprint)?\nType ENROLL \(fingerprint) to continue:", expected: "ENROLL \(fingerprint)")
@@ -148,24 +170,26 @@ public enum AuthorityKeyStore {
     }
 
     private static func confirmOnTerminal(_ prompt: String, expected: String) throws {
+        if sigtermReceived != 0 { throw AuthorityRefusal.cancelled }
         guard let tty = fopen("/dev/tty", "r+") else { throw AuthorityRefusal.interactionRequired }
         defer { fclose(tty) }
         fputs(prompt + " ", tty)
         fflush(tty)
         var buffer = [CChar](repeating: 0, count: 256)
-        guard fgets(&buffer, Int32(buffer.count), tty) != nil else { throw AuthorityRefusal.cancelled }
+        guard fgets(&buffer, Int32(buffer.count), tty) != nil, sigtermReceived == 0 else {
+            throw AuthorityRefusal.cancelled
+        }
         let end = buffer.firstIndex(of: 0) ?? buffer.endIndex
         let answer = String(decoding: buffer[..<end].map { UInt8(bitPattern: $0) }, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         guard answer == expected else { throw AuthorityRefusal.cancelled }
     }
 
-    private static func requireTerminal() throws {
-        guard let tty = fopen("/dev/tty", "r") else { throw AuthorityRefusal.interactionRequired }
-        fclose(tty)
-    }
-
-    private static func validDisplayText(_ value: String, limit: Int) -> Bool {
-        !value.isEmpty && value.utf8.count <= limit && !value.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
+    static func validDisplayText(_ value: String, limit: Int) -> Bool {
+        !value.isEmpty
+            && value.utf8.count <= limit
+            && !value.unicodeScalars.contains(where: {
+                CharacterSet.controlCharacters.contains($0) || AuthorityCrypto.isUnsafeTerminalScalar($0)
+            })
     }
 
     private static func isAuthenticationCancellation(_ error: Unmanaged<CFError>?) -> Bool {

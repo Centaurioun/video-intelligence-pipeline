@@ -78,3 +78,45 @@ import Testing
         try AuthorityCrypto.verify(publicKeyBytes: Data([0x04]) + Data(repeating: 1, count: 64), message: Data(repeating: 1, count: AuthorityCrypto.maximumMessageBytes + 1), signature: Data([0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01]))
     }
 }
+
+@Test func signingDisplayEscapesC1AndBiDiControlsWithoutAlteringCanonicalVerification() throws {
+    let payload = "{\"grant_id\":\"grant-tty-1\",\"purpose\":\"DISCOVER\",\"scope\":{\"note\":\"del\u{007F}csi\u{009B}rlo\u{202E}lri\u{2066}alm\u{061C}lrm\u{200E}rlm\u{200F}\"}}"
+    let message = Data("VIP-SOURCE-AUTHORITY-GRANT/v1\0".utf8) + Data(payload.utf8)
+    let display = try AuthorityCrypto.signingDisplay(message: message)
+    #expect(display.grantID == "grant-tty-1")
+    #expect(display.purpose == "DISCOVER")
+    #expect(!display.exactPayloadText.unicodeScalars.contains(where: { AuthorityCrypto.isUnsafeTerminalScalar($0) }))
+    #expect(display.exactPayloadText.contains("\\u007F"))
+    #expect(display.exactPayloadText.contains("\\u009B"))
+    #expect(display.exactPayloadText.contains("\\u202E"))
+    #expect(display.exactPayloadText.contains("\\u2066"))
+    #expect(display.exactPayloadText.contains("\\u061C"))
+    #expect(display.exactPayloadText.contains("\\u200E"))
+    #expect(display.exactPayloadText.contains("\\u200F"))
+
+    let attributes: [CFString: Any] = [
+        kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
+        kSecAttrKeySizeInBits: 256,
+        kSecAttrKeyClass: kSecAttrKeyClassPrivate,
+        kSecAttrIsPermanent: false,
+    ]
+    var error: Unmanaged<CFError>?
+    let privateKey = try #require(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+    let publicKey = try AuthorityCrypto.externalPublicKey(of: privateKey)
+    let algorithm = SecKeyAlgorithm.ecdsaSignatureMessageX962SHA256
+    let signature = try #require(SecKeyCreateSignature(privateKey, algorithm, message as CFData, &error) as Data?)
+    #expect(try AuthorityCrypto.verify(publicKeyBytes: publicKey, message: message, signature: signature))
+    #expect(try !AuthorityCrypto.verify(publicKeyBytes: publicKey, message: Data("VIP-SOURCE-AUTHORITY-GRANT/v1\0".utf8) + Data(display.exactPayloadText.utf8), signature: signature))
+}
+
+@Test func validDisplayTextRejectsDelC1AndBiDiControls() {
+    #expect(AuthorityKeyStore.validDisplayText("grant-123 safe summary", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{007F}del", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{009B}csi", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{202E}rlo", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{2066}lri", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{061C}alm", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{200E}lrm", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{200F}rlm", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{001B}esc", limit: 128))
+}

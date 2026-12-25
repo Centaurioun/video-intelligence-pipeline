@@ -31,6 +31,30 @@ public enum AuthorityCrypto {
         public let exactPayloadText: String
     }
 
+    public static func isUnsafeTerminalScalar(_ scalar: Unicode.Scalar) -> Bool {
+        let value = scalar.value
+        return value <= 0x001F
+            || (0x007F...0x009F).contains(value)
+            || value == 0x061C
+            || value == 0x200E
+            || value == 0x200F
+            || (0x202A...0x202E).contains(value)
+            || (0x2066...0x2069).contains(value)
+    }
+
+    public static func sanitizeTerminalText(_ text: String) -> String {
+        var result = ""
+        result.reserveCapacity(text.count)
+        for scalar in text.unicodeScalars {
+            if isUnsafeTerminalScalar(scalar) {
+                result.append(String(format: "\\u%04X", scalar.value))
+            } else {
+                result.unicodeScalars.append(scalar)
+            }
+        }
+        return result
+    }
+
     public static func signingDisplay(message: Data) throws -> SigningDisplay {
         guard message.count <= maximumMessageBytes, message.starts(with: grantSigningDomain) else {
             throw AuthorityRefusal.invalidInput
@@ -44,7 +68,11 @@ public enum AuthorityCrypto {
               try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes]) == payloadBytes else {
             throw AuthorityRefusal.invalidInput
         }
-        return SigningDisplay(grantID: grantID, purpose: purpose, exactPayloadText: payloadText)
+        return SigningDisplay(
+            grantID: grantID,
+            purpose: purpose,
+            exactPayloadText: sanitizeTerminalText(payloadText)
+        )
     }
 
     public static func verify(publicKeyBytes: Data, message: Data, signature: Data) throws -> Bool {

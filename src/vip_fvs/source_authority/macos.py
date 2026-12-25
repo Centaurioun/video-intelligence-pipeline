@@ -6,7 +6,7 @@ import base64
 import re
 
 from .macos_protocol import NativeAuthorityError, NativeErrorCode, decode_response, encode_request
-from .macos_runtime import HelperIdentity, HelperRuntime, invoke_helper, resolve_helper
+from .macos_runtime import HelperIdentity, HelperRuntime, invoke_helper, resolve_helper, timeout_for_operation
 from .signature_check import SignatureVerifier
 
 
@@ -81,7 +81,8 @@ class MacOSSignatureVerifier:
     def _call(self, operation: str, fields: dict[str, object], response_fields: set[str]) -> dict[str, object]:
         executable = resolve_helper(self.runtime)
         request = encode_request(operation, fields)
-        return decode_response(invoke_helper(self.runtime, executable, request), response_fields)
+        timeout = timeout_for_operation(self.runtime, operation)
+        return decode_response(invoke_helper(self.runtime, executable, request, timeout=timeout), response_fields)
 
 def _b64(value: bytes) -> str:
     return base64.b64encode(value).decode("ascii")
