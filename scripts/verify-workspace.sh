@@ -497,14 +497,15 @@ printf 'DISABLED  development source authorization: DEVELOPMENT_SOURCE_AUTH_ENFO
   "$DEVELOPMENT_SOURCE_AUTH_ENFORCEMENT"
 
 if command -v gh >/dev/null 2>&1; then
-  github_meta="$(gh repo view Centaurioun/video-intelligence-pipeline --json isPrivate,visibility,defaultBranchRef,url 2>/dev/null || true)"
-  if [[ -n "$github_meta" ]] && python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if d.get("isPrivate") and d.get("visibility")=="PRIVATE" else 1)' <<<"$github_meta" 2>/dev/null; then
-    pass 'GitHub repository visibility is private'
+  github_meta="$(gh repo view Centaurioun/video-intelligence-pipeline --json isPrivate,visibility,defaultBranchRef,url 2>/dev/null)"
+  github_observed=$?
+  if [[ $github_observed -eq 0 ]] && visibility="$(python3 scripts/verify-repository-visibility.py docs/decisions/repository-publication-policy.json <<<"$github_meta" 2>/dev/null)"; then
+    pass "GitHub repository visibility matches policy: $visibility"
   else
-    fail 'GitHub repository privacy could not be verified'
+    fail 'GitHub repository visibility could not be verified against policy'
   fi
   if [[ $require_pushed -eq 1 ]]; then
-    if [[ -n "$github_meta" ]] && python3 -c 'import json,sys; d=json.load(sys.stdin); b=d.get("defaultBranchRef") or {}; raise SystemExit(0 if b.get("name")=="main" else 1)' <<<"$github_meta" 2>/dev/null \
+    if [[ $github_observed -eq 0 && -n "$github_meta" ]] && python3 -c 'import json,sys; d=json.load(sys.stdin); b=d.get("defaultBranchRef") or {}; raise SystemExit(0 if b.get("name")=="main" else 1)' <<<"$github_meta" 2>/dev/null \
       && git ls-remote --exit-code --heads origin main >/dev/null 2>&1; then
       pass 'remote main exists and is the GitHub default branch'
     else
@@ -512,7 +513,7 @@ if command -v gh >/dev/null 2>&1; then
     fi
   fi
 else
-  fail 'GitHub CLI is unavailable for privacy verification'
+  fail 'GitHub CLI is unavailable for visibility verification'
 fi
 
 if [[ $failures -gt 0 ]]; then
