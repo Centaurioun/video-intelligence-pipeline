@@ -105,6 +105,54 @@ final class PlaybackController {
         mapSourceOffsetToTarget(offset, segments: trackSegments.map(PlaybackSegmentMapping.init(segment:)))
     }
 
+    /// Resolves an FFmpeg stream-presentation timestamp against the AVFoundation
+    /// track presentation timeline. `AVAssetTrackSegment.timeMapping.source` is
+    /// a media-source coordinate and may begin after the FFmpeg stream origin
+    /// (for example, because an MP4 edit list omits encoder priming samples).
+    /// The FFmpeg presentation timestamp therefore must be checked in the
+    /// segment target domain; it must never be shifted by a guessed source start.
+    /// Unsupported discontinuities, overlaps, empty mappings, and duration
+    /// changes fail closed.
+    nonisolated static func mapPresentationTimeToTarget(
+        _ presentationTime: CMTime, segments: [PlaybackSegmentMapping]
+    ) -> CMTime? {
+        guard presentationTime.isValid, presentationTime.isNumeric,
+              !presentationTime.isIndefinite,
+              CMTimeCompare(presentationTime, .zero) >= 0,
+              !segments.isEmpty else { return nil }
+
+        for segment in segments {
+            guard segment.target.isValid, !segment.target.isEmpty, !segment.target.isIndefinite,
+                  CMTimeCompare(segment.target.duration, .zero) > 0 else {
+                return nil
+            }
+            if !segment.isEmpty {
+                guard segment.source.isValid, !segment.source.isEmpty, !segment.source.isIndefinite,
+                      CMTimeCompare(segment.source.duration, .zero) > 0,
+                      CMTimeCompare(segment.source.duration, segment.target.duration) == 0 else { return nil }
+            }
+        }
+
+        let ordered = segments.sorted { CMTimeCompare($0.target.start, $1.target.start) < 0 }
+        for index in 1..<ordered.count {
+            guard CMTimeCompare(CMTimeRangeGetEnd(ordered[index - 1].target), ordered[index].target.start) == 0 else {
+                return nil
+            }
+        }
+
+        let matches = ordered.filter {
+            !$0.isEmpty && CMTimeRangeContainsTime($0.target, time: presentationTime)
+        }
+        guard matches.count == 1 else { return nil }
+        return presentationTime
+    }
+
+    nonisolated static func mapPresentationTimeToTarget(
+        _ presentationTime: CMTime, trackSegments: [AVAssetTrackSegment]
+    ) -> CMTime? {
+        mapPresentationTimeToTarget(presentationTime, segments: trackSegments.map(PlaybackSegmentMapping.init(segment:)))
+    }
+
     /// Awaits `AVPlayerItem.status == .readyToPlay` before seeking.
     ///
     /// Cancellation-aware and thread-safe: cancels cleanly on `Task` cancellation

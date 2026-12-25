@@ -202,6 +202,8 @@ def test_resolve_playback_o1_hardlink_and_stage(tmp_path: Path, monkeypatch: pyt
     assert res == {
         "status": "OK",
         "source_path": str(media),
+        "source_pts": 1000,
+        "stream_start_pts": 0,
         "relative_pts": 1000,
         "timebase_num": 1,
         "timebase_den": 1000,

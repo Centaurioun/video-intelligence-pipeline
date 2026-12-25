@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import os
+from fractions import Fraction
 from pathlib import Path
 
-from .personal_library_publication import completed_generation, search
+from .personal_library_publication import (
+    completed_generation, completed_generation_with_inventory, search, validate_library_query,
+)
 from .personal_library_registry import LibraryId
 
 _FIELDS = {
@@ -13,16 +16,53 @@ _FIELDS = {
     "library_index": {"library_id"}, "library_cancel": {"library_id", "job_id"},
     "library_retry": {"library_id", "job_id"},
     "library_catalog": {"library_id", "limit", "offset"},
+    "library_samples": {"library_id", "generation", "occurrence_id", "source_revision_id", "limit", "offset"},
     "library_reconcile": {"library_id", "job_id"},
+    "library_playback": {"library_id", "occurrence_id", "window_fingerprint", "generation"},
 }
 _OPTIONAL_FIELDS = {
+    "library_search": {"top_k"},
     "library_catalog": {"limit", "offset"},
+    "library_samples": {"limit", "offset"},
     "library_reconcile": {"execution_id"},
 }
 
 
 class LibraryManagement:
-    operations = frozenset(_FIELDS)
+    operations = frozenset(_FIELDS) - {"library_playback"}
+
+    @staticmethod
+    def validate_arguments(op, args, *, values=False):
+        if op not in _FIELDS or type(args) is not dict:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        optional = _OPTIONAL_FIELDS.get(op, set())
+        required = _FIELDS[op] - optional
+        allowed = _FIELDS[op] | optional
+        if not required <= set(args) <= allowed:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if not values:
+            return
+        if "path" in args and type(args["path"]) is not str:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if op == "library_search":
+            validate_library_query(args["query"], args.get("top_k", 10))
+        if op in ("library_catalog", "library_samples"):
+            limit, offset = args.get("limit", 8 if op == "library_samples" else 50), args.get("offset", 0)
+            maximum = 32 if op == "library_samples" else 100
+            if type(limit) is not int or not 1 <= limit <= maximum or type(offset) is not int or offset < 0:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if op in ("library_samples", "library_playback"):
+            fields = ("generation", "occurrence_id", "source_revision_id") if op == "library_samples" else (
+                "generation", "occurrence_id", "window_fingerprint")
+            if any(type(args[key]) is not str or not args[key].strip() for key in fields):
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if op in ("library_cancel", "library_retry", "library_reconcile"):
+            if type(args["job_id"]) is not str or not args["job_id"].strip():
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if op == "library_reconcile":
+            execution = args.get("execution_id")
+            if execution is not None and (type(execution) is not str or not execution.strip()):
+                raise ValueError("LIBRARY_RECONCILE_DENIED")
 
     def __init__(self, registry, jobs, index, generated_roots, *, client=None, enqueue=None):
         self.registry, self.jobs, self.index = registry, jobs, index
@@ -53,13 +93,7 @@ class LibraryManagement:
         return {op: handler(op) for op in ("library_list", "library_status", "library_search")}
 
     def _dispatch(self, op, args, scope):
-        if op not in _FIELDS:
-            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-        optional = _OPTIONAL_FIELDS.get(op, set())
-        required = _FIELDS[op] - optional
-        allowed = _FIELDS[op] | optional
-        if not required <= set(args) <= allowed:
-            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        self.validate_arguments(op, args)
         if op == "library_list":
             return dict(status="OK", libraries=[
                 dict(library_id=item.library_id, name=item.name) for item in self.registry.libraries()
@@ -82,7 +116,7 @@ class LibraryManagement:
             if self.client is None:
                 return dict(status="UNAVAILABLE")
             return dict(status="OK", **search(self.index, key, self.jobs, self.client,
-                                              args["query"], top_k=args["top_k"]))
+                                              args["query"], top_k=args.get("top_k", 10)))
         if op == "library_relink":
             with self.jobs.publication_guard(key):
                 latest = self.jobs.latest(key)
@@ -111,27 +145,63 @@ class LibraryManagement:
                               excluded=len(manifest.excluded_occurrences))
             return result
         if op == "library_catalog":
+            self.validate_arguments(op, args, values=True)
             limit = args.get("limit", 50)
             offset = args.get("offset", 0)
-            if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
             items = []
+            generation = None
             try:
-                manifest, identity = completed_generation(self.index, key, self.jobs)
+                manifest, _, inventory = completed_generation_with_inventory(self.index, key, self.jobs)
             except (FileNotFoundError, ValueError, OSError, TypeError, KeyError):
-                manifest, identity = None, None
-            if identity is not None:
-                for entry in identity.declared_inventory:
+                pass
+            else:
+                generation = manifest.sha256
+                included = set(manifest.included_occurrence_ids)
+                for entry in inventory.entries:
                     items.append(dict(
-                        occurrence_id=entry["occurrence_id"],
-                        source_revision_id=entry["source_revision_id"],
-                        relative_path=entry.get("relative_path", ""),
-                        source_sha256=entry.get("source_sha256", ""),
-                        index_state="INDEXED",
+                        occurrence_id=entry.occurrence_id,
+                        source_revision_id=entry.source_revision_id,
+                        relative_path=entry.relative_path,
+                        source_sha256=entry.sha256,
+                        index_state="INDEXED" if entry.occurrence_id in included else "EXCLUDED",
                     ))
             total = len(items)
-            return dict(status="OK", library_id=key, items=items[offset:offset + limit],
-                        total=total, offset=offset)
+            return dict(status="OK", library_id=key, generation=generation,
+                        items=items[offset:offset + limit], total=total, offset=offset)
+        if op == "library_samples":
+            self.validate_arguments(op, args, values=True)
+            limit, offset = args.get("limit", 8), args.get("offset", 0)
+            generation = args["generation"]
+            occurrence_id, source_revision_id = args["occurrence_id"], args["source_revision_id"]
+            try:
+                manifest, identity = completed_generation(self.index, key, self.jobs)
+            except FileNotFoundError as exc:
+                raise ValueError("LIBRARY_GENERATION_UNAVAILABLE") from exc
+            except (OSError, TypeError, KeyError, ValueError) as exc:
+                raise ValueError("LIBRARY_GENERATION_INVALID") from exc
+            if manifest.sha256 != generation:
+                raise ValueError("STALE_LIBRARY_GENERATION")
+            declared = any(item["occurrence_id"] == occurrence_id
+                           and item["source_revision_id"] == source_revision_id
+                           for item in identity.declared_inventory)
+            if not declared:
+                raise ValueError("LIBRARY_SOURCE_IDENTITY_MISMATCH")
+            samples = []
+            for window in identity.expected_coverage:
+                if not any(binding["occurrence_id"] == occurrence_id
+                           and binding["source_revision_id"] == source_revision_id
+                           for binding in window["occurrence_bindings"]):
+                    continue
+                samples.append({key: window[key] for key in (
+                    "window_fingerprint", "expected_ordinal", "stream_index", "start_pts",
+                    "end_pts_exclusive", "timebase_num", "timebase_den")})
+            samples.sort(key=lambda item: (
+                Fraction(item["start_pts"] * item["timebase_num"], item["timebase_den"]),
+                Fraction(item["end_pts_exclusive"] * item["timebase_num"], item["timebase_den"]),
+                item["expected_ordinal"]))
+            return dict(status="OK", library_id=key, generation=generation,
+                        occurrence_id=occurrence_id, source_revision_id=source_revision_id,
+                        samples=samples[offset:offset + limit], total=len(samples), offset=offset)
         if op == "library_reconcile":
             if scope is not None:
                 raise ValueError("LIBRARY_SCOPE_DENIED")

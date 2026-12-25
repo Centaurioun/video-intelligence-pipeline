@@ -3967,6 +3967,14 @@ final class BridgeEnvelopeTests: XCTestCase {
             ])
         )
         XCTAssertNoThrow(try BridgeResponseContract.validate(catalogEnvelope, operation: .library_catalog))
+        let generationBoundCatalogEnvelope = RawBridgeTransportEnvelope(
+            protocol_version: 1, request_id: "req-catalog-bound", status: "OK", error_code: nil,
+            result: .object([
+                "status": .string("OK"), "items": .array([]), "total": .integer(0),
+                "offset": .integer(0), "generation": .string(String(repeating: "a", count: 64)),
+            ])
+        )
+        XCTAssertNoThrow(try BridgeResponseContract.validate(generationBoundCatalogEnvelope, operation: .library_catalog))
     }
 
     func testTopLevelErrorCodeValidationWithOptionalResult() throws {

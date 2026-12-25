@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -81,6 +82,16 @@ def test_library_catalog_reconcile_and_error_code_preservation(management):
     assert cat["result"]["items"] == []
     assert cat["result"]["total"] == 0
     assert cat["result"]["offset"] == 0
+    assert cat["result"]["generation"] is None
+
+    missing_generation = call("samples", library_id=key, generation="not-published",
+                              occurrence_id="occ-1", source_revision_id="rev-1")
+    assert missing_generation["status"] == "ERROR"
+    assert missing_generation["error_code"] == "LIBRARY_GENERATION_UNAVAILABLE"
+    oversized = call("samples", library_id=key, generation="x",
+                     occurrence_id="occ-1", source_revision_id="rev-1", limit=33)
+    assert oversized["status"] == "ERROR"
+    assert oversized["error_code"] == "BRIDGE_ARGUMENTS_INVALID"
 
     job = service.jobs.create_job(key, unit_ids=("u",))
     denied = call("reconcile", library_id=key, job_id="wrong-job-id")
@@ -92,3 +103,43 @@ def test_library_catalog_reconcile_and_error_code_preservation(management):
     assert ok["result"]["job_id"] == job.job_id
     assert ok["result"]["state"] == job.state
     bridge.close()
+
+
+def test_library_catalog_binds_published_generation(management, monkeypatch):
+    import vip_fvs.personal_library_management as management_module
+
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    generation = "a" * 64
+    manifest = SimpleNamespace(sha256=generation, included_occurrence_ids=())
+    inventory = SimpleNamespace(entries=())
+    monkeypatch.setattr(management_module, "completed_generation_with_inventory",
+                        lambda *_args: (manifest, object(), inventory))
+
+    catalog = service.desktop("library_catalog", {"library_id": key, "limit": 10, "offset": 0})
+
+    assert catalog["generation"] == generation
+
+
+def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
+    from vip_fvs import mcp_server
+    import vip_fvs.personal_library_management as management_module
+
+    service, folder = management
+    service.client = object()
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    captured = {}
+
+    def fake_search(index, library_id, jobs, client, query, *, top_k):
+        captured["library_id"] = library_id
+        captured["query"] = query
+        captured["top_k"] = top_k
+        return {"hits": []}
+
+    monkeypatch.setattr(management_module, "search", fake_search)
+
+    assert mcp_server._valid_arguments("library_search", {"library_id": key, "query": "dance"}) is True
+    handlers = service.mcp_handlers(frozenset({key}))
+    result = handlers["library_search"](library_id=key, query="dance")
+    assert result == {"status": "OK", "hits": []}
+    assert captured == {"library_id": key, "query": "dance", "top_k": 10}

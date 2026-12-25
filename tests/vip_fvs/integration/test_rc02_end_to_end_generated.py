@@ -405,6 +405,42 @@ def test_3_preview_cache_bounds_determinism_separation_and_cap(tmp_path: Path) -
     assert rec1.size_bytes <= 40_960
 
 
+def test_3a_preview_cache_evicts_current_generation_selected_before_card(tmp_path: Path) -> None:
+    """Measure deterministic disk-cache eviction under a deliberately small budget."""
+    mp4 = _synthesize_mp4(tmp_path / "eviction.mp4", duration_s=1)
+    raw_jpeg = _extract_first_frame_jpeg(mp4)
+    library_id = _make_library_id()
+    cache = PersonalPreviewCache(tmp_path / "state", library_id, max_bytes=800)
+
+    def put(sample_id: str, profile: str):
+        return cache.put_derivative(
+            generation_id="gen_current",
+            source_revision_id="rev_1",
+            source_sha256="b" * 64,
+            stream_index=0,
+            window_fingerprint="fp_1",
+            sample_id=sample_id,
+            pts=0,
+            timebase_num=1,
+            timebase_den=2,
+            profile=profile,
+            raw_frame_bytes=raw_jpeg,
+        )
+
+    older_card = put("card-old", "CARD")
+    selected = put("selected", "SELECTED")
+    newer_card = put("card-new", "CARD")
+    # Both CARD derivatives remain; SELECTED is the first current-generation
+    # eviction tier once the measured byte budget is exceeded.
+    assert older_card.size_bytes + selected.size_bytes + newer_card.size_bytes > cache.max_bytes
+    assert cache.get_derivative(selected.derivative_id) is None
+    assert cache.get_derivative(older_card.derivative_id) is not None
+    assert cache.get_derivative(newer_card.derivative_id) is not None
+    entries = json.loads(cache._manifest_path.read_text(encoding="utf-8"))
+    assert set(entries) == {older_card.derivative_id, newer_card.derivative_id}
+    assert sum(entry["size_bytes"] for entry in entries.values()) <= cache.max_bytes
+
+
 def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> None:
     """CollectionStore + DeliveryWindowReferenceVerifier + PersonalCollectionWorkspace:
     create/add/reload/cross-generation collection_seek_request preserving provenance,
@@ -1098,6 +1134,41 @@ def test_8_a3_bridge_personal_preview_on_demand_extraction_and_unavailability(
         env["registry"].close()
 
 
+def test_personal_preview_does_not_substitute_untimed_first_frame_after_seek_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed PTS-directed extraction must remain unavailable, never use source frame zero."""
+    import vip_fvs.personal_preview_adapter as preview_adapter
+
+    env = _build_sealed_generated_library(tmp_path, monkeypatch)
+    preview = PersonalPreviewService(env["state"], service=env["service"])
+    root, manifest, _identity, window, _binding, entry = preview._resolve_verified_window(
+        env["library_id"],
+        env["generation"],
+        env["binding"]["occurrence_id"],
+        env["window"]["window_fingerprint"],
+    )
+
+    first_frame = io.BytesIO()
+    Image.new("RGB", (32, 24), color=(220, 20, 60)).save(first_frame, format="PNG")
+    calls: list[str] = []
+
+    def fail_timestamped_extraction(command, **kwargs):
+        if "-ss" in command:
+            calls.append("timestamp-directed")
+            return subprocess.CompletedProcess(command, 1, b"", b"timestamped extraction failed")
+        calls.append("untimed-first-frame")
+        return subprocess.CompletedProcess(command, 0, first_frame.getvalue(), b"")
+
+    monkeypatch.setattr(preview_adapter.subprocess, "run", fail_timestamped_extraction)
+    result = preview._extract_on_demand(
+        preview.cache_for(env["library_id"]), root, manifest, window, entry
+    )
+
+    assert result is None
+    assert calls == ["timestamp-directed"]
+
+
 def test_9_a4_library_playback_enriches_relative_path_and_fails_closed_on_drift(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1130,6 +1201,8 @@ def test_9_a4_library_playback_enriches_relative_path_and_fails_closed_on_drift(
         res = resp["result"]
         assert res["status"] == "OK"
         assert Path(res["source_path"]).resolve() == env["clip"].resolve()
+        assert res["source_pts"] == window["start_pts"]
+        assert res["stream_start_pts"] == window["start_pts"] - res["relative_pts"]
         assert res["timebase_num"] == window["timebase_num"]
         assert res["timebase_den"] == window["timebase_den"]
         assert isinstance(res["relative_pts"], int) and res["relative_pts"] >= 0
@@ -1150,3 +1223,59 @@ def test_9_a4_library_playback_enriches_relative_path_and_fails_closed_on_drift(
             store.close()
         env["jobs"].close()
         env["registry"].close()
+
+
+def test_personal_catalog_real_surface_isolated_read_only(tmp_path, monkeypatch):
+    """Use a sealed generated library and the actual desktop construction path."""
+    import hashlib
+    import json
+    from vip_fvs import bridge as bridge_mod, personal_delivery as delivery_mod, personal_model_client
+
+    fixture = _build_sealed_generated_library(tmp_path, monkeypatch)
+    state, folder = fixture["state"], fixture["lib_dir"]
+    other = tmp_path / "other"
+    other.mkdir()
+    other_key = fixture["service"].desktop("library_create", {"path": str(other)})["library_id"]
+    fixture["registry"].close()
+    fixture["jobs"].close()
+
+    class Client:
+        def __init__(self, *_a, **_kw):
+            pass
+        def close(self):
+            pass
+    monkeypatch.setattr(personal_model_client, "PersonalModelExecutionClient", Client)
+    monkeypatch.setattr(delivery_mod, "ensure_owner", lambda *_a, **_kw: None)
+    def hashes():
+        return {str(path.relative_to(state)): hashlib.sha256(path.read_bytes()).hexdigest()
+                for path in (state / "index").rglob("*") if path.is_file() and not path.is_symlink()}
+    before = hashes()
+    def inspect(server):
+        def call(operation, **arguments):
+            return json.loads(server.handle_line(json.dumps({
+                "protocol_version": 1, "request_id": "catalog", "operation": operation,
+                "arguments": arguments,
+            }).encode()))
+        status = call("media_status")
+        assert status["status"] == "OK"
+        assert status["result"]["declared_count"] == 1
+        catalog = call("media_catalog", filter={"text": "clip"}, limit=50, offset=0)
+        assert catalog["status"] == "OK"
+        item, = catalog["result"]["items"]
+        assert item["label"] == "clip.mp4"
+        assert item["index_state"] == "INDEXED"
+        assert item["presence_state"] == "UNKNOWN"
+        assert item["preview_state"] == "UNKNOWN"
+        assert item["source_key"]["occurrence_id"] == fixture["binding"]["occurrence_id"]
+        assert call("media_catalog", filter={"text": "absent"}, limit=1, offset=0)["result"]["items"] == []
+        assert call("library_status", library_id=other_key)["status"] != "OK"
+        assert all(item["library_id"] != other_key for item in call("library_list")["result"]["libraries"])
+        fixture_wire = json.loads((Path(__file__).resolve().parents[2] /
+                                   "fixtures/personal_catalog_surface_v1.json").read_text())
+        assert set(catalog["result"]) == set(fixture_wire["catalog"]["result"])
+        assert set(status["result"]) == set(fixture_wire["status"]["result"])
+        unsupported = call("media_manifest", scope={"kind": "SOURCE", "source": item["source_key"]})
+        assert unsupported["status"] in ("ERROR", "UNAVAILABLE")
+    monkeypatch.setattr(bridge_mod, "run_stdio", inspect)
+    delivery_mod.run_surface("desktop", state, config=None, allowed=folder)
+    assert hashes() == before

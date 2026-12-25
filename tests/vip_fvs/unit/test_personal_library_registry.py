@@ -1,4 +1,6 @@
 import sqlite3
+import os
+import stat
 import threading
 
 import pytest
@@ -36,6 +38,19 @@ def test_create_and_metadata_rename_preserves_opaque_identity(tmp_path):
     assert renamed.library_id == first.library_id
     assert registry.get(first.library_id) == renamed
     registry.close()
+
+
+def test_new_registry_is_private_under_default_user_umask(tmp_path):
+    db = tmp_path / "registry.sqlite"
+    prior_umask = os.umask(0o022)
+    try:
+        registry = PersonalLibraryRegistry(db)
+    finally:
+        os.umask(prior_umask)
+    try:
+        assert stat.S_IMODE(db.stat().st_mode) == 0o600
+    finally:
+        registry.close()
 
 
 def test_get_and_update_reject_cross_domain_library_ids(tmp_path):
@@ -87,6 +102,7 @@ def test_malformed_database_fails_closed_without_reset(tmp_path):
     conn.execute("CREATE TABLE unrelated (value TEXT)")
     conn.commit()
     conn.close()
+    os.chmod(db, 0o600)
     with pytest.raises(RegistryError, match="REGISTRY_SCHEMA_CORRUPT"):
         PersonalLibraryRegistry(db)
     assert sqlite3.connect(db).execute(
@@ -104,6 +120,7 @@ def test_malformed_or_unsupported_registry_rejected_without_reset(tmp_path, sche
         if statement.strip(): conn.execute(statement)
     conn.execute("INSERT INTO registry_meta VALUES (?)", (version,))
     conn.commit(); conn.close()
+    os.chmod(db, 0o600)
     with pytest.raises(RegistryError):
         PersonalLibraryRegistry(db)
     assert sqlite3.connect(db).execute("SELECT schema_version FROM registry_meta").fetchone()[0] == version
@@ -116,6 +133,7 @@ def test_column_complete_but_constraint_incomplete_schema_rejected(tmp_path):
     conn.execute("INSERT INTO registry_meta VALUES (1)")
     conn.execute("CREATE TABLE libraries (library_id TEXT, name TEXT, root_path TEXT, created_at TEXT, updated_at TEXT)")
     conn.commit(); conn.close()
+    os.chmod(db, 0o600)
     with pytest.raises(RegistryError, match="REGISTRY_SCHEMA_CORRUPT"):
         PersonalLibraryRegistry(db)
     assert sqlite3.connect(db).execute("SELECT count(*) FROM libraries").fetchone()[0] == 0
@@ -129,6 +147,7 @@ def test_unique_name_index_with_wrong_collation_rejected(tmp_path):
     conn.execute("CREATE TABLE libraries (library_id TEXT PRIMARY KEY, name TEXT NOT NULL, root_path TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
     conn.execute("CREATE UNIQUE INDEX wrong_name ON libraries(name COLLATE BINARY DESC)")
     conn.commit(); conn.close()
+    os.chmod(db, 0o600)
     with pytest.raises(RegistryError, match="REGISTRY_SCHEMA_CORRUPT"):
         PersonalLibraryRegistry(db)
     assert sqlite3.connect(db).execute("SELECT count(*) FROM libraries").fetchone()[0] == 0
@@ -141,6 +160,7 @@ def test_real_schema_version_one_rejected_without_reset(tmp_path):
     conn.execute("INSERT INTO registry_meta VALUES (1.0)")
     conn.execute("CREATE TABLE libraries (library_id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, root_path TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)")
     conn.commit(); conn.close()
+    os.chmod(db, 0o600)
     with pytest.raises(RegistryError, match="REGISTRY_SCHEMA_VERSION_UNSUPPORTED"):
         PersonalLibraryRegistry(db)
     assert sqlite3.connect(db).execute("SELECT schema_version FROM registry_meta").fetchone()[0] == 1.0
@@ -183,6 +203,7 @@ def test_named_schema_contract_cases_rejected(tmp_path, case, ddl):
     conn.execute("INSERT INTO registry_meta VALUES (1)")
     conn.execute(ddl)
     conn.commit(); conn.close()
+    os.chmod(db, 0o600)
     with pytest.raises(RegistryError):
         PersonalLibraryRegistry(db)
     assert sqlite3.connect(db).execute("SELECT schema_version FROM registry_meta").fetchone()[0] == 1

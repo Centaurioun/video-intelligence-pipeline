@@ -59,14 +59,19 @@ class PersonalLibraryRegistry:
             try:
                 st = os.lstat(self.database)
             except FileNotFoundError:
-                pass
-            else:
-                if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
-                    raise RegistryError("REGISTRY_PATH_UNSAFE")
-                if st.st_uid != os.getuid():
-                    raise RegistryError("REGISTRY_OWNER_MISMATCH")
-                if stat.S_IMODE(st.st_mode) & 0o077 != 0:
-                    raise RegistryError("REGISTRY_PERMISSIONS_TOO_OPEN")
+                try:
+                    descriptor = os.open(self.database, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                except FileExistsError:
+                    pass
+                else:
+                    os.close(descriptor)
+                st = os.lstat(self.database)
+            if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+                raise RegistryError("REGISTRY_PATH_UNSAFE")
+            if st.st_uid != os.getuid():
+                raise RegistryError("REGISTRY_OWNER_MISMATCH")
+            if stat.S_IMODE(st.st_mode) & 0o077 != 0:
+                raise RegistryError("REGISTRY_PERMISSIONS_TOO_OPEN")
         self._db = sqlite3.connect(self.database, timeout=5, isolation_level=None)
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.execute("PRAGMA busy_timeout=5000")

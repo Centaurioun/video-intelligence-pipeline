@@ -15,6 +15,63 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertTrue(LibraryPageFilter().isEmpty)
     }
 
+    func testPersonalSourceMetadataFilterUsesOnlyPathAndIndexState() {
+        XCTAssertTrue(PersonalSourceCatalogProjection.matches(
+            relativePath: "Studio/Rehearsal A.mp4", indexState: "INDEXED", query: "rehearsal", scope: .all))
+        XCTAssertTrue(PersonalSourceCatalogProjection.matches(
+            relativePath: "Studio/Rehearsal A.mp4", indexState: "INDEXED", query: "", scope: .indexed))
+        XCTAssertTrue(PersonalSourceCatalogProjection.matches(
+            relativePath: "Archive/Transfer.mov", indexState: "EXCLUDED", query: "transfer", scope: .notIndexed))
+        XCTAssertFalse(PersonalSourceCatalogProjection.matches(
+            relativePath: "Studio/Rehearsal A.mp4", indexState: "INDEXED", query: "orchestra", scope: .all))
+        XCTAssertFalse(PersonalSourceCatalogProjection.matches(
+            relativePath: "Studio/Rehearsal A.mp4", indexState: "INDEXED", query: "rehearsal", scope: .notIndexed))
+        XCTAssertEqual(PersonalSourceCatalogProjection.noMatchMessage(loadedCount: 50, totalCount: 60),
+                       "No loaded sources match. Load more sources to continue searching.")
+        XCTAssertEqual(PersonalSourceCatalogProjection.noMatchMessage(loadedCount: 60, totalCount: 60),
+                       "No sources match this filter.")
+        XCTAssertTrue(PersonalSourceCatalogProjection.canPreview(indexState: "INDEXED"))
+        XCTAssertFalse(PersonalSourceCatalogProjection.canPreview(indexState: "EXCLUDED"))
+        XCTAssertEqual(PersonalSourceCatalogProjection.inspectorStatus(indexState: "EXCLUDED"),
+                       "EXCLUDED · cached windows unavailable")
+    }
+
+    func testResearchCandidateLocalEvidenceIsLimitedToSelectedSourceOccurrence() {
+        let selected = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-A",
+            score: 0.9, stream_index: 0, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            source_revision_id: nil, relative_path: nil)
+        let sameSource = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-B",
+            score: 0.8, stream_index: 0, start_pts: 10, end_pts_exclusive: 20, timebase_num: 1, timebase_den: 24,
+            source_revision_id: nil, relative_path: nil)
+        let otherSource = ManagedLibraryReply.Hit(occurrence_id: "occ-B", window_fingerprint: "window-C",
+            score: 0.7, stream_index: 0, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            source_revision_id: nil, relative_path: nil)
+
+        XCTAssertEqual(ResearchResultProjection.candidateLocalHits([selected, sameSource, otherSource],
+            selectedOccurrenceID: "occ-A").map(\.window_fingerprint), ["window-A", "window-B"])
+        XCTAssertTrue(ResearchResultProjection.candidateLocalHits([selected, sameSource, otherSource],
+            selectedOccurrenceID: "missing").isEmpty)
+        let source = ManagedLibraryReply.CatalogSource(occurrence_id: "occ-A", source_revision_id: "rev-A",
+            relative_path: "Portrait.mp4", index_state: "INDEXED")
+        let pinnedHit = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-A",
+            score: 0.9, stream_index: 0, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            source_revision_id: "rev-A", relative_path: nil)
+        let staleHit = ManagedLibraryReply.Hit(occurrence_id: "occ-A", window_fingerprint: "window-A",
+            score: 0.9, stream_index: 0, start_pts: 0, end_pts_exclusive: 10, timebase_num: 1, timebase_den: 24,
+            source_revision_id: "rev-old", relative_path: nil)
+        XCTAssertEqual(ResearchResultProjection.sourceContext(in: [source], for: pinnedHit)?.relative_path, "Portrait.mp4")
+        XCTAssertNil(ResearchResultProjection.sourceContext(in: [source], for: staleHit))
+    }
+
+    func testSettingsCoverageLabelsSampledWindowsAndFailsClosedOnInvalidCounts() {
+        XCTAssertEqual(PersonalSettingsProjection.coverage("COMPLETE", completed: 77, total: 77),
+                       "COMPLETE · 77 of 77 sampled windows")
+        XCTAssertEqual(PersonalSettingsProjection.coverage(nil, completed: nil, total: nil),
+                       "Select a registered library to see index coverage.")
+        XCTAssertEqual(PersonalSettingsProjection.coverage("PARTIAL", completed: 4, total: 3),
+                       "PARTIAL · sampled-window counts unavailable")
+    }
+
     func testLibraryPreviewMetadataRequiresCompleteHonestContract() {
         func metadata(_ requestedKind: String = "CONTACT_SHEET", _ responseKind: String? = "CONTACT_SHEET", envelope: String? = "OK", result: String? = "OK", availability: String? = "AVAILABLE", layout: String? = "3x2", frames: Int? = 6, offsets: [Double]? = [0, 1, 2, 3, 4, 5], timing: String? = "REQUESTED_OFFSETS_NOT_NATIVE_PTS") -> LibraryPreviewMetadata? {
             LibraryPreviewMetadata.accepted(envelopeStatus: envelope, resultStatus: result, availability: availability, requestedKind: requestedKind, responseKind: responseKind, streamIndex: 0, layout: layout, frameCount: frames, offsets: offsets, timingBasis: timing)
@@ -641,7 +698,8 @@ final class WorkspacePresentationTests: XCTestCase {
     }
 
     func testPaneWidthRespectsPresetsAndInspectorState() {
-        XCTAssertEqual(WorkspacePresentation(layout: .gallery).leadingPaneWidth(availableWidth: 1280), 870.4, accuracy: 0.01)
+        XCTAssertEqual(WorkspacePresentation(layout: .gallery).leadingPaneWidth(availableWidth: 1280), 960, accuracy: 0.01)
+        XCTAssertEqual(WorkspacePresentation(layout: .gallery).leadingPaneWidth(availableWidth: 1408), 1088, accuracy: 0.01)
         XCTAssertEqual(WorkspacePresentation(layout: .discovery).leadingPaneWidth(availableWidth: 1280), 704, accuracy: 0.01)
         XCTAssertEqual(WorkspacePresentation(layout: .research).leadingPaneWidth(availableWidth: 1280), 460.8, accuracy: 0.01)
         XCTAssertEqual(WorkspacePresentation(layout: .research).leadingPaneWidth(availableWidth: 900), 324, accuracy: 0.01)

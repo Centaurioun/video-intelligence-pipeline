@@ -250,6 +250,7 @@ enum WorkspaceDisplay: String, CaseIterable, Codable, Identifiable {
     case contactSheet = "Contact sheet"
 
     var id: String { rawValue }
+    var title: String { self == .cards ? "Gallery" : rawValue }
 }
 
 enum WorkspaceAppearance: String, CaseIterable, Codable, Identifiable {
@@ -283,7 +284,7 @@ struct WorkspacePresentation: Equatable {
         guard availableWidth >= 640 else { return availableWidth / 2 }
 
         let fraction: Double = switch layout {
-        case .gallery: 0.68
+        case .gallery: 0.78
         case .discovery: 0.55
         case .research: 0.36
         }
