@@ -6,6 +6,7 @@ accidental changes and other users, not a malicious process under this user.
 """
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
 import ctypes
 import errno
@@ -597,28 +598,29 @@ class SourceSnapshotStore:
             info = path.lstat()
         except OSError:
             return
-        if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+        if not stat.S_ISREG(info.st_mode):
             return
-        try:
+        with suppress(OSError):
             path.chmod(0o600)
             path.unlink()
-        except OSError:
-            pass
-        try:
+        with suppress(OSError):
             path.parent.rmdir()
-        except OSError:
-            pass
 
     @staticmethod
-    def _stat_regular_source(source: Path) -> os.stat_result:
-        if not source.is_absolute():
-            raise _error("SOURCE_PATH_SUBSTITUTED")
+    def _lstat_regular_nofollow(source: Path) -> os.stat_result:
         try:
             source_stat = source.lstat()
         except OSError as exc:
             raise _error("SOURCE_PATH_NOT_REGULAR_NOFOLLOW") from exc
-        if not stat.S_ISREG(source_stat.st_mode) or stat.S_ISLNK(source_stat.st_mode):
+        if not stat.S_ISREG(source_stat.st_mode):
             raise _error("SOURCE_PATH_NOT_REGULAR_NOFOLLOW")
+        return source_stat
+
+    @classmethod
+    def _stat_regular_source(cls, source: Path) -> os.stat_result:
+        if not source.is_absolute():
+            raise _error("SOURCE_PATH_SUBSTITUTED")
+        source_stat = cls._lstat_regular_nofollow(source)
         if source.resolve(strict=True) != source:
             raise _error("SOURCE_PATH_SUBSTITUTED")
         return source_stat
@@ -1026,6 +1028,17 @@ class SourceSnapshotStore:
             return None
         return self._try_load_matching_snapshot(candidate_id, expected_identity)
 
+    def _try_legacy_candidate(
+        self,
+        candidate: Path,
+        expected_identity: tuple[str, str, str, str | None],
+    ) -> VerifiedSourceSnapshot | None:
+        if not _is_snapshot_candidate(candidate):
+            return None
+        if not manifest_matches_identity(candidate / "manifest.json", expected_identity, _open_regular_nofollow):
+            return None
+        return self._try_load_matching_snapshot(candidate.name, expected_identity)
+
     def _scan_legacy_snapshots(
         self,
         expected_identity: tuple[str, str, str, str | None],
@@ -1033,11 +1046,7 @@ class SourceSnapshotStore:
         if not self.snapshots.is_dir():
             return None
         for candidate in sorted(self.snapshots.iterdir()):
-            if not _is_snapshot_candidate(candidate):
-                continue
-            if not manifest_matches_identity(candidate / "manifest.json", expected_identity, _open_regular_nofollow):
-                continue
-            found = self._try_load_matching_snapshot(candidate.name, expected_identity)
+            found = self._try_legacy_candidate(candidate, expected_identity)
             if found is not None:
                 return found
         return None
@@ -1061,13 +1070,16 @@ class SourceSnapshotStore:
         return self._scan_legacy_snapshots(expected_identity)
 
     @staticmethod
-    def _resolve_v1_snapshot_path(source_files: list[Path]) -> Path:
-        if len(source_files) != 1 or not source_files[0].name.startswith("source"):
-            raise _error("SNAPSHOT_ENTRY_INVALID")
-        candidate = source_files[0]
+    def _assert_regular_snapshot_entry(candidate: Path) -> Path:
         if candidate.is_symlink() or not candidate.is_file():
             raise _error("SNAPSHOT_ENTRY_INVALID")
         return candidate
+
+    @classmethod
+    def _resolve_v1_snapshot_path(cls, source_files: list[Path]) -> Path:
+        if len(source_files) != 1 or not source_files[0].name.startswith("source"):
+            raise _error("SNAPSHOT_ENTRY_INVALID")
+        return cls._assert_regular_snapshot_entry(source_files[0])
 
     def _resolve_v2_snapshot_path(
         self,
@@ -1079,10 +1091,7 @@ class SourceSnapshotStore:
         expected_rel = _blob_relpath(manifest["snapshot_sha256"])
         if manifest.get("blob_relpath") != expected_rel or manifest.get("capture_method") not in _CAPTURE_METHODS:
             raise _error("SNAPSHOT_MANIFEST_MISMATCH")
-        resolved = self.root / expected_rel
-        if resolved.is_symlink() or not resolved.is_file():
-            raise _error("SNAPSHOT_ENTRY_INVALID")
-        return resolved
+        return self._assert_regular_snapshot_entry(self.root / expected_rel)
 
     def _resolve_loaded_snapshot_path(
         self,
@@ -1521,11 +1530,13 @@ def _check_evidence_dirs_strict(checked_dirs: list[Path], store_root: Path) -> N
 
 def _assert_evidence_manifest_path(snapshot_path: Path, manifest_path: Path, snapshot_id: Any) -> Path:
     receipt_dir = manifest_path.parent
-    if not snapshot_path.is_absolute() or not manifest_path.is_absolute():
+    if (snapshot_path.is_absolute(), manifest_path.is_absolute()) != (True, True):
         raise SourceSnapshotError("SNAPSHOT_PATH_BINDING_INVALID")
-    if receipt_dir.name != snapshot_id or receipt_dir.parent.name != "snapshots":
-        raise SourceSnapshotError("SNAPSHOT_PATH_BINDING_INVALID")
-    if manifest_path != receipt_dir / "manifest.json":
+    if (receipt_dir.name, receipt_dir.parent.name, manifest_path) != (
+        snapshot_id,
+        "snapshots",
+        receipt_dir / "manifest.json",
+    ):
         raise SourceSnapshotError("SNAPSHOT_PATH_BINDING_INVALID")
     return receipt_dir
 
@@ -1561,9 +1572,9 @@ def _verify_v2_evidence_manifest(
 ) -> None:
     is_v1_layout, snapshot_path, store_root = layout
     expected_rel = _blob_relpath(source_digest)
-    if is_v1_layout or snapshot_path != store_root / expected_rel:
-        raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
-    if set(manifest) != _V2_MANIFEST_FIELDS or manifest.get("blob_relpath") != expected_rel:
+    actual = (is_v1_layout, snapshot_path, set(manifest), manifest.get("blob_relpath"))
+    expected = (False, store_root / expected_rel, _V2_MANIFEST_FIELDS, expected_rel)
+    if actual != expected:
         raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
     if manifest.get("capture_method") not in _CAPTURE_METHODS:
         raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
