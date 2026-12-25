@@ -14,7 +14,6 @@ MAX_MESSAGE_BYTES = 65_536
 MAX_PUBLIC_KEY_BYTES = 65
 MAX_SIGNATURE_BYTES = 72
 _ALGORITHM = "ECDSA_P256_SHA256"
-_INTERACTIVE_OPERATIONS = frozenset({"sign", "enroll"})
 _UNSAFE_BIDI_CODEPOINTS = frozenset({
     0x061C,
     0x200E,
@@ -90,12 +89,7 @@ class MacOSSignatureVerifier:
     def _call(self, operation: str, fields: dict[str, object], response_fields: set[str]) -> dict[str, object]:
         executable = resolve_helper(self.runtime)
         request = encode_request(operation, fields)
-        timeout = (
-            self.runtime.interactive_timeout_seconds
-            if operation in _INTERACTIVE_OPERATIONS
-            else self.runtime.timeout_seconds
-        )
-        return decode_response(invoke_helper(self.runtime, executable, request, timeout=timeout), response_fields)
+        return decode_response(invoke_helper(self.runtime, executable, request), response_fields)
 
 def _b64(value: bytes) -> str:
     return base64.b64encode(value).decode("ascii")

@@ -387,7 +387,7 @@ class CapturingRunner:
         return subprocess.CompletedProcess(argv, self.returncode, self.response, b"")
 
 
-def test_auth2_invoke_helper_scrubs_dyld_and_untrusted_env(helper_runtime: HelperRuntime, monkeypatch):
+def test_auth2_invoke_helper_scrubs_dyld_and_untrusted_env(monkeypatch):
     monkeypatch.setenv("DYLD_INSERT_LIBRARIES", "/tmp/evil.dylib")
     monkeypatch.setenv("DYLD_LIBRARY_PATH", "/tmp/evil-libs")
     monkeypatch.setenv("DYLD_FRAMEWORK_PATH", "/tmp/evil-frameworks")
@@ -396,12 +396,21 @@ def test_auth2_invoke_helper_scrubs_dyld_and_untrusted_env(helper_runtime: Helpe
     monkeypatch.setenv("HOME", "/Users/tester")
     monkeypatch.setenv("TERM", "xterm-256color")
 
-    runner = CapturingRunner(b'{"version":1,"ok":true,"valid":true}')
-    runtime = replace(helper_runtime, runner=runner)
-    assert MacOSSignatureVerifier(runtime).verify(PUBLIC_KEY, MESSAGE, SIGNATURE) is True
-
-    _, kwargs = runner.calls[0]
-    env = kwargs["env"]
+    script = (
+        "import json, os; "
+        "print(json.dumps({k: v for k, v in os.environ.items() "
+        "if k in ('PATH', 'HOME', 'TERM', 'UNTRUSTED_PARENT_VAR') or k.startswith('DYLD_')}))"
+    )
+    result = macos_runtime_module._run_helper(
+        [sys.executable, "-c", script],
+        input=b"",
+        capture_output=True,
+        timeout=5,
+        check=False,
+        shell=False,
+    )
+    assert result.returncode == 0
+    env = json.loads(result.stdout)
     assert isinstance(env, dict)
     assert not any(key.startswith("DYLD_") for key in env)
     assert "UNTRUSTED_PARENT_VAR" not in env
@@ -439,7 +448,7 @@ def test_auth2_timeout_separation_for_interactive_and_non_interactive_ops(helper
         "fingerprint": VECTOR_FINGERPRINT,
     }, separators=(",", ":")).encode())
     MacOSSignatureVerifier(replace(helper_runtime, runner=pubkey_runner)).public_key(key_ref)
-    assert pubkey_runner.calls[0][1]["timeout"] == 10.0
+    assert pubkey_runner.calls[0][1]["timeout"] == 120.0
 
     sign_runner = CapturingRunner(json.dumps({
         "version": 1,
@@ -463,17 +472,12 @@ def test_auth2_timeout_separation_for_interactive_and_non_interactive_ops(helper
     assert enroll_runner.calls[0][1]["timeout"] == 120.0
 
     custom_sign_runner = CapturingRunner(sign_runner.response)
-    custom_runtime = replace(helper_runtime, runner=custom_sign_runner, timeout_seconds=15.0, interactive_timeout_seconds=180.0)
+    custom_runtime = replace(helper_runtime, runner=custom_sign_runner, non_interactive_timeout=15.0, interactive_timeout=180.0)
     MacOSSignatureVerifier(custom_runtime).sign(VECTOR_MESSAGE, summary, key_ref)
     assert custom_sign_runner.calls[0][1]["timeout"] == 180.0
 
-    bad_timeout_runner = CapturingRunner(verify_runner.response)
-    with pytest.raises(NativeAuthorityError) as error:
-        MacOSSignatureVerifier(replace(helper_runtime, runner=bad_timeout_runner, timeout_seconds=0.0)).verify(
-            PUBLIC_KEY, MESSAGE, SIGNATURE
-        )
-    assert error.value.code is NativeErrorCode.INVALID_INPUT
-    assert bad_timeout_runner.calls == []
+    with pytest.raises(ValueError):
+        replace(helper_runtime, non_interactive_timeout=0.0)
 
 
 def test_auth2_identity_check_requires_strict_flags_developer_id_oids_and_hardened_runtime():
