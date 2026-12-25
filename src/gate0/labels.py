@@ -31,6 +31,16 @@ CANONICAL_EVIDENCE_CLASSES = frozenset({
     "EDITORIAL_INFERENCE",
 })
 DEFAULT_GOLD_EVIDENCE_CLASS = "VISUALLY_OBSERVED"
+REQUIRED_GOLD_FIELDS = frozenset({
+    "query_id",
+    "revision_id",
+    "reviewer_id",
+    "grade",
+    "rationale",
+    "stream_index",
+    "start",
+    "end",
+})
 
 def label_version_digest(records: Iterable[Mapping]) -> str:
     return digest_bytes(canonical_bytes(sorted((dict(row) for row in records), key=lambda row: str(row.get("query_id", row.get("assertion_id", ""))))))
@@ -139,33 +149,34 @@ def _assertion_group_key(event: Mapping) -> tuple:
 def _valid_adjudication_ref(value) -> bool:
     return isinstance(value, str) and bool(value)
 
-def _resolve_adjudicated_grade(group: list[Mapping]) -> int:
+def _require_consistent_adjudication_ref(group: list[Mapping]) -> None:
     refs = {event.get("adjudication_ref") for event in group}
-    if len(refs) != 1:
+    if len(refs) != 1 or not _valid_adjudication_ref(next(iter(refs))):
         raise ValueError("reviewer disagreement requires consistent adjudication")
-    if not _valid_adjudication_ref(next(iter(refs))):
+
+def _resolve_adjudicated_grade(group: list[Mapping]) -> int:
+    _require_consistent_adjudication_ref(group)
+    grades = tuple(event.get("adjudicated_grade") for event in group)
+    if not all(map(_valid_grade, grades)) or len(set(grades)) != 1:
         raise ValueError("reviewer disagreement requires consistent adjudication")
-    adjudicated_values = [event.get("adjudicated_grade") for event in group]
-    if not all(_valid_grade(value) for value in adjudicated_values):
-        raise ValueError("reviewer disagreement requires consistent adjudication")
-    if len(set(adjudicated_values)) != 1:
-        raise ValueError("reviewer disagreement requires consistent adjudication")
-    return int(adjudicated_values[0])
+    return int(grades[0])
+
+def _validate_event_grades(event: Mapping) -> None:
+    if not _valid_grade(event["grade"]):
+        raise ValueError("invalid grade")
+    adjudicated_grade = event.get("adjudicated_grade")
+    if adjudicated_grade is not None and not _valid_grade(adjudicated_grade):
+        raise ValueError("invalid adjudicated_grade")
 
 def _validate_gold_event(event: Mapping, query_map: Mapping[str, Mapping]) -> None:
-    required = ("query_id", "revision_id", "reviewer_id", "grade", "rationale", "stream_index", "start", "end")
-    if any(key not in event for key in required):
+    if not (REQUIRED_GOLD_FIELDS <= event.keys()):
         raise ValueError("reviewer and typed gold fields required")
     query = query_map.get(event["query_id"])
     if query is None:
         raise ValueError("typed query/gold join failed")
     if query["split"] != "EVALUATION":
         raise ValueError("gold labels require evaluation query")
-    if not _valid_grade(event["grade"]):
-        raise ValueError("invalid grade")
-    adjudicated_grade = event.get("adjudicated_grade")
-    if adjudicated_grade is not None and not _valid_grade(adjudicated_grade):
-        raise ValueError("invalid adjudicated_grade")
+    _validate_event_grades(event)
 
 
 def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_version: str, *, reviewer_count: int = 2) -> tuple[dict, ...]:
