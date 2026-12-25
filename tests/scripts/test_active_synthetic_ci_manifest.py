@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from audit_active_synthetic_ci_manifest import (
     VALID_TIERS,
     audit_manifest,
@@ -59,6 +58,34 @@ def _base_valid_modules() -> list[dict]:
     ]
 
 
+def _run_script(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _run_list_shard(
+    repo: Path,
+    manifest_path: Path,
+    shard_id: str,
+    out_file: Path,
+) -> subprocess.CompletedProcess[str]:
+    return _run_script(
+        "list-shard",
+        "--repo-root",
+        str(repo),
+        "--manifest",
+        str(manifest_path),
+        "--shard",
+        shard_id,
+        "--output-file",
+        str(out_file),
+    )
+
+
 def test_repository_manifest_passes_audit_with_zero_drift() -> None:
     errors, summary = audit_manifest(ROOT, MANIFEST)
     assert errors == [], f"Manifest audit failed: {errors}"
@@ -89,62 +116,55 @@ def test_unlisted_active_test_file_causes_audit_to_fail_closed(tmp_path: Path) -
         ],
         modules=_base_valid_modules(),
     )
-    proc = subprocess.run(
-        [sys.executable, str(SCRIPT), "audit", "--repo-root", str(repo), "--manifest", str(manifest_path)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    proc = _run_script("audit", "--repo-root", str(repo), "--manifest", str(manifest_path))
     assert proc.returncode == 1
     assert "tests/vip_fvs/adversarial/test_new_unclassified.py" in proc.stderr
     assert "tests/gate3/test_parked_ignored.py" not in proc.stderr
 
 
-def test_dangling_manifest_entry_causes_audit_to_fail_closed(tmp_path: Path) -> None:
-    modules = _base_valid_modules() + [
-        {"test_path": "tests/vip_fvs/unit/test_deleted_module.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"}
-    ]
-    repo, manifest_path = _copy_minimal_repo(
-        tmp_path,
-        test_files=["tests/vip_fvs/unit/test_alpha.py", "tests/vip_fvs/integration/test_media.py"],
-        modules=sorted(modules, key=lambda item: item["test_path"]),
-    )
-    errors, summary = audit_manifest(repo, manifest_path)
-    assert errors
-    assert summary["dangling"] == ["tests/vip_fvs/unit/test_deleted_module.py"]
-
-
-def test_duplicate_manifest_entry_causes_audit_to_fail_closed(tmp_path: Path) -> None:
-    modules = _base_valid_modules() + [
-        {"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"}
-    ]
-    repo, manifest_path = _copy_minimal_repo(
-        tmp_path,
-        test_files=["tests/vip_fvs/unit/test_alpha.py", "tests/vip_fvs/integration/test_media.py"],
-        modules=sorted(modules, key=lambda item: item["test_path"]),
-    )
+@pytest.mark.parametrize(
+    ("extra_files", "extra_modules", "expected_substrings"),
+    [
+        (
+            [],
+            [{"test_path": "tests/vip_fvs/unit/test_deleted_module.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"}],
+            ["dangling manifest entry", "tests/vip_fvs/unit/test_deleted_module.py"],
+        ),
+        (
+            [],
+            [{"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"}],
+            ["duplicate test_path"],
+        ),
+        (
+            ["tests/vip_fvs/unit/test_bad_tier.py", "tests/gate3/test_parked.py"],
+            [
+                {"test_path": "tests/gate3/test_parked.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
+                {"test_path": "tests/vip_fvs/unit/test_bad_tier.py", "tier": "unapproved-tier", "shard": None},
+            ],
+            ["excluded/parked path", "invalid tier"],
+        ),
+    ],
+    ids=["dangling_entry", "duplicate_entry", "parked_path_and_invalid_tier"],
+)
+def test_manifest_structural_violations_fail_closed(
+    tmp_path: Path,
+    extra_files: list[str],
+    extra_modules: list[dict],
+    expected_substrings: list[str],
+) -> None:
+    base_files = ["tests/vip_fvs/unit/test_alpha.py", "tests/vip_fvs/integration/test_media.py"]
+    modules = sorted(_base_valid_modules() + extra_modules, key=lambda item: item["test_path"])
+    repo, manifest_path = _copy_minimal_repo(tmp_path, test_files=base_files + extra_files, modules=modules)
     errors, _ = audit_manifest(repo, manifest_path)
-    assert any("duplicate test_path" in err for err in errors)
+    for expected in expected_substrings:
+        assert any(expected in err for err in errors), f"Missing {expected!r} in {errors}"
 
 
-def test_unauthorized_parked_path_and_invalid_tier_fail_closed(tmp_path: Path) -> None:
-    modules = _base_valid_modules() + [
-        {"test_path": "tests/gate3/test_parked.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
-        {"test_path": "tests/vip_fvs/unit/test_bad_tier.py", "tier": "unapproved-tier", "shard": None},
-    ]
-    repo, manifest_path = _copy_minimal_repo(
-        tmp_path,
-        test_files=[
-            "tests/vip_fvs/unit/test_alpha.py",
-            "tests/vip_fvs/integration/test_media.py",
-            "tests/vip_fvs/unit/test_bad_tier.py",
-            "tests/gate3/test_parked.py",
-        ],
-        modules=sorted(modules, key=lambda item: item["test_path"]),
-    )
-    errors, _ = audit_manifest(repo, manifest_path)
-    assert any("excluded/parked path" in err for err in errors)
-    assert any("invalid tier" in err for err in errors)
+def test_malformed_manifest_json_fails_closed(tmp_path: Path) -> None:
+    manifest_path = tmp_path / "bad-manifest.json"
+    manifest_path.write_text("{not valid json", encoding="utf-8")
+    errors, _ = audit_manifest(tmp_path, manifest_path)
+    assert any("failed to parse manifest JSON" in err for err in errors)
 
 
 def test_unauthorized_shard_and_workflow_assignments_fail_closed(tmp_path: Path) -> None:
@@ -187,33 +207,36 @@ def test_unauthorized_shard_and_workflow_assignments_fail_closed(tmp_path: Path)
     assert any("outside covered_prefix" in err for err in errors)
 
 
-def test_empty_shard_and_unknown_shard_fail_closed_without_writing_output(tmp_path: Path) -> None:
-    repo, manifest_path = _copy_minimal_repo(
-        tmp_path,
-        test_files=["tests/vip_fvs/unit/test_alpha.py"],
-        modules=[{"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"}],
-    )
-    out_file = tmp_path / "shard.txt"
-    proc = subprocess.run(
-        [
-            sys.executable,
-            str(SCRIPT),
-            "list-shard",
-            "--repo-root",
-            str(repo),
-            "--manifest",
-            str(manifest_path),
-            "--shard",
+@pytest.mark.parametrize(
+    ("test_files", "modules", "shard_id", "expected_stderr"),
+    [
+        (
+            ["tests/vip_fvs/unit/test_alpha.py"],
+            [{"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"}],
             "fast-shard",
-            "--output-file",
-            str(out_file),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+            "zero assigned test modules",
+        ),
+        (
+            ["tests/vip_fvs/unit/test_alpha.py", "tests/vip_fvs/integration/test_media.py"],
+            _base_valid_modules(),
+            "nonexistent-shard",
+            "unknown shard id",
+        ),
+    ],
+    ids=["empty_shard", "unknown_shard"],
+)
+def test_empty_and_unknown_shard_fail_closed_without_writing_output(
+    tmp_path: Path,
+    test_files: list[str],
+    modules: list[dict],
+    shard_id: str,
+    expected_stderr: str,
+) -> None:
+    repo, manifest_path = _copy_minimal_repo(tmp_path, test_files=test_files, modules=modules)
+    out_file = tmp_path / "shard.txt"
+    proc = _run_list_shard(repo, manifest_path, shard_id, out_file)
     assert proc.returncode == 1
-    assert "zero assigned test modules" in proc.stderr
+    assert expected_stderr in proc.stderr
     assert not out_file.exists()
 
 
@@ -226,24 +249,7 @@ def test_list_shard_output_file_resolves_all_repository_shards(tmp_path: Path) -
         assert paths == sorted(paths)
         assert len(paths) > 0
         out_file = tmp_path / f"{shard_id}.txt"
-        proc = subprocess.run(
-            [
-                sys.executable,
-                str(SCRIPT),
-                "list-shard",
-                "--repo-root",
-                str(ROOT),
-                "--manifest",
-                str(MANIFEST),
-                "--shard",
-                shard_id,
-                "--output-file",
-                str(out_file),
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        proc = _run_list_shard(ROOT, MANIFEST, shard_id, out_file)
         assert proc.returncode == 0, proc.stderr
         assert out_file.read_text(encoding="utf-8").splitlines() == paths
         total_sharded += len(paths)
