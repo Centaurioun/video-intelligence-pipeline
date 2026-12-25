@@ -216,6 +216,29 @@ def probe_stream(video: Path, *, stream_index: int | None = None) -> StreamInfo:
     )
 
 
+def _matches_showinfo_time(
+    text_time: Fraction, pts: int, num: int, den: int, *, legacy_format: bool = False
+) -> bool:
+    """Check FFmpeg av_ts_make_time_string2 text without changing native PTS.
+
+    FFmpeg formats the double product of av_q2d(time_base) and PTS with
+    six fractional digits, increasing precision below one second. Compare
+    numeric values so equivalent decimal and scientific notation are accepted.
+    This check cannot distinguish native PTS values with identical text.
+    """
+    if pts < 0 or text_time < 0:
+        return False
+    value = (num / den) * pts
+    if not math.isfinite(value):
+        return False
+    if legacy_format:
+        return text_time == Fraction(Decimal(format(value, ".6g")))
+    exponent = math.floor(math.log10(value)) if value else 0
+    precision = -exponent + 5 if exponent < 0 else 6
+    expected = Fraction(Decimal(format(value, f".{precision}f")))
+    return text_time == expected
+
+
 def _validate_filter_timebase(raw_timebase: str, info: StreamInfo) -> None:
     try:
         n, d = (int(value) for value in raw_timebase.split("/", 1))
@@ -229,11 +252,26 @@ def _validate_filter_timebase(raw_timebase: str, info: StreamInfo) -> None:
         )
 
 
-def _parse_and_validate_timing(
-    match: re.Match[str],
-    info: StreamInfo,
-    last_pts: int | None,
-) -> tuple[int, float, str]:
+def _validate_filter_timebases(stderr: str, info: StreamInfo) -> None:
+    filter_timebases = SHOWINFO_CONFIG_TIMEBASE.findall(stderr)
+    if not filter_timebases:
+        raise ValueError("FILTER_TIMEBASE_MISSING")
+    for raw_timebase in filter_timebases:
+        _validate_filter_timebase(raw_timebase, info)
+
+
+def _uses_legacy_showinfo_format(stderr: str) -> bool:
+    # FFmpeg 6 and earlier use %g. Version 7+ uses fixed fractional
+    # precision. Reject unknown banners and future major versions until
+    # their formatting has been qualified. Captured test logs can omit the
+    # banner and are checked against the current format.
+    version = re.search(r"(?m)^ffmpeg version (?:n)?(\d+)(?:[.\s-]|$)", stderr)
+    if ("ffmpeg version " in stderr and not version) or (version and int(version.group(1)) > 9):
+        raise ValueError("UNSUPPORTED_FFMPEG_VERSION")
+    return bool(version and int(version.group(1)) <= 6)
+
+
+def _sample_timing(match: re.Match[str], info: StreamInfo, legacy_format: bool) -> tuple[int, Fraction]:
     raw_pts_time = match.group("pts_time")
     try:
         pts_time = float(raw_pts_time)
@@ -249,21 +287,30 @@ def _parse_and_validate_timing(
         raise ValueError(f"INVALID_PTS:{raw_pts!r}")
     pts = int(raw_pts)
     reconstructed = Fraction(pts * info.timebase_num, info.timebase_den)
-    tolerance = min(
-        max(1e-6, abs(pts_time) * 1e-5),
-        0.49 * info.timebase_num / info.timebase_den,
-    )
-    if pts < 0 or abs(float(reconstructed - exact_time)) > tolerance:
+    if not _matches_showinfo_time(
+        exact_time, pts, info.timebase_num, info.timebase_den, legacy_format=legacy_format
+    ):
         raise ValueError(
             f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts_time}:{pts}:"
             f"{info.timebase_num}/{info.timebase_den}"
         )
+    return pts, reconstructed
+
+
+def _parse_and_validate_timing(
+    match: re.Match[str],
+    info: StreamInfo,
+    last_pts: int | None,
+    *,
+    legacy_format: bool = False,
+) -> tuple[int, float, str]:
+    pts, reconstructed = _sample_timing(match, info, legacy_format)
     if last_pts is not None:
         if pts == last_pts:
             raise ValueError(f"DUPLICATE_PTS:{pts}")
         if pts < last_pts:
             raise ValueError(f"NON_MONOTONIC_PTS:{pts}<{last_pts}")
-    return pts, pts_time, readable_timestamp(pts, info.timebase_num, info.timebase_den)
+    return pts, float(reconstructed), readable_timestamp(pts, info.timebase_num, info.timebase_den)
 
 
 def _build_select_expression(
@@ -272,13 +319,16 @@ def _build_select_expression(
     window: TimeWindow | None = None,
     prev_selected_pts: int | None = None,
 ) -> str:
+    # Select on a relative clock while retaining source-native PTS in showinfo.
+    # Subtract integer-domain origins before scaling to avoid cancellation
+    # when a stream begins far from zero.
     if (
         window is None
         or (window.start_seconds == 0.0 and window.end_seconds is None and prev_selected_pts is None)
     ):
         return (
-            "select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,%s)',showinfo"
-            % every_seconds
+            "select='isnan(prev_selected_pts)+gte((pts-start_pts)*TB-"
+            "(prev_selected_pts-start_pts)*TB\\,%s)',showinfo" % every_seconds
         )
     clauses: list[str] = []
     if window.start_seconds > 0.0:
@@ -286,13 +336,15 @@ def _build_select_expression(
     if window.end_seconds is not None:
         clauses.append(f"lt(t\\,{window.end_seconds:.9f})")
     if prev_selected_pts is None:
-        interval_clause = f"(isnan(prev_selected_t)+gte(t-prev_selected_t\\,{every_seconds}))"
-    else:
-        prev_t_expr = f"({prev_selected_pts}*{info.timebase_num}/{info.timebase_den})"
         interval_clause = (
-            f"if(isnan(prev_selected_t)\\,"
-            f"gte(t-{prev_t_expr}\\,{every_seconds})\\,"
-            f"gte(t-prev_selected_t\\,{every_seconds}))"
+            f"(isnan(prev_selected_pts)+gte((pts-start_pts)*TB-"
+            f"(prev_selected_pts-start_pts)*TB\\,{every_seconds}))"
+        )
+    else:
+        interval_clause = (
+            f"if(isnan(prev_selected_pts)\\,"
+            f"gte((pts-start_pts)*TB-({prev_selected_pts}-start_pts)*TB\\,{every_seconds})\\,"
+            f"gte((pts-start_pts)*TB-(prev_selected_pts-start_pts)*TB\\,{every_seconds}))"
         )
     clauses.append(interval_clause)
     return "select='" + "*".join(clauses) + "',showinfo"
@@ -332,7 +384,7 @@ def sample_one_pass(
 
     expression = _build_select_expression(every_seconds, info)
     completed = subprocess.run(
-        ["ffmpeg", "-v", "info", "-i", str(video), "-map", f"0:{info.stream_index}", "-vf", expression,
+        ["ffmpeg", "-v", "info", "-copyts", "-i", str(video), "-map", f"0:{info.stream_index}", "-vf", expression,
          "-fps_mode", "passthrough", "-y", str(staging_dir / "s_%06d.png")],
         capture_output=True, text=True, check=True,
     )
@@ -340,19 +392,18 @@ def sample_one_pass(
     if not images:
         raise ValueError("NO_SAMPLES")
 
-    filter_timebases = SHOWINFO_CONFIG_TIMEBASE.findall(completed.stderr)
-    if not filter_timebases:
-        raise ValueError("FILTER_TIMEBASE_MISSING")
-    for raw_timebase in filter_timebases:
-        _validate_filter_timebase(raw_timebase, info)
+    _validate_filter_timebases(completed.stderr, info)
     matches = list(SHOWINFO_FRAME_TIMING.finditer(completed.stderr))
     if len(matches) != len(images):
         raise ValueError(f"SAMPLE_PTS_MISMATCH:{len(images)}!={len(matches)}")
 
+    legacy_format = _uses_legacy_showinfo_format(completed.stderr)
     frames: list[SampledFrame] = []
     last_pts: int | None = None
     for image_path, match in zip(images, matches):
-        pts, pts_time, ts_human = _parse_and_validate_timing(match, info, last_pts)
+        pts, pts_time, ts_human = _parse_and_validate_timing(
+            match, info, last_pts, legacy_format=legacy_format
+        )
         last_pts = pts
         frames.append(
             SampledFrame(
@@ -422,8 +473,9 @@ def stream_sampled_frames(
     cmd = ["ffmpeg", "-v", "info"]
     if window is not None and window.start_seconds > 0.0:
         seek_start = max(0.0, window.start_seconds - 1.0)
-        cmd += ["-ss", f"{seek_start:.6f}", "-copyts"]
+        cmd += ["-ss", f"{seek_start:.6f}"]
     cmd += [
+        "-copyts",
         "-i", str(video),
         "-map", f"0:{stream_info.stream_index}",
         "-vf", expression,
@@ -452,15 +504,20 @@ def stream_sampled_frames(
     def _read_stderr() -> None:
         nonlocal timebase_seen
         last_pts = prev_selected_pts
+        legacy_format = False
         try:
             for raw_line in iter(proc.stderr.readline, b""):
                 line = raw_line.decode("utf-8", errors="replace")
                 stderr_lines.append(line)
+                if "ffmpeg version " in line:
+                    legacy_format = _uses_legacy_showinfo_format(line)
                 for raw_tb in SHOWINFO_CONFIG_TIMEBASE.findall(line):
                     _validate_filter_timebase(raw_tb, stream_info)
                     timebase_seen = True
                 for match in SHOWINFO_FRAME_TIMING.finditer(line):
-                    timing = _parse_and_validate_timing(match, stream_info, last_pts)
+                    timing = _parse_and_validate_timing(
+                        match, stream_info, last_pts, legacy_format=legacy_format
+                    )
                     last_pts = timing[0]
                     pts_queue.put(timing)
         except Exception as exc:  # noqa: BLE001
