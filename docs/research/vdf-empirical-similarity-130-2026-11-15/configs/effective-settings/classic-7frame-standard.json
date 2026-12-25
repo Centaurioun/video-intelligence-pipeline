@@ -1,0 +1,23 @@
+{
+  "IncludeImages": false,
+  "IncludeSubDirectories": false,
+  "GeneratePreviewThumbnails": false,
+  "IgnoreBlackPixels": false,
+  "IgnoreWhitePixels": false,
+  "CompareHorizontallyFlipped": false,
+  "PercentDurationDifference": 20.0,
+  "DurationDifferenceMinSeconds": 0.0,
+  "DurationDifferenceMaxSeconds": 0.0,
+  "ThumbnailCount": 7,
+  "ThumbnailMaxWidth": 100,
+  "MaxDegreeOfParallelism": 4,
+  "MatchingMaxDegreeOfParallelism": 4,
+  "Threshhold": 5,
+  "PHashRequiredMatchingSampleRatio": 0.6,
+  "UsePHashing": false,
+  "CombineGrayscaleAndPHash": false,
+  "UseAiMatching": false,
+  "EnableAiPartialDetection": false,
+  "EnablePartialClipDetection": false,
+  "CustomDatabaseFolder": "LOCAL_ONLY_DB_PATH_NOT_PUBLISHED"
+}

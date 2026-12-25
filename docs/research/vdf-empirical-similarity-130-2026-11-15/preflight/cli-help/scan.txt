@@ -1,0 +1,38 @@
+Description:
+  Enumerate files and build hashes, storing results in the database. Run 'compare' afterwards to find duplicates.
+
+Usage:
+  vdf-cli scan [options]
+
+Options:
+  -i, --include <include>                                                                             Directory to include in the scan. Can be specified multiple times.
+  -e, --exclude <exclude>                                                                             Directory to exclude from the scan. Can be specified multiple times.
+  --threshold <threshold>                                                                             Hash difference threshold (0–10, lower = stricter). Default: 5. [default: 5]
+  --percent <percent>                                                                                 Minimum similarity percentage to report as duplicate. Default: 96. [default: 96]
+  --parallelism <parallelism>                                                                         Maximum degree of parallelism for hashing. Default: 1. [default: 1]
+  --matching-parallelism <matching-parallelism>                                                       Worker cap for the CPU-bound matching phases (visual compare, partial-clip compare), separate from --parallelism which governs media reads. 0 = automatic CPU-headroom cap. Default: 0. [default: 0]
+  --db <db>                                                                                           Custom folder to store the scan database.
+  --no-subdirs                                                                                        Do not scan subdirectories.
+  --include-images                                                                                    Include image files in the scan.
+  --use-phash                                                                                         Use perceptual hashing instead of frame sampling.
+  --combined-matching                                                                                 Run BOTH classic algorithms (grayscale and pHash) in one comparison pass; a match by either counts and the output flags name the algorithm(s) that found it. Takes precedence over --use-phash.
+  --phash-sample-ratio <phash-sample-ratio>                                                           Minimum fraction (0.01-1.0) of sampled frame positions that must individually pass the pHash similarity threshold for a pair to match. Only used with --use-phash. Default: 0.6. [default: 0,6]
+  --native-ffmpeg                                                                                     Use native FFmpeg bindings instead of the CLI wrapper.
+  --hardware-accel <auto|cuda|d3d11va|drm|dxva2|mediacodec|none|qsv|vaapi|vdpau|videotoolbox|vulkan>  FFmpeg hardware acceleration mode (none, auto, cuda, vaapi, etc.). Default: none. [default: none]
+  --ff-args <ff-args>                                                                                 Additional custom FFmpeg arguments.
+  --checkpoint-interval <checkpoint-interval>                                                         Database checkpoint interval in minutes during scanning. 0 = disabled. Default: 5. [default: 5]
+  --include-non-existing                                                                              Compare against database entries whose files no longer exist on disk.
+  --partial-clip-detection                                                                            Enable partial clip detection via audio fingerprinting.
+  --partial-clip-min-ratio <partial-clip-min-ratio>                                                   Minimum clip/source duration ratio (0.0–1.0). Default: 0.10. [default: 0,1]
+  --partial-clip-similarity <partial-clip-similarity>                                                 Minimum audio fingerprint similarity threshold (0.0–1.0). Default: 0.80. [default: 0,8]
+  --partial-clip-require-visual                                                                       Require an on-demand visual frame check on partial-clip matches to filter false positives from videos that share an audio track but differ visually. Default: true.
+  --partial-clip-visual-threshold <partial-clip-visual-threshold>                                     Minimum visual similarity (0.0–1.0) for the partial-clip visual gate. Uses pHash when --use-phash is set, else 32x32 grayscale percent diff. Default: 0.85. [default: 0,85]
+  --ai-matching                                                                                       Additional AI matching pass with neural image embeddings: finds cropped, mirrored or heavily edited copies the classic methods miss. Downloads the AI components (ONNX Runtime + model, ~100 MB) on first use.
+  --ai-percent <ai-percent>                                                                           Similarity threshold (50-100) for the AI matching pass. Default: 94. [default: 94]
+  --ai-partial                                                                                        Detect partial/time-shifted duplicates visually via dense AI keyframe matching (works without audio, unlike --partial-clip-detection). Downloads the AI components on first use.
+  --ai-partial-hit-percent <ai-partial-hit-percent>                                                   Per-frame hit threshold (70-99) for visual partial detection. Default: 89. [default: 89]
+  -s, --settings <settings>                                                                           Path to a VDF settings JSON file. Individual flags override values from this file.
+  -f, --format <format>                                                                               Output format: text (default), json, csv. [default: text]
+  -o, --output <output>                                                                               Write results to a file instead of stdout.
+  -?, -h, --help                                                                                      Show help and usage information
+

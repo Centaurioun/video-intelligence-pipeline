@@ -1,0 +1,72 @@
+[
+  {
+    "profile": "A_GRAYSCALE",
+    "database_id": "classic-7frame",
+    "database_path_status": "PRIVATE_LOCAL_ONLY",
+    "effective_settings_file": "configs/effective-settings/classic-7frame-standard.json",
+    "effective_settings_sha256": "c5de1a6cdd9a02cde77cc34a6026eced8904bc1f28471880ee7d68b238bb7105",
+    "command_sanitized": "VDF_CLI_PATH_LOCAL_ONLY scan --include SOURCE_ARCHIVE_LOCAL_ONLY --no-subdirs --db LOCAL_DB:classic-7frame --settings configs/effective-settings/classic-7frame-standard.json --threshold 5 --parallelism 4 --matching-parallelism 4",
+    "status": "COMPLETED",
+    "started_utc": "2026-11-15T04:50:47Z",
+    "finished_utc": "2026-11-15T04:51:39Z",
+    "exit_code": "0",
+    "raw_scan_logs_status": "LOCAL_RAW_CAPTURED_NOT_PUBLISHED",
+    "input_source_inventory_sha256": "948fb75e6cc522d6b1231836989efa6d43c4b6945d816a4579dc91cc6077b418"
+  },
+  {
+    "profile": "SAMPLING_SENSITIVITY",
+    "database_id": "classic-1frame",
+    "database_path_status": "PRIVATE_LOCAL_ONLY",
+    "effective_settings_file": "configs/effective-settings/classic-1frame-standard.json",
+    "effective_settings_sha256": "f0713f7d379296f6e58fdeb1f2f41c36d9de3558d69346f34ca73039458b7b7c",
+    "command_sanitized": "VDF_CLI_PATH_LOCAL_ONLY scan --include SOURCE_ARCHIVE_LOCAL_ONLY --no-subdirs --db LOCAL_DB:classic-1frame --settings configs/effective-settings/classic-1frame-standard.json --threshold 5 --parallelism 4 --matching-parallelism 4",
+    "status": "COMPLETED",
+    "started_utc": "2026-11-15T04:54:50Z",
+    "finished_utc": "2026-11-15T04:54:59Z",
+    "exit_code": "0",
+    "raw_scan_logs_status": "LOCAL_RAW_CAPTURED_NOT_PUBLISHED",
+    "input_source_inventory_sha256": "948fb75e6cc522d6b1231836989efa6d43c4b6945d816a4579dc91cc6077b418"
+  },
+  {
+    "profile": "E_AI_MATCHING",
+    "database_id": "ai-full-7frame",
+    "database_path_status": "PRIVATE_LOCAL_ONLY",
+    "effective_settings_file": "configs/effective-settings/ai-full-7frame.json",
+    "effective_settings_sha256": "b26c6625f4bb5b3c3a68cf76351a726577a146c8fb8bdc5940fe04a95643cb0f",
+    "command_sanitized": "ISOLATED_VDF_CLI_PATH_LOCAL_ONLY scan --include SOURCE_ARCHIVE_LOCAL_ONLY --no-subdirs --db LOCAL_DB:ai-full-7frame --settings configs/effective-settings/ai-full-7frame.json --threshold 5 --parallelism 2 --matching-parallelism 2 --ai-matching --ai-percent 94",
+    "status": "COMPLETED",
+    "started_utc": "2026-11-15T05:05:27Z",
+    "finished_utc": "2026-11-15T05:06:50Z",
+    "exit_code": "0",
+    "raw_scan_logs_status": "LOCAL_RAW_CAPTURED_NOT_PUBLISHED",
+    "input_source_inventory_sha256": "948fb75e6cc522d6b1231836989efa6d43c4b6945d816a4579dc91cc6077b418"
+  },
+  {
+    "profile": "F_AUDIO_PARTIAL",
+    "database_id": "audio-7frame",
+    "database_path_status": "PRIVATE_LOCAL_ONLY",
+    "effective_settings_file": "configs/effective-settings/audio-partial-7frame.json",
+    "effective_settings_sha256": "bee2183bc628c257ef9acfd3c6accba72a165f1d94fde7ea7086f9405ec049cf",
+    "command_sanitized": "VDF_CLI_PATH_LOCAL_ONLY scan --include SOURCE_ARCHIVE_LOCAL_ONLY --no-subdirs --db LOCAL_DB:audio-7frame --settings configs/effective-settings/audio-partial-7frame.json --threshold 5 --parallelism 2 --matching-parallelism 2 --partial-clip-detection",
+    "status": "COMPLETED",
+    "started_utc": "2026-11-15T04:56:56Z",
+    "finished_utc": "2026-11-15T04:58:16Z",
+    "exit_code": "0",
+    "raw_scan_logs_status": "LOCAL_RAW_CAPTURED_NOT_PUBLISHED",
+    "input_source_inventory_sha256": "948fb75e6cc522d6b1231836989efa6d43c4b6945d816a4579dc91cc6077b418"
+  },
+  {
+    "profile": "G_VISUAL_PARTIAL",
+    "database_id": "ai-partial-7frame",
+    "database_path_status": "PRIVATE_LOCAL_ONLY",
+    "effective_settings_file": "configs/effective-settings/ai-partial-7frame.json",
+    "effective_settings_sha256": "93f1dbbaa17904ec0eb900574645eaf7a7b72574244cf87ab8514708d0e6ced8",
+    "command_sanitized": "ISOLATED_VDF_CLI_PATH_LOCAL_ONLY scan --include SOURCE_ARCHIVE_LOCAL_ONLY --no-subdirs --db LOCAL_DB:ai-partial-7frame --settings configs/effective-settings/ai-partial-7frame.json --threshold 5 --parallelism 2 --matching-parallelism 2 --ai-partial --ai-partial-hit-percent 89",
+    "status": "COMPLETED",
+    "started_utc": "2026-11-15T05:09:40Z",
+    "finished_utc": "2026-11-15T05:10:54Z",
+    "exit_code": "0",
+    "raw_scan_logs_status": "LOCAL_RAW_CAPTURED_NOT_PUBLISHED",
+    "input_source_inventory_sha256": "948fb75e6cc522d6b1231836989efa6d43c4b6945d816a4579dc91cc6077b418"
+  }
+]

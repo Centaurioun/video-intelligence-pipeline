@@ -1,0 +1,4153 @@
+{
+  "matched_group_sheets" : [
+    {
+      "asset" : "group-001.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "84e649e3-d388-4369-bb97-7e6d37ffc875",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S12BA2559EA64",
+        "S14FF7B643022",
+        "S3680DCA7EAFC",
+        "S75919D524F84",
+        "S82B12D772732",
+        "S858F1CF095D9",
+        "S950C0847F97D",
+        "SA07E74ADA478",
+        "SB4F57A203B8A",
+        "SD6F657AEE27B",
+        "SE144D5A77009",
+        "SE37E8E1A9E06"
+      ]
+    },
+    {
+      "asset" : "group-002.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "df225617-23c0-4595-b203-77937be0f39a",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S35E1B779013B",
+        "SBA25285CEAD9",
+        "SF0B12D8058CF"
+      ]
+    },
+    {
+      "asset" : "group-003.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "da409f4a-60fa-4e67-a3c5-3dc23d75aa45",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S11A8EA85716C",
+        "S414F9A9A4163",
+        "S75919D524F84",
+        "SC1E4456E7A1E",
+        "SC79C89014F28",
+        "SDCFE2131D99C"
+      ]
+    },
+    {
+      "asset" : "group-004.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "a7aa166f-24bc-45ec-b98f-2c06ca251365",
+          "run_id" : "C_COMBINED_T090_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T090"
+        }
+      ],
+      "source_ids" : [
+        "S1E51739D2891",
+        "SDEE85A45896A"
+      ]
+    },
+    {
+      "asset" : "group-005.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "E_AI_MATCHING",
+      "run_references" : [
+        {
+          "group_id" : "bb614dc5-17d7-4ced-af02-929b0e9f70f5",
+          "run_id" : "E_AI85_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AI85"
+        },
+        {
+          "group_id" : "9c92f63d-bf12-426e-b0ec-6bc6ac395fee",
+          "run_id" : "E_AI80_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AI80"
+        }
+      ],
+      "source_ids" : [
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52"
+      ]
+    },
+    {
+      "asset" : "group-006.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "e2e55fdb-0df4-4b18-ad5c-b65f93188cd8",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S10CAE0285B66",
+        "S14FF7B643022",
+        "S2A834B52D991",
+        "S6A12B20DF9D4",
+        "S7E497155062A",
+        "S950C0847F97D",
+        "S9D35B9CA6EA4",
+        "SAB8C5F3714A7",
+        "SB4F57A203B8A",
+        "SE1408A52ED92",
+        "SE144D5A77009"
+      ]
+    },
+    {
+      "asset" : "group-007.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "deac32a2-18c0-4eee-9d5f-c67950cb3e8a",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S29C828F9C502",
+        "S350533866BDB",
+        "S4551A037CC3B",
+        "S6047EB5038A4",
+        "S7B937C0E16A5",
+        "S84E8169B4836",
+        "S94A243820E29",
+        "S9F0C7595917C",
+        "SBC120DA2F131",
+        "SCC6A6E0ED168",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990"
+      ]
+    },
+    {
+      "asset" : "group-008.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "871271ad-90a4-4dd3-bc0e-c89af3b20bd1",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S11A8EA85716C",
+        "S1740A6883241",
+        "S23FC3D6AC9D2",
+        "S2A834B52D991",
+        "S414F9A9A4163",
+        "S7F986E8CD4E8",
+        "S8D34EEFF7333",
+        "SA2A3D99D7833",
+        "SAAE8DCA70CF6",
+        "SBB5F87F7F346",
+        "SC1E4456E7A1E",
+        "SC79C89014F28",
+        "SDCFE2131D99C",
+        "SE1408A52ED92"
+      ]
+    },
+    {
+      "asset" : "group-009.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "91c4931e-67e9-4d3b-8d07-558e6439230e",
+          "run_id" : "D_RELAXED_DURATION_T090_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T090"
+        }
+      ],
+      "source_ids" : [
+        "S1E51739D2891",
+        "S7B937C0E16A5"
+      ]
+    },
+    {
+      "asset" : "group-010.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "90360bee-5c54-4434-a9db-00eea23680ea",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S3A93CE954E74",
+        "S45F5D9CFBA1F",
+        "S8642BF70C1F3"
+      ]
+    },
+    {
+      "asset" : "group-011.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "F_AUDIO_PARTIAL",
+      "run_references" : [
+        {
+          "group_id" : "2c3476bd-c6b7-4dd9-80cc-4bb8d05d3809",
+          "run_id" : "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id" : "d08af342-3242-4178-97d5-b0b1e42e3ec3",
+          "run_id" : "F_AUDIO_AUDIO_ONLY_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AUDIO_ONLY"
+        }
+      ],
+      "source_ids" : [
+        "S9EA5F466E08E",
+        "S9F1CF6953B4A"
+      ]
+    },
+    {
+      "asset" : "group-012.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "2496b8d1-2124-45d5-a81d-4eb34c36fa78",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S12BA2559EA64",
+        "S3680DCA7EAFC",
+        "S82B12D772732",
+        "S950C0847F97D"
+      ]
+    },
+    {
+      "asset" : "group-013.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "ca3d4ec3-5db8-4f4e-8f99-18b4b32c26e1",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S1D8BA8AB2827",
+        "S7F986E8CD4E8"
+      ]
+    },
+    {
+      "asset" : "group-014.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "ec101994-6cc0-4739-8b2f-5b0dcf02cb7b",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S07B32B987AAC",
+        "S0AD87D6BB7F8",
+        "S1E51739D2891",
+        "S29C828F9C502",
+        "S29E8DF482826",
+        "S350533866BDB",
+        "S4551A037CC3B",
+        "S48C9328B507D",
+        "S5459821FD020",
+        "S5F596DAC0B6A",
+        "S6047EB5038A4",
+        "S7B937C0E16A5",
+        "S84E8169B4836",
+        "S8EE8DDFC9840",
+        "S94A243820E29",
+        "S9EA5F466E08E",
+        "S9F0C7595917C",
+        "S9F1CF6953B4A",
+        "SBC120DA2F131",
+        "SCBE155E00883",
+        "SD005791C97BB",
+        "SDC0B40687F20",
+        "SDEE85A45896A",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990",
+        "SFCAD5E28CB1D"
+      ]
+    },
+    {
+      "asset" : "group-015.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "f56230d2-4ce1-4494-bb12-40928dc33fd3",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S200737B394F1",
+        "SAAED36AF5CD0"
+      ]
+    },
+    {
+      "asset" : "group-016.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "e52c5bd9-ad45-4b88-be6f-e5497f2e7f1b",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S9FA2768EED38",
+        "SC38E4E2DFD4B"
+      ]
+    },
+    {
+      "asset" : "group-017.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "F_AUDIO_PARTIAL",
+      "run_references" : [
+        {
+          "group_id" : "276d8dd0-74ca-47b6-971f-4e2aad5af7a7",
+          "run_id" : "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id" : "4c038ac2-e98e-437d-a216-9ee05f27ac6d",
+          "run_id" : "F_AUDIO_AUDIO_ONLY_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AUDIO_ONLY"
+        }
+      ],
+      "source_ids" : [
+        "S1740A6883241",
+        "S1F23830907A8",
+        "S6A12B20DF9D4",
+        "S7E497155062A",
+        "S950C0847F97D",
+        "SC1E4456E7A1E",
+        "SC7F8E0EA1838"
+      ]
+    },
+    {
+      "asset" : "group-018.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "a30a8e12-b162-43bf-81ce-7b6187876f73",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S2BF85DBF8FF8",
+        "SF703F5A2082C"
+      ]
+    },
+    {
+      "asset" : "group-019.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "ceba399f-6b74-49fe-a840-da0d6cd4e321",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S48C9328B507D",
+        "S9EA5F466E08E",
+        "SCBE155E00883",
+        "SD005791C97BB"
+      ]
+    },
+    {
+      "asset" : "group-020.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "f9df0157-535d-4fae-a85d-bbc2dcb0fdd3",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S8EE8DDFC9840",
+        "SF891F3546F17"
+      ]
+    },
+    {
+      "asset" : "group-021.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "ddbc75ca-14bc-4788-a977-32f7bee1ddfc",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S1740A6883241",
+        "S81F9FBFFD8D8"
+      ]
+    },
+    {
+      "asset" : "group-022.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "98fb5976-77db-441b-9735-b6cbb54a7ec7",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S3A93CE954E74",
+        "S45F5D9CFBA1F"
+      ]
+    },
+    {
+      "asset" : "group-023.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "d8c16299-7782-412f-bc33-926e9c45390a",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S11A8EA85716C",
+        "S414F9A9A4163",
+        "S75919D524F84",
+        "SC1E4456E7A1E",
+        "SC79C89014F28",
+        "SDCFE2131D99C"
+      ]
+    },
+    {
+      "asset" : "group-024.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "69725994-544a-4791-9b66-6aa8c2ed6f43",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "SADED18F81798",
+        "SC7F8E0EA1838",
+        "SCB6A75F70904"
+      ]
+    },
+    {
+      "asset" : "group-025.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "F_AUDIO_PARTIAL",
+      "run_references" : [
+        {
+          "group_id" : "22ed0e8b-5be6-4202-948b-aea83af7876e",
+          "run_id" : "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id" : "aabcbb5c-7e3b-4d0f-90c5-7bf4b6f1eed6",
+          "run_id" : "F_AUDIO_AUDIO_ONLY_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AUDIO_ONLY"
+        }
+      ],
+      "source_ids" : [
+        "S1740A6883241",
+        "S816298E14A2B"
+      ]
+    },
+    {
+      "asset" : "group-026.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "F_AUDIO_PARTIAL",
+      "run_references" : [
+        {
+          "group_id" : "990af6d4-6c60-4a8f-a4f0-745175c8ede3",
+          "run_id" : "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id" : "5d366588-b6ab-4c93-9c2e-55978dd8f6fb",
+          "run_id" : "F_AUDIO_AUDIO_ONLY_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AUDIO_ONLY"
+        }
+      ],
+      "source_ids" : [
+        "S14FF7B643022",
+        "S950C0847F97D",
+        "SAB8C5F3714A7",
+        "SE144D5A77009"
+      ]
+    },
+    {
+      "asset" : "group-027.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "b796cbf3-2dca-414a-8df6-56e2776eeb5d",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        },
+        {
+          "group_id" : "2f1ce984-95bb-4fef-8de5-c189f2021c58",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S35E1B779013B",
+        "SF0B12D8058CF"
+      ]
+    },
+    {
+      "asset" : "group-028.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "f670575c-92d8-41f7-b33e-96a1f4555b8b",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S8EE8DDFC9840",
+        "SF891F3546F17"
+      ]
+    },
+    {
+      "asset" : "group-029.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "e75cc39b-a41e-4c81-916b-5931ae488640",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S9FA2768EED38",
+        "SC38E4E2DFD4B"
+      ]
+    },
+    {
+      "asset" : "group-030.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "0ef93bc6-a254-4cf3-b244-bb3d79fe4738",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S3C3AD1A4D220",
+        "S4006DCB2F0DD",
+        "S858F1CF095D9",
+        "S9EA4ADC3CCA2",
+        "SA45BD5EB71FD",
+        "SAE85F9646D52",
+        "SED2C9B0B5EA9"
+      ]
+    },
+    {
+      "asset" : "group-031.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "f272ec44-b9af-4d24-bebd-d322ae50364a",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "SADED18F81798",
+        "SC7F8E0EA1838"
+      ]
+    },
+    {
+      "asset" : "group-032.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "6f34e6af-a741-4a44-9e19-4e479da19bf8",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S200737B394F1",
+        "S7E497155062A",
+        "SAAED36AF5CD0",
+        "SAB8C5F3714A7"
+      ]
+    },
+    {
+      "asset" : "group-033.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "b2ec7133-ab27-4fc0-90a3-6a5ba178bfb2",
+          "run_id" : "A_GRAYSCALE_T090_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T090"
+        },
+        {
+          "group_id" : "f5d45bfb-1722-442b-a068-3b1f7ec93acc",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52"
+      ]
+    },
+    {
+      "asset" : "group-034.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "64f89fbf-babb-42fe-a396-0262d24657ad",
+          "run_id" : "C_COMBINED_T090_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T090"
+        }
+      ],
+      "source_ids" : [
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1"
+      ]
+    },
+    {
+      "asset" : "group-035.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "adc328f0-2548-4d01-869e-9a58c29f0955",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S095120F2545C",
+        "S227DDCA7C34F",
+        "S3A93CE954E74",
+        "S54C9271936A7",
+        "S6A7CB4525183",
+        "S816298E14A2B",
+        "S81F9FBFFD8D8",
+        "S945CA531FC88",
+        "S9D35B9CA6EA4",
+        "SADED18F81798",
+        "SC7F8E0EA1838",
+        "SC86F21DC3C44",
+        "SCBC001CC4B9F",
+        "SCD0C38177E21",
+        "SF716A9BA870B",
+        "SF891F3546F17",
+        "SFA81CF1D67F9"
+      ]
+    },
+    {
+      "asset" : "group-036.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "61de428f-de67-4e9c-974f-8e57f410c862",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "SC7F8E0EA1838",
+        "SCD0C38177E21"
+      ]
+    },
+    {
+      "asset" : "group-037.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "8b4a1a0e-9c2e-4463-b856-a196b63825f7",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S1740A6883241",
+        "S81F9FBFFD8D8"
+      ]
+    },
+    {
+      "asset" : "group-038.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "54e469fc-2681-4a16-85e2-2341d5e53bfe",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        },
+        {
+          "group_id" : "2524e740-8022-4d38-a694-ee65e31e786e",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S0AD87D6BB7F8",
+        "S1E51739D2891",
+        "S29E8DF482826",
+        "SDEE85A45896A"
+      ]
+    },
+    {
+      "asset" : "group-039.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "539819f6-06f6-4ee1-b389-18f0e8b06033",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S200737B394F1",
+        "SAAED36AF5CD0",
+        "SCB6A75F70904",
+        "SDCEBAAF8102B"
+      ]
+    },
+    {
+      "asset" : "group-040.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "9f205088-7538-4e8e-8e66-bf3be8640af7",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S14FF7B643022",
+        "S4782295945C4",
+        "SA07E74ADA478",
+        "SFAB1FE36152B"
+      ]
+    },
+    {
+      "asset" : "group-041.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "dd7d507c-8366-49de-bac3-8f591cf2f7b7",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S07B32B987AAC",
+        "S5F596DAC0B6A"
+      ]
+    },
+    {
+      "asset" : "group-042.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "634e4880-746a-40aa-b9db-73db499ef075",
+          "run_id" : "D_RELAXED_DURATION_T090_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T090"
+        }
+      ],
+      "source_ids" : [
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52"
+      ]
+    },
+    {
+      "asset" : "group-043.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "73ee122b-3412-4114-84fd-017eb4b87268",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S5459821FD020",
+        "SF8949AB65590"
+      ]
+    },
+    {
+      "asset" : "group-044.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "G_VISUAL_PARTIAL",
+      "run_references" : [
+        {
+          "group_id" : "4e07a5b0-0716-430c-b240-e3d8b30e4aae",
+          "run_id" : "G_VISUAL_PARTIAL_CORRECTED_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AI_PARTIAL"
+        }
+      ],
+      "source_ids" : [
+        "S9F1CF6953B4A",
+        "SCBE155E00883",
+        "SD005791C97BB"
+      ]
+    },
+    {
+      "asset" : "group-045.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "e1ce2ef6-83af-47db-96f6-fcec90181fec",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S074ED363F9EF",
+        "S6A7CB4525183",
+        "SF716A9BA870B"
+      ]
+    },
+    {
+      "asset" : "group-046.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "495508b1-6a71-44f8-a2c7-b9c51cc87e55",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        },
+        {
+          "group_id" : "0a32d76d-0059-440f-952a-6c87f5b328d2",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S35E1B779013B",
+        "SF0B12D8058CF"
+      ]
+    },
+    {
+      "asset" : "group-047.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "f591b960-e31d-464d-b950-20f87a6d0060",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990"
+      ]
+    },
+    {
+      "asset" : "group-048.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "4eda1fb4-8fff-470e-9e5f-4aa44c6a997b",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S074ED363F9EF",
+        "S10CAE0285B66",
+        "S6369C43F0385",
+        "S6A12B20DF9D4"
+      ]
+    },
+    {
+      "asset" : "group-049.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "5f65a632-687f-444e-8ac0-1f5eb75ba212",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S14FF7B643022",
+        "S9D35B9CA6EA4",
+        "SB4F57A203B8A",
+        "SE1408A52ED92",
+        "SE144D5A77009"
+      ]
+    },
+    {
+      "asset" : "group-050.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "394fc8e9-86ad-4d70-b413-b4571b416774",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S9F1CF6953B4A",
+        "SCBE155E00883",
+        "SCC0CE69BF60C"
+      ]
+    },
+    {
+      "asset" : "group-051.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "1237c623-2cae-40f8-a220-6bd2f3c1e923",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S29C828F9C502",
+        "S350533866BDB",
+        "S4551A037CC3B",
+        "S6047EB5038A4",
+        "S7B937C0E16A5",
+        "S84E8169B4836",
+        "S94A243820E29",
+        "S9F0C7595917C",
+        "SBC120DA2F131",
+        "SCC6A6E0ED168",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990"
+      ]
+    },
+    {
+      "asset" : "group-052.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "G_VISUAL_PARTIAL",
+      "run_references" : [
+        {
+          "group_id" : "693709f2-f91b-45f7-8d16-75a33be0657a",
+          "run_id" : "G_VISUAL_PARTIAL_CORRECTED_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AI_PARTIAL"
+        }
+      ],
+      "source_ids" : [
+        "SCBE155E00883",
+        "SCC0CE69BF60C"
+      ]
+    },
+    {
+      "asset" : "group-053.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "6f018ff8-24cc-4efc-a2cb-93aa3a71768f",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S48C9328B507D",
+        "SD66F374C6223"
+      ]
+    },
+    {
+      "asset" : "group-054.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "357aea1d-8818-456a-a253-02a57f851a8e",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S7B937C0E16A5",
+        "S94A243820E29",
+        "S9F0C7595917C"
+      ]
+    },
+    {
+      "asset" : "group-055.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "9c4d6324-5843-4d9e-a225-61d5803725d9",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "SC86F21DC3C44",
+        "SF716A9BA870B"
+      ]
+    },
+    {
+      "asset" : "group-056.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "f3a4c39d-27d2-4319-839a-7a26ed29b328",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S45F5D9CFBA1F",
+        "S8642BF70C1F3",
+        "S92930A51850C",
+        "SC38E4E2DFD4B",
+        "SF8949AB65590"
+      ]
+    },
+    {
+      "asset" : "group-057.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "ff9a8ba6-4f03-43cd-845f-dd11158ca2f1",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S7F986E8CD4E8",
+        "SC79C89014F28",
+        "SFCAD5E28CB1D"
+      ]
+    },
+    {
+      "asset" : "group-058.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "d5f69409-1eb0-469f-b62e-63fa3575affd",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "SC86F21DC3C44",
+        "SF716A9BA870B"
+      ]
+    },
+    {
+      "asset" : "group-059.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "9ada027c-357d-4849-9dd1-ec77bbc24fe6",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S227DDCA7C34F",
+        "S945CA531FC88",
+        "SCD0C38177E21"
+      ]
+    },
+    {
+      "asset" : "group-060.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "43326859-32f6-4fc7-8594-28d48f898ed7",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S1D8BA8AB2827",
+        "S7F986E8CD4E8"
+      ]
+    },
+    {
+      "asset" : "group-061.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "90245da4-9258-4fdf-b7ca-a88102fdb2f0",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S0AD87D6BB7F8",
+        "S84E8169B4836",
+        "S8EE8DDFC9840",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990"
+      ]
+    },
+    {
+      "asset" : "group-062.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "e9a9f4a7-8ca2-4b47-827b-fa1498c11c32",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S095120F2545C",
+        "SBB5F87F7F346"
+      ]
+    },
+    {
+      "asset" : "group-063.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "7049f887-08cd-41f4-9a03-0e6a6391f3c5",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S3A93CE954E74",
+        "S45F5D9CFBA1F"
+      ]
+    },
+    {
+      "asset" : "group-064.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "c1ca8d6b-7e6b-4b13-9b5a-70ee5c4deb83",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S7B937C0E16A5",
+        "S94A243820E29",
+        "S9F0C7595917C"
+      ]
+    },
+    {
+      "asset" : "group-065.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "c1173eb8-f024-4d1d-a3bd-321d8092b1a9",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S10CAE0285B66",
+        "S6A12B20DF9D4",
+        "S7E497155062A"
+      ]
+    },
+    {
+      "asset" : "group-066.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "9e7bb3c6-10fa-4e8c-8f83-01cb653205af",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S095120F2545C",
+        "S9FA2768EED38",
+        "SBB5F87F7F346",
+        "SC38E4E2DFD4B"
+      ]
+    },
+    {
+      "asset" : "group-067.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "a89c4b45-56f0-44b0-a389-eaaa850229e2",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S095120F2545C",
+        "SBB5F87F7F346"
+      ]
+    },
+    {
+      "asset" : "group-068.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "15482743-0675-4925-8059-89d0c03938b4",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S200737B394F1",
+        "SAAED36AF5CD0"
+      ]
+    },
+    {
+      "asset" : "group-069.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "92a4ba56-07db-478e-9bd8-98bfafd904a0",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S07B32B987AAC",
+        "S5F596DAC0B6A"
+      ]
+    },
+    {
+      "asset" : "group-070.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "31c9fb9b-f253-459f-b636-e4043c9cabe5",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S14FF7B643022",
+        "S9D35B9CA6EA4",
+        "SB4F57A203B8A",
+        "SE1408A52ED92",
+        "SE144D5A77009"
+      ]
+    },
+    {
+      "asset" : "group-071.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "8551fed5-8240-4647-a151-fa5cd188666d",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S9F1CF6953B4A",
+        "SCBE155E00883",
+        "SCC0CE69BF60C"
+      ]
+    },
+    {
+      "asset" : "group-072.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "b5f21dd6-5009-491f-921d-f1526260d6c7",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S48C9328B507D",
+        "S9EA5F466E08E",
+        "SFCAD5E28CB1D"
+      ]
+    },
+    {
+      "asset" : "group-073.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "ca2538d6-0930-47f9-9774-ce0ddf97ea19",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S14FF7B643022",
+        "S4782295945C4",
+        "SA07E74ADA478",
+        "SFAB1FE36152B"
+      ]
+    },
+    {
+      "asset" : "group-074.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "347ac490-0701-46c5-b579-9c0e5c2de30a",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S43F599B6FCDD",
+        "S946B7DC34950",
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52"
+      ]
+    },
+    {
+      "asset" : "group-075.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "8cca53d5-1b7c-4a25-b7ae-fdbc7f66f9e0",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S6A7CB4525183",
+        "SF716A9BA870B"
+      ]
+    },
+    {
+      "asset" : "group-076.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "7c09b29e-9b67-4b24-841d-c18d2251c98c",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S1C25E826E4D1",
+        "S5DFA5CE49D59",
+        "S9A49D53D7B2C"
+      ]
+    },
+    {
+      "asset" : "group-077.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "e742ec5d-1709-459f-8883-b1f2a3ffdd68",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S1E51739D2891",
+        "S29E8DF482826",
+        "S350533866BDB",
+        "S7B937C0E16A5",
+        "S94A243820E29",
+        "S9F0C7595917C",
+        "SDEE85A45896A"
+      ]
+    },
+    {
+      "asset" : "group-078.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "8394fbb9-e2ec-4e35-894e-4a25916a4c28",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S10CAE0285B66",
+        "S6A12B20DF9D4",
+        "S7E497155062A"
+      ]
+    },
+    {
+      "asset" : "group-079.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "07289262-2136-46fc-9d15-195240cddd6b",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S5459821FD020",
+        "SF8949AB65590"
+      ]
+    },
+    {
+      "asset" : "group-080.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "ea17c573-3388-48d1-aa60-4c03a8c3929e",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S35E1B779013B",
+        "SF0B12D8058CF"
+      ]
+    },
+    {
+      "asset" : "group-081.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "26aaf6f8-26fb-493d-a197-88c9a0a023ff",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S1D8BA8AB2827",
+        "S2FBEEF2FF336",
+        "S43F599B6FCDD",
+        "SB77919305C5D"
+      ]
+    },
+    {
+      "asset" : "group-082.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "e1052853-d528-4100-a17d-8cac86a13bbd",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S4006DCB2F0DD",
+        "SA45BD5EB71FD"
+      ]
+    },
+    {
+      "asset" : "group-083.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "F_AUDIO_PARTIAL",
+      "run_references" : [
+        {
+          "group_id" : "5644fb30-e2a1-4c20-9acc-141813aab8ba",
+          "run_id" : "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id" : "5c91bc86-84b9-45fc-a1b0-aeca7bfea998",
+          "run_id" : "F_AUDIO_AUDIO_ONLY_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AUDIO_ONLY"
+        }
+      ],
+      "source_ids" : [
+        "SADED18F81798",
+        "SED2C9B0B5EA9"
+      ]
+    },
+    {
+      "asset" : "group-084.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "9d2b7d14-b1af-4d86-a706-36871721332c",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "SADED18F81798",
+        "SC7F8E0EA1838",
+        "SCB6A75F70904"
+      ]
+    },
+    {
+      "asset" : "group-085.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "c90a73df-38d6-4a1a-a344-c8e0b3bdb0c3",
+          "run_id" : "A_GRAYSCALE_T090_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T090"
+        }
+      ],
+      "source_ids" : [
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1"
+      ]
+    },
+    {
+      "asset" : "group-086.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "9fb40fc8-c742-45ce-9e6e-7bb308c96fbf",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S1740A6883241",
+        "S81F9FBFFD8D8"
+      ]
+    },
+    {
+      "asset" : "group-087.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "F_AUDIO_PARTIAL",
+      "run_references" : [
+        {
+          "group_id" : "2bcc8868-e8df-4f77-91af-185470ae27ff",
+          "run_id" : "F_AUDIO_ONLY_JSON",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AUDIO_ONLY_CONFIRMED"
+        }
+      ],
+      "source_ids" : [
+        "S14FF7B643022",
+        "S1740A6883241",
+        "S1F23830907A8",
+        "S6A12B20DF9D4",
+        "S7E497155062A",
+        "S816298E14A2B",
+        "S950C0847F97D",
+        "S9EA5F466E08E",
+        "S9F1CF6953B4A",
+        "SAB8C5F3714A7",
+        "SADED18F81798",
+        "SBC120DA2F131",
+        "SC1E4456E7A1E",
+        "SC7F8E0EA1838",
+        "SD005791C97BB",
+        "SE144D5A77009",
+        "SED2C9B0B5EA9",
+        "SF8949AB65590"
+      ]
+    },
+    {
+      "asset" : "group-088.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "fc1df355-83fc-4312-9109-96777f44211b",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S1C25E826E4D1",
+        "S5DFA5CE49D59",
+        "S9A49D53D7B2C"
+      ]
+    },
+    {
+      "asset" : "group-089.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "ffe70c90-04ad-4b74-a9e6-5c9789f7ada8",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S48C9328B507D",
+        "SD66F374C6223"
+      ]
+    },
+    {
+      "asset" : "group-090.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "F_AUDIO_PARTIAL",
+      "run_references" : [
+        {
+          "group_id" : "7f328397-0fed-453a-a360-d9eea649f108",
+          "run_id" : "F_AUDIO_VISUAL_CONFIRMED_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "VISUAL_CONFIRMED"
+        },
+        {
+          "group_id" : "5cc294d4-f380-4e8a-89af-064f7dcb934b",
+          "run_id" : "F_AUDIO_AUDIO_ONLY_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AUDIO_ONLY"
+        }
+      ],
+      "source_ids" : [
+        "SD005791C97BB",
+        "SF8949AB65590"
+      ]
+    },
+    {
+      "asset" : "group-091.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "edf96bcd-1324-483e-8d93-a0f31f5bff1f",
+          "run_id" : "A_GRAYSCALE_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        },
+        {
+          "group_id" : "56ac63e2-8201-4bb4-8373-d1cc2c802cd0",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S0AD87D6BB7F8",
+        "S1E51739D2891",
+        "S29E8DF482826",
+        "SDEE85A45896A"
+      ]
+    },
+    {
+      "asset" : "group-092.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "G_VISUAL_PARTIAL",
+      "run_references" : [
+        {
+          "group_id" : "72a3661a-00c5-4048-8073-b3d272687a62",
+          "run_id" : "G_VISUAL_PARTIAL_CORRECTED_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AI_PARTIAL"
+        }
+      ],
+      "source_ids" : [
+        "S35E1B779013B",
+        "S946B7DC34950"
+      ]
+    },
+    {
+      "asset" : "group-093.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "G_VISUAL_PARTIAL",
+      "run_references" : [
+        {
+          "group_id" : "c24857de-466b-4a4c-8ebf-ecb6e9fca0eb",
+          "run_id" : "G_VISUAL_PARTIAL_CORRECTED_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AI_PARTIAL"
+        }
+      ],
+      "source_ids" : [
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52",
+        "SF0B12D8058CF"
+      ]
+    },
+    {
+      "asset" : "group-094.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "fca9eed4-bbff-459e-aad8-376dd555a2c2",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S12BA2559EA64",
+        "S3680DCA7EAFC",
+        "S82B12D772732",
+        "S950C0847F97D"
+      ]
+    },
+    {
+      "asset" : "group-095.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "1d86c946-9e05-41c5-b559-b435e685f055",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S4006DCB2F0DD",
+        "SA45BD5EB71FD"
+      ]
+    },
+    {
+      "asset" : "group-096.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "6a06c526-2988-4670-8cc0-6e208decd6ca",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S6A7CB4525183",
+        "SF716A9BA870B"
+      ]
+    },
+    {
+      "asset" : "group-097.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "2ad94fdf-9947-4198-ba42-68a6dfcb054b",
+          "run_id" : "C_COMBINED_T090_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T090"
+        },
+        {
+          "group_id" : "73ffddb4-b2bd-42bd-a2ab-4dedc1fa97ea",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S9EA4ADC3CCA2",
+        "SAE85F9646D52"
+      ]
+    },
+    {
+      "asset" : "group-098.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "ae7beffc-2bd6-4318-9116-e62d012f8c03",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S200737B394F1",
+        "SAAED36AF5CD0"
+      ]
+    },
+    {
+      "asset" : "group-099.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "a269aa98-0941-4cf3-94be-b0108cea85a8",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S2FBEEF2FF336",
+        "SB77919305C5D"
+      ]
+    },
+    {
+      "asset" : "group-100.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "a51266e3-7dac-4f12-844a-4515b74d6bd1",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S200737B394F1",
+        "S7E497155062A",
+        "SAAED36AF5CD0",
+        "SAB8C5F3714A7"
+      ]
+    },
+    {
+      "asset" : "group-101.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "e56db586-34c3-40f5-adfe-f525be162e64",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S1F23830907A8",
+        "S816298E14A2B",
+        "SC1E4456E7A1E"
+      ]
+    },
+    {
+      "asset" : "group-102.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "7ccc15c8-7a00-42be-8f77-f675d3cfc1e8",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S074ED363F9EF",
+        "S10CAE0285B66",
+        "S6369C43F0385",
+        "S6A12B20DF9D4"
+      ]
+    },
+    {
+      "asset" : "group-103.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "80f42fbe-ca00-40b3-8ef2-8234f0f089df",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S074ED363F9EF",
+        "S0CC86FB0089C",
+        "S0D7D10B90AC5",
+        "S10CAE0285B66",
+        "S1C25E826E4D1",
+        "S55B521B51FBA",
+        "S6369C43F0385",
+        "S6A12B20DF9D4",
+        "S6D7953604C4D",
+        "S7E497155062A",
+        "S9A49D53D7B2C",
+        "S9FA2768EED38",
+        "SAB8C5F3714A7",
+        "SB33AD92C229B",
+        "SB6C81FB79876",
+        "SCC6A6E0ED168",
+        "SFAB1FE36152B"
+      ]
+    },
+    {
+      "asset" : "group-104.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "e7fddb6e-ae0f-452f-a2ed-0e2b92983679",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S2BF85DBF8FF8",
+        "SF703F5A2082C"
+      ]
+    },
+    {
+      "asset" : "group-105.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "d07a5494-f6e9-4145-99dd-92f3c4cdc4d8",
+          "run_id" : "A_GRAYSCALE_T090_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T090"
+        }
+      ],
+      "source_ids" : [
+        "S1E51739D2891",
+        "SDEE85A45896A"
+      ]
+    },
+    {
+      "asset" : "group-106.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "1f4760dc-aa41-44c4-8d0e-773f3e39f4f6",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S4551A037CC3B",
+        "S5459821FD020",
+        "SF8949AB65590"
+      ]
+    },
+    {
+      "asset" : "group-107.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "4f5fd4a0-a758-4cb0-be83-c380fd1053cf",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S48C9328B507D",
+        "S9EA5F466E08E",
+        "SFCAD5E28CB1D"
+      ]
+    },
+    {
+      "asset" : "group-108.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "b5aafb4f-487e-4b01-979f-de293d8a9a87",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "SB782A89957B6",
+        "SF697B8878A67"
+      ]
+    },
+    {
+      "asset" : "group-109.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "8effe75c-e2e5-4434-9e13-3aca2f7873ce",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S227DDCA7C34F",
+        "S945CA531FC88",
+        "SCD0C38177E21"
+      ]
+    },
+    {
+      "asset" : "group-110.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "8c3db14e-2b91-4035-9675-b3a05ca46339",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S2BF85DBF8FF8",
+        "S829AEE03B402",
+        "SF703F5A2082C"
+      ]
+    },
+    {
+      "asset" : "group-111.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "79e459f0-9184-4cf4-9036-d6112f7d6cbd",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "SADED18F81798",
+        "SC7F8E0EA1838"
+      ]
+    },
+    {
+      "asset" : "group-112.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "9eca3ae6-4fd1-4f35-a0ca-e60efa0e6b74",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S4006DCB2F0DD",
+        "SA45BD5EB71FD"
+      ]
+    },
+    {
+      "asset" : "group-113.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "5836053e-2890-41a5-98a9-de83b18d04a5",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S095120F2545C",
+        "S0CC86FB0089C",
+        "S0D7D10B90AC5",
+        "S1740A6883241",
+        "S1F23830907A8",
+        "S23FC3D6AC9D2",
+        "S2A834B52D991",
+        "S3A93CE954E74",
+        "S45F5D9CFBA1F",
+        "S5459821FD020",
+        "S54C9271936A7",
+        "S55B521B51FBA",
+        "S6D7953604C4D",
+        "S816298E14A2B",
+        "S81F9FBFFD8D8",
+        "S8642BF70C1F3",
+        "S9D35B9CA6EA4",
+        "S9EA5F466E08E",
+        "S9FA2768EED38",
+        "SB33AD92C229B",
+        "SB4F57A203B8A",
+        "SB6C81FB79876",
+        "SBB5F87F7F346",
+        "SBE78F7188F0F",
+        "SC38E4E2DFD4B",
+        "SCBC001CC4B9F",
+        "SD005791C97BB",
+        "SD383CA050642",
+        "SD6F657AEE27B",
+        "SE1408A52ED92",
+        "SE144D5A77009",
+        "SE37E8E1A9E06",
+        "SF8949AB65590",
+        "SFCAD5E28CB1D"
+      ]
+    },
+    {
+      "asset" : "group-114.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "907c8a97-4d4d-40dd-9ad1-e686512f2465",
+          "run_id" : "D_RELAXED_DURATION_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S1F23830907A8",
+        "S3C3AD1A4D220",
+        "S4006DCB2F0DD",
+        "S5DFA5CE49D59",
+        "S946B7DC34950",
+        "S9EA4ADC3CCA2",
+        "SA45BD5EB71FD",
+        "SAE85F9646D52",
+        "SED2C9B0B5EA9"
+      ]
+    },
+    {
+      "asset" : "group-115.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "d19bd37d-6cb2-425f-b37b-eb0a3117ec86",
+          "run_id" : "C_COMBINED_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1",
+        "SF6A891CB7990"
+      ]
+    },
+    {
+      "asset" : "group-116.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "0c920a5d-aa27-4fd7-8b3b-1c2003a9f847",
+          "run_id" : "D_RELAXED_DURATION_T090_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T090"
+        }
+      ],
+      "source_ids" : [
+        "S0AD87D6BB7F8",
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1"
+      ]
+    },
+    {
+      "asset" : "group-117.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "fb1444ad-2edb-4e36-a9b8-d8d8532405f5",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S3C3AD1A4D220",
+        "S4006DCB2F0DD",
+        "S858F1CF095D9",
+        "S9EA4ADC3CCA2",
+        "SA45BD5EB71FD",
+        "SAE85F9646D52",
+        "SED2C9B0B5EA9"
+      ]
+    },
+    {
+      "asset" : "group-118.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "A_GRAYSCALE",
+      "run_references" : [
+        {
+          "group_id" : "715611d8-30b1-4512-87a8-2c5ff26b7a5a",
+          "run_id" : "A_GRAYSCALE_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S2FBEEF2FF336",
+        "SB77919305C5D"
+      ]
+    },
+    {
+      "asset" : "group-119.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "1a538dc1-3b7f-4da1-a918-5d601c427133",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S0D7D10B90AC5",
+        "S23FC3D6AC9D2"
+      ]
+    },
+    {
+      "asset" : "group-120.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "E_AI_MATCHING",
+      "run_references" : [
+        {
+          "group_id" : "8dfb83fb-70b2-4f6e-adb2-f08fea174078",
+          "run_id" : "E_AI90_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AI90"
+        },
+        {
+          "group_id" : "ad4fff51-72a1-4b4e-b46d-f90d2ff8397b",
+          "run_id" : "E_AI85_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AI85"
+        },
+        {
+          "group_id" : "71b5529c-39c7-4937-a1f8-9da7ca59b7c4",
+          "run_id" : "E_AI80_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "AI80"
+        }
+      ],
+      "source_ids" : [
+        "S84E8169B4836",
+        "SF3DD5FB2C3A1"
+      ]
+    },
+    {
+      "asset" : "group-121.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "D_RELAXED_DURATION",
+      "run_references" : [
+        {
+          "group_id" : "3d19791f-1fd2-46a4-9373-fd5360fc27e1",
+          "run_id" : "D_RELAXED_DURATION_T085_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T085"
+        }
+      ],
+      "source_ids" : [
+        "S8D34EEFF7333",
+        "SAAE8DCA70CF6"
+      ]
+    },
+    {
+      "asset" : "group-122.jpg",
+      "evidence_origin" : "INDEPENDENT_FFMPEG_CONTEXT_FRAMES",
+      "interpretation" : "Group membership follows native VDF output; displayed frames are midpoint context frames, not asserted to be the internal frames compared by VDF.",
+      "profile" : "C_COMBINED",
+      "run_references" : [
+        {
+          "group_id" : "d29658f9-a86c-4e03-abf8-6d638a1322ec",
+          "run_id" : "C_COMBINED_T080_json",
+          "similarity" : "NOT_REPORTED",
+          "threshold_id" : "T080"
+        }
+      ],
+      "source_ids" : [
+        "S095120F2545C",
+        "S0CC86FB0089C",
+        "S0D7D10B90AC5",
+        "S1740A6883241",
+        "S1F23830907A8",
+        "S23FC3D6AC9D2",
+        "S2A834B52D991",
+        "S3A93CE954E74",
+        "S45F5D9CFBA1F",
+        "S5459821FD020",
+        "S54C9271936A7",
+        "S55B521B51FBA",
+        "S6D7953604C4D",
+        "S816298E14A2B",
+        "S81F9FBFFD8D8",
+        "S8642BF70C1F3",
+        "S9D35B9CA6EA4",
+        "S9EA5F466E08E",
+        "S9FA2768EED38",
+        "SB33AD92C229B",
+        "SB4F57A203B8A",
+        "SB6C81FB79876",
+        "SBB5F87F7F346",
+        "SBE78F7188F0F",
+        "SC38E4E2DFD4B",
+        "SCBC001CC4B9F",
+        "SD005791C97BB",
+        "SD383CA050642",
+        "SD6F657AEE27B",
+        "SE1408A52ED92",
+        "SE144D5A77009",
+        "SE37E8E1A9E06",
+        "SF8949AB65590",
+        "SFCAD5E28CB1D"
+      ]
+    }
+  ],
+  "overview_pages" : [
+    "overview-01.jpg",
+    "overview-02.jpg",
+    "overview-03.jpg",
+    "overview-04.jpg",
+    "overview-05.jpg",
+    "overview-06.jpg",
+    "overview-07.jpg",
+    "overview-08.jpg",
+    "overview-09.jpg"
+  ],
+  "source_contexts" : [
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 611328,
+      "decoded_frame_pts_time_seconds" : 39.799999999999997,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "S11A8EA85716C",
+      "target_seek_seconds" : 39.75,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 366080,
+      "decoded_frame_pts_time_seconds" : 23.833333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "S82B12D772732",
+      "target_seek_seconds" : 23.800000000000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 257536,
+      "decoded_frame_pts_time_seconds" : 16.766667000000002,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "SD383CA050642",
+      "target_seek_seconds" : 16.733333500000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 355328,
+      "decoded_frame_pts_time_seconds" : 23.133333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "S81F9FBFFD8D8",
+      "target_seek_seconds" : 23.083333499999998,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 78848,
+      "decoded_frame_pts_time_seconds" : 5.1333330000000004,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "S945CA531FC88",
+      "target_seek_seconds" : 5.0833335000000002,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 86528,
+      "decoded_frame_pts_time_seconds" : 5.6333330000000004,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "SCD0C38177E21",
+      "target_seek_seconds" : 5.5999999999999996,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 268800,
+      "decoded_frame_pts_time_seconds" : 17.5,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "S4782295945C4",
+      "target_seek_seconds" : 17.440000000000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 429056,
+      "decoded_frame_pts_time_seconds" : 27.933333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "SDCFE2131D99C",
+      "target_seek_seconds" : 27.899999999999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 343040,
+      "decoded_frame_pts_time_seconds" : 22.333333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "S5DFA5CE49D59",
+      "target_seek_seconds" : 22.283333500000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 188928,
+      "decoded_frame_pts_time_seconds" : 12.300000000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "SE37E8E1A9E06",
+      "target_seek_seconds" : 12.255997499999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 39424,
+      "decoded_frame_pts_time_seconds" : 2.5666669999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "SC86F21DC3C44",
+      "target_seek_seconds" : 2.5333334999999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 357888,
+      "decoded_frame_pts_time_seconds" : 23.300000000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "S9A49D53D7B2C",
+      "target_seek_seconds" : 23.266666499999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 102912,
+      "decoded_frame_pts_time_seconds" : 6.7000000000000002,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "SCB6A75F70904",
+      "target_seek_seconds" : 6.6500000000000004,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 865792,
+      "decoded_frame_pts_time_seconds" : 56.366667,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "SF697B8878A67",
+      "target_seek_seconds" : 56.333333500000002,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 192512,
+      "decoded_frame_pts_time_seconds" : 12.533333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "S756A1D8E7C1A",
+      "target_seek_seconds" : 12.483333500000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 434176,
+      "decoded_frame_pts_time_seconds" : 28.266667000000002,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-01.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-01.jpg",
+      "source_id" : "SB782A89957B6",
+      "target_seek_seconds" : 28.216666499999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 1135616,
+      "decoded_frame_pts_time_seconds" : 73.933333000000005,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "SA2A3D99D7833",
+      "target_seek_seconds" : 73.888004499999994,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 134144,
+      "decoded_frame_pts_time_seconds" : 8.733333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S200737B394F1",
+      "target_seek_seconds" : 8.6719954999999995,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 138752,
+      "decoded_frame_pts_time_seconds" : 9.0333330000000007,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "SAAED36AF5CD0",
+      "target_seek_seconds" : 8.9704990000000002,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 115200,
+      "decoded_frame_pts_time_seconds" : 7.5,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S350533866BDB",
+      "target_seek_seconds" : 7.434501,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 17920,
+      "decoded_frame_pts_time_seconds" : 1.1666669999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S5F596DAC0B6A",
+      "target_seek_seconds" : 1.1090024999999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 85504,
+      "decoded_frame_pts_time_seconds" : 5.5666669999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S6047EB5038A4",
+      "target_seek_seconds" : 5.5040025000000004,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 86528,
+      "decoded_frame_pts_time_seconds" : 5.6333330000000004,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S074ED363F9EF",
+      "target_seek_seconds" : 5.5890025000000003,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 52736,
+      "decoded_frame_pts_time_seconds" : 3.4333330000000002,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S6A7CB4525183",
+      "target_seek_seconds" : 3.3704990000000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 105472,
+      "decoded_frame_pts_time_seconds" : 6.8666669999999996,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S6369C43F0385",
+      "target_seek_seconds" : 6.8049999999999997,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 55296,
+      "decoded_frame_pts_time_seconds" : 3.6000000000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S14395BA2A8A6",
+      "target_seek_seconds" : 3.5409975,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 392704,
+      "decoded_frame_pts_time_seconds" : 25.566666999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S414F9A9A4163",
+      "target_seek_seconds" : 25.533333500000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 134144,
+      "decoded_frame_pts_time_seconds" : 8.733333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S6D7953604C4D",
+      "target_seek_seconds" : 8.6833334999999998,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 388608,
+      "decoded_frame_pts_time_seconds" : 25.300000000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S1C25E826E4D1",
+      "target_seek_seconds" : 25.266666499999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 337920,
+      "decoded_frame_pts_time_seconds" : 22,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "S3680DCA7EAFC",
+      "target_seek_seconds" : 21.966666499999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 214016,
+      "decoded_frame_pts_time_seconds" : 13.933332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "SA07E74ADA478",
+      "target_seek_seconds" : 13.9,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 22016,
+      "decoded_frame_pts_time_seconds" : 1.433333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-02.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-02.jpg",
+      "source_id" : "SA5A531BBD2AF",
+      "target_seek_seconds" : 1.3999999999999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 263680,
+      "decoded_frame_pts_time_seconds" : 17.166667,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "SFAB1FE36152B",
+      "target_seek_seconds" : 17.133333499999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 108032,
+      "decoded_frame_pts_time_seconds" : 7.0333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "S92930A51850C",
+      "target_seek_seconds" : 6.9833334999999996,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 99328,
+      "decoded_frame_pts_time_seconds" : 6.4666670000000002,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "S6D62CD964DB6",
+      "target_seek_seconds" : 6.4333334999999998,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 76288,
+      "decoded_frame_pts_time_seconds" : 4.9666670000000002,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "S227DDCA7C34F",
+      "target_seek_seconds" : 4.9166664999999998,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 28160,
+      "decoded_frame_pts_time_seconds" : 1.8333330000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "SF891F3546F17",
+      "target_seek_seconds" : 1.7833334999999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 200704,
+      "decoded_frame_pts_time_seconds" : 13.066667000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "SCFBCB3EDD7B4",
+      "target_seek_seconds" : 13.016666499999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 441344,
+      "decoded_frame_pts_time_seconds" : 28.733332999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "S3C3AD1A4D220",
+      "target_seek_seconds" : 28.699999999999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 477696,
+      "decoded_frame_pts_time_seconds" : 31.100000000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "SFA81CF1D67F9",
+      "target_seek_seconds" : 31.050000000000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 321536,
+      "decoded_frame_pts_time_seconds" : 20.933333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "SCBC001CC4B9F",
+      "target_seek_seconds" : 20.899999999999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 72704,
+      "decoded_frame_pts_time_seconds" : 4.733333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "SCC6A6E0ED168",
+      "target_seek_seconds" : 4.6833334999999998,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 393216,
+      "decoded_frame_pts_time_seconds" : 25.600000000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "SB33AD92C229B",
+      "target_seek_seconds" : 25.550000000000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 360448,
+      "decoded_frame_pts_time_seconds" : 23.466667000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "SC4AA38594BC7",
+      "target_seek_seconds" : 23.4333335,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 418816,
+      "decoded_frame_pts_time_seconds" : 27.266667000000002,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "S12BA2559EA64",
+      "target_seek_seconds" : 27.233333500000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 449536,
+      "decoded_frame_pts_time_seconds" : 29.266667000000002,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "SC55BB58CF183",
+      "target_seek_seconds" : 29.233333500000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 154112,
+      "decoded_frame_pts_time_seconds" : 10.033333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "SAB8C5F3714A7",
+      "target_seek_seconds" : 10,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 123392,
+      "decoded_frame_pts_time_seconds" : 8.0333330000000007,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-03.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-03.jpg",
+      "source_id" : "S7E497155062A",
+      "target_seek_seconds" : 8,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 238592,
+      "decoded_frame_pts_time_seconds" : 15.533333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "S14FF7B643022",
+      "target_seek_seconds" : 15.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 223232,
+      "decoded_frame_pts_time_seconds" : 14.533333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "SE144D5A77009",
+      "target_seek_seconds" : 14.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 376832,
+      "decoded_frame_pts_time_seconds" : 24.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "S950C0847F97D",
+      "target_seek_seconds" : 24.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 346112,
+      "decoded_frame_pts_time_seconds" : 22.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "S1740A6883241",
+      "target_seek_seconds" : 22.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 338432,
+      "decoded_frame_pts_time_seconds" : 22.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "SED2C9B0B5EA9",
+      "target_seek_seconds" : 22,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 115712,
+      "decoded_frame_pts_time_seconds" : 7.5333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "SC7F8E0EA1838",
+      "target_seek_seconds" : 7.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 161792,
+      "decoded_frame_pts_time_seconds" : 10.533333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "S816298E14A2B",
+      "target_seek_seconds" : 10.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 269312,
+      "decoded_frame_pts_time_seconds" : 17.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "S1F23830907A8",
+      "target_seek_seconds" : 17.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 92672,
+      "decoded_frame_pts_time_seconds" : 6.0333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "S6A12B20DF9D4",
+      "target_seek_seconds" : 6,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 115712,
+      "decoded_frame_pts_time_seconds" : 7.5333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "SADED18F81798",
+      "target_seek_seconds" : 7.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 407552,
+      "decoded_frame_pts_time_seconds" : 26.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "SC1E4456E7A1E",
+      "target_seek_seconds" : 26.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 438272,
+      "decoded_frame_pts_time_seconds" : 28.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "S2A834B52D991",
+      "target_seek_seconds" : 28.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 215552,
+      "decoded_frame_pts_time_seconds" : 14.033333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "SB4F57A203B8A",
+      "target_seek_seconds" : 14,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 184832,
+      "decoded_frame_pts_time_seconds" : 12.033333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "S0D7D10B90AC5",
+      "target_seek_seconds" : 12,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 38912,
+      "decoded_frame_pts_time_seconds" : 2.5333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "SF716A9BA870B",
+      "target_seek_seconds" : 2.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 215552,
+      "decoded_frame_pts_time_seconds" : 14.033333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-04.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-04.jpg",
+      "source_id" : "SC38E4E2DFD4B",
+      "target_seek_seconds" : 14,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 338432,
+      "decoded_frame_pts_time_seconds" : 22.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "SFCAD5E28CB1D",
+      "target_seek_seconds" : 22,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 154112,
+      "decoded_frame_pts_time_seconds" : 10.033333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S5459821FD020",
+      "target_seek_seconds" : 10,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 660992,
+      "decoded_frame_pts_time_seconds" : 43.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S7F986E8CD4E8",
+      "target_seek_seconds" : 43,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 230912,
+      "decoded_frame_pts_time_seconds" : 15.033333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S3A93CE954E74",
+      "target_seek_seconds" : 15,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 15872,
+      "decoded_frame_pts_time_seconds" : 1.0333330000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S07B32B987AAC",
+      "target_seek_seconds" : 1,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 315392,
+      "decoded_frame_pts_time_seconds" : 20.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S095120F2545C",
+      "target_seek_seconds" : 20.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 108032,
+      "decoded_frame_pts_time_seconds" : 7.0333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S10CAE0285B66",
+      "target_seek_seconds" : 7,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 138752,
+      "decoded_frame_pts_time_seconds" : 9.0333330000000007,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "SB6C81FB79876",
+      "target_seek_seconds" : 9,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 146432,
+      "decoded_frame_pts_time_seconds" : 9.5333330000000007,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S0CC86FB0089C",
+      "target_seek_seconds" : 9.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 192512,
+      "decoded_frame_pts_time_seconds" : 12.533333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S9FA2768EED38",
+      "target_seek_seconds" : 12.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 261632,
+      "decoded_frame_pts_time_seconds" : 17.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S45F5D9CFBA1F",
+      "target_seek_seconds" : 17,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 77312,
+      "decoded_frame_pts_time_seconds" : 5.0333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S4551A037CC3B",
+      "target_seek_seconds" : 5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 246272,
+      "decoded_frame_pts_time_seconds" : 16.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S23FC3D6AC9D2",
+      "target_seek_seconds" : 16,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 338432,
+      "decoded_frame_pts_time_seconds" : 22.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S54C9271936A7",
+      "target_seek_seconds" : 22,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 330752,
+      "decoded_frame_pts_time_seconds" : 21.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "SBB5F87F7F346",
+      "target_seek_seconds" : 21.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 207872,
+      "decoded_frame_pts_time_seconds" : 13.533333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-05.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-05.jpg",
+      "source_id" : "S9D35B9CA6EA4",
+      "target_seek_seconds" : 13.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 238592,
+      "decoded_frame_pts_time_seconds" : 15.533333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "SE1408A52ED92",
+      "target_seek_seconds" : 15.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 323072,
+      "decoded_frame_pts_time_seconds" : 21.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "S48C9328B507D",
+      "target_seek_seconds" : 21,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 492032,
+      "decoded_frame_pts_time_seconds" : 32.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "SBE78F7188F0F",
+      "target_seek_seconds" : 32,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 438272,
+      "decoded_frame_pts_time_seconds" : 28.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "SA45BD5EB71FD",
+      "target_seek_seconds" : 28.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 207872,
+      "decoded_frame_pts_time_seconds" : 13.533333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "SD6F657AEE27B",
+      "target_seek_seconds" : 13.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 476672,
+      "decoded_frame_pts_time_seconds" : 31.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "S4006DCB2F0DD",
+      "target_seek_seconds" : 31,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 507392,
+      "decoded_frame_pts_time_seconds" : 33.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "S858F1CF095D9",
+      "target_seek_seconds" : 33,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 89600,
+      "decoded_frame_pts_time_seconds" : 5.8333329999999997,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "SDCEBAAF8102B",
+      "target_seek_seconds" : 5.770499,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 183808,
+      "decoded_frame_pts_time_seconds" : 11.966666999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "S829AEE03B402",
+      "target_seek_seconds" : 11.9166665,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 137216,
+      "decoded_frame_pts_time_seconds" : 8.9333329999999993,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "SF703F5A2082C",
+      "target_seek_seconds" : 8.9000000000000004,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 135168,
+      "decoded_frame_pts_time_seconds" : 8.8000000000000007,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "S2BF85DBF8FF8",
+      "target_seek_seconds" : 8.7666664999999995,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 482816,
+      "decoded_frame_pts_time_seconds" : 31.433333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "S75919D524F84",
+      "target_seek_seconds" : 31.399999999999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 382976,
+      "decoded_frame_pts_time_seconds" : 24.933333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "S55B521B51FBA",
+      "target_seek_seconds" : 24.883333499999999,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 144896,
+      "decoded_frame_pts_time_seconds" : 9.4333329999999993,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "S8FA17C302196",
+      "target_seek_seconds" : 9.4000000000000004,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 38912,
+      "decoded_frame_pts_time_seconds" : 2.5333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "S1E51739D2891",
+      "target_seek_seconds" : 2.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 69632,
+      "decoded_frame_pts_time_seconds" : 4.5333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-06.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-06.jpg",
+      "source_id" : "S9F0C7595917C",
+      "target_seek_seconds" : 4.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 69632,
+      "decoded_frame_pts_time_seconds" : 4.5333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "S7B937C0E16A5",
+      "target_seek_seconds" : 4.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 648192,
+      "decoded_frame_pts_time_seconds" : 42.200000000000003,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "S1D8BA8AB2827",
+      "target_seek_seconds" : 42.166666499999998,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 94720,
+      "decoded_frame_pts_time_seconds" : 6.1666670000000003,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "S29C828F9C502",
+      "target_seek_seconds" : 6.1009975000000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 640000,
+      "decoded_frame_pts_time_seconds" : 41.666666999999997,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "SCC0CE69BF60C",
+      "target_seek_seconds" : 41.620997500000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 312320,
+      "decoded_frame_pts_time_seconds" : 20.333333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "SBA07B1B3EE67",
+      "target_seek_seconds" : 20.283333500000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 162816,
+      "decoded_frame_pts_time_seconds" : 10.6,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "SD66F374C6223",
+      "target_seek_seconds" : 10.550000000000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 695296,
+      "decoded_frame_pts_time_seconds" : 45.266666999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "SDC0B40687F20",
+      "target_seek_seconds" : 45.233333500000001,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 284672,
+      "decoded_frame_pts_time_seconds" : 18.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "S9EA5F466E08E",
+      "target_seek_seconds" : 18.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 154112,
+      "decoded_frame_pts_time_seconds" : 10.033333000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "SF8949AB65590",
+      "target_seek_seconds" : 10,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 507392,
+      "decoded_frame_pts_time_seconds" : 33.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "S9F1CF6953B4A",
+      "target_seek_seconds" : 33,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 123392,
+      "decoded_frame_pts_time_seconds" : 8.0333330000000007,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "SBC120DA2F131",
+      "target_seek_seconds" : 8,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 399872,
+      "decoded_frame_pts_time_seconds" : 26.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "SD005791C97BB",
+      "target_seek_seconds" : 26,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 69632,
+      "decoded_frame_pts_time_seconds" : 4.5333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "S94A243820E29",
+      "target_seek_seconds" : 4.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 553472,
+      "decoded_frame_pts_time_seconds" : 36.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "SCBE155E00883",
+      "target_seek_seconds" : 36,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 4140032,
+      "decoded_frame_pts_time_seconds" : 269.53333300000003,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "SBA25285CEAD9",
+      "target_seek_seconds" : 269.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 1935872,
+      "decoded_frame_pts_time_seconds" : 126.033333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-07.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-07.jpg",
+      "source_id" : "SAAE8DCA70CF6",
+      "target_seek_seconds" : 126,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 545792,
+      "decoded_frame_pts_time_seconds" : 35.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "SC79C89014F28",
+      "target_seek_seconds" : 35.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 46592,
+      "decoded_frame_pts_time_seconds" : 3.0333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "SDEE85A45896A",
+      "target_seek_seconds" : 3,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 38912,
+      "decoded_frame_pts_time_seconds" : 2.5333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "S29E8DF482826",
+      "target_seek_seconds" : 2.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 123392,
+      "decoded_frame_pts_time_seconds" : 8.0333330000000007,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "SF6A891CB7990",
+      "target_seek_seconds" : 8,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 23552,
+      "decoded_frame_pts_time_seconds" : 1.5333330000000001,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "S8EE8DDFC9840",
+      "target_seek_seconds" : 1.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 1390592,
+      "decoded_frame_pts_time_seconds" : 90.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "SB77919305C5D",
+      "target_seek_seconds" : 90.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 1206272,
+      "decoded_frame_pts_time_seconds" : 78.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "S43F599B6FCDD",
+      "target_seek_seconds" : 78.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 138752,
+      "decoded_frame_pts_time_seconds" : 9.0333330000000007,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "S8642BF70C1F3",
+      "target_seek_seconds" : 9,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 614912,
+      "decoded_frame_pts_time_seconds" : 40.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "S946B7DC34950",
+      "target_seek_seconds" : 40,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 2465792,
+      "decoded_frame_pts_time_seconds" : 160.533333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "S35E1B779013B",
+      "target_seek_seconds" : 160.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 3064832,
+      "decoded_frame_pts_time_seconds" : 199.533333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "S8D34EEFF7333",
+      "target_seek_seconds" : 199.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 438272,
+      "decoded_frame_pts_time_seconds" : 28.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "S9EA4ADC3CCA2",
+      "target_seek_seconds" : 28.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 376832,
+      "decoded_frame_pts_time_seconds" : 24.533332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "SAE85F9646D52",
+      "target_seek_seconds" : 24.5,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 2488832,
+      "decoded_frame_pts_time_seconds" : 162.033333,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "SF0B12D8058CF",
+      "target_seek_seconds" : 162,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 92672,
+      "decoded_frame_pts_time_seconds" : 6.0333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "SF3DD5FB2C3A1",
+      "target_seek_seconds" : 6,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 46592,
+      "decoded_frame_pts_time_seconds" : 3.0333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-08.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-08.jpg",
+      "source_id" : "S0AD87D6BB7F8",
+      "target_seek_seconds" : 3,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 108032,
+      "decoded_frame_pts_time_seconds" : 7.0333329999999998,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-09.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-09.jpg",
+      "source_id" : "S84E8169B4836",
+      "target_seek_seconds" : 7,
+      "time_base" : "1\/15360"
+    },
+    {
+      "context_position_relative" : 0.5,
+      "decoded_frame_pts" : 1459712,
+      "decoded_frame_pts_time_seconds" : 95.033332999999999,
+      "evidence_origin" : "INDEPENDENT_FFMPEG_DECODE",
+      "image" : "corpus-overview\/overview-09.jpg",
+      "interpretation" : "Context frame only; not asserted to be the frame internally compared by VDF.",
+      "overview_page" : "overview-09.jpg",
+      "source_id" : "S2FBEEF2FF336",
+      "target_seek_seconds" : 95,
+      "time_base" : "1\/15360"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# Visual evidence and review
+
+Generated **130** independently decoded midpoint context frames and nine corpus overview sheets; all source IDs are represented. Generated **122** deduplicated group sheets across the result families. `visual-index.json` and `.csv` bind each asset to pseudonymous source IDs, observed decoded PTS/timebase, run, threshold, and reported group ID. Low-threshold classic group sheets are also indexed under `apparent-false-positive-review-candidates/` as human-review candidates; they are not adjudicated false positives.
+
+The contact sheets are independent FFmpeg decodes, not VDF screenshots or claims about VDF's internal sampled frames. Each labeled source frame records the seek target and decoded `pts_time` from FFmpeg with `-copyts`; attribution uses stream timebase. No nominal-FPS frame number is claimed. The overview images are context-only. Native VDF exports included empty thumbnail timestamp arrays / zero thumbnail width for these runs, so no VDF-native preview export was available from the CLI output.
+
+A limited manual visual inspection of the nine overview sheets and representative group sheets confirmed that the rendering pipeline produced readable, correctly labeled source contexts. In a low-threshold grayscale group (asset `group-018.jpg`), midpoint contexts span distinct people/poses and camera views within a ballet studio; that establishes visual diversity in the group, not an adjudicated failure. An audio-partial group sheet (asset `group-024.jpg`) places piano/music-room context beside a dance context, consistent with the need to separate audio and visual evidence. The owner reports the recordings are distinct; we did not manually inspect every member video over time or confirm source lineage.
+
+No group-level visual review, pair-level ground truth, precision/recall, or false-positive rate is claimed. The preview sheets are not a substitute for reviewing source video around approximate offsets.

@@ -1,0 +1,258 @@
+Found 21 duplicate group(s), 107 total file(s).
+
+Group 1 (2 files):
+    81,1%  S7F986E8CD4E8 [best]
+         606x1080, hevc, 30,00 fps, 14401 kbps, 00:01:26
+    81,1%  S1D8BA8AB2827 [best]
+         1080x1080, hevc, 30,00 fps, 3602 kbps, 00:01:24
+
+Group 2 (2 files):
+    85,6%  S35E1B779013B [best]
+         606x1080, hevc, 30,00 fps, 3594 kbps, 00:05:21
+    85,6%  SF0B12D8058CF [best]
+         606x1080, hevc, 30,00 fps, 3595 kbps, 00:05:24
+
+Group 3 (3 files):
+    81,3%  S9A49D53D7B2C [best]
+         1080x1080, hevc, 30,00 fps, 3601 kbps, 00:00:46
+    81,3%  S1C25E826E4D1 [best]
+         1080x1080, hevc, 30,00 fps, 3603 kbps, 00:00:50
+    80,3%  S5DFA5CE49D59 [best]
+         1080x1080, hevc, 30,00 fps, 3604 kbps, 00:00:44
+
+Group 4 (2 files):
+    81,8%  S2FBEEF2FF336 [best]
+         606x1080, hevc, 30,00 fps, 3591 kbps, 00:03:10
+    81,8%  SB77919305C5D [best]
+         606x1080, hevc, 30,00 fps, 3590 kbps, 00:03:01
+
+Group 5 (2 files):
+    81,6%  S2BF85DBF8FF8 [best]
+         1080x1080, hevc, 30,00 fps, 3606 kbps, 00:00:17
+    81,6%  SF703F5A2082C [best]
+         1080x1080, hevc, 30,00 fps, 3600 kbps, 00:00:17
+
+Group 6 (4 files):
+    82,4%  SA07E74ADA478 [best]
+         1080x1080, hevc, 30,00 fps, 3598 kbps, 00:00:27
+    81,3%  S14FF7B643022
+         606x1080, hevc, 30,00 fps, 3542 kbps, 00:00:31
+    80,6%  SFAB1FE36152B [best]
+         1080x1080, hevc, 30,00 fps, 3600 kbps, 00:00:34
+    80,6%  S4782295945C4 [best]
+         1080x1080, hevc, 30,00 fps, 3582 kbps, 00:00:34
+
+Group 7 (2 files):
+    87,5%  S48C9328B507D
+         606x1080, hevc, 30,00 fps, 3590 kbps, 00:00:42
+    80,1%  SD66F374C6223 [best]
+         1080x1080, hevc, 30,00 fps, 3601 kbps, 00:00:21
+
+Group 8 (12 files):
+    88,2%  S9F0C7595917C
+         606x1080, hevc, 30,00 fps, 3400 kbps, 00:00:09
+    87,5%  S7B937C0E16A5
+         606x1080, hevc, 30,00 fps, 3400 kbps, 00:00:09
+    87,5%  S94A243820E29
+         606x1080, hevc, 30,00 fps, 3400 kbps, 00:00:09
+    84,5%  SF6A891CB7990
+         606x1080, hevc, 30,00 fps, 3487 kbps, 00:00:16
+    82,9%  S4551A037CC3B
+         606x1080, hevc, 30,00 fps, 3500 kbps, 00:00:10
+    82,8%  SF3DD5FB2C3A1
+         606x1080, hevc, 30,00 fps, 3450 kbps, 00:00:12
+    82,8%  S6047EB5038A4 [best]
+         1080x1080, hevc, 30,00 fps, 3436 kbps, 00:00:11
+    82,2%  SBC120DA2F131
+         606x1080, hevc, 30,00 fps, 3487 kbps, 00:00:16
+    81,7%  S84E8169B4836
+         606x1080, hevc, 30,00 fps, 3471 kbps, 00:00:14
+    81,7%  S350533866BDB [best]
+         1080x1080, hevc, 30,00 fps, 3479 kbps, 00:00:14
+    81,2%  SCC6A6E0ED168 [best]
+         1080x1080, hevc, 30,00 fps, 3615 kbps, 00:00:09
+    80,8%  S29C828F9C502 [best]
+         1080x1080, hevc, 30,00 fps, 3606 kbps, 00:00:12
+
+Group 9 (4 files):
+    87,6%  S1E51739D2891 [best]
+         606x1080, hevc, 30,00 fps, 3240 kbps, 00:00:05
+    87,0%  S29E8DF482826 [best]
+         606x1080, hevc, 30,00 fps, 3240 kbps, 00:00:05
+    85,9%  SDEE85A45896A [best]
+         606x1080, hevc, 30,00 fps, 3300 kbps, 00:00:06
+    85,9%  S0AD87D6BB7F8 [best]
+         606x1080, hevc, 30,00 fps, 3300 kbps, 00:00:06
+
+Group 10 (4 files):
+    82,8%  S10CAE0285B66 [best]
+         606x1080, hevc, 30,00 fps, 3616 kbps, 00:00:14
+    82,8%  S6369C43F0385 [best]
+         1080x1080, hevc, 30,00 fps, 3599 kbps, 00:00:13
+    82,6%  S074ED363F9EF [best]
+         1080x1080, hevc, 30,00 fps, 3612 kbps, 00:00:11
+    80,8%  S6A12B20DF9D4
+         606x1080, hevc, 30,00 fps, 3450 kbps, 00:00:12
+
+Group 11 (2 files):
+    84,2%  S5F596DAC0B6A [best]
+         1080x1080, hevc, 30,00 fps, 2782 kbps, 00:00:02
+    84,2%  S07B32B987AAC [best]
+         606x1080, hevc, 30,00 fps, 3215 kbps, 00:00:02
+
+Group 12 (3 files):
+    86,8%  SADED18F81798 [best]
+         606x1080, hevc, 30,00 fps, 3525 kbps, 00:00:15
+    86,8%  SC7F8E0EA1838
+         606x1080, hevc, 30,00 fps, 3480 kbps, 00:00:15
+    80,3%  SCB6A75F70904 [best]
+         1080x1080, hevc, 30,00 fps, 3524 kbps, 00:00:13
+
+Group 13 (7 files):
+    82,0%  S858F1CF095D9
+         606x1080, hevc, 30,00 fps, 3573 kbps, 00:01:06
+    81,7%  SA45BD5EB71FD
+         606x1080, hevc, 30,00 fps, 3569 kbps, 00:00:57
+    81,7%  S3C3AD1A4D220 [best]
+         1080x1080, hevc, 30,00 fps, 3599 kbps, 00:00:57
+    80,8%  S4006DCB2F0DD
+         606x1080, hevc, 30,00 fps, 3571 kbps, 00:01:02
+    80,5%  S9EA4ADC3CCA2
+         606x1080, hevc, 30,00 fps, 3569 kbps, 00:00:57
+    80,1%  SED2C9B0B5EA9
+         606x1080, hevc, 30,00 fps, 3560 kbps, 00:00:44
+    80,1%  SAE85F9646D52
+         606x1080, hevc, 30,00 fps, 3564 kbps, 00:00:49
+
+Group 14 (3 files):
+    83,4%  SCD0C38177E21 [best]
+         1080x1080, hevc, 30,00 fps, 3485 kbps, 00:00:11
+    80,0%  S945CA531FC88 [best]
+         1080x1080, hevc, 30,00 fps, 3620 kbps, 00:00:10
+    80,0%  S227DDCA7C34F [best]
+         1080x1080, hevc, 30,00 fps, 3606 kbps, 00:00:09
+
+Group 15 (4 files):
+    81,1%  S12BA2559EA64 [best]
+         1080x1080, hevc, 30,00 fps, 3567 kbps, 00:00:54
+    80,8%  S950C0847F97D
+         606x1080, hevc, 30,00 fps, 3595 kbps, 00:00:49
+    80,8%  S3680DCA7EAFC [best]
+         1080x1080, hevc, 30,00 fps, 3601 kbps, 00:00:43
+    80,4%  S82B12D772732 [best]
+         1080x1080, hevc, 30,00 fps, 3599 kbps, 00:00:47
+
+Group 16 (3 files):
+    84,4%  S9F1CF6953B4A
+         606x1080, hevc, 30,00 fps, 3573 kbps, 00:01:06
+    80,8%  SCBE155E00883
+         606x1080, hevc, 30,00 fps, 3577 kbps, 00:01:12
+    80,8%  SCC0CE69BF60C [best]
+         1080x1080, hevc, 30,00 fps, 3601 kbps, 00:01:23
+
+Group 17 (34 files):
+    85,9%  S5459821FD020
+         606x1080, hevc, 30,00 fps, 3598 kbps, 00:00:20
+    85,3%  S1740A6883241
+         606x1080, hevc, 30,00 fps, 3598 kbps, 00:00:45
+    85,3%  S81F9FBFFD8D8 [best]
+         1080x1080, hevc, 30,00 fps, 3597 kbps, 00:00:46
+    85,1%  S9FA2768EED38
+         606x1080, hevc, 30,00 fps, 3613 kbps, 00:00:25
+    84,6%  S3A93CE954E74
+         606x1080, hevc, 30,00 fps, 3610 kbps, 00:00:30
+    84,5%  S9D35B9CA6EA4
+         606x1080, hevc, 30,00 fps, 3605 kbps, 00:00:27
+    84,0%  SFCAD5E28CB1D
+         606x1080, hevc, 30,00 fps, 3586 kbps, 00:00:44
+    84,0%  SD005791C97BB
+         606x1080, hevc, 30,00 fps, 3565 kbps, 00:00:52
+    84,0%  S095120F2545C
+         606x1080, hevc, 30,00 fps, 3604 kbps, 00:00:41
+    83,8%  S45F5D9CFBA1F
+         606x1080, hevc, 30,00 fps, 3563 kbps, 00:00:34
+    83,3%  S8642BF70C1F3
+         606x1080, hevc, 30,00 fps, 3500 kbps, 00:00:18
+    83,3%  SB4F57A203B8A
+         606x1080, hevc, 30,00 fps, 3598 kbps, 00:00:28
+    83,3%  SC38E4E2DFD4B
+         606x1080, hevc, 30,00 fps, 3539 kbps, 00:00:28
+    82,8%  SBE78F7188F0F
+         606x1080, hevc, 30,00 fps, 3574 kbps, 00:01:04
+    82,5%  S0CC86FB0089C
+         606x1080, hevc, 30,00 fps, 3606 kbps, 00:00:19
+    82,5%  S54C9271936A7
+         606x1080, hevc, 30,00 fps, 3559 kbps, 00:00:44
+    82,3%  SD383CA050642 [best]
+         1080x1080, hevc, 30,00 fps, 3602 kbps, 00:00:33
+    82,2%  S0D7D10B90AC5
+         606x1080, hevc, 30,00 fps, 3575 kbps, 00:00:24
+    82,0%  S6D7953604C4D [best]
+         1080x1080, hevc, 30,00 fps, 3614 kbps, 00:00:17
+    81,8%  SB6C81FB79876
+         606x1080, hevc, 30,00 fps, 3594 kbps, 00:00:18
+    81,6%  SE1408A52ED92
+         606x1080, hevc, 30,00 fps, 3542 kbps, 00:00:31
+    81,4%  SBB5F87F7F346
+         606x1080, hevc, 30,00 fps, 3558 kbps, 00:00:43
+    81,3%  S1F23830907A8
+         606x1080, hevc, 30,00 fps, 3605 kbps, 00:00:35
+    81,1%  SE144D5A77009
+         606x1080, hevc, 30,00 fps, 3551 kbps, 00:00:29
+    81,1%  SB33AD92C229B [best]
+         1080x1080, hevc, 30,00 fps, 3601 kbps, 00:00:51
+    81,0%  SD6F657AEE27B
+         606x1080, hevc, 30,00 fps, 3554 kbps, 00:00:27
+    80,8%  S2A834B52D991
+         606x1080, hevc, 30,00 fps, 3568 kbps, 00:00:57
+    80,6%  S23FC3D6AC9D2
+         606x1080, hevc, 30,00 fps, 3544 kbps, 00:00:32
+    80,5%  SCBC001CC4B9F [best]
+         1080x1080, hevc, 30,00 fps, 3606 kbps, 00:00:41
+    80,5%  S9EA5F466E08E
+         606x1080, hevc, 30,00 fps, 3551 kbps, 00:00:37
+    80,5%  S816298E14A2B
+         606x1080, hevc, 30,00 fps, 3521 kbps, 00:00:21
+    80,1%  S55B521B51FBA [best]
+         1080x1080, hevc, 30,00 fps, 3601 kbps, 00:00:49
+    80,1%  SF8949AB65590
+         606x1080, hevc, 30,00 fps, 3510 kbps, 00:00:20
+    80,0%  SE37E8E1A9E06 [best]
+         1080x1080, hevc, 30,00 fps, 3596 kbps, 00:00:24
+
+Group 18 (6 files):
+    84,7%  SC79C89014F28
+         606x1080, hevc, 30,00 fps, 3575 kbps, 00:01:11
+    83,9%  S11A8EA85716C [best]
+         1080x1080, hevc, 30,00 fps, 3595 kbps, 00:01:19
+    83,0%  S414F9A9A4163 [best]
+         1080x1080, hevc, 30,00 fps, 3604 kbps, 00:00:51
+    80,4%  SC1E4456E7A1E
+         606x1080, hevc, 30,00 fps, 3566 kbps, 00:00:53
+    80,1%  S75919D524F84 [best]
+         1080x1080, hevc, 30,00 fps, 3600 kbps, 00:01:02
+    80,1%  SDCFE2131D99C [best]
+         1080x1080, hevc, 30,00 fps, 3574 kbps, 00:00:55
+
+Group 19 (4 files):
+    85,6%  S200737B394F1 [best]
+         1080x1080, hevc, 30,00 fps, 3539 kbps, 00:00:17
+    81,2%  SAB8C5F3714A7
+         606x1080, hevc, 30,00 fps, 3526 kbps, 00:00:20
+    81,2%  SAAED36AF5CD0 [best]
+         1080x1080, hevc, 30,00 fps, 3608 kbps, 00:00:17
+    80,6%  S7E497155062A
+         606x1080, hevc, 30,00 fps, 3516 kbps, 00:00:16
+
+Group 20 (2 files):
+    83,9%  SF716A9BA870B
+         606x1080, hevc, 30,00 fps, 3240 kbps, 00:00:05
+    83,9%  SC86F21DC3C44 [best]
+         1080x1080, hevc, 30,00 fps, 3582 kbps, 00:00:05
+
+Group 21 (2 files):
+    81,3%  S8EE8DDFC9840
+         606x1080, hevc, 30,00 fps, 3000 kbps, 00:00:03
+    81,3%  SF891F3546F17 [best]
+         1080x1080, hevc, 30,00 fps, 3602 kbps, 00:00:03
+
