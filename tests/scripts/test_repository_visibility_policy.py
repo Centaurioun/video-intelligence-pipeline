@@ -10,9 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CHECK = ROOT / "scripts" / "verify-repository-visibility.py"
 POLICY = ROOT / "docs" / "decisions" / "repository-publication-policy.json"
 URL = "https://github.com/Centaurioun/video-intelligence-pipeline"
-
-
-@pytest.mark.parametrize(("expected", "observed", "private", "accepted"), [
+VISIBILITY_CASES = (
     ("PUBLIC", "PUBLIC", False, True),
     ("PUBLIC", "PRIVATE", True, False),
     ("PRIVATE", "PRIVATE", True, True),
@@ -20,7 +18,10 @@ URL = "https://github.com/Centaurioun/video-intelligence-pipeline"
     ("PUBLIC", "PUBLIC", True, False),
     ("PUBLIC", "PUBLIC", 0, False),
     ("PUBLIC", "INTERNAL", False, False),
-])
+)
+
+
+@pytest.mark.parametrize(("expected", "observed", "private", "accepted"), VISIBILITY_CASES)
 def test_visibility_matches_only_consistent_policy(tmp_path, expected, observed, private, accepted):
     policy = json.loads(POLICY.read_text())
     policy["expected_visibility"] = expected
@@ -58,6 +59,7 @@ def test_duplicate_metadata_and_policy_keys_fail_closed(tmp_path):
     result = subprocess.run([sys.executable, str(CHECK), str(POLICY)], input=metadata,
                             text=True, capture_output=True)
     assert result.returncode != 0
+
     policy = tmp_path / "policy.json"
     policy.write_text('{"schema_version":1,"repository":"Centaurioun/video-intelligence-pipeline",'
                       '"expected_visibility":"PRIVATE","expected_visibility":"PUBLIC","decision":"ADR-0005"}')
@@ -65,3 +67,19 @@ def test_duplicate_metadata_and_policy_keys_fail_closed(tmp_path):
                             input=json.dumps({"url": URL, "visibility": "PUBLIC", "isPrivate": False}),
                             text=True, capture_output=True)
     assert result.returncode != 0
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+@pytest.mark.parametrize("source", ["policy", "metadata"])
+def test_nonfinite_json_values_fail_closed(tmp_path, constant, source):
+    policy = POLICY.read_text()
+    metadata = json.dumps({"url": URL, "visibility": "PUBLIC", "isPrivate": False})
+    if source == "policy":
+        policy = policy.rstrip()[:-1] + ', "extra": ' + constant + '}'
+    else:
+        metadata = metadata[:-1] + ', "extra": ' + constant + '}'
+    path = tmp_path / "policy.json"
+    path.write_text(policy)
+    result = subprocess.run([sys.executable, str(CHECK), str(path)], input=metadata,
+                            text=True, capture_output=True)
+    assert result.returncode != 0
+    assert result.stdout == ""
