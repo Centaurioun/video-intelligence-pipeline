@@ -100,6 +100,16 @@ def _corrupt_rows_bytes_mismatch(conn, *, row_count: int, committed_bytes: int) 
         )
 
 
+def _register_location(conn, source_sha256: str, path: str) -> None:
+    with conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO source_locations"
+            " (path, source_sha256, last_observed_size, last_observed_mtime_ns, last_observed_at)"
+            " VALUES (?,?,?,?,?)",
+            (path, source_sha256, 1024, 1, "2026-01-01T00:00:00+00:00"),
+        )
+
+
 # --- reader memmap path ----------------------------------------------------
 
 
@@ -237,6 +247,7 @@ def test_valid_768_generation_still_reads_exact_committed_prefix(tmp_path: Path)
         normalized_vectors=_vectors(3, seed=150),
         expected_dim=768,
     )
+    _register_location(conn, "s" * 64, "/media/s.mp4")
     array, close = storage.memmap_committed_prefix(paths, conn, ROW_WIDTH_768)
     assert array.shape == (3, 768)
     assert array.dtype == np.dtype("<f4")
@@ -266,6 +277,7 @@ def test_valid_1152_generation_query_reads_exact_committed_prefix(tmp_path: Path
         normalized_vectors=_vectors(2, 1152, seed=170),
         expected_dim=1152,
     )
+    _register_location(conn, "u" * 64, "/media/u.mp4")
     conn.close()
 
     generation, matrix, active_mask, close = open_generation_for_query(

@@ -279,6 +279,7 @@ def index_one_source(
                 _check_locator_for_change_detection(observation, initial_fingerprint)
                 with conn:
                     _upsert_location(conn, observation)
+                    _supersede_unreferenced_objects(conn, source_sha256)
                 return SourceIndexResult(
                     display_path, source_sha256, disposition,
                     int(existing["row_start"]), int(existing["row_end"]), None,

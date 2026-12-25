@@ -228,7 +228,13 @@ def _cmd_query(args) -> int:
     expected_attestation = getattr(args, "generation_attestation_sha256", None)
     spec = None
     if authentic_siglip2:
-        if expected_attestation:
+        if expected_attestation is not None:
+            if (
+                not isinstance(expected_attestation, str)
+                or len(expected_attestation) != 64
+                or any(c not in "0123456789abcdef" for c in expected_attestation)
+            ):
+                raise ValueError("ATTESTATION_DIGEST_INVALID")
             matches = [candidate for candidate_root, candidate in candidates
                        if (candidate_root / "provenance" / "attestations" / f"{expected_attestation}.json").is_file()]
             if len(matches) != 1:

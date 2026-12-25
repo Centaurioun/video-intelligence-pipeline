@@ -6,6 +6,7 @@ import json
 import os
 import sqlite3
 import subprocess
+import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Mapping
@@ -79,6 +80,46 @@ class GenerationReviewAttestation:
 def _canonical_digest(payload: Mapping[str, object]) -> tuple[bytes, str]:
     raw = canonical_json(payload).encode("utf-8")
     return raw, hashlib.sha256(raw).hexdigest()
+
+
+def _fsync_directory(directory: Path) -> None:
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    dir_fd = os.open(directory, flags)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
+
+
+def _write_immutable_exclusive(
+    destination: Path, raw: bytes, *, already_exists_error: str
+) -> None:
+    """Atomically publish immutable content-addressed bytes without overwrite."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(destination.parent),
+        prefix=f".{destination.stem}-",
+        suffix=".tmp",
+    )
+    tmp_path = Path(tmp_name)
+    try:
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                fd = -1
+                stream.write(raw)
+                stream.flush()
+                os.fsync(stream.fileno())
+                os.fchmod(stream.fileno(), 0o444)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        try:
+            os.link(tmp_path, destination)
+        except FileExistsError as exc:
+            raise ValueError(already_exists_error) from exc
+    finally:
+        tmp_path.unlink(missing_ok=True)
+    _fsync_directory(destination.parent)
 
 
 def _artifact(path: Path) -> dict[str, object]:
@@ -178,15 +219,9 @@ def finalize_generation_receipt(
     payload = asdict(receipt)
     raw, digest = _canonical_digest(payload)
     destination = paths.root / "provenance" / "receipts" / f"{digest}.json"
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
-    except FileExistsError as exc:
-        raise ValueError("PROVENANCE_RECEIPT_ALREADY_EXISTS") from exc
-    with os.fdopen(fd, "wb") as stream:
-        stream.write(raw)
-        stream.flush()
-        os.fsync(stream.fileno())
+    _write_immutable_exclusive(
+        destination, raw, already_exists_error="PROVENANCE_RECEIPT_ALREADY_EXISTS"
+    )
     return receipt
 
 
@@ -269,15 +304,9 @@ def write_generation_review_attestation(
             )
             raw, digest = _canonical_digest(asdict(attestation))
             destination = paths.root / "provenance" / "attestations" / f"{digest}.json"
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
-            except FileExistsError as exc:
-                raise ValueError("PROVENANCE_ATTESTATION_ALREADY_EXISTS") from exc
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(raw)
-                stream.flush()
-                os.fsync(stream.fileno())
+            _write_immutable_exclusive(
+                destination, raw, already_exists_error="PROVENANCE_ATTESTATION_ALREADY_EXISTS"
+            )
     return digest
 
 

@@ -434,6 +434,20 @@ def require_committed_geometry(
         )
 
 
+def require_no_orphaned_active_sources(conn: sqlite3.Connection) -> None:
+    """Fail closed if any active COMPLETE source object has zero source locations."""
+    row = conn.execute(
+        "SELECT 1 FROM source_objects o"
+        " WHERE o.state='COMPLETE' AND o.active=1"
+        "   AND NOT EXISTS ("
+        "     SELECT 1 FROM source_locations l WHERE l.source_sha256 = o.source_sha256"
+        "   )"
+        " LIMIT 1"
+    ).fetchone()
+    if row is not None:
+        raise ValueError("ORPHANED_ACTIVE_SOURCE_OBJECT")
+
+
 def reconcile_vector_tail(
     paths: GenerationPaths, conn: sqlite3.Connection, row_width_bytes: int, *,
     _v2_write_permit: object | None = None,
@@ -445,7 +459,8 @@ def reconcile_vector_tail(
     1. committed rows and bytes agree on one row width;
     2. manifest mirror not *ahead* of SQLite;
     3. physical file not *shorter* than committed bytes;
-    4. truncate any physical excess to the committed byte length and fsync.
+    4. zero active COMPLETE source objects lack a source_locations entry;
+    5. truncate any physical excess to the committed byte length and fsync.
 
     A stale (lower) manifest mirror is informational and is repaired.
     """
@@ -468,6 +483,7 @@ def reconcile_vector_tail(
         raise ValueError(
             f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
         )
+    require_no_orphaned_active_sources(conn)
     if physical > committed_bytes:
         with paths.vectors.open("r+b") as handle:
             handle.truncate(committed_bytes)

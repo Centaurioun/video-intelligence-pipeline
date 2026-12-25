@@ -58,6 +58,7 @@ from persistent_local_index.storage import (
     open_or_create_generation,
     read_committed_counts,
     require_committed_geometry,
+    require_no_orphaned_active_sources,
 )
 
 THUMBNAIL_PRESENT = "PRESENT"
@@ -543,6 +544,7 @@ def open_generation_for_query(
             raise ValueError(
                 f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
             )
+        require_no_orphaned_active_sources(conn)
     finally:
         conn.close()
 
@@ -1269,6 +1271,7 @@ def _open_generation_for_located_query(
             raise ValueError(
                 f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
             )
+        require_no_orphaned_active_sources(conn)
     finally:
         conn.close()
 
