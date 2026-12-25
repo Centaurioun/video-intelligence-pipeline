@@ -321,7 +321,7 @@ def test_real_mode_query_cli_rejects_symlinked_pilot_authorization_before_runtim
 
 
 @pytest.mark.parametrize(
-    ("options", "extra_flags", "expected_code"),
+    "case",
     [
         (_QueryAuthorizationOptions(revoked=True), [], "PILOT_AUTHORIZATION_REVOKED"),
         (_QueryAuthorizationOptions(expires_at="2020-01-01T00:00:00+00:00"), [], "PILOT_AUTHORIZATION_EXPIRED"),
@@ -334,12 +334,11 @@ def test_real_mode_query_multi_rejects_invalid_authorization_before_runtime(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture,
-    options: _QueryAuthorizationOptions,
-    extra_flags: list[str],
-    expected_code: str,
+    case: tuple[_QueryAuthorizationOptions, list[str], str],
 ) -> None:
     from vip_fvs import cli
 
+    options, extra_flags, expected_code = case
     context = _query_authorization_context(tmp_path)
     auth_file = tmp_path / "auth.json"
     _write_siglip2_query_auth(auth_file, context, options)
@@ -361,13 +360,33 @@ def test_real_mode_query_multi_rejects_invalid_authorization_before_runtime(
     assert expected_code in payload["error"]
 
 
-def test_real_mode_query_multi_forwards_validated_authorization_and_rejects_fake_mix(
+def _stub_query_multi_manifest(source: Path):
+    from vip_fvs.source_adapter import MultiSourceManifest, SourceManifestEntry
+
+    return MultiSourceManifest(
+        (
+            SourceManifestEntry(
+                revision_id="rev-a",
+                content_id="content-a",
+                source_path=source,
+                source_sha256="a" * 64,
+                selected_stream_index=0,
+                selection_source="explicit",
+                inventory_digest="b" * 64,
+                policy_decision_ref="policy-fixture",
+                custody_state="synthetic",
+            ),
+        ),
+        "c" * 64,
+    )
+
+
+def test_real_mode_query_multi_forwards_validated_authorization(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
 ) -> None:
     from types import SimpleNamespace
     from vip_fvs import cli, multi_source_retrieval, source_adapter
     from vip_fvs.multi_source_retrieval import MultiSourceRetrievalResult
-    from vip_fvs.source_adapter import MultiSourceManifest, SourceManifestEntry
 
     context = _query_authorization_context(tmp_path)
     context.index_root.mkdir(parents=True, exist_ok=True)
@@ -378,12 +397,10 @@ def test_real_mode_query_multi_forwards_validated_authorization_and_rejects_fake
 
     captured: dict[str, object] = {}
 
-    def mock_retrieve(index_root, manifest, query, *, runtime, semantic_space, engine, top_k,
-                      allow_verified_multi_occurrence_attribution=False, source_manifest_paths=(),
-                      authorization=None):
+    def mock_retrieve(index_root, _manifest, query, **kwargs):
         captured["index_root"] = index_root
         captured["query"] = query
-        captured["authorization"] = authorization
+        captured["authorization"] = kwargs.get("authorization")
         return MultiSourceRetrievalResult(
             manifest_digest="c" * 64, generation_id="gen-1", space_id="space-1", candidates=()
         )
@@ -397,24 +414,8 @@ def test_real_mode_query_multi_forwards_validated_authorization_and_rejects_fake
             text_preprocessing_contract="siglip2-base-224:text-authentic:v1",
         ),
     )
-    stub_manifest = MultiSourceManifest(
-        (
-            SourceManifestEntry(
-                revision_id="rev-a",
-                content_id="content-a",
-                source_path=context.source,
-                source_sha256="a" * 64,
-                selected_stream_index=0,
-                selection_source="explicit",
-                inventory_digest="b" * 64,
-                policy_decision_ref="policy-fixture",
-                custody_state="synthetic",
-            ),
-        ),
-        "c" * 64,
-    )
     monkeypatch.setattr(cli, "_real_runtime", lambda _args: fake_rt)
-    monkeypatch.setattr(source_adapter, "load_multi_source_manifest", lambda _p: stub_manifest)
+    monkeypatch.setattr(source_adapter, "load_multi_source_manifest", lambda _p: _stub_query_multi_manifest(context.source))
     monkeypatch.setattr(multi_source_retrieval, "retrieve_multi_source", mock_retrieve)
 
     exit_code = cli.main([
@@ -430,7 +431,19 @@ def test_real_mode_query_multi_forwards_validated_authorization_and_rejects_fake
     assert captured["authorization"].authorization_id == "pilot-auth-siglip2-test"
     assert json.loads(capsys.readouterr().out)["runtime_mode"] == "real"
 
-    # Mixed fake-embedder + pilot-authorization must fail closed.
+
+def test_query_multi_rejects_fake_embedder_mixed_with_pilot_authorization(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    from vip_fvs import cli
+
+    context = _query_authorization_context(tmp_path)
+    context.index_root.mkdir(parents=True, exist_ok=True)
+    auth_file = tmp_path / "auth.json"
+    _write_siglip2_query_auth(auth_file, context)
+    manifest_file = tmp_path / "manifest.json"
+    manifest_file.write_text("{}", encoding="utf-8")
+
     exit_mixed = cli.main([
         "query-multi",
         "--manifest", str(manifest_file),

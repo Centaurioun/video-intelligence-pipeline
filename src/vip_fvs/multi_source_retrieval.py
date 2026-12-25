@@ -15,8 +15,8 @@ from . import local_semantic
 from .multi_source_index import _check_manifest_binding
 from .pilot_authorization import (
     PilotAuthorization,
-    PilotAuthorizationError,
-    require_retrieval_authorization,
+    require_runtime_retrieval_authorization,
+    require_runtime_retrieval_mode,
 )
 from .reels_contracts import (
     MULTI_SOURCE_HIT_STREAM_MISMATCH,
@@ -218,10 +218,7 @@ def retrieve_multi_source(
         raise ValueError("SEMANTIC_SPACE_REQUIRED")
     if semantic_space != runtime.semantic_space:
         raise ValueError("SEMANTIC_SPACE_RUNTIME_MISMATCH")
-    if runtime.fake and authorization is not None:
-        raise PilotAuthorizationError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
-    if not runtime.fake and authorization is None:
-        raise PilotAuthorizationError("PILOT_AUTHORIZATION_REQUIRED")
+    require_runtime_retrieval_mode(runtime.fake, authorization)
     if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
         raise ValueError("INVALID_TOP_K")
     texts = [query] if isinstance(query, str) else list(query)
@@ -252,15 +249,7 @@ def retrieve_multi_source(
         raise ValueError("ENGINE_GENERATION_ID_MISSING")
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
-    if not runtime.fake:
-        require_retrieval_authorization(
-            authorization,
-            index_root=root_path,
-            model_identity=semantic_space.model_identity,
-            model_revision=semantic_space.frozen_revision,
-            weights_sha256=semantic_space.weights_sha256,
-            semantic_space_id=space_id,
-        )
+    require_runtime_retrieval_authorization(runtime, authorization, root_path, space_id)
     _check_manifest_binding(root_path, manifest, generation_id, space_id)
 
     if not allow_verified_multi_occurrence_attribution:
