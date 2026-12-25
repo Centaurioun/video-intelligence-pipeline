@@ -537,7 +537,11 @@ def test_build_space_from_cli_args_preserves_fake_siglip1_contract(synthetic_mod
     from argparse import Namespace
 
     from persistent_local_index import cli as cli_module
-    from persistent_local_index.model_space import TEXT_PREPROCESSING_CONTRACT
+    from persistent_local_index.model_space import (
+        TEXT_PREPROCESSING_CONTRACT,
+        build_generation_spec,
+        semantic_space_id,
+    )
 
     identity = canonical_cli_identity(synthetic_model_root)
     args = Namespace(
@@ -549,5 +553,76 @@ def test_build_space_from_cli_args_preserves_fake_siglip1_contract(synthetic_mod
     )
 
     space = cli_module._build_space(args)
+    expected_space = make_semantic_space(**identity)
 
     assert space.text_preprocessing_contract == TEXT_PREPROCESSING_CONTRACT
+    assert semantic_space_id(space) == semantic_space_id(expected_space)
+    assert build_generation_spec(space).generation_id == build_generation_spec(expected_space).generation_id
+
+
+def test_build_space_siglip2_separates_cpu_and_mps_via_profile_semantic_space(tmp_path):
+    from argparse import Namespace
+    import hashlib
+
+    from persistent_local_index import cli as cli_module
+    from persistent_local_index.model_profile import profile_semantic_space
+    from persistent_local_index.model_space import (
+        SIGLIP2_BASE_PROCESSOR_ASSETS,
+        build_generation_spec,
+        semantic_space_id,
+    )
+    from persistent_local_index.siglip2_native import build_authentic_siglip2_base_profile
+
+    model_root = tmp_path / "siglip2_model"
+    model_root.mkdir(parents=True, exist_ok=True)
+    weights = b"fake-siglip2-base-weights-content"
+    (model_root / "model.safetensors").write_bytes(weights)
+    weights_sha256 = hashlib.sha256(weights).hexdigest()
+    revision = "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+    for name in SIGLIP2_BASE_PROCESSOR_ASSETS:
+        (model_root / name).write_text(f'{{"asset": "{name}"}}\n', encoding="utf-8")
+
+    cpu_args = Namespace(
+        model_root=str(model_root),
+        weights_sha256=weights_sha256,
+        model_identity="google/siglip2-base-patch16-224",
+        model_revision=revision,
+        device="cpu",
+        fake_embedder=False,
+    )
+    mps_args = Namespace(
+        model_root=str(model_root),
+        weights_sha256=weights_sha256,
+        model_identity="google/siglip2-base-patch16-224",
+        model_revision=revision,
+        device="mps",
+        fake_embedder=False,
+    )
+
+    cpu_space = cli_module._build_space(cpu_args)
+    mps_space = cli_module._build_space(mps_args)
+
+    expected_cpu = profile_semantic_space(
+        build_authentic_siglip2_base_profile(
+            model_root,
+            device_backend="pytorch-cpu",
+            expected_weights_sha256=weights_sha256,
+            frozen_revision=revision,
+        )
+    )
+    expected_mps = profile_semantic_space(
+        build_authentic_siglip2_base_profile(
+            model_root,
+            device_backend="pytorch-mps",
+            expected_weights_sha256=weights_sha256,
+            frozen_revision=revision,
+        )
+    )
+
+    assert cpu_space == expected_cpu
+    assert mps_space == expected_mps
+    assert semantic_space_id(cpu_space) != semantic_space_id(mps_space)
+    assert build_generation_spec(cpu_space, schema_version=2, provenance_contract_version=1).generation_id != (
+        build_generation_spec(mps_space, schema_version=2, provenance_contract_version=1).generation_id
+    )
+

@@ -20,13 +20,30 @@ from typing import Any, Callable, Protocol, Sequence, runtime_checkable
 
 import numpy as np
 
-from .model_profile import ModelProfile, validate_model_profile
+from .model_profile import (
+    ModelProfile,
+    _effective_image_preprocessing_digest,
+    validate_model_profile,
+)
 
 _PROFILE_DEVICE = {
     "cpu": "cpu",
     "pytorch-cpu": "cpu",
     "pytorch-mps": "mps",
 }
+
+_DEVICE_BACKEND = {
+    "cpu": "pytorch-cpu",
+    "mps": "pytorch-mps",
+}
+
+
+def siglip2_device_backend(device: str) -> str:
+    """Map an explicit runtime device ('cpu' or 'mps') to a SigLIP2 device backend."""
+    backend = _DEVICE_BACKEND.get(device)
+    if backend is None:
+        raise ValueError(f"UNSUPPORTED_DEVICE:{device!r}")
+    return backend
 
 _SESSION_METHODS = ("encode_image_paths", "encode_texts")
 
@@ -307,6 +324,9 @@ def build_authentic_siglip2_base_profile(
     device_backend: str = "pytorch-cpu",
     precision_policy_id: str = "siglip2-fp32-compute-fp32-output",
     precision_policy_version: int = 1,
+    expected_weights_sha256: str = PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+    frozen_revision: str | None = None,
+    text_preprocessing_contract: str = AUTHENTIC_TEXT_CONTRACT,
 ) -> ModelProfile:
     """Build a validated ModelProfile bound to the authentic SigLIP2 Base local files."""
     if precision_policy_id != "siglip2-fp32-compute-fp32-output":
@@ -324,22 +344,27 @@ def build_authentic_siglip2_base_profile(
     )
 
     weights_sha256 = digest_file(weights)
-    if weights_sha256 != PINNED_SIGLIP2_BASE_WEIGHTS_SHA256:
+    if weights_sha256 != expected_weights_sha256:
         raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
     asset_digests = build_processor_asset_digests(root, SIGLIP2_BASE_PROCESSOR_ASSETS)
     processor_digest = digest_processor_assets(root, SIGLIP2_BASE_PROCESSOR_ASSETS)
     image_preprocessing_digest = digest_image_preprocessing_assets(root)
 
+    resolved_revision = (
+        frozen_revision
+        if frozen_revision is not None
+        else (root.name if len(root.name) == 40 else PINNED_SIGLIP2_BASE_REVISION)
+    )
     profile = ModelProfile(
         profile_id="vip-v2-siglip2-base-224",
         model_id="google/siglip2-base-patch16-224",
         family="siglip2",
-        frozen_revision=root.name if len(root.name) == 40 else PINNED_SIGLIP2_BASE_REVISION,
+        frozen_revision=resolved_revision,
         weights_sha256=weights_sha256,
         processor_asset_digests=asset_digests,
         processor_digest=processor_digest,
         image_preprocessing_digest=image_preprocessing_digest,
-        text_preprocessing_contract=AUTHENTIC_TEXT_CONTRACT,
+        text_preprocessing_contract=text_preprocessing_contract,
         image_size=224,
         patch_size=16,
         embedding_dim=768,
@@ -374,7 +399,7 @@ def authentic_session_matches_space(session: object, space: object) -> bool:
         ("frozen_revision", profile.frozen_revision),
         ("weights_sha256", profile.weights_sha256),
         ("processor_digest", profile.processor_digest),
-        ("image_preprocessing_digest", profile.image_preprocessing_digest),
+        ("image_preprocessing_digest", _effective_image_preprocessing_digest(profile)),
         ("text_preprocessing_contract", profile.text_preprocessing_contract),
         ("embedding_dim", profile.embedding_dim),
         ("dtype", profile.output_dtype),

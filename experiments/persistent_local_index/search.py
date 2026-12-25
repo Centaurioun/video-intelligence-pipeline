@@ -771,6 +771,7 @@ def query_generation(
     *,
     top_k: int,
     expected_attestation_sha256: str | None = None,
+    expected_device: str | None = None,
 ) -> dict[str, tuple[SearchHit, ...]]:
     if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
         return _query_generation_locked(index_root, live_spec, texts, text_embedder, top_k=top_k)
@@ -780,7 +781,9 @@ def query_generation(
     return _query_generation_with_verifier(
         index_root, live_spec, texts, text_embedder, top_k=top_k,
         expected_attestation_sha256=expected_attestation_sha256,
-        attestation_verifier=verify_generation_attestation,
+        attestation_verifier=lambda paths, att_sha: verify_generation_attestation(
+            paths, att_sha, expected_device=expected_device
+        ),
     )
 
 

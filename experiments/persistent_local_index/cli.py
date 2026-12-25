@@ -32,10 +32,13 @@ from persistent_local_index.model_space import (
     generation_spec_from_manifest,
     load_manifest,
 )
+from persistent_local_index.model_profile import profile_semantic_space
 from persistent_local_index.search import query_generation
 from persistent_local_index.siglip2_native import (
     AUTHENTIC_TEXT_CONTRACT,
     PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+    build_authentic_siglip2_base_profile,
+    siglip2_device_backend,
 )
 
 FIXED_SAMPLING_INTERVAL_SECONDS = 4.5
@@ -56,20 +59,26 @@ def _build_space(args) -> SemanticSpace:
     model_identity = args.model_identity or model_root.name
     model_revision = args.model_revision
     is_siglip2 = _is_siglip2(model_root, weights_sha256, model_identity)
-    processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
-    if processor_assets is not None:
-        processor_digest = digest_processor_assets(model_root, asset_names=processor_assets)
-    else:
-        processor_digest = digest_processor_assets(model_root)
+    if is_siglip2:
+        device_backend = siglip2_device_backend(getattr(args, "device", "cpu"))
+        text_contract = (
+            "vip-v2-siglip2-base-224:text-synthetic:v1"
+            if args.fake_embedder
+            else AUTHENTIC_TEXT_CONTRACT
+        )
+        profile = build_authentic_siglip2_base_profile(
+            model_root,
+            device_backend=device_backend,
+            expected_weights_sha256=weights_sha256,
+            frozen_revision=model_revision or None,
+            text_preprocessing_contract=text_contract,
+        )
+        return profile_semantic_space(profile)
+    processor_digest = digest_processor_assets(model_root)
     preprocessing_asset = model_root / "preprocessor_config.json"
     if not preprocessing_asset.is_file():
         raise ValueError("PROCESSOR_ASSET_MISSING:preprocessor_config.json")
     image_digest = hashlib.sha256(preprocessing_asset.read_bytes()).hexdigest()
-    text_contract = TEXT_PREPROCESSING_CONTRACT
-    if is_siglip2:
-        text_contract = AUTHENTIC_TEXT_CONTRACT
-        if args.fake_embedder:
-            text_contract = "vip-v2-siglip2-base-224:text-synthetic:v1"
     return SemanticSpace(
         model_identity=model_identity,
         # Synthetic compatibility retains the historical digest-derived space;
@@ -78,7 +87,7 @@ def _build_space(args) -> SemanticSpace:
         weights_sha256=weights_sha256,
         processor_digest=processor_digest,
         image_preprocessing_digest=image_digest,
-        text_preprocessing_contract=text_contract,
+        text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT,
         embedding_dim=EMBEDDING_DIM,
         dtype="float32",
         normalization="l2",
@@ -274,6 +283,7 @@ def _cmd_query(args) -> int:
     results = query_generation(
         Path(args.index_root), spec, texts, embedder, top_k=args.top_k,
         expected_attestation_sha256=expected_attestation if authentic_siglip2 else None,
+        expected_device=device if authentic_siglip2 else None,
     )
     print(json.dumps({
         "ok": True, "generation_id": spec.generation_id, "device": device,

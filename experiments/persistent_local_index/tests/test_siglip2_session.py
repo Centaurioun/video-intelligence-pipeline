@@ -628,3 +628,327 @@ def test_caller_constructed_authentic_session_has_no_loader_capability(tmp_path:
     )
     assert session.authentic is True
     assert session.is_loader_issued is False
+
+
+def _authentic_siglip2_profile(*, device_backend: str = "pytorch-cpu") -> ModelProfile:
+    from persistent_local_index.model_space import SIGLIP2_BASE_PROCESSOR_ASSETS
+
+    assets = tuple((name, "d" * 64) for name in sorted(SIGLIP2_BASE_PROCESSOR_ASSETS))
+    processor_payload = json.dumps(
+        {
+            "identity_mapping": "vip-processor-assets-v1",
+            "assets": [{"name": name, "sha256": digest} for name, digest in assets],
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    return ModelProfile(
+        profile_id="vip-v2-siglip2-base-224",
+        model_id="google/siglip2-base-patch16-224",
+        family="siglip2",
+        frozen_revision="1" * 40,
+        weights_sha256="c" * 64,
+        processor_asset_digests=assets,
+        processor_digest=hashlib.sha256(processor_payload.encode("utf-8")).hexdigest(),
+        image_preprocessing_digest="b" * 64,
+        text_preprocessing_contract="siglip2-base-224:text-authentic:v1",
+        image_size=224,
+        patch_size=16,
+        embedding_dim=768,
+        output_dtype="float32",
+        normalization="l2",
+        loader_kind="siglip2-auto",
+        device_backend=device_backend,
+        precision_policy_id="siglip2-fp32-compute-fp32-output",
+        precision_policy_version=1,
+    )
+
+
+def test_authentic_session_matches_profile_semantic_space_and_rejects_raw_or_cross_device(
+    tmp_path: Path,
+):
+    from dataclasses import replace
+
+    from persistent_local_index.model_profile import (
+        _effective_image_preprocessing_digest,
+        profile_semantic_space,
+    )
+    from persistent_local_index.model_space import build_generation_spec, semantic_space_id
+    from persistent_local_index.siglip2_native import (
+        _AUTHENTIC_SESSION_CAPABILITY,
+        authentic_session_matches_space,
+    )
+
+    cpu_profile = _authentic_siglip2_profile(device_backend="pytorch-cpu")
+    mps_profile = _authentic_siglip2_profile(device_backend="pytorch-mps")
+
+    cpu_space = profile_semantic_space(cpu_profile)
+    mps_space = profile_semantic_space(mps_profile)
+    assert semantic_space_id(cpu_space) != semantic_space_id(mps_space)
+    assert build_generation_spec(cpu_space, schema_version=2, provenance_contract_version=1).generation_id != (
+        build_generation_spec(mps_space, schema_version=2, provenance_contract_version=1).generation_id
+    )
+
+    cpu_session = AuthenticSiglip2Session(
+        profile=cpu_profile,
+        runtime_identity="siglip2-base-native-authentic:test:cpu",
+        model=None,
+        processor=None,
+        device="cpu",
+        model_root=tmp_path,
+        _loader_capability=_AUTHENTIC_SESSION_CAPABILITY,
+    )
+    mps_session = AuthenticSiglip2Session(
+        profile=mps_profile,
+        runtime_identity="siglip2-base-native-authentic:test:mps",
+        model=None,
+        processor=None,
+        device="mps",
+        model_root=tmp_path,
+        _loader_capability=_AUTHENTIC_SESSION_CAPABILITY,
+    )
+
+    assert cpu_space.image_preprocessing_digest == _effective_image_preprocessing_digest(cpu_profile)
+    assert authentic_session_matches_space(cpu_session, cpu_space) is True
+    assert authentic_session_matches_space(mps_session, mps_space) is True
+
+    # Cross-device space must be rejected.
+    assert authentic_session_matches_space(cpu_session, mps_space) is False
+    assert authentic_session_matches_space(mps_session, cpu_space) is False
+
+    # Legacy raw preprocessor_config.json digest must be rejected.
+    raw_space = replace(cpu_space, image_preprocessing_digest=cpu_profile.image_preprocessing_digest)
+    assert authentic_session_matches_space(cpu_session, raw_space) is False
+
+
+def test_profile_semantic_space_index_inputs_receipt_and_device_verification(
+    monkeypatch, tmp_path: Path
+):
+    from dataclasses import asdict
+    from types import SimpleNamespace
+
+    from persistent_local_index import generation_provenance as prov
+    from persistent_local_index import indexer as indexer_module
+    from persistent_local_index.model_profile import profile_semantic_space
+    from persistent_local_index.model_space import build_generation_spec
+    from persistent_local_index.siglip2_native import _AUTHENTIC_SESSION_CAPABILITY
+    from persistent_local_index.storage import generation_paths
+
+    cpu_profile = _authentic_siglip2_profile(device_backend="pytorch-cpu")
+    space = profile_semantic_space(cpu_profile)
+    spec = build_generation_spec(space, schema_version=2, provenance_contract_version=1)
+
+    source_video = tmp_path / "media" / "clip.mp4"
+    source_video.parent.mkdir(parents=True, exist_ok=True)
+    source_video.write_bytes(b"synthetic-video-payload")
+
+    def fake_probe_stream(_path: Path):
+        return SimpleNamespace(
+            stream_index=0,
+            codec="h264",
+            width=32,
+            height=32,
+            timebase_num=1,
+            timebase_den=1000,
+            duration_seconds=5.0,
+        )
+
+    def fake_sample_one_pass(_snapshot: Path, _interval: float, out_dir: Path):
+        out_dir.mkdir(parents=True, exist_ok=True)
+        frame_path = out_dir / "frame_000000.jpg"
+        frame_path.write_bytes(b"synthetic-frame")
+        return [
+            SimpleNamespace(
+                image_path=frame_path,
+                pts=0,
+                timebase_num=1,
+                timebase_den=1000,
+                pts_time=0.0,
+                timestamp_human="00:00:00.000",
+            )
+        ]
+
+    def fake_make_thumbnail(_frame_path: Path, thumb_path: Path):
+        thumb_path.parent.mkdir(parents=True, exist_ok=True)
+        thumb_path.write_bytes(b"synthetic-thumb")
+
+    monkeypatch.setattr(indexer_module, "probe_stream", fake_probe_stream)
+    monkeypatch.setattr(indexer_module, "sample_one_pass", fake_sample_one_pass)
+    monkeypatch.setattr(indexer_module, "make_thumbnail", fake_make_thumbnail)
+
+    unit_row = np.zeros((1, 768), dtype=np.float32)
+    unit_row[0, 0] = 1.0
+    monkeypatch.setattr(
+        AuthenticSiglip2Session,
+        "encode_image_paths",
+        lambda self, paths, *, batch_size=8: np.repeat(unit_row, len(list(paths)), axis=0),
+    )
+
+    session = AuthenticSiglip2Session(
+        profile=cpu_profile,
+        runtime_identity="siglip2-base-native-authentic:test:cpu",
+        model=None,
+        processor=None,
+        device="cpu",
+        model_root=tmp_path,
+        _loader_capability=_AUTHENTIC_SESSION_CAPABILITY,
+    )
+
+    index_root = tmp_path / "index"
+    summary = indexer_module.index_inputs(
+        source_video,
+        index_root,
+        spec,
+        session,
+        execution_authorization_ref="test-auth-ref",
+    )
+    assert summary.failed == 0
+    assert summary.indexed == 1
+
+    paths = generation_paths(index_root / "generations" / spec.generation_id)
+    receipt_files = list((paths.root / "provenance" / "receipts").glob("*.json"))
+    assert len(receipt_files) == 1
+    receipt_sha256 = receipt_files[0].stem
+
+    # Verify receipt records the effective preprocessing digest and includes model_profile.py in source tree hash.
+    verified_cpu = prov._verify_generation_receipt(paths, receipt_sha256, expected_device="cpu")
+    assert verified_cpu.receipt["image_preprocessing_digest"] == space.image_preprocessing_digest
+    assert verified_cpu.receipt["device"] == "cpu"
+
+    expected_tree_hasher = hashlib.sha256()
+    for name in (
+        "cli.py",
+        "generation_provenance.py",
+        "indexer.py",
+        "model_profile.py",
+        "model_space.py",
+        "search.py",
+        "siglip2_native.py",
+        "storage.py",
+    ):
+        expected_tree_hasher.update(name.encode("utf-8") + b"\0")
+        expected_tree_hasher.update((Path(prov.__file__).parent / name).read_bytes())
+    assert verified_cpu.receipt["producer_source_tree_sha256"] == expected_tree_hasher.hexdigest()
+
+    # Cross-device receipt verification must fail closed.
+    with pytest.raises(ValueError, match="PROVENANCE_DEVICE_MISMATCH"):
+        prov._verify_generation_receipt(paths, receipt_sha256, expected_device="mps")
+
+    # Attestation verification must also enforce expected_device.
+    att_sha = prov.write_generation_review_attestation(
+        paths,
+        receipt_sha256,
+        reviewer_identity="test-reviewer",
+        finding="verified synthetic cpu generation",
+    )
+    verified_att = prov.verify_generation_attestation(paths, att_sha, expected_device="cpu")
+    assert verified_att.receipt_sha256 == receipt_sha256
+    with pytest.raises(ValueError, match="PROVENANCE_DEVICE_MISMATCH"):
+        prov.verify_generation_attestation(paths, att_sha, expected_device="mps")
+    assert asdict(spec.space)["image_preprocessing_digest"] == space.image_preprocessing_digest
+
+
+def test_cli_build_space_siglip2_cpu_vs_mps_and_v1_invariance(tmp_path: Path):
+    from argparse import Namespace
+
+    from persistent_local_index import cli as cli_module
+    from persistent_local_index.model_profile import profile_semantic_space
+    from persistent_local_index.model_space import (
+        SIGLIP2_BASE_PROCESSOR_ASSETS,
+        TEXT_PREPROCESSING_CONTRACT,
+        V1_PROCESSOR_ASSETS,
+        SemanticSpace,
+        build_generation_spec,
+        digest_image_preprocessing_assets,
+        digest_processor_assets,
+        semantic_space_id,
+    )
+    from persistent_local_index.siglip2_native import build_authentic_siglip2_base_profile
+
+    # SigLIP2: CPU and MPS must derive distinct space_id and generation_id via profile_semantic_space.
+    v2_root = tmp_path / "siglip2_model"
+    v2_root.mkdir()
+    v2_weights = b"fake-siglip2-base-weights-content"
+    (v2_root / "model.safetensors").write_bytes(v2_weights)
+    v2_weights_sha256 = hashlib.sha256(v2_weights).hexdigest()
+    revision = "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+    for name in SIGLIP2_BASE_PROCESSOR_ASSETS:
+        (v2_root / name).write_text(f'{{"asset": "{name}"}}\n', encoding="utf-8")
+
+    cpu_space = cli_module._build_space(
+        Namespace(
+            model_root=str(v2_root),
+            weights_sha256=v2_weights_sha256,
+            model_identity="google/siglip2-base-patch16-224",
+            model_revision=revision,
+            device="cpu",
+            fake_embedder=False,
+        )
+    )
+    mps_space = cli_module._build_space(
+        Namespace(
+            model_root=str(v2_root),
+            weights_sha256=v2_weights_sha256,
+            model_identity="google/siglip2-base-patch16-224",
+            model_revision=revision,
+            device="mps",
+            fake_embedder=False,
+        )
+    )
+    assert cpu_space == profile_semantic_space(
+        build_authentic_siglip2_base_profile(
+            v2_root,
+            device_backend="pytorch-cpu",
+            expected_weights_sha256=v2_weights_sha256,
+            frozen_revision=revision,
+        )
+    )
+    assert mps_space == profile_semantic_space(
+        build_authentic_siglip2_base_profile(
+            v2_root,
+            device_backend="pytorch-mps",
+            expected_weights_sha256=v2_weights_sha256,
+            frozen_revision=revision,
+        )
+    )
+    assert semantic_space_id(cpu_space) != semantic_space_id(mps_space)
+    assert build_generation_spec(cpu_space, schema_version=2, provenance_contract_version=1).generation_id != (
+        build_generation_spec(mps_space, schema_version=2, provenance_contract_version=1).generation_id
+    )
+
+    # V1 (vip-v1-siglip-base-224): raw preprocessor_config.json digest, space_id, and generation_id unchanged.
+    v1_root = tmp_path / "siglip1_model"
+    v1_root.mkdir()
+    v1_weights = b"fake-siglip1-base-weights-content"
+    (v1_root / "model.safetensors").write_bytes(v1_weights)
+    v1_weights_sha256 = hashlib.sha256(v1_weights).hexdigest()
+    for name in V1_PROCESSOR_ASSETS:
+        (v1_root / name).write_text(f'{{"asset": "{name}"}}\n', encoding="utf-8")
+
+    v1_space = cli_module._build_space(
+        Namespace(
+            model_root=str(v1_root),
+            weights_sha256=v1_weights_sha256,
+            model_identity="google/siglip-base-patch16-224",
+            model_revision="2" * 40,
+            device="cpu",
+            fake_embedder=False,
+        )
+    )
+    expected_v1 = SemanticSpace(
+        model_identity="google/siglip-base-patch16-224",
+        frozen_revision="2" * 40,
+        weights_sha256=v1_weights_sha256,
+        processor_digest=digest_processor_assets(v1_root),
+        image_preprocessing_digest=digest_image_preprocessing_assets(v1_root),
+        text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT,
+        embedding_dim=768,
+        dtype="float32",
+        normalization="l2",
+    )
+    assert v1_space == expected_v1
+    assert semantic_space_id(v1_space) == semantic_space_id(expected_v1)
+    assert build_generation_spec(v1_space).generation_id == build_generation_spec(expected_v1).generation_id
+
+
