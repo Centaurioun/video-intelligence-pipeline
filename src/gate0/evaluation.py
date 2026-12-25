@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
 from gate0.canonical_json import canonical_bytes
+from gate0.gold_contract import intervals_intersect, resolve_gold_events
 
 
 TOKENS = {"arm-a", "arm-b"}
@@ -227,117 +228,134 @@ def _exact(value: Any, *, field: str) -> Fraction:
 
 
 def _intersects(candidate: Mapping[str, Any], gold: Mapping[str, Any]) -> bool:
-    # A window identity alone is not enough: the sample manifest's typed
-    # mapping evidence is the authority for the technical-to-semantic join.
-    if not candidate.get("mapping_ref") or not isinstance(candidate.get("mapping_ref"), str):
-        raise ValueError("candidate mapping/origin/time-base evidence is required")
-    for name in ("origin", "time_base"):
-        value = candidate.get(name)
-        if not isinstance(value, Mapping) or set(value) != {"numerator", "denominator"}:
-            raise ValueError(f"candidate {name} evidence is invalid protocol")
-        if not isinstance(value["numerator"], int) or not isinstance(value["denominator"], int) or value["denominator"] <= 0 or (name == "time_base" and value["numerator"] <= 0):
-            raise ValueError(f"candidate {name} evidence is invalid protocol")
-    if not gold.get("uncertainty") or not isinstance(gold.get("uncertainty"), Mapping):
-        raise ValueError("gold uncertainty evidence is required")
-    uncertainty = gold["uncertainty"]
-    if set(uncertainty) != {"start", "end"}:
-        raise ValueError("gold uncertainty evidence is invalid protocol")
-    try:
-        u_start = _exact(uncertainty["start"], field="gold uncertainty start")
-        u_end = _exact(uncertainty["end"], field="gold uncertainty end")
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError("gold uncertainty evidence is invalid protocol") from exc
-    if u_start < 0 or u_end < 0:
-        raise ValueError("gold uncertainty evidence is invalid protocol")
-    try:
-        c_start = _exact(candidate["start"], field="candidate interval start")
-        c_end = _exact(candidate["end"], field="candidate interval end")
-        g_start = _exact(gold["start"], field="gold interval start") - u_start
-        g_end = _exact(gold["end"], field="gold interval end") + u_end
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError("candidate/gold interval evidence is invalid protocol") from exc
-    # Expand the gold interval by its explicit uncertainty, then match on a
-    # non-empty half-open intersection with exact rational coordinates.
-    return max(c_start, g_start) < min(c_end, g_end)
-
-
-def _validate_gold_grade(value: Any, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value not in (0, 1, 2):
-        raise ValueError(f"invalid gold {field}")
-    return value
+    return intervals_intersect(candidate, gold)
 
 
 def _resolve_gold_events(gold_events: Iterable[Mapping[str, Any]]) -> tuple[tuple[Mapping[str, Any], int], ...]:
-    events = tuple(gold_events)
-    if not events:
-        return ()
-    groups: dict[tuple[Any, Any, Fraction, Fraction], list[tuple[Mapping[str, Any], int, int | None]]] = {}
-    ordered_keys: list[tuple[Any, Any, Fraction, Fraction]] = []
-    for event in events:
-        raw_grade = _validate_gold_grade(event.get("grade"), "grade")
-        adjudicated_raw = event.get("adjudicated_grade")
-        adjudicated = _validate_gold_grade(adjudicated_raw, "adjudicated_grade") if adjudicated_raw is not None else None
-        try:
-            start_exact = _exact(event["start"], field="gold interval start")
-            end_exact = _exact(event["end"], field="gold interval end")
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError("gold interval evidence is invalid protocol") from exc
-        key = (event.get("query_id"), event.get("revision_id"), start_exact, end_exact)
-        if key not in groups:
-            groups[key] = []
-            ordered_keys.append(key)
-        groups[key].append((event, raw_grade, adjudicated))
-    resolved: list[tuple[Mapping[str, Any], int]] = []
-    for key in ordered_keys:
-        group = groups[key]
-        raw_grades = {raw_grade for _, raw_grade, _ in group}
-        adjudicated_values = {adj for _, _, adj in group}
-        if len(raw_grades) > 1:
-            refs = {event.get("adjudication_ref") for event, _, _ in group}
-            if (
-                len(refs) != 1
-                or any(not isinstance(ref, str) or not ref for ref in refs)
-                or len(adjudicated_values) != 1
-                or None in adjudicated_values
-            ):
-                raise ValueError("gold reviewer disagreement requires consistent adjudication")
-            effective_grade = next(iter(adjudicated_values))
-        elif any(adj is not None for _, _, adj in group):
-            if len(adjudicated_values) != 1 or None in adjudicated_values:
-                raise ValueError("inconsistent adjudicated_grade in gold group")
-            effective_grade = next(iter(adjudicated_values))
-        else:
-            effective_grade = next(iter(raw_grades))
-        assert effective_grade is not None
-        for event, _, _ in group:
-            resolved.append((event, effective_grade))
-    return tuple(resolved)
+    return resolve_gold_events(gold_events, require_two_reviewers=False, allow_numeric=True)
+
+
+_ELIGIBLE_COVERAGE = frozenset({"SELECTED", "SUCCEEDED"})
+
+
+def _non_negative_int(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("incomplete target coverage")
+    if value < 0:
+        raise ValueError("incomplete target coverage")
+    return value
+
+
+def _check_positive_families(eval_pos: tuple[Mapping[str, Any], ...]) -> None:
+    if len(eval_pos) != 24:
+        raise ValueError("expected exactly 24 positive evaluation queries")
+    counts = {family: 0 for family in FAMILIES}
+    for row in eval_pos:
+        family = row.get("family")
+        if family in counts:
+            counts[family] += 1
+    if counts != {family: 6 for family in FAMILIES}:
+        raise ValueError("each positive family must contain exactly six queries")
+
+
+def _validate_eval_queries(query_rows: tuple[Mapping[str, Any], ...]) -> tuple[tuple[Mapping[str, Any], ...], tuple[Mapping[str, Any], ...]]:
+    eval_rows = tuple(row for row in query_rows if row.get("split", "EVALUATION") == "EVALUATION")
+    eval_pos = tuple(row for row in eval_rows if row.get("presence") == "POSITIVE")
+    absent = tuple(row for row in eval_rows if row.get("presence") == "ABSENT")
+    _check_positive_families(eval_pos)
+    eval_ids = [row.get("query_id") for row in eval_pos + absent]
+    if len(set(eval_ids)) != len(eval_ids):
+        raise ValueError("duplicate evaluation query_id")
+    return eval_pos, absent
+
+
+def _validate_coverage(coverage: Mapping[str, int] | None) -> None:
+    if coverage is None:
+        return
+    planned = _non_negative_int(coverage.get("planned", -1))
+    total = sum(_non_negative_int(coverage.get(k, 0)) for k in ("succeeded", "failed", "omitted", "quarantined"))
+    if total != planned:
+        raise ValueError("incomplete target coverage")
+
+
+def _valid_top10_rank(rank: Any) -> bool:
+    if isinstance(rank, bool) or not isinstance(rank, int):
+        return False
+    return 1 <= rank <= 10
+
+
+def _candidate_status_eligible(candidate: Mapping[str, Any]) -> bool:
+    status = candidate.get("coverage_status")
+    if status is not None and status not in _ELIGIBLE_COVERAGE:
+        return False
+    score_status = candidate.get("score_status")
+    return score_status is None or score_status == "FINITE"
+
+
+def _candidate_eligible(candidate: Mapping[str, Any], query_id: Any, arm: str) -> bool:
+    if candidate.get("query_id") != query_id:
+        return False
+    if candidate.get("arm_id", candidate.get("representation_arm_id")) != arm:
+        return False
+    return _candidate_status_eligible(candidate) and _valid_top10_rank(candidate.get("rank"))
+
+
+def _gold_matches_candidate(
+    gold: Mapping[str, Any], effective_grade: int, candidate: Mapping[str, Any], query_id: Any
+) -> bool:
+    if effective_grade != 2 or gold.get("query_id") != query_id:
+        return False
+    if gold.get("revision_id", candidate.get("revision_id")) != candidate.get("revision_id"):
+        return False
+    return _intersects(candidate, gold)
+
+
+def _judgment_hits(judgment: Mapping[str, Any], query_id: Any, window_id: Any, arm: str) -> bool:
+    if judgment.get("grade") != 2 or judgment.get("arm_id") != arm:
+        return False
+    return judgment.get("query_id") == query_id and judgment.get("window_id") == window_id
+
+
+def _candidate_hits_gold(
+    candidate: Mapping[str, Any],
+    query_id: Any,
+    arm: str,
+    resolved_gold: tuple[tuple[Mapping[str, Any], int], ...],
+    judgments: tuple[Mapping[str, Any], ...],
+) -> bool:
+    if not any(_gold_matches_candidate(g, grade, candidate, query_id) for g, grade in resolved_gold):
+        return False
+    window_id = candidate.get("window_id")
+    return any(_judgment_hits(j, query_id, window_id, arm) for j in judgments)
+
+
+def _by_query_from_candidates(
+    eval_queries: tuple[Mapping[str, Any], ...],
+    candidates: tuple[Mapping[str, Any], ...],
+    resolved_gold: tuple[tuple[Mapping[str, Any], int], ...],
+    judgments: tuple[Mapping[str, Any], ...],
+) -> dict[tuple[str, str], int]:
+    by_q: dict[tuple[str, str], int] = {}
+    for query in eval_queries:
+        query_id = query["query_id"]
+        for arm in ("metadata-floor", "offline-development-arm"):
+            eligible = [c for c in candidates if _candidate_eligible(c, query_id, arm)]
+            by_q[(query_id, arm)] = int(any(_candidate_hits_gold(c, query_id, arm, resolved_gold, judgments) for c in eligible))
+    return by_q
 
 
 def evaluate(queries: Iterable[Mapping[str, Any]], judgments: Iterable[Mapping[str, Any]], *, ranking_digest: str, baseline_digest: str, gold_version_digest: str, query_version_digest: str, validity: str = "VALID", ranked_candidates: Iterable[Mapping[str, Any]] | None = None, gold_events: Iterable[Mapping[str, Any]] | None = None, coverage: Mapping[str, int] | None = None) -> EvaluationResult:
-    query_rows = tuple(queries)
-    eval_pos = tuple(row for row in query_rows if row.get("presence") == "POSITIVE" and row.get("split", "EVALUATION") == "EVALUATION")
-    absent = tuple(row for row in query_rows if row.get("presence") == "ABSENT" and row.get("split", "EVALUATION") == "EVALUATION")
-    if len(eval_pos) != 24: raise ValueError("expected exactly 24 positive evaluation queries")
-    family_counts = {family: sum(row.get("family") == family for row in eval_pos) for family in FAMILIES}
-    if family_counts != {family: 6 for family in FAMILIES}: raise ValueError("each positive family must contain exactly six queries")
-    if coverage is not None and sum(int(coverage.get(k, 0)) for k in ("succeeded", "failed", "omitted", "quarantined")) != int(coverage.get("planned", -1)): raise ValueError("incomplete target coverage")
+    eval_pos, absent = _validate_eval_queries(tuple(queries))
+    _validate_coverage(coverage)
     js = tuple(judgments); jdigest = _digest(js); args = {"query_version_digest": query_version_digest, "gold_version_digest": gold_version_digest, "judgment_version_digest": jdigest, "ranking_digest": ranking_digest, "baseline_digest": baseline_digest}
-    by_q: dict[tuple[str, str], int] = {}
-    for row in js:
-        key = (row["query_id"], row["arm_id"])
-        by_q[key] = max(by_q.get(key, 0), int(row["grade"] == 2))
     if ranked_candidates is not None:
-        candidates = tuple(ranked_candidates); resolved_gold = _resolve_gold_events(gold_events or ())
+        resolved_gold = _resolve_gold_events(gold_events or ())
+        by_q = _by_query_from_candidates(eval_pos + absent, tuple(ranked_candidates), resolved_gold, js)
+    else:
         by_q = {}
-        for query in eval_pos + absent:
-            for arm in ("metadata-floor", "offline-development-arm"):
-                eligible = [c for c in candidates if c.get("query_id") == query["query_id"] and c.get("arm_id", c.get("representation_arm_id")) == arm and c.get("rank") is not None and int(c.get("rank")) <= 10]
-                hits = []
-                for candidate in eligible:
-                    matching_gold = [g for g, effective_grade in resolved_gold if g.get("query_id") == query["query_id"] and effective_grade == 2 and g.get("revision_id", candidate.get("revision_id")) == candidate.get("revision_id") and _intersects(candidate, g)]
-                    hits.append(any(any(j.get("query_id") == query["query_id"] and j.get("window_id") == candidate.get("window_id") and j.get("arm_id") == arm and j.get("grade") == 2 for j in js) for _ in matching_gold))
-                by_q[(query["query_id"], arm)] = int(any(hits))
+        for row in js:
+            key = (row["query_id"], row["arm_id"])
+            by_q[key] = max(by_q.get(key, 0), int(row["grade"] == 2))
     semantic = tuple(by_q.get((row["query_id"], "offline-development-arm"), 0) for row in eval_pos); metadata = tuple(by_q.get((row["query_id"], "metadata-floor"), 0) for row in eval_pos)
     benchmark_status = validity if validity in {"VALID", "INVALID_PROTOCOL", "NOT_RUN"} else "INVALID_PROTOCOL"
     absent_den = len(absent) if absent else None

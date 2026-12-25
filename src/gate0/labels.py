@@ -6,30 +6,22 @@ from gate0.canonical_json import canonical_bytes
 from gate0.contracts.types import record_digest
 from gate0.identity import digest_bytes, digest_json, opaque_id
 
+from gate0.gold_contract import (
+    CANONICAL_EVIDENCE_CLASSES,
+    CANONICAL_TIME_DOMAINS,
+    DEFAULT_GOLD_EVIDENCE_CLASS,
+    DEFAULT_GOLD_TIME_DOMAIN,
+    resolve_gold_events,
+    validate_evidence_class,
+    validate_grade,
+    validate_time_domain,
+)
+
 FAMILIES = {"APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT"}
 PRESENCE = {"POSITIVE", "ABSENT"}
-# CANONICAL_CONTRACTS.md §4: the eight typed time domains. Reviewer-declared
-# semantic intervals default to SEMANTIC_SECONDS; any other spelling (including
-# the non-canonical NORMALIZED_PTS) is rejected rather than coerced.
-CANONICAL_TIME_DOMAINS = frozenset({
-    "SEMANTIC_SECONDS",
-    "TECHNICAL_WINDOW",
-    "MATCHED_OFFSET",
-    "SOURCE_PTS",
-    "SOURCE_FRAME",
-    "PROXY_TIME",
-    "TIMELINE_TIME",
-    "RENDERED_OUTPUT",
-})
-CANONICAL_EVIDENCE_CLASSES = frozenset({
-    "MEASURED",
-    "MATCHED",
-    "VISUALLY_OBSERVED",
-    "AUDIO_OBSERVED",
-    "EDITORIAL_INFERENCE",
-})
-DEFAULT_GOLD_EVIDENCE_CLASS = "VISUALLY_OBSERVED"
-DEFAULT_GOLD_TIME_DOMAIN = "SEMANTIC_SECONDS"
+_REQUIRED_GOLD_FIELDS = (
+    "query_id", "revision_id", "reviewer_id", "grade", "rationale", "stream_index", "start", "end"
+)
 
 def label_version_digest(records: Iterable[Mapping]) -> str:
     return digest_bytes(canonical_bytes(sorted((dict(row) for row in records), key=lambda row: str(row.get("query_id", row.get("assertion_id", ""))))))
@@ -92,38 +84,15 @@ def _declared_uncertainty(event: Mapping) -> dict:
     return {"start": _exact_rational(start, "start"), "end": _exact_rational(end, "end")}
 
 def _declared_evidence_class(event: Mapping) -> str:
-    if "evidence_class" not in event:
-        return DEFAULT_GOLD_EVIDENCE_CLASS
-    declared = event["evidence_class"]
-    if not isinstance(declared, str) or declared not in CANONICAL_EVIDENCE_CLASSES:
-        raise ValueError("GOLD_EVIDENCE_CLASS_NOT_CANONICAL")
-    return declared
-
-
-def _validate_grade(value, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value not in (0, 1, 2):
-        raise ValueError(f"invalid {field}")
-    return value
+    return validate_evidence_class(event)
 
 
 def _declared_time_domain(event: Mapping) -> str:
-    declared = event.get("time_domain")
-    if declared is None: return DEFAULT_GOLD_TIME_DOMAIN
-    if not isinstance(declared, str) or declared not in CANONICAL_TIME_DOMAINS:
-        raise ValueError("GOLD_TIME_DOMAIN_NOT_CANONICAL")
-    return declared
+    return validate_time_domain(event)
+
 
 def _assertion_coordinate(value) -> tuple:
-    """Reduce a declared coordinate to an exact rational identity pair.
-
-    The gold schema's canonical rational is the ``{numerator, denominator}``
-    mapping, while callers may also pass a 2-sequence.  Grouping assertions on
-    ``tuple(value)`` conflates every mapping-form interval (the tuple of an
-    object is its key names), which could bypass the frozen two-distinct-
-    reviewers-per-assertion rule.  Both representations reduce to one exact
-    pair; unparsable values keep a distinct raw identity and are still rejected
-    by the typed per-event checks below.
-    """
+    """Reduce a declared coordinate to an exact rational identity pair."""
     try:
         rational = _exact_rational(value, "coordinate")
     except (TypeError, ValueError, KeyError):
@@ -131,56 +100,63 @@ def _assertion_coordinate(value) -> tuple:
     return (rational["numerator"], rational["denominator"])
 
 
+def _build_gold_record(event: Mapping, query_map: Mapping[str, dict], label_version: str) -> dict:
+    query = query_map.get(event["query_id"])
+    if query is None:
+        raise ValueError("typed query/gold join failed")
+    if query["split"] != "EVALUATION":
+        raise ValueError("gold labels require evaluation query")
+    grade = validate_grade(event["grade"], "grade")
+    payload = {
+        "assertion_id": opaque_id("assertion", event),
+        "interval_id": opaque_id(
+            "interval",
+            {
+                "query_id": event["query_id"],
+                "revision_id": event["revision_id"],
+                "start": _assertion_coordinate(event["start"]),
+                "end": _assertion_coordinate(event["end"]),
+            },
+        ),
+        "query_id": event["query_id"],
+        "revision_id": event["revision_id"],
+        "reviewer_id": event["reviewer_id"],
+        "grade": grade,
+        "rationale": str(event["rationale"]),
+        "label_version": label_version,
+        "review_status": event.get("review_status", "UNREVIEWED"),
+        "evidence_class": _declared_evidence_class(event),
+        "stream_index": int(event["stream_index"]),
+        "time_domain": _declared_time_domain(event),
+        "origin": _rational(event.get("origin", (0, 1))),
+        "start": _rational(event["start"]),
+        "end": _rational(event["end"]),
+        "uncertainty": _declared_uncertainty(event),
+        "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}),
+        "endpoint_semantics": "HALF_OPEN",
+        "precision": event.get("precision", "semantic-interval"),
+        "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)),
+        "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE"),
+    }
+    if event.get("adjudication_ref") is not None:
+        payload["adjudication_ref"] = str(event["adjudication_ref"])
+    if "adjudicated_grade" in event:
+        payload["adjudicated_grade"] = validate_grade(event["adjudicated_grade"], "adjudicated_grade")
+    return _record("gold_event", payload, "gold")
+
+
 def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_version: str, *, reviewer_count: int = 2) -> tuple[dict, ...]:
     query_map = {r["payload"]["query_id"]: r["payload"] for r in queries}
-    if reviewer_count != 2: raise ValueError("exactly two independent reviewers required")
+    if reviewer_count != 2:
+        raise ValueError("exactly two independent reviewers required")
     events = tuple(events)
     if not events:
         raise ValueError("gold event set cannot be empty")
-    groups = {}
     for event in events:
-        key = (
-            event.get("query_id"),
-            event.get("revision_id"),
-            _assertion_coordinate(event.get("start")),
-            _assertion_coordinate(event.get("end")),
-        )
-        groups.setdefault(key, []).append(event)
-    for key, group in groups.items():
-        reviewers = {str(event.get("reviewer_id")) for event in group if event.get("reviewer_id")}
-        if len(group) != 2 or len(reviewers) != 2:
-            raise ValueError("exactly two distinct reviewers required per assertion")
-        grades = set()
-        adjudicated = set()
-        for event in group:
-            if "grade" not in event:
-                raise ValueError("reviewer and typed gold fields required")
-            grades.add(_validate_grade(event["grade"], "grade"))
-            adj = event.get("adjudicated_grade")
-            adjudicated.add(_validate_grade(adj, "adjudicated_grade") if adj is not None else None)
-        if len(grades) > 1:
-            refs = {event.get("adjudication_ref") for event in group}
-            if len(refs) != 1 or any(not isinstance(r, str) or not r for r in refs) or len(adjudicated) != 1 or None in adjudicated:
-                raise ValueError("reviewer disagreement requires consistent adjudication")
-        elif any(adj is not None for adj in adjudicated):
-            if len(adjudicated) != 1 or None in adjudicated:
-                raise ValueError("reviewer disagreement requires consistent adjudication")
-    rows = []
-    for event in events:
-        required = ("query_id", "revision_id", "reviewer_id", "grade", "rationale", "stream_index", "start", "end")
-        if any(key not in event for key in required): raise ValueError("reviewer and typed gold fields required")
-        query = query_map.get(event["query_id"])
-        if query is None: raise ValueError("typed query/gold join failed")
-        if query["split"] != "EVALUATION": raise ValueError("gold labels require evaluation query")
-        grade = _validate_grade(event["grade"], "grade")
-        adjudicated_raw = event.get("adjudicated_grade")
-        adjudicated_grade = _validate_grade(adjudicated_raw, "adjudicated_grade") if adjudicated_raw is not None else None
-        payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": _assertion_coordinate(event["start"]), "end": _assertion_coordinate(event["end"])}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": grade, "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": _declared_evidence_class(event), "stream_index": int(event["stream_index"]), "time_domain": _declared_time_domain(event), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "uncertainty": _declared_uncertainty(event), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
-        if event.get("adjudication_ref") is not None:
-            payload["adjudication_ref"] = str(event["adjudication_ref"])
-        if adjudicated_grade is not None:
-            payload["adjudicated_grade"] = adjudicated_grade
-        rows.append(_record("gold_event", payload, "gold"))
+        if any(key not in event for key in _REQUIRED_GOLD_FIELDS):
+            raise ValueError("reviewer and typed gold fields required")
+    resolve_gold_events(events, require_two_reviewers=True, allow_numeric=False)
+    rows = [_build_gold_record(event, query_map, label_version) for event in events]
     return tuple(sorted(rows, key=lambda row: row["record_id"]))
 
 def ranking_inputs(queries: Iterable[dict]) -> dict:
