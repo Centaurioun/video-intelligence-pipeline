@@ -106,6 +106,8 @@ struct PersonalDiscoveryHitView: View {
     let onPlay: () -> Void
     let onSaveToCollection: (() -> Void)?
 
+    @FocusState private var isSelectButtonFocused: Bool
+
     init(
         hit: ManagedLibraryReply.Hit,
         compact: Bool,
@@ -180,7 +182,12 @@ struct PersonalDiscoveryHitView: View {
                             .font(.caption.monospaced())
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }
+            .buttonStyle(.plain)
+            .focused($isSelectButtonFocused)
+            .overlay(RoundedRectangle(cornerRadius: 6)
+                .stroke(isSelectButtonFocused ? Color(nsColor: .keyboardFocusIndicatorColor) : Color.clear, lineWidth: 2.5))
+            .accessibilityAddTraits(selected ? .isSelected : [])
             HStack(spacing: 8) {
                 Button("Play original", systemImage: "play.fill", action: onPlay)
                 if let onSaveToCollection {
@@ -192,6 +199,17 @@ struct PersonalDiscoveryHitView: View {
         .padding(compact ? 5 : 12)
         .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06),
                     in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8)
+            .stroke(selected ? Color.accentColor : Color.secondary.opacity(0.2), lineWidth: selected ? 1.5 : 1))
+        .overlay(alignment: .topTrailing) {
+            if selected {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(Color.accentColor)
+                    .padding(compact ? 4 : 6)
+                    .accessibilityHidden(true)
+            }
+        }
         .accessibilityElement(children: .contain)
         .onAppear(perform: onPreviewVisible)
         .onDisappear(perform: onPreviewHidden)
@@ -245,6 +263,8 @@ struct PersonalResearchResults: View {
     @State private var sourceCatalogStatus = "Loading source catalog…"
     @State private var hoveredSampleID: String?
     @State private var sampleSelection = PersonalSourceSampleSelection()
+    @FocusState private var focusedResearchHitID: String?
+    @FocusState private var focusedLocalHitID: String?
 
     private var selectedHit: ManagedLibraryReply.Hit? {
         hits.first { $0.id == selected } ?? hits.first
@@ -269,15 +289,32 @@ struct PersonalResearchResults: View {
                                 startPTS: hit.start_pts, endPTSExclusive: hit.end_pts_exclusive,
                                 timebaseNumerator: hit.timebase_num,
                                 timebaseDenominator: hit.timebase_den, evidenceClass: "MATCHED")
+                            let isSelected = selected == hit.id
+                            let isFocused = focusedResearchHitID == hit.id
                             Button { onSelect(hit.id) } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(sourceName).font(.caption.weight(.medium)).lineLimit(1)
+                                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                        if isSelected {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(.caption2)
+                                                .foregroundStyle(Color.accentColor)
+                                                .accessibilityHidden(true)
+                                        }
+                                        Text(sourceName).font(.caption.weight(.medium)).lineLimit(1)
+                                    }
                                     Text(timing).font(.caption2.monospaced()).lineLimit(2)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(8)
-                                .background(selected == hit.id ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.06),
+                                .background(isSelected ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.06),
                                             in: RoundedRectangle(cornerRadius: 8))
-                            }.buttonStyle(.plain)
+                                .overlay(RoundedRectangle(cornerRadius: 8)
+                                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5))
+                                .overlay(RoundedRectangle(cornerRadius: 8)
+                                    .stroke(isFocused ? Color(nsColor: .keyboardFocusIndicatorColor) : Color.clear, lineWidth: 2.5))
+                            }
+                            .buttonStyle(.plain)
+                            .focused($focusedResearchHitID, equals: hit.id)
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
                         }
                     }
                 }
@@ -303,6 +340,8 @@ struct PersonalResearchResults: View {
                         ScrollView(.horizontal) {
                             LazyHStack(alignment: .top, spacing: 8) {
                                 ForEach(local) { hit in
+                                    let isSelected = selectedHit.id == hit.id
+                                    let isFocused = focusedLocalHitID == hit.id
                                     Button { onSelect(hit.id) } label: {
                                         VStack(alignment: .leading, spacing: 4) {
                                             if let image = previewImages[hit.id] {
@@ -314,8 +353,48 @@ struct PersonalResearchResults: View {
                                             Text("PTS \(hit.start_pts) · \(hit.timebase_num)/\(hit.timebase_den)")
                                                 .font(.caption2.monospaced())
                                         }
-                                    }.buttonStyle(.plain)
+                                        .padding(4)
+                                        .background(isSelected ? Color.accentColor.opacity(0.14) : Color.clear,
+                                                    in: RoundedRectangle(cornerRadius: 7))
+                                        .overlay(RoundedRectangle(cornerRadius: 7)
+                                            .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5))
+                                        .overlay(alignment: .topTrailing) {
+                                            if isSelected {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .font(.caption)
+                                                    .foregroundStyle(Color.accentColor)
+                                                    .background(Color(nsColor: .controlBackgroundColor), in: Circle())
+                                                    .padding(4)
+                                                    .accessibilityHidden(true)
+                                            }
+                                        }
+                                        .overlay(RoundedRectangle(cornerRadius: 7)
+                                            .stroke(isFocused ? Color(nsColor: .keyboardFocusIndicatorColor) : Color.clear, lineWidth: 2.5))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .focused($focusedLocalHitID, equals: hit.id)
+                                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                                 }
+                            }
+                        }
+                        .focusable()
+                        .onMoveCommand { direction in
+                            guard !local.isEmpty else { return }
+                            let currentIndex = focusedLocalHitID.flatMap { id in local.firstIndex(where: { $0.id == id }) }
+                                ?? local.firstIndex(where: { $0.id == selectedHit.id })
+                                ?? 0
+                            let delta: Int
+                            switch direction {
+                            case .left: delta = -1
+                            case .right: delta = 1
+                            default: return
+                            }
+                            if let nextIndex = ResearchFocusPresentation.steppedSampleIndex(
+                                current: currentIndex, delta: delta, count: local.count
+                            ) {
+                                let nextHit = local[nextIndex]
+                                focusedLocalHitID = nextHit.id
+                                onSelect(nextHit.id)
                             }
                         }
 

@@ -203,6 +203,8 @@ struct PersonalLibraryManagementView: View {
 
     @State private var destination: Destination = .discover
     @State private var showsFocus = false
+    @FocusState private var focusedDestination: Destination?
+    @FocusState private var focusedFilmstripSampleID: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -219,18 +221,25 @@ struct PersonalLibraryManagementView: View {
                 .pickerStyle(.menu)
                 .fixedSize()
                 ForEach(Destination.allCases) { target in
+                    let isSelected = destination == target
+                    let isFocused = focusedDestination == target
                     Button {
                         destination = target
                     } label: {
                         Text(target.rawValue)
-                            .font(.subheadline.weight(destination == target ? .semibold : .regular))
+                            .font(.subheadline.weight(isSelected ? .semibold : .regular))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
-                            .background(destination == target ? Color.accentColor.opacity(0.16) : Color.clear,
+                            .background(isSelected ? Color.accentColor.opacity(0.16) : Color.clear,
                                         in: RoundedRectangle(cornerRadius: 7))
+                            .overlay(RoundedRectangle(cornerRadius: 7)
+                                .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5))
+                            .overlay(RoundedRectangle(cornerRadius: 7)
+                                .stroke(isFocused ? Color(nsColor: .keyboardFocusIndicatorColor) : Color.clear, lineWidth: 2.5))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(destination == target ? .isSelected : [])
+                    .focused($focusedDestination, equals: target)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
                 Spacer(minLength: 8)
                 Text("LOCAL · PERSONAL")
@@ -475,6 +484,8 @@ struct PersonalLibraryManagementView: View {
                         ScrollView(.horizontal) {
                             LazyHStack(alignment: .top, spacing: 10) {
                                 ForEach(localSamples) { sample in
+                                    let isSelected = sample.id == hit.id
+                                    let isFocused = focusedFilmstripSampleID == sample.id
                                     Button { selectResearchHit(sample.id) } label: {
                                         VStack(alignment: .leading, spacing: 4) {
                                             if let preview = previewCache.images[sample.id] {
@@ -491,15 +502,50 @@ struct PersonalLibraryManagementView: View {
                                                 .font(.caption2.monospaced()).lineLimit(2)
                                         }
                                         .padding(4)
-                                        .background(sample.id == hit.id ? Color.accentColor.opacity(0.16) : Color.clear,
+                                        .background(isSelected ? Color.accentColor.opacity(0.16) : Color.clear,
                                                     in: RoundedRectangle(cornerRadius: 7))
+                                        .overlay(RoundedRectangle(cornerRadius: 7)
+                                            .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5))
+                                        .overlay(alignment: .topTrailing) {
+                                            if isSelected {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .font(.caption)
+                                                    .foregroundStyle(Color.accentColor)
+                                                    .background(Color(nsColor: .controlBackgroundColor), in: Circle())
+                                                    .padding(4)
+                                                    .accessibilityHidden(true)
+                                            }
+                                        }
+                                        .overlay(RoundedRectangle(cornerRadius: 7)
+                                            .stroke(isFocused ? Color(nsColor: .keyboardFocusIndicatorColor) : Color.clear, lineWidth: 2.5))
                                     }
                                     .buttonStyle(.plain)
+                                    .focused($focusedFilmstripSampleID, equals: sample.id)
                                     .accessibilityLabel("Select candidate sample at PTS \(sample.start_pts)")
+                                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                                     .onAppear { enqueuePreviewIfNeeded(sample) }
                                 }
                             }.padding(.vertical, 4)
-                        }.frame(height: 124)
+                        }
+                        .frame(height: 124)
+                        .focusable()
+                        .onMoveCommand { direction in
+                            let currentIndex = focusedFilmstripSampleID.flatMap { id in localSamples.firstIndex(where: { $0.id == id }) }
+                                ?? selectedIndex
+                            let delta: Int
+                            switch direction {
+                            case .left: delta = -1
+                            case .right: delta = 1
+                            default: return
+                            }
+                            if let nextIndex = ResearchFocusPresentation.steppedSampleIndex(
+                                current: currentIndex, delta: delta, count: localSamples.count
+                            ) {
+                                let nextSample = localSamples[nextIndex]
+                                focusedFilmstripSampleID = nextSample.id
+                                selectResearchHit(nextSample.id)
+                            }
+                        }
                         }
                         Button("Play original") {
                             showsFocus = false

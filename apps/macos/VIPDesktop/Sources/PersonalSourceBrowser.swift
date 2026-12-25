@@ -21,6 +21,7 @@ struct PersonalSourceBrowser: View {
     @State private var sourceScope = PersonalSourceCatalogProjection.Scope.all
     @State private var catalogContext: PersonalSourceRequestContext?
     @State private var catalogLoadToken: UUID?
+    @FocusState private var focusedSourceID: String?
 
     var body: some View {
         AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
@@ -54,6 +55,8 @@ struct PersonalSourceBrowser: View {
                               alignment: .leading, spacing: 12) {
                         ForEach(filteredSources) { source in
                             if source.index_state == "INDEXED" {
+                                let isSelected = selected?.id == source.id
+                                let isFocused = focusedSourceID == source.id
                                 Button { select(source) } label: {
                                     samples(for: source, display: .cards)
                                         .padding(8)
@@ -61,16 +64,50 @@ struct PersonalSourceBrowser: View {
                                         .background(Color(nsColor: .controlBackgroundColor),
                                                     in: RoundedRectangle(cornerRadius: 12))
                                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(
-                                            selected?.id == source.id ? Color.accentColor : Color.secondary.opacity(0.22),
-                                            lineWidth: selected?.id == source.id ? 2 : 1))
+                                            isSelected ? Color.accentColor : Color.secondary.opacity(0.22),
+                                            lineWidth: isSelected ? 2 : 1))
+                                        .overlay(alignment: .topTrailing) {
+                                            if isSelected {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .font(.caption)
+                                                    .foregroundStyle(Color.accentColor)
+                                                    .background(Color(nsColor: .controlBackgroundColor), in: Circle())
+                                                    .padding(6)
+                                                    .accessibilityHidden(true)
+                                            }
+                                        }
+                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(
+                                            isFocused ? Color(nsColor: .keyboardFocusIndicatorColor) : Color.clear,
+                                            lineWidth: 2.5))
                                 }
                                 .buttonStyle(.plain)
+                                .focused($focusedSourceID, equals: source.id)
                                 .accessibilityLabel("\(source.relative_path), indexed source")
-                                .accessibilityAddTraits(selected?.id == source.id ? .isSelected : [])
+                                .accessibilityAddTraits(isSelected ? .isSelected : [])
                             } else {
-                                Label(source.relative_path, systemImage: "film")
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityHint("Excluded from index")
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Label(source.relative_path, systemImage: "film")
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                    Spacer(minLength: 4)
+                                    Text(source.index_state)
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.secondary.opacity(0.14),
+                                                    in: RoundedRectangle(cornerRadius: 4))
+                                        .overlay(RoundedRectangle(cornerRadius: 4)
+                                            .stroke(Color.secondary.opacity(0.35), lineWidth: 1))
+                                }
+                                .padding(10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color(nsColor: .controlBackgroundColor).opacity(0.6),
+                                            in: RoundedRectangle(cornerRadius: 12))
+                                .overlay(RoundedRectangle(cornerRadius: 12)
+                                    .stroke(Color.secondary.opacity(0.22), lineWidth: 1))
+                                .accessibilityElement(children: .combine)
+                                .accessibilityHint("Excluded from index")
                             }
                         }
                     }
@@ -278,6 +315,7 @@ struct PersonalSourceSamples: View {
     @State private var didFinishInitialLoad = false
     @State private var activeLoadToken: UUID?
     @State private var requestContext: PersonalSourceRequestContext?
+    @FocusState private var focusedSampleID: String?
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -329,17 +367,45 @@ struct PersonalSourceSamples: View {
     private var sampleCollectionContent: some View {
         if display == .cards {
             if let first = samples.first { card(first) }
-        } else if display == .contactSheet {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 155))]) {
-                        ForEach(samples) { card($0) }
-                    }
-                }.frame(maxHeight: 320)
         } else {
-            ScrollView(.horizontal) {
-                LazyHStack { ForEach(samples) { card($0) } }
+            Group {
+                if display == .contactSheet {
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 155))]) {
+                            ForEach(samples) { card($0) }
+                        }
+                    }.frame(maxHeight: 320)
+                } else {
+                    ScrollView(.horizontal) {
+                        LazyHStack { ForEach(samples) { card($0) } }
+                    }
+                }
+            }
+            .focusable()
+            .onMoveCommand { direction in
+                switch direction {
+                case .left: stepSample(by: -1)
+                case .right: stepSample(by: 1)
+                default: break
+                }
             }
         }
+    }
+
+    private func stepSample(by delta: Int) {
+        guard !samples.isEmpty else { return }
+        let selectedFingerprint = sampleSelection.identity.flatMap { matchesSource($0) ? $0.windowFingerprint : nil }
+        let currentIndex = focusedSampleID.flatMap { id in samples.firstIndex(where: { $0.id == id }) }
+            ?? selectedFingerprint.flatMap { fp in samples.firstIndex(where: { $0.window_fingerprint == fp }) }
+            ?? hoveredSampleID.flatMap { id in samples.firstIndex(where: { $0.id == id }) }
+            ?? 0
+        guard let nextIndex = ResearchFocusPresentation.steppedSampleIndex(
+            current: currentIndex, delta: delta, count: samples.count
+        ) else { return }
+        let target = samples[nextIndex]
+        hoveredSampleID = nil
+        focusedSampleID = target.id
+        onSelect(target)
     }
 
     private var matchingSelection: PersonalSourceSampleSelection.Identity? {
@@ -349,6 +415,7 @@ struct PersonalSourceSamples: View {
 
     private var hoverPreviewSample: ManagedLibraryReply.SourceSample? {
         if let hoveredSampleID, let hovered = samples.first(where: { $0.id == hoveredSampleID }) { return hovered }
+        if let focusedSampleID, let focused = samples.first(where: { $0.id == focusedSampleID }) { return focused }
         if let matchingSelection {
             return samples.first(where: { $0.window_fingerprint == matchingSelection.windowFingerprint })
         }
@@ -411,13 +478,33 @@ struct PersonalSourceSamples: View {
         if display == .cards {
             return AnyView(content.frame(maxWidth: .infinity, alignment: .leading))
         }
+        let isSelected = sampleSelection.contains(libraryID: libraryID, generation: generation,
+            occurrenceID: source.occurrence_id,
+            sourceRevisionID: source.source_revision_id, windowFingerprint: sample.window_fingerprint)
+        let isFocused = focusedSampleID == sample.id
         return AnyView(Button { onSelect(sample) } label: {
             content.padding(4)
-                .background(sampleSelection.contains(libraryID: libraryID, generation: generation,
-                    occurrenceID: source.occurrence_id,
-                    sourceRevisionID: source.source_revision_id, windowFingerprint: sample.window_fingerprint)
-                    ? Color.accentColor.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 7))
-        }.buttonStyle(.plain).accessibilityLabel("Select \(source.relative_path) sample at PTS \(sample.start_pts)"))
+                .background(isSelected ? Color.accentColor.opacity(0.14) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7)
+                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5))
+                .overlay(alignment: .topTrailing) {
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(Color.accentColor)
+                            .background(Color(nsColor: .controlBackgroundColor), in: Circle())
+                            .padding(4)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .overlay(RoundedRectangle(cornerRadius: 7)
+                    .stroke(isFocused ? Color(nsColor: .keyboardFocusIndicatorColor) : Color.clear, lineWidth: 2.5))
+        }
+        .buttonStyle(.plain)
+        .focused($focusedSampleID, equals: sample.id)
+        .accessibilityLabel("Select \(source.relative_path) sample at PTS \(sample.start_pts)")
+        .accessibilityAddTraits(isSelected ? .isSelected : []))
     }
 
     private func hit(for sample: ManagedLibraryReply.SourceSample) -> ManagedLibraryReply.Hit {
