@@ -456,3 +456,32 @@ def test_query_loader_rejects_processor_change_after_space_build(monkeypatch, tm
     with pytest.raises(ValueError, match="MODEL_SPACE_BINDING_MISMATCH"):
         index_cli._build_text_embedder(spec.model_root, spec.weights_sha256, "cpu", REVISION, space)
     assert not calls
+
+
+def test_query_loader_rejects_mismatched_authentic_profile(monkeypatch, tmp_path):
+    from dataclasses import replace
+
+    root, weights_digest, _ = _make_siglip2_bundle(tmp_path / REVISION)
+    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", weights_digest)
+    profile = siglip2_native.build_authentic_siglip2_base_profile(root, device_backend="pytorch-cpu")
+    args = SimpleNamespace(model_root=str(root), model_identity=profile.model_id,
+                           model_revision=REVISION, weights_sha256=weights_digest,
+                           fake_embedder=False, device="cpu")
+    space = index_cli._build_space(args)
+    session = siglip2_native.AuthenticSiglip2Session(
+        profile=replace(profile, processor_digest="0" * 64),
+        runtime_identity="synthetic-profile-mismatch",
+        model=object(), processor=object(), device="cpu", model_root=root,
+        dimension=EMBEDDING_DIM,
+        _loader_capability=siglip2_native._AUTHENTIC_SESSION_CAPABILITY,
+    )
+    calls = []
+
+    def fake_open(spec, *, loader):
+        calls.append(spec)
+        return SimpleNamespace(runtime=session)
+
+    monkeypatch.setattr(index_cli, "open_local_model", fake_open)
+    with pytest.raises(ValueError, match="MODEL_SPACE_BINDING_MISMATCH"):
+        index_cli._build_text_embedder(root, weights_digest, "cpu", REVISION, space)
+    assert len(calls) == 1
