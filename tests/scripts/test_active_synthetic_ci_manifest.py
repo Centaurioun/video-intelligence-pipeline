@@ -224,7 +224,7 @@ def test_unauthorized_shard_and_workflow_assignments_fail_closed(tmp_path: Path)
 
 
 @pytest.mark.parametrize(
-    ("test_files", "modules", "shard_id", "expected_stderr"),
+    "case",
     [
         (
             ["tests/vip_fvs/unit/test_alpha.py"],
@@ -249,11 +249,9 @@ def test_unauthorized_shard_and_workflow_assignments_fail_closed(tmp_path: Path)
 )
 def test_empty_unknown_and_missing_path_shards_fail_closed_without_writing_output(
     tmp_path: Path,
-    test_files: list[str],
-    modules: list[dict],
-    shard_id: str,
-    expected_stderr: str,
+    case: tuple[list[str], list[dict], str, str],
 ) -> None:
+    test_files, modules, shard_id, expected_stderr = case
     repo, manifest_path = _copy_minimal_repo(tmp_path, test_files=test_files, modules=modules)
     out_file = tmp_path / "shard.txt"
     proc = _run_list_shard(repo, manifest_path, shard_id, out_file)
