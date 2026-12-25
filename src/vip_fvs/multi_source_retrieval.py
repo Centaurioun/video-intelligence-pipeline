@@ -201,6 +201,14 @@ def retrieve_multi_source(
     ``SOURCE_OCCURRENCE_AMBIGUOUS`` semantics. When True, invokes
     ``engine.query_multi_locations`` (falling back to ``engine.query`` on fake
     3-method engines) and executes 6-way provenance-verified attribution.
+
+    ``expected_attestation_sha256`` is enforced only on the
+    ``engine.query_multi_locations`` path and fails closed on other paths:
+    supplying a non-None digest raises
+    ``ValueError("ATTESTATION_REQUIRES_MULTI_LOCATION_QUERY")`` when
+    ``allow_verified_multi_occurrence_attribution`` is False and
+    ``ValueError("ENGINE_ATTESTATION_UNSUPPORTED")`` when
+    ``engine.query_multi_locations`` is absent or not callable.
     """
     if not isinstance(manifest, MultiSourceManifest):
         raise TypeError("manifest must be MultiSourceManifest")
@@ -245,6 +253,8 @@ def retrieve_multi_source(
     _check_manifest_binding(root_path, manifest, generation_id, space_id)
 
     if not allow_verified_multi_occurrence_attribution:
+        if expected_attestation_sha256 is not None:
+            raise ValueError("ATTESTATION_REQUIRES_MULTI_LOCATION_QUERY")
         by_query = engine.query(
             root_path, spec, texts, runtime.text_embedder, top_k=top_k
         )
@@ -325,6 +335,8 @@ def retrieve_multi_source(
                 root_path, spec, texts, runtime.text_embedder, top_k=top_k
             )
     else:
+        if expected_attestation_sha256 is not None:
+            raise ValueError("ENGINE_ATTESTATION_UNSUPPORTED")
         by_query = engine.query(
             root_path, spec, texts, runtime.text_embedder, top_k=top_k
         )
