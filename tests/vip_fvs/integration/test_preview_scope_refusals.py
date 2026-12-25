@@ -9,7 +9,6 @@ verifier, QC or authorization side effect.
 from __future__ import annotations
 
 from pathlib import Path
-import shutil
 from types import SimpleNamespace
 
 import pytest
@@ -20,6 +19,7 @@ import vip_fvs.real_plan as real_plan
 from gate3.editorial import EditorialDecision
 from vip_fvs.editorial_plan import editorial_decision
 
+from tests.vip_fvs.tool_paths import resolve_ffmpeg, resolve_ffprobe
 from tests.vip_fvs.unit.test_fixture_preview_plan import (  # noqa: F401  (helpers reused deliberately)
     _fixture_decision,
     _refinement,
@@ -48,8 +48,8 @@ def _preview_real_args(**overrides):
         "source": "source.mp4",
         "output_root": "out",
         "authorization": "authorization.json",
-        "ffprobe_executable": shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe",
-        "ffmpeg_executable": shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg",
+        "ffprobe_executable": str(resolve_ffprobe()),
+        "ffmpeg_executable": str(resolve_ffmpeg()),
         "attempt_id": "attempt-real-1",
         "run_id": "run-real-1",
         "receipt_path": None,
