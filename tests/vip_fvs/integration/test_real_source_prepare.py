@@ -33,21 +33,23 @@ def _runtime():
 
 def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target phrase",
           selected_stream_index: int = 0) -> PilotAuthorization:
+    from vip_fvs.pilot_authorization import AUTHORIZATION_V3, index_digest, query_digest, record_digest
+
     space = runtime.semantic_space
-    body = {"source_path": str(source.resolve()), "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+    body = {"schema_version": AUTHORIZATION_V3,
+            "source_path": str(source.resolve()), "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "purpose": "generated-test-only", "model_root": str((output.parent / "model").resolve()),
             "model_revision": space.frozen_revision, "weights_sha256": space.weights_sha256,
             "runtime_root": str((output.parent / "runtime").resolve()), "index_root": str(index.resolve()),
             "output_root": str(output.resolve()),
             "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
             "authorization_id": "auth-test", "source_revision_id": "rev-generated-1",
-            "query_digest": hashlib.sha256(json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "query_digest": query_digest(query),
             "model_identity": space.model_identity, "semantic_space_id": semantic_space_id(space),
-            "index_digest": hashlib.sha256(json.dumps(str(index.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "index_digest": index_digest(index),
             "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
             "selected_stream_index": selected_stream_index,
             "policy_digest": "1" * 64, "scope_digest": "2" * 64}
-    record_digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
     return PilotAuthorization(
         source_path=Path(body["source_path"]),
         source_sha256=body["source_sha256"],
@@ -71,7 +73,8 @@ def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target
         selected_stream_index=body["selected_stream_index"],
         policy_digest=body["policy_digest"],
         scope_digest=body["scope_digest"],
-        record_digest=record_digest,
+        record_digest=record_digest(body),
+        schema_version=AUTHORIZATION_V3,
     )
 
 
@@ -354,3 +357,226 @@ def test_prepare_real_source_fails_closed_on_retrieval_error(tmp_path: Path, mon
     )
     with pytest.raises(RealSourcePreparationRefusal, match="SEMANTIC_RETRIEVAL_FAILED"):
         prepare_real_source(request)
+
+
+def test_prepare_real_source_content_bound_index_digest_symlink_relative_and_mutation_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from gate3.fixturegen import build_mp4
+    from vip_fvs.pilot_authorization import index_digest, query_digest
+
+    source = tmp_path / "generated-real-source.mp4"
+    source.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    real_index = tmp_path / "real-index"
+    gen_dir = real_index / "generations" / "gen-content-1"
+    gen_dir.mkdir(parents=True)
+    manifest_bytes = b'{"generation_id":"gen-content-1","sealed":true}\n'
+    (gen_dir / "manifest.json").write_bytes(manifest_bytes)
+    expected_index_digest = hashlib.sha256(manifest_bytes).hexdigest()
+    assert index_digest(real_index) == expected_index_digest
+
+    symlink_index = tmp_path / "symlink-index"
+    symlink_index.symlink_to(real_index, target_is_directory=True)
+
+    query_raw = "  café kite  "
+    expected_query_digest = query_digest(query_raw)
+    request_runtime = _runtime()
+
+    def _run_prepare(index_arg: Path, attempt_id: str, run_name: str):
+        run_dir = tmp_path / run_name
+        probe = RealSourceProbeBinding(
+            source_path=source,
+            source_revision_id="rev-generated-1",
+            source_sha256=source_digest,
+            source_byte_count=source.stat().st_size,
+            selected_stream_index=0,
+            timebase_num=1,
+            timebase_den=1000,
+            ffprobe_json={
+                "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
+                "stream_index": 0,
+                "frames": [
+                    {"stream_index": 0, "best_effort_timestamp": "40"},
+                    {"stream_index": 0, "best_effort_timestamp": "80"},
+                ],
+            },
+            probe_digest="d" * 64,
+            probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+            raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
+            canonical_probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+            policy_identity="policy-real-source-test",
+        )
+        monkeypatch.setattr(
+            "vip_fvs.real_source_service.probe_real_source",
+            lambda path, **kw: __import__("dataclasses").replace(
+                probe,
+                source_path=Path(path),
+                source_locator=kw["source_locator"],
+                snapshot_evidence=kw["snapshot_evidence"],
+            ),
+        )
+        monkeypatch.setattr(
+            "vip_fvs.real_source_service.retrieve_local_semantic",
+            lambda measured, *a, **k: SimpleNamespace(
+                space_id=semantic_space_id(request_runtime.semantic_space),
+                generation_id="gen-content-1",
+                hits=(SimpleNamespace(
+                    source_sha256=source_digest,
+                    source_path=str(measured.source_path),
+                    rank=1,
+                    score=0.9,
+                    pts=40,
+                    stream_index=0,
+                    timebase_num=1,
+                    timebase_den=1000,
+                    timestamp_human="00:00:00.040",
+                ),),
+            ),
+        )
+        out_dir = tmp_path / f"out-{run_name}"
+        auth = _auth(source, real_index, out_dir, request_runtime, query=query_raw)
+        request = RealSourceRequest(
+            source_path=source,
+            query=query_raw,
+            authorization=auth,
+            runtime=request_runtime,
+            index_root=index_arg,
+            output_root=out_dir,
+            run_dir=run_dir,
+            source_revision_id="rev-generated-1",
+            attempt_id=attempt_id,
+            selected_stream_index=0,
+            model_root=tmp_path / "model",
+            source_snapshot_root=tmp_path / "snapshot-store",
+            max_source_bytes=1_000_000,
+            max_store_bytes=2_000_000,
+        )
+        return prepare_real_source(request)
+
+    # 1) Symlinked index_root succeeds and records content-bound manifest digest + canonical query digest.
+    sym_result = _run_prepare(symlink_index, "attempt-symlink", "run-symlink")
+    assert sym_result.bundle.payload["generation"]["index_digest"] == expected_index_digest
+    assert sym_result.bundle.payload["query"]["digest"] == expected_query_digest
+
+    # 2) Relative index_root also succeeds and records identical digests.
+    monkeypatch.chdir(tmp_path)
+    rel_result = _run_prepare(Path("real-index"), "attempt-relative", "run-relative")
+    assert rel_result.bundle.payload["generation"]["index_digest"] == expected_index_digest
+    assert rel_result.bundle.payload["query"]["digest"] == expected_query_digest
+
+    # 3) Mutating manifest.json bytes at the same index_root path fails closed.
+    auth_before_mutation = _auth(source, real_index, tmp_path / "out", request_runtime, query=query_raw)
+    (gen_dir / "manifest.json").write_bytes(b'{"generation_id":"gen-content-1","sealed":false,"tampered":true}\n')
+    with pytest.raises(RealSourcePreparationRefusal, match="PREPARE_AUTHORIZATION_INDEX_DIGEST_MISMATCH"):
+        prepare_real_source(
+            RealSourceRequest(
+                source_path=source,
+                query=query_raw,
+                authorization=auth_before_mutation,
+                runtime=request_runtime,
+                index_root=real_index,
+                output_root=tmp_path / "out",
+                run_dir=tmp_path / "run-mutated",
+                source_revision_id="rev-generated-1",
+                attempt_id="attempt-mutated",
+                selected_stream_index=0,
+                model_root=tmp_path / "model",
+                source_snapshot_root=tmp_path / "snapshot-store",
+                max_source_bytes=1_000_000,
+                max_store_bytes=2_000_000,
+            )
+        )
+
+
+def test_prepare_real_source_empty_pre_build_index_transitions_to_sealed_manifest_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from gate3.fixturegen import build_mp4
+    from vip_fvs.pilot_authorization import EMPTY_INDEX_DIGEST
+
+    source = tmp_path / "generated-empty-init.mp4"
+    source.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    empty_index = tmp_path / "fresh-index"
+    run_dir = tmp_path / "run-empty-init"
+    request_runtime = _runtime()
+    auth = _auth(source, empty_index, tmp_path / "out", request_runtime)
+    assert auth.index_digest == EMPTY_INDEX_DIGEST
+
+    probe = RealSourceProbeBinding(
+        source_path=source,
+        source_revision_id="rev-generated-1",
+        source_sha256=source_digest,
+        source_byte_count=source.stat().st_size,
+        selected_stream_index=0,
+        timebase_num=1,
+        timebase_den=1000,
+        ffprobe_json={
+            "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
+            "stream_index": 0,
+            "frames": [
+                {"stream_index": 0, "best_effort_timestamp": "40"},
+                {"stream_index": 0, "best_effort_timestamp": "80"},
+            ],
+        },
+        probe_digest="e" * 64,
+        probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+        raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
+        canonical_probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+        policy_identity="policy-real-source-test",
+    )
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.probe_real_source",
+        lambda path, **kw: __import__("dataclasses").replace(
+            probe,
+            source_path=Path(path),
+            source_locator=kw["source_locator"],
+            snapshot_evidence=kw["snapshot_evidence"],
+        ),
+    )
+
+    created_manifest = b'{"generation_id":"gen-fresh-1","entries":1}\n'
+
+    def _retrieve_and_build_index(measured, query, root, **kwargs):
+        gen_dir = Path(root) / "generations" / "gen-fresh-1"
+        gen_dir.mkdir(parents=True, exist_ok=True)
+        (gen_dir / "manifest.json").write_bytes(created_manifest)
+        return SimpleNamespace(
+            space_id=semantic_space_id(request_runtime.semantic_space),
+            generation_id="gen-fresh-1",
+            hits=(SimpleNamespace(
+                source_sha256=source_digest,
+                source_path=str(measured.source_path),
+                rank=1,
+                score=0.95,
+                pts=40,
+                stream_index=0,
+                timebase_num=1,
+                timebase_den=1000,
+                timestamp_human="00:00:00.040",
+            ),),
+        )
+
+    monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", _retrieve_and_build_index)
+    result = prepare_real_source(
+        RealSourceRequest(
+            source_path=source,
+            query="target phrase",
+            authorization=auth,
+            runtime=request_runtime,
+            index_root=empty_index,
+            output_root=tmp_path / "out",
+            run_dir=run_dir,
+            source_revision_id="rev-generated-1",
+            attempt_id="attempt-empty-init",
+            selected_stream_index=0,
+            model_root=tmp_path / "model",
+            source_snapshot_root=tmp_path / "snapshot-store",
+            max_source_bytes=1_000_000,
+            max_store_bytes=2_000_000,
+        )
+    )
+    assert result.bundle.payload["generation"]["index_digest"] == hashlib.sha256(created_manifest).hexdigest()
+

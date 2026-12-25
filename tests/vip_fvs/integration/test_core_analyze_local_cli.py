@@ -403,13 +403,16 @@ def _write_pilot_authorization(
         "allowed_stages": list(allowed_stages) if allowed_stages is not None else ["decode", "embed", "index", "probe", "retrieve"],
     }
     if not drop_extended_fields:
+        from vip_fvs.pilot_authorization import AUTHORIZATION_V3, index_digest, record_digest
+
         body.update({
+            "schema_version": AUTHORIZATION_V3,
             "authorization_id": authorization_id,
             "source_revision_id": revision,
             "query_digest": query_digest,
             "semantic_space_id": semantic_space_id(space),
             "model_identity": space.model_identity,
-            "index_digest": hashlib.sha256(json.dumps(str(index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "index_digest": index_digest(index_root),
             "local_only": True,
             "expires_at": expires_at or (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
             "revoked": revoked,
@@ -419,8 +422,7 @@ def _write_pilot_authorization(
         })
         if overrides:
             body.update(overrides)
-        record_digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
-        body["record_digest"] = record_digest
+        body["record_digest"] = record_digest(body)
     elif overrides:
         body.update(overrides)
     path = output / "pilot-authorization.json"

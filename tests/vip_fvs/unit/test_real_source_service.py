@@ -61,21 +61,23 @@ def _runtime():
 
 
 def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target phrase") -> PilotAuthorization:
+    from vip_fvs.pilot_authorization import AUTHORIZATION_V3, index_digest, query_digest, record_digest
+
     space = runtime.semantic_space
-    body = {"source_path": str(source.resolve()), "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+    body = {"schema_version": AUTHORIZATION_V3,
+            "source_path": str(source.resolve()), "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "purpose": "generated-test-only", "model_root": str((output.parent / "model").resolve()),
             "model_revision": space.frozen_revision, "weights_sha256": space.weights_sha256,
             "runtime_root": str((output.parent / "runtime").resolve()), "index_root": str(index.resolve()),
             "output_root": str(output.resolve()),
             "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
             "authorization_id": "auth-test", "source_revision_id": "rev-generated-1",
-            "query_digest": hashlib.sha256(json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "query_digest": query_digest(query),
             "model_identity": space.model_identity, "semantic_space_id": semantic_space_id(space),
-            "index_digest": hashlib.sha256(json.dumps(str(index.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "index_digest": index_digest(index),
             "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
             "selected_stream_index": 0,
             "policy_digest": "1" * 64, "scope_digest": "2" * 64}
-    record_digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
     return PilotAuthorization(
         source_path=Path(body["source_path"]),
         source_sha256=body["source_sha256"],
@@ -99,7 +101,8 @@ def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target
         selected_stream_index=body["selected_stream_index"],
         policy_digest=body["policy_digest"],
         scope_digest=body["scope_digest"],
-        record_digest=record_digest,
+        record_digest=record_digest(body),
+        schema_version=AUTHORIZATION_V3,
     )
 
 
@@ -400,12 +403,12 @@ def test_prepare_refuses_tampered_pilot_authorization_record_digest(tmp_path):
 
 
 def test_real_service_rejects_nonboolean_revocation_before_snapshot_capture(tmp_path, monkeypatch):
-    from vip_fvs.query_analysis_authorization import _loaded_authorization_record_digest
+    from vip_fvs.pilot_authorization import record_digest
     source = _source(tmp_path)
     runtime = _runtime()
     authorization = _auth(source, tmp_path / "index", tmp_path / "out", runtime)
     object.__setattr__(authorization, "revoked", 0)
-    object.__setattr__(authorization, "record_digest", _loaded_authorization_record_digest(authorization))
+    object.__setattr__(authorization, "record_digest", record_digest(authorization))
     monkeypatch.setattr(
         "vip_fvs.source_snapshot.SourceSnapshotStore.capture",
         lambda *args, **kwargs: pytest.fail("snapshot capture reached with malformed authorization"),

@@ -40,12 +40,155 @@ _PREPARE_FIELDS = frozenset({"authorization_id", "source_revision_id", "query_di
 _SHA256 = 64
 _REQUIRED_STAGES = frozenset({"decode", "embed", "index"})
 _CORPUS_REF_FIELD = "corpus_separation_ref"
-_AUTHORIZATION_V2 = "vip_fvs.pilot_authorization.v2"
+AUTHORIZATION_V2 = "vip_fvs.pilot_authorization.v2"
+AUTHORIZATION_V3 = "vip_fvs.pilot_authorization.v3"
+_AUTHORIZATION_V2 = AUTHORIZATION_V2
+_AUTHORIZATION_V3 = AUTHORIZATION_V3
+EMPTY_INDEX_SENTINEL: dict[str, str] = {
+    "schema_version": "vip_fvs.index_state.empty.v1",
+    "state": "EMPTY_PRE_BUILD",
+}
+EMPTY_INDEX_DIGEST = hashlib.sha256(
+    json.dumps(EMPTY_INDEX_SENTINEL, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+).hexdigest()
+_EXTENDED_MARKER_FIELDS = (
+    "authorization_id",
+    "source_revision_id",
+    "model_identity",
+    "query_digest",
+    "semantic_space_id",
+    "index_digest",
+    "expires_at",
+    "selected_stream_index",
+    "record_digest",
+    "policy_digest",
+    "scope_digest",
+    "corpus_separation_ref",
+    "schema_version",
+)
 _RFC3339_DATETIME = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})$")
 
 
 def _fail(reason: str) -> PilotAuthorizationError:
     return PilotAuthorizationError(reason)
+
+
+def query_digest(query: str) -> str:
+    """Canonical SHA-256 digest of a stripped UTF-8 query string."""
+    if not isinstance(query, str):
+        raise _fail("PILOT_AUTHORIZATION_QUERY_INVALID")
+    canonical = json.dumps(query.strip(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def record_digest(authorization: PilotAuthorization | Mapping[str, Any]) -> str:
+    """Canonical SHA-256 record digest over non-digest authorization fields."""
+    if isinstance(authorization, Mapping):
+        body = dict(authorization)
+        body.pop("record_digest", None)
+    elif isinstance(authorization, PilotAuthorization):
+        body = {
+            "source_path": str(authorization.source_path),
+            "source_sha256": authorization.source_sha256,
+            "purpose": authorization.purpose,
+            "model_root": str(authorization.model_root),
+            "model_revision": authorization.model_revision,
+            "weights_sha256": authorization.weights_sha256,
+            "runtime_root": str(authorization.runtime_root),
+            "index_root": str(authorization.index_root),
+            "output_root": str(authorization.output_root),
+            "allowed_stages": list(authorization.allowed_stages),
+            "authorization_id": authorization.authorization_id,
+            "source_revision_id": authorization.source_revision_id,
+            "query_digest": authorization.query_digest,
+            "semantic_space_id": authorization.semantic_space_id,
+            "model_identity": authorization.model_identity,
+            "index_digest": authorization.index_digest,
+            "local_only": authorization.local_only,
+            "expires_at": authorization.expires_at,
+            "revoked": authorization.revoked,
+            "selected_stream_index": authorization.selected_stream_index,
+            "policy_digest": authorization.policy_digest,
+            "scope_digest": authorization.scope_digest,
+        }
+        if authorization.corpus_separation_ref is not None:
+            body["corpus_separation_ref"] = authorization.corpus_separation_ref
+        if authorization.schema_version is not None:
+            body["schema_version"] = authorization.schema_version
+    else:
+        raise _fail("PILOT_AUTHORIZATION_RECORD_INVALID")
+    encoded = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def index_digest(index_root: Path, *, generation_id: str | None = None) -> str:
+    """Content-bound SHA-256 digest of index manifest/generation state.
+
+    Resolves ``index_root`` so relative and symlinked index roots map to the
+    same underlying directory, then hashes the sealed generation manifest
+    bytes (matching ``fixture_editorial_cli.py``).  When ``index_root`` is
+    uninitialized (does not exist yet or contains no generation directories),
+    returns ``EMPTY_INDEX_DIGEST`` (the explicit pre-build sentinel).
+    """
+    root = Path(index_root).expanduser().resolve(strict=False)
+    if root.exists() and not root.is_dir():
+        raise _fail("PILOT_AUTHORIZATION_INDEX_ROOT_INVALID")
+    generations_dir = root / "generations"
+    if generations_dir.is_symlink():
+        raise _fail("PILOT_AUTHORIZATION_INDEX_MANIFEST_INVALID")
+    if not root.exists() or not generations_dir.exists():
+        return EMPTY_INDEX_DIGEST
+    if not generations_dir.is_dir():
+        raise _fail("PILOT_AUTHORIZATION_INDEX_MANIFEST_INVALID")
+
+    try:
+        entries = sorted(
+            (entry for entry in generations_dir.iterdir() if not entry.name.startswith(".")),
+            key=lambda item: item.name,
+        )
+    except OSError as exc:
+        raise _fail("PILOT_AUTHORIZATION_INDEX_MANIFEST_UNREADABLE") from exc
+    if not entries:
+        return EMPTY_INDEX_DIGEST
+
+    manifests: list[tuple[str, bytes]] = []
+    for entry in entries:
+        if entry.is_symlink() or not entry.is_dir():
+            raise _fail("PILOT_AUTHORIZATION_INDEX_MANIFEST_INVALID")
+        manifest_path = entry / "manifest.json"
+        if manifest_path.is_symlink() or not manifest_path.is_file():
+            raise _fail("PILOT_AUTHORIZATION_INDEX_MANIFEST_INVALID")
+        try:
+            raw = manifest_path.read_bytes()
+        except OSError as exc:
+            raise _fail("PILOT_AUTHORIZATION_INDEX_MANIFEST_UNREADABLE") from exc
+        manifests.append((entry.name, raw))
+
+    if generation_id is not None:
+        for gen_name, raw in manifests:
+            if gen_name == generation_id:
+                return hashlib.sha256(raw).hexdigest()
+        raise _fail("PILOT_AUTHORIZATION_INDEX_MANIFEST_INVALID")
+
+    if len(manifests) == 1:
+        return hashlib.sha256(manifests[0][1]).hexdigest()
+
+    state = {
+        "schema_version": "vip_fvs.index_state.v1",
+        "generations": [
+            {
+                "generation_id": gen_name,
+                "manifest_sha256": hashlib.sha256(raw).hexdigest(),
+            }
+            for gen_name, raw in manifests
+        ],
+    }
+    encoded = json.dumps(state, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _has_extended_fields(authorization: PilotAuthorization) -> bool:
+    return any(getattr(authorization, field) is not None for field in _EXTENDED_MARKER_FIELDS)
 
 
 def _absolute_path(value: Any, field: str) -> Path:
@@ -105,7 +248,7 @@ class PilotAuthorization:
     schema_version: str | None = None
 
     def __post_init__(self) -> None:
-        if self.schema_version is not None and self.schema_version != _AUTHORIZATION_V2:
+        if self.schema_version is not None and self.schema_version not in (AUTHORIZATION_V2, AUTHORIZATION_V3):
             raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
         if type(self.revoked) is not bool:
             raise _fail("PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID")
@@ -129,10 +272,11 @@ class PilotAuthorization:
             raise _fail("PILOT_AUTHORIZATION_REQUIRED_STAGE_ABSENT")
         if self.query_digest is not None: _digest(self.query_digest, "query_digest")
         if self.index_digest is not None: _digest(self.index_digest, "index_digest")
+        if self.record_digest is not None: _digest(self.record_digest, "record_digest")
         if self.policy_digest is not None: _digest(self.policy_digest, "policy_digest")
         if self.scope_digest is not None: _digest(self.scope_digest, "scope_digest")
         if self.corpus_separation_ref is not None:
-            if self.schema_version != _AUTHORIZATION_V2:
+            if self.schema_version not in (AUTHORIZATION_V2, AUTHORIZATION_V3):
                 raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
             from .corpus_separation import parse_reference
             object.__setattr__(self, "corpus_separation_ref", parse_reference(self.corpus_separation_ref))
@@ -150,6 +294,8 @@ class PilotAuthorization:
             if expiry.tzinfo is None or expiry.utcoffset() is None:
                 raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID")
         if self.local_only is not None and self.local_only is not True:
+            raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
+        if _has_extended_fields(self) and self.local_only is not True:
             raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
         if self.selected_stream_index is not None and (type(self.selected_stream_index) is not int or self.selected_stream_index < 0):
             raise _fail("PILOT_AUTHORIZATION_STREAM_INVALID")
@@ -169,20 +315,25 @@ def load_pilot_authorization(path: Path) -> PilotAuthorization:
         raise _fail("PILOT_AUTHORIZATION_UNREADABLE") from exc
     base_fields = _FIELDS
     prepare_fields = _FIELDS | _PREPARE_FIELDS
+    prepare_v3 = prepare_fields | {"schema_version"}
     prepare_with_ref = prepare_fields | {_CORPUS_REF_FIELD, "schema_version"}
-    extended = isinstance(raw, Mapping) and set(raw) in (prepare_fields, prepare_with_ref)
-    if not isinstance(raw, Mapping) or set(raw) not in (base_fields, prepare_fields, prepare_with_ref):
+    raw_keys = set(raw) if isinstance(raw, Mapping) else set()
+    extended = isinstance(raw, Mapping) and raw_keys in (prepare_fields, prepare_v3, prepare_with_ref)
+    if not isinstance(raw, Mapping) or raw_keys not in (base_fields, prepare_fields, prepare_v3, prepare_with_ref):
         raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
     if extended:
+        if raw_keys == prepare_v3 and raw.get("schema_version") != AUTHORIZATION_V3:
+            raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
+        if _CORPUS_REF_FIELD in raw and raw.get("schema_version") not in (AUTHORIZATION_V2, AUTHORIZATION_V3):
+            raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
         if type(raw.get("revoked")) is not bool:
             raise _fail("PILOT_AUTHORIZATION_REVOCATION_FLAG_INVALID")
+        if raw.get("local_only") is not True:
+            raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
         supplied = raw.get("record_digest")
-        body = dict(raw); body.pop("record_digest", None)
-        expected = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+        expected = record_digest(raw)
         if supplied != expected:
             raise _fail("PILOT_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
-        if _CORPUS_REF_FIELD in raw and raw.get("schema_version") != _AUTHORIZATION_V2:
-            raise _fail("PILOT_AUTHORIZATION_SCHEMA_INVALID")
     stages = raw["allowed_stages"]
     if not isinstance(stages, list) or any(not isinstance(item, str) for item in stages):
         raise _fail("PILOT_AUTHORIZATION_ALLOWED_STAGES_INVALID")
@@ -239,6 +390,7 @@ def require_pilot_authorization(
     index_root: Path,
     output_root: Path,
     verify_source_digest: bool = True,
+    require_local_only: bool = False,
 ) -> None:
     """Validate authorization and current source identity immediately pre-use."""
 
@@ -246,7 +398,10 @@ def require_pilot_authorization(
         raise _fail("REAL_MEDIA_AUTHORIZATION_REQUIRED")
     if authorization.revoked:
         raise _fail("PILOT_AUTHORIZATION_REVOKED")
-    if authorization.local_only is False:
+    if authorization.local_only is False or (
+        (require_local_only or authorization.local_only is not None or _has_extended_fields(authorization))
+        and authorization.local_only is not True
+    ):
         raise _fail("PILOT_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
     if authorization.expires_at is not None:
         try:
@@ -299,15 +454,26 @@ def require_prepare_authorization(
     selected_stream_index: int | None = None,
     now: datetime | None = None,
     verify_source_digest: bool = True,
+    verify_index_digest: bool = True,
 ) -> None:
     """Validate the extended REAL prepare envelope before model construction."""
     if authorization is None or authorization.record_digest is None:
         raise _fail("PREPARE_AUTHORIZATION_RECORD_DIGEST_REQUIRED")
+    if type(authorization.revoked) is not bool:
+        raise _fail("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_INVALID")
+    try:
+        _digest(authorization.record_digest, "record_digest")
+    except PilotAuthorizationError as exc:
+        raise _fail("PREPARE_AUTHORIZATION_RECORD_DIGEST_INVALID") from exc
+    if authorization.record_digest != record_digest(authorization):
+        raise _fail("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
     required = ("authorization_id", "source_revision_id", "query_digest", "semantic_space_id",
                 "model_identity", "index_digest", "local_only", "expires_at", "policy_digest", "scope_digest")
     if any(getattr(authorization, field, None) is None for field in required):
         raise _fail("PREPARE_AUTHORIZATION_EXACT_SCOPE_REQUIRED")
-    if not authorization.local_only or authorization.revoked:
+    if authorization.schema_version != AUTHORIZATION_V3:
+        raise _fail("PREPARE_AUTHORIZATION_SCHEMA_VERSION_MISMATCH")
+    if authorization.local_only is not True or authorization.revoked:
         raise _fail("PREPARE_AUTHORIZATION_REVOKED" if authorization.revoked else "PREPARE_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
     source = Path(source_path)
     if not _same_path(authorization.source_path, source):
@@ -317,8 +483,8 @@ def require_prepare_authorization(
     # compare source bytes only after this complete scope validation succeeds.
     if source_revision_id != authorization.source_revision_id:
         raise _fail("PREPARE_AUTHORIZATION_SOURCE_REVISION_ID_MISMATCH")
-    query_digest = hashlib.sha256(json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    if query_digest != authorization.query_digest:
+    expected_query_digest = query_digest(query)
+    if expected_query_digest != authorization.query_digest:
         raise _fail("PREPARE_AUTHORIZATION_QUERY_DIGEST_MISMATCH")
     if not _same_path(authorization.model_root, Path(model_root)):
         raise _fail("PREPARE_AUTHORIZATION_MODEL_ROOT_MISMATCH")
@@ -332,7 +498,7 @@ def require_prepare_authorization(
         raise _fail("PREPARE_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
     if not _same_path(authorization.index_root, Path(index_root)):
         raise _fail("PREPARE_AUTHORIZATION_INDEX_ROOT_MISMATCH")
-    if authorization.index_digest != hashlib.sha256(json.dumps(str(Path(index_root).resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest():
+    if verify_index_digest and authorization.index_digest != index_digest(Path(index_root)):
         raise _fail("PREPARE_AUTHORIZATION_INDEX_DIGEST_MISMATCH")
     if not _same_path(authorization.output_root, Path(output_root)):
         raise _fail("PREPARE_AUTHORIZATION_OUTPUT_ROOT_MISMATCH")
@@ -378,4 +544,18 @@ def require_snapshot_lifecycle(authorization: PilotAuthorization | None, *, requ
         raise _fail("PILOT_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
 
 
-__all__ = ["PilotAuthorization", "PilotAuthorizationError", "load_pilot_authorization", "require_pilot_authorization", "require_prepare_authorization", "require_snapshot_lifecycle"]
+__all__ = [
+    "AUTHORIZATION_V2",
+    "AUTHORIZATION_V3",
+    "EMPTY_INDEX_DIGEST",
+    "EMPTY_INDEX_SENTINEL",
+    "PilotAuthorization",
+    "PilotAuthorizationError",
+    "index_digest",
+    "load_pilot_authorization",
+    "query_digest",
+    "record_digest",
+    "require_pilot_authorization",
+    "require_prepare_authorization",
+    "require_snapshot_lifecycle",
+]

@@ -172,10 +172,11 @@ def _service_probe_binding(source: Path, source_digest: str, run_dir: Path):
 
 def _service_authorization(case):
     from persistent_local_index.model_space import semantic_space_id
-    from vip_fvs.pilot_authorization import PilotAuthorization
+    from vip_fvs.pilot_authorization import AUTHORIZATION_V3, PilotAuthorization, index_digest, query_digest, record_digest
 
     space = case.runtime.semantic_space
     authorization = {
+        "schema_version": AUTHORIZATION_V3,
         "source_path": str(case.source.resolve()),
         "source_sha256": case.source_digest,
         "purpose": "generated-test-only",
@@ -188,14 +189,10 @@ def _service_authorization(case):
         "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
         "authorization_id": "auth-synthetic-s4",
         "source_revision_id": "revision:synthetic-s4",
-        "query_digest": hashlib.sha256(
-            json.dumps(case.query, sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest(),
+        "query_digest": query_digest(case.query),
         "model_identity": space.model_identity,
         "semantic_space_id": semantic_space_id(space),
-        "index_digest": hashlib.sha256(
-            json.dumps(str(case.index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest(),
+        "index_digest": index_digest(case.index_root),
         "local_only": True,
         "expires_at": "2099-01-01T00:00:00+00:00",
         "revoked": False,
@@ -203,9 +200,6 @@ def _service_authorization(case):
         "policy_digest": "1" * 64,
         "scope_digest": "2" * 64,
     }
-    record_digest = hashlib.sha256(
-        json.dumps(authorization, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-    ).hexdigest()
     return PilotAuthorization(
         source_path=Path(authorization["source_path"]),
         source_sha256=authorization["source_sha256"],
@@ -229,7 +223,8 @@ def _service_authorization(case):
         selected_stream_index=authorization["selected_stream_index"],
         policy_digest=authorization["policy_digest"],
         scope_digest=authorization["scope_digest"],
-        record_digest=record_digest,
+        record_digest=record_digest(authorization),
+        schema_version=AUTHORIZATION_V3,
     )
 
 

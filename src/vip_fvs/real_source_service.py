@@ -151,45 +151,18 @@ def _refuse(reason: str) -> RealSourcePreparationRefusal:
     return RealSourcePreparationRefusal(reason)
 
 
-def _loaded_authorization_record_digest(auth: Any) -> str:
-    """Reconstruct canonical SHA-256 record digest over PilotAuthorization fields."""
-    body: dict[str, Any] = {
-        "source_path": str(auth.source_path),
-        "source_sha256": auth.source_sha256,
-        "purpose": auth.purpose,
-        "model_root": str(auth.model_root),
-        "model_revision": auth.model_revision,
-        "weights_sha256": auth.weights_sha256,
-        "runtime_root": str(auth.runtime_root),
-        "index_root": str(auth.index_root),
-        "output_root": str(auth.output_root),
-        "allowed_stages": list(auth.allowed_stages),
-        "authorization_id": auth.authorization_id,
-        "source_revision_id": auth.source_revision_id,
-        "query_digest": auth.query_digest,
-        "semantic_space_id": auth.semantic_space_id,
-        "model_identity": auth.model_identity,
-        "index_digest": auth.index_digest,
-        "local_only": auth.local_only,
-        "expires_at": auth.expires_at,
-        "revoked": auth.revoked,
-        "selected_stream_index": auth.selected_stream_index,
-        "policy_digest": auth.policy_digest,
-        "scope_digest": auth.scope_digest,
-    }
-    if getattr(auth, "corpus_separation_ref", None) is not None or getattr(auth, "schema_version", None) is not None:
-        body["corpus_separation_ref"] = auth.corpus_separation_ref
-        body["schema_version"] = auth.schema_version
-    return hashlib.sha256(
-        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    ).hexdigest()
-
-
-def _validate_prepare_authorization(request: RealSourceRequest, source: Path) -> None:
+def _validate_prepare_authorization(
+    request: RealSourceRequest,
+    source: Path,
+    *,
+    verify_index_digest: bool = True,
+) -> None:
     auth = request.authorization
     from .pilot_authorization import (
         PilotAuthorization,
         PilotAuthorizationError,
+        query_digest as canonical_query_digest,
+        record_digest as canonical_record_digest,
         require_prepare_authorization,
     )
 
@@ -199,7 +172,7 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
     # Structural PilotAuthorization type and SHA-256 record_digest verification
     # is a local structural integrity guard, NOT cryptographic proof of external
     # Owner origin (DECLARED_NOT_AUTHENTICATED).
-    expected_digest = _loaded_authorization_record_digest(auth)
+    expected_digest = canonical_record_digest(auth)
     if auth.record_digest != expected_digest:
         raise _refuse("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
 
@@ -223,6 +196,7 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
             output_root=request.output_root,
             selected_stream_index=request.selected_stream_index,
             verify_source_digest=False,
+            verify_index_digest=verify_index_digest,
         )
     except PilotAuthorizationError as exc:
         raise _refuse(str(exc)) from exc
@@ -230,9 +204,8 @@ def _validate_prepare_authorization(request: RealSourceRequest, source: Path) ->
         "source_path": str(source.resolve()),
         "source_revision_id": request.source_revision_id,
         "source_sha256": _value(auth, "source_sha256", None),
-        "query_digest": _sha(request.query),
+        "query_digest": canonical_query_digest(request.query),
         "index_root": str(request.index_root.resolve()),
-        "index_digest": _sha(str(request.index_root)),
         "output_root": str(request.output_root.resolve()),
         "local_only": True,
     }
@@ -630,6 +603,12 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     if not source.is_file():
         raise _refuse("LOCAL_SOURCE_REQUIRED")
     _validate_prepare_authorization(request, source)
+    from .pilot_authorization import (
+        EMPTY_INDEX_DIGEST,
+        index_digest as canonical_index_digest,
+        query_digest as canonical_query_digest,
+    )
+    started_empty_index = _value(request.authorization, "index_digest", None) == EMPTY_INDEX_DIGEST
     if request.top_k < 1:
         raise _refuse("INVALID_TOP_K")
     if request.source_snapshot_root is None or request.max_source_bytes is None or request.max_store_bytes is None:
@@ -754,8 +733,9 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     }
     # Re-check the owner-scoped authorization immediately before publication;
     # source/query/runtime/index scope must still be current after retrieval and
-    # refinement work has completed.
-    _validate_prepare_authorization(request, source)
+    # refinement work has completed. When prepare-real started with an empty
+    # pre-build index root, index initialization during this run is expected.
+    _validate_prepare_authorization(request, source, verify_index_digest=not started_empty_index)
     refinement_path = request.output_root / "refinement" / f"{refinement_id}.json"
     artifact_ref_length = len(str(refinement_path))
     if artifact_ref_length == 0 or artifact_ref_length > 256:
@@ -773,6 +753,20 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     model_identity = str(getattr(semantic_space, "model_identity", "unknown"))
     retrieved_space_id = str(_value(retrieved, "space_id", ""))
     retrieved_generation_id = str(_value(retrieved, "generation_id", ""))
+    resolved_index = request.index_root.expanduser().resolve(strict=False)
+    manifest_candidate = (
+        resolved_index / "generations" / retrieved_generation_id / "manifest.json"
+        if retrieved_generation_id
+        else None
+    )
+    bundle_index_digest = canonical_index_digest(
+        request.index_root,
+        generation_id=(
+            retrieved_generation_id
+            if manifest_candidate is not None and manifest_candidate.is_file()
+            else None
+        ),
+    )
     payload = {
         "bundle_id": f"bundle:{request.attempt_id}", "run_id": request.attempt_id,
         "created_at": "1970-01-01T00:00:00Z", "review_status": "AWAITING_EDITORIAL_DECISION",
@@ -784,13 +778,13 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                            "refinement_policy_ref": str(_value(request.authorization, "refinement_policy_ref", request.policy_identity)),
                            "policy_digest": str(_value(request.authorization, "policy_digest", _sha({"policy": request.policy_identity}))),
                            "scope_digest": str(_value(request.authorization, "scope_digest", _sha({"source": probe.source_sha256})))},
-        "query": {"query_id": f"query:{request.attempt_id}", "text": request.query, "digest": _sha(request.query)},
+        "query": {"query_id": f"query:{request.attempt_id}", "text": request.query, "digest": canonical_query_digest(request.query)},
         "generation": {"attempt_id": request.attempt_id, "generation_id": retrieved_generation_id,
                         "semantic_space_id": retrieved_space_id,
                         "model_identity": model_identity, "model_revision": str(getattr(semantic_space, "frozen_revision", retrieved_generation_id)),
                         "weights_digest": str(getattr(semantic_space, "weights_sha256", "0" * 64)),
                         "processor_digest": str(getattr(semantic_space, "processor_digest", "0" * 64)),
-                        "index_ref": str(request.index_root), "index_digest": _sha(str(request.index_root)),
+                        "index_ref": str(request.index_root), "index_digest": bundle_index_digest,
                         "input_digest": probe.source_sha256},
         "candidate": candidate, "refinement": refinement,
         "presentation": {"display_only": True, "start_seconds": 0.0, "end_seconds": 1.0},

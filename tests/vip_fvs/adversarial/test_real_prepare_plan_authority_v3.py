@@ -26,8 +26,11 @@ def _runtime():
 
 
 def _auth(source: Path, index: Path, query: str, revision: str, runtime, model_root: Path) -> PilotAuthorization:
+    from vip_fvs.pilot_authorization import AUTHORIZATION_V3, index_digest, query_digest, record_digest
+
     space = runtime.semantic_space
     body = {
+        "schema_version": AUTHORIZATION_V3,
         "source_path": str(source.resolve()),
         "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
         "purpose": "generated-v3-test-only",
@@ -39,16 +42,13 @@ def _auth(source: Path, index: Path, query: str, revision: str, runtime, model_r
         "output_root": str((index.parent / "out").resolve()),
         "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
         "authorization_id": "auth-v3", "source_revision_id": revision,
-        "query_digest": hashlib.sha256(json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "query_digest": query_digest(query),
         "model_identity": space.model_identity, "semantic_space_id": semantic_space_id(space),
-        "index_digest": hashlib.sha256(json.dumps(str(index.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "index_digest": index_digest(index),
         "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
         "selected_stream_index": 0,
         "policy_digest": "1" * 64, "scope_digest": "2" * 64,
     }
-    record_digest = hashlib.sha256(
-        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-    ).hexdigest()
     return PilotAuthorization(
         source_path=Path(body["source_path"]),
         source_sha256=body["source_sha256"],
@@ -72,7 +72,8 @@ def _auth(source: Path, index: Path, query: str, revision: str, runtime, model_r
         selected_stream_index=body["selected_stream_index"],
         policy_digest=body["policy_digest"],
         scope_digest=body["scope_digest"],
-        record_digest=record_digest,
+        record_digest=record_digest(body),
+        schema_version=AUTHORIZATION_V3,
     )
 
 
