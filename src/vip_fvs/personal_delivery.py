@@ -25,6 +25,7 @@ from .personal_library_indexing import (
 from .personal_library_publication import reopen, publish
 from .personal_model_client import PersonalModelExecutionError
 from .personal_production import prepare_library, production_release
+from ._preview_staging_session import PreviewStagingSession
 
 
 class DeliveryService(LibraryManagement):
@@ -186,26 +187,21 @@ class DeliveryService(LibraryManagement):
     def process(self, source, job):
         jobs = JobStore(self.state / "jobs")
         key = job.job_id
-        staging_id = f"pending:{key}"
-        staged_preview = False
-        published = False
         try:
-            with WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp:
+            with (
+                WriterLock(self.state / "preparation.lock"),
+                tempfile.TemporaryDirectory(dir=self.state) as tmp,
+                PreviewStagingSession(self.preview_service, job.library_id, key) as preview_session,
+            ):
                 def cancelled():
                     return jobs.get(key).state != "PREPARING"
                 inventory = scan_inventory(source)
                 from .personal_library_publication import reuse_current
                 if reuse_current(self.index, source, inventory, jobs, job):
                     return
-                preview_sink = None
-                if self.preview_service is not None:
-                    staged_preview = True
-                    preview_sink = self.preview_service.make_sink(
-                        job.library_id, generation_id=staging_id
-                    )
                 spec, units = prepare_library(
                     source, inventory, Path(tmp), cancelled,
-                    preview_sink=preview_sink,
+                    preview_sink=preview_session.make_sink(),
                 )
                 if scan_inventory(source, previous=inventory) != inventory:
                     raise ValueError("SOURCE_REVISION_CHANGED")
@@ -253,21 +249,7 @@ class DeliveryService(LibraryManagement):
                             self._active_live.pop(key, None)
                     finish_video_index_job(paths, identity, source, inventory, jobs, key, live)
                 manifest = publish(self.index, source, inventory, jobs, key, identity, expected_current=prior)
-                published = True
-                if staged_preview and self.preview_service is not None:
-                    try:
-                        self.preview_service.bind_generation(job.library_id, staging_id, manifest.sha256)
-                    except Exception:
-                        import logging
-                        logging.warning(
-                            "Failed to bind staged previews for %s (%s -> %s)",
-                            job.library_id, staging_id, manifest.sha256,
-                            exc_info=True,
-                        )
-                        try:
-                            self.preview_service.discard_generation(job.library_id, staging_id)
-                        except Exception:
-                            pass
+                preview_session.bind_published(manifest.sha256)
         except Exception as exc:
             if jobs.get(key).state == "PREPARING":
                 code = str(exc)
@@ -280,16 +262,6 @@ class DeliveryService(LibraryManagement):
                 import logging
                 logging.error("Library operation ended in %s (%s)", jobs.get(key).state, type(exc).__name__)
         finally:
-            if staged_preview and not published and self.preview_service is not None:
-                try:
-                    self.preview_service.discard_generation(job.library_id, staging_id)
-                except Exception:
-                    import logging
-                    logging.warning(
-                        "Failed to discard staged previews for %s (%s)",
-                        job.library_id, staging_id,
-                        exc_info=True,
-                    )
             jobs.close()
 
 
