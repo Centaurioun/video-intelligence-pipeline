@@ -136,47 +136,19 @@ def probe_stream(video: Path, *, stream_index: int | None = None) -> StreamInfo:
     )
 
 
-def probe_stream_pts(video: Path, info: StreamInfo) -> frozenset[int]:
-    """Probe integer packet PTS values for ``info.stream_index`` via ffprobe.
-
-    Verifies that the probed stream ``time_base`` matches ``info`` before
-    returning the set of observed non-negative integer packet PTS values.
-    Never invokes ``FORBIDDEN_ENUMERATION_FLAG`` (``-show_frames``).
-    """
-    video = Path(video)
-    completed = subprocess.run(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-select_streams",
-            str(info.stream_index),
-            "-show_entries",
-            "stream=index,time_base:packet=pts",
-            "-of",
-            "json",
-            str(video),
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    payload = json.loads(completed.stdout)
-    if not isinstance(payload, dict):
-        raise ValueError("STREAM_PTS_PROBE_INVALID")
-    streams = payload.get("streams")
+def _find_stream_entry(streams: object, stream_index: int) -> dict:
     if not isinstance(streams, list) or not streams:
         raise ValueError("STREAM_TIMEBASE_MISSING")
-    matched_stream = None
     for candidate in streams:
         if not isinstance(candidate, dict):
             continue
         candidate_index = candidate.get("index")
-        if type(candidate_index) is int and candidate_index == info.stream_index:
-            matched_stream = candidate
-            break
-    if matched_stream is None:
-        raise ValueError(f"STREAM_INDEX_NOT_FOUND:{info.stream_index}")
+        if type(candidate_index) is int and candidate_index == stream_index:
+            return candidate
+    raise ValueError(f"STREAM_INDEX_NOT_FOUND:{stream_index}")
+
+
+def _validate_probed_stream_timebase(matched_stream: dict, info: StreamInfo) -> None:
     raw_timebase = str(matched_stream.get("time_base") or "")
     if "/" not in raw_timebase:
         raise ValueError(f"STREAM_TIMEBASE_INVALID:{raw_timebase!r}")
@@ -191,22 +163,61 @@ def probe_stream_pts(video: Path, info: StreamInfo) -> frozenset[int]:
         raise ValueError(
             f"STREAM_TIMEBASE_MISMATCH:{num}/{den}!={info.timebase_num}/{info.timebase_den}"
         )
-    packets = payload.get("packets")
+
+
+def _parse_packet_pts(raw_pts: object) -> int | None:
+    if raw_pts is None or isinstance(raw_pts, bool):
+        return None
+    if isinstance(raw_pts, int):
+        return raw_pts if raw_pts >= 0 else None
+    if isinstance(raw_pts, str) and re.fullmatch(r"[0-9]+", raw_pts):
+        return int(raw_pts)
+    return None
+
+
+def _extract_packet_pts(packets: object) -> frozenset[int]:
     if not isinstance(packets, list):
         raise ValueError("STREAM_PTS_PACKETS_MISSING")
     stream_pts: set[int] = set()
     for packet in packets:
         if not isinstance(packet, dict):
             continue
-        raw_pts = packet.get("pts")
-        if raw_pts is None or isinstance(raw_pts, bool):
-            continue
-        if isinstance(raw_pts, int):
-            if raw_pts >= 0:
-                stream_pts.add(raw_pts)
-        elif isinstance(raw_pts, str) and re.fullmatch(r"[0-9]+", raw_pts):
-            stream_pts.add(int(raw_pts))
+        parsed = _parse_packet_pts(packet.get("pts"))
+        if parsed is not None:
+            stream_pts.add(parsed)
     return frozenset(stream_pts)
+
+
+def probe_stream_pts(video: Path, info: StreamInfo) -> frozenset[int]:
+    """Probe integer packet PTS values for ``info.stream_index`` via ffprobe.
+
+    Verifies that the probed stream ``time_base`` matches ``info`` before
+    returning the set of observed non-negative integer packet PTS values.
+    Never invokes ``FORBIDDEN_ENUMERATION_FLAG`` (``-show_frames``).
+    """
+    completed = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            str(info.stream_index),
+            "-show_entries",
+            "stream=index,time_base:packet=pts",
+            "-of",
+            "json",
+            str(Path(video)),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    payload = json.loads(completed.stdout)
+    if not isinstance(payload, dict):
+        raise ValueError("STREAM_PTS_PROBE_INVALID")
+    matched_stream = _find_stream_entry(payload.get("streams"), info.stream_index)
+    _validate_probed_stream_timebase(matched_stream, info)
+    return _extract_packet_pts(payload.get("packets"))
 
 
 def _matches_showinfo_time(
@@ -284,6 +295,43 @@ def _sample_timing(match: re.Match[str], info: StreamInfo, legacy_format: bool) 
     return pts, reconstructed
 
 
+def _validate_sampling_interval(every_seconds: float) -> None:
+    if (isinstance(every_seconds, bool) or not isinstance(every_seconds, (int, float))
+            or not math.isfinite(every_seconds) or every_seconds <= 0):
+        raise ValueError(f"INVALID_SAMPLING_INTERVAL:{every_seconds!r}")
+
+
+def _build_sampled_frames(
+    pairs: list[tuple[Path, re.Match[str]]],
+    info: StreamInfo,
+    stream_pts: frozenset[int],
+    legacy_format: bool,
+) -> list[SampledFrame]:
+    frames: list[SampledFrame] = []
+    for image_path, match in pairs:
+        pts, reconstructed = _sample_timing(match, info, legacy_format)
+        if pts not in stream_pts:
+            raise ValueError(
+                f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts}:"
+                f"{info.timebase_num}/{info.timebase_den}"
+            )
+        if frames and pts == frames[-1].pts:
+            raise ValueError(f"DUPLICATE_PTS:{pts}")
+        if frames and pts < frames[-1].pts:
+            raise ValueError(f"NON_MONOTONIC_PTS:{pts}<{frames[-1].pts}")
+        frames.append(
+            SampledFrame(
+                pts=pts,
+                pts_time=float(reconstructed),
+                timebase_num=info.timebase_num,
+                timebase_den=info.timebase_den,
+                timestamp_human=readable_timestamp(pts, info.timebase_num, info.timebase_den),
+                image_path=image_path,
+            )
+        )
+    return frames
+
+
 def sample_one_pass(
     video: Path, every_seconds: float, staging_dir: Path, *, stream_index: int | None = None
 ) -> list[SampledFrame]:
@@ -295,9 +343,7 @@ def sample_one_pass(
     """
     video = Path(video)
     staging_dir = Path(staging_dir)
-    if (isinstance(every_seconds, bool) or not isinstance(every_seconds, (int, float))
-            or not math.isfinite(every_seconds) or every_seconds <= 0):
-        raise ValueError(f"INVALID_SAMPLING_INTERVAL:{every_seconds!r}")
+    _validate_sampling_interval(every_seconds)
     info = probe_stream(video, stream_index=stream_index) if stream_index is not None else probe_stream(video)
     staging_dir.mkdir(parents=True, exist_ok=True)
     for stale in staging_dir.glob("s_*.png"):
@@ -326,29 +372,7 @@ def sample_one_pass(
 
     legacy_format = _uses_legacy_showinfo_format(completed.stderr)
     stream_pts = probe_stream_pts(video, info)
-    frames: list[SampledFrame] = []
-    for image_path, match in zip(images, matches):
-        pts, reconstructed = _sample_timing(match, info, legacy_format)
-        if pts not in stream_pts:
-            raise ValueError(
-                f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts}:"
-                f"{info.timebase_num}/{info.timebase_den}"
-            )
-        if frames and pts == frames[-1].pts:
-            raise ValueError(f"DUPLICATE_PTS:{pts}")
-        if frames and pts < frames[-1].pts:
-            raise ValueError(f"NON_MONOTONIC_PTS:{pts}<{frames[-1].pts}")
-        frames.append(
-            SampledFrame(
-                pts=pts,
-                pts_time=float(reconstructed),
-                timebase_num=info.timebase_num,
-                timebase_den=info.timebase_den,
-                timestamp_human=readable_timestamp(pts, info.timebase_num, info.timebase_den),
-                image_path=image_path,
-            )
-        )
-    return frames
+    return _build_sampled_frames(list(zip(images, matches)), info, stream_pts, legacy_format)
 
 
 def make_thumbnail(
