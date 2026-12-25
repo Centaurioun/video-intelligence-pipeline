@@ -126,11 +126,11 @@ final class PlaybackControllerTests: XCTestCase {
     func testCoordinateSeekRejectsMissingTrackAndSegmentLoadError() async {
         var playerCreated = false
         var seekCalled = false
-        let makeUnreachedPlayer: (URL) -> AVPlayer = { _ in
+        let makeUnreachedPlayer: PlaybackSeekCoordinator.PlayerFactory = { _ in
             playerCreated = true
             return AVPlayer()
         }
-        let unreachedSeek: (AVPlayer, CMTime) async -> Bool = { _, _ in
+        let unreachedSeek: PlaybackSeekCoordinator.ZeroToleranceSeeker = { _, _ in
             seekCalled = true
             return true
         }
@@ -249,7 +249,7 @@ final class PlaybackControllerTests: XCTestCase {
     func testPreparationTimeoutBoundsNonCooperativeLoaderAndSuppressesLateResult() async {
         let abortCount = LockedCounter()
         var lateContinuation: CheckedContinuation<[PlaybackSegmentMapping]?, Error>?
-        let gate = PlaybackOperationGate(maxResidualAbandoned: 2)
+        let gate = PlaybackOperationGate(maxOutstandingOperations: 2)
         let coordinator = PlaybackSeekCoordinator(
             deadlines: PlaybackSeekDeadlines(preparation: .milliseconds(25), readiness: .seconds(1), seek: .seconds(1)),
             loadVideoSegments: { _ in
@@ -267,17 +267,19 @@ final class PlaybackControllerTests: XCTestCase {
         let outcome = await coordinator.seek(url: probeURL, mode: .presentationTime(.zero))
         XCTAssertEqual(outcome, .editListRejected(reason: .preparationTimedOut))
         XCTAssertEqual(abortCount.value, 1)
+        // Accounting is synchronous before timeout returns (no async bookkeeping delay).
+        XCTAssertEqual(gate.outstandingCount, 1)
+        XCTAssertEqual(gate.abandonedCount, 1)
 
-        // Yield so MainActor abandonment bookkeeping runs, then release the hung loader.
-        try? await Task.sleep(for: .milliseconds(10))
-        XCTAssertEqual(gate.residualAbandonedCount, 1)
         lateContinuation?.resume(returning: [Self.primingSegment])
         try? await Task.sleep(for: .milliseconds(20))
-        XCTAssertEqual(gate.residualAbandonedCount, 0)
+        XCTAssertEqual(gate.outstandingCount, 0)
+        XCTAssertEqual(gate.abandonedCount, 0)
     }
 
     func testPreparationCancellationInvokesAbortAndReturnsCancelled() async {
         let abortCount = LockedCounter()
+        let gate = PlaybackOperationGate(maxOutstandingOperations: 2)
         var pending: CheckedContinuation<[PlaybackSegmentMapping]?, Error>?
         let coordinator = PlaybackSeekCoordinator(
             deadlines: PlaybackSeekDeadlines(preparation: .seconds(5), readiness: .seconds(1), seek: .seconds(1)),
@@ -289,38 +291,127 @@ final class PlaybackControllerTests: XCTestCase {
             makePlayer: { _ in AVPlayer() },
             awaitReadiness: { _, _ in .ready },
             performSeek: { _, _ in true },
-            cancelPreparation: { abortCount.increment() }
+            cancelPreparation: { abortCount.increment() },
+            operationGate: gate
         )
 
-        let task = Task { await coordinator.seek(url: probeURL, mode: .presentationTime(.zero)) }
+        var observedOutcome: PlaybackSeekOutcome?
+        let task = Task { @MainActor in
+            observedOutcome = await coordinator.seek(url: probeURL, mode: .presentationTime(.zero))
+        }
         try? await Task.sleep(for: .milliseconds(20))
         task.cancel()
-        let outcome = await task.value
-        XCTAssertEqual(outcome, .cancelled)
+        await task.value
+        XCTAssertEqual(observedOutcome, .cancelled)
         XCTAssertEqual(abortCount.value, 1)
+        XCTAssertEqual(gate.outstandingCount, 1)
+        XCTAssertEqual(gate.abandonedCount, 1)
+
         pending?.resume(returning: nil)
+        try? await Task.sleep(for: .milliseconds(20))
+        XCTAssertEqual(gate.outstandingCount, 0)
+        XCTAssertEqual(gate.abandonedCount, 0)
     }
 
-    func testAbandonedWorkGateFailsClosedWhenResidualLimitReached() async {
-        let gate = PlaybackOperationGate(maxResidualAbandoned: 1)
-        gate.recordAbandonedStart()
+    func testRepeatedTimeoutsAtomicallyEnforceGateLimitWithoutBookkeepingDelay() async {
+        let gate = PlaybackOperationGate(maxOutstandingOperations: 2)
+        var hungContinuations: [CheckedContinuation<[PlaybackSegmentMapping]?, Error>] = []
+        var loadInvocations = 0
+        var shouldHang = true
         let coordinator = PlaybackSeekCoordinator(
-            loadVideoSegments: { _ in [Self.primingSegment] },
+            deadlines: PlaybackSeekDeadlines(preparation: .milliseconds(20), readiness: .seconds(1), seek: .seconds(1)),
+            loadVideoSegments: { _ in
+                loadInvocations += 1
+                guard shouldHang else { return [Self.primingSegment] }
+                return try await withCheckedThrowingContinuation { continuation in
+                    hungContinuations.append(continuation)
+                }
+            },
             makePlayer: { _ in AVPlayer() },
             awaitReadiness: { _, _ in .ready },
             performSeek: { _, _ in true },
             operationGate: gate
         )
+
+        let first = await coordinator.seek(url: probeURL, mode: .presentationTime(.zero))
+        XCTAssertEqual(first, .editListRejected(reason: .preparationTimedOut))
+        XCTAssertEqual(gate.outstandingCount, 1)
+        XCTAssertEqual(gate.abandonedCount, 1)
+
+        let second = await coordinator.seek(url: probeURL, mode: .presentationTime(.zero))
+        XCTAssertEqual(second, .editListRejected(reason: .preparationTimedOut))
+        XCTAssertEqual(gate.outstandingCount, 2)
+        XCTAssertEqual(gate.abandonedCount, 2)
+
+        // Immediately issue a 3rd replacement with zero sleep; must fail closed without starting loader.
         let rejected = await coordinator.seek(url: probeURL, mode: .presentationTime(.zero))
         XCTAssertEqual(rejected, .abandonedWorkLimitReached)
+        XCTAssertEqual(loadInvocations, 2)
 
-        gate.recordAbandonedFinish()
-        let accepted = await coordinator.seek(url: probeURL, mode: .presentationTime(.zero))
-        if case .completed = accepted {
-            // Expected once residual work finishes.
+        // Settling one hung operation frees exactly one slot for a replacement.
+        shouldHang = false
+        hungContinuations.removeFirst().resume(returning: nil)
+        try? await Task.sleep(for: .milliseconds(20))
+        XCTAssertEqual(gate.outstandingCount, 1)
+        XCTAssertEqual(gate.abandonedCount, 1)
+
+        let recovered = await coordinator.seek(url: probeURL, mode: .presentationTime(.zero))
+        if case .completed = recovered {
+            XCTAssertEqual(gate.outstandingCount, 1)
+            XCTAssertEqual(gate.abandonedCount, 1)
         } else {
-            XCTFail("Expected coordinator to resume accepting operations after residual count drops, got \(accepted)")
+            XCTFail("Expected coordinator to admit replacement after one slot settled, got \(recovered)")
         }
+
+        hungContinuations.removeFirst().resume(returning: nil)
+        try? await Task.sleep(for: .milliseconds(20))
+        XCTAssertEqual(gate.outstandingCount, 0)
+        XCTAssertEqual(gate.abandonedCount, 0)
+    }
+
+    func testDefaultCoordinatorWiringSharesOperationGateAcrossPreparationAndSeek() async {
+        let gate = PlaybackOperationGate(maxOutstandingOperations: 1)
+        let defaultCoordinator = PlaybackSeekCoordinator(
+            deadlines: PlaybackSeekDeadlines(preparation: .milliseconds(25), readiness: .milliseconds(25), seek: .milliseconds(25)),
+            operationGate: gate
+        )
+        XCTAssertTrue(defaultCoordinator.operationGate === gate)
+
+        // Default performBoundedSeek reserves and releases the gate permit cleanly on an empty player.
+        let emptySeek = await defaultCoordinator.performBoundedSeek(AVPlayer(), .zero, .milliseconds(25))
+        XCTAssertEqual(emptySeek, .failed)
+        XCTAssertEqual(gate.outstandingCount, 0)
+        XCTAssertEqual(gate.abandonedCount, 0)
+
+        // Exhaust the shared gate through an actual timed-out bounded seek (not manual prefill).
+        var lateSeekCallback: (@Sendable (Bool) -> Void)?
+        let timedOut = await PlaybackController.runBoundedSeek(
+            timeout: .milliseconds(20),
+            gate: gate,
+            onAbort: nil,
+            startSeek: { complete in lateSeekCallback = complete }
+        )
+        XCTAssertEqual(timedOut, .timedOut)
+        XCTAssertEqual(gate.outstandingCount, 1)
+        XCTAssertEqual(gate.abandonedCount, 1)
+
+        // Default preparation, default seek, and coordinator.seek all fail closed against the same gate.
+        let blockedPrep = await defaultCoordinator.prepareAsset(probeURL, .milliseconds(25))
+        if case .abandonedWorkLimitReached = blockedPrep {
+            // Expected from default prepareValidatedAssetContext gate wiring.
+        } else {
+            XCTFail("Expected default prepareAsset to honor shared gate, got \(blockedPrep)")
+        }
+        let blockedSeek = await defaultCoordinator.performBoundedSeek(AVPlayer(), .zero, .milliseconds(25))
+        XCTAssertEqual(blockedSeek, .abandonedWorkLimitReached)
+        let blockedCoord = await defaultCoordinator.seek(url: probeURL, mode: .presentationTime(.zero))
+        XCTAssertEqual(blockedCoord, .abandonedWorkLimitReached)
+
+        // Duplicate late settlement must release capacity exactly once without underflow.
+        lateSeekCallback?(true)
+        lateSeekCallback?(false)
+        XCTAssertEqual(gate.outstandingCount, 0)
+        XCTAssertEqual(gate.abandonedCount, 0)
     }
 
     // MARK: - Readiness Ordering, Reentrancy, Cancellation & Timeout
@@ -449,7 +540,7 @@ final class PlaybackControllerTests: XCTestCase {
     func testSeekTimeoutInvokesCancelSeekAndSuppressesLateCallback() async {
         var cancelSeekInvocations = 0
         var lateSeekContinuation: CheckedContinuation<Bool, Never>?
-        let gate = PlaybackOperationGate(maxResidualAbandoned: 2)
+        let gate = PlaybackOperationGate(maxOutstandingOperations: 2)
         let coordinator = PlaybackSeekCoordinator(
             deadlines: PlaybackSeekDeadlines(preparation: .seconds(1), readiness: .seconds(1), seek: .milliseconds(25)),
             loadVideoSegments: { _ in [Self.primingSegment] },
@@ -466,14 +557,17 @@ final class PlaybackControllerTests: XCTestCase {
 
         let outcome = await coordinator.seek(url: probeURL, mode: .presentationTime(.zero))
         XCTAssertEqual(outcome, .seekTimedOut)
+        // Abandonment is accounted synchronously before timeout returns.
+        XCTAssertEqual(gate.outstandingCount, 1)
+        XCTAssertEqual(gate.abandonedCount, 1)
         try? await Task.sleep(for: .milliseconds(15))
         XCTAssertEqual(cancelSeekInvocations, 1)
-        XCTAssertEqual(gate.residualAbandonedCount, 1)
 
         // Late completion after timeout must not crash or re-resume continuation.
         lateSeekContinuation?.resume(returning: true)
         try? await Task.sleep(for: .milliseconds(20))
-        XCTAssertEqual(gate.residualAbandonedCount, 0)
+        XCTAssertEqual(gate.outstandingCount, 0)
+        XCTAssertEqual(gate.abandonedCount, 0)
     }
 
     // MARK: - Repeated Identical-Owner Operation Identity

@@ -1998,7 +1998,7 @@ final class DiscoveryModel: ObservableObject {
     private var activePersonalLocalPlaybackID: UUID?
     private var discoverModeContextID = UUID()
     private var personalLocalInputGeneration: UInt64 = 0
-    private let makePlaybackPlayer: (URL) -> AVPlayer
+    private let makePlaybackPlayer: @MainActor (URL) -> AVPlayer
     let playbackSeekCoordinator: PlaybackSeekCoordinator
     private let playbackController = PlaybackController()
     private var activeVideoHitPlaybackTask: Task<Void, Never>?
@@ -2176,7 +2176,7 @@ final class DiscoveryModel: ObservableObject {
 
     init(
         launcherArguments: [String] = [], bridge: PythonBridge = PythonBridge(),
-        makePlaybackPlayer: ((URL) -> AVPlayer)? = nil,
+        makePlaybackPlayer: (@MainActor (URL) -> AVPlayer)? = nil,
         playbackSeekCoordinator: PlaybackSeekCoordinator? = nil,
         workspacePreferenceDefaults: UserDefaults? = nil
     ) {

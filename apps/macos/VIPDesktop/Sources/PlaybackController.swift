@@ -69,6 +69,7 @@ enum PlaybackSeekStageResult: Equatable, Sendable {
     case completed
     case failed
     case timedOut
+    case abandonedWorkLimitReached
     case cancelled
 }
 
@@ -160,34 +161,111 @@ struct PlaybackPreparedAssetContext {
     }
 }
 
-/// Tracks residual non-cooperative framework operations that have not yet exited
-/// after caller timeout or cancellation. Prevents repeated replacement bursts from
-/// accumulating unbounded detached framework work without introducing a scheduler.
+/// Thread-safe, atomic capacity gate for bounded framework operations (asset preparation
+/// and zero-tolerance seeks).
 ///
-/// AVFoundation limit: `AVAsset.cancelLoading()` and `AVPlayerItem.cancelPendingSeeks()`
-/// are best-effort; caller timeout bounds caller completion but does not prove
-/// underlying OS-thread termination inside CoreMedia/MediaToolbox.
-@MainActor
-final class PlaybackOperationGate {
-    static let defaultMaxResidualAbandoned = 4
+/// Capacity is reserved synchronously *before* asynchronous framework work starts.
+/// On timeout or cancellation, the permit is marked abandoned synchronously *before*
+/// returning to the caller, so delayed bookkeeping cannot admit replacement operations
+/// beyond `maxOutstandingOperations`. Capacity is released *exactly once* when the
+/// underlying operation actually settles.
+///
+/// AVFoundation limitation: `AVAsset.cancelLoading()` and `AVPlayerItem.cancelPendingSeeks()`
+/// are best-effort; caller timeout/cancellation bounds caller completion, not underlying
+/// CoreMedia/MediaToolbox termination. If AVFoundation work cannot be confirmed terminated,
+/// its permit is conservatively retained, bounding leaked work at the cost of reduced
+/// availability (failing closed with `.abandonedWorkLimitReached` once capacity is full).
+final class PlaybackOperationGate: @unchecked Sendable {
+    static let defaultMaxOutstandingOperations = 4
 
-    let maxResidualAbandoned: Int
-    private(set) var residualAbandonedCount: Int = 0
+    let maxOutstandingOperations: Int
+    private let lock = NSLock()
+    private var _outstandingCount: Int = 0
+    private var _abandonedCount: Int = 0
 
-    init(maxResidualAbandoned: Int = defaultMaxResidualAbandoned) {
-        self.maxResidualAbandoned = max(1, maxResidualAbandoned)
+    init(maxOutstandingOperations: Int = defaultMaxOutstandingOperations) {
+        self.maxOutstandingOperations = max(1, maxOutstandingOperations)
+    }
+
+    var outstandingCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _outstandingCount
+    }
+
+    var abandonedCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _abandonedCount
     }
 
     var canAcceptOperation: Bool {
-        residualAbandonedCount < maxResidualAbandoned
+        lock.lock()
+        defer { lock.unlock() }
+        return _outstandingCount < maxOutstandingOperations
     }
 
-    func recordAbandonedStart() {
-        residualAbandonedCount += 1
+    /// Atomically reserves one operation slot before starting asynchronous work.
+    /// Returns `nil` if the gate is already at capacity.
+    func tryReserve() -> PlaybackOperationPermit? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard _outstandingCount < maxOutstandingOperations else { return nil }
+        _outstandingCount += 1
+        return PlaybackOperationPermit(gate: self)
     }
 
-    func recordAbandonedFinish() {
-        residualAbandonedCount = max(0, residualAbandonedCount - 1)
+    fileprivate func recordAbandoned() {
+        lock.lock()
+        _abandonedCount += 1
+        lock.unlock()
+    }
+
+    fileprivate func recordReleased(wasAbandoned: Bool) {
+        lock.lock()
+        _outstandingCount = max(0, _outstandingCount - 1)
+        if wasAbandoned {
+            _abandonedCount = max(0, _abandonedCount - 1)
+        }
+        lock.unlock()
+    }
+}
+
+/// One-shot reservation token issued by `PlaybackOperationGate.tryReserve()`.
+final class PlaybackOperationPermit: @unchecked Sendable {
+    private let gate: PlaybackOperationGate
+    private let lock = NSLock()
+    private var abandoned = false
+    private var released = false
+
+    fileprivate init(gate: PlaybackOperationGate) {
+        self.gate = gate
+    }
+
+    /// Synchronously accounts for an abandoned in-flight operation before returning
+    /// timeout or cancellation to the caller.
+    func markAbandoned() {
+        lock.lock()
+        guard !released, !abandoned else {
+            lock.unlock()
+            return
+        }
+        abandoned = true
+        lock.unlock()
+        gate.recordAbandoned()
+    }
+
+    /// Releases the reserved slot exactly once when the underlying operation settles.
+    func release() {
+        lock.lock()
+        guard !released else {
+            lock.unlock()
+            return
+        }
+        released = true
+        let wasAbandoned = abandoned
+        lock.unlock()
+        gate.recordReleased(wasAbandoned: wasAbandoned)
     }
 }
 
@@ -213,34 +291,48 @@ struct PlaybackSeekCoordinator {
 
     static let live = PlaybackSeekCoordinator()
 
+    static func defaultMakePlayer(for context: PlaybackPreparedAssetContext) -> AVPlayer {
+        let item = context.asset.map(AVPlayerItem.init(asset:))
+            ?? AVPlayerItem(asset: AVURLAsset(url: context.url))
+        return AVPlayer(playerItem: item)
+    }
+
+    static func defaultAwaitReadiness(player: AVPlayer, timeout: Duration) async -> PlaybackReadinessResult {
+        guard let item = player.currentItem else { return .failed }
+        return await PlaybackController.awaitReadiness(item, timeout: timeout)
+    }
+
     init(
         deadlines: PlaybackSeekDeadlines = .default,
-        prepareAsset: @escaping AssetPreparer = { url, timeout in
-            await PlaybackController.prepareValidatedAssetContext(for: url, timeout: timeout)
-        },
-        makePlayerForContext: @escaping ContextPlayerFactory = { context in
-            let item = context.asset.map(AVPlayerItem.init(asset:))
-                ?? AVPlayerItem(asset: AVURLAsset(url: context.url))
-            return AVPlayer(playerItem: item)
-        },
-        awaitReadiness: @escaping ReadinessWaiter = { player, timeout in
-            guard let item = player.currentItem else { return .failed }
-            return await PlaybackController.awaitReadiness(item, timeout: timeout)
-        },
-        performBoundedSeek: @escaping BoundedSeeker = { player, target, timeout in
-            await PlaybackController.performBoundedSeek(player: player, to: target, timeout: timeout)
-        },
+        prepareAsset: AssetPreparer? = nil,
+        makePlayerForContext: @escaping ContextPlayerFactory = PlaybackSeekCoordinator.defaultMakePlayer,
+        awaitReadiness: @escaping ReadinessWaiter = PlaybackSeekCoordinator.defaultAwaitReadiness,
+        performBoundedSeek: BoundedSeeker? = nil,
         operationGate: PlaybackOperationGate = PlaybackOperationGate()
     ) {
         self.deadlines = deadlines
-        self.prepareAsset = prepareAsset
+        self.prepareAsset = prepareAsset ?? { url, timeout in
+            await PlaybackController.prepareValidatedAssetContext(
+                for: url,
+                timeout: timeout,
+                gate: operationGate
+            )
+        }
         self.makePlayer = makePlayerForContext
         self.awaitReadiness = awaitReadiness
-        self.performBoundedSeek = performBoundedSeek
+        self.performBoundedSeek = performBoundedSeek ?? { player, target, timeout in
+            await PlaybackController.performBoundedSeek(
+                player: player,
+                to: target,
+                timeout: timeout,
+                gate: operationGate
+            )
+        }
         self.operationGate = operationGate
     }
 
-    /// Convenience initializer preserving injectable segment-loader and seek seams.
+    /// Convenience initializer injecting at the framework-operation boundary while sharing
+    /// the exact same gated admission, bounded deadline, and abandonment lifecycle.
     init(
         readinessTimeout: Duration = PlaybackController.defaultReadinessTimeout,
         deadlines: PlaybackSeekDeadlines? = nil,
@@ -248,15 +340,8 @@ struct PlaybackSeekCoordinator {
         makePlayer: @escaping PlayerFactory = { url in
             AVPlayer(playerItem: AVPlayerItem(asset: AVURLAsset(url: url)))
         },
-        awaitReadiness: @escaping ReadinessWaiter = { player, timeout in
-            guard let item = player.currentItem else { return .failed }
-            return await PlaybackController.awaitReadiness(item, timeout: timeout)
-        },
-        performSeek: @escaping ZeroToleranceSeeker = { player, target in
-            await PlaybackController.performBoundedSeek(
-                player: player, to: target, timeout: PlaybackController.defaultSeekTimeout
-            ) == .completed
-        },
+        awaitReadiness: @escaping ReadinessWaiter = PlaybackSeekCoordinator.defaultAwaitReadiness,
+        performSeek: ZeroToleranceSeeker? = nil,
         cancelPreparation: (@Sendable () -> Void)? = nil,
         cancelSeek: (@MainActor (AVPlayer) -> Void)? = nil,
         operationGate: PlaybackOperationGate = PlaybackOperationGate()
@@ -266,6 +351,21 @@ struct PlaybackSeekCoordinator {
             readiness: readinessTimeout,
             seek: PlaybackController.defaultSeekTimeout
         )
+        let boundedSeeker: BoundedSeeker? = performSeek.map { injectedSeek in
+            { player, target, timeout in
+                await PlaybackController.runBoundedSeekClosure(
+                    player: player,
+                    target: target,
+                    timeout: timeout,
+                    gate: operationGate,
+                    onAbort: {
+                        cancelSeek?(player)
+                        player.currentItem?.cancelPendingSeeks()
+                    },
+                    perform: injectedSeek
+                )
+            }
+        }
         self.init(
             deadlines: resolvedDeadlines,
             prepareAsset: { url, timeout in
@@ -286,19 +386,7 @@ struct PlaybackSeekCoordinator {
                 makePlayer(context.url)
             },
             awaitReadiness: awaitReadiness,
-            performBoundedSeek: { player, target, timeout in
-                await PlaybackController.runBoundedSeekClosure(
-                    player: player,
-                    target: target,
-                    timeout: timeout,
-                    gate: operationGate,
-                    onAbort: {
-                        cancelSeek?(player)
-                        player.currentItem?.cancelPendingSeeks()
-                    },
-                    perform: performSeek
-                )
-            },
+            performBoundedSeek: boundedSeeker,
             operationGate: operationGate
         )
     }
@@ -314,6 +402,7 @@ enum PlaybackPreparationOutcome {
     case ambiguousVideoTrack(count: Int)
     case segmentLoadFailed
     case timedOut
+    case abandonedWorkLimitReached
     case cancelled
 }
 
@@ -387,27 +476,6 @@ private final class OneShotBox<Value: Sendable>: @unchecked Sendable {
         abort?()
         cont?.resume(returning: value)
         return true
-    }
-}
-
-private final class AbandonmentFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var workFinished = false
-    private var abandoned = false
-
-    func markAbandonedIfRunning() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !workFinished, !abandoned else { return false }
-        abandoned = true
-        return true
-    }
-
-    func markWorkFinished() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        workFinished = true
-        return abandoned
     }
 }
 
@@ -556,9 +624,12 @@ final class PlaybackController {
 
     /// Loads video tracks and segments for `url`, failing closed when no video track
     /// exists or when multiple video tracks make stream-to-track correspondence
-    /// ambiguous under the current wire contract. Reuses the same `AVURLAsset` in
-    /// the returned `PlaybackPreparedAssetContext` and invokes `asset.cancelLoading()`
-    /// on timeout or cancellation.
+    /// ambiguous under the current wire contract.
+    ///
+    /// Single-track limitation: verifying `videoTracks.count == 1` prevents guessing
+    /// among multiple video tracks, but does not by itself prove FFmpeg `stream_index`
+    /// identity against an AVFoundation `CMPersistentTrackID`. Multi-video containers
+    /// therefore fail closed without introducing a new track-selection protocol.
     static func prepareValidatedAssetContext(
         for url: URL,
         timeout: Duration = defaultPreparationTimeout,
@@ -679,44 +750,36 @@ final class PlaybackController {
         await awaitReadiness(item, timeout: timeout) == .ready
     }
 
-    /// Executes a zero-tolerance `AVPlayer.seek` bounded by `timeout`.
+    /// Executes a zero-tolerance `AVPlayer.seek` bounded by `timeout` through the
+    /// shared `runBoundedSeek` admission and lifecycle mechanism.
     ///
-    /// On timeout or `Task` cancellation, requests best-effort `cancelPendingSeeks()`
-    /// on the current item, completes the caller exactly once, and suppresses any
-    /// late AVFoundation completion callback.
+    /// On timeout or `Task` cancellation, marks abandonment synchronously before
+    /// returning, requests best-effort `cancelPendingSeeks()` on the current item,
+    /// completes the caller exactly once, and suppresses any late completion callback.
+    /// Underlying CoreMedia/MediaToolbox termination cannot be guaranteed by AVFoundation;
+    /// gate capacity is released only when the seek callback actually settles.
     static func performBoundedSeek(
         player: AVPlayer,
         to target: CMTime,
-        timeout: Duration = defaultSeekTimeout
+        timeout: Duration = defaultSeekTimeout,
+        gate: PlaybackOperationGate? = nil
     ) async -> PlaybackSeekStageResult {
-        if Task.isCancelled { return .cancelled }
-        if timeout <= .zero { return .timedOut }
-
-        let box = OneShotBox<PlaybackSeekStageResult>()
         let playerBox = UncheckedBox(player)
         let cancelPending: @Sendable () -> Void = {
             Task { @MainActor in
                 playerBox.value.currentItem?.cancelPendingSeeks()
             }
         }
-
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                guard box.attach(continuation: continuation, onAbort: cancelPending) else {
-                    cancelPending()
-                    continuation.resume(returning: .cancelled)
-                    return
-                }
+        return await runBoundedSeek(
+            timeout: timeout,
+            gate: gate,
+            onAbort: cancelPending,
+            startSeek: { complete in
                 player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { finished in
-                    box.finish(returning: finished ? .completed : .failed)
+                    complete(finished)
                 }
-                box.registerTimeout(makeTimeoutTask(duration: timeout) {
-                    box.finish(returning: .timedOut, aborted: true)
-                })
             }
-        } onCancel: {
-            box.finish(returning: .cancelled, aborted: true)
-        }
+        )
     }
 
     /// Awaits `AVPlayerItem.status == .readyToPlay` within `timeout`, then performs
@@ -773,6 +836,8 @@ final class PlaybackController {
 
     // MARK: - Bounded Stage Helpers
 
+    /// Shared gated, bounded preparation lifecycle used by both default live
+    /// `AVURLAsset` loading and injected test loaders.
     static func runBoundedPreparation(
         url: URL,
         timeout: Duration,
@@ -782,41 +847,32 @@ final class PlaybackController {
     ) async -> PlaybackPreparationOutcome {
         if Task.isCancelled { return .cancelled }
         if timeout <= .zero { return .timedOut }
+        let permit: PlaybackOperationPermit?
+        if let gate {
+            guard let reserved = gate.tryReserve() else { return .abandonedWorkLimitReached }
+            permit = reserved
+        } else {
+            permit = nil
+        }
 
         let box = OneShotBox<UncheckedBox<PlaybackPreparationOutcome>>()
-        let abandonment = AbandonmentFlag()
-        let gateBox = gate.map(UncheckedBox.init)
         let workTaskHolder = OneShotTaskHolder()
-
         let abortWork: @Sendable () -> Void = {
+            permit?.markAbandoned()
             workTaskHolder.cancel()
             onAbort?()
-            if abandonment.markAbandonedIfRunning(), let gateBox {
-                Task { @MainActor in gateBox.value.recordAbandonedStart() }
-            }
         }
 
         let boxed = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 guard box.attach(continuation: continuation, onAbort: abortWork) else {
-                    abortWork()
+                    permit?.release()
                     continuation.resume(returning: UncheckedBox(.cancelled))
                     return
                 }
                 let task = Task { @MainActor in
-                    defer {
-                        if abandonment.markWorkFinished(), let gateBox {
-                            gateBox.value.recordAbandonedFinish()
-                        }
-                    }
-                    let outcome: PlaybackPreparationOutcome
-                    do {
-                        outcome = try await load()
-                    } catch is CancellationError {
-                        outcome = .cancelled
-                    } catch {
-                        outcome = Task.isCancelled ? .cancelled : .segmentLoadFailed
-                    }
+                    defer { permit?.release() }
+                    let outcome = await executePreparationLoad(load)
                     box.finish(returning: UncheckedBox(outcome))
                 }
                 workTaskHolder.store(task)
@@ -830,6 +886,62 @@ final class PlaybackController {
         return boxed.value
     }
 
+    private static func executePreparationLoad(
+        _ load: @escaping @MainActor () async throws -> PlaybackPreparationOutcome
+    ) async -> PlaybackPreparationOutcome {
+        do {
+            return try await load()
+        } catch is CancellationError {
+            return .cancelled
+        } catch {
+            return Task.isCancelled ? .cancelled : .segmentLoadFailed
+        }
+    }
+
+    /// Shared gated, bounded seek lifecycle used by both default live `AVPlayer.seek`
+    /// and injected framework-boundary seek closures.
+    static func runBoundedSeek(
+        timeout: Duration,
+        gate: PlaybackOperationGate?,
+        onAbort: (@Sendable () -> Void)?,
+        startSeek: @MainActor (@escaping @Sendable (Bool) -> Void) -> Void
+    ) async -> PlaybackSeekStageResult {
+        if Task.isCancelled { return .cancelled }
+        if timeout <= .zero { return .timedOut }
+        let permit: PlaybackOperationPermit?
+        if let gate {
+            guard let reserved = gate.tryReserve() else { return .abandonedWorkLimitReached }
+            permit = reserved
+        } else {
+            permit = nil
+        }
+
+        let box = OneShotBox<PlaybackSeekStageResult>()
+        let abortWork: @Sendable () -> Void = {
+            permit?.markAbandoned()
+            onAbort?()
+        }
+
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard box.attach(continuation: continuation, onAbort: abortWork) else {
+                    permit?.release()
+                    continuation.resume(returning: .cancelled)
+                    return
+                }
+                startSeek { finished in
+                    permit?.release()
+                    box.finish(returning: finished ? .completed : .failed)
+                }
+                box.registerTimeout(makeTimeoutTask(duration: timeout) {
+                    box.finish(returning: .timedOut, aborted: true)
+                })
+            }
+        } onCancel: {
+            box.finish(returning: .cancelled, aborted: true)
+        }
+    }
+
     static func runBoundedSeekClosure(
         player: AVPlayer,
         target: CMTime,
@@ -838,50 +950,26 @@ final class PlaybackController {
         onAbort: (@MainActor () -> Void)?,
         perform: @escaping @MainActor (AVPlayer, CMTime) async -> Bool
     ) async -> PlaybackSeekStageResult {
-        if Task.isCancelled { return .cancelled }
-        if timeout <= .zero { return .timedOut }
-
-        let box = OneShotBox<PlaybackSeekStageResult>()
-        let abandonment = AbandonmentFlag()
-        let gateBox = gate.map(UncheckedBox.init)
-        let abortBox = onAbort.map(UncheckedBox.init)
         let workTaskHolder = OneShotTaskHolder()
-
+        let abortBox = onAbort.map(UncheckedBox.init)
         let abortWork: @Sendable () -> Void = {
             workTaskHolder.cancel()
             if let abortBox {
                 Task { @MainActor in abortBox.value() }
             }
-            if abandonment.markAbandonedIfRunning(), let gateBox {
-                Task { @MainActor in gateBox.value.recordAbandonedStart() }
-            }
         }
-
-        return await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                guard box.attach(continuation: continuation, onAbort: abortWork) else {
-                    abortWork()
-                    continuation.resume(returning: .cancelled)
-                    return
-                }
+        return await runBoundedSeek(
+            timeout: timeout,
+            gate: gate,
+            onAbort: abortWork,
+            startSeek: { complete in
                 let task = Task { @MainActor in
-                    defer {
-                        if abandonment.markWorkFinished(), let gateBox {
-                            gateBox.value.recordAbandonedFinish()
-                        }
-                    }
                     let sought = await perform(player, target)
-                    let result: PlaybackSeekStageResult = Task.isCancelled ? .cancelled : (sought ? .completed : .failed)
-                    box.finish(returning: result)
+                    complete(Task.isCancelled ? false : sought)
                 }
                 workTaskHolder.store(task)
-                box.registerTimeout(makeTimeoutTask(duration: timeout) {
-                    box.finish(returning: .timedOut, aborted: true)
-                })
             }
-        } onCancel: {
-            box.finish(returning: .cancelled, aborted: true)
-        }
+        )
     }
 
     // MARK: - Private Helpers
@@ -930,6 +1018,9 @@ final class PlaybackController {
         case .timedOut:
             disposePlayer(player)
             return .seekTimedOut
+        case .abandonedWorkLimitReached:
+            disposePlayer(player)
+            return .abandonedWorkLimitReached
         case .cancelled:
             disposePlayer(player)
             return .cancelled
@@ -960,6 +1051,8 @@ final class PlaybackController {
             return .editListRejected(reason: .segmentLoadFailed)
         case .timedOut:
             return .editListRejected(reason: .preparationTimedOut)
+        case .abandonedWorkLimitReached:
+            return .abandonedWorkLimitReached
         case .cancelled:
             return .cancelled
         }

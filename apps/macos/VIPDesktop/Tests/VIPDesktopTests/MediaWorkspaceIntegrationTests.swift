@@ -1975,4 +1975,116 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertTrue(created === sentinel)
     }
 
+    private func makeTimeoutThenRetryCoordinator(
+        firstPlayer: AVPlayer,
+        secondPlayer: AVPlayer,
+        gate: PlaybackOperationGate,
+        onCaptureFirstContinuation: @escaping @MainActor (CheckedContinuation<Bool, Never>) -> Void
+    ) -> PlaybackSeekCoordinator {
+        var attempt = 0
+        return PlaybackSeekCoordinator(
+            deadlines: PlaybackSeekDeadlines(preparation: .seconds(1), readiness: .seconds(1), seek: .milliseconds(25)),
+            loadVideoSegments: { _ in Self.validPlaybackSegments() },
+            makePlayer: { _ in attempt == 0 ? firstPlayer : secondPlayer },
+            awaitReadiness: { _, _ in .ready },
+            performSeek: { _, _ in
+                attempt += 1
+                if attempt == 1 {
+                    return await withCheckedContinuation { continuation in
+                        onCaptureFirstContinuation(continuation)
+                    }
+                }
+                return true
+            },
+            operationGate: gate
+        )
+    }
+
+    private func assertSameOwnerVideoHitReplacementDiscardsStaleResult(staleSucceeded: Bool) async throws {
+        let hit = Self.makeSyntheticVideoHit()
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        let firstPlayer = AVPlayer()
+        let secondPlayer = AVPlayer()
+        let gate = PlaybackOperationGate(maxOutstandingOperations: 2)
+        var releaseFirstSeek: CheckedContinuation<Bool, Never>?
+        let model = configuredModel(child: child, playbackSeekCoordinator: makeTimeoutThenRetryCoordinator(
+            firstPlayer: firstPlayer,
+            secondPlayer: secondPlayer,
+            gate: gate,
+            onCaptureFirstContinuation: { releaseFirstSeek = $0 }
+        ))
+
+        model.selectVideoHit(hit)
+        model.playVideoHitOriginalSource(hit)
+        for _ in 0..<300 where model.isWorking || !model.previewStatus.contains("timed out") {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertNil(model.player)
+        XCTAssertEqual(gate.outstandingCount, 1)
+        XCTAssertEqual(gate.abandonedCount, 1)
+
+        // Immediately retry the exact same hit/owner while request #1's seek is still abandoned.
+        model.playVideoHitOriginalSource(hit)
+        for _ in 0..<300 where model.isWorking || !model.previewStatus.contains("completed") {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(model.player === secondPlayer)
+        let winningStatus = model.previewStatus
+
+        // Late settlement of the superseded same-owner request must not overwrite player or status.
+        releaseFirstSeek?.resume(returning: staleSucceeded)
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertTrue(model.player === secondPlayer)
+        XCTAssertNil(firstPlayer.currentItem)
+        XCTAssertEqual(model.previewStatus, winningStatus)
+        XCTAssertEqual(gate.outstandingCount, 0)
+        XCTAssertEqual(gate.abandonedCount, 0)
+    }
+
+    func testSameOwnerVideoHitReplacementDiscardsStaleSuccessAndFailure() async throws {
+        try await assertSameOwnerVideoHitReplacementDiscardsStaleResult(staleSucceeded: true)
+        try await assertSameOwnerVideoHitReplacementDiscardsStaleResult(staleSucceeded: false)
+    }
+
+    func testSameOwnerCollectionSeekReplacementDiscardsStaleFailure() async throws {
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        let firstPlayer = AVPlayer()
+        let secondPlayer = AVPlayer()
+        let gate = PlaybackOperationGate(maxOutstandingOperations: 2)
+        var releaseFirstSeek: CheckedContinuation<Bool, Never>?
+        let model = configuredModel(child: child, playbackSeekCoordinator: makeTimeoutThenRetryCoordinator(
+            firstPlayer: firstPlayer,
+            secondPlayer: secondPlayer,
+            gate: gate,
+            onCaptureFirstContinuation: { releaseFirstSeek = $0 }
+        ))
+        model.selectedCollection = try Self.makeSyntheticCollection()
+        let selection = try Self.makeSyntheticSelection()
+        model.savedSelections = [selection]
+
+        model.resolveSavedSeekAction(selection)()
+        for _ in 0..<300 where model.isWorking || model.collectionSeekStatus["s-1"]?.contains("timed out") != true {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertNil(model.player)
+        XCTAssertEqual(gate.outstandingCount, 1)
+        XCTAssertEqual(gate.abandonedCount, 1)
+
+        // Retry the exact same saved selection/owner while request #1's seek is still abandoned.
+        model.resolveSavedSeekAction(selection)()
+        for _ in 0..<300 where model.isWorking || model.collectionSeekStatus["s-1"]?.contains("completed") != true {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(model.player === secondPlayer)
+        let winningStatus = model.collectionSeekStatus["s-1"]
+
+        releaseFirstSeek?.resume(returning: false)
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertTrue(model.player === secondPlayer)
+        XCTAssertNil(firstPlayer.currentItem)
+        XCTAssertEqual(model.collectionSeekStatus["s-1"], winningStatus)
+        XCTAssertEqual(gate.outstandingCount, 0)
+        XCTAssertEqual(gate.abandonedCount, 0)
+    }
+
 }

@@ -681,7 +681,7 @@ struct PersonalLibraryManagementView: View {
     private func isCurrentPlaybackRequest(
         taskID: UUID,
         library: String,
-        generation: Int,
+        generation: String,
         hitID: String
     ) -> Bool {
         !Task.isCancelled
