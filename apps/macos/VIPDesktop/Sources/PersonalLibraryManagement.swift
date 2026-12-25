@@ -182,6 +182,8 @@ struct PersonalLibraryManagementView: View {
     @State private var detail: ManagedLibraryReply?
     @State private var busy = false
     @State private var player: AVPlayer?
+    @State private var playbackTask: Task<Void, Never>?
+    @State private var playbackTaskID = UUID()
     @State private var message = ""
     @State private var statusObservation = PersonalStatusObservation()
     @State private var previewCache = PersonalPreviewCache()
@@ -269,7 +271,7 @@ struct PersonalLibraryManagementView: View {
                                 cancelPreviewWork()
                                 previewStates = [:]
                                 _ = previewCache.sync(library: selection, generation: nil)
-                                player?.pause(); player = nil
+                                stopPlayback()
                                 detail = nil
                                 if !busy && !selection.isEmpty { request(.library_status) }
                             }
@@ -282,7 +284,7 @@ struct PersonalLibraryManagementView: View {
                             HStack {
                                 TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
                                     if $0 != presentationState.query {
-                                        player?.pause(); player = nil
+                                        stopPlayback()
                                         presentationState.setQuery($0)
                                     }
                                 })).textFieldStyle(.roundedBorder)
@@ -321,7 +323,7 @@ struct PersonalLibraryManagementView: View {
                                         onPreviewHidden: previewDidDisappear,
                                         onSelect: { hitID in
                                             if hitID != presentationState.selectedHit {
-                                                player?.pause(); player = nil
+                                                stopPlayback()
                                                 presentationState.selectHit(hitID)
                                             }
                                         },
@@ -519,15 +521,14 @@ struct PersonalLibraryManagementView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
         .onChange(of: destination) { _, target in
-            player?.pause()
-            player = nil
+            stopPlayback()
             if target == .collections { model.loadCollections() }
         }
         .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
         .onDisappear {
             _ = statusObservation.beginRequest()
             cancelPreviewWork()
-            player?.pause(); player = nil
+            stopPlayback()
             previewCache.clear(); previewStates = [:]
         }
     }
@@ -663,55 +664,70 @@ struct PersonalLibraryManagementView: View {
         }
     }
 
-    private func play(_ hit: ManagedLibraryReply.Hit) {
+    private func stopPlayback() {
+        playbackTaskID = UUID()
+        playbackTask?.cancel()
+        playbackTask = nil
         player?.pause()
         player = nil
+    }
+
+    private func play(_ hit: ManagedLibraryReply.Hit) {
+        stopPlayback()
         guard let generation = presentationState.generation else { return }
         let library = selection
+        let taskID = UUID()
+        playbackTaskID = taskID
         busy = true
-        Task { @MainActor in
-            defer { busy = false }
+        playbackTask = Task { @MainActor in
+            defer {
+                if playbackTaskID == taskID {
+                    playbackTask = nil
+                    busy = false
+                }
+            }
             do {
                 let reply = try await model.manageLibrary(.library_playback, [
                     "library_id": library, "occurrence_id": hit.occurrence_id,
                     "window_fingerprint": hit.window_fingerprint, "generation": generation])
-                guard let path = reply.source_path, let pts = reply.relative_pts, pts >= 0,
-                      let n = reply.timebase_num, let d = reply.timebase_den,
-                      let offset = sourcePTSAsCMTime(pts: Int(pts), timebaseNumerator: Int(n),
-                                                     timebaseDenominator: Int(d)) else { throw BridgeError.invalidPayload }
-                let asset = AVURLAsset(url: URL(fileURLWithPath: path))
-                guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+                guard !Task.isCancelled, playbackTaskID == taskID else { return }
+                guard let path = reply.source_path,
+                      let mode = PlaybackController.discoverValidationMode(
+                          sourcePTS: reply.source_pts,
+                          streamStartPTS: reply.stream_start_pts,
+                          relativePTS: reply.relative_pts,
+                          timebaseNumerator: reply.timebase_num,
+                          timebaseDenominator: reply.timebase_den
+                      ) else {
                     throw BridgeError.invalidPayload
                 }
-                let segments = try await track.load(.segments)
-                let target: CMTime
-                if let sourcePTS = reply.source_pts, let streamStartPTS = reply.stream_start_pts {
-                    let (relativePTS, overflow) = sourcePTS.subtractingReportingOverflow(streamStartPTS)
-                    guard !overflow, relativePTS == pts,
-                          let presentationTime = sourcePTSAsCMTime(
-                            pts: Int(sourcePTS), timebaseNumerator: Int(n), timebaseDenominator: Int(d)
-                          ),
-                          let mapped = PlaybackController.mapPresentationTimeToTarget(
-                            presentationTime, trackSegments: segments
-                          ) else { throw BridgeError.invalidPayload }
-                    target = mapped
-                } else {
-                    // RC02 response compatibility: retain its established
-                    // source-coordinate path for old bridge runtimes.
-                    guard let mapped = PlaybackController.mapSourceOffsetToTarget(offset, trackSegments: segments) else {
-                        throw BridgeError.invalidPayload
-                    }
-                    target = mapped
+                let outcome = await model.playbackSeekCoordinator.seek(
+                    url: URL(fileURLWithPath: path),
+                    mode: mode
+                )
+                guard !Task.isCancelled,
+                      playbackTaskID == taskID,
+                      selection == library,
+                      presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else {
+                    if case .completed(let next, _) = outcome { next.pause() }
+                    return
                 }
-                let next = AVPlayer(playerItem: AVPlayerItem(asset: asset))
-                guard await PlaybackController.seekWhenReady(player: next, to: target) else {
-                    throw BridgeError.invalidPayload
+                switch outcome {
+                case .completed(let next, _):
+                    player = next
+                    next.play()
+                case .cancelled:
+                    player?.pause()
+                    player = nil
+                case .editListRejected, .readinessFailed, .seekFailed:
+                    player?.pause()
+                    player = nil
+                    message = "Could not verify or play this source. Refresh the library and search again."
                 }
-                guard selection == library,
-                      presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
-                player = next
-                next.play()
             } catch {
+                guard !Task.isCancelled, playbackTaskID == taskID else { return }
+                player?.pause()
+                player = nil
                 message = "Could not verify or play this source. Refresh the library and search again."
             }
         }
@@ -719,7 +735,7 @@ struct PersonalLibraryManagementView: View {
 
     private func selectResearchHit(_ hitID: String) {
         guard hitID != presentationState.selectedHit else { return }
-        player?.pause(); player = nil
+        stopPlayback()
         presentationState.selectHit(hitID)
     }
 
