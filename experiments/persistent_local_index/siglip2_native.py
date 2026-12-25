@@ -326,22 +326,22 @@ def require_declared_siglip2_backend(device_backend: str) -> str:
     return device_backend
 
 
-def build_declared_siglip2_base_profile(
-    model_root: Path | str,
-    *,
-    model_identity: str,
-    frozen_revision: str,
-    weights_sha256: str,
-    device: str = DECLARED_SIGLIP2_DEVICE,
-    text_preprocessing_contract: str = AUTHENTIC_TEXT_CONTRACT,
-    precision_policy_id: str = DECLARED_SIGLIP2_PRECISION_POLICY_ID,
-    precision_policy_version: int = DECLARED_SIGLIP2_PRECISION_POLICY_VERSION,
-) -> ModelProfile:
+@dataclass(frozen=True)
+class DeclaredSiglip2Spec:
+    """Explicit parameters for building a declared-backend SigLIP2 Base profile."""
+
+    model_root: Path | str
+    model_identity: str = "google/siglip2-base-patch16-224"
+    frozen_revision: str = PINNED_SIGLIP2_BASE_REVISION
+    weights_sha256: str = PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
+    device: str = DECLARED_SIGLIP2_DEVICE
+    text_preprocessing_contract: str = AUTHENTIC_TEXT_CONTRACT
+
+
+def build_declared_siglip2_base_profile(spec: DeclaredSiglip2Spec) -> ModelProfile:
     """Build a validated SigLIP2 Base profile bound to the declared CPU backend."""
-    require_declared_siglip2_device(device)
-    if precision_policy_id != DECLARED_SIGLIP2_PRECISION_POLICY_ID:
-        raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
-    root = Path(model_root)
+    require_declared_siglip2_device(spec.device)
+    root = Path(spec.model_root)
     from .model_space import (
         SIGLIP2_BASE_PROCESSOR_ASSETS,
         build_processor_asset_digests,
@@ -355,14 +355,14 @@ def build_declared_siglip2_base_profile(
 
     profile = ModelProfile(
         profile_id="vip-v2-siglip2-base-224",
-        model_id=model_identity,
+        model_id=spec.model_identity,
         family="siglip2",
-        frozen_revision=frozen_revision,
-        weights_sha256=weights_sha256,
+        frozen_revision=spec.frozen_revision,
+        weights_sha256=spec.weights_sha256,
         processor_asset_digests=asset_digests,
         processor_digest=processor_digest,
         image_preprocessing_digest=image_preprocessing_digest,
-        text_preprocessing_contract=text_preprocessing_contract,
+        text_preprocessing_contract=spec.text_preprocessing_contract,
         image_size=224,
         patch_size=16,
         embedding_dim=768,
@@ -370,8 +370,8 @@ def build_declared_siglip2_base_profile(
         normalization="l2",
         loader_kind="siglip2-auto",
         device_backend=DECLARED_SIGLIP2_DEVICE_BACKEND,
-        precision_policy_id=precision_policy_id,
-        precision_policy_version=precision_policy_version,
+        precision_policy_id=DECLARED_SIGLIP2_PRECISION_POLICY_ID,
+        precision_policy_version=DECLARED_SIGLIP2_PRECISION_POLICY_VERSION,
     )
     validate_model_profile(profile)
     return profile

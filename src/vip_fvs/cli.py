@@ -1032,46 +1032,86 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     return runtime, authorization
 
 
-def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
-    """Validate on-disk model weights, processor assets, and revision before load."""
-    from persistent_local_index.local_model import LocalModelSpec, validate_local_model
+def _is_siglip2_model_args(root: Path, args: Any) -> bool:
+    from persistent_local_index.siglip2_native import PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
+
+    return (
+        getattr(args, "model_identity", None) == "google/siglip2-base-patch16-224"
+        or getattr(args, "weights_sha256", None) == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
+        or (root / "tokenizer.model").is_file()
+    )
+
+
+def _build_real_model_semantic_space(
+    root: Path, args: Any, processor_digest: str, *, is_siglip2: bool
+) -> Any:
     from persistent_local_index.model_profile import profile_semantic_space
     from persistent_local_index.model_space import (
         EMBEDDING_DIM,
         EMBEDDING_DTYPE,
-        SIGLIP2_BASE_PROCESSOR_ASSETS,
         TEXT_PREPROCESSING_CONTRACT,
         SemanticSpace,
         digest_image_preprocessing_assets,
-        digest_processor_assets,
     )
     from persistent_local_index.siglip2_native import (
         AUTHENTIC_TEXT_CONTRACT,
-        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+        DeclaredSiglip2Spec,
         build_declared_siglip2_base_profile,
-        require_declared_siglip2_device,
     )
+
+    if is_siglip2:
+        profile = build_declared_siglip2_base_profile(
+            DeclaredSiglip2Spec(
+                model_root=root,
+                model_identity=args.model_identity,
+                frozen_revision=args.model_revision,
+                weights_sha256=args.weights_sha256,
+                device=args.device,
+                text_preprocessing_contract=AUTHENTIC_TEXT_CONTRACT,
+            )
+        )
+        return profile_semantic_space(profile)
+    return SemanticSpace(
+        args.model_identity,
+        args.model_revision,
+        args.weights_sha256,
+        processor_digest,
+        digest_image_preprocessing_assets(root),
+        TEXT_PREPROCESSING_CONTRACT,
+        EMBEDDING_DIM,
+        EMBEDDING_DTYPE,
+        "l2",
+    )
+
+
+def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
+    """Validate on-disk model weights, processor assets, and revision before load."""
+    from persistent_local_index.local_model import LocalModelSpec, validate_local_model
+    from persistent_local_index.model_space import (
+        SIGLIP2_BASE_PROCESSOR_ASSETS,
+        digest_processor_assets,
+    )
+    from persistent_local_index.siglip2_native import require_declared_siglip2_device
 
     root = Path(args.model_root).resolve(strict=False)
     if not root.is_dir():
         raise ValueError("MODEL_ROOT_NOT_FOUND")
 
-    is_siglip2 = (
-        getattr(args, "model_identity", None) == "google/siglip2-base-patch16-224"
-        or getattr(args, "weights_sha256", None) == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
-        or (root / "tokenizer.model").is_file()
-    )
+    is_siglip2 = _is_siglip2_model_args(root, args)
     if is_siglip2:
         require_declared_siglip2_device(args.device)
 
     processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
     try:
-        if processor_assets is not None:
-            processor_digest = digest_processor_assets(root, asset_names=processor_assets)
-        else:
-            processor_digest = digest_processor_assets(root)
+        processor_digest = (
+            digest_processor_assets(root, asset_names=processor_assets)
+            if processor_assets is not None
+            else digest_processor_assets(root)
+        )
     except ValueError as exc:
-        raise ValueError(str(exc).replace("PROCESSOR_ASSET_MISSING", "MODEL_PROCESSOR_ASSET_MISSING", 1)) from exc
+        raise ValueError(
+            str(exc).replace("PROCESSOR_ASSET_MISSING", "MODEL_PROCESSOR_ASSET_MISSING", 1)
+        ) from exc
 
     spec = LocalModelSpec(
         root,
@@ -1082,29 +1122,9 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
         processor_assets=processor_assets,
     )
     validate_local_model(spec)
-
-    if is_siglip2:
-        profile = build_declared_siglip2_base_profile(
-            root,
-            model_identity=args.model_identity,
-            frozen_revision=args.model_revision,
-            weights_sha256=args.weights_sha256,
-            device=args.device,
-            text_preprocessing_contract=AUTHENTIC_TEXT_CONTRACT,
-        )
-        space = profile_semantic_space(profile)
-    else:
-        space = SemanticSpace(
-            args.model_identity,
-            args.model_revision,
-            args.weights_sha256,
-            processor_digest,
-            digest_image_preprocessing_assets(root),
-            TEXT_PREPROCESSING_CONTRACT,
-            EMBEDDING_DIM,
-            EMBEDDING_DTYPE,
-            "l2",
-        )
+    space = _build_real_model_semantic_space(
+        root, args, processor_digest, is_siglip2=is_siglip2
+    )
     return spec, space
 
 

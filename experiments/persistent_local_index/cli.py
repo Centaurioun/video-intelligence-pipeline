@@ -37,6 +37,7 @@ from persistent_local_index.search import query_generation
 from persistent_local_index.siglip2_native import (
     AUTHENTIC_TEXT_CONTRACT,
     DECLARED_SIGLIP2_DEVICE,
+    DeclaredSiglip2Spec,
     PINNED_SIGLIP2_BASE_REVISION,
     PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
     build_declared_siglip2_base_profile,
@@ -70,15 +71,15 @@ def _build_space(args) -> SemanticSpace:
             if getattr(args, "fake_embedder", False)
             else AUTHENTIC_TEXT_CONTRACT
         )
-        siglip2_identity = args.model_identity or "google/siglip2-base-patch16-224"
-        siglip2_revision = model_revision or PINNED_SIGLIP2_BASE_REVISION
         profile = build_declared_siglip2_base_profile(
-            model_root,
-            model_identity=siglip2_identity,
-            frozen_revision=siglip2_revision,
-            weights_sha256=weights_sha256,
-            device=device,
-            text_preprocessing_contract=text_contract,
+            DeclaredSiglip2Spec(
+                model_root=model_root,
+                model_identity=args.model_identity or "google/siglip2-base-patch16-224",
+                frozen_revision=model_revision or PINNED_SIGLIP2_BASE_REVISION,
+                weights_sha256=weights_sha256,
+                device=device,
+                text_preprocessing_contract=text_contract,
+            )
         )
         return profile_semantic_space(profile)
     processor_digest = digest_processor_assets(model_root)

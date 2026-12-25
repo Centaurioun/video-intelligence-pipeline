@@ -161,6 +161,7 @@ def test_validate_real_model_space_siglip2_uses_effective_digest_and_rejects_mps
     from persistent_local_index.model_space import digest_image_preprocessing_assets
     from persistent_local_index.siglip2_native import (
         AUTHENTIC_TEXT_CONTRACT,
+        DeclaredSiglip2Spec,
         build_declared_siglip2_base_profile,
     )
 
@@ -176,12 +177,14 @@ def test_validate_real_model_space_siglip2_uses_effective_digest_and_rejects_mps
     )
     _spec, space = cli._validate_real_model_space(args_cpu)
     expected_profile = build_declared_siglip2_base_profile(
-        model_root,
-        model_identity="google/siglip2-base-patch16-224",
-        frozen_revision=revision,
-        weights_sha256=weights_sha256,
-        device="cpu",
-        text_preprocessing_contract=AUTHENTIC_TEXT_CONTRACT,
+        DeclaredSiglip2Spec(
+            model_root=model_root,
+            model_identity="google/siglip2-base-patch16-224",
+            frozen_revision=revision,
+            weights_sha256=weights_sha256,
+            device="cpu",
+            text_preprocessing_contract=AUTHENTIC_TEXT_CONTRACT,
+        )
     )
     assert space == profile_semantic_space(expected_profile)
     assert space.image_preprocessing_digest == _effective_image_preprocessing_digest(expected_profile)
