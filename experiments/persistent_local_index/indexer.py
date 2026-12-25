@@ -50,6 +50,7 @@ from persistent_local_index.storage import (
     PersistedSample,
     WriterLock,
     _V2_WRITE_PERMIT,
+    _validate_vectors,
     append_source_segment,
     connect_db,
     generation_paths,
@@ -495,12 +496,19 @@ def _publish_thumbnails(
         os.replace(staged_path, destination)
 
 
-def _record_failure(generation: GenerationPaths, video: Path, source_sha256: str, exc: Exception) -> None:
+def _record_failure(
+    generation: GenerationPaths,
+    video: Path,
+    source_sha256: str,
+    exc: Exception,
+    *,
+    _v2_write_permit: object | None = None,
+) -> None:
     """Record FAILED without disturbing any previously COMPLETE source."""
     if not source_sha256:
         return
     try:
-        conn = connect_db(generation)
+        conn = connect_db(generation, _v2_write_permit=_v2_write_permit)
     except Exception:  # pragma: no cover - defensive
         return
     try:
@@ -524,8 +532,410 @@ def _record_failure(generation: GenerationPaths, video: Path, source_sha256: str
 
 
 # --------------------------------------------------------------------------
-# invocation-level
+# invocation-level & v2 staged batch commit
 # --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _StagedSource:
+    video: Path
+    display_path: str
+    source_sha256: str
+    observation: _LocatorObservation | None = None
+    initial_fingerprint: tuple[int, int, int, int, int] | None = None
+    snapshot: Path | None = None
+    stream: object | None = None
+    samples: list[PersistedSample] | None = None
+    thumbnail_paths: list[Path] | None = None
+    vectors: np.ndarray | None = None
+    reused_from_preflight: bool = False
+    error: str | None = None
+
+
+def _preflight_v2_batch_staging(
+    index_root: Path,
+    spec: GenerationSpec,
+    *,
+    base_attestation_sha256: str | None,
+) -> tuple[Path, set[str]]:
+    """Preflight v2 trust under shared locks (without blocking readers) and select a staging dir."""
+    from persistent_local_index.generation_provenance import verify_generation_attestation
+    from persistent_local_index.storage import _reject_sibling_generation_with_other_space
+
+    generations = index_root / "generations"
+    target = generations / spec.generation_id
+    batch_id = f"batch-{uuid.uuid4().hex[:12]}"
+    if target.exists():
+        if not (target / "manifest.json").is_file():
+            raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
+        if not base_attestation_sha256:
+            raise ValueError("BASE_ATTESTATION_REQUIRED")
+        generation = generation_paths(target)
+        with WriterLock.existing_shared(generations / ".creation.lock"):
+            _reject_sibling_generation_with_other_space(generations, spec)
+            with WriterLock.existing_shared(generation.lock):
+                verify_generation_attestation(
+                    generation,
+                    base_attestation_sha256,
+                    verification_mode="sealed_header",
+                )
+                conn = connect_db(generation, readonly=True, immutable=True)
+                try:
+                    known_complete = {
+                        str(row[0])
+                        for row in conn.execute(
+                            "SELECT source_sha256 FROM source_objects WHERE state='COMPLETE'"
+                        )
+                    }
+                finally:
+                    conn.close()
+        return generation.staging / batch_id, known_complete
+
+    _reject_sibling_generation_with_other_space(generations, spec)
+    return index_root / ".staging" / batch_id, set()
+
+
+def _stage_one_source(
+    video: Path,
+    batch_staging: Path,
+    spec: GenerationSpec,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    *,
+    known_complete_shas: set[str],
+) -> _StagedSource:
+    """Decode, sample, thumbnail, and embed one source in staging outside writer locks."""
+    video = Path(video)
+    display_path = str(video)
+    source_sha256 = ""
+    staging = batch_staging / f"source-{uuid.uuid4().hex[:12]}"
+    try:
+        _row_width_bytes(spec)
+        staging.mkdir(parents=True, exist_ok=True)
+        observation, initial_fingerprint = _copy_source_snapshot(
+            video, staging / "source.snapshot"
+        )
+        source_sha256 = observation.source_sha256
+        snapshot = staging / "source.snapshot"
+        if source_sha256 in known_complete_shas:
+            return _StagedSource(
+                video=video,
+                display_path=display_path,
+                source_sha256=source_sha256,
+                observation=observation,
+                initial_fingerprint=initial_fingerprint,
+                snapshot=snapshot,
+                reused_from_preflight=True,
+            )
+
+        stream = probe_stream(snapshot)
+        frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
+        if not frames:
+            raise ValueError("NO_SAMPLES")
+
+        thumbnail_paths: list[Path] = []
+        samples: list[PersistedSample] = []
+        for index, frame in enumerate(frames):
+            thumbnail = staging / "thumbs" / f"{index:06d}.jpg"
+            make_thumbnail(frame.image_path, thumbnail)
+            thumbnail_paths.append(thumbnail)
+            samples.append(
+                PersistedSample(
+                    pts=frame.pts,
+                    timebase_num=frame.timebase_num,
+                    timebase_den=frame.timebase_den,
+                    pts_time=frame.pts_time,
+                    timestamp_human=frame.timestamp_human,
+                    thumbnail_stage_path=thumbnail,
+                )
+            )
+
+        vectors = _validate_vectors(
+            np.asarray(image_embedder([f.image_path for f in frames])),
+            len(samples),
+            expected_dim=spec.space.embedding_dim,
+        )
+        known_complete_shas.add(source_sha256)
+        return _StagedSource(
+            video=video,
+            display_path=display_path,
+            source_sha256=source_sha256,
+            observation=observation,
+            initial_fingerprint=initial_fingerprint,
+            snapshot=snapshot,
+            stream=stream,
+            samples=samples,
+            thumbnail_paths=thumbnail_paths,
+            vectors=vectors,
+        )
+    except Exception as exc:  # noqa: BLE001 - isolate per-source failure
+        error = f"{type(exc).__name__}:{exc}"
+        if len(error) > 500:
+            error = error[:497] + "..."
+        return _StagedSource(
+            video=video,
+            display_path=display_path,
+            source_sha256=source_sha256,
+            error=error,
+        )
+
+
+def _commit_staged_source(
+    staged: _StagedSource,
+    generation: GenerationPaths,
+    spec: GenerationSpec,
+    *,
+    row_width_bytes: int,
+    _v2_write_permit: object | None = None,
+) -> SourceIndexResult:
+    """Commit one pre-staged source under the exclusive generation commit lock."""
+    if staged.error is not None:
+        try:
+            _record_failure(
+                generation,
+                staged.video,
+                staged.source_sha256,
+                RuntimeError(staged.error),
+                _v2_write_permit=_v2_write_permit,
+            )
+        except Exception:
+            pass
+        return SourceIndexResult(
+            staged.display_path, staged.source_sha256, "FAILED", None, None, staged.error
+        )
+
+    assert staged.observation is not None and staged.initial_fingerprint is not None
+    try:
+        conn = connect_db(generation, _v2_write_permit=_v2_write_permit)
+        try:
+            reconcile_vector_tail(
+                generation, conn, row_width_bytes, _v2_write_permit=_v2_write_permit
+            )
+            existing = conn.execute(
+                "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
+                (staged.source_sha256,),
+            ).fetchone()
+            if existing is not None and existing["state"] == "COMPLETE":
+                disposition = (
+                    "REUSED_DUPLICATE"
+                    if _is_new_location(conn, staged.video, staged.source_sha256)
+                    else "SKIPPED_UNCHANGED"
+                )
+                _check_locator_for_change_detection(
+                    staged.observation, staged.initial_fingerprint
+                )
+                with conn:
+                    _upsert_location(conn, staged.observation)
+                return SourceIndexResult(
+                    staged.display_path,
+                    staged.source_sha256,
+                    disposition,
+                    int(existing["row_start"]),
+                    int(existing["row_end"]),
+                    None,
+                )
+
+            if (
+                staged.reused_from_preflight
+                or staged.snapshot is None
+                or staged.stream is None
+                or staged.samples is None
+                or staged.thumbnail_paths is None
+                or staged.vectors is None
+            ):
+                raise ValueError("STAGED_SOURCE_MISSING_EMBEDDINGS")
+
+            _check_locator_for_change_detection(
+                staged.observation, staged.initial_fingerprint
+            )
+            _mark_in_progress(conn, staged.snapshot, staged.source_sha256, staged.stream)
+            reconcile_vector_tail(
+                generation, conn, row_width_bytes, _v2_write_permit=_v2_write_permit
+            )
+            row_start, row_end = append_source_segment(
+                generation,
+                conn,
+                source_sha256=staged.source_sha256,
+                source_metadata=_source_metadata(staged.snapshot, staged.stream),
+                samples=staged.samples,
+                normalized_vectors=staged.vectors,
+                expected_dim=spec.space.embedding_dim,
+                stream_index=staged.stream.stream_index,
+                _v2_write_permit=_v2_write_permit,
+            )
+            with conn:
+                _upsert_location(conn, staged.observation)
+                _supersede_unreferenced_objects(conn, staged.source_sha256)
+        finally:
+            conn.close()
+
+        _publish_thumbnails(generation, row_start, staged.thumbnail_paths)
+        return SourceIndexResult(
+            staged.display_path, staged.source_sha256, "INDEXED", row_start, row_end, None
+        )
+    except Exception as exc:  # noqa: BLE001 - isolate per-source failure
+        try:
+            _record_failure(
+                generation,
+                staged.video,
+                staged.source_sha256,
+                exc,
+                _v2_write_permit=_v2_write_permit,
+            )
+        except Exception:
+            pass
+        error = f"{type(exc).__name__}:{exc}"
+        if len(error) > 500:
+            error = error[:497] + "..."
+        return SourceIndexResult(
+            staged.display_path, staged.source_sha256, "FAILED", None, None, error
+        )
+
+
+def index_source_batch(
+    input_paths: Sequence[Path],
+    index_root: Path,
+    spec: GenerationSpec,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | object,
+    *,
+    base_attestation_sha256: str | None = None,
+    execution_authorization_ref: str | None = None,
+) -> IndexSummary:
+    """Index an explicit ordered sequence of authorized inputs in one generation commit."""
+    authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
+    session = image_embedder
+    if authentic_v2 and not is_loader_issued_authentic_session(session):
+        raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
+    if authentic_v2 and not authentic_session_matches_space(session, spec.space):
+        raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+    if authentic_v2 and not execution_authorization_ref:
+        raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
+    if authentic_v2:
+        image_embedder = session.embed_images
+
+    resolved_root = Path(index_root)
+    paths_tuple = tuple(Path(path) for path in input_paths)
+
+    if not authentic_v2:
+        with _index_generation_lock(
+            resolved_root, spec, session=None, base_attestation_sha256=base_attestation_sha256,
+        ) as (generation, _prior_attestation):
+            conn = connect_db(generation)
+            try:
+                reconcile_vector_tail(generation, conn, _row_width_bytes(spec))
+            finally:
+                conn.close()
+            results = tuple(
+                index_one_source(video, generation, spec, image_embedder)
+                for video in paths_tuple
+            )
+        return IndexSummary(
+            generation_id=spec.generation_id,
+            indexed=sum(1 for r in results if r.disposition == "INDEXED"),
+            skipped=sum(1 for r in results if r.disposition == "SKIPPED_UNCHANGED"),
+            reused=sum(1 for r in results if r.disposition == "REUSED_DUPLICATE"),
+            failed=sum(1 for r in results if r.disposition == "FAILED"),
+            results=results,
+        )
+
+    # Schema v2 path: stage decode/sample/embed OUTSIDE exclusive locks so
+    # concurrent v2 readers do not block during ingest, then acquire exclusive
+    # locks only for commit, WAL truncation checkpoint, and single receipt seal.
+    batch_staging, known_complete_shas = _preflight_v2_batch_staging(
+        resolved_root, spec, base_attestation_sha256=base_attestation_sha256
+    )
+    row_width_bytes = _row_width_bytes(spec)
+    try:
+        staged_items = tuple(
+            _stage_one_source(
+                video,
+                batch_staging,
+                spec,
+                image_embedder,
+                known_complete_shas=known_complete_shas,
+            )
+            for video in paths_tuple
+        )
+        with _index_generation_lock(
+            resolved_root,
+            spec,
+            session=session,
+            base_attestation_sha256=base_attestation_sha256,
+        ) as (generation, prior_attestation):
+            conn = connect_db(generation, _v2_write_permit=_V2_WRITE_PERMIT)
+            try:
+                reconcile_vector_tail(
+                    generation, conn, row_width_bytes, _v2_write_permit=_V2_WRITE_PERMIT
+                )
+            finally:
+                conn.close()
+
+            results = tuple(
+                _commit_staged_source(
+                    staged,
+                    generation,
+                    spec,
+                    row_width_bytes=row_width_bytes,
+                    _v2_write_permit=_V2_WRITE_PERMIT,
+                )
+                for staged in staged_items
+            )
+            if not any(result.disposition == "FAILED" for result in results):
+                conn = connect_db(generation, _v2_write_permit=_V2_WRITE_PERMIT)
+                try:
+                    busy, frames, checkpointed = conn.execute(
+                        "PRAGMA wal_checkpoint(TRUNCATE)"
+                    ).fetchone()
+                    if busy or (frames >= 0 and checkpointed != frames):
+                        raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
+                finally:
+                    conn.close()
+                from persistent_local_index.generation_provenance import (
+                    artifact_set,
+                    finalize_generation_receipt,
+                    seal_generation_artifacts,
+                )
+
+                computed_artifact_set = artifact_set(generation, spec)
+                unchanged = bool(prior_attestation) and (
+                    prior_attestation.receipt.get("artifacts") == computed_artifact_set[0]
+                )
+                if unchanged:
+                    seal_generation_artifacts(generation)
+                else:
+                    finalize_generation_receipt(
+                        generation,
+                        spec,
+                        session=session,
+                        revision=(
+                            int(prior_attestation.receipt.get("artifact_revision", 0)) + 1
+                            if prior_attestation
+                            else 1
+                        ),
+                        base_receipt_sha256=(
+                            prior_attestation.receipt_sha256 if prior_attestation else None
+                        ),
+                        base_attestation_sha256=base_attestation_sha256,
+                        execution_authorization_ref=execution_authorization_ref,
+                        precomputed_artifact_set=computed_artifact_set,
+                    )
+    finally:
+        shutil.rmtree(batch_staging, ignore_errors=True)
+        # Clean up temporary .staging parent if empty (used only before first v2 creation).
+        staging_parent = batch_staging.parent
+        if staging_parent.name == ".staging":
+            try:
+                staging_parent.rmdir()
+            except OSError:
+                pass
+
+    return IndexSummary(
+        generation_id=spec.generation_id,
+        indexed=sum(1 for r in results if r.disposition == "INDEXED"),
+        skipped=sum(1 for r in results if r.disposition == "SKIPPED_UNCHANGED"),
+        reused=sum(1 for r in results if r.disposition == "REUSED_DUPLICATE"),
+        failed=sum(1 for r in results if r.disposition == "FAILED"),
+        results=results,
+    )
 
 
 def index_inputs(
@@ -539,73 +949,19 @@ def index_inputs(
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
     authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
-    session = image_embedder
-    if authentic_v2 and not is_loader_issued_authentic_session(session):
+    if authentic_v2 and not is_loader_issued_authentic_session(image_embedder):
         raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
-    if authentic_v2 and not authentic_session_matches_space(session, spec.space):
+    if authentic_v2 and not authentic_session_matches_space(image_embedder, spec.space):
         raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
     if authentic_v2 and not execution_authorization_ref:
         raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
-    if authentic_v2:
-        image_embedder = session.embed_images
-    with _index_generation_lock(
-        Path(index_root), spec, session=session if authentic_v2 else None,
+    return index_source_batch(
+        discover_inputs(input_path),
+        index_root,
+        spec,
+        image_embedder,
         base_attestation_sha256=base_attestation_sha256,
-    ) as (generation, prior_attestation):
-        conn = connect_db(
-            generation,
-            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-        )
-        try:
-            reconcile_vector_tail(
-                generation, conn, _row_width_bytes(spec),
-                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-            )
-        finally:
-            conn.close()
-
-        results = tuple(
-            index_one_source(
-                video, generation, spec, image_embedder,
-                _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
-            )
-            for video in discover_inputs(input_path)
-        )
-        if authentic_v2 and not any(result.disposition == "FAILED" for result in results):
-            conn = connect_db(
-                generation,
-                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-            )
-            try:
-                busy, frames, checkpointed = conn.execute(
-                    "PRAGMA wal_checkpoint(TRUNCATE)"
-                ).fetchone()
-                if busy or (frames >= 0 and checkpointed != frames):
-                    raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
-            finally:
-                conn.close()
-            from persistent_local_index.generation_provenance import finalize_generation_receipt
-            from persistent_local_index.generation_provenance import artifact_set
-            unchanged = bool(prior_attestation) and (
-                prior_attestation.receipt.get("artifacts") == artifact_set(generation, spec)[0]
-            )
-            if not unchanged:
-                finalize_generation_receipt(
-                    generation, spec, session=session,
-                    revision=(int(prior_attestation.receipt.get("artifact_revision", 0)) + 1
-                              if prior_attestation else 1),
-                    base_receipt_sha256=(prior_attestation.receipt_sha256 if prior_attestation else None),
-                    base_attestation_sha256=base_attestation_sha256,
-                    execution_authorization_ref=execution_authorization_ref,
-                )
-
-    return IndexSummary(
-        generation_id=spec.generation_id,
-        indexed=sum(1 for r in results if r.disposition == "INDEXED"),
-        skipped=sum(1 for r in results if r.disposition == "SKIPPED_UNCHANGED"),
-        reused=sum(1 for r in results if r.disposition == "REUSED_DUPLICATE"),
-        failed=sum(1 for r in results if r.disposition == "FAILED"),
-        results=results,
+        execution_authorization_ref=execution_authorization_ref,
     )
 
 
@@ -641,8 +997,14 @@ def _index_generation_lock(
             _reject_sibling_generation_with_other_space(generations, spec)
             lock.__enter__()
             lock_acquired = True
-            from persistent_local_index.generation_provenance import verify_generation_attestation
-            verified = verify_generation_attestation(generation, base_attestation_sha256)
+            from persistent_local_index.generation_provenance import (
+                unseal_generation_artifacts_for_write,
+                verify_generation_attestation,
+            )
+            verified = verify_generation_attestation(
+                generation, base_attestation_sha256, verification_mode="sealed_header"
+            )
+            unseal_generation_artifacts_for_write(generation)
             opened = _open_generation_after_checks(index_root, spec)
             yield opened, verified
         finally:
@@ -679,8 +1041,14 @@ def _index_generation_lock(
     verified = None
     try:
         if trusted_v2 and target.exists() and base_attestation_sha256:
-            from persistent_local_index.generation_provenance import verify_generation_attestation
-            verified = verify_generation_attestation(generation, base_attestation_sha256)
+            from persistent_local_index.generation_provenance import (
+                unseal_generation_artifacts_for_write,
+                verify_generation_attestation,
+            )
+            verified = verify_generation_attestation(
+                generation, base_attestation_sha256, verification_mode="sealed_header"
+            )
+            unseal_generation_artifacts_for_write(generation)
             generation = _open_generation_after_checks(index_root, spec)
         yield generation, verified
     finally:

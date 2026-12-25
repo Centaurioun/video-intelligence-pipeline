@@ -731,6 +731,41 @@ def _query_generation_locked(
         close()
 
 
+def _resolve_query_verification_mode(
+    paths: GenerationPaths, verification_mode: str | None
+) -> str:
+    from persistent_local_index.generation_provenance import (
+        VERIFICATION_MODES,
+        is_generation_sealed_readonly,
+    )
+
+    if verification_mode is not None:
+        if verification_mode not in VERIFICATION_MODES:
+            raise ValueError(f"PROVENANCE_VERIFICATION_MODE_INVALID:{verification_mode!r}")
+        return verification_mode
+    return "sealed_header" if is_generation_sealed_readonly(paths) else "full"
+
+
+def _invoke_attestation_verifier(
+    attestation_verifier: Callable[..., object],
+    paths: GenerationPaths,
+    expected_attestation_sha256: str,
+    verification_mode: str,
+) -> object:
+    try:
+        sig = inspect.signature(attestation_verifier)
+        accepts_mode = "verification_mode" in sig.parameters or any(
+            p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+        )
+    except (TypeError, ValueError):
+        accepts_mode = False
+    if accepts_mode:
+        return attestation_verifier(
+            paths, expected_attestation_sha256, verification_mode=verification_mode
+        )
+    return attestation_verifier(paths, expected_attestation_sha256)
+
+
 def _query_generation_with_verifier(
     index_root: Path,
     live_spec: GenerationSpec,
@@ -739,7 +774,8 @@ def _query_generation_with_verifier(
     *,
     top_k: int,
     expected_attestation_sha256: str | None = None,
-    attestation_verifier: Callable[[GenerationPaths, str], object],
+    attestation_verifier: Callable[..., object],
+    verification_mode: str | None = None,
 ) -> dict[str, tuple[SearchHit, ...]]:
     """Verify v2 trust under a shared lock before constructing the text encoder."""
     if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
@@ -758,7 +794,10 @@ def _query_generation_with_verifier(
     )
     with root_context:
         with WriterLock.existing_shared(paths.lock):
-            attestation_verifier(paths, expected_attestation_sha256)
+            effective_mode = _resolve_query_verification_mode(paths, verification_mode)
+            _invoke_attestation_verifier(
+                attestation_verifier, paths, expected_attestation_sha256, effective_mode
+            )
             encoder = text_embedder()
             return _query_generation_locked(index_root, live_spec, texts, encoder, top_k=top_k)
 
@@ -771,6 +810,7 @@ def query_generation(
     *,
     top_k: int,
     expected_attestation_sha256: str | None = None,
+    verification_mode: str | None = None,
 ) -> dict[str, tuple[SearchHit, ...]]:
     if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
         return _query_generation_locked(index_root, live_spec, texts, text_embedder, top_k=top_k)
@@ -781,6 +821,7 @@ def query_generation(
         index_root, live_spec, texts, text_embedder, top_k=top_k,
         expected_attestation_sha256=expected_attestation_sha256,
         attestation_verifier=verify_generation_attestation,
+        verification_mode=verification_mode,
     )
 
 
@@ -1505,6 +1546,7 @@ def query_generation_with_locations(
     *,
     top_k: int,
     expected_attestation_sha256: str | None = None,
+    verification_mode: str | None = None,
 ) -> dict[str, tuple[LocatedSearchHit, ...]]:
     """Read-only generation query returning all UTF-8 sorted registered locations per hit."""
     if type(top_k) is not int or top_k < 1:
@@ -1528,7 +1570,10 @@ def query_generation_with_locations(
     )
     with root_context:
         with WriterLock.existing_shared(paths.lock):
-            verify_generation_attestation(paths, expected_attestation_sha256)
+            effective_mode = _resolve_query_verification_mode(paths, verification_mode)
+            verify_generation_attestation(
+                paths, expected_attestation_sha256, verification_mode=effective_mode
+            )
             encoder = _resolve_verified_encoder(text_embedder)
             return _query_generation_with_locations_locked(
                 index_root, live_spec, texts, encoder, top_k=top_k

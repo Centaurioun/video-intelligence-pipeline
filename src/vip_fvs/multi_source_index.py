@@ -398,6 +398,98 @@ def _summary_entry(summary):
     return summary
 
 
+def _summary_entries(summary, expected_count: int):
+    """Extract ordered per-source results from a batch engine summary."""
+    results = getattr(summary, "results", None)
+    if results is None:
+        if expected_count == 1:
+            return (summary,)
+        raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
+    if len(results) != expected_count:
+        raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
+    return tuple(results)
+
+
+def _validate_indexed_entry(
+    entry: SourceManifestEntry,
+    indexed: Any,
+    *,
+    opted_in: bool,
+) -> MultiSourceEntryResult:
+    disposition = getattr(indexed, "disposition", None)
+    if not isinstance(disposition, str) or not disposition:
+        raise ValueError("ENGINE_DISPOSITION_MISSING")
+    observed_digest = getattr(indexed, "source_sha256", None)
+    if observed_digest != entry.source_sha256:
+        if opted_in:
+            raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
+        return _entry_result(
+            entry,
+            "REFUSED",
+            error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX",
+        )
+    source_path = getattr(indexed, "path", str(entry.source_path))
+    if str(source_path) != str(entry.source_path):
+        raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
+    return _entry_result(
+        entry,
+        disposition,
+        row_start=getattr(indexed, "row_start", None),
+        row_end=getattr(indexed, "row_end", None),
+        error=getattr(indexed, "error", None),
+    )
+
+
+def _engine_supports_batch(engine: SemanticIndexEngine) -> bool:
+    if not callable(getattr(engine, "index_sources", None)):
+        return False
+    instance_dict = getattr(engine, "__dict__", None)
+    if (
+        isinstance(instance_dict, dict)
+        and "index_source" in instance_dict
+        and "index_sources" not in instance_dict
+    ):
+        return False
+    return True
+
+
+def _invoke_engine_batch(
+    engine: SemanticIndexEngine,
+    paths: Sequence[Path],
+    index_root: Path,
+    spec: Any,
+    image_embedder: ImageEmbedder,
+    *,
+    base_attestation_sha256: str | None = None,
+    execution_authorization_ref: str | None = None,
+):
+    batch_fn = getattr(engine, "index_sources")
+    kwargs: dict[str, Any] = {}
+    if base_attestation_sha256 is not None:
+        kwargs["base_attestation_sha256"] = base_attestation_sha256
+    if execution_authorization_ref is not None:
+        kwargs["execution_authorization_ref"] = execution_authorization_ref
+    return batch_fn(paths, Path(index_root), spec, image_embedder, **kwargs)
+
+
+def _invoke_engine_single(
+    engine: SemanticIndexEngine,
+    path: Path,
+    index_root: Path,
+    spec: Any,
+    image_embedder: ImageEmbedder,
+    *,
+    base_attestation_sha256: str | None = None,
+    execution_authorization_ref: str | None = None,
+):
+    kwargs: dict[str, Any] = {}
+    if base_attestation_sha256 is not None:
+        kwargs["base_attestation_sha256"] = base_attestation_sha256
+    if execution_authorization_ref is not None:
+        kwargs["execution_authorization_ref"] = execution_authorization_ref
+    return engine.index_source(path, Path(index_root), spec, image_embedder, **kwargs)
+
+
 def index_multi_source_manifest(
     manifest: MultiSourceManifest,
     *,
@@ -408,6 +500,8 @@ def index_multi_source_manifest(
     authorize_source: SourceUseAuthorizer,
     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
+    base_attestation_sha256: str | None = None,
+    execution_authorization_ref: str | None = None,
     _defer_manifest_binding: bool = False,
 ) -> MultiSourceIndexResult:
     """Index exactly the authorized, digest-current files in ``manifest``.
@@ -452,91 +546,146 @@ def index_multi_source_manifest(
         raise ValueError("ENGINE_SPACE_ID_MISSING")
     _validate_generation_tree_nofollow(index_root, generation_id)
 
-    results: list[MultiSourceEntryResult] = []
-    for entry in manifest.entries:
-        if opted_in:
-            # Authorization and digest checks were completed for the whole batch.
+    has_batch_engine = _engine_supports_batch(engine)
+    ordered_results: list[MultiSourceEntryResult | None] = [None] * len(manifest.entries)
+
+    if opted_in:
+        # Authorization and digest checks were completed for the whole batch.
+        if has_batch_engine and manifest.entries:
             try:
-                summary = engine.index_source(Path(entry.source_path), Path(index_root), spec, image_embedder)
-                indexed = _summary_entry(summary)
-                disposition = getattr(indexed, "disposition", None)
-                if not isinstance(disposition, str) or not disposition:
-                    raise ValueError("ENGINE_DISPOSITION_MISSING")
-                observed_digest = getattr(indexed, "source_sha256", None)
-                if observed_digest != entry.source_sha256:
-                    raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
-                source_path = getattr(indexed, "path", str(entry.source_path))
-                if str(source_path) != str(entry.source_path):
-                    raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
-                results.append(_entry_result(entry, disposition,
-                    row_start=getattr(indexed, "row_start", None),
-                    row_end=getattr(indexed, "row_end", None),
-                    error=getattr(indexed, "error", None)))
+                summary = _invoke_engine_batch(
+                    engine,
+                    [Path(entry.source_path) for entry in manifest.entries],
+                    Path(index_root),
+                    spec,
+                    image_embedder,
+                    base_attestation_sha256=base_attestation_sha256,
+                    execution_authorization_ref=execution_authorization_ref,
+                )
+                indexed_entries = _summary_entries(summary, len(manifest.entries))
+                for idx, (entry, indexed) in enumerate(zip(manifest.entries, indexed_entries)):
+                    try:
+                        ordered_results[idx] = _validate_indexed_entry(
+                            entry, indexed, opted_in=True
+                        )
+                    except Exception as exc:  # noqa: BLE001 - preserve ordered batch result
+                        ordered_results[idx] = _entry_result(
+                            entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
+                        )
             except Exception as exc:  # noqa: BLE001 - preserve ordered batch result
-                results.append(_entry_result(entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"))
-            continue
-        try:
-            authorized = authorize_source(entry)
-        except Exception as exc:  # noqa: BLE001 - this source must fail closed
-            results.append(_entry_result(
-                entry, "FAILED", error=f"AUTHORIZATION_CHECK_FAILED:{type(exc).__name__}"
-            ))
-            continue
-        if authorized is not True:
-            results.append(_entry_result(entry, "REFUSED", error="SOURCE_USE_NOT_AUTHORIZED"))
-            continue
-
-        path = entry.source_path
-        try:
-            actual_digest = _digest_file(path)
-        except ValueError as exc:
-            code = str(exc)
-            if code in {"SOURCE_SYMLINK_REFUSED", "SOURCE_HARDLINK_REFUSED", "SOURCE_UNREADABLE"}:
-                results.append(_entry_result(entry, "FAILED", error="SOURCE_NOT_REGULAR_FILE"))
-            else:
-                results.append(_entry_result(entry, "FAILED", error=f"SOURCE_UNREADABLE:{code}"))
-            continue
-        except OSError as exc:
-            results.append(_entry_result(
-                entry, "FAILED", error=f"SOURCE_UNREADABLE:{type(exc).__name__}"
-            ))
-            continue
-        if actual_digest != entry.source_sha256:
-            results.append(_entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH"))
-            continue
-
-        try:
-            summary = engine.index_source(
-                path, Path(index_root), spec, image_embedder
-            )
-            indexed = _summary_entry(summary)
-            disposition = getattr(indexed, "disposition", None)
-            if not isinstance(disposition, str) or not disposition:
-                raise ValueError("ENGINE_DISPOSITION_MISSING")
-            observed_digest = getattr(indexed, "source_sha256", None)
-            if observed_digest != entry.source_sha256:
-                results.append(_entry_result(
-                    entry,
-                    "REFUSED",
-                    error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX",
-                ))
+                error_text = f"INDEX_FAILED:{type(exc).__name__}:{exc}"
+                for idx, entry in enumerate(manifest.entries):
+                    ordered_results[idx] = _entry_result(entry, "FAILED", error=error_text)
+        else:
+            for idx, entry in enumerate(manifest.entries):
+                try:
+                    summary = _invoke_engine_single(
+                        engine,
+                        Path(entry.source_path),
+                        Path(index_root),
+                        spec,
+                        image_embedder,
+                        base_attestation_sha256=base_attestation_sha256,
+                        execution_authorization_ref=execution_authorization_ref,
+                    )
+                    indexed = _summary_entry(summary)
+                    ordered_results[idx] = _validate_indexed_entry(
+                        entry, indexed, opted_in=True
+                    )
+                except Exception as exc:  # noqa: BLE001 - preserve ordered batch result
+                    ordered_results[idx] = _entry_result(
+                        entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
+                    )
+    else:
+        eligible: list[tuple[int, SourceManifestEntry]] = []
+        for idx, entry in enumerate(manifest.entries):
+            try:
+                authorized = authorize_source(entry)
+            except Exception as exc:  # noqa: BLE001 - this source must fail closed
+                ordered_results[idx] = _entry_result(
+                    entry, "FAILED", error=f"AUTHORIZATION_CHECK_FAILED:{type(exc).__name__}"
+                )
                 continue
-            row_start = getattr(indexed, "row_start", None)
-            row_end = getattr(indexed, "row_end", None)
-            source_path = getattr(indexed, "path", str(path))
-            if str(source_path) != str(path):
-                raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
-            results.append(_entry_result(
-                entry,
-                disposition,
-                row_start=row_start,
-                row_end=row_end,
-                error=getattr(indexed, "error", None),
-            ))
-        except Exception as exc:  # noqa: BLE001 - isolate independent source errors
-            results.append(_entry_result(
-                entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
-            ))
+            if authorized is not True:
+                ordered_results[idx] = _entry_result(
+                    entry, "REFUSED", error="SOURCE_USE_NOT_AUTHORIZED"
+                )
+                continue
+
+            path = entry.source_path
+            try:
+                actual_digest = _digest_file(path)
+            except ValueError as exc:
+                code = str(exc)
+                if code in {"SOURCE_SYMLINK_REFUSED", "SOURCE_HARDLINK_REFUSED", "SOURCE_UNREADABLE"}:
+                    ordered_results[idx] = _entry_result(
+                        entry, "FAILED", error="SOURCE_NOT_REGULAR_FILE"
+                    )
+                else:
+                    ordered_results[idx] = _entry_result(
+                        entry, "FAILED", error=f"SOURCE_UNREADABLE:{code}"
+                    )
+                continue
+            except OSError as exc:
+                ordered_results[idx] = _entry_result(
+                    entry, "FAILED", error=f"SOURCE_UNREADABLE:{type(exc).__name__}"
+                )
+                continue
+            if actual_digest != entry.source_sha256:
+                ordered_results[idx] = _entry_result(
+                    entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH"
+                )
+                continue
+            eligible.append((idx, entry))
+
+        if has_batch_engine and eligible:
+            try:
+                summary = _invoke_engine_batch(
+                    engine,
+                    [Path(entry.source_path) for _, entry in eligible],
+                    Path(index_root),
+                    spec,
+                    image_embedder,
+                    base_attestation_sha256=base_attestation_sha256,
+                    execution_authorization_ref=execution_authorization_ref,
+                )
+                indexed_entries = _summary_entries(summary, len(eligible))
+                for (idx, entry), indexed in zip(eligible, indexed_entries):
+                    try:
+                        ordered_results[idx] = _validate_indexed_entry(
+                            entry, indexed, opted_in=False
+                        )
+                    except Exception as exc:  # noqa: BLE001 - isolate independent source errors
+                        ordered_results[idx] = _entry_result(
+                            entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
+                        )
+            except Exception as exc:  # noqa: BLE001 - isolate independent source errors
+                error_text = f"INDEX_FAILED:{type(exc).__name__}:{exc}"
+                for idx, entry in eligible:
+                    ordered_results[idx] = _entry_result(entry, "FAILED", error=error_text)
+        else:
+            for idx, entry in eligible:
+                path = entry.source_path
+                try:
+                    summary = _invoke_engine_single(
+                        engine,
+                        path,
+                        Path(index_root),
+                        spec,
+                        image_embedder,
+                        base_attestation_sha256=base_attestation_sha256,
+                        execution_authorization_ref=execution_authorization_ref,
+                    )
+                    indexed = _summary_entry(summary)
+                    ordered_results[idx] = _validate_indexed_entry(
+                        entry, indexed, opted_in=False
+                    )
+                except Exception as exc:  # noqa: BLE001 - isolate independent source errors
+                    ordered_results[idx] = _entry_result(
+                        entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
+                    )
+
+    results = [item for item in ordered_results if item is not None]
 
     result = MultiSourceIndexResult(
         manifest_digest=manifest.manifest_digest,

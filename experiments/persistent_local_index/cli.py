@@ -274,6 +274,7 @@ def _cmd_query(args) -> int:
     results = query_generation(
         Path(args.index_root), spec, texts, embedder, top_k=args.top_k,
         expected_attestation_sha256=expected_attestation if authentic_siglip2 else None,
+        verification_mode=getattr(args, "verification_mode", None) if authentic_siglip2 else None,
     )
     print(json.dumps({
         "ok": True, "generation_id": spec.generation_id, "device": device,
@@ -285,6 +286,47 @@ def _cmd_query(args) -> int:
              "timebase_den": hit.timebase_den, "timestamp_human": hit.timestamp_human,
              "thumbnail_path": hit.thumbnail_path, "thumbnail_status": hit.thumbnail_status}
             for hit in hits]} for query, hits in results.items()},
+    }, indent=2))
+    return 0
+
+
+def _cmd_verify(args) -> int:
+    from persistent_local_index.generation_provenance import verify_generation_attestation
+    from persistent_local_index.storage import WriterLock, generation_paths
+
+    index_root = Path(args.index_root)
+    attestation_sha = args.generation_attestation_sha256
+    generation_id = getattr(args, "generation_id", None)
+    if generation_id:
+        generation_root = index_root / "generations" / generation_id
+        if not (generation_root / "manifest.json").is_file():
+            raise ValueError(f"NO_GENERATION_FOUND:{generation_root}")
+    else:
+        candidates = _existing_generations(index_root)
+        matches = [
+            candidate_root
+            for candidate_root, _candidate in candidates
+            if (candidate_root / "provenance" / "attestations" / f"{attestation_sha}.json").is_file()
+        ]
+        if len(matches) != 1:
+            raise ValueError(f"ATTESTATION_GENERATION_MATCH_COUNT:{len(matches)}")
+        generation_root = matches[0]
+
+    paths = generation_paths(generation_root)
+    mode = "full" if getattr(args, "deep", False) else "sealed_header"
+    with WriterLock.existing_shared(index_root / "generations" / ".creation.lock"):
+        with WriterLock.existing_shared(paths.lock):
+            verified = verify_generation_attestation(
+                paths, attestation_sha, verification_mode=mode
+            )
+    print(json.dumps({
+        "ok": True,
+        "generation_id": verified.generation_id,
+        "attestation_sha256": verified.attestation_sha256,
+        "receipt_sha256": verified.receipt_sha256,
+        "verification_mode": mode,
+        "committed_rows": verified.receipt["committed_rows"],
+        "committed_vector_bytes": verified.receipt["committed_vector_bytes"],
     }, indent=2))
     return 0
 
@@ -306,7 +348,14 @@ def build_parser() -> argparse.ArgumentParser:
     query.add_argument("--model-revision", default=""); query.add_argument("--query", action="append", required=True)
     query.add_argument("--top-k", type=int, default=5); query.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     query.add_argument("--generation-attestation-sha256")
+    query.add_argument("--verification-mode", choices=["sealed_header", "full"], default=None)
     query.add_argument("--fake-embedder", action="store_true", help=argparse.SUPPRESS); query.set_defaults(handler=_cmd_query)
+    verify = subcommands.add_parser("verify", help="verify a sealed schema v2 generation attestation")
+    verify.add_argument("--index-root", required=True)
+    verify.add_argument("--generation-attestation-sha256", required=True)
+    verify.add_argument("--generation-id", default=None)
+    verify.add_argument("--deep", action="store_true", help="perform full-file SHA-256 cryptographic audit")
+    verify.set_defaults(handler=_cmd_verify)
     return parser
 
 

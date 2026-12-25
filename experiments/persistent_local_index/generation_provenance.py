@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import stat
 import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -19,6 +20,98 @@ from persistent_local_index.storage import (
     require_committed_geometry,
 )
 from persistent_local_index.siglip2_native import authentic_session_matches_space
+
+VERIFICATION_MODES = ("full", "sealed_header")
+_WRITE_MODE_BITS = stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH
+_ARTIFACT_NAMES = ("manifest", "database", "vectors")
+
+
+def _validate_verification_mode(verification_mode: str) -> str:
+    if verification_mode not in VERIFICATION_MODES:
+        raise ValueError(f"PROVENANCE_VERIFICATION_MODE_INVALID:{verification_mode!r}")
+    return verification_mode
+
+
+def _is_hex_sha256(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(c in "0123456789abcdef" for c in value)
+    )
+
+
+def _sealed_artifact_paths(paths: GenerationPaths) -> tuple[Path, Path, Path]:
+    return (paths.manifest, paths.database, paths.vectors)
+
+
+def seal_generation_artifacts(paths: GenerationPaths) -> None:
+    """Clear write permission bits on sealed generation artifacts."""
+    for artifact_path in _sealed_artifact_paths(paths):
+        if not artifact_path.is_file():
+            raise ValueError(f"PROVENANCE_ARTIFACT_MISSING:{artifact_path.name}")
+        current_mode = stat.S_IMODE(artifact_path.stat().st_mode)
+        readonly_mode = current_mode & ~_WRITE_MODE_BITS
+        if readonly_mode != current_mode:
+            os.chmod(artifact_path, readonly_mode)
+
+
+def unseal_generation_artifacts_for_write(paths: GenerationPaths) -> None:
+    """Restore owner write permission on sealed artifacts under an exclusive commit lock."""
+    for artifact_path in _sealed_artifact_paths(paths):
+        if not artifact_path.is_file():
+            continue
+        current_mode = stat.S_IMODE(artifact_path.stat().st_mode)
+        writable_mode = current_mode | stat.S_IWUSR
+        if writable_mode != current_mode:
+            os.chmod(artifact_path, writable_mode)
+
+
+def is_generation_sealed_readonly(paths: GenerationPaths) -> bool:
+    """Return True iff sealed generation files exist, are read-only, and have no WAL/SHM."""
+    if Path(str(paths.database) + "-wal").exists() or Path(str(paths.database) + "-shm").exists():
+        return False
+    for artifact_path in _sealed_artifact_paths(paths):
+        try:
+            info = artifact_path.stat()
+        except OSError:
+            return False
+        if not stat.S_ISREG(info.st_mode) or (stat.S_IMODE(info.st_mode) & _WRITE_MODE_BITS) != 0:
+            return False
+    return True
+
+
+def _assert_sealed_files_read_only(
+    paths: GenerationPaths,
+    *,
+    receipt_path: Path | None = None,
+    attestation_path: Path | None = None,
+) -> None:
+    targets: list[Path] = list(_sealed_artifact_paths(paths))
+    if receipt_path is not None:
+        targets.append(receipt_path)
+    if attestation_path is not None:
+        targets.append(attestation_path)
+    for target in targets:
+        if not target.is_file():
+            raise ValueError(f"PROVENANCE_ARTIFACT_MISSING:{target.name}")
+        if (stat.S_IMODE(target.stat().st_mode) & _WRITE_MODE_BITS) != 0:
+            raise ValueError(f"PROVENANCE_ARTIFACT_WRITABLE:{target.name}")
+
+
+def _validate_artifact_map(artifacts: object) -> dict[str, dict[str, object]]:
+    if not isinstance(artifacts, Mapping) or set(artifacts.keys()) != set(_ARTIFACT_NAMES):
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+    validated: dict[str, dict[str, object]] = {}
+    for name in _ARTIFACT_NAMES:
+        entry = artifacts.get(name)
+        if not isinstance(entry, Mapping):
+            raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+        digest = entry.get("sha256")
+        size = entry.get("size_bytes")
+        if not _is_hex_sha256(digest) or type(size) is not int or size < 0:
+            raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+        validated[name] = {"sha256": digest, "size_bytes": size}
+    return validated
 
 
 @dataclass(frozen=True)
@@ -93,7 +186,9 @@ def _artifact(path: Path) -> dict[str, object]:
     return {"sha256": digest.hexdigest(), "size_bytes": size}
 
 
-def artifact_set(paths: GenerationPaths, spec: GenerationSpec) -> tuple[dict[str, object], int, int]:
+def _validate_committed_header(
+    paths: GenerationPaths, spec: GenerationSpec
+) -> tuple[int, int, tuple[str, ...]]:
     validate_manifest_compatibility(load_manifest(paths.manifest), spec)
     if Path(str(paths.database) + "-wal").exists() or Path(str(paths.database) + "-shm").exists():
         raise ValueError("PROVENANCE_SQLITE_WAL_AMBIGUOUS")
@@ -114,11 +209,22 @@ def artifact_set(paths: GenerationPaths, spec: GenerationSpec) -> tuple[dict[str
         }
         if any(state.get(key) != value for key, value in expected_state.items()):
             raise ValueError("PROVENANCE_DATABASE_IDENTITY_MISMATCH")
+        source_shas = tuple(
+            row[0]
+            for row in conn.execute(
+                "SELECT DISTINCT source_sha256 FROM source_objects WHERE state='COMPLETE' ORDER BY source_sha256"
+            )
+        )
     finally:
         conn.close()
     vector_size = paths.vectors.stat().st_size if paths.vectors.exists() else 0
     if vector_size != vector_bytes:
         raise ValueError(f"PROVENANCE_VECTOR_PREFIX_MISMATCH:{vector_size}!={vector_bytes}")
+    return rows, vector_bytes, source_shas
+
+
+def artifact_set(paths: GenerationPaths, spec: GenerationSpec) -> tuple[dict[str, object], int, int]:
+    rows, vector_bytes, _ = _validate_committed_header(paths, spec)
     return ({"manifest": _artifact(paths.manifest), "database": _artifact(paths.database),
              "vectors": _artifact(paths.vectors)}, rows, vector_bytes)
 
@@ -137,6 +243,7 @@ def finalize_generation_receipt(
     paths: GenerationPaths, spec: GenerationSpec, session: object, *, revision: int,
     base_receipt_sha256: str | None = None, base_attestation_sha256: str | None = None,
     execution_authorization_ref: str,
+    precomputed_artifact_set: tuple[Mapping[str, Mapping[str, object]], int, int] | None = None,
 ) -> GenerationArtifactReceipt:
     if spec.schema_version != 2 or spec.provenance_contract_version != 1:
         raise ValueError("PROVENANCE_REQUIRES_SCHEMA_V2_CONTRACT_V1")
@@ -146,7 +253,12 @@ def finalize_generation_receipt(
         raise ValueError("PROVENANCE_REVISION_INVALID")
     if not execution_authorization_ref.strip():
         raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
-    artifacts, rows, vector_bytes = artifact_set(paths, spec)
+    if precomputed_artifact_set is None:
+        artifacts, rows, vector_bytes = artifact_set(paths, spec)
+    else:
+        raw_artifacts, rows, vector_bytes = precomputed_artifact_set
+        artifacts = _validate_artifact_map(raw_artifacts)
+        require_committed_geometry(rows, vector_bytes, spec.space.embedding_dim * 4)
     profile = session.profile
     source_sha256s = _complete_source_hashes(paths)
     try:
@@ -187,13 +299,15 @@ def finalize_generation_receipt(
         stream.write(raw)
         stream.flush()
         os.fsync(stream.fileno())
+    seal_generation_artifacts(paths)
     return receipt
 
 
 def _verify_generation_receipt(
-    paths: GenerationPaths, receipt_sha256: str,
+    paths: GenerationPaths, receipt_sha256: str, *, verification_mode: str = "full",
 ) -> VerifiedGenerationReceipt:
-    if len(receipt_sha256) != 64 or any(c not in "0123456789abcdef" for c in receipt_sha256):
+    mode = _validate_verification_mode(verification_mode)
+    if not _is_hex_sha256(receipt_sha256):
         raise ValueError("RECEIPT_DIGEST_INVALID")
     receipt_path = paths.root / "provenance" / "receipts" / f"{receipt_sha256}.json"
     try:
@@ -207,8 +321,23 @@ def _verify_generation_receipt(
     if not isinstance(receipt, dict) or receipt.get("generation_id") != paths.root.name:
         raise ValueError("RECEIPT_GENERATION_MISMATCH")
     spec = generation_spec_from_manifest(load_manifest(paths.manifest))
-    current_artifacts, rows, vector_bytes = artifact_set(paths, spec)
-    current_source_shas = _complete_source_hashes(paths)
+    _assert_sealed_files_read_only(paths, receipt_path=receipt_path)
+    if mode == "full":
+        current_artifacts, rows, vector_bytes = artifact_set(paths, spec)
+        current_source_shas = _complete_source_hashes(paths)
+        artifacts_match = receipt.get("artifacts") == current_artifacts
+    else:
+        rows, vector_bytes, current_source_shas = _validate_committed_header(paths, spec)
+        receipt_artifacts = _validate_artifact_map(receipt.get("artifacts"))
+        actual_sizes = {
+            "manifest": paths.manifest.stat().st_size,
+            "database": paths.database.stat().st_size,
+            "vectors": paths.vectors.stat().st_size,
+        }
+        artifacts_match = all(
+            receipt_artifacts[name]["size_bytes"] == actual_sizes[name]
+            for name in _ARTIFACT_NAMES
+        )
     producer_sha = receipt.get("producer_source_sha")
     source_shas = receipt.get("source_sha256s")
     expected_receipt_fields = {
@@ -238,10 +367,9 @@ def _verify_generation_receipt(
             or not isinstance(receipt.get("producer_source_tree_sha256"), str)
             or len(receipt["producer_source_tree_sha256"]) != 64
             or not isinstance(source_shas, list)
-            or any(not isinstance(value, str) or len(value) != 64
-                   or any(c not in "0123456789abcdef" for c in value) for value in source_shas)
+            or any(not _is_hex_sha256(value) for value in source_shas)
             or tuple(source_shas) != current_source_shas
-            or receipt.get("artifacts") != current_artifacts):
+            or not artifacts_match):
         raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
     return VerifiedGenerationReceipt(receipt_sha256, paths.root.name, receipt)
 
@@ -261,7 +389,9 @@ def write_generation_review_attestation(
     root_lock_path = paths.root.parent / ".creation.lock"
     with WriterLock.existing_shared(root_lock_path):
         with WriterLock.existing_shared(paths.lock):
-            verified = _verify_generation_receipt(paths, receipt_sha256)
+            verified = _verify_generation_receipt(
+                paths, receipt_sha256, verification_mode="full"
+            )
             attestation = GenerationReviewAttestation(
                 1, verified.generation_id,
                 int(verified.receipt["artifact_revision"]), receipt_sha256,
@@ -282,9 +412,10 @@ def write_generation_review_attestation(
 
 
 def verify_generation_attestation(
-    paths: GenerationPaths, expected_attestation_sha256: str,
+    paths: GenerationPaths, expected_attestation_sha256: str, *, verification_mode: str = "full",
 ) -> VerifiedGenerationAttestation:
-    if len(expected_attestation_sha256) != 64 or any(c not in "0123456789abcdef" for c in expected_attestation_sha256):
+    mode = _validate_verification_mode(verification_mode)
+    if not _is_hex_sha256(expected_attestation_sha256):
         raise ValueError("ATTESTATION_DIGEST_INVALID")
     att_path = paths.root / "provenance" / "attestations" / f"{expected_attestation_sha256}.json"
     try:
@@ -309,8 +440,9 @@ def verify_generation_attestation(
         raise ValueError("ATTESTATION_REVIEW_EVIDENCE_INVALID")
     if att["generation_id"] != paths.root.name:
         raise ValueError("ATTESTATION_GENERATION_MISMATCH")
+    _assert_sealed_files_read_only(paths, attestation_path=att_path)
     receipt_sha = str(att["receipt_sha256"])
-    verified_receipt = _verify_generation_receipt(paths, receipt_sha)
+    verified_receipt = _verify_generation_receipt(paths, receipt_sha, verification_mode=mode)
     receipt = verified_receipt.receipt
     if (att.get("artifact_revision") != receipt.get("artifact_revision")
             or receipt.get("artifacts") != att.get("artifacts")):

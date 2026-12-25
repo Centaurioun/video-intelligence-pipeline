@@ -84,6 +84,7 @@ def reconcile_multi_source_manifests(
     remove_location: Callable[[str], Any],
     generation_id: str,
     space_id: str,
+    index_entries: Callable[[Sequence[Any]], Sequence[Any]] | None = None,
     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
     authorize_source: Callable[[Any], bool] | None = None,
@@ -97,6 +98,8 @@ def reconcile_multi_source_manifests(
     """
     if not callable(index_entry) or not callable(remove_location):
         raise ValueError("index_entry and remove_location callbacks are required")
+    if index_entries is not None and not callable(index_entries):
+        raise ValueError("index_entries callback must be callable when provided")
     plan = plan_multi_source_reconciliation(previous, current)
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
     if opted_in:
@@ -125,16 +128,31 @@ def reconcile_multi_source_manifests(
     added_or_changed = [op for op in plan.operations if op.kind in {"ADDED", "CHANGED"}]
     unchanged = [op for op in plan.operations if op.kind == "UNCHANGED"]
     removals = [op for op in plan.operations if op.kind == "REMOVED"]
-    for op in added_or_changed:
+    if index_entries is not None and added_or_changed:
         try:
-            detail = index_entry(op.current_entry)
-            disposition = getattr(detail, "disposition", detail if isinstance(detail, str) else "SUCCEEDED")
-            ok = disposition not in {"FAILED", "REFUSED"}
-            indexed[op.locator] = ok
-            outcomes.append(OperationDisposition(op.locator, op.kind, str(disposition)))
+            details = tuple(index_entries([op.current_entry for op in added_or_changed]))
+            if len(details) != len(added_or_changed):
+                raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
+            for op, detail in zip(added_or_changed, details):
+                disposition = getattr(detail, "disposition", detail if isinstance(detail, str) else "SUCCEEDED")
+                ok = disposition not in {"FAILED", "REFUSED"}
+                indexed[op.locator] = ok
+                outcomes.append(OperationDisposition(op.locator, op.kind, str(disposition)))
         except Exception as exc:  # isolate independent operations
-            indexed[op.locator] = False
-            outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
+            for op in added_or_changed:
+                indexed[op.locator] = False
+                outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
+    else:
+        for op in added_or_changed:
+            try:
+                detail = index_entry(op.current_entry)
+                disposition = getattr(detail, "disposition", detail if isinstance(detail, str) else "SUCCEEDED")
+                ok = disposition not in {"FAILED", "REFUSED"}
+                indexed[op.locator] = ok
+                outcomes.append(OperationDisposition(op.locator, op.kind, str(disposition)))
+            except Exception as exc:  # isolate independent operations
+                indexed[op.locator] = False
+                outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
     outcomes.extend(OperationDisposition(op.locator, op.kind, "UNCHANGED") for op in unchanged)
 
     replacement_by_digest: dict[str, list[ReconciliationOperation]] = {}
@@ -182,6 +200,8 @@ def reconcile_multi_source_index(
     authorize_source: Callable[[Any], bool],
     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
+    base_attestation_sha256: str | None = None,
+    execution_authorization_ref: str | None = None,
 ) -> MultiSourceReconciliationResult:
     """Bind reconciliation to the accepted H3-C02 and H3-B02 APIs."""
     from persistent_local_index.indexer import remove_source_location
@@ -215,32 +235,48 @@ def reconcile_multi_source_index(
         from .multi_source_index import _preflight_source_bytes
         _preflight_source_bytes(current.entries, authorize_source)
 
-    def index_entry(entry: Any) -> Any:
-        # The C02 API consumes a closed manifest snapshot. Preserve the exact
-        # entry, and use a deterministic digest for this one-operation view.
-        body = {
-            "locator": str(entry.source_path),
-            "revision_id": entry.revision_id,
-            "source_sha256": entry.source_sha256,
-        }
-        digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        one = MultiSourceManifest(
-            (entry,),
+    def _batch_manifest(entries: Sequence[Any]) -> Any:
+        body = [
+            {
+                "locator": str(entry.source_path),
+                "revision_id": entry.revision_id,
+                "source_sha256": entry.source_sha256,
+            }
+            for entry in entries
+        ]
+        digest = hashlib.sha256(
+            json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        return MultiSourceManifest(
+            tuple(entries),
             digest,
             schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
         )
+
+    def index_entries(entries: Sequence[Any]) -> Sequence[Any]:
+        batch = _batch_manifest(entries)
         outcome = index_multi_source_manifest(
-            one, index_root=Path(index_root), engine=engine,
-            semantic_space=semantic_space, image_embedder=image_embedder,
-            authorize_source=authorize_source, _defer_manifest_binding=True,
+            batch,
+            index_root=Path(index_root),
+            engine=engine,
+            semantic_space=semantic_space,
+            image_embedder=image_embedder,
+            authorize_source=authorize_source,
+            base_attestation_sha256=base_attestation_sha256,
+            execution_authorization_ref=execution_authorization_ref,
+            _defer_manifest_binding=True,
         )
-        if len(outcome.results) != 1:
+        if len(outcome.results) != len(entries):
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
-        return outcome.results[0]
+        return outcome.results
+
+    def index_entry(entry: Any) -> Any:
+        return index_entries((entry,))[0]
 
     result = reconcile_multi_source_manifests(
         previous, current,
         index_entry=index_entry,
+        index_entries=index_entries,
         remove_location=lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
         generation_id=spec.generation_id,
         space_id=spec.space_id,
