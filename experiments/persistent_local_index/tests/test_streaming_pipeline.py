@@ -369,6 +369,71 @@ def test_stream_rgb_uses_showinfo_dimensions_when_present(
     assert frames[0].to_pil_image().size == (2, 4)
 
 
+@pytest.mark.parametrize("banner", ["ffmpeg version N-123456-gabcdef", "ffmpeg version 10.0"])
+def test_stream_rgb_rejects_unsupported_ffmpeg_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, banner: str
+):
+    info = _stream_info(2, 2)
+    stderr = (
+        f"{banner}\n"
+        "[Parsed_showinfo_1] config in time_base: 1/1000\n"
+        "[Parsed_showinfo_1] n: 0 pts: 0 pts_time:0 s:2x2\n"
+    )
+    monkeypatch.setattr(
+        subprocess, "Popen", lambda *a, **k: _FakePopen(b"\x01" * 12, stderr, returncode=0)
+    )
+    with pytest.raises(ValueError, match="UNSUPPORTED_FFMPEG_VERSION"):
+        list(stream_one_pass_rgb(tmp_path / "v.mp4", 1.0, stream_info=info))
+
+
+def test_stream_rgb_accepts_legacy_ffmpeg_banner_format(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    info = StreamInfo(
+        stream_index=0,
+        codec="h264",
+        width=2,
+        height=2,
+        timebase_num=1,
+        timebase_den=90000,
+        duration_seconds=7201.0,
+    )
+    stderr = (
+        "ffmpeg version 6.1.1 Copyright\n"
+        "[Parsed_showinfo_1] config in time_base: 1/90000\n"
+        "[Parsed_showinfo_1] n: 0 pts: 648000400 pts_time:7200 s:2x2\n"
+    )
+    monkeypatch.setattr(
+        subprocess, "Popen", lambda *a, **k: _FakePopen(b"\x02" * 12, stderr, returncode=0)
+    )
+    (frame,) = list(stream_one_pass_rgb(tmp_path / "v.mp4", 1.0, stream_info=info))
+    assert frame.pts == 648000400
+    assert frame.pts_time == 648000400 / 90000
+
+
+@requires_ffmpeg
+def test_stream_rgb_preserves_nonzero_source_origin(tmp_path: Path):
+    source = tmp_path / "offset.nut"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+            "testsrc2=size=32x32:rate=25:duration=1", "-vf", "setpts=PTS+5/TB",
+            "-c:v", "mpeg4", "-f", "nut", str(source),
+        ],
+        check=True,
+    )
+    info = probe_stream(source)
+    png_frames = sample_one_pass(source, 0.2, tmp_path / "pngs", stream_info=info)
+    raw_frames = list(stream_one_pass_rgb(source, 0.2, stream_info=info))
+    assert len(raw_frames) == len(png_frames) > 0
+    assert raw_frames[0].pts > 0
+    for png_frame, raw_frame in zip(png_frames, raw_frames):
+        assert raw_frame.pts == png_frame.pts
+        assert raw_frame.pts_time == png_frame.pts_time
+        with Image.open(png_frame.image_path) as im:
+            assert raw_frame.rgb_bytes == im.convert("RGB").tobytes()
+
+
 # ---------------------------------------------------------------------------
 # 3. Bit-level pixel equivalence & deterministic parity across batch sizes
 # ---------------------------------------------------------------------------
