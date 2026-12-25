@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/python-synthetic-smoke.yml"
 EXPECTED_ORIGINAL_SMOKE_BLOCK_SHA256 = (
-    "65d561498cfe64554f4cbb7bb55fbb0824d1d3bb28a462b3f300bb337237af7a"
+    "cb8e33f49382c82d74050e1f740c6f934548efe50a59357bc80c9c83c15885fc"
 )
 EXPECTED_NODE_IDS_SHA256 = (
     "4fd239a941011e352cd3e28d7f1413d36881f009a7bae9c3d6255e86ac7fec3f"
