@@ -380,3 +380,129 @@ def test_generated_audio_first_video_stream_binds_sample_pts_to_selected_pixels(
     assert sha256_file(video) == before
     if vfr:
         assert len({frame.pts for frame in frames}) == len(frames)
+
+
+def test_sample_one_pass_reuses_stream_info_without_reprobing(monkeypatch, tmp_path: Path):
+    from types import SimpleNamespace
+    import persistent_local_index.media as media_module
+
+    info = StreamInfo(
+        stream_index=1, codec="h264", width=64, height=48,
+        timebase_num=1, timebase_den=1000, duration_seconds=2.0,
+    )
+
+    def forbidden_probe(*_args, **_kwargs):
+        raise AssertionError("probe_stream must not be called when stream_info is supplied")
+
+    def fake_run(cmd, **kwargs):
+        stage = tmp_path / "stage"
+        stage.mkdir(exist_ok=True)
+        (stage / "s_000001.png").write_bytes(b"generated pixel")
+        return SimpleNamespace(
+            stdout="",
+            stderr=(
+                "[Parsed_showinfo_1] config in time_base: 1/1000, frame_rate: 25/1\n"
+                "[Parsed_showinfo_1] n: 0 pts: 0 pts_time:0\n"
+            ),
+            returncode=0,
+        )
+
+    monkeypatch.setattr(media_module, "probe_stream", forbidden_probe)
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    frames = sample_one_pass(tmp_path / "fixture.mp4", 1.0, tmp_path / "stage", stream_info=info)
+    assert len(frames) == 1
+    assert frames[0].pts == 0
+    assert frames[0].thumbnail_path is None
+
+    with pytest.raises(ValueError, match="STREAM_INFO_INDEX_MISMATCH"):
+        sample_one_pass(
+            tmp_path / "fixture.mp4", 1.0, tmp_path / "stage",
+            stream_index=0, stream_info=info,
+        )
+
+
+@pytest.mark.parametrize(
+    ("size", "expected_thumb_size", "vfr"),
+    [
+        ("640x360", (160, 90), False),
+        ("90x300", (48, 160), False),
+        ("80x40", (80, 40), False),
+        ("320x240", (160, 120), True),
+    ],
+)
+def test_sample_one_pass_split_thumbnails_match_pngs_pts_and_dimensions(
+    tmp_path: Path, size: str, expected_thumb_size: tuple[int, int], vfr: bool,
+):
+    video = tmp_path / f"synth_{size}_{'vfr' if vfr else 'cfr'}.mp4"
+    cmd = [
+        "ffmpeg", "-v", "error", "-y",
+        "-f", "lavfi", "-i", f"testsrc=size={size}:rate=25:duration=1.5",
+    ]
+    if vfr:
+        cmd += ["-vf", "setpts='if(lt(N,5),N,5+(N-5)*2)'", "-fps_mode", "vfr"]
+    cmd += ["-c:v", "mpeg4", str(video)]
+    subprocess.run(cmd, capture_output=True, text=True, check=True)
+
+    info = probe_stream(video)
+    baseline_frames = sample_one_pass(video, 0.4, tmp_path / "baseline_frames", stream_info=info)
+    split_frames = sample_one_pass(
+        video,
+        0.4,
+        tmp_path / "split_frames",
+        stream_info=info,
+        thumbnail_dir=tmp_path / "split_thumbs",
+    )
+
+    assert len(split_frames) == len(baseline_frames) >= 2
+    assert [f.pts for f in split_frames] == [f.pts for f in baseline_frames]
+    assert [f.pts_time for f in split_frames] == [f.pts_time for f in baseline_frames]
+    assert [(f.timebase_num, f.timebase_den) for f in split_frames] == [
+        (f.timebase_num, f.timebase_den) for f in baseline_frames
+    ]
+    assert [f.timestamp_human for f in split_frames] == [
+        f.timestamp_human for f in baseline_frames
+    ]
+
+    for frame in split_frames:
+        assert frame.image_path.is_file()
+        assert frame.thumbnail_path is not None and frame.thumbnail_path.is_file()
+        with Image.open(frame.thumbnail_path) as thumb:
+            assert thumb.format == "JPEG"
+            assert thumb.mode == "RGB"
+            assert thumb.size == expected_thumb_size
+            assert max(thumb.size) <= 160
+
+
+def test_sample_one_pass_fails_closed_on_thumbnail_count_mismatch(monkeypatch, tmp_path: Path):
+    from types import SimpleNamespace
+
+    info = StreamInfo(
+        stream_index=0, codec="h264", width=320, height=180,
+        timebase_num=1, timebase_den=1000, duration_seconds=2.0,
+    )
+
+    def fake_run(cmd, **kwargs):
+        (tmp_path / "frames" / "s_000001.png").write_bytes(b"png1")
+        (tmp_path / "frames" / "s_000002.png").write_bytes(b"png2")
+        (tmp_path / "thumbs" / "t_000001.jpg").write_bytes(b"jpg1")
+        return SimpleNamespace(
+            stdout="",
+            stderr=(
+                "[Parsed_showinfo_1] config in time_base: 1/1000\n"
+                "[Parsed_showinfo_1] n: 0 pts: 0 pts_time:0\n"
+                "[Parsed_showinfo_1] n: 1 pts: 1000 pts_time:1\n"
+            ),
+            returncode=0,
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    with pytest.raises(ValueError, match="SAMPLE_THUMBNAIL_MISMATCH:2!=1"):
+        sample_one_pass(
+            tmp_path / "fixture.mp4",
+            1.0,
+            tmp_path / "frames",
+            stream_info=info,
+            thumbnail_dir=tmp_path / "thumbs",
+        )
+

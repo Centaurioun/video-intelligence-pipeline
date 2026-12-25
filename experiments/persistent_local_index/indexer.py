@@ -26,6 +26,7 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 """
 from __future__ import annotations
 
+import inspect
 import os
 import shutil
 import traceback
@@ -225,15 +226,67 @@ def _check_locator_for_change_detection(
         raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
 
 
+def _validate_embed_options(batch_size: int, sync_per_batch: bool) -> None:
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
+        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+    if not isinstance(sync_per_batch, bool):
+        raise ValueError(f"INVALID_SYNC_PER_BATCH:{sync_per_batch!r}")
+
+
+def _accepts_kwarg(callable_obj: object, name: str) -> bool:
+    try:
+        parameters = inspect.signature(callable_obj).parameters
+    except (TypeError, ValueError):
+        return False
+    return (
+        name in parameters
+        or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values())
+    )
+
+
+def _call_sample_one_pass(
+    snapshot: Path,
+    every_seconds: float,
+    frames_dir: Path,
+    *,
+    stream_info,
+    thumbnail_dir: Path,
+):
+    kwargs: dict[str, object] = {}
+    if _accepts_kwarg(sample_one_pass, "stream_info"):
+        kwargs["stream_info"] = stream_info
+    if _accepts_kwarg(sample_one_pass, "thumbnail_dir"):
+        kwargs["thumbnail_dir"] = thumbnail_dir
+    return sample_one_pass(snapshot, every_seconds, frames_dir, **kwargs)
+
+
+def _call_image_embedder(
+    image_embedder: Callable[..., np.ndarray],
+    image_paths: Sequence[Path],
+    *,
+    batch_size: int,
+    sync_per_batch: bool,
+) -> np.ndarray:
+    kwargs: dict[str, object] = {}
+    if _accepts_kwarg(image_embedder, "batch_size"):
+        kwargs["batch_size"] = batch_size
+    if _accepts_kwarg(image_embedder, "sync_per_batch"):
+        kwargs["sync_per_batch"] = sync_per_batch
+    return np.asarray(image_embedder(image_paths, **kwargs))
+
+
 def index_one_source(
     video: Path,
     generation: GenerationPaths,
     spec: GenerationSpec,
     image_embedder: Callable[[Sequence[Path]], np.ndarray],
     *,
+    batch_size: int = 8,
+    sync_per_batch: bool = False,
     _v2_write_permit: object | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
+    _validate_embed_options(batch_size, sync_per_batch)
     if spec.schema_version == 2:
         session = getattr(image_embedder, "__self__", None)
         if (_v2_write_permit is not _V2_WRITE_PERMIT
@@ -287,15 +340,26 @@ def index_one_source(
             conn.close()
 
         stream = probe_stream(snapshot)
-        frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
+        frames = _call_sample_one_pass(
+            snapshot,
+            spec.sampling_interval_seconds,
+            staging / "frames",
+            stream_info=stream,
+            thumbnail_dir=staging / "thumbs",
+        )
         if not frames:
             raise ValueError("NO_SAMPLES")
 
         thumbnail_paths: list[Path] = []
         samples: list[PersistedSample] = []
         for index, frame in enumerate(frames):
-            thumbnail = staging / "thumbs" / f"{index:06d}.jpg"
-            make_thumbnail(frame.image_path, thumbnail)
+            if frame.thumbnail_path is not None:
+                thumbnail = Path(frame.thumbnail_path)
+                if not thumbnail.is_file():
+                    raise ValueError(f"THUMBNAIL_STAGE_MISSING:{thumbnail.name}")
+            else:
+                thumbnail = staging / "thumbs" / f"{index:06d}.jpg"
+                make_thumbnail(frame.image_path, thumbnail)
             thumbnail_paths.append(thumbnail)
             samples.append(
                 PersistedSample(
@@ -308,7 +372,12 @@ def index_one_source(
                 )
             )
 
-        vectors = np.asarray(image_embedder([f.image_path for f in frames]))
+        vectors = _call_image_embedder(
+            image_embedder,
+            [f.image_path for f in frames],
+            batch_size=batch_size,
+            sync_per_batch=sync_per_batch,
+        )
 
         conn = connect_db(
             generation,
@@ -534,10 +603,13 @@ def index_inputs(
     spec: GenerationSpec,
     image_embedder: Callable[[Sequence[Path]], np.ndarray] | object,
     *,
+    batch_size: int = 8,
+    sync_per_batch: bool = False,
     base_attestation_sha256: str | None = None,
     execution_authorization_ref: str | None = None,
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
+    _validate_embed_options(batch_size, sync_per_batch)
     authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
     session = image_embedder
     if authentic_v2 and not is_loader_issued_authentic_session(session):
@@ -567,6 +639,8 @@ def index_inputs(
         results = tuple(
             index_one_source(
                 video, generation, spec, image_embedder,
+                batch_size=batch_size,
+                sync_per_batch=sync_per_batch,
                 _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
             )
             for video in discover_inputs(input_path)

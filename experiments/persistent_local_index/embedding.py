@@ -226,17 +226,25 @@ def build_fake_profile_runtime(profile):
 
 
 def embed_images(
-    session: Any, image_paths: Sequence[Path | str], *, batch_size: int = 8
+    session: Any,
+    image_paths: Sequence[Path | str],
+    *,
+    batch_size: int = 8,
+    sync_per_batch: bool = False,
 ) -> np.ndarray:
     """Embed images in batches, preserving input row order, L2-normalized."""
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
+        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+    if not isinstance(sync_per_batch, bool):
+        raise ValueError(f"INVALID_SYNC_PER_BATCH:{sync_per_batch!r}")
     if hasattr(session, "encode_image_paths") and getattr(session, "authentic", False):
-        return session.encode_image_paths(image_paths, batch_size=batch_size)
+        return session.encode_image_paths(
+            image_paths, batch_size=batch_size, sync_per_batch=sync_per_batch
+        )
 
     paths = [Path(p) for p in image_paths]
     if not paths:
         raise ValueError("NO_IMAGES")
-    if batch_size < 1:
-        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
     for path in paths:
         if not path.is_file():
             raise ValueError(f"IMAGE_MISSING:{path}")
@@ -256,8 +264,11 @@ def embed_images(
             output = session.adapter.model.get_image_features(
                 **_to_device(inputs, session.device)
             )
-            _synchronize(session.device)
+            if sync_per_batch:
+                _synchronize(session.device)
             rows.append(_pooled_rows(output))
+        if not sync_per_batch:
+            _synchronize(session.device)
     stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, session.dimension), np.float32)
     if stacked.shape[0] != len(paths):
         raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{stacked.shape[0]}!={len(paths)}")

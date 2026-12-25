@@ -408,7 +408,12 @@ class AuthenticSiglip2Session:
     def adapter(self) -> Any:
         return self
 
-    def _encode_image_batch(self, items: Sequence[Path | str | Any]) -> np.ndarray:
+    def _encode_image_batch(
+        self,
+        items: Sequence[Path | str | Any],
+        *,
+        sync_per_batch: bool = False,
+    ) -> np.ndarray:
         from PIL import Image
         import torch
 
@@ -423,7 +428,8 @@ class AuthenticSiglip2Session:
                 images.append(item)
         inputs = self.processor(images=images, return_tensors="pt")
         output = self.model.get_image_features(**_to_device(inputs, self.device))
-        _synchronize(self.device)
+        if sync_per_batch:
+            _synchronize(self.device)
         return _pooled_rows(output)
 
     def _validate_image_rows(self, rows: np.ndarray, expected_rows: int) -> np.ndarray:
@@ -434,13 +440,19 @@ class AuthenticSiglip2Session:
         return l2_normalize(rows)
 
     def encode_image_paths(
-        self, paths: Sequence[Path | str | Any], *, batch_size: int = 8
+        self,
+        paths: Sequence[Path | str | Any],
+        *,
+        batch_size: int = 8,
+        sync_per_batch: bool = False,
     ) -> np.ndarray:
         materialized = list(paths)
         if not materialized:
             raise ValueError("NO_IMAGES")
-        if batch_size < 1:
+        if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
             raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+        if not isinstance(sync_per_batch, bool):
+            raise ValueError(f"INVALID_SYNC_PER_BATCH:{sync_per_batch!r}")
 
         for item in materialized:
             if isinstance(item, (str, Path)):
@@ -453,13 +465,14 @@ class AuthenticSiglip2Session:
         with torch.inference_mode():
             for start in range(0, len(materialized), batch_size):
                 chunk = materialized[start : start + batch_size]
-                rows.append(self._encode_image_batch(chunk))
+                rows.append(
+                    self._encode_image_batch(chunk, sync_per_batch=sync_per_batch)
+                )
+            if not sync_per_batch:
+                _synchronize(self.device)
 
         stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, self.dimension), np.float32)
         return self._validate_image_rows(stacked, len(materialized))
-
-    def embed_images(self, paths: Sequence[Path | str | Any]) -> np.ndarray:
-        return self.encode_image_paths(paths)
 
     def encode_texts(self, texts: Sequence[str]) -> np.ndarray:
         # Authentic lowercasing & trimming normalization
@@ -490,9 +503,15 @@ class AuthenticSiglip2Session:
         return l2_normalize(rows)
 
     def embed_images(
-        self, images: Sequence[Any], *, batch_size: int = 8
+        self,
+        images: Sequence[Any],
+        *,
+        batch_size: int = 8,
+        sync_per_batch: bool = False,
     ) -> np.ndarray:
-        return self.encode_image_paths(images, batch_size=batch_size)
+        return self.encode_image_paths(
+            images, batch_size=batch_size, sync_per_batch=sync_per_batch
+        )
 
     def embed_texts(self, texts: Sequence[str]) -> np.ndarray:
         return self.encode_texts(texts)
