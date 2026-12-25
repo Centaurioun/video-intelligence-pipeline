@@ -43,6 +43,10 @@ class RetrievalResult:
     invocation_ref: str
     fake_embedder_used: bool
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.fake_embedder_used, bool):
+            raise ValueError("INVALID_FAKE_MODE")
+
 
 class UnsupportedModalityError(ValueError):
     """A declared query modality is not executable by this retrieval path."""
