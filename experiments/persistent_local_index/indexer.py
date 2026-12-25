@@ -249,6 +249,159 @@ def _validate_v2_source_embedder(
         raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
 
 
+@dataclass(frozen=True)
+class _SourceIndexContext:
+    video: Path
+    display_path: str
+    generation: GenerationPaths
+    spec: GenerationSpec
+    row_width_bytes: int
+    snapshot: Path
+    observation: _LocatorObservation
+    initial_fingerprint: tuple[int, int, int, int]
+
+
+def _resolve_source_embedder(
+    spec: GenerationSpec,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], Callable[[Sequence[Path]], np.ndarray]],
+    _v2_write_permit: object | None,
+) -> Callable[[Sequence[Path]], np.ndarray]:
+    if not _is_zero_arg_factory(image_embedder):
+        if spec.schema_version == 2:
+            _validate_v2_source_embedder(spec, image_embedder, _v2_write_permit)
+        return image_embedder
+    if spec.schema_version == 2 and _v2_write_permit is not _V2_WRITE_PERMIT:
+        raise ValueError("V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE")
+    # Direct callers also validate before staging or recording source failures.
+    resolved = image_embedder()
+    if spec.schema_version == 2:
+        _validate_v2_source_embedder(spec, resolved, _v2_write_permit)
+    elif not callable(resolved):
+        raise ValueError("ENCODER_FACTORY_INVALID_RESULT")
+    return resolved
+
+
+def _try_reuse_complete_source(ctx: _SourceIndexContext) -> SourceIndexResult | None:
+    permit = _V2_WRITE_PERMIT if ctx.spec.schema_version == 2 else None
+    source_sha256 = ctx.observation.source_sha256
+    conn = connect_db(ctx.generation, _v2_write_permit=permit)
+    try:
+        reconcile_vector_tail(ctx.generation, conn, ctx.row_width_bytes, _v2_write_permit=permit)
+        existing = conn.execute(
+            "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
+            (source_sha256,),
+        ).fetchone()
+        if existing is None or existing["state"] != "COMPLETE":
+            return None
+        disposition = (
+            "REUSED_DUPLICATE"
+            if _is_new_location(conn, ctx.video, source_sha256)
+            else "SKIPPED_UNCHANGED"
+        )
+        # A v2 attestation binds the SQLite bytes. An identical location
+        # needs no write merely to advance its observation timestamp.
+        location = conn.execute(
+            "SELECT source_sha256, last_observed_size, last_observed_mtime_ns"
+            " FROM source_locations WHERE path=?", (str(ctx.video),)
+        ).fetchone()
+        unchanged_location = location is not None and tuple(location) == (
+            source_sha256, ctx.observation.last_observed_size, ctx.observation.last_observed_mtime_ns
+        )
+        # This bounded recheck detects changes observed before association.
+        # A change after it and before SQLite commit remains possible.
+        _check_locator_for_change_detection(ctx.observation, ctx.initial_fingerprint)
+        if ctx.spec.schema_version != 2 or not unchanged_location:
+            with conn:
+                _upsert_location(conn, ctx.observation)
+                _supersede_unreferenced_objects(conn, source_sha256)
+        return SourceIndexResult(
+            ctx.display_path, source_sha256, disposition,
+            int(existing["row_start"]), int(existing["row_end"]), None,
+        )
+    finally:
+        conn.close()
+
+
+def _sample_and_thumbnail_source(
+    snapshot: Path,
+    spec: GenerationSpec,
+    staging: Path,
+) -> tuple[object, list[object], list[Path], list[PersistedSample]]:
+    stream = probe_stream(snapshot)
+    frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
+    if not frames:
+        raise ValueError("NO_SAMPLES")
+    thumbnail_paths: list[Path] = []
+    samples: list[PersistedSample] = []
+    for index, frame in enumerate(frames):
+        thumbnail = staging / "thumbs" / f"{index:06d}.jpg"
+        make_thumbnail(frame.image_path, thumbnail)
+        thumbnail_paths.append(thumbnail)
+        samples.append(
+            PersistedSample(
+                pts=frame.pts,
+                timebase_num=frame.timebase_num,
+                timebase_den=frame.timebase_den,
+                pts_time=frame.pts_time,
+                timestamp_human=frame.timestamp_human,
+                thumbnail_stage_path=thumbnail,
+            )
+        )
+    return stream, frames, thumbnail_paths, samples
+
+
+def _commit_indexed_source(
+    ctx: _SourceIndexContext,
+    stream: object,
+    samples: Sequence[PersistedSample],
+    vectors: np.ndarray,
+) -> tuple[int, int]:
+    permit = _V2_WRITE_PERMIT if ctx.spec.schema_version == 2 else None
+    source_sha256 = ctx.observation.source_sha256
+    conn = connect_db(ctx.generation, _v2_write_permit=permit)
+    try:
+        # The external recheck is change detection only, not an atomic
+        # binding between the locator and the SQLite commit.
+        _check_locator_for_change_detection(ctx.observation, ctx.initial_fingerprint)
+        _mark_in_progress(conn, ctx.snapshot, source_sha256, stream)
+        reconcile_vector_tail(ctx.generation, conn, ctx.row_width_bytes, _v2_write_permit=permit)
+        row_start, row_end = append_source_segment(
+            ctx.generation,
+            conn,
+            source_sha256=source_sha256,
+            source_metadata=_source_metadata(ctx.snapshot, stream),
+            samples=samples,
+            normalized_vectors=vectors,
+            expected_dim=ctx.spec.space.embedding_dim,
+            stream_index=stream.stream_index,
+            _v2_write_permit=permit,
+        )
+        with conn:
+            _upsert_location(conn, ctx.observation)
+            _supersede_unreferenced_objects(conn, source_sha256)
+        return row_start, row_end
+    finally:
+        conn.close()
+
+
+def _record_source_failure_result(
+    generation: GenerationPaths,
+    video: Path,
+    source_sha256: str,
+    exc: Exception,
+) -> SourceIndexResult:
+    try:
+        _record_failure(generation, video, source_sha256, exc)
+    except Exception:  # failure recording must not replace the source failure
+        pass
+    error = f"{type(exc).__name__}:{exc}"
+    if len(error) > 500:
+        error = error[:497] + "..."
+    return SourceIndexResult(
+        str(video), source_sha256, "FAILED", None, None, error
+    )
+
+
 def index_one_source(
     video: Path,
     generation: GenerationPaths,
@@ -258,21 +411,7 @@ def index_one_source(
     _v2_write_permit: object | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
-    lazy_factory = _is_zero_arg_factory(image_embedder)
-    if spec.schema_version == 2:
-        if lazy_factory:
-            if _v2_write_permit is not _V2_WRITE_PERMIT:
-                raise ValueError("V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE")
-        else:
-            _validate_v2_source_embedder(spec, image_embedder, _v2_write_permit)
-    if lazy_factory:
-        # Direct callers also validate before staging or recording source failures.
-        image_embedder = image_embedder()
-        if spec.schema_version == 2:
-            _validate_v2_source_embedder(spec, image_embedder, _v2_write_permit)
-        elif not callable(image_embedder):
-            raise ValueError("ENCODER_FACTORY_INVALID_RESULT")
-        lazy_factory = False
+    resolved_embedder = _resolve_source_embedder(spec, image_embedder, _v2_write_permit)
     video = Path(video)
     display_path = str(video)
     source_sha256 = ""
@@ -280,128 +419,31 @@ def index_one_source(
     try:
         row_width_bytes = _row_width_bytes(spec)
         staging.mkdir(parents=True, exist_ok=True)
-        observation, initial_fingerprint = _copy_source_snapshot(
-            video, staging / "source.snapshot"
-        )
-        source_sha256 = observation.source_sha256
         snapshot = staging / "source.snapshot"
-
-        conn = connect_db(
-            generation,
-            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+        observation, initial_fingerprint = _copy_source_snapshot(video, snapshot)
+        source_sha256 = observation.source_sha256
+        ctx = _SourceIndexContext(
+            video=video,
+            display_path=display_path,
+            generation=generation,
+            spec=spec,
+            row_width_bytes=row_width_bytes,
+            snapshot=snapshot,
+            observation=observation,
+            initial_fingerprint=initial_fingerprint,
         )
-        try:
-            reconcile_vector_tail(
-                generation, conn, row_width_bytes,
-                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-            )
-            existing = conn.execute(
-                "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
-                (source_sha256,),
-            ).fetchone()
-            if existing is not None and existing["state"] == "COMPLETE":
-                disposition = (
-                    "REUSED_DUPLICATE"
-                    if _is_new_location(conn, video, source_sha256)
-                    else "SKIPPED_UNCHANGED"
-                )
-                # A v2 attestation binds the SQLite bytes. An identical location
-                # needs no write merely to advance its observation timestamp.
-                location = conn.execute(
-                    "SELECT source_sha256, last_observed_size, last_observed_mtime_ns"
-                    " FROM source_locations WHERE path=?", (str(video),)
-                ).fetchone()
-                unchanged_location = location is not None and tuple(location) == (
-                    source_sha256, observation.last_observed_size, observation.last_observed_mtime_ns
-                )
-                if spec.schema_version == 2 and lazy_factory and not unchanged_location:
-                    # Validate before any location mutation. A failed factory
-                    # must leave the previously attested generation intact.
-                    _validate_v2_source_embedder(spec, image_embedder(), _v2_write_permit)
-                # This bounded recheck detects changes observed before association.
-                # A change after it and before SQLite commit remains possible.
-                _check_locator_for_change_detection(observation, initial_fingerprint)
-                if spec.schema_version != 2 or not unchanged_location:
-                    with conn:
-                        _upsert_location(conn, observation)
-                        _supersede_unreferenced_objects(conn, source_sha256)
-                return SourceIndexResult(
-                    display_path, source_sha256, disposition,
-                    int(existing["row_start"]), int(existing["row_end"]), None,
-                )
-        finally:
-            conn.close()
 
-        stream = probe_stream(snapshot)
-        frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
-        if not frames:
-            raise ValueError("NO_SAMPLES")
+        reused = _try_reuse_complete_source(ctx)
+        if reused is not None:
+            return reused
 
-        thumbnail_paths: list[Path] = []
-        samples: list[PersistedSample] = []
-        for index, frame in enumerate(frames):
-            thumbnail = staging / "thumbs" / f"{index:06d}.jpg"
-            make_thumbnail(frame.image_path, thumbnail)
-            thumbnail_paths.append(thumbnail)
-            samples.append(
-                PersistedSample(
-                    pts=frame.pts,
-                    timebase_num=frame.timebase_num,
-                    timebase_den=frame.timebase_den,
-                    pts_time=frame.pts_time,
-                    timestamp_human=frame.timestamp_human,
-                    thumbnail_stage_path=thumbnail,
-                )
-            )
-
-        resolved_embedder = image_embedder() if lazy_factory else image_embedder
-        if lazy_factory and spec.schema_version == 2:
-            _validate_v2_source_embedder(spec, resolved_embedder, _v2_write_permit)
+        stream, frames, thumbnail_paths, samples = _sample_and_thumbnail_source(snapshot, spec, staging)
         vectors = np.asarray(resolved_embedder([f.image_path for f in frames]))
-
-        conn = connect_db(
-            generation,
-            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-        )
-        try:
-            # The external recheck is change detection only, not an atomic
-            # binding between the locator and the SQLite commit.
-            _check_locator_for_change_detection(observation, initial_fingerprint)
-            _mark_in_progress(conn, snapshot, source_sha256, stream)
-            reconcile_vector_tail(
-                generation, conn, row_width_bytes,
-                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-            )
-            row_start, row_end = append_source_segment(
-                generation,
-                conn,
-                source_sha256=source_sha256,
-                source_metadata=_source_metadata(snapshot, stream),
-                samples=samples,
-                normalized_vectors=vectors,
-                expected_dim=spec.space.embedding_dim,
-                stream_index=stream.stream_index,
-                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-            )
-            with conn:
-                _upsert_location(conn, observation)
-                _supersede_unreferenced_objects(conn, source_sha256)
-        finally:
-            conn.close()
-
+        row_start, row_end = _commit_indexed_source(ctx, stream, samples, vectors)
         _publish_thumbnails(generation, row_start, thumbnail_paths)
         return SourceIndexResult(display_path, source_sha256, "INDEXED", row_start, row_end, None)
     except Exception as exc:  # noqa: BLE001 - a per-source failure must not abort the run
-        try:
-            _record_failure(generation, video, source_sha256, exc)
-        except Exception:  # failure recording must not replace the source failure
-            pass
-        error = f"{type(exc).__name__}:{exc}"
-        if len(error) > 500:
-            error = error[:497] + "..."
-        return SourceIndexResult(
-            display_path, source_sha256, "FAILED", None, None, error
-        )
+        return _record_source_failure_result(generation, video, source_sha256, exc)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 

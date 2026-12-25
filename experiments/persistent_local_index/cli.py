@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Sequence
@@ -235,54 +236,103 @@ def _cmd_index(args) -> int:
     return 0
 
 
+def _require_query_model_args(args) -> None:
+    if args.fake_embedder:
+        return
+    if not args.model_identity or not args.model_revision:
+        raise ValueError("REAL_MODEL_IDENTITY_AND_REVISION_REQUIRED")
+
+
+def _validate_attestation_digest(expected_attestation: object) -> str:
+    if not isinstance(expected_attestation, str):
+        raise ValueError("ATTESTATION_DIGEST_INVALID")
+    if re.fullmatch(r"[0-9a-f]{64}", expected_attestation) is None:
+        raise ValueError("ATTESTATION_DIGEST_INVALID")
+    return expected_attestation
+
+
+def _find_compatible_generation(
+    candidates: list[tuple[Path, GenerationSpec]],
+    space: SemanticSpace,
+) -> GenerationSpec | None:
+    for _candidate_root, candidate in candidates:
+        try:
+            assert_same_space(space, candidate.space)
+        except ValueError:
+            continue
+        return candidate
+    return None
+
+
+def _resolve_authentic_generation(
+    candidates: list[tuple[Path, GenerationSpec]],
+    space: SemanticSpace,
+    expected_attestation: object,
+) -> GenerationSpec:
+    if expected_attestation is not None:
+        digest = _validate_attestation_digest(expected_attestation)
+        matches = [
+            candidate
+            for candidate_root, candidate in candidates
+            if (candidate_root / "provenance" / "attestations" / f"{digest}.json").is_file()
+        ]
+        if len(matches) != 1:
+            raise ValueError(f"ATTESTATION_GENERATION_MATCH_COUNT:{len(matches)}")
+        spec = matches[0]
+        assert_same_space(space, spec.space)
+        return spec
+    if _find_compatible_generation(candidates, space) is None:
+        assert_same_space(space, candidates[0][1].space)
+    raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+
+
+def _format_query_response(
+    spec: GenerationSpec,
+    device: str,
+    top_k: int,
+    results: dict[str, Sequence[object]],
+) -> dict[str, object]:
+    queries = {
+        query: {
+            "hits": [
+                {
+                    "rank": hit.rank, "score": hit.score, "row_id": hit.row_id,
+                    "source_sha256": hit.source_sha256, "source_path": hit.source_path,
+                    "pts": hit.pts, "timebase_num": hit.timebase_num,
+                    "timebase_den": hit.timebase_den, "timestamp_human": hit.timestamp_human,
+                    "thumbnail_path": hit.thumbnail_path, "thumbnail_status": hit.thumbnail_status,
+                }
+                for hit in hits
+            ]
+        }
+        for query, hits in results.items()
+    }
+    return {
+        "ok": True,
+        "generation_id": spec.generation_id,
+        "device": device,
+        "top_k": top_k,
+        "queries": queries,
+    }
+
+
 def _cmd_query(args) -> int:
     device = require_device(args.device)
-    if not args.fake_embedder and (not args.model_identity or not args.model_revision):
-        raise ValueError("REAL_MODEL_IDENTITY_AND_REVISION_REQUIRED")
+    _require_query_model_args(args)
     space = _build_space(args)
     candidates = _existing_generations(Path(args.index_root))
     if not candidates:
         print(f"NO_GENERATION_FOUND:{args.index_root}", file=sys.stderr)
         return 2
     authentic_siglip2 = (
-        not args.fake_embedder and _is_siglip2(Path(args.model_root), args.weights_sha256, args.model_identity)
+        not args.fake_embedder
+        and _is_siglip2(Path(args.model_root), args.weights_sha256, args.model_identity)
     )
     expected_attestation = getattr(args, "generation_attestation_sha256", None)
-    spec = None
     if authentic_siglip2:
-        if expected_attestation is not None:
-            if (
-                not isinstance(expected_attestation, str)
-                or len(expected_attestation) != 64
-                or any(c not in "0123456789abcdef" for c in expected_attestation)
-            ):
-                raise ValueError("ATTESTATION_DIGEST_INVALID")
-            matches = [candidate for candidate_root, candidate in candidates
-                       if (candidate_root / "provenance" / "attestations" / f"{expected_attestation}.json").is_file()]
-            if len(matches) != 1:
-                raise ValueError(f"ATTESTATION_GENERATION_MATCH_COUNT:{len(matches)}")
-            spec = matches[0]
-            assert_same_space(space, spec.space)
-        else:
-            compatible = []
-            for _candidate_root, candidate in candidates:
-                try:
-                    assert_same_space(space, candidate.space)
-                    compatible.append(candidate)
-                except ValueError:
-                    continue
-            if not compatible:
-                assert_same_space(space, candidates[0][1].space)
-            raise ValueError("GENERATION_ATTESTATION_REQUIRED")
-    for _root, candidate in candidates:
-        if spec is not None:
-            break
-        try:
-            assert_same_space(space, candidate.space)
-        except ValueError:
-            continue
-        spec = candidate
-        break
+        spec = _resolve_authentic_generation(candidates, space, expected_attestation)
+    else:
+        spec = _find_compatible_generation(candidates, space)
     if spec is None:
         assert_same_space(space, candidates[0][1].space)
         print("NO_COMPATIBLE_GENERATION", file=sys.stderr)
@@ -301,17 +351,7 @@ def _cmd_query(args) -> int:
         Path(args.index_root), spec, texts, embedder, top_k=args.top_k,
         expected_attestation_sha256=expected_attestation if authentic_siglip2 else None,
     )
-    print(json.dumps({
-        "ok": True, "generation_id": spec.generation_id, "device": device,
-        "top_k": args.top_k,
-        "queries": {query: {"hits": [
-            {"rank": hit.rank, "score": hit.score, "row_id": hit.row_id,
-             "source_sha256": hit.source_sha256, "source_path": hit.source_path,
-             "pts": hit.pts, "timebase_num": hit.timebase_num,
-             "timebase_den": hit.timebase_den, "timestamp_human": hit.timestamp_human,
-             "thumbnail_path": hit.thumbnail_path, "thumbnail_status": hit.thumbnail_status}
-            for hit in hits]} for query, hits in results.items()},
-    }, indent=2))
+    print(json.dumps(_format_query_response(spec, device, args.top_k, results), indent=2))
     return 0
 
 
