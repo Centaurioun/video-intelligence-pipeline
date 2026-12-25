@@ -1,0 +1,174 @@
+name: Active synthetic regressions — manifest-driven tiered CI (3.11 / 3.14)
+
+# Finding ID: VIP-EQ-001 (Rank 1 — manifest-driven tiered CI workflow with coverage-drift gate)
+#
+# Enforces 100% classification of active non-parked `tests/**/test_*.py` modules
+# (excluding parked `tests/gate3/` per project charter) via
+# `docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json`, and executes all Linux
+# synthetic fast and media-backed shards across Python 3.11 and 3.14 without
+# modifying `python-synthetic-smoke.yml` or `canonical-history-regressions.yml`.
+#
+# All jobs fail closed without failure-masking directives or silent skip fallbacks.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_macos_native:
+        description: "Run optional macOS native Swift + macOS adapter job (Owner-approved dispatch)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: active-synthetic-regressions-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  manifest-audit:
+    name: Manifest coverage-drift gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Audit active non-parked test manifest (fail-closed)
+        run: |
+          python scripts/audit_active_synthetic_ci_manifest.py audit \
+            --repo-root . \
+            --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json
+
+  linux-synthetic-fast:
+    name: Linux fast (${{ matrix.shard }}) / Python ${{ matrix.python-version }}
+    needs: manifest-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.14']
+        shard:
+          - adversarial-and-scripts
+          - vip-controller-and-gate1
+          - gate0-fast
+          - vip-fvs-unit
+          - vip-fvs-integration-fast
+
+    steps:
+      - name: Check out repository with preserved history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements/gate0.lock
+
+      - name: Install locked test prerequisites only (no model weights or authentic media)
+        run: |
+          python -m pip install -r requirements/gate0.lock
+          python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
+
+      - name: Run manifest shard ${{ matrix.shard }}
+        shell: bash
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          set -euo pipefail
+          mapfile -t shard_tests < <(
+            python scripts/audit_active_synthetic_ci_manifest.py list-shard \
+              --repo-root . \
+              --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
+              --shard "${{ matrix.shard }}"
+          )
+          test "${#shard_tests[@]}" -gt 0
+          python -m pytest -q "${shard_tests[@]}"
+
+  linux-synthetic-media:
+    name: Linux media (ffmpeg) / Python ${{ matrix.python-version }}
+    needs: manifest-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.14']
+
+    steps:
+      - name: Check out repository with preserved history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements/gate0.lock
+
+      - name: Install ffmpeg for media-backed synthetic tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+          ffprobe -version
+
+      - name: Install locked test prerequisites only (no model weights or authentic media)
+        run: |
+          python -m pip install -r requirements/gate0.lock
+          python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
+
+      - name: Run manifest shard linux-synthetic-media
+        shell: bash
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          set -euo pipefail
+          mapfile -t shard_tests < <(
+            python scripts/audit_active_synthetic_ci_manifest.py list-shard \
+              --repo-root . \
+              --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
+              --shard linux-synthetic-media
+          )
+          test "${#shard_tests[@]}" -gt 0
+          python -m pytest -q "${shard_tests[@]}"
+
+  macos-native-optional:
+    name: Optional macOS native Swift & adapter checks (Owner dispatch)
+    needs: manifest-audit
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_macos_native == true }}
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements/gate0.lock
+
+      - name: Install locked test prerequisites only (no model weights or authentic media)
+        run: |
+          python -m pip install -r requirements/gate0.lock
+          python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
+
+      - name: Run native/source-authority Swift tests
+        working-directory: native/source-authority
+        run: swift test
+
+      - name: Run macOS source-authority adapter unit tests
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python -m pytest -q tests/vip_fvs/unit/test_source_authority_macos_adapter.py
