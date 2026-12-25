@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.invalid/schemas/retrieval_quality/split_manifest_v1.schema.json",
+  "title": "Leakage-resistant retrieval split manifest v1",
+  "type": "object",
+  "required": ["schema", "seed", "sources", "queries", "source_relationships", "query_family_relationships", "source_relationship_evidence_digest", "query_family_evidence_digest", "independent_holdout_available", "digest"],
+  "properties": {
+    "schema": {"const": "vip.retrieval_quality.split_manifest.v1"},
+    "seed": {"type": "integer"},
+    "sources": {"$ref": "#/$defs/assignments"},
+    "queries": {"$ref": "#/$defs/assignments"},
+    "source_relationships": {"$ref": "#/$defs/relationships"},
+    "query_family_relationships": {"$ref": "#/$defs/relationships"},
+    "source_relationship_evidence_digest": {"$ref": "#/$defs/sha256"},
+    "query_family_evidence_digest": {"$ref": "#/$defs/sha256"},
+    "independent_holdout_available": {"type": "boolean"},
+    "digest": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "opaqueId": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "assignments": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["group_id", "item_id", "split"], "properties": {
+      "group_id": {"$ref": "#/$defs/opaqueId"}, "item_id": {"$ref": "#/$defs/opaqueId"}, "split": {"enum": ["development", "holdout"]}
+    }, "additionalProperties": false}},
+    "relationships": {"type": "array", "items": {"type": "object", "required": ["relation_id", "member_item_ids"], "properties": {
+      "relation_id": {"$ref": "#/$defs/opaqueId"}, "member_item_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/opaqueId"}}
+    }, "additionalProperties": false}}
+  },
+  "additionalProperties": false
+}

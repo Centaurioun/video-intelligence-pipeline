@@ -21,7 +21,7 @@ from persistent_local_index.indexer import (
     index_inputs,
     index_one_source,
 )
-from persistent_local_index.media import sha256_file
+from persistent_local_index.media import probe_stream, sample_one_pass, sha256_file
 from persistent_local_index.model_space import build_generation_spec, load_manifest
 from persistent_local_index.storage import (
     WriterLock,
