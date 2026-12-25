@@ -9,6 +9,7 @@ verifier, QC or authorization side effect.
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 from types import SimpleNamespace
 
 import pytest
@@ -47,8 +48,8 @@ def _preview_real_args(**overrides):
         "source": "source.mp4",
         "output_root": "out",
         "authorization": "authorization.json",
-        "ffprobe_executable": "/opt/homebrew/bin/ffprobe",
-        "ffmpeg_executable": "/opt/homebrew/bin/ffmpeg",
+        "ffprobe_executable": shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe",
+        "ffmpeg_executable": shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg",
         "attempt_id": "attempt-real-1",
         "run_id": "run-real-1",
         "receipt_path": None,

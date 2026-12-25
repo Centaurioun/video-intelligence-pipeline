@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -30,8 +31,8 @@ from vip_fvs.real_source_service import (
     _observed_pts,
 )
 
-FFMPEG = Path("/opt/homebrew/bin/ffmpeg")
-FFPROBE = Path("/opt/homebrew/bin/ffprobe")
+FFMPEG = Path(shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg")
+FFPROBE = Path(shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe")
 
 
 def _frame(tick: int, stream: int = 0, alias: str = "best_effort_timestamp") -> dict:

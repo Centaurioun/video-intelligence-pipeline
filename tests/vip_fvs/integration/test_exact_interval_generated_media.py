@@ -6,12 +6,13 @@ authorization or touch any real source.
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
 
-FFMPEG = Path("/opt/homebrew/bin/ffmpeg")
-FFPROBE = Path("/opt/homebrew/bin/ffprobe")
+FFMPEG = Path(shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg")
+FFPROBE = Path(shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe")
 
 
 def test_generated_nonkeyframe_interval_preserves_exact_output_ticks(tmp_path: Path):

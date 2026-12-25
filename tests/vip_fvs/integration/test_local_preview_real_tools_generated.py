@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import copy
+import shutil
 import subprocess
 from dataclasses import replace
 
@@ -27,8 +28,8 @@ from gate3.authority import RECORD_KIND_REFINEMENT, evidence_digest as refinemen
 from tests.vip_fvs.unit.test_real_source_temporal_authority import _identity_for_measured_request
 
 
-FFMPEG = Path("/opt/homebrew/bin/ffmpeg")
-FFPROBE = Path("/opt/homebrew/bin/ffprobe")
+FFMPEG = Path(shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg")
+FFPROBE = Path(shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe")
 
 
 def _authorization(artifacts, source: Path, output_root: Path) -> PreviewAuthorization:
