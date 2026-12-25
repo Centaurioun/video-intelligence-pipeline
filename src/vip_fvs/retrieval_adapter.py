@@ -128,8 +128,16 @@ def index_inputs(input_path, index_root, spec, image_embedder):
     )
 
 
-def query_generation(index_root, spec, texts, text_embedder, *, top_k):
+def query_generation(
+    index_root, spec, texts, text_embedder, *, top_k,
+    expected_attestation_sha256: str | None = None,
+):
     """Compatibility hook delegating read-only queries through the seam."""
+    if expected_attestation_sha256 is not None:
+        return PersistentLocalSemanticIndexEngine().query(
+            index_root, spec, texts, text_embedder, top_k=top_k,
+            expected_attestation_sha256=expected_attestation_sha256,
+        )
     return PersistentLocalSemanticIndexEngine().query(
         index_root, spec, texts, text_embedder, top_k=top_k
     )
@@ -141,7 +149,15 @@ class _DefaultFvsSemanticIndexEngine(PersistentLocalSemanticIndexEngine):
     def index_source(self, input_path, index_root, spec, image_embedder):
         return index_inputs(input_path, index_root, spec, image_embedder)
 
-    def query(self, index_root, spec, texts, text_embedder, *, top_k):
+    def query(
+        self, index_root, spec, texts, text_embedder, *, top_k,
+        expected_attestation_sha256: str | None = None,
+    ):
+        if expected_attestation_sha256 is not None:
+            return query_generation(
+                index_root, spec, texts, text_embedder, top_k=top_k,
+                expected_attestation_sha256=expected_attestation_sha256,
+            )
         return query_generation(index_root, spec, texts, text_embedder, top_k=top_k)
 
 

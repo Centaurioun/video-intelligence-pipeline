@@ -759,7 +759,7 @@ def _query_generation_with_verifier(
     with root_context:
         with WriterLock.existing_shared(paths.lock):
             attestation_verifier(paths, expected_attestation_sha256)
-            encoder = text_embedder()
+            encoder = _resolve_verified_encoder(text_embedder)
             return _query_generation_locked(index_root, live_spec, texts, encoder, top_k=top_k)
 
 

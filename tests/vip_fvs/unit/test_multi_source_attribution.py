@@ -834,3 +834,331 @@ def test_source_manifest_recovery_propagates_link_hardlink_and_escape_errors(
             allow_verified_multi_occurrence_attribution=True,
             source_manifest_paths=(sym_sm,),
         )
+
+
+def _write_valid_generation_attestation(
+    paths,
+    spec,
+    *,
+    reviewer_identity: str = "test-reviewer",
+    finding: str = "approved-for-synthetic-test",
+) -> str:
+    import hashlib
+    import sqlite3
+    from persistent_local_index import generation_provenance
+    from persistent_local_index.model_space import canonical_json
+
+    conn = sqlite3.connect(paths.database)
+    try:
+        conn.execute("PRAGMA journal_mode=DELETE")
+    finally:
+        conn.close()
+
+    artifacts, rows, vector_bytes = generation_provenance.artifact_set(paths, spec)
+    receipt = {
+        "schema_version": spec.schema_version,
+        "provenance_contract_version": 1,
+        "artifact_revision": 1,
+        "base_receipt_sha256": None,
+        "base_attestation_sha256": None,
+        "generation_id": spec.generation_id,
+        "space_id": spec.space_id,
+        "sampling_policy_id": spec.sampling_policy_id,
+        "sampling_policy_version": spec.sampling_policy_version,
+        "sampling_interval_seconds": spec.sampling_interval_seconds,
+        "selected_stream_policy": spec.selected_stream_policy,
+        "model_identity": spec.space.model_identity,
+        "model_revision": spec.space.frozen_revision,
+        "weights_sha256": spec.space.weights_sha256,
+        "processor_digest": spec.space.processor_digest,
+        "image_preprocessing_digest": spec.space.image_preprocessing_digest,
+        "runtime_identity": "synthetic-test-runtime",
+        "device": "cpu",
+        "execution_authorization_ref": "auth-ref-test-1",
+        "producer_source_sha": "1" * 40,
+        "producer_source_tree_sha256": "2" * 64,
+        "source_sha256s": [],
+        "committed_rows": rows,
+        "committed_vector_bytes": vector_bytes,
+        "artifacts": artifacts,
+    }
+    receipt_raw = canonical_json(receipt).encode("utf-8")
+    receipt_sha = hashlib.sha256(receipt_raw).hexdigest()
+    receipt_path = paths.root / "provenance" / "receipts" / f"{receipt_sha}.json"
+    receipt_path.parent.mkdir(parents=True, exist_ok=True)
+    receipt_path.write_bytes(receipt_raw)
+
+    attestation = {
+        "attestation_contract_version": 1,
+        "generation_id": spec.generation_id,
+        "artifact_revision": 1,
+        "receipt_sha256": receipt_sha,
+        "artifacts": artifacts,
+        "reviewer_identity": reviewer_identity,
+        "finding": finding,
+    }
+    att_raw = canonical_json(attestation).encode("utf-8")
+    att_sha = hashlib.sha256(att_raw).hexdigest()
+    att_path = paths.root / "provenance" / "attestations" / f"{att_sha}.json"
+    att_path.parent.mkdir(parents=True, exist_ok=True)
+    att_path.write_bytes(att_raw)
+    return att_sha
+
+
+def test_retrieve_multi_source_forwards_expected_attestation_on_default_and_fallback_paths(
+    tmp_path: Path,
+) -> None:
+    media_dir = tmp_path / "media"
+    media_dir.mkdir()
+    src = media_dir / "clip.mp4"
+    src.write_bytes(b"clip-bytes")
+    binding = source_adapter.inventory_source(
+        src,
+        tmp_path / "inv",
+        _policy(("rev_1",)),
+        occurrence_id="occ_1",
+        revision_id="rev_1",
+        now="2026-01-01T00:00:00Z",
+    )
+    manifest = source_adapter.build_multi_source_manifest(
+        (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
+    )
+    rt = _runtime()
+    spec = model_space.build_generation_spec(rt.semantic_space)
+    digest = "a" * 64
+
+    recorded: list[tuple[str, str | None]] = []
+
+    class _AttestingThreeMethodEngine:
+        def build_generation_spec(self, space):
+            return spec
+
+        def index_source(self, *args, **kwargs):
+            raise AssertionError
+
+        def query(
+            self, index_root, live_spec, texts, text_embedder, *, top_k,
+            expected_attestation_sha256: str | None = None,
+        ):
+            recorded.append(("query", expected_attestation_sha256))
+            hit = SimpleNamespace(
+                query=texts[0], rank=1, score=0.9, row_id=0,
+                source_path=str(src), source_sha256=binding.source_sha256,
+                pts=10, timebase_num=1, timebase_den=25,
+                timestamp_human="00:00:00.400", thumbnail_path=None,
+                thumbnail_status="MISSING", stream_index=0,
+            )
+            return {t: (hit,) for t in texts}
+
+    res_default = multi_source_retrieval.retrieve_multi_source(
+        tmp_path / "no_idx",
+        manifest,
+        "red",
+        runtime=rt,
+        semantic_space=rt.semantic_space,
+        engine=_AttestingThreeMethodEngine(),
+        top_k=1,
+        allow_verified_multi_occurrence_attribution=False,
+        expected_attestation_sha256=digest,
+    )
+    assert len(res_default.candidates) == 1
+    assert recorded == [("query", digest)]
+
+    # Fallback path (allow_verified_multi_occurrence_attribution=True on 3-method engine)
+    res_fallback = multi_source_retrieval.retrieve_multi_source(
+        tmp_path / "no_idx",
+        manifest,
+        "red",
+        runtime=rt,
+        semantic_space=rt.semantic_space,
+        engine=_AttestingThreeMethodEngine(),
+        top_k=1,
+        allow_verified_multi_occurrence_attribution=True,
+        expected_attestation_sha256=digest,
+    )
+    assert len(res_fallback.candidates) == 1
+    assert recorded == [("query", digest), ("query", digest)]
+
+    # Malformed digest fails closed before calling engine.query.
+    with pytest.raises(ValueError, match="ATTESTATION_DIGEST_INVALID"):
+        multi_source_retrieval.retrieve_multi_source(
+            tmp_path / "no_idx",
+            manifest,
+            "red",
+            runtime=rt,
+            semantic_space=rt.semantic_space,
+            engine=_AttestingThreeMethodEngine(),
+            top_k=1,
+            expected_attestation_sha256="not-a-valid-sha256",
+        )
+    assert len(recorded) == 2
+
+
+def test_retrieve_multi_source_fails_closed_when_engine_query_omits_expected_attestation(
+    tmp_path: Path,
+) -> None:
+    media_dir = tmp_path / "media"
+    media_dir.mkdir()
+    src = media_dir / "clip.mp4"
+    src.write_bytes(b"clip-bytes")
+    binding = source_adapter.inventory_source(
+        src,
+        tmp_path / "inv",
+        _policy(("rev_1",)),
+        occurrence_id="occ_1",
+        revision_id="rev_1",
+        now="2026-01-01T00:00:00Z",
+    )
+    manifest = source_adapter.build_multi_source_manifest(
+        (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
+    )
+    rt = _runtime()
+    spec = model_space.build_generation_spec(rt.semantic_space)
+    digest = "b" * 64
+    calls = 0
+
+    class _LegacyThreeMethodEngine:
+        def build_generation_spec(self, space):
+            return spec
+
+        def index_source(self, *args, **kwargs):
+            raise AssertionError
+
+        def query(self, index_root, live_spec, texts, text_embedder, *, top_k):
+            nonlocal calls
+            calls += 1
+            hit = SimpleNamespace(
+                query=texts[0], rank=1, score=0.9, row_id=0,
+                source_path=str(src), source_sha256=binding.source_sha256,
+                pts=10, timebase_num=1, timebase_den=25,
+                timestamp_human="00:00:00.400", thumbnail_path=None,
+                thumbnail_status="MISSING", stream_index=0,
+            )
+            return {t: (hit,) for t in texts}
+
+    # Both default and opt-in fallback paths fail closed before calling engine.query.
+    for allow_multi in (False, True):
+        with pytest.raises(ValueError, match="ENGINE_ATTESTATION_UNSUPPORTED"):
+            multi_source_retrieval.retrieve_multi_source(
+                tmp_path / "no_idx",
+                manifest,
+                "red",
+                runtime=rt,
+                semantic_space=rt.semantic_space,
+                engine=_LegacyThreeMethodEngine(),
+                top_k=1,
+                allow_verified_multi_occurrence_attribution=allow_multi,
+                expected_attestation_sha256=digest,
+            )
+    assert calls == 0
+
+    # Without expected_attestation_sha256, legacy 3-method engines still work.
+    res = multi_source_retrieval.retrieve_multi_source(
+        tmp_path / "no_idx",
+        manifest,
+        "red",
+        runtime=rt,
+        semantic_space=rt.semantic_space,
+        engine=_LegacyThreeMethodEngine(),
+        top_k=1,
+        allow_verified_multi_occurrence_attribution=False,
+        expected_attestation_sha256=None,
+    )
+    assert len(res.candidates) == 1
+    assert calls == 1
+
+
+@pytest.mark.parametrize("schema_version", [1, 2])
+def test_persistent_local_engine_query_verifies_v1_and_v2_attestation(
+    tmp_path: Path, schema_version: int
+) -> None:
+    from persistent_local_index.storage import _V2_WRITE_PERMIT, open_or_create_generation
+
+    rt = _runtime()
+    spec = model_space.build_generation_spec(
+        rt.semantic_space,
+        schema_version=schema_version,
+        provenance_contract_version=1 if schema_version == 2 else None,
+    )
+    index_root = tmp_path / f"index_v{schema_version}"
+    if schema_version == 2:
+        paths = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+        (index_root / "generations" / ".creation.lock").touch()
+    else:
+        paths = open_or_create_generation(index_root, spec)
+
+    valid_digest = _write_valid_generation_attestation(paths, spec)
+    tampered_digest = ("f" if valid_digest[0] != "f" else "0") + valid_digest[1:]
+
+    embedder_calls = 0
+
+    def direct_text_embedder(texts):
+        nonlocal embedder_calls
+        embedder_calls += 1
+        return rt.text_embedder(texts)
+
+    engine = PersistentLocalSemanticIndexEngine()
+    # Valid attestation succeeds with a direct TextEmbedder callable.
+    result = engine.query(
+        index_root,
+        spec,
+        ["hello"],
+        direct_text_embedder,
+        top_k=1,
+        expected_attestation_sha256=valid_digest,
+    )
+    assert result == {"hello": ()}
+    assert embedder_calls == 1
+
+    # Tampered digest fails closed before invoking the direct text embedder.
+    with pytest.raises(ValueError, match="ATTESTATION_NOT_FOUND_OR_INVALID"):
+        engine.query(
+            index_root,
+            spec,
+            ["hello"],
+            direct_text_embedder,
+            top_k=1,
+            expected_attestation_sha256=tampered_digest,
+        )
+    assert embedder_calls == 1
+
+
+def test_in_repo_engine_wrappers_forward_expected_attestation_sha256(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from persistent_local_index import search as pli_search
+    from vip_fvs import cli_reels_journey, retrieval_adapter
+
+    rt = _runtime()
+    spec = model_space.build_generation_spec(rt.semantic_space)
+    digest = "c" * 64
+    seen: list[str | None] = []
+
+    def fake_query_generation(
+        index_root, live_spec, texts, text_embedder, *, top_k,
+        expected_attestation_sha256=None,
+    ):
+        seen.append(expected_attestation_sha256)
+        return {t: () for t in texts}
+
+    monkeypatch.setattr(pli_search, "query_generation", fake_query_generation)
+
+    default_engine = retrieval_adapter._DefaultFvsSemanticIndexEngine()
+    assert default_engine.query(
+        tmp_path, spec, ["q"], rt.text_embedder, top_k=1,
+        expected_attestation_sha256=digest,
+    ) == {"q": ()}
+    assert retrieval_adapter.query_generation(
+        tmp_path, spec, ["q"], rt.text_embedder, top_k=1,
+        expected_attestation_sha256=digest,
+    ) == {"q": ()}
+
+    synth_engine = cli_reels_journey._SyntheticContainerSemanticIndexEngine({})
+    assert synth_engine.query(
+        tmp_path, spec, ["q"], rt.text_embedder, top_k=1,
+        expected_attestation_sha256=digest,
+    ) == {"q": ()}
+
+    assert seen == [digest, digest, digest]
+
+

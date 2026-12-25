@@ -534,9 +534,19 @@ class _SyntheticContainerSemanticIndexEngine:
         text_embedder: Any,
         *,
         top_k: int,
+        expected_attestation_sha256: str | None = None,
     ) -> dict[str, tuple[Any, ...]]:
         from persistent_local_index import search as pli_search
 
+        if expected_attestation_sha256 is not None:
+            return pli_search.query_generation(
+                Path(index_root),
+                spec,
+                texts,
+                text_embedder,
+                top_k=top_k,
+                expected_attestation_sha256=expected_attestation_sha256,
+            )
         return pli_search.query_generation(Path(index_root), spec, texts, text_embedder, top_k=top_k)
 
     def query_multi_locations(
