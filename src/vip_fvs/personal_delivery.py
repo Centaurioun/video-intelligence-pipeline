@@ -50,7 +50,15 @@ class DeliveryService(LibraryManagement):
         if self.allowed is not None and path != self.allowed:
             return False
         try:
-            expected = json.loads((self.state / item.library_id).read_text())
+            from .source_adapter import _read_regular_file_bytes
+            expected = json.loads(_read_regular_file_bytes(
+                self.state / item.library_id, allowed_root=self.state, max_bytes=4096,
+                code_prefix="LIBRARY_BINDING",
+            ))
+            if (type(expected) is not list or len(expected) != 3
+                    or type(expected[0]) is not str or type(expected[1]) is not int
+                    or type(expected[2]) is not int):
+                raise ValueError("LIBRARY_BINDING_INVALID")
             current = path.lstat()
             if (expected == [str(path), current.st_dev, current.st_ino] and path.is_dir()
                     and path.resolve() == path):
@@ -58,16 +66,22 @@ class DeliveryService(LibraryManagement):
                 return True
         except (OSError, ValueError):
             pass
+        self._roots.pop(path, None)
         return False
 
     def desktop(self, operation, arguments):
         if not self._desktop:
             raise ValueError("DESKTOP_REQUIRED")
+        if self.allowed is not None:
+            self.validate_arguments(operation, arguments, values=True)
         # Check the target library before create/relink can modify registry
         # metadata or the persisted root binding. The supplied new path alone
         # does not authorize changing an existing library.
         if "library_id" in arguments and self.allowed is not None:
-            target = self.registry.get(arguments["library_id"])
+            try:
+                target = self.registry.get(arguments["library_id"])
+            except KeyError:
+                raise ValueError("LIBRARY_SCOPE_DENIED") from None
             if Path(target.root_path) != self.allowed:
                 raise ValueError("LIBRARY_SCOPE_DENIED")
         if operation == "library_list" and self.allowed is not None:
@@ -76,6 +90,8 @@ class DeliveryService(LibraryManagement):
                 for item in self.registry.libraries() if Path(item.root_path) == self.allowed
             ])
         if operation in ("library_create", "library_relink"):
+            if self.allowed is not None and arguments["path"] != str(self.allowed):
+                raise ValueError("LIBRARY_SCOPE_DENIED")
             path = Path(arguments["path"])
             if (not path.is_absolute() or path.resolve() != path or not path.is_dir()
                     or path.is_relative_to(self.state) or self.state.is_relative_to(path)
@@ -573,7 +589,8 @@ class PersonalCollectionWorkspace:
                     index_state="INDEXED" if entry.indexed else "UNINDEXED")
 
     def media_catalog(self, *, filter, limit, offset):
-        from .media_catalog_projection import project_media_catalog
+        from .media_catalog_projection import project_media_catalog, validate_catalog_arguments
+        validate_catalog_arguments(filter, limit, offset)
         return project_media_catalog(self._catalog_context(), metadata_lookup=self._catalog_metadata,
                                      preview_summary=lambda _context: {},
                                      filter=filter, limit=limit, offset=offset)

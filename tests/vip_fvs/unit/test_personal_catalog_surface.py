@@ -149,3 +149,153 @@ def test_restore_does_not_touch_foreign_root_or_binding(surface, monkeypatch):
         assert call("library_status", library_id=foreign.library_id)["error_code"] == "LIBRARY_SCOPE_DENIED"
         assert touched == []
     execute(check)
+
+
+@pytest.mark.parametrize("operation,extra", [
+    ("library_status", {"unexpected": True}),
+    ("library_relink", {}),
+    ("library_relink", {"path": 42, "unexpected": True}),
+    ("library_catalog", {"limit": 1, "offset": 0, "extra": 1}),
+])
+def test_cs01_invalid_scoped_arguments_precede_registry_lookup(surface, monkeypatch, operation, extra):
+    from vip_fvs.personal_library_registry import LibraryId, PersonalLibraryRegistry
+    execute, _state, _allowed = surface
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("invalid arguments reached registry lookup")
+    monkeypatch.setattr(PersonalLibraryRegistry, "get", forbidden)
+    def check(call):
+        result = call(operation, library_id=LibraryId.new().value, **extra)
+        assert result["error_code"] == "BRIDGE_ARGUMENTS_INVALID"
+    execute(check)
+
+
+def test_cs03_cs04_unknown_and_foreign_are_indistinguishable(surface):
+    from vip_fvs.personal_library_registry import LibraryId, PersonalLibraryRegistry
+    execute, state, allowed = surface
+    foreign = allowed.with_name("foreign-cs")
+    foreign.mkdir()
+    registry = PersonalLibraryRegistry(state / "registry")
+    try:
+        other = registry.create("foreign", str(foreign)).library_id
+    finally:
+        registry.close()
+    def check(call):
+        own = call("library_create", path=str(allowed))["result"]["library_id"]
+        assert call("library_status", library_id=own)["result"]["availability"] == "AVAILABLE"
+        for operation, args in (("library_status", {}), ("library_relink", {"path": str(allowed)})):
+            for key in (other, LibraryId.new().value):
+                response = call(operation, library_id=key, **args)
+                assert response["error_code"] == "LIBRARY_SCOPE_DENIED"
+    execute(check)
+
+
+def test_cs05_cs06_foreign_path_denied_before_filesystem(surface, monkeypatch):
+    execute, _state, allowed = surface
+    foreign = allowed.with_name("foreign-cs")
+    foreign.mkdir()
+    original = Path.resolve
+    def guarded(path, *args, **kwargs):
+        if path == foreign:
+            pytest.fail("foreign path resolved before scope denial")
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "resolve", guarded)
+    def check(call):
+        response = call("library_create", path=str(foreign))
+        assert response["error_code"] == "LIBRARY_SCOPE_DENIED"
+    execute(check)
+
+
+def test_cs07_missing_binding_reports_offline(surface):
+    execute, state, allowed = surface
+    def check(call):
+        key = call("library_create", path=str(allowed))["result"]["library_id"]
+        (state / key).unlink()
+        assert call("library_status", library_id=key)["result"]["availability"] == "OFFLINE"
+        assert call("media_status")["result"]["error_code"] == "LIBRARY_OFFLINE"
+    execute(check)
+
+
+@pytest.mark.parametrize("kind", ["float", "symlink", "hardlink"])
+def test_cs07_binding_must_be_canonical_regular_file(surface, kind):
+    import os
+    execute, state, allowed = surface
+    def check(call):
+        key = call("library_create", path=str(allowed))["result"]["library_id"]
+        binding = state / key
+        if kind == "float":
+            values = json.loads(binding.read_text())
+            values[1] = float(values[1])
+            binding.write_text(json.dumps(values))
+        else:
+            other = state / "binding-copy"
+            binding.rename(other)
+            if kind == "symlink":
+                binding.symlink_to(other)
+            else:
+                os.link(other, binding)
+        assert call("library_status", library_id=key)["result"]["availability"] == "OFFLINE"
+        assert call("media_status")["result"]["error_code"] == "LIBRARY_OFFLINE"
+    execute(check)
+
+
+def test_cs08_unscoped_unknown_retains_not_found(tmp_path):
+    from vip_fvs.personal_delivery import DeliveryService
+    from vip_fvs.personal_library_registry import LibraryId, PersonalLibraryRegistry
+
+    registry = PersonalLibraryRegistry(tmp_path / "registry")
+    try:
+        service = DeliveryService(tmp_path, registry, None, None, allowed=None)
+        with pytest.raises(KeyError, match="LIBRARY_NOT_FOUND"):
+            service.desktop("library_status", {"library_id": LibraryId.new().value})
+    finally:
+        registry.close()
+
+
+def test_cs01_playback_shape_validated_before_lookup(surface, monkeypatch):
+    from vip_fvs.personal_library_registry import LibraryId, PersonalLibraryRegistry
+    execute, _state, _allowed = surface
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("malformed playback reached registry lookup")
+    monkeypatch.setattr(PersonalLibraryRegistry, "get", forbidden)
+    def check(call):
+        result = call("library_playback", library_id=LibraryId.new().value)
+        assert result["error_code"] == "BRIDGE_ARGUMENTS_INVALID"
+    execute(check)
+
+
+@pytest.mark.parametrize("operation,values,code", [
+    ("library_catalog", {"limit": True}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_catalog", {"offset": -1}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_samples", {"generation": "g", "occurrence_id": "o", "source_revision_id": "r", "limit": 33}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_samples", {"generation": "", "occurrence_id": "o", "source_revision_id": "r"}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_search", {"query": "", "top_k": 1}, "LIBRARY_QUERY_INVALID"),
+    ("library_search", {"query": "x" * 1025}, "LIBRARY_QUERY_TOO_LONG"),
+    ("library_search", {"query": "x", "top_k": False}, "LIBRARY_QUERY_INVALID"),
+    ("library_playback", {"generation": "g", "occurrence_id": 5, "window_fingerprint": "w"}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_cancel", {"job_id": []}, "BRIDGE_ARGUMENTS_INVALID"),
+])
+def test_cs01_malformed_values_precede_scoped_lookup(surface, monkeypatch, operation, values, code):
+    from vip_fvs.personal_library_registry import LibraryId, PersonalLibraryRegistry
+    execute, _state, _allowed = surface
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("malformed values reached registry lookup")
+    monkeypatch.setattr(PersonalLibraryRegistry, "get", forbidden)
+    def check(call):
+        response = call(operation, library_id=LibraryId.new().value, **values)
+        assert response["error_code"] == code
+    execute(check)
+
+
+@pytest.mark.parametrize("filters,limit,offset,code", [
+    ({"bad": True}, 50, 0, "MEDIA_CATALOG_FILTER_INVALID"),
+    ({}, True, 0, "MEDIA_CATALOG_PAGE_INVALID"),
+    ({}, 50, -1, "MEDIA_CATALOG_PAGE_INVALID"),
+])
+def test_cs01_media_catalog_validation_precedes_context(surface, monkeypatch, filters, limit, offset, code):
+    execute, _state, _allowed = surface
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("invalid catalog request touched context")
+    monkeypatch.setattr(personal_delivery.PersonalCollectionWorkspace, "_catalog_context", forbidden)
+    def check(call):
+        assert call("media_catalog", filter=filters, limit=limit, offset=offset)["error_code"] == code
+    execute(check)
