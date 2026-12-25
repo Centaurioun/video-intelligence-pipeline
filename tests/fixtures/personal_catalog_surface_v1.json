@@ -1,0 +1,80 @@
+{
+  "catalog": {
+    "protocol_version": 1,
+    "request_id": "catalog",
+    "result": {
+      "coverage_state": "UNKNOWN",
+      "declared_count": 1,
+      "filtered_count": 1,
+      "index_counts": {
+        "INDEXED": 1
+      },
+      "items": [
+        {
+          "duration_seconds": null,
+          "geometry": null,
+          "identity_state": "VERIFIED",
+          "index_state": "INDEXED",
+          "label": "clip.mp4",
+          "presence_state": "UNKNOWN",
+          "preview_state": "UNKNOWN",
+          "source_key": {
+            "catalog_sha256": "4dc61a63b6346a2232b2d8b38ba65d9d3f8c965f69cadea29a0acf369f2aa798",
+            "occurrence_id": "occ_d06d7c9546c6594ebf69901e2794dd04",
+            "source_revision_id": "rev_6b2ce34c382c521c9f164099cc6e3481",
+            "source_sha256": "cf6d662b2ec0901bc7157aa03df6c1c2e12b944dd93e344e4b1b36b173616c00",
+            "stream_index": 0
+          },
+          "time_basis": null
+        }
+      ],
+      "limit": 50,
+      "next_offset": null,
+      "offset": 0,
+      "presence_counts": {
+        "UNKNOWN": 1
+      },
+      "preview_counts": {
+        "UNKNOWN": 1
+      },
+      "scope": {
+        "archive_coverage_state": "NOT_OBSERVED",
+        "basis": "CURRENT_MANIFEST",
+        "declared_entry_count": 1
+      },
+      "status": "OK"
+    },
+    "status": "OK"
+  },
+  "status": {
+    "protocol_version": 1,
+    "request_id": "catalog",
+    "result": {
+      "coverage_state": "UNKNOWN",
+      "declared_count": 1,
+      "index_counts": {
+        "INDEXED": 1
+      },
+      "operation_eligibility": {
+        "media_catalog": "AVAILABLE",
+        "media_image": "CONDITIONAL",
+        "media_manifest": "CONDITIONAL",
+        "media_prepare": "UNAVAILABLE",
+        "media_status": "AVAILABLE"
+      },
+      "presence_counts": {
+        "UNKNOWN": 1
+      },
+      "preview_counts": {
+        "UNKNOWN": 1
+      },
+      "scope": {
+        "archive_coverage_state": "NOT_OBSERVED",
+        "basis": "CURRENT_MANIFEST",
+        "declared_entry_count": 1
+      },
+      "status": "OK"
+    },
+    "status": "OK"
+  }
+}
