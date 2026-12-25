@@ -399,7 +399,9 @@ enum BridgeResponseContract {
             if operation == .media_accept_snapshot { return }
             throw BridgeError.invalidPayload
         }
-        guard validMediaScope(scopeValue) else { throw BridgeError.invalidPayload }
+        guard validMediaScope(scopeValue),
+              case .object(let scopeObject) = scopeValue,
+              case .string(let scopeKind)? = scopeObject["kind"] else { throw BridgeError.invalidPayload }
         if operation == .media_manifest {
             guard case .array(let values)? = object["samples"],
                   case .string(let commitment)? = object["manifest_commitment_sha256"], validDigest(commitment),
@@ -416,7 +418,7 @@ enum BridgeResponseContract {
             }
             guard values.allSatisfy({ value in
                 guard case .object(let sample) = value else { return false }
-                return validMediaSample(sample)
+                return validMediaSample(sample, scopeKind: scopeKind)
             }) else { throw BridgeError.invalidPayload }
         } else if operation == .media_image {
             guard let sampleValue = object["sample"], case .integer(let length)? = object["image_byte_length"],
@@ -426,7 +428,7 @@ enum BridgeResponseContract {
                   case .string(let commitment)? = object["manifest_commitment_sha256"], validDigest(commitment) else {
                 throw BridgeError.invalidPayload
             }
-            guard case .object(let sample) = sampleValue, validMediaSample(sample),
+            guard case .object(let sample) = sampleValue, validMediaSample(sample, scopeKind: scopeKind),
                   case .string("READY")? = sample["media_state"] else { throw BridgeError.invalidPayload }
         }
     }
@@ -570,7 +572,7 @@ enum BridgeResponseContract {
         }
     }
 
-    private static func validMediaSample(_ sample: [String: PersonalLocalJSONValue]) -> Bool {
+    private static func validMediaSample(_ sample: [String: PersonalLocalJSONValue], scopeKind: String) -> Bool {
         guard Set(sample.keys) == ["sample_id", "pts", "timebase_num", "timebase_den", "timing_basis",
                 "requested_position", "media_state", "derivative_id", "profile", "artifact_sha256",
                 "mime", "byte_length", "width", "height", "parent_commitment_sha256"],
@@ -578,14 +580,28 @@ enum BridgeResponseContract {
               case .integer(_)? = sample["pts"],
               case .integer(let num)? = sample["timebase_num"], num > 0,
               case .integer(let den)? = sample["timebase_den"], den > 0,
-              case .string("SOURCE_NATIVE_PTS")? = sample["timing_basis"],
+              case .string(let timingBasis)? = sample["timing_basis"],
               case .string(let state)? = sample["media_state"],
               ["READY", "PENDING", "MISSING", "EVICTED", "STALE", "CORRUPT", "WITHHELD", "UNAVAILABLE"].contains(state),
               case .string(let profile)? = sample["profile"], ["CARD", "SELECTED"].contains(profile),
               case .string(let parent)? = sample["parent_commitment_sha256"], validDigest(parent) else { return false }
+        let hasRequestedPosition: Bool
         switch sample["requested_position"] {
-        case .null?, .object?: break
-        default: return false
+        case .null?:
+            hasRequestedPosition = false
+        case .object(let requestedPosition)?:
+            guard validRequestedPosition(requestedPosition) else { return false }
+            hasRequestedPosition = true
+        default:
+            return false
+        }
+        switch timingBasis {
+        case "SOURCE_NATIVE_PTS":
+            break
+        case "REQUESTED_OFFSETS_NOT_NATIVE_PTS":
+            guard scopeKind == "RETAINED_WINDOW", hasRequestedPosition else { return false }
+        default:
+            return false
         }
         let ready = state == "READY"
         if ready {
@@ -603,6 +619,39 @@ enum BridgeResponseContract {
             }
         }
         return true
+    }
+
+    private static func jsonObject(_ value: PersonalLocalJSONValue) -> Any? {
+        switch value {
+        case .string(let s): return s
+        case .integer(let i): return i
+        case .number(let d): return d.isFinite ? d : nil
+        case .boolean(let b): return b
+        case .object(let o):
+            var out: [String: Any] = [:]
+            for (k, v) in o {
+                guard let converted = jsonObject(v) else { return nil }
+                out[k] = converted
+            }
+            return out
+        case .array(let a):
+            var out: [Any] = []
+            for item in a {
+                guard let converted = jsonObject(item) else { return nil }
+                out.append(converted)
+            }
+            return out
+        case .null: return NSNull()
+        }
+    }
+
+    private static func validRequestedPosition(_ object: [String: PersonalLocalJSONValue]) -> Bool {
+        guard let raw = jsonObject(.object(object)),
+              JSONSerialization.isValidJSONObject(raw),
+              let data = try? JSONSerialization.data(withJSONObject: raw, options: [.sortedKeys]) else {
+            return false
+        }
+        return data.count <= 1024
     }
 
     private static func validDigest(_ value: String) -> Bool {

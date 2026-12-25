@@ -248,6 +248,27 @@ final class MediaPresentationContractsTests: XCTestCase {
         XCTAssertThrowsError(try sample.validate(for: retained))
     }
 
+    func testRequestedOffsetsTimingBasisRequiresRequestedPositionAndIsRejectedForWindowAndSource() throws {
+        let base = String(decoding: try fixture("ui04_media_manifest_ready.json"), as: UTF8.self)
+        let fixtureObject = try JSONSerialization.jsonObject(with: Data(base.utf8)) as! [String: Any]
+        let windowScope = try JSONDecoder().decode(MediaScope.self, from: JSONSerialization.data(withJSONObject: fixtureObject["scope"]!))
+        let sourceScope = try JSONDecoder().decode(
+            MediaScope.self,
+            from: Data("{\"kind\":\"SOURCE\",\"source\":{\"catalog_sha256\":\"\(String(repeating: "a", count: 64))\",\"occurrence_id\":\"occ\",\"source_revision_id\":\"rev\",\"source_sha256\":\"\(String(repeating: "b", count: 64))\",\"stream_index\":0}}".utf8)
+        )
+
+        var sampleJSON = fixtureObject["sample"] as! [String: Any]
+        sampleJSON["timing_basis"] = "REQUESTED_OFFSETS_NOT_NATIVE_PTS"
+        sampleJSON["requested_position"] = NSNull()
+        XCTAssertThrowsError(try JSONDecoder().decode(MediaSample.self, from: JSONSerialization.data(withJSONObject: sampleJSON)))
+
+        sampleJSON["requested_position"] = ["requested_start_pts": 0, "requested_seek_seconds": 0.5]
+        let requestedSample = try JSONDecoder().decode(MediaSample.self, from: JSONSerialization.data(withJSONObject: sampleJSON))
+        XCTAssertEqual(requestedSample.timingBasis, "REQUESTED_OFFSETS_NOT_NATIVE_PTS")
+        XCTAssertThrowsError(try requestedSample.validate(for: windowScope))
+        XCTAssertThrowsError(try requestedSample.validate(for: sourceScope))
+    }
+
     private struct Envelope: Codable {
         let scope: MediaScope
         let sample: MediaSample

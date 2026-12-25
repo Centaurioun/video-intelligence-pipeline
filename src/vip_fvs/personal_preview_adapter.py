@@ -24,6 +24,33 @@ PREVIEW_PROFILE_MAX_DIM = {
     "CARD": 320,
     "SELECTED": 960,
 }
+VALID_PREVIEW_TIMING_BASES = frozenset({
+    "SOURCE_NATIVE_PTS",
+    "REQUESTED_OFFSETS_NOT_NATIVE_PTS",
+})
+
+
+def _validate_preview_timing(
+    timing_basis: str,
+    requested_position: dict | None,
+) -> tuple[str, dict | None]:
+    if type(timing_basis) is not str or timing_basis not in VALID_PREVIEW_TIMING_BASES:
+        raise ValueError("INVALID_PREVIEW_TIMING_BASIS")
+    if requested_position is None:
+        if timing_basis == "REQUESTED_OFFSETS_NOT_NATIVE_PTS":
+            raise ValueError("INVALID_PREVIEW_REQUESTED_POSITION")
+        return timing_basis, None
+    if type(requested_position) is not dict:
+        raise ValueError("INVALID_PREVIEW_REQUESTED_POSITION")
+    from .media_presentation_contracts import _canonical_requested_position
+
+    normalized = _canonical_requested_position(requested_position)
+    encoded = json.dumps(
+        normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
+    if len(encoded) > 1024:
+        raise ValueError("INVALID_PREVIEW_REQUESTED_POSITION")
+    return timing_basis, normalized
 
 
 def compute_derivative_id(
@@ -40,10 +67,13 @@ def compute_derivative_id(
     timebase_den: int,
     profile: str,
     render_sha256: str,
+    timing_basis: str = "SOURCE_NATIVE_PTS",
+    requested_position: dict | None = None,
 ) -> str:
     """Return a deterministic content-addressed derivative_id."""
     if profile not in PREVIEW_PROFILE_MAX_DIM:
         raise ValueError("INVALID_PREVIEW_PROFILE")
+    validated_basis, validated_position = _validate_preview_timing(timing_basis, requested_position)
     payload = (
         library_id,
         generation_id,
@@ -57,8 +87,10 @@ def compute_derivative_id(
         timebase_den,
         profile,
         render_sha256,
+        validated_basis,
+        validated_position,
     )
-    canonical = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
     return hashlib.sha256(canonical).hexdigest()
 
 
@@ -111,9 +143,13 @@ class PreviewRecord:
     timebase_den: int = 1
     window_fingerprint: str = ""
     sample_id: str = ""
+    timing_basis: str = "SOURCE_NATIVE_PTS"
+    requested_position: dict | None = None
 
 
 def _record_from_entry(entry: dict) -> PreviewRecord:
+    raw_pos = entry.get("requested_position")
+    requested_position = dict(raw_pos) if isinstance(raw_pos, dict) else None
     return PreviewRecord(
         derivative_id=str(entry["derivative_id"]),
         library_id=str(entry["library_id"]),
@@ -130,6 +166,8 @@ def _record_from_entry(entry: dict) -> PreviewRecord:
         timebase_den=int(entry.get("timebase_den", 1)),
         window_fingerprint=str(entry.get("window_fingerprint", "")),
         sample_id=str(entry.get("sample_id", "")),
+        timing_basis=str(entry.get("timing_basis", "SOURCE_NATIVE_PTS")),
+        requested_position=requested_position,
     )
 
 
@@ -208,8 +246,11 @@ class PersonalPreviewCache:
         timebase_den: int,
         profile: str,
         raw_frame_bytes: bytes,
+        timing_basis: str = "SOURCE_NATIVE_PTS",
+        requested_position: dict | None = None,
     ) -> PreviewRecord:
         """Encode, atomically publish (0o600), and prune deterministically."""
+        validated_basis, validated_position = _validate_preview_timing(timing_basis, requested_position)
         with self._semaphore:
             encoded = encode_bounded_preview(raw_frame_bytes, profile=profile)
             with Image.open(io.BytesIO(encoded)) as out_img:
@@ -228,6 +269,8 @@ class PersonalPreviewCache:
                 timebase_den=timebase_den,
                 profile=profile,
                 render_sha256=render_sha256,
+                timing_basis=validated_basis,
+                requested_position=validated_position,
             )
             rel_path = f"{derivative_id}.jpg"
             target = self.root / rel_path
@@ -239,6 +282,9 @@ class PersonalPreviewCache:
                     "derivative_id": derivative_id,
                     "library_id": self.library_id,
                     "generation_id": generation_id,
+                    "source_revision_id": str(source_revision_id),
+                    "source_sha256": str(source_sha256),
+                    "stream_index": int(stream_index),
                     "profile": profile,
                     "render_sha256": render_sha256,
                     "size_bytes": len(encoded),
@@ -251,6 +297,8 @@ class PersonalPreviewCache:
                     "timebase_den": int(timebase_den),
                     "window_fingerprint": str(window_fingerprint),
                     "sample_id": str(sample_id),
+                    "timing_basis": validated_basis,
+                    "requested_position": validated_position,
                 }
                 manifest[derivative_id] = entry
                 if generation_id not in self._generation_order:
@@ -258,6 +306,89 @@ class PersonalPreviewCache:
                 self._prune_locked(manifest, current_generation=generation_id)
                 self._save_manifest(manifest)
             return _record_from_entry(entry)
+
+    def rekey_generation(self, old_generation_id: str, new_generation_id: str) -> int:
+        """Atomically re-key staged derivatives to the published generation_id."""
+        if not old_generation_id or not new_generation_id or old_generation_id == new_generation_id:
+            return 0
+        with self._lock:
+            manifest = self._load_manifest()
+            staged = [
+                (key, entry)
+                for key, entry in list(manifest.items())
+                if entry.get("generation_id") == old_generation_id
+            ]
+            if not staged:
+                return 0
+            rekeyed = 0
+            now_ns = time.monotonic_ns()
+            for old_key, entry in staged:
+                manifest.pop(old_key, None)
+                old_target = self.root / entry["rel_path"]
+                if not old_target.is_file():
+                    continue
+                timing_basis = str(entry.get("timing_basis", "SOURCE_NATIVE_PTS"))
+                raw_pos = entry.get("requested_position")
+                requested_position = dict(raw_pos) if isinstance(raw_pos, dict) else None
+                new_id = compute_derivative_id(
+                    library_id=str(entry.get("library_id", self.library_id)),
+                    generation_id=new_generation_id,
+                    source_revision_id=str(entry.get("source_revision_id", "")),
+                    source_sha256=str(entry.get("source_sha256", "")),
+                    stream_index=int(entry.get("stream_index", 0)),
+                    window_fingerprint=str(entry.get("window_fingerprint", "")),
+                    sample_id=str(entry.get("sample_id", "")),
+                    pts=int(entry.get("pts", 0)),
+                    timebase_num=int(entry.get("timebase_num", 1)),
+                    timebase_den=int(entry.get("timebase_den", 1)),
+                    profile=str(entry["profile"]),
+                    render_sha256=str(entry["render_sha256"]),
+                    timing_basis=timing_basis,
+                    requested_position=requested_position,
+                )
+                new_rel_path = f"{new_id}.jpg"
+                new_target = self.root / new_rel_path
+                if old_target != new_target:
+                    os.replace(old_target, new_target)
+                updated = dict(entry)
+                updated["derivative_id"] = new_id
+                updated["generation_id"] = new_generation_id
+                updated["rel_path"] = new_rel_path
+                updated["last_access_ns"] = now_ns
+                manifest[new_id] = updated
+                rekeyed += 1
+            if old_generation_id in self._generation_order:
+                self._generation_order.remove(old_generation_id)
+            if new_generation_id not in self._generation_order:
+                self._generation_order.append(new_generation_id)
+            self._prune_locked(manifest, current_generation=new_generation_id)
+            self._save_manifest(manifest)
+            return rekeyed
+
+    def discard_generation(self, generation_id: str) -> int:
+        """Remove staged or abandoned derivatives for a generation_id."""
+        if not generation_id:
+            return 0
+        with self._lock:
+            manifest = self._load_manifest()
+            matched = [
+                (key, entry)
+                for key, entry in list(manifest.items())
+                if entry.get("generation_id") == generation_id
+            ]
+            if not matched:
+                return 0
+            for key, entry in matched:
+                target = self.root / entry["rel_path"]
+                try:
+                    target.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                manifest.pop(key, None)
+            if generation_id in self._generation_order:
+                self._generation_order.remove(generation_id)
+            self._save_manifest(manifest)
+            return len(matched)
 
     def find_derivatives(self, *, generation_id: str, window_fingerprint: str) -> list[PreviewRecord]:
         with self._lock:
@@ -348,6 +479,14 @@ class PersonalPreviewService:
                 self._caches[library_id] = cache
             return cache
 
+    def bind_generation(self, library_id: str, staging_generation_id: str, generation_id: str) -> int:
+        """Atomically re-key staged indexing derivatives to the published manifest digest."""
+        return self.cache_for(library_id).rekey_generation(staging_generation_id, generation_id)
+
+    def discard_generation(self, library_id: str, generation_id: str) -> int:
+        """Purge staged preview derivatives for a failed or cancelled indexing job."""
+        return self.cache_for(library_id).discard_generation(generation_id)
+
     def make_sink(self, library_id: str, generation_id: str = "pending"):
         """Return an optional preview_sink callback for prepare_library."""
         cache = self.cache_for(library_id)
@@ -372,6 +511,8 @@ class PersonalPreviewService:
                     timebase_den=window.timebase_den,
                     profile=profile,
                     raw_frame_bytes=raw_bytes,
+                    timing_basis="SOURCE_NATIVE_PTS",
+                    requested_position=None,
                 )
 
         return sink
@@ -437,6 +578,8 @@ class PersonalPreviewService:
         manifest,
         window: dict,
         entry,
+        *,
+        profiles: tuple[str, ...] = ("CARD", "SELECTED"),
     ) -> list[PreviewRecord] | None:
         from .personal_production import (
             _assert_source_stable,
@@ -457,6 +600,12 @@ class PersonalPreviewService:
         stage_dir = self.state / "stage"
         stage_dir.mkdir(exist_ok=True, mode=0o700)
 
+        start_pts = int(window["start_pts"])
+        tb_num = int(window["timebase_num"])
+        tb_den = int(window["timebase_den"])
+        seek_sec = max(0.0, (start_pts * tb_num) / float(tb_den))
+        stream_idx = int(window["stream_index"])
+
         raw_png: bytes | None = None
         try:
             with cache._semaphore:
@@ -467,11 +616,6 @@ class PersonalPreviewService:
                     staged_stat = os.lstat(copy_path)
                     if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
                         return None
-                    start_pts = int(window["start_pts"])
-                    tb_num = int(window["timebase_num"])
-                    tb_den = int(window["timebase_den"])
-                    seek_sec = max(0.0, (start_pts * tb_num) / float(tb_den))
-                    stream_idx = int(window["stream_index"])
                     base_opts = [
                         ffmpeg, "-v", "error",
                         "-protocol_whitelist", "file",
@@ -501,22 +645,29 @@ class PersonalPreviewService:
         if not raw_png:
             return None
 
-        sample_id = f"w-{window['window_fingerprint'][:16]}-p{int(window['start_pts'])}"
+        rounded_seek = round(seek_sec, 6)
+        requested_position = {
+            "requested_start_pts": start_pts,
+            "requested_seek_seconds": int(rounded_seek) if rounded_seek.is_integer() else rounded_seek,
+        }
+        sample_id = f"w-{window['window_fingerprint'][:16]}-p{start_pts}"
         records: list[PreviewRecord] = []
         try:
-            for profile in ("CARD", "SELECTED"):
+            for profile in profiles:
                 rec = cache.put_derivative(
                     generation_id=manifest.sha256,
                     source_revision_id=entry.source_revision_id,
                     source_sha256=entry.sha256,
-                    stream_index=int(window["stream_index"]),
+                    stream_index=stream_idx,
                     window_fingerprint=window["window_fingerprint"],
                     sample_id=sample_id,
-                    pts=int(window["start_pts"]),
-                    timebase_num=int(window["timebase_num"]),
-                    timebase_den=int(window["timebase_den"]),
+                    pts=start_pts,
+                    timebase_num=tb_num,
+                    timebase_den=tb_den,
                     profile=profile,
                     raw_frame_bytes=raw_png,
+                    timing_basis="REQUESTED_OFFSETS_NOT_NATIVE_PTS",
+                    requested_position=requested_position,
                 )
                 records.append(rec)
         except Exception:
@@ -547,16 +698,28 @@ class PersonalPreviewService:
             generation_id=generation_id,
             window_fingerprint=window_fingerprint,
         )
-        by_profile = {
-            r.profile: r
-            for r in cached
-            if r.width > 0 and r.height > 0 and r.width * r.height <= PREVIEW_MAX_DECODED_PIXELS
-        }
-        if "CARD" not in by_profile or "SELECTED" not in by_profile:
-            extracted = self._extract_on_demand(cache, root, manifest, window, entry)
+        by_profile: dict[str, PreviewRecord] = {}
+        for r in cached:
+            if not (r.width > 0 and r.height > 0 and r.width * r.height <= PREVIEW_MAX_DECODED_PIXELS):
+                continue
+            if r.timing_basis not in VALID_PREVIEW_TIMING_BASES:
+                continue
+            if r.timing_basis == "REQUESTED_OFFSETS_NOT_NATIVE_PTS" and r.requested_position is None:
+                continue
+            existing = by_profile.get(r.profile)
+            if existing is None or (
+                existing.timing_basis != "SOURCE_NATIVE_PTS" and r.timing_basis == "SOURCE_NATIVE_PTS"
+            ):
+                by_profile[r.profile] = r
+        missing_profiles = tuple(p for p in ("CARD", "SELECTED") if p not in by_profile)
+        if missing_profiles:
+            extracted = self._extract_on_demand(
+                cache, root, manifest, window, entry, profiles=missing_profiles
+            )
             if extracted:
                 for r in extracted:
-                    if r.width > 0 and r.height > 0 and r.width * r.height <= PREVIEW_MAX_DECODED_PIXELS:
+                    if (r.profile in missing_profiles and r.width > 0 and r.height > 0
+                            and r.width * r.height <= PREVIEW_MAX_DECODED_PIXELS):
                         by_profile[r.profile] = r
 
         default_sample_id = f"w-{window_fingerprint[:16]}-p{int(window['start_pts'])}"
@@ -569,8 +732,8 @@ class PersonalPreviewService:
                     "pts": int(rec.pts if rec.sample_id else window["start_pts"]),
                     "timebase_num": int(rec.timebase_num if rec.sample_id else window["timebase_num"]),
                     "timebase_den": int(rec.timebase_den if rec.sample_id else window["timebase_den"]),
-                    "timing_basis": "SOURCE_NATIVE_PTS",
-                    "requested_position": None,
+                    "timing_basis": rec.timing_basis,
+                    "requested_position": rec.requested_position,
                     "media_state": "READY",
                     "derivative_id": rec.derivative_id,
                     "profile": profile,

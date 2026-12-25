@@ -1084,7 +1084,9 @@ def test_8_a3_bridge_personal_preview_on_demand_extraction_and_unavailability(
         sample = manifest_res["samples"][0]
         assert set(sample) == _MEDIA_SAMPLE_KEYS
         assert sample["media_state"] == "READY"
-        assert sample["timing_basis"] == "SOURCE_NATIVE_PTS"
+        assert sample["timing_basis"] == "REQUESTED_OFFSETS_NOT_NATIVE_PTS"
+        assert isinstance(sample["requested_position"], dict)
+        assert sample["requested_position"]["requested_start_pts"] == window["start_pts"]
         assert sample["mime"] == "image/jpeg"
         assert 0 < sample["byte_length"] <= 40_960
         assert sample["width"] > 0 and sample["height"] > 0

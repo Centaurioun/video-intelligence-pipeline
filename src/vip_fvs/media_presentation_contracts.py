@@ -253,7 +253,7 @@ class MediaSample:
     FIELDS = frozenset({"sample_id", "pts", "timebase_num", "timebase_den", "timing_basis", "requested_position", "media_state", "derivative_id", "profile", "artifact_sha256", "mime", "byte_length", "width", "height", "parent_commitment_sha256"})
 
     @classmethod
-    def from_dict(cls, value: dict[str, Any]) -> MediaSample:
+    def from_dict(cls, value: dict[str, Any], *, scope: MediaScope | None = None) -> MediaSample:
         v = _mapping(value, cls.FIELDS, "MEDIA_SAMPLE_SHAPE_INVALID")
         try:
             state = MediaState(v["media_state"])
@@ -285,9 +285,15 @@ class MediaSample:
             raise ValueError("MEDIA_MIME_INVALID")
         if v["profile"] not in {"CARD", "SELECTED"}:
             raise ValueError("MEDIA_PROFILE_INVALID")
-        if v["timing_basis"] != "SOURCE_NATIVE_PTS":
+        timing_basis = v["timing_basis"]
+        if timing_basis == "SOURCE_NATIVE_PTS":
+            pass
+        elif timing_basis == "REQUESTED_OFFSETS_NOT_NATIVE_PTS":
+            if requested is None or (scope is not None and scope.kind != "RETAINED_WINDOW"):
+                raise ValueError("MEDIA_TIMING_BASIS_INVALID")
+        else:
             raise ValueError("MEDIA_TIMING_BASIS_INVALID")
-        return cls(_text(v["sample_id"], "sample_id"), pts, n, d, v["timing_basis"], requested, state,
+        return cls(_text(v["sample_id"], "sample_id"), pts, n, d, timing_basis, requested, state,
                    _text(v["derivative_id"], "derivative_id") if ready else None,
                    _text(v["profile"], "profile"), _sha(v["artifact_sha256"], "artifact_digest") if ready else None,
                    _text(v["mime"], "mime") if ready else None, byte_length, width, height,
@@ -305,6 +311,8 @@ class MediaSample:
     def validate_for_scope(self, scope: MediaScope) -> None:
         if scope.kind == "RETAINED_WINDOW":
             raise ValueError("MEDIA_RETAINED_WINDOW_T9_REQUIRED")
+        if self.timing_basis != "SOURCE_NATIVE_PTS":
+            raise ValueError("MEDIA_TIMING_BASIS_INVALID")
         if scope.kind == "WINDOW" and scope.hit is not None:
             if (self.timebase_num, self.timebase_den) != (scope.hit.timebase_num, scope.hit.timebase_den):
                 raise ValueError("MEDIA_SAMPLE_TIMEBASE_MISMATCH")

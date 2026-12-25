@@ -147,14 +147,35 @@ struct MediaSample: Codable, Equatable, Hashable {
         timingBasis = try c.decode(String.self, forKey: .timingBasis); requestedPosition = try c.decodeIfPresent([String: JSONValue].self, forKey: .requestedPosition)
         mediaState = try c.decode(MediaState.self, forKey: .mediaState); derivativeID = try c.decodeIfPresent(String.self, forKey: .derivativeID); profile = try validText(c.decode(String.self, forKey: .profile), "profile")
         artifactSHA256 = try c.decodeIfPresent(String.self, forKey: .artifactSHA256); mime = try c.decodeIfPresent(String.self, forKey: .mime); byteLength = try optionalExactInt64(c, forKey: .byteLength); width = try optionalExactInt64(c, forKey: .width); height = try optionalExactInt64(c, forKey: .height); parentCommitmentSHA256 = try validDigest(c.decode(String.self, forKey: .parentCommitmentSHA256))
-        guard timebaseNum > 0, timebaseDen > 0, timingBasis == "SOURCE_NATIVE_PTS" else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid media timing")) }
+        guard timebaseNum > 0, timebaseDen > 0,
+              (timingBasis == "SOURCE_NATIVE_PTS"
+               || (timingBasis == "REQUESTED_OFFSETS_NOT_NATIVE_PTS" && requestedPosition != nil)) else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid media timing")) }
         let ready = mediaState == .ready; let hasPayload = derivativeID != nil && artifactSHA256 != nil && mime != nil && byteLength != nil && width != nil && height != nil
         guard ready == hasPayload, (ready || (derivativeID == nil && artifactSHA256 == nil && mime == nil && byteLength == nil && width == nil && height == nil)), ["CARD", "SELECTED"].contains(profile), (mime == nil || ["image/png", "image/jpeg"].contains(mime!)) else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Invalid ready media metadata")) }
         if let requestedPosition, try JSONEncoder().encode(requestedPosition).count > 1024 { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Requested position too large")) }
         if ready { guard let bytes = byteLength, let w = width, let h = height, bytes > 0 && bytes <= MediaPresentationLimits.maximumBytes && w > 0 && h > 0 && w <= MediaPresentationLimits.maximumPixels / h else { throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Media limits exceeded")) }; _ = try validDigest(artifactSHA256!) }
     }
     func encode(to encoder: Encoder) throws { var c = encoder.container(keyedBy: CodingKeys.self); try c.encode(sampleID, forKey: .sampleID); try c.encode(pts, forKey: .pts); try c.encode(timebaseNum, forKey: .timebaseNum); try c.encode(timebaseDen, forKey: .timebaseDen); try c.encode(timingBasis, forKey: .timingBasis); if let requestedPosition { try c.encode(requestedPosition, forKey: .requestedPosition) } else { try c.encodeNil(forKey: .requestedPosition) }; try c.encode(mediaState, forKey: .mediaState); if let derivativeID { try c.encode(derivativeID, forKey: .derivativeID) } else { try c.encodeNil(forKey: .derivativeID) }; try c.encode(profile, forKey: .profile); if let artifactSHA256 { try c.encode(artifactSHA256, forKey: .artifactSHA256) } else { try c.encodeNil(forKey: .artifactSHA256) }; if let mime { try c.encode(mime, forKey: .mime) } else { try c.encodeNil(forKey: .mime) }; if let byteLength { try c.encode(byteLength, forKey: .byteLength) } else { try c.encodeNil(forKey: .byteLength) }; if let width { try c.encode(width, forKey: .width) } else { try c.encodeNil(forKey: .width) }; if let height { try c.encode(height, forKey: .height) } else { try c.encodeNil(forKey: .height) }; try c.encode(parentCommitmentSHA256, forKey: .parentCommitmentSHA256) }
-    func validate(for scope: MediaScope) throws { switch scope { case .retainedWindow: throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Retained window requires T9")); case .window(let hit): guard hit.timebaseNum == timebaseNum && hit.timebaseDen == timebaseDen else { throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Sample timebase mismatch")) }; guard hit.startPTS <= pts && pts < hit.endPTSExclusive else { throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Sample outside window")) }; case .source: break } }
+    func validate(for scope: MediaScope) throws {
+        switch scope {
+        case .retainedWindow:
+            throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Retained window requires T9"))
+        case .window(let hit):
+            guard timingBasis == "SOURCE_NATIVE_PTS" else {
+                throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Invalid media timing"))
+            }
+            guard hit.timebaseNum == timebaseNum && hit.timebaseDen == timebaseDen else {
+                throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Sample timebase mismatch"))
+            }
+            guard hit.startPTS <= pts && pts < hit.endPTSExclusive else {
+                throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Sample outside window"))
+            }
+        case .source:
+            guard timingBasis == "SOURCE_NATIVE_PTS" else {
+                throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Invalid media timing"))
+            }
+        }
+    }
 }
 
 enum JSONValue: Codable, Equatable, Hashable { case string(String), integer(Int64), number(Decimal), bool(Bool), object([String: JSONValue]), array([JSONValue]), null

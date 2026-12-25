@@ -5003,7 +5003,7 @@ final class DiscoveryModel: ObservableObject {
            mediaImageCache.cachedImage(for: identity) != nil {
             mediaImageCache.select(identity)
             sourceMediaImageIdentities[presentationIdentity] = identity
-            sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(samples[priorIndex].pts) · timebase \(samples[priorIndex].timebaseNum)/\(samples[priorIndex].timebaseDen)"
+            sourceMediaStatus = "Admitted source visual · \(samples[priorIndex].timingBasis) · PTS \(samples[priorIndex].pts) · timebase \(samples[priorIndex].timebaseNum)/\(samples[priorIndex].timebaseDen)"
             return
         }
         mediaImageCache.select(sourceMediaImageIdentities[presentationIdentity])
@@ -5048,7 +5048,7 @@ final class DiscoveryModel: ObservableObject {
             mediaImageCache.select(identity)
             sourceMediaImageIdentities[presentationIdentity] = identity
             sourceMediaSelectionIndex[presentationIdentity] = index
-            sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(samples[index].pts) · timebase \(samples[index].timebaseNum)/\(samples[index].timebaseDen)"
+            sourceMediaStatus = "Admitted source visual · \(samples[index].timingBasis) · PTS \(samples[index].pts) · timebase \(samples[index].timebaseNum)/\(samples[index].timebaseDen)"
             return
         }
         sourceMediaRequestGeneration &+= 1
@@ -5227,7 +5227,7 @@ final class DiscoveryModel: ObservableObject {
             mediaImageCache.select(sourceMediaImageIdentities[presentationIdentity])
             if sourceMediaImageIdentity != nil, sourceMediaSelectionIndex[presentationIdentity] == 0 {
                 let sample = ordered[0]
-                sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen)"
+                sourceMediaStatus = "Admitted source visual · \(sample.timingBasis) · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen)"
             } else {
                 sourceMediaStatus = "Admitted SOURCE image unavailable at the first sample; select an available sample to retry."
             }
@@ -5286,7 +5286,7 @@ final class DiscoveryModel: ObservableObject {
                 sourceMediaSelectionIndex[source.presentationIdentity] = sampleIndex
                 sourceMediaPendingSelectionIndex[source.presentationIdentity] = nil
                 if publishStatus {
-                    sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen)"
+                    sourceMediaStatus = "Admitted source visual · \(sample.timingBasis) · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen)"
                 }
             }
         } catch {
