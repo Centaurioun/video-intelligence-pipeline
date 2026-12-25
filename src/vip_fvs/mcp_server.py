@@ -50,7 +50,7 @@ _TOOLS = (
     types.Tool(name="library_search", description="Search an authorized library by ID.", inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"},
         "query": {"type": "string"}, "top_k": _TOP_K},
-        "required": ["library_id", "query", "top_k"], "additionalProperties": False},
+        "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
     types.Tool(name="search", description="Search the trusted local VIP index.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K,
