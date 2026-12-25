@@ -7,7 +7,6 @@ from fractions import Fraction
 import math
 from pathlib import Path
 import re
-import stat
 from typing import Literal, Sequence
 
 from gate0.inventory import InventoryPayload
@@ -179,17 +178,6 @@ def _candidate_sort_key(cand: MultiSourceRetrievalCandidate) -> tuple[Any, ...]:
     )
 
 
-def _check_index_root_directory(root_path: Path) -> None:
-    try:
-        root_lstat = root_path.lstat()
-    except FileNotFoundError:
-        return
-    if stat.S_ISLNK(root_lstat.st_mode):
-        raise ValueError("INDEX_ROOT_SYMLINK_REFUSED")
-    if not stat.S_ISDIR(root_lstat.st_mode):
-        raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
-
-
 def retrieve_multi_source(
     index_root: str | Path,
     manifest: MultiSourceManifest,
@@ -234,8 +222,11 @@ def retrieve_multi_source(
     ):
         raise ValueError("ENGINE_QUERY_REQUIRED")
 
+    from ._retrieval_auth_io import check_index_root_directory
+    from .retrieval_authorization import build_multi_source_scope, enforce_runtime_retrieval_authorization
+
     root_path = Path(index_root)
-    _check_index_root_directory(root_path)
+    check_index_root_directory(root_path)
 
     spec = engine.build_generation_spec(semantic_space)
     if getattr(spec, "space", None) != semantic_space:
@@ -246,22 +237,10 @@ def retrieve_multi_source(
         raise ValueError("ENGINE_GENERATION_ID_MISSING")
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
-    from .retrieval_authorization import RetrievalScope, enforce_runtime_retrieval_authorization
-
     enforce_runtime_retrieval_authorization(
         runtime,
         retrieval_authorization,
-        RetrievalScope(
-            index_root=root_path,
-            generation_id=generation_id,
-            semantic_space_id=space_id,
-            manifest_digest=manifest.manifest_digest,
-            require_manifest_digest=True,
-            model_identity=semantic_space.model_identity,
-            model_revision=semantic_space.frozen_revision,
-            weights_sha256=semantic_space.weights_sha256,
-            query=texts,
-        ),
+        build_multi_source_scope(root_path, spec, manifest, texts),
     )
     _check_manifest_binding(root_path, manifest, generation_id, space_id)
 
