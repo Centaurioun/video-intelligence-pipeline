@@ -31,47 +31,34 @@ import shutil
 import traceback
 import uuid
 from contextlib import contextmanager, nullcontext
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
 import numpy as np
 
-from persistent_local_index.embedding import is_deferred_encoder
 from persistent_local_index.media import (
     make_thumbnail,
     probe_stream,
     sample_one_pass,
     sha256_file,
 )
-from persistent_local_index.model_space import (
-    GenerationSpec,
-    load_manifest,
-    validate_manifest_compatibility,
-)
+from persistent_local_index.model_space import GenerationSpec, load_manifest, validate_manifest_compatibility
+from persistent_local_index.embedding import is_deferred_encoder
 from persistent_local_index.storage import (
-    GENERATION_STATE_UNSEALED_WORKING,
-    WORKING_GENERATIONS_DIRNAME,
     GenerationPaths,
     PersistedSample,
     WriterLock,
     _V2_WRITE_PERMIT,
-    _reject_sibling_generation_with_other_space,
     append_source_segment,
     connect_db,
     generation_paths,
-    make_tree_writable,
-    mark_generation_artifacts_readonly,
     open_or_create_generation,
     read_committed_counts,
-    read_generation_state,
     read_manifest_committed_rows,
-    read_working_state,
     reconcile_vector_tail,
     require_committed_geometry,
-    working_state_path,
-    write_working_state,
 )
 from persistent_local_index.siglip2_native import (
     authentic_session_matches_space, is_loader_issued_authentic_session,
@@ -854,374 +841,14 @@ def _open_generation_after_checks(index_root: Path, spec: GenerationSpec) -> Gen
     return open_or_create_generation(index_root, spec)
 
 
-# --------------------------------------------------------------------------
-# working-window v2 batch appends and explicit checkpoint sealing
-# --------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class WorkingGenerationWindow:
-    """Isolated UNSEALED_WORKING staging workspace for schema v2 batch appends."""
-
-    window_id: str
-    index_root: Path
-    workspace_root: Path
-    paths: GenerationPaths
-    spec: GenerationSpec
-    lifecycle_state: str
-    base_attestation_sha256: str | None
-    base_receipt_sha256: str | None
-    base_artifact_revision: int
-    execution_authorization_ref: str
-
-
-@dataclass(frozen=True)
-class SealedWorkingGenerationResult:
-    """Result returned after checkpoint sealing and atomic v2 publication."""
-
-    generation_id: str
-    space_id: str
-    paths: GenerationPaths
-    receipt: object
-    receipt_sha256: str
-    artifact_revision: int
-    committed_rows: int
-    committed_vector_bytes: int
-
-
-def _validate_v2_working_session(spec: GenerationSpec, session: object) -> None:
-    if spec.schema_version != 2 or spec.provenance_contract_version != 1:
-        raise ValueError("WORKING_WINDOW_REQUIRES_SCHEMA_V2")
-    if not is_loader_issued_authentic_session(session):
-        raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
-    if not authentic_session_matches_space(session, spec.space):
-        raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
-
-
-def _copy_sealed_generation_to_working(source: GenerationPaths, destination: GenerationPaths) -> None:
-    """Copy a verified sealed v2 generation into an isolated writable working directory."""
-    destination.root.mkdir(parents=True, exist_ok=True)
-    destination.thumbs.mkdir(parents=True, exist_ok=True)
-    destination.staging.mkdir(parents=True, exist_ok=True)
-    for filename in ("manifest.json", "index.sqlite", "vectors.f32"):
-        src_file = source.root / filename
-        if not src_file.is_file():
-            raise ValueError(f"PROVENANCE_ARTIFACT_MISSING:{filename}")
-        dst_file = destination.root / filename
-        shutil.copy2(src_file, dst_file)
-        os.chmod(dst_file, 0o644)
-    if source.thumbs.is_dir():
-        for thumb in source.thumbs.iterdir():
-            if thumb.is_file() and not thumb.is_symlink():
-                dst_thumb = destination.thumbs / thumb.name
-                shutil.copy2(thumb, dst_thumb)
-                os.chmod(dst_thumb, 0o644)
-    src_provenance = source.root / "provenance"
-    if src_provenance.is_dir():
-        shutil.copytree(src_provenance, destination.root / "provenance", symlinks=False)
-    destination.lock.touch(exist_ok=True)
-    os.chmod(destination.lock, 0o644)
-
-
-def open_working_generation(
-    index_root: Path,
-    spec: GenerationSpec,
-    session: object,
-    *,
-    base_attestation_sha256: str | None = None,
-    execution_authorization_ref: str,
-) -> WorkingGenerationWindow:
-    """Open an isolated UNSEALED_WORKING v2 generation without holding .creation.lock across ingest.
-
-    If a sealed v2 generation already exists under ``index_root/generations/<id>``,
-    its attestation and ``space_id`` are verified under brief shared locks (so
-    concurrent v2 readers are never blocked) and copied into a separate working
-    directory before returning.
-    """
-    _validate_v2_working_session(spec, session)
-    if not isinstance(execution_authorization_ref, str) or not execution_authorization_ref.strip():
-        raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
-
-    root = Path(index_root)
-    generations_dir = root / "generations"
-    _reject_sibling_generation_with_other_space(generations_dir, spec)
-    prior_target = generations_dir / spec.generation_id
-
-    window_id = f"{spec.generation_id[:16]}-{uuid.uuid4().hex[:12]}"
-    workspace_root = root / WORKING_GENERATIONS_DIRNAME / window_id
-    working_paths = generation_paths(workspace_root / "generations" / spec.generation_id)
-
-    base_receipt_sha256: str | None = None
-    base_artifact_revision = 0
-
-    try:
-        if prior_target.exists():
-            if not (prior_target / "manifest.json").is_file():
-                raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
-            if not base_attestation_sha256:
-                raise ValueError("BASE_ATTESTATION_REQUIRED")
-            prior_paths = generation_paths(prior_target)
-            with WriterLock.existing_shared(generations_dir / ".creation.lock"):
-                with WriterLock.existing_shared(prior_paths.lock):
-                    from persistent_local_index.generation_provenance import verify_generation_attestation
-                    verified = verify_generation_attestation(prior_paths, base_attestation_sha256)
-                    if verified.receipt.get("space_id") != spec.space_id:
-                        raise ValueError(
-                            f"SEMANTIC_SPACE_MISMATCH:space_id:expected={spec.space_id!r}:"
-                            f"existing={verified.receipt.get('space_id')!r}"
-                        )
-                    validate_manifest_compatibility(load_manifest(prior_paths.manifest), spec)
-                    _copy_sealed_generation_to_working(prior_paths, working_paths)
-                    base_receipt_sha256 = verified.receipt_sha256
-                    base_artifact_revision = int(verified.receipt["artifact_revision"])
-            (workspace_root / "generations" / ".creation.lock").touch(exist_ok=True)
-        else:
-            if base_attestation_sha256 is not None:
-                raise ValueError("BASE_ATTESTATION_UNEXPECTED_FOR_NEW_GENERATION")
-            working_paths = open_or_create_generation(
-                workspace_root, spec, _v2_write_permit=_V2_WRITE_PERMIT
-            )
-            (workspace_root / "generations" / ".creation.lock").touch(exist_ok=True)
-
-        write_working_state(
-            working_paths,
-            spec,
-            window_id=window_id,
-            base_receipt_sha256=base_receipt_sha256,
-            base_attestation_sha256=base_attestation_sha256,
-            base_artifact_revision=base_artifact_revision,
-        )
-    except BaseException:
-        if workspace_root.exists():
-            make_tree_writable(workspace_root)
-            shutil.rmtree(workspace_root, ignore_errors=True)
-        raise
-
-    return WorkingGenerationWindow(
-        window_id=window_id,
-        index_root=root,
-        workspace_root=workspace_root,
-        paths=working_paths,
-        spec=spec,
-        lifecycle_state=GENERATION_STATE_UNSEALED_WORKING,
-        base_attestation_sha256=base_attestation_sha256,
-        base_receipt_sha256=base_receipt_sha256,
-        base_artifact_revision=base_artifact_revision,
-        execution_authorization_ref=execution_authorization_ref,
-    )
-
-
-def _require_open_working_window(window: WorkingGenerationWindow) -> dict[str, object]:
-    if not isinstance(window, WorkingGenerationWindow):
-        raise TypeError("window must be WorkingGenerationWindow")
-    if window.lifecycle_state != GENERATION_STATE_UNSEALED_WORKING:
-        raise ValueError("WORKING_WINDOW_NOT_OPEN")
-    state = read_working_state(window.paths)
-    if state is None or state.get("lifecycle_state") != GENERATION_STATE_UNSEALED_WORKING:
-        raise ValueError("WORKING_WINDOW_NOT_OPEN")
-    if state.get("generation_id") != window.spec.generation_id or state.get("space_id") != window.spec.space_id:
-        raise ValueError("WORKING_WINDOW_IDENTITY_MISMATCH")
-    return state
-
-
-def append_source_to_working_generation(
-    window: WorkingGenerationWindow,
-    video: Path,
-    session: object,
-) -> SourceIndexResult:
-    """Append one source into an isolated UNSEALED_WORKING window without sealing or global locking."""
-    _require_open_working_window(window)
-    _validate_v2_working_session(window.spec, session)
-    with WriterLock(window.paths.lock):
-        return index_one_source(
-            video,
-            window.paths,
-            window.spec,
-            session.embed_images,
-            _v2_write_permit=_V2_WRITE_PERMIT,
-        )
-
-
-def remove_source_location_from_working_generation(
-    window: WorkingGenerationWindow,
-    source_path: Path,
-) -> LocationRemovalResult:
-    """Remove an exact stored path association inside an UNSEALED_WORKING window."""
-    _require_open_working_window(window)
-    source_path = Path(source_path)
-    with WriterLock(window.paths.lock):
-        conn = connect_db(window.paths, _v2_write_permit=_V2_WRITE_PERMIT)
-        try:
-            with conn:
-                location = conn.execute(
-                    "SELECT source_sha256 FROM source_locations WHERE path=?",
-                    (str(source_path),),
-                ).fetchone()
-                if location is None:
-                    return LocationRemovalResult(source_path, False, None, False)
-
-                source_sha256 = str(location["source_sha256"])
-                conn.execute(
-                    "DELETE FROM source_locations WHERE path=?", (str(source_path),)
-                )
-                remaining = conn.execute(
-                    "SELECT 1 FROM source_locations WHERE source_sha256=? LIMIT 1",
-                    (source_sha256,),
-                ).fetchone()
-                obj = conn.execute(
-                    "SELECT state FROM source_objects WHERE source_sha256=?",
-                    (source_sha256,),
-                ).fetchone()
-                superseded = (
-                    remaining is None
-                    and obj is not None
-                    and obj["state"] == "COMPLETE"
-                )
-                if superseded:
-                    conn.execute(
-                        "UPDATE source_objects SET state='SUPERSEDED', active=0 "
-                        "WHERE source_sha256=? AND state='COMPLETE'",
-                        (source_sha256,),
-                    )
-                    conn.execute(
-                        "UPDATE samples SET active=0 WHERE source_sha256=?",
-                        (source_sha256,),
-                    )
-            return LocationRemovalResult(source_path, True, source_sha256, superseded)
-        finally:
-            conn.close()
-
-
-def abort_working_generation(window: WorkingGenerationWindow) -> None:
-    """Discard an unsealed working window without modifying the active sealed generation."""
-    if not isinstance(window, WorkingGenerationWindow):
-        raise TypeError("window must be WorkingGenerationWindow")
-    if window.workspace_root.exists():
-        make_tree_writable(window.workspace_root)
-        shutil.rmtree(window.workspace_root, ignore_errors=True)
-
-
-def seal_working_generation(
-    window: WorkingGenerationWindow,
-    session: object,
-    *,
-    base_attestation_sha256: str | None = None,
-) -> SealedWorkingGenerationResult:
-    """Checkpoint SQLite, seal the v2 receipt once, mark artifacts read-only, and publish atomically."""
-    _require_open_working_window(window)
-    _validate_v2_working_session(window.spec, session)
-
-    effective_base_attestation = (
-        base_attestation_sha256
-        if base_attestation_sha256 is not None
-        else window.base_attestation_sha256
-    )
-    if (
-        base_attestation_sha256 is not None
-        and window.base_attestation_sha256 is not None
-        and base_attestation_sha256 != window.base_attestation_sha256
-    ):
-        raise ValueError("BASE_ATTESTATION_MISMATCH")
-
-    from persistent_local_index.generation_provenance import (
-        _canonical_digest,
-        finalize_generation_receipt,
-        verify_generation_attestation,
-    )
-
-    spec = window.spec
-    marker_path = working_state_path(window.paths)
-    saved_marker_bytes = marker_path.read_bytes()
-    old_backup: Path | None = None
-
-    with WriterLock(window.paths.lock):
-        validate_manifest_compatibility(load_manifest(window.paths.manifest), spec)
-        conn = connect_db(window.paths, _v2_write_permit=_V2_WRITE_PERMIT)
-        try:
-            state = read_generation_state(conn)
-            if state["generation_id"] != spec.generation_id or state["space_id"] != spec.space_id:
-                raise ValueError("GENERATION_MANIFEST_STATE_MISMATCH")
-            reconcile_vector_tail(
-                window.paths, conn, _row_width_bytes(spec), _v2_write_permit=_V2_WRITE_PERMIT
-            )
-            busy, frames, checkpointed = conn.execute(
-                "PRAGMA wal_checkpoint(TRUNCATE)"
-            ).fetchone()
-            if busy or (frames >= 0 and checkpointed != frames):
-                raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
-        finally:
-            conn.close()
-
-        # Remove working marker before sealing; restore it if anything fails before publication.
-        marker_path.unlink()
-        try:
-            receipt = finalize_generation_receipt(
-                window.paths,
-                spec,
-                session=session,
-                revision=window.base_artifact_revision + 1,
-                base_receipt_sha256=window.base_receipt_sha256,
-                base_attestation_sha256=effective_base_attestation,
-                execution_authorization_ref=window.execution_authorization_ref,
-            )
-            _, receipt_sha256 = _canonical_digest(asdict(receipt))
-            mark_generation_artifacts_readonly(window.paths)
-
-            generations_dir = window.index_root / "generations"
-            generations_dir.mkdir(parents=True, exist_ok=True)
-            target = generations_dir / spec.generation_id
-
-            with WriterLock.blocking_exclusive(generations_dir / ".creation.lock"):
-                _reject_sibling_generation_with_other_space(generations_dir, spec)
-                if target.exists():
-                    if not effective_base_attestation:
-                        raise ValueError("BASE_ATTESTATION_REQUIRED")
-                    prior_paths = generation_paths(target)
-                    with WriterLock.existing_exclusive(prior_paths.lock):
-                        live_prior = verify_generation_attestation(prior_paths, effective_base_attestation)
-                        if live_prior.receipt.get("space_id") != spec.space_id:
-                            raise ValueError(
-                                f"SEMANTIC_SPACE_MISMATCH:space_id:expected={spec.space_id!r}:"
-                                f"existing={live_prior.receipt.get('space_id')!r}"
-                            )
-                        if (
-                            window.base_receipt_sha256 is not None
-                            and live_prior.receipt_sha256 != window.base_receipt_sha256
-                        ):
-                            raise ValueError("BASE_ATTESTATION_MISMATCH")
-                        old_backup = window.workspace_root / ".replaced_prior"
-                        os.replace(target, old_backup)
-                        try:
-                            os.replace(window.paths.root, target)
-                        except BaseException:
-                            os.replace(old_backup, target)
-                            old_backup = None
-                            raise
-                else:
-                    if effective_base_attestation is not None:
-                        raise ValueError("BASE_ATTESTATION_TARGET_MISSING")
-                    os.replace(window.paths.root, target)
-        except BaseException:
-            if window.paths.root.exists():
-                make_tree_writable(window.paths.root)
-                marker_path.write_bytes(saved_marker_bytes)
-            raise
-
-    if old_backup is not None and old_backup.exists():
-        make_tree_writable(old_backup)
-        shutil.rmtree(old_backup, ignore_errors=True)
-    if window.workspace_root.exists():
-        make_tree_writable(window.workspace_root)
-        shutil.rmtree(window.workspace_root, ignore_errors=True)
-
-    published_paths = generation_paths(window.index_root / "generations" / spec.generation_id)
-    return SealedWorkingGenerationResult(
-        generation_id=spec.generation_id,
-        space_id=spec.space_id,
-        paths=published_paths,
-        receipt=receipt,
-        receipt_sha256=receipt_sha256,
-        artifact_revision=int(receipt.artifact_revision),
-        committed_rows=int(receipt.committed_rows),
-        committed_vector_bytes=int(receipt.committed_vector_bytes),
-    )
+from persistent_local_index.working_window import (  # noqa: E402, F401
+    SealedWorkingGenerationResult,
+    WorkingGenerationWindow,
+    abort_working_generation,
+    append_source_to_working_generation,
+    open_working_generation,
+    remove_source_location_from_working_generation,
+)
+from persistent_local_index.working_window_publish import (  # noqa: E402, F401
+    seal_working_generation,
+)

@@ -12,11 +12,8 @@ human inspection but is not the authority.
 from __future__ import annotations
 
 import fcntl
-import json
 import os
 import sqlite3
-import stat
-import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,12 +35,6 @@ from persistent_local_index.model_space import (
 
 #: L2-normalized rows must sit on the unit sphere; allow only float32 tolerance.
 _UNIT_NORM_TOLERANCE = 1e-4
-
-#: Explicit generation lifecycle states for working-window checkpoint sealing.
-GENERATION_STATE_SEALED = "SEALED"
-GENERATION_STATE_UNSEALED_WORKING = "UNSEALED_WORKING"
-WORKING_STATE_FILENAME = ".working_state.json"
-WORKING_GENERATIONS_DIRNAME = "working_generations"
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS generation_state (
@@ -158,124 +149,6 @@ def generation_paths(generation_root: Path) -> GenerationPaths:
         staging=root / "staging",
         lock=root / "writer.lock",
     )
-
-
-def working_state_path(paths: GenerationPaths) -> Path:
-    return paths.root / WORKING_STATE_FILENAME
-
-
-def write_working_state(
-    paths: GenerationPaths,
-    spec: GenerationSpec,
-    *,
-    window_id: str,
-    base_receipt_sha256: str | None = None,
-    base_attestation_sha256: str | None = None,
-    base_artifact_revision: int = 0,
-) -> Path:
-    """Atomically write the UNSEALED_WORKING lifecycle marker inside a working generation."""
-    if spec.schema_version != 2 or spec.provenance_contract_version != 1:
-        raise ValueError("WORKING_WINDOW_REQUIRES_SCHEMA_V2")
-    destination = working_state_path(paths)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "lifecycle_state": GENERATION_STATE_UNSEALED_WORKING,
-        "generation_id": spec.generation_id,
-        "space_id": spec.space_id,
-        "schema_version": spec.schema_version,
-        "provenance_contract_version": spec.provenance_contract_version,
-        "window_id": window_id,
-        "base_receipt_sha256": base_receipt_sha256,
-        "base_attestation_sha256": base_attestation_sha256,
-        "base_artifact_revision": int(base_artifact_revision),
-        "created_at": _utc_now(),
-    }
-    encoded = (json.dumps(payload, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    handle, tmp_name = tempfile.mkstemp(
-        dir=str(destination.parent), prefix=".working-state-", suffix=".tmp"
-    )
-    try:
-        with os.fdopen(handle, "wb") as fh:
-            fh.write(encoded)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp_name, destination)
-    except BaseException:
-        Path(tmp_name).unlink(missing_ok=True)
-        raise
-    return destination
-
-
-def read_working_state(paths: GenerationPaths) -> dict[str, object] | None:
-    """Read the working-state marker if present; fail closed if unreadable or symlinked."""
-    marker = working_state_path(paths)
-    try:
-        info = marker.lstat()
-    except FileNotFoundError:
-        return None
-    except OSError as exc:
-        raise ValueError("GENERATION_NOT_SEALED") from exc
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
-        raise ValueError("GENERATION_NOT_SEALED")
-    try:
-        payload = json.loads(marker.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise ValueError("GENERATION_NOT_SEALED") from exc
-    if not isinstance(payload, dict):
-        raise ValueError("GENERATION_NOT_SEALED")
-    return payload
-
-
-def is_unsealed_working_generation(paths: GenerationPaths) -> bool:
-    """Return True if ``paths`` represents an unsealed working generation."""
-    marker = working_state_path(paths)
-    try:
-        marker.lstat()
-        marker_exists = True
-    except FileNotFoundError:
-        marker_exists = False
-    except OSError:
-        return True
-    if marker_exists:
-        payload = read_working_state(paths)
-        return payload is None or payload.get("lifecycle_state") != GENERATION_STATE_SEALED
-    if WORKING_GENERATIONS_DIRNAME in paths.root.parts:
-        return True
-    return False
-
-
-def require_sealed_generation(paths: GenerationPaths) -> None:
-    """Fail closed with ``GENERATION_NOT_SEALED`` if ``paths`` is an unsealed working window."""
-    if is_unsealed_working_generation(paths):
-        raise ValueError("GENERATION_NOT_SEALED")
-
-
-def mark_generation_artifacts_readonly(paths: GenerationPaths) -> None:
-    """Mark sealed generation artifacts read-only (0o444) before publication."""
-    for artifact in (paths.manifest, paths.database, paths.vectors):
-        if artifact.is_file():
-            os.chmod(artifact, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
-
-
-def make_tree_writable(root: Path) -> None:
-    """Ensure files and directories under ``root`` are writable before cleanup or copy."""
-    root = Path(root)
-    if not root.exists():
-        return
-    for dirpath, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
-        current = Path(dirpath)
-        try:
-            os.chmod(current, current.stat().st_mode | stat.S_IWUSR)
-        except OSError:
-            pass
-        for name in filenames:
-            target = current / name
-            if target.is_symlink():
-                continue
-            try:
-                os.chmod(target, target.stat().st_mode | stat.S_IWUSR)
-            except OSError:
-                pass
 
 
 _V2_WRITE_PERMIT = object()
@@ -824,3 +697,18 @@ def memmap_committed_prefix(
         handle.close()
 
     return array, _close
+
+
+from persistent_local_index.working_window_state import (  # noqa: E402, F401
+    GENERATION_STATE_SEALED,
+    GENERATION_STATE_UNSEALED_WORKING,
+    WORKING_GENERATIONS_DIRNAME,
+    WORKING_STATE_FILENAME,
+    is_unsealed_working_generation,
+    make_tree_writable,
+    mark_generation_artifacts_readonly,
+    read_working_state,
+    require_sealed_generation,
+    working_state_path,
+    write_working_state,
+)

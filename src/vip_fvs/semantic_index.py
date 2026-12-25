@@ -46,6 +46,11 @@ class PersistentLocalSemanticIndexEngine:
         self._provenance_contract_version = provenance_contract_version
 
     def build_generation_spec(self, space: SemanticSpace) -> GenerationSpec:
+        if (
+            self._schema_version == model_space.SCHEMA_VERSION
+            and self._provenance_contract_version is None
+        ):
+            return model_space.build_generation_spec(space)
         return model_space.build_generation_spec(
             space,
             schema_version=self._schema_version,

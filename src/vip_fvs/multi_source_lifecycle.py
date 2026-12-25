@@ -162,19 +162,9 @@ def reconcile_multi_source_manifests(
         except Exception as exc:
             outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
 
-    clean = not deferred and all(
-        item.disposition in {
-            "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE",
-            "UNCHANGED", "REMOVED", "ALREADY_ABSENT",
-        }
-        for item in outcomes
-    )
-    sealed_receipt_sha256: str | None = None
-    if clean and seal_checkpoint is not None:
-        sealed = seal_checkpoint()
-        sealed_receipt_sha256 = getattr(
-            sealed, "receipt_sha256", sealed if isinstance(sealed, str) else None
-        )
+    from .multi_source_working_window import maybe_seal_reconciliation_checkpoint
+
+    sealed_receipt_sha256 = maybe_seal_reconciliation_checkpoint(outcomes, deferred, seal_checkpoint)
 
     return MultiSourceReconciliationResult(
         plan=plan,
@@ -234,22 +224,19 @@ def reconcile_multi_source_index(
         from .multi_source_index import _preflight_source_bytes
         _preflight_source_bytes(current.entries, authorize_source)
 
-    use_working_window = (
-        getattr(spec, "schema_version", 1) == 2
-        and callable(getattr(engine, "open_working_generation", None))
-        and callable(getattr(engine, "index_source_in_working_generation", None))
-        and callable(getattr(engine, "remove_source_location_in_working_generation", None))
-        and callable(getattr(engine, "seal_working_generation", None))
+    from .multi_source_working_window import (
+        WorkingSessionRequest,
+        open_working_session,
+        run_reconcile_in_session,
     )
-    working_window = None
-    if use_working_window:
-        working_window = engine.open_working_generation(
-            Path(index_root),
-            spec,
-            image_embedder,
-            base_attestation_sha256=base_attestation_sha256,
-            execution_authorization_ref=execution_authorization_ref,
+
+    session = open_working_session(
+        WorkingSessionRequest(
+            engine=engine, index_root=Path(index_root), spec=spec,
+            image_embedder=image_embedder, base_attestation_sha256=base_attestation_sha256,
+            execution_authorization_ref=execution_authorization_ref, require_remove=True,
         )
+    )
 
     def index_entry(entry: Any) -> Any:
         # The C02 API consumes a closed manifest snapshot. Preserve the exact
@@ -269,43 +256,23 @@ def reconcile_multi_source_index(
             one, index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
             authorize_source=authorize_source, _defer_manifest_binding=True,
-            _working_window=working_window,
+            _working_window=session.window,
         )
         if len(outcome.results) != 1:
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
         return outcome.results[0]
 
-    def _remove_location(locator: str) -> Any:
-        if use_working_window:
-            return engine.remove_source_location_in_working_generation(
-                working_window, Path(locator)
-            )
-        return remove_source_location(Path(index_root), spec, Path(locator))
-
-    seal_cb = (
-        (lambda: engine.seal_working_generation(
-            working_window, image_embedder, base_attestation_sha256=base_attestation_sha256
-        ))
-        if use_working_window
-        else None
-    )
-
-    try:
-        result = reconcile_multi_source_manifests(
+    result = run_reconcile_in_session(
+        session,
+        lambda: reconcile_multi_source_manifests(
             previous, current,
             index_entry=index_entry,
-            remove_location=_remove_location,
+            remove_location=lambda locator: session.remove_location(locator, remove_source_location),
             generation_id=spec.generation_id,
             space_id=spec.space_id,
-            seal_checkpoint=seal_cb,
-        )
-        if use_working_window and result.sealed_receipt_sha256 is None:
-            if callable(getattr(engine, "abort_working_generation", None)):
-                engine.abort_working_generation(working_window)
-    except BaseException:
-        if use_working_window and callable(getattr(engine, "abort_working_generation", None)):
-            engine.abort_working_generation(working_window)
-        raise
+            seal_checkpoint=session.seal_callback(),
+        ),
+    )
 
     if not result.deferred_removals and all(
         item.disposition in {
