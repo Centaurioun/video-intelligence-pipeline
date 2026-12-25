@@ -53,8 +53,12 @@ def _generated_fresh_process_hit(source: Path, tmp_path: Path) -> tuple[dict, di
 
     session = open_siglip2_session(profile, model_root, device="cpu", loader=lambda _r, _d: TestSession(profile))
     space = profile_semantic_space(profile)
-    runtime = checked_runtime(image_embedder=session.encode_image_paths, text_embedder=session.encode_texts,
-                              semantic_space=space, fake=True, runtime_identity=session.runtime_identity)
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
+    runtime = checked_runtime(
+        image_embedder=tag_embedder(session.encode_image_paths, EmbedderProvenance.SYNTHETIC_FAKE),
+        text_embedder=tag_embedder(session.encode_texts, EmbedderProvenance.SYNTHETIC_FAKE),
+        semantic_space=space, provenance=EmbedderProvenance.SYNTHETIC_FAKE, runtime_identity=session.runtime_identity,
+    )
     index_root = tmp_path / "retrieval-index"
     engine = PersistentLocalSemanticIndexEngine()
     indexed = index_local_source(source, index_root, runtime=runtime, semantic_space=space, engine=engine)
@@ -64,6 +68,7 @@ def _generated_fresh_process_hit(source: Path, tmp_path: Path) -> tuple[dict, di
 from persistent_local_index.model_profile import ModelProfile, profile_semantic_space
 from persistent_local_index.siglip2_native import open_siglip2_session
 from vip_fvs.local_semantic import checked_runtime
+from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
 from vip_fvs.coordinator import query_local_index
 from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
 payload=json.load(open(sys.argv[2], encoding="utf-8"))
@@ -77,7 +82,7 @@ class TestSession:
  def encode_texts(self,texts): return self._encode(texts)
 session=open_siglip2_session(profile,sys.argv[3],device="cpu",loader=lambda _r,_d:TestSession(profile))
 space=profile_semantic_space(profile)
-runtime=checked_runtime(image_embedder=session.encode_image_paths,text_embedder=session.encode_texts,semantic_space=space,fake=True,runtime_identity=session.runtime_identity)
+runtime=checked_runtime(image_embedder=tag_embedder(session.encode_image_paths,EmbedderProvenance.SYNTHETIC_FAKE),text_embedder=tag_embedder(session.encode_texts,EmbedderProvenance.SYNTHETIC_FAKE),semantic_space=space,provenance=EmbedderProvenance.SYNTHETIC_FAKE,runtime_identity=session.runtime_identity)
 print(json.dumps(query_local_index(sys.argv[1],sys.argv[4],runtime=runtime,semantic_space=space,engine=PersistentLocalSemanticIndexEngine(),top_k=1),sort_keys=True))
 '''
     repo = Path(__file__).resolve().parents[3]

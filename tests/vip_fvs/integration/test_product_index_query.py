@@ -71,8 +71,12 @@ def _runtime():
     def text_embedder(texts: Sequence[str]) -> np.ndarray:
         return np.ones((len(texts), 2), dtype=np.float32)
 
-    return checked_runtime(image_embedder=image_embedder, text_embedder=text_embedder,
-                           semantic_space=_space(), fake=True, runtime_identity="fixture-runtime")
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
+    return checked_runtime(
+        image_embedder=tag_embedder(image_embedder, EmbedderProvenance.SYNTHETIC_FAKE),
+        text_embedder=tag_embedder(text_embedder, EmbedderProvenance.SYNTHETIC_FAKE),
+        semantic_space=_space(), provenance=EmbedderProvenance.SYNTHETIC_FAKE, runtime_identity="fixture-runtime",
+    )
 
 
 def _v2_base_profile_payload() -> dict[str, object]:
@@ -280,10 +284,13 @@ def test_product_query_reopens_persisted_index_in_fresh_process(tmp_path: Path) 
     )
     assert session.authentic is False
     assert profile.text_preprocessing_contract == "vip-v2-siglip2-base-224:text-synthetic:v1"
-    runtime = checked_runtime(image_embedder=session.encode_image_paths,
-                              text_embedder=session.encode_texts,
-                              semantic_space=profile_semantic_space(profile), fake=True,
-                              runtime_identity=session.runtime_identity)
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
+    runtime = checked_runtime(
+        image_embedder=tag_embedder(session.encode_image_paths, EmbedderProvenance.SYNTHETIC_FAKE),
+        text_embedder=tag_embedder(session.encode_texts, EmbedderProvenance.SYNTHETIC_FAKE),
+        semantic_space=profile_semantic_space(profile), provenance=EmbedderProvenance.SYNTHETIC_FAKE,
+        runtime_identity=session.runtime_identity,
+    )
     engine = PersistentLocalSemanticIndexEngine()
     source_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
     indexed = index_local_source(source, root, runtime=runtime,
@@ -312,6 +319,7 @@ def test_product_query_reopens_persisted_index_in_fresh_process(tmp_path: Path) 
     query_code = r'''import json, sys
 from vip_fvs import coordinator
 from vip_fvs.local_semantic import checked_runtime
+from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
 from persistent_local_index.model_profile import ModelProfile, profile_semantic_space
 from persistent_local_index.siglip2_native import open_siglip2_session
 from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
@@ -330,8 +338,11 @@ class TestSession:
 session = open_siglip2_session(profile, sys.argv[3], device="cpu", loader=lambda _r, _d: TestSession(profile))
 assert session.authentic is False
 space = profile_semantic_space(profile)
-runtime = checked_runtime(image_embedder=session.encode_image_paths, text_embedder=session.encode_texts,
-                          semantic_space=space, fake=True, runtime_identity=session.runtime_identity)
+runtime = checked_runtime(
+    image_embedder=tag_embedder(session.encode_image_paths, EmbedderProvenance.SYNTHETIC_FAKE),
+    text_embedder=tag_embedder(session.encode_texts, EmbedderProvenance.SYNTHETIC_FAKE),
+    semantic_space=space, provenance=EmbedderProvenance.SYNTHETIC_FAKE, runtime_identity=session.runtime_identity,
+)
 result = coordinator.query_local_index(sys.argv[1], "harbor", runtime=runtime,
     semantic_space=space, engine=PersistentLocalSemanticIndexEngine(), top_k=1)
 print(json.dumps(result, sort_keys=True))
@@ -643,9 +654,12 @@ def test_index_local_rejects_revoked_or_invalid_expiry_before_engine_use(tmp_pat
             PilotAuthorization(**fields)
         return
     authorization = PilotAuthorization(**fields)
-    runtime = checked_runtime(image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
-                              text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
-                              semantic_space=_space(), fake=False)
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
+    runtime = checked_runtime(
+        image_embedder=tag_embedder(lambda paths: np.ones((len(paths), 2), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        text_embedder=tag_embedder(lambda texts: np.ones((len(texts), 2), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        semantic_space=_space(), provenance=EmbedderProvenance.REAL_LOCAL_MODEL,
+    )
     engine = CountingEngine()
     with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_(REVOKED|EXPIRED|EXPIRY_INVALID)"):
         coordinator.index_local_source(source, index_root, runtime=runtime,
@@ -671,9 +685,12 @@ def test_index_local_accepts_valid_extended_and_legacy_authorization(tmp_path: P
     index_root, output_root, model_root, runtime_root = (
         tmp_path / name for name in ("index", "output", "model", "runtime")
     )
-    runtime = checked_runtime(image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
-                              text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
-                              semantic_space=_space(), fake=False)
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
+    runtime = checked_runtime(
+        image_embedder=tag_embedder(lambda paths: np.ones((len(paths), 2), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        text_embedder=tag_embedder(lambda texts: np.ones((len(texts), 2), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        semantic_space=_space(), provenance=EmbedderProvenance.REAL_LOCAL_MODEL,
+    )
     contract = SimpleNamespace(model_root=model_root, model_revision="r1", weights_sha256="4" * 64)
     fields = dict(source_path=source, source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
                   purpose="synthetic test", model_root=model_root, model_revision="r1",
@@ -819,10 +836,11 @@ def test_json_loader_rejects_falsey_non_boolean_revocation_before_coordinator_en
     source.write_bytes(b"synthetic authorization fixture")
     auth_path = tmp_path / "owner.json"
     _write_extended_authorization(auth_path, source, revoked=revoked)
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
     runtime = checked_runtime(
-        image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
-        text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
-        semantic_space=_space(), fake=False,
+        image_embedder=tag_embedder(lambda paths: np.ones((len(paths), 2), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        text_embedder=tag_embedder(lambda texts: np.ones((len(texts), 2), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        semantic_space=_space(), provenance=EmbedderProvenance.REAL_LOCAL_MODEL,
     )
     engine = CountingEngine()
     with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_REVOKED_FLAG_INVALID"):

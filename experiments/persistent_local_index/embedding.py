@@ -190,6 +190,7 @@ def build_fake_profile_runtime(profile):
     from .model_profile import profile_semantic_space
     from .siglip2_native import create_adapter
     from vip_fvs.local_semantic import checked_runtime
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
 
     def vectors(values, *, salt: str) -> np.ndarray:
         rows = []
@@ -217,10 +218,10 @@ def build_fake_profile_runtime(profile):
     )
     adapter = create_adapter(profile, lambda _profile: implementation)
     return checked_runtime(
-        image_embedder=adapter.embed_images,
-        text_embedder=adapter.embed_texts,
+        image_embedder=tag_embedder(adapter.embed_images, EmbedderProvenance.SYNTHETIC_FAKE),
+        text_embedder=tag_embedder(adapter.embed_texts, EmbedderProvenance.SYNTHETIC_FAKE),
         semantic_space=profile_semantic_space(profile),
-        fake=True,
+        provenance=EmbedderProvenance.SYNTHETIC_FAKE,
         runtime_identity=f"vip-profile-fake/v1:{profile.profile_id}",
     )
 

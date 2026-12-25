@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -31,6 +32,48 @@ from vip_fvs.semantic_index import (
 _FAKE_EMBEDDING_DIM = 768
 _FAKE_EMBEDDING_DTYPE = "float32"
 _FAKE_TEXT_PREPROCESSING_CONTRACT = "padding=max_length"
+
+
+class EmbedderProvenance(str, Enum):
+    """Explicit execution provenance bound to embedder callables and runtimes."""
+
+    REAL_LOCAL_MODEL = "REAL_LOCAL_MODEL"
+    SYNTHETIC_FAKE = "SYNTHETIC_FAKE"
+
+
+@dataclass(frozen=True)
+class TaggedEmbedder:
+    """Callable embedder paired with explicit, immutable provenance."""
+
+    fn: Callable[..., np.ndarray]
+    provenance: EmbedderProvenance
+
+    def __post_init__(self) -> None:
+        if not callable(self.fn):
+            raise ValueError("EMBEDDER_NOT_CALLABLE")
+        if isinstance(self.fn, TaggedEmbedder):
+            raise ValueError("NESTED_TAGGED_EMBEDDER_FORBIDDEN")
+        if not isinstance(self.provenance, EmbedderProvenance):
+            raise ValueError("INVALID_EMBEDDER_PROVENANCE")
+
+    def __call__(self, *args: Any, **kwargs: Any) -> np.ndarray:
+        return self.fn(*args, **kwargs)
+
+
+def tag_embedder(
+    fn: Callable[..., np.ndarray], provenance: EmbedderProvenance
+) -> TaggedEmbedder:
+    """Wrap an embedder callable with an explicit EmbedderProvenance token."""
+    return TaggedEmbedder(fn=fn, provenance=provenance)
+
+
+def embedder_provenance(embedder: Any) -> EmbedderProvenance:
+    """Return the explicit EmbedderProvenance for a tagged embedder or fail closed."""
+    if not isinstance(embedder, TaggedEmbedder):
+        raise ValueError("EMBEDDER_PROVENANCE_REQUIRED")
+    if not isinstance(embedder.provenance, EmbedderProvenance):
+        raise ValueError("INVALID_EMBEDDER_PROVENANCE")
+    return embedder.provenance
 
 
 @dataclass(frozen=True)
@@ -85,7 +128,7 @@ def _fake_vector(value: str, *, salt: str) -> np.ndarray:
     return np.ascontiguousarray(values / norm, dtype=np.float32)
 
 
-def fake_image_embedder(paths: Sequence[Path]) -> np.ndarray:
+def _fake_image_embedder(paths: Sequence[Path]) -> np.ndarray:
     """Deterministic image seam keyed by path text, not image/model contents."""
     values = [_fake_vector(str(Path(path)), salt="image") for path in paths]
     if not values:
@@ -93,12 +136,20 @@ def fake_image_embedder(paths: Sequence[Path]) -> np.ndarray:
     return np.stack(values).astype(np.float32)
 
 
-def fake_text_embedder(texts: Sequence[str]) -> np.ndarray:
+def _fake_text_embedder(texts: Sequence[str]) -> np.ndarray:
     """Deterministic text seam used only for local/synthetic execution."""
     values = [_fake_vector(str(text), salt="text") for text in texts]
     if not values:
         raise ValueError("NO_TEXTS")
     return np.stack(values).astype(np.float32)
+
+
+fake_image_embedder = TaggedEmbedder(
+    _fake_image_embedder, EmbedderProvenance.SYNTHETIC_FAKE
+)
+fake_text_embedder = TaggedEmbedder(
+    _fake_text_embedder, EmbedderProvenance.SYNTHETIC_FAKE
+)
 
 
 def fake_semantic_space() -> SemanticSpace:
@@ -157,6 +208,7 @@ def retrieve(
     semantic_space: SemanticSpace | None = None,
     invocation_ref: str = "retrieval-invocation",
     engine: SemanticIndexEngine | None = None,
+    provenance: EmbedderProvenance | None = None,
 ) -> RetrievalResult:
     """Index the bound local source and execute a read-only semantic query.
 
@@ -169,23 +221,35 @@ def retrieve(
     texts = _query_texts(query)
     if top_k < 1:
         raise ValueError("INVALID_TOP_K")
-    # An explicit semantic runtime is authoritative even if a compatibility
-    # caller leaves the historical ``fake_embedder`` flag enabled.  Never
-    # replace supplied real callables/space with the synthetic seam: doing so
-    # would make the result provenance claim fake execution incorrectly.
-    explicit_real = any(value is not None for value in (image_embedder, text_embedder, semantic_space))
-    if explicit_real:
+    if provenance is not None and not isinstance(provenance, EmbedderProvenance):
+        raise ValueError("INVALID_EMBEDDER_PROVENANCE")
+    # Derive execution provenance from typed embedder tokens rather than a
+    # caller boolean flag.  Explicit callables must carry matching
+    # EmbedderProvenance tokens; untagged or mismatched inputs fail closed.
+    explicit_components = any(
+        value is not None for value in (image_embedder, text_embedder, semantic_space)
+    )
+    if explicit_components:
         if image_embedder is None or text_embedder is None:
             raise ValueError("EMBEDDERS_REQUIRED")
         if semantic_space is None:
             raise ValueError("SEMANTIC_SPACE_REQUIRED")
-        fake_embedder = False
-    elif not fake_embedder:
+        image_prov = embedder_provenance(image_embedder)
+        text_prov = embedder_provenance(text_embedder)
+        if image_prov is not text_prov:
+            raise ValueError("EMBEDDER_PROVENANCE_MISMATCH")
+        if provenance is not None and provenance is not image_prov:
+            raise ValueError("EMBEDDER_PROVENANCE_MISMATCH")
+        resolved_provenance = image_prov
+    elif provenance is EmbedderProvenance.REAL_LOCAL_MODEL:
         raise ValueError("EMBEDDERS_REQUIRED")
-    else:
+    elif provenance is EmbedderProvenance.SYNTHETIC_FAKE or fake_embedder:
         image_embedder = fake_image_embedder
         text_embedder = fake_text_embedder
         semantic_space = fake_semantic_space()
+        resolved_provenance = EmbedderProvenance.SYNTHETIC_FAKE
+    else:
+        raise ValueError("EMBEDDERS_REQUIRED")
     assert image_embedder is not None and text_embedder is not None
     assert semantic_space is not None
     selected_engine = engine if engine is not None else _DefaultFvsSemanticIndexEngine()
@@ -201,15 +265,19 @@ def retrieve(
         space_id=spec.space_id,
         hits=hits,
         invocation_ref=str(invocation_ref),
-        fake_embedder_used=bool(fake_embedder),
+        fake_embedder_used=resolved_provenance is EmbedderProvenance.SYNTHETIC_FAKE,
     )
 
 
 __all__ = [
+    "EmbedderProvenance",
     "RetrievalResult",
+    "TaggedEmbedder",
     "UnsupportedModalityError",
+    "embedder_provenance",
     "fake_image_embedder",
     "fake_text_embedder",
     "fake_semantic_space",
     "retrieve",
+    "tag_embedder",
 ]

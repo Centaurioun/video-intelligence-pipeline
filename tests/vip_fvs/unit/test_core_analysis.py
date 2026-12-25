@@ -15,6 +15,7 @@ from persistent_local_index.model_space import SemanticSpace, build_generation_s
 from persistent_local_index.storage import SCHEMA_SQL
 from vip_fvs.core_analysis import CoreAnalysisRefusal, CoreAnalysisRequest, analyze_local_video
 from vip_fvs.local_semantic import checked_runtime
+from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
 from vip_fvs.pilot_authorization import PilotAuthorization
 from vip_fvs.query_analysis_authorization import SyntheticFixtureGrant
 from vip_fvs.source_snapshot import SourceSnapshotStore
@@ -33,9 +34,11 @@ def _setup(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0):
                              source_revision_id=revision)
     index_root = tmp_path / "index"
     space = SemanticSpace("fixture-model", "fixture-rev", "a" * 64, "b" * 64, "c" * 64, "padding=max_length", 2, "float32", "l2")
-    runtime = checked_runtime(image_embedder=lambda imgs: np.ones((len(imgs), 2), dtype=np.float32),
-                              text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
-                              semantic_space=space, fake=True, runtime_identity="synthetic-runtime")
+    runtime = checked_runtime(
+        image_embedder=tag_embedder(lambda imgs: np.ones((len(imgs), 2), dtype=np.float32), EmbedderProvenance.SYNTHETIC_FAKE),
+        text_embedder=tag_embedder(lambda texts: np.ones((len(texts), 2), dtype=np.float32), EmbedderProvenance.SYNTHETIC_FAKE),
+        semantic_space=space, provenance=EmbedderProvenance.SYNTHETIC_FAKE, runtime_identity="synthetic-runtime",
+    )
     spec = build_generation_spec(space)
     gen = index_root / "generations" / spec.generation_id
     gen.mkdir(parents=True)
@@ -194,9 +197,9 @@ def _setup_real(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0,
     index_root = (tmp_path / "index").resolve()
     space = SemanticSpace("fixture-model", "fixture-rev", "a" * 64, "b" * 64, "c" * 64, "padding=max_length", 2, "float32", "l2")
     runtime = checked_runtime(
-        image_embedder=lambda imgs: np.ones((len(imgs), 2), dtype=np.float32),
-        text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
-        semantic_space=space, fake=False, runtime_identity="real-runtime",
+        image_embedder=tag_embedder(lambda imgs: np.ones((len(imgs), 2), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        text_embedder=tag_embedder(lambda texts: np.ones((len(texts), 2), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        semantic_space=space, provenance=EmbedderProvenance.REAL_LOCAL_MODEL, runtime_identity="real-runtime",
     )
     spec = build_generation_spec(space)
     gen = index_root / "generations" / spec.generation_id

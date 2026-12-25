@@ -20,11 +20,15 @@ from typing import Any, Callable, Sequence
 import numpy as np
 
 from .retrieval_adapter import (
+    EmbedderProvenance,
     RetrievalResult,
+    TaggedEmbedder,
+    embedder_provenance,
     fake_image_embedder,
     fake_semantic_space,
     fake_text_embedder,
     retrieve,
+    tag_embedder,
 )
 from .semantic_index import SemanticSpace
 
@@ -41,9 +45,10 @@ class LocalSemanticRuntimeError(ValueError):
 class CheckedLocalSemanticRuntime:
     """An embedding runtime checked before it crosses the FVS boundary.
 
-    ``fake`` is a provenance flag, not an implicit fallback switch.  For a
-    real runtime it must be false and all three real components must be
-    supplied.  ``runtime_identity`` is caller-owned metadata (for example a
+    ``provenance`` is an explicit :class:`EmbedderProvenance` token verified
+    against both ``image_embedder`` and ``text_embedder``.  ``fake`` is a
+    derived read-only property, not an implicit fallback switch.
+    ``runtime_identity`` is caller-owned metadata (for example a
     runtime/version digest) and is retained without interpreting it as a model
     identity; the semantic-space object remains the identity authority.
     """
@@ -51,8 +56,13 @@ class CheckedLocalSemanticRuntime:
     image_embedder: EmbedImages
     text_embedder: EmbedTexts
     semantic_space: SemanticSpace
-    fake: bool = False
+    provenance: EmbedderProvenance = EmbedderProvenance.REAL_LOCAL_MODEL
     runtime_identity: str | None = None
+
+    @property
+    def fake(self) -> bool:
+        """Derived read-only provenance flag; True iff synthetic fake."""
+        return self.provenance is EmbedderProvenance.SYNTHETIC_FAKE
 
     @property
     def fake_embedder(self) -> bool:
@@ -66,8 +76,15 @@ class CheckedLocalSemanticRuntime:
             raise LocalSemanticRuntimeError("TEXT_EMBEDDER_REQUIRED")
         if not isinstance(self.semantic_space, SemanticSpace):
             raise LocalSemanticRuntimeError("SEMANTIC_SPACE_REQUIRED")
-        if not isinstance(self.fake, bool):
-            raise LocalSemanticRuntimeError("INVALID_FAKE_MODE")
+        if not isinstance(self.provenance, EmbedderProvenance):
+            raise LocalSemanticRuntimeError("INVALID_EMBEDDER_PROVENANCE")
+        try:
+            image_prov = embedder_provenance(self.image_embedder)
+            text_prov = embedder_provenance(self.text_embedder)
+        except ValueError as exc:
+            raise LocalSemanticRuntimeError(str(exc)) from exc
+        if image_prov is not self.provenance or text_prov is not self.provenance:
+            raise LocalSemanticRuntimeError("EMBEDDER_PROVENANCE_MISMATCH")
 
 
 def checked_runtime(
@@ -75,13 +92,14 @@ def checked_runtime(
     image_embedder: EmbedImages | None,
     text_embedder: EmbedTexts | None,
     semantic_space: SemanticSpace | None,
-    fake: bool = False,
+    provenance: EmbedderProvenance = EmbedderProvenance.REAL_LOCAL_MODEL,
     runtime_identity: str | None = None,
 ) -> CheckedLocalSemanticRuntime:
     """Validate and construct the explicit runtime seam.
 
     The function deliberately does not discover, import, instantiate, or
-    download a model.  ``fake=True`` still requires an explicit caller choice;
+    download a model.  Synthetic execution requires explicit
+    ``EmbedderProvenance.SYNTHETIC_FAKE`` on both callables and ``provenance``;
     use :func:`fake_runtime` for the deterministic synthetic implementation.
     """
     if image_embedder is None:
@@ -94,7 +112,7 @@ def checked_runtime(
         image_embedder=image_embedder,
         text_embedder=text_embedder,
         semantic_space=semantic_space,
-        fake=fake,
+        provenance=provenance,
         runtime_identity=runtime_identity,
     )
 
@@ -118,14 +136,21 @@ def build_local_semantic_runtime(config: Any) -> CheckedLocalSemanticRuntime:
         runtime = factory()
         if not isinstance(runtime, CheckedLocalSemanticRuntime):
             raise LocalSemanticRuntimeError("CHECKED_RUNTIME_REQUIRED")
-        if runtime.fake:
+        if runtime.provenance is not EmbedderProvenance.REAL_LOCAL_MODEL:
             raise LocalSemanticRuntimeError("REAL_RUNTIME_MUST_NOT_BE_FAKE")
         return runtime
     def value(name: str) -> Any:
         return config.get(name) if isinstance(config, dict) else getattr(config, name, None)
+    configured_provenance = value("provenance")
+    if configured_provenance is not None:
+        if not isinstance(configured_provenance, EmbedderProvenance):
+            raise LocalSemanticRuntimeError("INVALID_EMBEDDER_PROVENANCE")
+        if configured_provenance is not EmbedderProvenance.REAL_LOCAL_MODEL:
+            raise LocalSemanticRuntimeError("REAL_RUNTIME_MUST_NOT_BE_FAKE")
     runtime = checked_runtime(
         image_embedder=value("image_embedder"), text_embedder=value("text_embedder"),
-        semantic_space=value("semantic_space"), fake=False,
+        semantic_space=value("semantic_space"),
+        provenance=EmbedderProvenance.REAL_LOCAL_MODEL,
         runtime_identity=value("runtime_identity"),
     )
     return runtime
@@ -137,7 +162,7 @@ def fake_runtime() -> CheckedLocalSemanticRuntime:
         image_embedder=fake_image_embedder,
         text_embedder=fake_text_embedder,
         semantic_space=fake_semantic_space(),
-        fake=True,
+        provenance=EmbedderProvenance.SYNTHETIC_FAKE,
         runtime_identity="vip-fvs-fake-runtime/v1",
     )
 
@@ -193,12 +218,14 @@ def retrieve_local_semantic(
         query,
         Path(index_root),
         top_k=top_k,
-        fake_embedder=runtime.fake,
         image_embedder=runtime.image_embedder,
         text_embedder=runtime.text_embedder,
         semantic_space=runtime.semantic_space,
+        provenance=runtime.provenance,
         invocation_ref=invocation_ref,
     )
+    if result.fake_embedder_used != runtime.fake:
+        raise LocalSemanticRuntimeError("RETRIEVAL_PROVENANCE_MISMATCH")
     return LocalSemanticResult(result, runtime.runtime_identity, runtime.fake)
 
 
@@ -235,13 +262,16 @@ run_local_semantic = retrieve_local_semantic
 
 __all__ = [
     "CheckedLocalSemanticRuntime",
+    "EmbedderProvenance",
     "LocalSemanticResult",
     "LocalSemanticRuntime",
     "LocalSemanticRuntimeError",
     "LocalSemanticRuntimeAdapter",
+    "TaggedEmbedder",
     "checked_runtime",
     "build_local_semantic_runtime",
     "fake_runtime",
     "retrieve_local_semantic",
     "run_local_semantic",
+    "tag_embedder",
 ]

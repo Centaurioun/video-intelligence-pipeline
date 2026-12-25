@@ -78,8 +78,8 @@ def test_injected_embedder_synthetic_query_is_explicitly_non_fake(
         "needle",
         tmp_path / "index",
         fake_embedder=False,
-        image_embedder=injected_image,
-        text_embedder=injected_text,
+        image_embedder=adapter.tag_embedder(injected_image, adapter.EmbedderProvenance.REAL_LOCAL_MODEL),
+        text_embedder=adapter.tag_embedder(injected_text, adapter.EmbedderProvenance.REAL_LOCAL_MODEL),
         semantic_space=adapter.fake_semantic_space(),
         invocation_ref="synthetic-local/attempt-1",
     )

@@ -365,10 +365,11 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
     source.write_bytes(build_mp4(media_timescale=25, sample_deltas=(13, 12, 13, 12)))
     source_sha = hashlib.sha256(source.read_bytes()).hexdigest()
     run_dir, index_root, output_root = tmp_path / "run", tmp_path / "index", tmp_path / "out"
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
     runtime = checked_runtime(
-        image_embedder=lambda paths: np.ones((len(paths), 768), dtype=np.float32),
-        text_embedder=lambda texts: np.ones((len(texts), 768), dtype=np.float32),
-        semantic_space=fake_semantic_space(), fake=False, runtime_identity="generated-chain-runtime",
+        image_embedder=tag_embedder(lambda paths: np.ones((len(paths), 768), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        text_embedder=tag_embedder(lambda texts: np.ones((len(texts), 768), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        semantic_space=fake_semantic_space(), provenance=EmbedderProvenance.REAL_LOCAL_MODEL, runtime_identity="generated-chain-runtime",
     )
     probe_payload = {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/25"}],
                      "frames": [{"stream_index": 0, "best_effort_timestamp": str(v)} for v in (0, 13, 25, 38)]}

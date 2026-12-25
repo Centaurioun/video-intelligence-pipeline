@@ -125,3 +125,97 @@ def test_real_mode_requires_explicit_seams():
         assert str(exc) == "EMBEDDERS_REQUIRED"
     else:  # pragma: no cover
         raise AssertionError("real mode must not silently load a model")
+
+
+def test_fake_embedders_carry_synthetic_fake_provenance():
+    assert isinstance(adapter.fake_image_embedder, adapter.TaggedEmbedder)
+    assert isinstance(adapter.fake_text_embedder, adapter.TaggedEmbedder)
+    assert adapter.fake_image_embedder.provenance is adapter.EmbedderProvenance.SYNTHETIC_FAKE
+    assert adapter.fake_text_embedder.provenance is adapter.EmbedderProvenance.SYNTHETIC_FAKE
+    try:
+        adapter.tag_embedder(
+            adapter.fake_image_embedder, adapter.EmbedderProvenance.REAL_LOCAL_MODEL
+        )
+    except ValueError as exc:
+        assert str(exc) == "NESTED_TAGGED_EMBEDDER_FORBIDDEN"
+    else:  # pragma: no cover
+        raise AssertionError("nested tagging of a TaggedEmbedder must fail closed")
+
+
+def test_retrieve_with_explicit_fake_embedders_preserves_synthetic_provenance(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", lambda *_args: None)
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "query", lambda *_args, **_kwargs: {"q": ()})
+
+    result = adapter.retrieve(
+        {"source_path": tmp_path / "synthetic.mp4"},
+        "q",
+        tmp_path / "index",
+        fake_embedder=False,
+        image_embedder=adapter.fake_image_embedder,
+        text_embedder=adapter.fake_text_embedder,
+        semantic_space=adapter.fake_semantic_space(),
+    )
+
+    assert result.fake_embedder_used is True
+
+
+def test_retrieve_fails_closed_on_untagged_mixed_or_mismatched_embedders(tmp_path):
+    raw_img = lambda paths: np.ones((len(paths), 768), dtype=np.float32)
+    raw_txt = lambda texts: np.ones((len(texts), 768), dtype=np.float32)
+    real_img = adapter.tag_embedder(raw_img, adapter.EmbedderProvenance.REAL_LOCAL_MODEL)
+    real_txt = adapter.tag_embedder(raw_txt, adapter.EmbedderProvenance.REAL_LOCAL_MODEL)
+    space = adapter.fake_semantic_space()
+    binding = {"source_path": tmp_path / "synthetic.mp4"}
+
+    for kwargs, expected in (
+        (
+            dict(image_embedder=raw_img, text_embedder=real_txt, semantic_space=space),
+            "EMBEDDER_PROVENANCE_REQUIRED",
+        ),
+        (
+            dict(image_embedder=real_img, text_embedder=raw_txt, semantic_space=space),
+            "EMBEDDER_PROVENANCE_REQUIRED",
+        ),
+        (
+            dict(
+                image_embedder=real_img,
+                text_embedder=adapter.fake_text_embedder,
+                semantic_space=space,
+            ),
+            "EMBEDDER_PROVENANCE_MISMATCH",
+        ),
+        (
+            dict(
+                image_embedder=adapter.fake_image_embedder,
+                text_embedder=real_txt,
+                semantic_space=space,
+            ),
+            "EMBEDDER_PROVENANCE_MISMATCH",
+        ),
+        (
+            dict(
+                image_embedder=adapter.fake_image_embedder,
+                text_embedder=adapter.fake_text_embedder,
+                semantic_space=space,
+                provenance=adapter.EmbedderProvenance.REAL_LOCAL_MODEL,
+            ),
+            "EMBEDDER_PROVENANCE_MISMATCH",
+        ),
+        (
+            dict(
+                image_embedder=real_img,
+                text_embedder=real_txt,
+                semantic_space=space,
+                provenance="REAL_LOCAL_MODEL",
+            ),
+            "INVALID_EMBEDDER_PROVENANCE",
+        ),
+    ):
+        try:
+            adapter.retrieve(binding, "q", tmp_path / "index", **kwargs)
+        except ValueError as exc:
+            assert str(exc) == expected
+        else:  # pragma: no cover
+            raise AssertionError(f"expected ValueError({expected!r}) for {kwargs!r}")

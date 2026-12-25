@@ -69,14 +69,18 @@ def test_direct_run_rejects_forged_synthetic_preflight_before_source_read(tmp_pa
 def test_direct_index_local_rejects_forged_synthetic_preflight_before_engine(tmp_path):
     from vip_fvs import coordinator
     from vip_fvs.corpus_admission import CorpusAdmissionError
-    from vip_fvs.retrieval_adapter import fake_semantic_space
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, fake_semantic_space, tag_embedder
     from vip_fvs.local_semantic import checked_runtime
 
     source = tmp_path / "source.bin"
     source.write_bytes(b"controlled")
-    runtime = checked_runtime(image_embedder=lambda paths: [], text_embedder=lambda texts: [],
-                              semantic_space=fake_semantic_space(), fake=True,
-                              runtime_identity="test-fake")
+    runtime = checked_runtime(
+        image_embedder=tag_embedder(lambda paths: [], EmbedderProvenance.SYNTHETIC_FAKE),
+        text_embedder=tag_embedder(lambda texts: [], EmbedderProvenance.SYNTHETIC_FAKE),
+        semantic_space=fake_semantic_space(),
+        provenance=EmbedderProvenance.SYNTHETIC_FAKE,
+        runtime_identity="test-fake",
+    )
 
     class Engine:
         def build_generation_spec(self, _space):
@@ -86,6 +90,58 @@ def test_direct_index_local_rejects_forged_synthetic_preflight_before_engine(tmp
         coordinator.index_local_source(source, tmp_path / "index", runtime=runtime,
             semantic_space=runtime.semantic_space, engine=Engine(), synthetic_preflight=object(),
             admission_bindings=())
+
+
+def test_synthetic_vertical_slice_forwards_runtime_provenance(tmp_path, monkeypatch):
+    import numpy as np
+    from tests.vip_fvs.fixtures.materialize import materialize_fixture
+    from vip_fvs import retrieval_adapter as adapter
+    from vip_fvs.coordinator import SyntheticVerticalSliceServices
+    from vip_fvs.local_semantic import checked_runtime, fake_runtime
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, fake_semantic_space, tag_embedder
+
+    input_root = tmp_path / "input"
+    input_root.mkdir(parents=True, exist_ok=True)
+    source = materialize_fixture("cfr_4s_shape", input_root)
+
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", lambda *_args: None)
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "query", lambda *_args, **_kwargs: {"q": ()})
+
+    services = SyntheticVerticalSliceServices()
+    fake_res = services.run(
+        source,
+        "q",
+        tmp_path / "index-fake",
+        fake_embedder=True,
+        scenario="cfr_4s_shape",
+        run_dir=tmp_path / "run-fake",
+        local_semantic_runtime=fake_runtime(),
+    )
+    assert fake_res["retrieval"]["fake_embedder_used"] is True
+
+    real_rt = checked_runtime(
+        image_embedder=tag_embedder(
+            lambda paths: np.ones((len(paths), 768), dtype=np.float32),
+            EmbedderProvenance.REAL_LOCAL_MODEL,
+        ),
+        text_embedder=tag_embedder(
+            lambda texts: np.ones((len(texts), 768), dtype=np.float32),
+            EmbedderProvenance.REAL_LOCAL_MODEL,
+        ),
+        semantic_space=fake_semantic_space(),
+        provenance=EmbedderProvenance.REAL_LOCAL_MODEL,
+        runtime_identity="test-real",
+    )
+    real_res = services.run(
+        source,
+        "q",
+        tmp_path / "index-real",
+        fake_embedder=False,
+        scenario="cfr_4s_shape",
+        run_dir=tmp_path / "run-real",
+        local_semantic_runtime=real_rt,
+    )
+    assert real_res["retrieval"]["fake_embedder_used"] is False
 
 
 def test_direct_run_rechecks_source_digest_after_preflight_before_output(tmp_path, monkeypatch):

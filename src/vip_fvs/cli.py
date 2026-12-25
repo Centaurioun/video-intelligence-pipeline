@@ -1106,10 +1106,18 @@ def _real_runtime(args: Any, *, verified_model: tuple[Any, Any] | None = None) -
         ),
     )
     from .local_semantic import checked_runtime
+    from .retrieval_adapter import EmbedderProvenance, tag_embedder
     return checked_runtime(
-        image_embedder=lambda paths: embed_images(handle.runtime, paths),
-        text_embedder=lambda texts: embed_texts(handle.runtime, texts),
+        image_embedder=tag_embedder(
+            lambda paths: embed_images(handle.runtime, paths),
+            EmbedderProvenance.REAL_LOCAL_MODEL,
+        ),
+        text_embedder=tag_embedder(
+            lambda texts: embed_texts(handle.runtime, texts),
+            EmbedderProvenance.REAL_LOCAL_MODEL,
+        ),
         semantic_space=space,
+        provenance=EmbedderProvenance.REAL_LOCAL_MODEL,
         runtime_identity=args.model_identity,
     )
 
@@ -1729,6 +1737,7 @@ def _open_run_local_runtime(args: Any) -> Any:
         digest_image_preprocessing_assets,
     )
     from .local_semantic import checked_runtime
+    from .retrieval_adapter import EmbedderProvenance, tag_embedder
 
     root = Path(args.model_root).resolve()
     processor_assets, processor_digest, text_contract = _run_local_model_identity(args, root)
@@ -1748,9 +1757,17 @@ def _open_run_local_runtime(args: Any) -> Any:
         EMBEDDING_DIM, EMBEDDING_DTYPE, "l2",
     )
     return checked_runtime(
-        image_embedder=lambda paths: embed_images(handle.runtime, paths),
-        text_embedder=lambda texts: embed_texts(handle.runtime, texts),
-        semantic_space=space, runtime_identity=args.model_identity,
+        image_embedder=tag_embedder(
+            lambda paths: embed_images(handle.runtime, paths),
+            EmbedderProvenance.REAL_LOCAL_MODEL,
+        ),
+        text_embedder=tag_embedder(
+            lambda texts: embed_texts(handle.runtime, texts),
+            EmbedderProvenance.REAL_LOCAL_MODEL,
+        ),
+        semantic_space=space,
+        provenance=EmbedderProvenance.REAL_LOCAL_MODEL,
+        runtime_identity=args.model_identity,
     )
 
 

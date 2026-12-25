@@ -20,13 +20,13 @@ from vip_fvs.review_bundle import ReviewBundle
 
 
 def _runtime():
-    from vip_fvs.retrieval_adapter import fake_semantic_space
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, fake_semantic_space, tag_embedder
 
     return checked_runtime(
-        image_embedder=lambda paths: np.ones((len(paths), 768), dtype=np.float32),
-        text_embedder=lambda texts: np.ones((len(texts), 768), dtype=np.float32),
+        image_embedder=tag_embedder(lambda paths: np.ones((len(paths), 768), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        text_embedder=tag_embedder(lambda texts: np.ones((len(texts), 768), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
         semantic_space=fake_semantic_space(),
-        fake=False,
+        provenance=EmbedderProvenance.REAL_LOCAL_MODEL,
         runtime_identity="test-injected-semantic-runtime/v1",
     )
 

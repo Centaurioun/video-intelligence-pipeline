@@ -204,13 +204,17 @@ def test_vector_tail_recovery_remains_sqlite_authoritative_before_resume(tmp_pat
 
     from vip_fvs.local_semantic import CheckedLocalSemanticRuntime
     from vip_fvs.multi_source_retrieval import retrieve_multi_source
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
     runtime = CheckedLocalSemanticRuntime(
-        image_embedder=embed,
-        text_embedder=lambda texts: np.tile(
-            np.eye(1, 768, dtype=np.float32), (len(texts), 1)
+        image_embedder=tag_embedder(embed, EmbedderProvenance.SYNTHETIC_FAKE),
+        text_embedder=tag_embedder(
+            lambda texts: np.tile(
+                np.eye(1, 768, dtype=np.float32), (len(texts), 1)
+            ),
+            EmbedderProvenance.SYNTHETIC_FAKE,
         ),
         semantic_space=space,
-        fake=True,
+        provenance=EmbedderProvenance.SYNTHETIC_FAKE,
     )
     retrieved = retrieve_multi_source(
         tmp_path / "index", new, "generated query", runtime=runtime,

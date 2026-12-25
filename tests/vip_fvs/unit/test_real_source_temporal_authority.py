@@ -822,12 +822,12 @@ def test_refinement_request_rejects_malformed_authority_inputs(overrides) -> Non
 def _runtime():
     import numpy as np
     from vip_fvs.local_semantic import checked_runtime
-    from vip_fvs.retrieval_adapter import fake_semantic_space
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, fake_semantic_space, tag_embedder
 
     return checked_runtime(
-        image_embedder=lambda paths: np.ones((len(paths), 768), dtype=np.float32),
-        text_embedder=lambda texts: np.ones((len(texts), 768), dtype=np.float32),
-        semantic_space=fake_semantic_space(), fake=False, runtime_identity="tb-gate-runtime",
+        image_embedder=tag_embedder(lambda paths: np.ones((len(paths), 768), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        text_embedder=tag_embedder(lambda texts: np.ones((len(texts), 768), dtype=np.float32), EmbedderProvenance.REAL_LOCAL_MODEL),
+        semantic_space=fake_semantic_space(), provenance=EmbedderProvenance.REAL_LOCAL_MODEL, runtime_identity="tb-gate-runtime",
     )
 
 

@@ -53,11 +53,12 @@ def _policy(revision_ids: tuple[str, ...], *, decision_id: str = "pol_m1") -> Po
 
 
 def _runtime() -> CheckedLocalSemanticRuntime:
+    from vip_fvs.retrieval_adapter import EmbedderProvenance
     return CheckedLocalSemanticRuntime(
         image_embedder=fake_image_embedder,
         text_embedder=fake_text_embedder,
         semantic_space=fake_semantic_space(),
-        fake=True,
+        provenance=EmbedderProvenance.SYNTHETIC_FAKE,
         runtime_identity="test-fake-m1",
     )
 

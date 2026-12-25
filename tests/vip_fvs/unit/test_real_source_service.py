@@ -49,13 +49,13 @@ def _runtime():
 
     # The service receives a checked *deterministic injected* runtime.  It must
     # retain its identity and must not silently replace it with fake_runtime().
-    from vip_fvs.retrieval_adapter import fake_semantic_space
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, fake_semantic_space, tag_embedder
 
     return checked_runtime(
-        image_embedder=image_embedder,
-        text_embedder=text_embedder,
+        image_embedder=tag_embedder(image_embedder, EmbedderProvenance.REAL_LOCAL_MODEL),
+        text_embedder=tag_embedder(text_embedder, EmbedderProvenance.REAL_LOCAL_MODEL),
         semantic_space=fake_semantic_space(),
-        fake=False,
+        provenance=EmbedderProvenance.REAL_LOCAL_MODEL,
         runtime_identity="test-injected-semantic-runtime/v1",
     )
 

@@ -60,9 +60,13 @@ def _runtime():
     def text_embedder(texts: Sequence[str]) -> np.ndarray:
         return np.ones((len(texts), 2), dtype=np.float32)
 
-    runtime = checked_runtime(image_embedder=image_embedder, text_embedder=text_embedder,
-                              semantic_space=_space(), fake=True,
-                              runtime_identity="fixture-runtime")
+    from vip_fvs.retrieval_adapter import EmbedderProvenance, tag_embedder
+    runtime = checked_runtime(
+        image_embedder=tag_embedder(image_embedder, EmbedderProvenance.SYNTHETIC_FAKE),
+        text_embedder=tag_embedder(text_embedder, EmbedderProvenance.SYNTHETIC_FAKE),
+        semantic_space=_space(), provenance=EmbedderProvenance.SYNTHETIC_FAKE,
+        runtime_identity="fixture-runtime",
+    )
     return runtime, image_calls
 
 

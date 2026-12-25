@@ -66,11 +66,12 @@ def test_cross_source_diversity_caps_and_deferred_preservation() -> None:
     c2 = _cand(rank=2, score=0.94, revision_id="rev_a", occurrence_id="occ_a", source_path="/tmp/a.mp4", pts=100, row_id=2)
     c3 = _cand(rank=3, score=0.90, revision_id="rev_b", occurrence_id="occ_b", source_path="/tmp/b.mp4", source_sha256="3" * 64, pts=25, row_id=3)
 
+    from vip_fvs.retrieval_adapter import EmbedderProvenance
     rt = CheckedLocalSemanticRuntime(
         image_embedder=fake_image_embedder,
         text_embedder=fake_text_embedder,
         semantic_space=fake_semantic_space(),
-        fake=True,
+        provenance=EmbedderProvenance.SYNTHETIC_FAKE,
     )
     cfg = candidate_quality.CandidateQualityConfig(
         max_per_occurrence=1,
