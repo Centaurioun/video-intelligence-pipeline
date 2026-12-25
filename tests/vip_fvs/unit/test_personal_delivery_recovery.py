@@ -401,3 +401,143 @@ def test_run_surface_desktop_partial_init_failure_closes_collection_store(
         delivery_mod.run_surface("desktop", state, config=None, allowed=None)
 
     assert store_closed, "CollectionStore.close() must run on partial initialization failure"
+
+
+def _capture_personal_mcp_handlers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, object]:
+    import vip_fvs.mcp_server as mcp_server_mod
+    import vip_fvs.personal_delivery as delivery_mod
+    import vip_fvs.personal_model_client as client_mod
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+
+    class _FakeClient:
+        def __init__(self, *_a, **_kw) -> None:
+            pass
+
+        def _exchange(self, *_a, **_kw) -> bool:
+            return True
+
+        def close(self) -> None:
+            pass
+
+    captured_handlers: dict[str, object] = {}
+
+    def _capture_make_server(handlers, **_kw):
+        captured_handlers.update(handlers)
+        return object()
+
+    async def _noop_serve(_server) -> None:
+        return None
+
+    monkeypatch.setattr(client_mod, "PersonalModelExecutionClient", _FakeClient)
+    monkeypatch.setattr(delivery_mod, "ensure_owner", lambda *_a, **_kw: None)
+    monkeypatch.setattr(mcp_server_mod, "_make_server", _capture_make_server)
+    monkeypatch.setattr(mcp_server_mod, "_serve", _noop_serve)
+
+    delivery_mod.run_surface("mcp", state, config=None, allowed=None)
+    assert set(captured_handlers) == {"library_list", "library_status", "library_search"}
+    return captured_handlers
+
+
+def test_run_surface_mcp_returns_structured_error_envelopes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    import vip_fvs.mcp_server as mcp_server_mod
+    import vip_fvs.personal_library_registry as registry_mod
+
+    captured_handlers = _capture_personal_mcp_handlers(tmp_path, monkeypatch)
+    valid_id = registry_mod.LibraryId.new().value
+
+    content, is_err = mcp_server_mod._invoke_handler(
+        captured_handlers["library_search"],
+        {"library_id": valid_id, "query": "sunset"},
+    )
+    assert is_err is True
+    assert json.loads(content[0].text) == {
+        "status": "ERROR",
+        "error_code": "LIBRARY_SCOPE_DENIED",
+        "hits": [],
+    }
+
+    content, is_err = mcp_server_mod._invoke_handler(
+        captured_handlers["library_status"],
+        {"library_id": valid_id},
+    )
+    assert is_err is True
+    payload = json.loads(content[0].text)
+    assert payload == {"status": "ERROR", "error_code": "LIBRARY_SCOPE_DENIED"}
+    assert "hits" not in payload
+    assert "candidates" not in payload
+
+
+def test_run_surface_mcp_maps_domain_and_unhandled_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    import vip_fvs.mcp_server as mcp_server_mod
+    import vip_fvs.personal_delivery as delivery_mod
+    import vip_fvs.personal_library_registry as registry_mod
+
+    captured_handlers = _capture_personal_mcp_handlers(tmp_path, monkeypatch)
+    valid_id = registry_mod.LibraryId.new().value
+
+    class _ErrorView:
+        def __init__(self, *_a, **_kw) -> None:
+            pass
+
+        def restore(self, _item) -> bool:
+            return True
+
+        def mcp_handlers(self, _ids):
+            def _raise(exc):
+                def _fn(**_args):
+                    raise exc
+                return _fn
+
+            return {
+                "library_list": _raise(ValueError("/private/secret/path")),
+                "library_status": _raise(KeyError("LIBRARY_NOT_FOUND")),
+                "library_search": _raise(ValueError("LIBRARY_QUERY_INVALID")),
+            }
+
+    monkeypatch.setattr(delivery_mod, "DeliveryService", _ErrorView)
+
+    content, is_err = mcp_server_mod._invoke_handler(
+        captured_handlers["library_status"], {"library_id": valid_id}
+    )
+    assert is_err is True
+    assert json.loads(content[0].text) == {"status": "ERROR", "error_code": "LIBRARY_NOT_FOUND"}
+
+    content, is_err = mcp_server_mod._invoke_handler(
+        captured_handlers["library_search"], {"library_id": valid_id, "query": "   "}
+    )
+    assert is_err is True
+    assert json.loads(content[0].text) == {
+        "status": "ERROR", "error_code": "LIBRARY_QUERY_INVALID", "hits": [],
+    }
+
+    content, is_err = mcp_server_mod._invoke_handler(captured_handlers["library_list"], {})
+    assert is_err is True
+    assert json.loads(content[0].text) == {"status": "ERROR", "error_code": "DISCOVERY_FAILED"}
+    assert "/private" not in content[0].text
+
+    class _CrashingView(_ErrorView):
+        def mcp_handlers(self, _ids):
+            def _boom(**_args):
+                raise RuntimeError("/private/crash")
+
+            return {op: _boom for op in ("library_list", "library_status", "library_search")}
+
+    monkeypatch.setattr(delivery_mod, "DeliveryService", _CrashingView)
+    content, is_err = mcp_server_mod._invoke_handler(
+        captured_handlers["library_search"], {"library_id": valid_id, "query": "sunset"}
+    )
+    assert is_err is True
+    crash_payload = json.loads(content[0].text)
+    assert crash_payload == {"status": "ERROR", "error_code": "DISCOVERY_FAILED"}
+    assert "candidates" not in crash_payload
+    assert "/private" not in content[0].text

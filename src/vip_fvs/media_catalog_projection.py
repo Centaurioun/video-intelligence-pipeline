@@ -141,6 +141,11 @@ def _limit_offset(limit: object, offset: object) -> tuple[int, int]:
     return limit, offset
 
 
+def validate_catalog_arguments(filter: object, limit: object, offset: object):
+    limit, offset = _limit_offset(limit, offset)
+    return _safe_filter(filter), limit, offset
+
+
 def _project_records(context: object, *, metadata_lookup: Callable[[object, object], object],
                      preview_summary: Callable[[object], object]) -> list[dict[str, Any]]:
     manifest = getattr(context, "manifest", None)
@@ -238,8 +243,7 @@ def project_media_catalog(context: object, *, metadata_lookup: Callable[[object,
     bounded mapping keyed by ``(occurrence_id, revision_id, source_sha256,
     stream_index)``. Neither callback is given permission to open source media.
     """
-    limit, offset = _limit_offset(limit, offset)
-    filters = _safe_filter(filter)
+    filters, limit, offset = validate_catalog_arguments(filter, limit, offset)
     records = _project_records(context, metadata_lookup=metadata_lookup, preview_summary=preview_summary)
     declared_count = len(records)
     filtered = _filter_records(records, filters)

@@ -119,3 +119,27 @@ def test_library_catalog_binds_published_generation(management, monkeypatch):
     catalog = service.desktop("library_catalog", {"library_id": key, "limit": 10, "offset": 0})
 
     assert catalog["generation"] == generation
+
+
+def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
+    from vip_fvs import mcp_server
+    import vip_fvs.personal_library_management as management_module
+
+    service, folder = management
+    service.client = object()
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    captured = {}
+
+    def fake_search(index, library_id, jobs, client, query, *, top_k):
+        captured["library_id"] = library_id
+        captured["query"] = query
+        captured["top_k"] = top_k
+        return {"hits": []}
+
+    monkeypatch.setattr(management_module, "search", fake_search)
+
+    assert mcp_server._valid_arguments("library_search", {"library_id": key, "query": "dance"}) is True
+    handlers = service.mcp_handlers(frozenset({key}))
+    result = handlers["library_search"](library_id=key, query="dance")
+    assert result == {"status": "OK", "hits": []}
+    assert captured == {"library_id": key, "query": "dance", "top_k": 10}

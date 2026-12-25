@@ -121,23 +121,56 @@ struct PersonalPreviewCache {
         return true
     }
 
-    mutating func store(_ image: NSImage, for hitID: String, library: String, generation: String?) {
-        guard self.library == library, self.generation == generation else { return }
+    struct StoreResult: Equatable, Sendable {
+        let stored: Bool
+        let evictedIDs: [String]
+    }
+
+    @discardableResult
+    mutating func store(_ image: NSImage, for hitID: String, library: String, generation: String?) -> StoreResult {
+        guard self.library == library, self.generation == generation else {
+            return StoreResult(stored: false, evictedIDs: [])
+        }
         let cost = Self.decodedCost(image)
-        guard cost > 0, cost <= Self.maximumDecodedBytes else { return }
+        guard cost > 0, cost <= Self.maximumDecodedBytes else {
+            return StoreResult(stored: false, evictedIDs: [])
+        }
         if let previous = images.removeValue(forKey: hitID) {
             decodedBytes = max(0, decodedBytes - Self.decodedCost(previous))
         }
         insertionOrder.removeAll { $0 == hitID }
+        var evictedIDs: [String] = []
         while decodedBytes + cost > Self.maximumDecodedBytes, !insertionOrder.isEmpty {
             let oldest = insertionOrder.removeFirst()
             if let evicted = images.removeValue(forKey: oldest) {
                 decodedBytes = max(0, decodedBytes - Self.decodedCost(evicted))
+                evictedIDs.append(oldest)
             }
         }
         images[hitID] = image
         decodedBytes += cost
         insertionOrder.append(hitID)
+        return StoreResult(stored: true, evictedIDs: evictedIDs)
+    }
+
+    @discardableResult
+    mutating func store(
+        _ image: NSImage,
+        for hitID: String,
+        library: String,
+        generation: String?,
+        updating states: inout [String: PersonalPreviewCardState]
+    ) -> StoreResult {
+        let result = store(image, for: hitID, library: library, generation: generation)
+        for evictedID in result.evictedIDs {
+            states[evictedID] = .notRequested
+        }
+        if result.stored && images[hitID] != nil {
+            states[hitID] = .available
+        } else if self.library == library && self.generation == generation {
+            states[hitID] = .unavailable
+        }
+        return result
     }
 
     mutating func clear() {
@@ -203,6 +236,8 @@ struct PersonalLibraryManagementView: View {
 
     @State private var destination: Destination = .discover
     @State private var showsFocus = false
+    @FocusState private var focusedDestination: Destination?
+    @FocusState private var focusedFocusSampleID: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -224,13 +259,20 @@ struct PersonalLibraryManagementView: View {
                     } label: {
                         Text(target.rawValue)
                             .font(.subheadline.weight(destination == target ? .semibold : .regular))
-                            .padding(.horizontal, 10)
+                            .padding(.leading, 10)
+                            .padding(.trailing, 22)
                             .padding(.vertical, 7)
-                            .background(destination == target ? Color.accentColor.opacity(0.16) : Color.clear,
-                                        in: RoundedRectangle(cornerRadius: 7))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(destination == target ? .isSelected : [])
+                    .personalSelectableSurface(
+                        isSelected: destination == target,
+                        focus: $focusedDestination,
+                        focusValue: target,
+                        cornerRadius: 7,
+                        baseFill: .clear,
+                        selectedFill: Color.accentColor.opacity(0.16),
+                        indicatorStyle: .trailingCheckmark
+                    )
                 }
                 Spacer(minLength: 8)
                 Text("LOCAL · PERSONAL")
@@ -439,8 +481,14 @@ struct PersonalLibraryManagementView: View {
                             Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 430)
                                 .accessibilityLabel("Selected cached candidate sample")
                         } else {
-                            Text(previewStates[hit.id]?.accessibilityDescription ?? "Loading selected sample preview…")
+                            Text(previewStates[hit.id]?.resolved(hasImage: false).accessibilityDescription ?? "Loading selected sample preview…")
                                 .frame(maxWidth: .infinity, minHeight: 180)
+                            if previewStates[hit.id] != .loading {
+                                Button("Retry selected preview") {
+                                    previewStates[hit.id] = .notRequested
+                                    enqueuePreviewIfNeeded(hit)
+                                }
+                            }
                         }
                         let sourceLabel = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
                         Text("\(sourceLabel) · candidate-local indexed samples")
@@ -472,34 +520,55 @@ struct PersonalLibraryManagementView: View {
                                 "Candidate-local samples · selected \(selectedIndex + 1) of \(localSamples.count)")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
-                        ScrollView(.horizontal) {
-                            LazyHStack(alignment: .top, spacing: 10) {
-                                ForEach(localSamples) { sample in
-                                    Button { selectResearchHit(sample.id) } label: {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            if let preview = previewCache.images[sample.id] {
-                                                Image(nsImage: preview).resizable().scaledToFit()
-                                                    .frame(width: 150, height: 86)
-                                            } else {
-                                                Text(previewStates[sample.id]?.accessibilityDescription ?? "Cached sample unavailable")
-                                                    .font(.caption).frame(width: 150, height: 86)
+                        PersonalKeyboardSampleScrubber(
+                            itemCount: localSamples.count,
+                            selectedIndex: selectedIndex,
+                            accessibilityLabel: "Focus candidate-local sample filmstrip",
+                            onStep: { nextIndex in
+                                guard localSamples.indices.contains(nextIndex) else { return }
+                                let nextSample = localSamples[nextIndex]
+                                focusedFocusSampleID = nextSample.id
+                                selectResearchHit(nextSample.id)
+                            }
+                        ) {
+                            ScrollView(.horizontal) {
+                                LazyHStack(alignment: .top, spacing: 10) {
+                                    ForEach(localSamples) { sample in
+                                        Button {
+                                            focusedFocusSampleID = sample.id
+                                            selectResearchHit(sample.id)
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                if let preview = previewCache.images[sample.id] {
+                                                    Image(nsImage: preview).resizable().scaledToFit()
+                                                        .frame(width: 150, height: 86)
+                                                } else {
+                                                    Text(previewStates[sample.id]?.resolved(hasImage: false).accessibilityDescription ?? "Cached sample unavailable")
+                                                        .font(.caption).frame(width: 150, height: 86)
+                                                }
+                                                Text(verbatim: SourceTimingFormatting.windowSummary(
+                                                    startPTS: sample.start_pts, endPTSExclusive: sample.end_pts_exclusive,
+                                                    timebaseNumerator: sample.timebase_num, timebaseDenominator: sample.timebase_den,
+                                                    evidenceClass: "MATCHED"))
+                                                    .font(.caption2.monospaced()).lineLimit(2)
                                             }
-                                            Text(verbatim: SourceTimingFormatting.windowSummary(
-                                                startPTS: sample.start_pts, endPTSExclusive: sample.end_pts_exclusive,
-                                                timebaseNumerator: sample.timebase_num, timebaseDenominator: sample.timebase_den,
-                                                evidenceClass: "MATCHED"))
-                                                .font(.caption2.monospaced()).lineLimit(2)
+                                            .padding(4)
                                         }
-                                        .padding(4)
-                                        .background(sample.id == hit.id ? Color.accentColor.opacity(0.16) : Color.clear,
-                                                    in: RoundedRectangle(cornerRadius: 7))
+                                        .buttonStyle(.plain)
+                                        .personalSelectableSurface(
+                                            isSelected: sample.id == hit.id,
+                                            focus: $focusedFocusSampleID,
+                                            focusValue: sample.id,
+                                            cornerRadius: 7,
+                                            baseFill: Color.secondary.opacity(0.06),
+                                            selectedFill: Color.accentColor.opacity(0.16)
+                                        )
+                                        .accessibilityLabel("Select candidate sample at PTS \(sample.start_pts)")
+                                        .onAppear { enqueuePreviewIfNeeded(sample) }
                                     }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Select candidate sample at PTS \(sample.start_pts)")
-                                    .onAppear { enqueuePreviewIfNeeded(sample) }
-                                }
-                            }.padding(.vertical, 4)
-                        }.frame(height: 124)
+                                }.padding(.vertical, 4).padding(.horizontal, 3)
+                            }.frame(height: 124)
+                        }
                         }
                         Button("Play original") {
                             showsFocus = false
@@ -595,8 +664,13 @@ struct PersonalLibraryManagementView: View {
                 if !cancelled && current && visiblePreviewIDs.contains(id) {
                     switch result {
                     case .available(let image):
-                        previewCache.store(image, for: id, library: library, generation: generation)
-                        previewStates[id] = .available
+                        _ = previewCache.store(
+                            image,
+                            for: id,
+                            library: library,
+                            generation: generation,
+                            updating: &previewStates
+                        )
                     case .unavailable:
                         previewStates[id] = .unavailable
                     case .failed(let code):

@@ -116,6 +116,94 @@ extension PersonalDiscoveryStateTests {
         XCTAssertEqual(cache.decodedBytes, 0)
     }
 
+    func testPersonalPreviewCacheStoreReturnsEvictedIDsAndResetsPreviewStates() {
+        var cache = PersonalPreviewCache()
+        var states: [String: PersonalPreviewCardState] = [:]
+        XCTAssertTrue(cache.sync(library: "library", generation: "g1"))
+
+        let image = NSImage(size: NSSize(width: 1024, height: 1024))
+        image.addRepresentation(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 1024,
+                                                  bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                                  isPlanar: false, colorSpaceName: .deviceRGB,
+                                                  bytesPerRow: 0, bitsPerPixel: 0)!)
+
+        let first = cache.store(image, for: "hit-0", library: "library", generation: "g1", updating: &states)
+        XCTAssertEqual(first, PersonalPreviewCache.StoreResult(stored: true, evictedIDs: []))
+        XCTAssertEqual(states["hit-0"], .available)
+
+        let second = cache.store(image, for: "hit-1", library: "library", generation: "g1", updating: &states)
+        XCTAssertEqual(second, PersonalPreviewCache.StoreResult(stored: true, evictedIDs: []))
+        XCTAssertEqual(states["hit-1"], .available)
+
+        // Third 4 MiB image exceeds 10 MiB budget and FIFO-evicts hit-0, resetting its state to .notRequested.
+        let third = cache.store(image, for: "hit-2", library: "library", generation: "g1", updating: &states)
+        XCTAssertEqual(third, PersonalPreviewCache.StoreResult(stored: true, evictedIDs: ["hit-0"]))
+        XCTAssertNil(cache.images["hit-0"])
+        XCTAssertEqual(states["hit-0"], .notRequested)
+        XCTAssertEqual(states["hit-1"], .available)
+        XCTAssertEqual(states["hit-2"], .available)
+
+        // Re-storing an evicted key succeeds and evicts the next oldest key (hit-1).
+        let refetch = cache.store(image, for: "hit-0", library: "library", generation: "g1", updating: &states)
+        XCTAssertEqual(refetch, PersonalPreviewCache.StoreResult(stored: true, evictedIDs: ["hit-1"]))
+        XCTAssertNotNil(cache.images["hit-0"])
+        XCTAssertNil(cache.images["hit-1"])
+        XCTAssertEqual(states["hit-0"], .available)
+        XCTAssertEqual(states["hit-1"], .notRequested)
+        XCTAssertEqual(states["hit-2"], .available)
+
+        // Oversized image (> 10 MiB) is rejected and must never be marked .available.
+        let oversized = NSImage(size: NSSize(width: 2048, height: 2048))
+        oversized.addRepresentation(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2048, pixelsHigh: 2048,
+                                                      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                                      isPlanar: false, colorSpaceName: .deviceRGB,
+                                                      bytesPerRow: 0, bitsPerPixel: 0)!)
+        let oversizedResult = cache.store(oversized, for: "hit-oversized", library: "library", generation: "g1", updating: &states)
+        XCTAssertEqual(oversizedResult, PersonalPreviewCache.StoreResult(stored: false, evictedIDs: []))
+        XCTAssertNil(cache.images["hit-oversized"])
+        XCTAssertEqual(states["hit-oversized"], .unavailable)
+
+        // Stale generation store is rejected without mutating states.
+        let staleResult = cache.store(image, for: "hit-stale", library: "library", generation: "g0", updating: &states)
+        XCTAssertEqual(staleResult, PersonalPreviewCache.StoreResult(stored: false, evictedIDs: []))
+        XCTAssertNil(cache.images["hit-stale"])
+        XCTAssertNil(states["hit-stale"])
+    }
+
+    func testPreviewCardStateResolutionNeverReportsAvailableWithoutImage() {
+        let allStates: [PersonalPreviewCardState] = [
+            .notRequested, .loading, .available, .unavailable, .failed("MEDIA_IMAGE_FAILED"),
+        ]
+        for state in allStates {
+            XCTAssertNotEqual(state.resolved(hasImage: false), .available)
+        }
+        XCTAssertEqual(PersonalPreviewCardState.available.resolved(hasImage: false), .notRequested)
+        XCTAssertEqual(PersonalPreviewCardState.notRequested.resolved(hasImage: false), .notRequested)
+        XCTAssertEqual(PersonalPreviewCardState.loading.resolved(hasImage: false), .loading)
+        XCTAssertEqual(PersonalPreviewCardState.unavailable.resolved(hasImage: false), .unavailable)
+        XCTAssertEqual(PersonalPreviewCardState.failed("ERR").resolved(hasImage: false), .failed("ERR"))
+        XCTAssertEqual(PersonalPreviewCardState.available.resolved(hasImage: true), .available)
+    }
+
+    func testHoverPreviewFallbackMessageDistinguishesLoadingNotRequestedAndUnavailable() {
+        let loading = PersonalSourceSamples.hoverPreviewFallbackMessage(for: .loading)
+        let notRequested = PersonalSourceSamples.hoverPreviewFallbackMessage(for: .notRequested)
+        let staleAvailable = PersonalSourceSamples.hoverPreviewFallbackMessage(for: .available)
+        let nilState = PersonalSourceSamples.hoverPreviewFallbackMessage(for: nil)
+        let unavailable = PersonalSourceSamples.hoverPreviewFallbackMessage(for: .unavailable)
+        let failed = PersonalSourceSamples.hoverPreviewFallbackMessage(for: .failed("MEDIA_IMAGE_FAILED"))
+
+        XCTAssertEqual(loading, "Loading selected sample preview…")
+        XCTAssertEqual(notRequested, "Selected sample preview not requested.")
+        XCTAssertEqual(staleAvailable, notRequested)
+        XCTAssertEqual(nilState, notRequested)
+        XCTAssertEqual(unavailable, "Selected sample preview unavailable.")
+        XCTAssertEqual(failed, "Selected sample preview failed (MEDIA_IMAGE_FAILED).")
+        XCTAssertNotEqual(loading, unavailable)
+        XCTAssertNotEqual(notRequested, unavailable)
+        XCTAssertNotEqual(failed, unavailable)
+    }
+
     func testStatusObservationRejectsSupersededJobAndRequest() {
         var observation = PersonalStatusObservation()
         let token = observation.beginRequest()

@@ -245,9 +245,11 @@ def test_handler_results_keep_status_and_unexpected_errors_are_sanitized() -> No
 
     failed_content, failed_is_error = _invoke_handler(fail, {})
     assert failed_is_error is True
-    assert json.loads(failed_content[0].text) == {
-        "status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []
+    failed_payload = json.loads(failed_content[0].text)
+    assert failed_payload == {
+        "status": "ERROR", "error_code": "DISCOVERY_FAILED"
     }
+    assert "candidates" not in failed_payload
     assert "/private" not in failed_content[0].text
 
 
@@ -419,3 +421,41 @@ def test_startup_refusal_and_clean_eof_shutdown(tmp_path: Path) -> None:
 
     unavailable = asyncio.run(unavailable_search())
     assert unavailable["status"] == "UNAVAILABLE"
+
+
+def test_declared_tool_schemas_match_runtime_argument_validation() -> None:
+    import jsonschema
+    from vip_fvs import mcp_server
+
+    tools_by_name = {tool.name: tool for tool in mcp_server._TOOLS}
+    assert len(tools_by_name) == 16
+    for tool in tools_by_name.values():
+        dumped = tool.model_dump(by_alias=True)
+        assert tool.inputSchema["type"] == "object"
+        assert tool.inputSchema["additionalProperties"] is False
+        assert dumped["annotations"]["readOnlyHint"] is True
+        assert dumped["annotations"]["destructiveHint"] is False
+        assert dumped["annotations"]["openWorldHint"] is False
+
+    # library_search makes top_k optional in both inputSchema and _valid_arguments
+    lib_search_schema = tools_by_name["library_search"].inputSchema
+    assert lib_search_schema["required"] == ["library_id", "query"]
+    lib_search_min = {"library_id": "lib_" + "a" * 32, "query": "sunset"}
+    jsonschema.validate(instance=lib_search_min, schema=lib_search_schema)
+    assert mcp_server._valid_arguments("library_search", lib_search_min) is True
+
+    # inspect_visual_evidence accepts null request_source_context_preview in both schema and _valid_arguments
+    vis_schema = tools_by_name["inspect_visual_evidence"].inputSchema
+    assert vis_schema["properties"]["request_source_context_preview"] == {"type": ["string", "null"]}
+    vis_null_preview = {
+        "candidates": [{"point_key": "pt-1"}],
+        "request_source_context_preview": None,
+    }
+    jsonschema.validate(instance=vis_null_preview, schema=vis_schema)
+    assert mcp_server._valid_arguments("inspect_visual_evidence", vis_null_preview) is True
+    vis_str_preview = {
+        "candidates": [{"point_key": "pt-1"}],
+        "request_source_context_preview": "compact",
+    }
+    jsonschema.validate(instance=vis_str_preview, schema=vis_schema)
+    assert mcp_server._valid_arguments("inspect_visual_evidence", vis_str_preview) is True

@@ -1,12 +1,19 @@
 import AppKit
 import SwiftUI
 
-enum PersonalPreviewCardState: Equatable {
+enum PersonalPreviewCardState: Equatable, Sendable {
     case notRequested
     case loading
     case available
     case unavailable
     case failed(String)
+
+    func resolved(hasImage: Bool) -> Self {
+        if !hasImage && self == .available {
+            return .notRequested
+        }
+        return self
+    }
 
     var accessibilityDescription: String {
         switch self {
@@ -106,6 +113,8 @@ struct PersonalDiscoveryHitView: View {
     let onPlay: () -> Void
     let onSaveToCollection: (() -> Void)?
 
+    @FocusState private var focusedHitID: String?
+
     init(
         hit: ManagedLibraryReply.Hit,
         compact: Bool,
@@ -141,6 +150,10 @@ struct PersonalDiscoveryHitView: View {
         seconds.map { String(format: "Candidate at %.1f s", $0) } ?? "Candidate moment"
     }
 
+    private var resolvedPreviewState: PersonalPreviewCardState {
+        previewState.resolved(hasImage: previewImage != nil)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 3 : 9) {
             Button(action: onSelect) {
@@ -152,12 +165,12 @@ struct PersonalDiscoveryHitView: View {
                                     .frame(width: 52, height: 38).clipped()
                                     .clipShape(RoundedRectangle(cornerRadius: 5))
                             } else {
-                                Image(systemName: previewState == .loading ? "hourglass" : "photo")
+                                Image(systemName: resolvedPreviewState == .loading ? "hourglass" : "photo")
                                     .frame(width: 52, height: 38)
                                     .foregroundStyle(.secondary)
                                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
                             }
-                            Text(previewState.accessibilityDescription)
+                            Text(resolvedPreviewState.accessibilityDescription)
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
@@ -179,8 +192,20 @@ struct PersonalDiscoveryHitView: View {
                         Text("PTS \(hit.start_pts)–\(hit.end_pts_exclusive) · \(hit.timebase_num)/\(hit.timebase_den)")
                             .font(.caption.monospaced())
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+                }
+                .padding(compact ? 4 : 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .personalSelectableSurface(
+                isSelected: selected,
+                focus: $focusedHitID,
+                focusValue: hit.id,
+                cornerRadius: 7,
+                baseFill: .clear,
+                selectedFill: Color.accentColor.opacity(0.12)
+            )
             HStack(spacing: 8) {
                 Button("Play original", systemImage: "play.fill", action: onPlay)
                 if let onSaveToCollection {
@@ -190,8 +215,13 @@ struct PersonalDiscoveryHitView: View {
             }
         }
         .padding(compact ? 5 : 12)
-        .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06),
-                    in: RoundedRectangle(cornerRadius: 8))
+        .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(selected ? Color.accentColor : Color.secondary.opacity(0.24),
+                        lineWidth: selected ? 2 : 1)
+                .allowsHitTesting(false)
+        )
         .accessibilityElement(children: .contain)
         .onAppear(perform: onPreviewVisible)
         .onDisappear(perform: onPreviewHidden)
@@ -199,8 +229,8 @@ struct PersonalDiscoveryHitView: View {
 
     @ViewBuilder
     private var previewPlaceholder: some View {
-        switch previewState {
-        case .notRequested:
+        switch resolvedPreviewState {
+        case .notRequested, .available:
             Label("Preview not requested", systemImage: "photo")
                 .font(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 72)
@@ -209,9 +239,6 @@ struct PersonalDiscoveryHitView: View {
             ProgressView("Loading preview")
                 .frame(maxWidth: .infinity, minHeight: 72)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-        case .available:
-            Label("Preview is being displayed", systemImage: "photo")
-                .font(.caption).foregroundStyle(.secondary)
         case .unavailable:
             Label("Source preview unavailable", systemImage: "photo.badge.exclamationmark")
                 .font(.caption).foregroundStyle(.secondary)
@@ -245,6 +272,8 @@ struct PersonalResearchResults: View {
     @State private var sourceCatalogStatus = "Loading source catalog…"
     @State private var hoveredSampleID: String?
     @State private var sampleSelection = PersonalSourceSampleSelection()
+    @FocusState private var focusedSessionHitID: String?
+    @FocusState private var focusedLocalHitID: String?
 
     private var selectedHit: ManagedLibraryReply.Hit? {
         hits.first { $0.id == selected } ?? hits.first
@@ -274,10 +303,21 @@ struct PersonalResearchResults: View {
                                     Text(sourceName).font(.caption.weight(.medium)).lineLimit(1)
                                     Text(timing).font(.caption2.monospaced()).lineLimit(2)
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading).padding(8)
-                                .background(selected == hit.id ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.06),
-                                            in: RoundedRectangle(cornerRadius: 8))
-                            }.buttonStyle(.plain)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(8)
+                                .padding(.trailing, 18)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .personalSelectableSurface(
+                                isSelected: selected == hit.id,
+                                focus: $focusedSessionHitID,
+                                focusValue: hit.id,
+                                cornerRadius: 8,
+                                baseFill: Color.secondary.opacity(0.06),
+                                selectedFill: Color.accentColor.opacity(0.14),
+                                indicatorStyle: .trailingCheckmark
+                            )
                         }
                     }
                 }
@@ -298,24 +338,52 @@ struct PersonalResearchResults: View {
                         let local = ResearchResultProjection.candidateLocalHits(hits,
                             selectedOccurrenceID: selectedHit.occurrence_id,
                             selectedStreamIndex: selectedHit.stream_index)
+                        let localSelectedIndex = local.firstIndex(where: { $0.id == selectedHit.id })
                         Text("Candidate-local matches · this query · \(local.count)")
                             .font(.subheadline.weight(.semibold))
-                        ScrollView(.horizontal) {
-                            LazyHStack(alignment: .top, spacing: 8) {
-                                ForEach(local) { hit in
-                                    Button { onSelect(hit.id) } label: {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            if let image = previewImages[hit.id] {
-                                                Image(nsImage: image).resizable().scaledToFit().frame(width: 112, height: 68)
-                                            } else {
-                                                Text((previewStates[hit.id] ?? .notRequested).accessibilityDescription)
-                                                    .font(.caption2).frame(width: 112, height: 68)
+                        PersonalKeyboardSampleScrubber(
+                            itemCount: local.count,
+                            selectedIndex: localSelectedIndex,
+                            accessibilityLabel: "Candidate-local matches strip",
+                            onStep: { nextIndex in
+                                guard local.indices.contains(nextIndex) else { return }
+                                let nextHit = local[nextIndex]
+                                focusedLocalHitID = nextHit.id
+                                onSelect(nextHit.id)
+                            }
+                        ) {
+                            ScrollView(.horizontal) {
+                                LazyHStack(alignment: .top, spacing: 8) {
+                                    ForEach(local) { hit in
+                                        Button {
+                                            focusedLocalHitID = hit.id
+                                            onSelect(hit.id)
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                if let image = previewImages[hit.id] {
+                                                    Image(nsImage: image).resizable().scaledToFit().frame(width: 112, height: 68)
+                                                } else {
+                                                    Text((previewStates[hit.id] ?? .notRequested).resolved(hasImage: false).accessibilityDescription)
+                                                        .font(.caption2).frame(width: 112, height: 68)
+                                                }
+                                                Text("PTS \(hit.start_pts) · \(hit.timebase_num)/\(hit.timebase_den)")
+                                                    .font(.caption2.monospaced())
                                             }
-                                            Text("PTS \(hit.start_pts) · \(hit.timebase_num)/\(hit.timebase_den)")
-                                                .font(.caption2.monospaced())
+                                            .padding(4)
                                         }
-                                    }.buttonStyle(.plain)
+                                        .buttonStyle(.plain)
+                                        .personalSelectableSurface(
+                                            isSelected: selectedHit.id == hit.id,
+                                            focus: $focusedLocalHitID,
+                                            focusValue: hit.id,
+                                            cornerRadius: 7,
+                                            baseFill: Color.secondary.opacity(0.06),
+                                            selectedFill: Color.accentColor.opacity(0.14)
+                                        )
+                                        .accessibilityLabel("Candidate-local match at PTS \(hit.start_pts)")
+                                    }
                                 }
+                                .padding(3)
                             }
                         }
 
