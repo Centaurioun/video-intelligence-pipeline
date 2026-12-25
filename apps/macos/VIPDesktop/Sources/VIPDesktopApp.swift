@@ -872,8 +872,12 @@ func sourcePTSAsCMTime(pts: Int, timebaseNumerator: Int, timebaseDenominator: In
 }
 
 private final class PlaybackSeekCompletionBox: @unchecked Sendable {
+    let player: AVPlayer?
     private let completion: (Bool) -> Void
-    init(_ completion: @escaping (Bool) -> Void) { self.completion = completion }
+    init(player: AVPlayer? = nil, _ completion: @escaping (Bool) -> Void) {
+        self.player = player
+        self.completion = completion
+    }
     func finish(_ completed: Bool) { completion(completed) }
 }
 
@@ -2005,6 +2009,7 @@ final class DiscoveryModel: ObservableObject {
     private var personalLocalInputGeneration: UInt64 = 0
     private let makePlaybackPlayer: (URL) -> AVPlayer
     private let seekPlaybackPlayer: (AVPlayer, CMTime, @escaping (Bool) -> Void) -> Void
+    private let loadPlaybackVideoSegments: @Sendable (URL) async throws -> [PlaybackSegmentMapping]?
     private let mediaImageCache = MediaImageCache()
     private var mediaRequestGeneration: UInt64 = 0
     private var livePersonalLocalMediaAcceptance: PersonalLocalSearchAcceptance?
@@ -2182,11 +2187,21 @@ final class DiscoveryModel: ObservableObject {
         makePlaybackPlayer: @escaping (URL) -> AVPlayer = { AVPlayer(url: $0) },
         seekPlaybackPlayer: @escaping (AVPlayer, CMTime, @escaping (Bool) -> Void) -> Void = {
             player, time, completion in
-            let completionBox = PlaybackSeekCompletionBox(completion)
-            player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { completed in
+            let completionBox = PlaybackSeekCompletionBox(player: player, completion)
+            Task { @MainActor in
+                guard let targetPlayer = completionBox.player else {
+                    completionBox.finish(false)
+                    return
+                }
+                let completed = await PlaybackController.seekWhenReady(
+                    player: targetPlayer,
+                    to: time,
+                    readinessTimeout: PlaybackController.defaultReadinessTimeout
+                )
                 completionBox.finish(completed)
             }
         },
+        loadPlaybackVideoSegments: (@Sendable (URL) async throws -> [PlaybackSegmentMapping]?)? = nil,
         workspacePreferenceDefaults: UserDefaults? = nil
     ) {
         self.bridge = bridge
@@ -2195,6 +2210,7 @@ final class DiscoveryModel: ObservableObject {
         self.workspacePresentation = preferenceStore.load()
         self.makePlaybackPlayer = makePlaybackPlayer
         self.seekPlaybackPlayer = seekPlaybackPlayer
+        self.loadPlaybackVideoSegments = loadPlaybackVideoSegments ?? Self.defaultLoadPlaybackVideoSegments(for:)
         personalLocalLibrarySearchCapability = PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: launcherArguments)
         personalLocalLibrarySearchStartupConfiguration = personalLocalLibrarySearchCapability.startupConfiguration
         mediaPresentationStartupConfiguration = MediaPresentationStartupConfiguration.parse(arguments: launcherArguments)
@@ -3156,6 +3172,55 @@ final class DiscoveryModel: ObservableObject {
         playerPresentationOwner = owner
     }
 
+    private enum PlaybackTimingValidationError: Error, Equatable {
+        case missingVideoTrack
+        case unsupportedEditList
+        case trackInspectionFailed(String)
+
+        var userMessage: String {
+            switch self {
+            case .missingVideoTrack:
+                "Source timing validation failed · no video track was found in the authorized source."
+            case .unsupportedEditList:
+                "Source timing validation failed · edit-list or track segment mapping rejected this timestamp."
+            case .trackInspectionFailed(let detail):
+                "Source timing validation failed · could not inspect source track segments (\(detail))."
+            }
+        }
+    }
+
+    nonisolated private static func defaultLoadPlaybackVideoSegments(for url: URL) async throws -> [PlaybackSegmentMapping]? {
+        let asset = AVURLAsset(url: url)
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+            return nil
+        }
+        let segments = try await track.load(.segments)
+        return segments.map(PlaybackSegmentMapping.init(segment:))
+    }
+
+    private func validatePresentationTimeForPlayback(
+        _ presentationTime: CMTime,
+        sourceURL: URL
+    ) async -> Result<CMTime, PlaybackTimingValidationError> {
+        let loader = loadPlaybackVideoSegments
+        let segments: [PlaybackSegmentMapping]?
+        do {
+            segments = try await loader(sourceURL)
+        } catch {
+            return .failure(.trackInspectionFailed(error.localizedDescription))
+        }
+        guard let segments else {
+            return .failure(.missingVideoTrack)
+        }
+        guard let mapped = PlaybackController.mapPresentationTimeToTarget(
+            presentationTime,
+            segments: segments
+        ) else {
+            return .failure(.unsupportedEditList)
+        }
+        return .success(mapped)
+    }
+
     private func setPlaybackFailure(_ message: String, for owner: PlaybackPresentationOwner) {
         clearPlayer()
         playerPresentationOwner = owner
@@ -3387,7 +3452,22 @@ final class DiscoveryModel: ObservableObject {
                     setPlaybackFailure("Original source playback unavailable.", for: owner)
                     return
                 }
-                let player = makePlaybackPlayer(URL(fileURLWithPath: locator))
+                let sourceURL = URL(fileURLWithPath: locator)
+                previewStatus = "Playback authorized · validating source track segments…"
+                let validation = await validatePresentationTimeForPlayback(target, sourceURL: sourceURL)
+                guard startupContextID == requestContextID,
+                      startupSettings == settings,
+                      selectedVideoHit?.id == hit.id,
+                      playerPresentationOwner == owner else { return }
+                let mappedTarget: CMTime
+                switch validation {
+                case .success(let validatedTarget):
+                    mappedTarget = validatedTarget
+                case .failure(let validationError):
+                    setPlaybackFailure("Playback authorized · \(validationError.userMessage)", for: owner)
+                    return
+                }
+                let player = makePlaybackPlayer(sourceURL)
                 bindPlayer(player, to: owner)
                 previewStatus = SourceTimingFormatting.seekInProgress(
                     pts: hit.start_pts,
@@ -3395,7 +3475,7 @@ final class DiscoveryModel: ObservableObject {
                     timebaseDenominator: hit.timebase_den
                 )
                 let completed = await withCheckedContinuation { continuation in
-                    seekPlaybackPlayer(player, target) { finished in continuation.resume(returning: finished) }
+                    seekPlaybackPlayer(player, mappedTarget) { finished in continuation.resume(returning: finished) }
                 }
                 guard startupContextID == requestContextID,
                       selectedVideoHit?.id == hit.id,
@@ -4740,14 +4820,33 @@ final class DiscoveryModel: ObservableObject {
                 || savedWindowReferences.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID }),
               let locator = playback.source_locator else { throw BridgeError.operationFailure("PLAYBACK_REFUSED") }
 
-        let player = makePlaybackPlayer(URL(fileURLWithPath: locator))
+        let sourceURL = URL(fileURLWithPath: locator)
+        collectionSeekStatus[selectionID] = "Playback authorized · validating source track segments…"
+        let validation = await validatePresentationTimeForPlayback(target, sourceURL: sourceURL)
+        guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
+              selectedCollection?.collection_id == collectionID,
+              savedSelections.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID })
+                || savedWindowReferences.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID }) else {
+            return
+        }
+        let mappedTarget: CMTime
+        switch validation {
+        case .success(let validatedTarget):
+            mappedTarget = validatedTarget
+        case .failure(let validationError):
+            clearPlayer()
+            collectionSeekStatus[selectionID] = "Playback authorized · \(validationError.userMessage)"
+            return
+        }
+
+        let player = makePlaybackPlayer(sourceURL)
         let owner = PlaybackPresentationOwner.candidate("collection:\(collectionID):\(selectionID)")
         bindPlayer(player, to: owner)
         collectionSeekStatus[selectionID] = SourceTimingFormatting.seekInProgress(
             pts: pts, timebaseNumerator: timebaseNumerator, timebaseDenominator: timebaseDenominator
         )
         let completed = await withCheckedContinuation { continuation in
-            seekPlaybackPlayer(player, target) { finished in continuation.resume(returning: finished) }
+            seekPlaybackPlayer(player, mappedTarget) { finished in continuation.resume(returning: finished) }
         }
         guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
               selectedCollection?.collection_id == collectionID,

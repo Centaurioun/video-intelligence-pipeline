@@ -153,21 +153,32 @@ final class PlaybackController {
         mapPresentationTimeToTarget(presentationTime, segments: trackSegments.map(PlaybackSegmentMapping.init(segment:)))
     }
 
+    nonisolated static let defaultReadinessTimeout: Duration = .seconds(10)
+
     /// Awaits `AVPlayerItem.status == .readyToPlay` before seeking.
     ///
     /// Cancellation-aware and thread-safe: cancels cleanly on `Task` cancellation
-    /// with guaranteed KVO observer invalidation via `NSLock`.
-    static func awaitReadyToPlay(_ item: AVPlayerItem) async -> Bool {
+    /// or bounded timeout expiration with guaranteed KVO observer invalidation via `NSLock`.
+    static func awaitReadyToPlay(
+        _ item: AVPlayerItem,
+        timeout: Duration = defaultReadinessTimeout
+    ) async -> Bool {
         if Task.isCancelled { return false }
         if item.status == .readyToPlay { return true }
         if item.status == .failed { return false }
+        guard timeout > .zero else { return false }
         final class ReadinessBox: @unchecked Sendable {
             private let lock = NSLock()
             private var observation: NSKeyValueObservation?
+            private var timeoutTask: Task<Void, Never>?
             private var finished = false
             private var continuation: CheckedContinuation<Bool, Never>?
 
-            func start(item: AVPlayerItem, continuation: CheckedContinuation<Bool, Never>) {
+            func start(
+                item: AVPlayerItem,
+                timeout: Duration,
+                continuation: CheckedContinuation<Bool, Never>
+            ) {
                 lock.lock()
                 if finished {
                     lock.unlock()
@@ -200,6 +211,15 @@ final class PlaybackController {
                     }
                 }
                 self.observation = obs
+                let timer = Task.detached { [weak self] in
+                    do {
+                        try await Task.sleep(for: timeout)
+                    } catch {
+                        return
+                    }
+                    self?.finish(returning: false)
+                }
+                self.timeoutTask = timer
                 lock.unlock()
             }
 
@@ -212,9 +232,12 @@ final class PlaybackController {
                 finished = true
                 let obs = observation
                 observation = nil
+                let timer = timeoutTask
+                timeoutTask = nil
                 let cont = continuation
                 continuation = nil
                 lock.unlock()
+                timer?.cancel()
                 obs?.invalidate()
                 cont?.resume(returning: value)
             }
@@ -222,7 +245,7 @@ final class PlaybackController {
         let box = ReadinessBox()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                box.start(item: item, continuation: continuation)
+                box.start(item: item, timeout: timeout, continuation: continuation)
             }
         } onCancel: {
             box.finish(returning: false)
@@ -230,10 +253,14 @@ final class PlaybackController {
     }
 
     /// Awaits `AVPlayerItem.status == .readyToPlay`, then performs a zero-tolerance seek.
-    static func seekWhenReady(player: AVPlayer, to target: CMTime) async -> Bool {
+    static func seekWhenReady(
+        player: AVPlayer,
+        to target: CMTime,
+        readinessTimeout: Duration = defaultReadinessTimeout
+    ) async -> Bool {
         guard !Task.isCancelled,
               let item = player.currentItem,
-              await awaitReadyToPlay(item),
+              await awaitReadyToPlay(item, timeout: readinessTimeout),
               !Task.isCancelled else {
             return false
         }
