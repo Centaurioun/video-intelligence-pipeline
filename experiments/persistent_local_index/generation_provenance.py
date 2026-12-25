@@ -126,8 +126,7 @@ def artifact_set(
     finally:
         conn.close()
     return artifact_set_for_spec(
-        paths, spec, (rows, vector_bytes), _artifact,
-        verify_segment_bytes=verify_segment_bytes,
+        paths, spec, (rows, vector_bytes), (_artifact, verify_segment_bytes),
     )
 
 

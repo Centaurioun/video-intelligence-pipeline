@@ -188,6 +188,12 @@ def _load_prior_v3_attestation(generation: GenerationPaths, ctx: dict[str, objec
     return verify_generation_attestation(generation, base_att, verify_segment_bytes=False)
 
 
+def _next_receipt_revision(prior_attestation) -> tuple[int, str | None]:
+    if not prior_attestation:
+        return 1, None
+    return int(prior_attestation.receipt.get("artifact_revision", 0)) + 1, prior_attestation.receipt_sha256
+
+
 def _seal_v3_if_changed(
     generation: GenerationPaths,
     spec: GenerationSpec,
@@ -202,45 +208,53 @@ def _seal_v3_if_changed(
     current_artifacts, _, _ = artifact_set(generation, spec, verify_segment_bytes=False)
     if prior_attestation and prior_attestation.receipt.get("artifacts") == current_artifacts:
         return
-    revision = int(prior_attestation.receipt.get("artifact_revision", 0)) + 1 if prior_attestation else 1
+    revision, base_receipt = _next_receipt_revision(prior_attestation)
     finalize_generation_receipt(
         generation,
         spec,
         session=ctx["session"],
         revision=revision,
-        base_receipt_sha256=prior_attestation.receipt_sha256 if prior_attestation else None,
+        base_receipt_sha256=base_receipt,
         base_attestation_sha256=ctx["base_attestation_sha256"],
         execution_authorization_ref=ctx["execution_authorization_ref"],
     )
 
 
-def _execute_v3_commit_conn(
-    generation: GenerationPaths,
-    conn: sqlite3.Connection,
-    spec: GenerationSpec,
-    staged_items: list[dict[str, object]],
-    commit_ctx: tuple[set[Path], str | None],
-) -> tuple[list, list[tuple[int, Sequence[Path]]]]:
-    active_dirs, base_receipt = commit_ctx
-    thumbnails_to_publish: list[tuple[int, Sequence[Path]]] = []
-    cleanup_orphan_staging(generation, keep_dirs=active_dirs)
-    batch_state: dict[str, object] = {
-        "slots": [None] * len(staged_items),
+def _new_batch_state(count: int) -> dict[str, object]:
+    return {
+        "slots": [None] * count,
         "to_commit": [],
         "to_commit_indices": [],
         "seen_new_shas": {},
     }
+
+
+def _non_null_slots(batch_state: dict[str, object]) -> list:
+    return [slot for slot in batch_state["slots"] if slot is not None]
+
+
+def _execute_v3_commit_conn(
+    target: tuple[GenerationPaths, sqlite3.Connection, GenerationSpec],
+    staged_items: list[dict[str, object]],
+    commit_ctx: tuple[set[Path], str | None],
+) -> tuple[list, list[tuple[int, Sequence[Path]]]]:
+    generation, conn, spec = target
+    active_dirs, base_receipt = commit_ctx
+    thumbnails_to_publish: list[tuple[int, Sequence[Path]]] = []
+    cleanup_orphan_staging(generation, keep_dirs=active_dirs)
+    batch_state = _new_batch_state(len(staged_items))
     for idx, item in enumerate(staged_items):
         _classify_staged_item(idx, item, conn, batch_state)
     if batch_state["to_commit"]:
         row_ranges, _ = commit_staged_segment_batch(
-            generation, conn, spec, batch_state["to_commit"],
+            (generation, conn, spec),
+            batch_state["to_commit"],
             base_receipt_sha256=base_receipt,
             _v2_write_permit=_V2_WRITE_PERMIT,
         )
         _record_committed_batch(conn, batch_state, row_ranges, thumbnails_to_publish)
     checkpoint_sqlite(conn)
-    return [slot for slot in batch_state["slots"] if slot is not None], thumbnails_to_publish
+    return _non_null_slots(batch_state), thumbnails_to_publish
 
 
 def commit_v3_under_locks(
@@ -254,7 +268,7 @@ def commit_v3_under_locks(
     conn = connect_db(generation, _v2_write_permit=_V2_WRITE_PERMIT)
     try:
         results, thumbnails = _execute_v3_commit_conn(
-            generation, conn, spec, staged_items, (ctx["active_staging_dirs"], base_receipt)
+            (generation, conn, spec), staged_items, (ctx["active_staging_dirs"], base_receipt)
         )
     finally:
         conn.close()

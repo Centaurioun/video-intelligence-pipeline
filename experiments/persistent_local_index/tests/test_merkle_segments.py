@@ -34,7 +34,8 @@ def _track_segment_hashes(monkeypatch) -> list[str]:
     return hashed
 
 
-def _assert_rev2_merkle_chain(paths, spec, seg_m1, r1_sha: str, att1_sha: str) -> None:
+def _assert_rev2_merkle_chain(paths, spec, seg_m1, rev1_chain: tuple[str, str]) -> None:
+    r1_sha, att1_sha = rev1_chain
     seg_m2 = segments_mod.load_segment_manifest(paths.segment_manifest, spec)
     assert len(seg_m2.segments) == 2
     assert seg_m2.committed_rows == 8
@@ -81,7 +82,7 @@ def test_incremental_append_hashes_only_new_segments_and_chains_merkle_root(
     assert s2.indexed == 1
     assert s2.failed == 0
     assert hashed == [], "incremental append must NOT re-read prior sealed segments"
-    _assert_rev2_merkle_chain(paths, spec, seg_m1, r1_sha, att1_sha)
+    _assert_rev2_merkle_chain(paths, spec, seg_m1, (r1_sha, att1_sha))
 
     hashed.clear()
     _, att2_sha = attest_latest(paths)

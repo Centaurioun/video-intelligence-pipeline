@@ -56,12 +56,11 @@ def artifact_set_v3(
     paths,
     spec: GenerationSpec,
     counts: tuple[int, int],
-    artifact_fn: Callable,
-    *,
-    verify_segment_bytes: bool,
+    artifact_opts: tuple[Callable, bool],
 ) -> tuple[dict[str, object], int, int]:
     """Compute schema v3 artifact set binding manifest, DB, segment_manifest, and Merkle root."""
     rows, vector_bytes = counts
+    artifact_fn, verify_segment_bytes = artifact_opts
     seg_manifest = load_segment_manifest(paths.segment_manifest, spec)
     if seg_manifest.committed_rows != rows or seg_manifest.committed_vector_bytes != vector_bytes:
         raise ValueError(
@@ -90,16 +89,13 @@ def artifact_set_for_spec(
     paths,
     spec: GenerationSpec,
     counts: tuple[int, int],
-    artifact_fn: Callable,
-    *,
-    verify_segment_bytes: bool,
+    artifact_opts: tuple[Callable, bool],
 ) -> tuple[dict[str, object], int, int]:
     """Dispatch v3 Merkle artifact set vs v2 monolithic vectors artifact set."""
     if spec.schema_version == 3:
-        return artifact_set_v3(
-            paths, spec, counts, artifact_fn, verify_segment_bytes=verify_segment_bytes
-        )
+        return artifact_set_v3(paths, spec, counts, artifact_opts)
     rows, vector_bytes = counts
+    artifact_fn, _ = artifact_opts
     vector_size = paths.vectors.stat().st_size if paths.vectors.exists() else 0
     if vector_size != vector_bytes:
         raise ValueError(f"PROVENANCE_VECTOR_PREFIX_MISMATCH:{vector_size}!={vector_bytes}")

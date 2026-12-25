@@ -27,21 +27,30 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _publish_one_source_segments(
-    item: Mapping[str, object],
-    segments_dir: Path,
-    all_segments: list[SegmentEntry],
-    cursor_rows: int,
-    cursor_bytes: int,
-) -> tuple[tuple[int, int], int, int]:
+def _count_staged_rows(staged_segs) -> int:
+    return sum(seg.row_count for seg in staged_segs)
+
+
+def _validate_staged_source_item(item: Mapping[str, object]):
     samples = item["samples"]
     staged_segs = item["staged_segments"]
     if not samples or not staged_segs:
         raise ValueError("NO_SAMPLES")
-    total_seg_rows = sum(seg.row_count for seg in staged_segs)
+    total_seg_rows = _count_staged_rows(staged_segs)
     if total_seg_rows != len(samples):
         raise ValueError(f"STAGED_SEGMENT_ROW_MISMATCH:{total_seg_rows}!={len(samples)}")
+    return staged_segs
+
+
+def _publish_one_source_segments(
+    item: Mapping[str, object],
+    segments_dir: Path,
+    all_segments: list[SegmentEntry],
+    cursor: tuple[int, int],
+) -> tuple[tuple[int, int], tuple[int, int]]:
+    staged_segs = _validate_staged_source_item(item)
     publish_staged_segments(staged_segs, segments_dir)
+    cursor_rows, cursor_bytes = cursor
     source_row_start = cursor_rows
     for seg in staged_segs:
         seg_end = cursor_rows + seg.row_count
@@ -57,7 +66,7 @@ def _publish_one_source_segments(
         )
         cursor_rows = seg_end
         cursor_bytes += seg.byte_length
-    return (source_row_start, cursor_rows), cursor_rows, cursor_bytes
+    return (source_row_start, cursor_rows), (cursor_rows, cursor_bytes)
 
 
 def _insert_source_and_samples(
@@ -113,32 +122,61 @@ def _upsert_location_observation(conn: sqlite3.Connection, obs: object | None) -
     )
 
 
+def _deactivate_superseded_sources(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "UPDATE source_objects SET state='SUPERSEDED', active=0"
+        " WHERE state='COMPLETE' AND active=1"
+        "   AND source_sha256 NOT IN (SELECT source_sha256 FROM source_locations)"
+    )
+    conn.execute(
+        "UPDATE samples SET active=0 WHERE source_sha256 IN"
+        " (SELECT source_sha256 FROM source_objects WHERE active=0)"
+    )
+
+
+def _write_batch_rows(
+    conn: sqlite3.Connection,
+    staged_sources: Sequence[Mapping[str, object]],
+    row_ranges: list[tuple[int, int]],
+) -> None:
+    for item, row_range in zip(staged_sources, row_ranges):
+        _insert_source_and_samples(conn, item, row_range)
+        _upsert_location_observation(conn, item.get("location_observation"))
+
+
 def _commit_batch_sqlite(
     conn: sqlite3.Connection,
     staged_sources: Sequence[Mapping[str, object]],
     row_ranges: list[tuple[int, int]],
-    cursor_rows: int,
-    cursor_bytes: int,
+    cursor: tuple[int, int],
 ) -> None:
     with conn:
-        for item, row_range in zip(staged_sources, row_ranges):
-            _insert_source_and_samples(conn, item, row_range)
-            _upsert_location_observation(conn, item.get("location_observation"))
+        _write_batch_rows(conn, staged_sources, row_ranges)
         if staged_sources:
-            conn.execute(
-                "UPDATE source_objects SET state='SUPERSEDED', active=0"
-                " WHERE state='COMPLETE' AND active=1"
-                "   AND source_sha256 NOT IN (SELECT source_sha256 FROM source_locations)"
-            )
-            conn.execute(
-                "UPDATE samples SET active=0 WHERE source_sha256 IN"
-                " (SELECT source_sha256 FROM source_objects WHERE active=0)"
-            )
+            _deactivate_superseded_sources(conn)
         conn.execute(
             "UPDATE generation_state SET committed_row_count=?, committed_vector_bytes=? "
             "WHERE singleton=1",
-            (cursor_rows, cursor_bytes),
+            cursor,
         )
+
+
+def _require_v3_commit_gate(spec: GenerationSpec, permit: object | None) -> None:
+    from persistent_local_index import storage
+
+    if spec.schema_version != 3 or spec.provenance_contract_version != 2:
+        raise ValueError("SEGMENT_BATCH_COMMIT_REQUIRES_SCHEMA_V3_CONTRACT_V2")
+    if permit is not storage._V2_WRITE_PERMIT:
+        raise ValueError("V2_VECTOR_APPEND_GATE_REQUIRED")
+
+
+def _verify_manifest_matches_counts(current_manifest, committed: tuple[int, int]) -> None:
+    committed_rows, committed_bytes = committed
+    if (
+        current_manifest.committed_rows != committed_rows
+        or current_manifest.committed_vector_bytes != committed_bytes
+    ):
+        raise ValueError("PROVENANCE_SEGMENT_COMMITTED_COUNTS_MISMATCH")
 
 
 def _validate_batch_preconditions(
@@ -146,29 +184,20 @@ def _validate_batch_preconditions(
     conn: sqlite3.Connection,
     spec: GenerationSpec,
     permit: object | None,
-) -> tuple[int, int, object]:
+) -> tuple[tuple[int, int], object]:
     from persistent_local_index import storage
 
-    if spec.schema_version != 3 or spec.provenance_contract_version != 2:
-        raise ValueError("SEGMENT_BATCH_COMMIT_REQUIRES_SCHEMA_V3_CONTRACT_V2")
-    if permit is not storage._V2_WRITE_PERMIT:
-        raise ValueError("V2_VECTOR_APPEND_GATE_REQUIRED")
+    _require_v3_commit_gate(spec, permit)
     generation_dim = storage._validate_generation_dimension(paths, conn, spec.space.embedding_dim)
-    committed_rows, committed_bytes = storage.read_committed_counts(conn)
-    storage.require_committed_geometry(committed_rows, committed_bytes, generation_dim * 4)
+    committed = storage.read_committed_counts(conn)
+    storage.require_committed_geometry(committed[0], committed[1], generation_dim * 4)
     current_manifest = load_segment_manifest(paths.segment_manifest, spec)
-    if (
-        current_manifest.committed_rows != committed_rows
-        or current_manifest.committed_vector_bytes != committed_bytes
-    ):
-        raise ValueError("PROVENANCE_SEGMENT_COMMITTED_COUNTS_MISMATCH")
-    return committed_rows, committed_bytes, current_manifest
+    _verify_manifest_matches_counts(current_manifest, committed)
+    return committed, current_manifest
 
 
 def commit_staged_segment_batch(
-    paths,
-    conn: sqlite3.Connection,
-    spec: GenerationSpec,
+    target: tuple[object, sqlite3.Connection, GenerationSpec],
     staged_sources: Sequence[Mapping[str, object]],
     *,
     base_receipt_sha256: str | None = None,
@@ -177,23 +206,24 @@ def commit_staged_segment_batch(
     """Atomically publish staged segments and commit a batch of sources for schema v3."""
     from persistent_local_index import storage
 
-    cursor_rows, cursor_bytes, current_manifest = _validate_batch_preconditions(
+    paths, conn, spec = target
+    cursor, current_manifest = _validate_batch_preconditions(
         paths, conn, spec, _v2_write_permit
     )
     all_segments = list(current_manifest.segments)
     row_ranges: list[tuple[int, int]] = []
     for item in staged_sources:
-        row_range, cursor_rows, cursor_bytes = _publish_one_source_segments(
-            item, paths.segments, all_segments, cursor_rows, cursor_bytes
+        row_range, cursor = _publish_one_source_segments(
+            item, paths.segments, all_segments, cursor
         )
         row_ranges.append(row_range)
 
     updated_manifest = build_segment_manifest(
         spec, all_segments, base_receipt_sha256=base_receipt_sha256
     )
-    _commit_batch_sqlite(conn, staged_sources, row_ranges, cursor_rows, cursor_bytes)
+    _commit_batch_sqlite(conn, staged_sources, row_ranges, cursor)
     write_segment_manifest(paths.segment_manifest, updated_manifest)
     storage._write_manifest_mirror_from_paths(
-        paths, conn, cursor_rows, _v2_write_permit=_v2_write_permit
+        paths, conn, cursor[0], _v2_write_permit=_v2_write_permit
     )
     return row_ranges, updated_manifest

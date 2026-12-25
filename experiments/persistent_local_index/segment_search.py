@@ -12,6 +12,18 @@ from persistent_local_index.segments import SegmentManifest
 from persistent_local_index.storage import GenerationPaths
 
 
+def _guarded_vectors_size(
+    vectors_path,
+    committed_bytes: int,
+    link_guards: tuple[Callable, Callable],
+) -> int:
+    assert_regular, assert_optional = link_guards
+    if committed_bytes > 0:
+        return assert_regular(vectors_path, "VECTORS").st_size
+    assert_optional(vectors_path, "VECTORS")
+    return vectors_path.lstat().st_size if vectors_path.exists() else 0
+
+
 def _validate_monolithic_backing(
     generation: GenerationPaths,
     committed_bytes: int,
@@ -19,38 +31,39 @@ def _validate_monolithic_backing(
 ) -> None:
     if link_guards is None:
         physical = generation.vectors.stat().st_size if generation.vectors.exists() else 0
-    elif committed_bytes > 0:
-        assert_regular, _ = link_guards
-        physical = assert_regular(generation.vectors, "VECTORS").st_size
     else:
-        _, assert_optional = link_guards
-        assert_optional(generation.vectors, "VECTORS")
-        physical = generation.vectors.lstat().st_size if generation.vectors.exists() else 0
+        physical = _guarded_vectors_size(generation.vectors, committed_bytes, link_guards)
     if physical < committed_bytes:
         raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
 
 
-def validate_vector_backing(
-    generation: GenerationPaths,
-    live_spec: GenerationSpec,
-    committed_rows: int,
-    committed_bytes: int,
-    *,
-    link_guards: tuple[Callable, Callable] | None = None,
-) -> SegmentManifest | None:
-    """Validate schema v3 segment manifest or v1/v2 monolithic vectors file."""
-    if live_spec.schema_version != 3:
-        _validate_monolithic_backing(generation, committed_bytes, link_guards)
-        return None
-    if link_guards is not None:
-        assert_regular, _ = link_guards
-        assert_regular(generation.segment_manifest, "SEGMENT_MANIFEST")
-    seg_manifest = load_segment_manifest(generation.segment_manifest, live_spec)
+def _assert_segment_manifest_counts(
+    seg_manifest: SegmentManifest,
+    committed_counts: tuple[int, int],
+) -> None:
+    committed_rows, committed_bytes = committed_counts
     if (
         seg_manifest.committed_rows != committed_rows
         or seg_manifest.committed_vector_bytes != committed_bytes
     ):
         raise ValueError("PROVENANCE_SEGMENT_COMMITTED_COUNTS_MISMATCH")
+
+
+def validate_vector_backing(
+    generation: GenerationPaths,
+    live_spec: GenerationSpec,
+    committed_counts: tuple[int, int],
+    *,
+    link_guards: tuple[Callable, Callable] | None = None,
+) -> SegmentManifest | None:
+    """Validate schema v3 segment manifest or v1/v2 monolithic vectors file."""
+    if live_spec.schema_version != 3:
+        _validate_monolithic_backing(generation, committed_counts[1], link_guards)
+        return None
+    if link_guards is not None:
+        link_guards[0](generation.segment_manifest, "SEGMENT_MANIFEST")
+    seg_manifest = load_segment_manifest(generation.segment_manifest, live_spec)
+    _assert_segment_manifest_counts(seg_manifest, committed_counts)
     return seg_manifest
 
 
@@ -89,7 +102,6 @@ def open_vector_matrix(
 def score_query_batch(
     matrix: np.ndarray | SegmentedVectorMatrix,
     query_matrix: np.ndarray,
-    count: int,
     score_fn: Callable,
     *,
     verify_segments_on_read: bool = False,
@@ -101,5 +113,5 @@ def score_query_batch(
             query_matrix[index],
             verify_segments=(verify_segments_on_read and index == 0),
         )
-        for index in range(count)
+        for index in range(int(query_matrix.shape[0]))
     ]

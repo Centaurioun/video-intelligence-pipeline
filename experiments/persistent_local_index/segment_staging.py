@@ -1,6 +1,7 @@
 """Out-of-lock source staging for schema v3 content-addressed vector segments."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 import shutil
 import uuid
 from pathlib import Path
@@ -21,6 +22,15 @@ from persistent_local_index.storage import (
     generation_paths,
     open_or_create_generation,
 )
+
+
+@dataclass(frozen=True)
+class StageConfig:
+    """Immutable configuration for staging a single source outside exclusive locks."""
+
+    spec: GenerationSpec
+    image_embedder: Callable[[Sequence[Path]], np.ndarray]
+    max_segment_bytes: int = DEFAULT_MAX_SEGMENT_BYTES
 
 
 def _has_no_wal_sidecars(db_path: Path) -> bool:
@@ -75,25 +85,23 @@ def _format_stage_error(exc: Exception) -> str:
 def _decode_and_stage_segments(
     snapshot: Path,
     staging: Path,
-    spec: GenerationSpec,
-    image_embedder: Callable[[Sequence[Path]], np.ndarray],
-    max_segment_bytes: int,
+    config: StageConfig,
 ) -> dict[str, object]:
     from persistent_local_index import indexer
 
     stream = indexer.probe_stream(snapshot)
-    frames = indexer.sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
+    frames = indexer.sample_one_pass(snapshot, config.spec.sampling_interval_seconds, staging / "frames")
     if not frames:
         raise ValueError("NO_SAMPLES")
     thumbnail_paths, samples = _stage_thumbnails_and_samples(
         frames, staging, indexer.make_thumbnail
     )
-    vectors = np.asarray(image_embedder([f.image_path for f in frames]))
+    vectors = np.asarray(config.image_embedder([f.image_path for f in frames]))
     staged_segments = stage_vector_segments(
         vectors,
         staging / "segments",
-        expected_dim=spec.space.embedding_dim,
-        max_segment_bytes=max_segment_bytes,
+        expected_dim=config.spec.space.embedding_dim,
+        max_segment_bytes=config.max_segment_bytes,
     )
     return {
         "source_metadata": indexer._source_metadata(snapshot, stream),
@@ -107,14 +115,12 @@ def _decode_and_stage_segments(
 def _stage_source_body(
     video: Path,
     generation: GenerationPaths,
-    spec: GenerationSpec,
     staging: Path,
-    embed_cfg: tuple[Callable[[Sequence[Path]], np.ndarray], int],
+    config: StageConfig,
 ) -> dict[str, object]:
     from persistent_local_index import indexer
 
-    image_embedder, max_segment_bytes = embed_cfg
-    indexer._row_width_bytes(spec)
+    indexer._row_width_bytes(config.spec)
     staging.mkdir(parents=True, exist_ok=True)
     snapshot = staging / "source.snapshot"
     observation, initial_fingerprint = indexer._copy_source_snapshot(video, snapshot)
@@ -129,27 +135,20 @@ def _stage_source_body(
     }
     if _is_already_complete_ro(generation, source_sha256):
         return {"status": "ALREADY_COMPLETE", **base}
-    payload = _decode_and_stage_segments(
-        snapshot, staging, spec, image_embedder, max_segment_bytes
-    )
+    payload = _decode_and_stage_segments(snapshot, staging, config)
     return {"status": "STAGED", **base, **payload}
 
 
 def stage_one_source_v3(
     video: Path,
     generation: GenerationPaths,
-    spec: GenerationSpec,
-    image_embedder: Callable[[Sequence[Path]], np.ndarray],
-    *,
-    max_segment_bytes: int = DEFAULT_MAX_SEGMENT_BYTES,
+    config: StageConfig,
 ) -> dict[str, object]:
     """Decode, thumbnail, embed, and stream-hash staged segments outside exclusive locks."""
     video = Path(video)
     staging = generation.staging / f"source-{uuid.uuid4().hex[:12]}"
     try:
-        return _stage_source_body(
-            video, generation, spec, staging, (image_embedder, max_segment_bytes)
-        )
+        return _stage_source_body(video, generation, staging, config)
     except Exception as exc:  # noqa: BLE001 - isolate per-source failure
         shutil.rmtree(staging, ignore_errors=True)
         return {

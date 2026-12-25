@@ -39,14 +39,24 @@ def _preflight_entry(entry: Any, ctx: ManifestIndexContext, helpers: dict[str, C
     return _check_entry_digest(entry, helpers)
 
 
+@dataclass(frozen=True)
+class _BatchRunState:
+    eligible: list[tuple[int, Any]]
+    slots: list[Any]
+    entry_result: Callable
+
+
+def _format_digest_value_error(exc: ValueError) -> str:
+    code = str(exc)
+    return "SOURCE_NOT_REGULAR_FILE" if code in _REGULAR_FILE_ERRORS else f"SOURCE_UNREADABLE:{code}"
+
+
 def _check_entry_digest(entry: Any, helpers: dict[str, Callable]) -> Any | None:
     entry_result = helpers["entry_result"]
     try:
         actual_digest = helpers["digest_file"](entry.source_path)
     except ValueError as exc:
-        code = str(exc)
-        err = "SOURCE_NOT_REGULAR_FILE" if code in _REGULAR_FILE_ERRORS else f"SOURCE_UNREADABLE:{code}"
-        return entry_result(entry, "FAILED", error=err)
+        return entry_result(entry, "FAILED", error=_format_digest_value_error(exc))
     except OSError as exc:
         return entry_result(entry, "FAILED", error=f"SOURCE_UNREADABLE:{type(exc).__name__}")
     if actual_digest != entry.source_sha256:
@@ -54,17 +64,31 @@ def _check_entry_digest(entry: Any, helpers: dict[str, Callable]) -> Any | None:
     return None
 
 
-def _map_indexed_item(entry: Any, indexed: Any, opted_in: bool, entry_result: Callable) -> Any:
-    disposition = getattr(indexed, "disposition", None)
-    if not isinstance(disposition, str) or not disposition:
-        return entry_result(entry, "FAILED", error="INDEX_FAILED:ValueError:ENGINE_DISPOSITION_MISSING")
+def _digest_mismatch_result(entry: Any, opted_in: bool, entry_result: Callable) -> Any:
+    if opted_in:
+        return entry_result(entry, "FAILED", error="INDEX_FAILED:ValueError:SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
+    return entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
+
+
+def _validate_indexed_identity(entry: Any, indexed: Any, opted_in: bool, entry_result: Callable) -> Any | None:
     if getattr(indexed, "source_sha256", None) != entry.source_sha256:
-        if opted_in:
-            return entry_result(entry, "FAILED", error="INDEX_FAILED:ValueError:SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
-        return entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
+        return _digest_mismatch_result(entry, opted_in, entry_result)
     source_path = getattr(indexed, "path", str(entry.source_path))
     if str(source_path) != str(entry.source_path):
         return entry_result(entry, "FAILED", error="INDEX_FAILED:ValueError:ENGINE_SOURCE_PATH_MISMATCH")
+    return None
+
+
+def _index_failed_error(exc: Exception) -> str:
+    return f"INDEX_FAILED:{type(exc).__name__}:{exc}"
+
+
+def _build_indexed_entry_result(
+    entry: Any,
+    indexed: Any,
+    disposition: str,
+    entry_result: Callable,
+) -> Any:
     return entry_result(
         entry,
         disposition,
@@ -74,12 +98,21 @@ def _map_indexed_item(entry: Any, indexed: Any, opted_in: bool, entry_result: Ca
     )
 
 
-def _run_batch_entries(
+def _map_indexed_item(entry: Any, indexed: Any, opted_in: bool, entry_result: Callable) -> Any:
+    disposition = getattr(indexed, "disposition", None)
+    if not isinstance(disposition, str) or not disposition:
+        return entry_result(entry, "FAILED", error="INDEX_FAILED:ValueError:ENGINE_DISPOSITION_MISSING")
+    mismatch = _validate_indexed_identity(entry, indexed, opted_in, entry_result)
+    if mismatch is not None:
+        return mismatch
+    return _build_indexed_entry_result(entry, indexed, disposition, entry_result)
+
+
+def _partition_entries(
     entries: Sequence[Any],
     ctx: ManifestIndexContext,
     helpers: dict[str, Callable],
-) -> list[Any]:
-    entry_result = helpers["entry_result"]
+) -> _BatchRunState:
     slots: list[Any] = [None] * len(entries)
     eligible: list[tuple[int, Any]] = []
     for idx, entry in enumerate(entries):
@@ -88,55 +121,48 @@ def _run_batch_entries(
             slots[idx] = rejection
         else:
             eligible.append((idx, entry))
-    if eligible:
-        _execute_eligible_batch(eligible, slots, ctx, entry_result)
-    return [item for item in slots if item is not None]
+    return _BatchRunState(eligible=eligible, slots=slots, entry_result=helpers["entry_result"])
+
+
+def _run_batch_entries(
+    entries: Sequence[Any],
+    ctx: ManifestIndexContext,
+    helpers: dict[str, Callable],
+) -> list[Any]:
+    state = _partition_entries(entries, ctx, helpers)
+    if state.eligible:
+        _execute_eligible_batch(state, ctx)
+    return [item for item in state.slots if item is not None]
 
 
 def _apply_batch_results(
-    eligible: list[tuple[int, Any]],
+    state: _BatchRunState,
     batch_items: Any,
-    slots: list[Any],
     ctx: ManifestIndexContext,
-    entry_result: Callable,
 ) -> None:
-    if batch_items is None or len(batch_items) != len(eligible):
+    if batch_items is None or len(batch_items) != len(state.eligible):
         raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
-    for (idx, entry), indexed in zip(eligible, batch_items):
-        slots[idx] = _map_indexed_item(entry, indexed, ctx.opted_in, entry_result)
+    for (idx, entry), indexed in zip(state.eligible, batch_items):
+        state.slots[idx] = _map_indexed_item(entry, indexed, ctx.opted_in, state.entry_result)
 
 
-def _fail_remaining_eligible(
-    eligible: list[tuple[int, Any]],
-    slots: list[Any],
-    err: str,
-    entry_result: Callable,
-) -> None:
-    for idx, entry in eligible:
-        if slots[idx] is None:
-            slots[idx] = entry_result(entry, "FAILED", error=err)
+def _fail_remaining_eligible(state: _BatchRunState, err: str) -> None:
+    for idx, entry in state.eligible:
+        if state.slots[idx] is None:
+            state.slots[idx] = state.entry_result(entry, "FAILED", error=err)
 
 
-def _execute_eligible_batch(
-    eligible: list[tuple[int, Any]],
-    slots: list[Any],
-    ctx: ManifestIndexContext,
-    entry_result: Callable,
-) -> None:
+def _execute_eligible_batch(state: _BatchRunState, ctx: ManifestIndexContext) -> None:
     try:
         batch_summary = ctx.engine.index_sources_batch(
-            [Path(entry.source_path) for _, entry in eligible],
+            [Path(entry.source_path) for _, entry in state.eligible],
             ctx.index_root,
             ctx.spec,
             ctx.image_embedder,
         )
-        _apply_batch_results(
-            eligible, getattr(batch_summary, "results", None), slots, ctx, entry_result
-        )
+        _apply_batch_results(state, getattr(batch_summary, "results", None), ctx)
     except Exception as exc:  # noqa: BLE001 - preserve ordered batch result
-        _fail_remaining_eligible(
-            eligible, slots, f"INDEX_FAILED:{type(exc).__name__}:{exc}", entry_result
-        )
+        _fail_remaining_eligible(state, _index_failed_error(exc))
 
 
 def _run_serial_entry(entry: Any, ctx: ManifestIndexContext, helpers: dict[str, Callable]) -> Any:
@@ -151,7 +177,7 @@ def _run_serial_entry(entry: Any, ctx: ManifestIndexContext, helpers: dict[str, 
         indexed = helpers["summary_entry"](summary)
         return _map_indexed_item(entry, indexed, ctx.opted_in, entry_result)
     except Exception as exc:  # noqa: BLE001 - isolate independent source errors
-        return entry_result(entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}")
+        return entry_result(entry, "FAILED", error=_index_failed_error(exc))
 
 
 def execute_manifest_entries(

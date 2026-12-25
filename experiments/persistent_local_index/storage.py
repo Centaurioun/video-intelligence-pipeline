@@ -473,7 +473,7 @@ def reconcile_vector_tail(
 
     from persistent_local_index.segment_storage import reconcile_backing_tail
     return reconcile_backing_tail(
-        paths, conn, manifest_spec, (committed_rows, committed_bytes, mirror),
+        paths, manifest_spec, (committed_rows, committed_bytes, mirror),
         lambda: _write_manifest_mirror_from_paths(
             paths, conn, committed_rows, _v2_write_permit=_v2_write_permit
         ),

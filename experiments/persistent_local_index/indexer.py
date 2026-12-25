@@ -531,6 +531,7 @@ def _record_failure(generation: GenerationPaths, video: Path, source_sha256: str
 
 from persistent_local_index.segment_indexer import (  # noqa: E402
     BatchIndexOptions as _BatchIndexOptions,
+    BatchIndexRequest as _BatchIndexRequest,
     index_sources_batch_impl as _index_sources_batch_impl,
     index_sources_batch_v3 as _index_sources_batch_v3,
     require_authentic_session_and_auth as _require_authentic_session_and_auth,
@@ -553,10 +554,7 @@ def index_sources_batch(
 ) -> IndexSummary:
     """Index an explicit sequence of sources in a single generation commit."""
     return _index_sources_batch_impl(
-        input_paths,
-        Path(index_root),
-        spec,
-        image_embedder,
+        _BatchIndexRequest(input_paths, Path(index_root), spec, image_embedder),
         _BatchIndexOptions(
             base_attestation_sha256=base_attestation_sha256,
             execution_authorization_ref=execution_authorization_ref,

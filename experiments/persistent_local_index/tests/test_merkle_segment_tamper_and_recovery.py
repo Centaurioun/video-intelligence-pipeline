@@ -33,7 +33,8 @@ from merkle_segment_test_helpers import (
 )
 
 
-def _assert_segment_byte_tamper_fails(paths, root: Path, spec, att_sha: str, text_embedder) -> None:
+def _assert_segment_byte_tamper_fails(paths, target: tuple[Path, object], att_sha: str, text_embedder) -> None:
+    root, spec = target
     seg_manifest = segments_mod.load_segment_manifest(paths.segment_manifest, spec)
     seg0 = paths.segments / f"{seg_manifest.segments[0].segment_sha256}.f32"
     orig_bytes = seg0.read_bytes()
@@ -114,7 +115,7 @@ def test_tamper_detection_fails_closed_on_segment_and_manifest_mutations(
 
     q_vec = deterministic_embed([v1], dim=16)[0]
     text_embedder = lambda texts: np.stack([q_vec for _ in texts])
-    _assert_segment_byte_tamper_fails(paths, root, spec, att_sha, text_embedder)
+    _assert_segment_byte_tamper_fails(paths, (root, spec), att_sha, text_embedder)
     assert provenance.audit_generation_segments(paths, att_sha).receipt["committed_rows"] == 4
     _assert_manifest_tamper_fails(paths, spec, att_sha)
     assert provenance.audit_generation_segments(paths, att_sha).receipt["committed_rows"] == 4

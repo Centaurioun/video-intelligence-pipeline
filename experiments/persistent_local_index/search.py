@@ -595,7 +595,7 @@ def open_generation_for_query(
                 f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
             )
         seg_manifest = validate_vector_backing(
-            generation, live_spec, committed_rows, committed_bytes
+            generation, live_spec, (committed_rows, committed_bytes)
         )
     finally:
         conn.close()
@@ -715,7 +715,7 @@ def _query_generation_locked(
         # Pass 1: score each query ONCE and keep only the row ids that could be
         # returned (winning rows plus any tie straddling the Top-K cut).
         scores_per_query = score_query_batch(
-            matrix, query_matrix, len(queries), _scores_for,
+            matrix, query_matrix, _scores_for,
             verify_segments_on_read=verify_segments_on_read,
         )
         selected_per_query = [
@@ -1331,8 +1331,7 @@ def _open_generation_for_located_query(
         seg_manifest = validate_vector_backing(
             generation,
             live_spec,
-            committed_rows,
-            committed_bytes,
+            (committed_rows, committed_bytes),
             link_guards=(_assert_regular_single_link, _assert_optional_regular_single_link),
         )
     finally:
@@ -1478,7 +1477,7 @@ def _query_generation_with_locations_locked(
 
         immutable = live_spec.schema_version in (2, 3)
         scores_per_query = score_query_batch(
-            matrix, query_matrix, len(queries), _scores_for,
+            matrix, query_matrix, _scores_for,
             verify_segments_on_read=verify_segments_on_read,
         )
         selected_per_query = [

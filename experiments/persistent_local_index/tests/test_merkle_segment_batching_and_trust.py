@@ -34,14 +34,8 @@ class _V3BatchEngine(PersistentLocalSemanticIndexEngine):
     def build_generation_spec(self, _space: SemanticSpace) -> GenerationSpec:
         return self._v3_spec
 
-    def index_sources_batch(
-        self,
-        input_paths: Sequence[Path],
-        index_root: Path,
-        spec: GenerationSpec,
-        image_embedder,
-        **kwargs,
-    ):
+    def index_sources_batch(self, input_paths: Sequence[Path], *args, **kwargs):
+        index_root, spec, image_embedder = args
         self._batch_calls.append(list(input_paths))
         return indexer.index_sources_batch(
             input_paths,
