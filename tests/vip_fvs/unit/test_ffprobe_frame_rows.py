@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -25,14 +24,15 @@ from vip_fvs.ffprobe_frame_rows import (
 )
 from vip_fvs.real_preview_verifier import _evidence_facts
 from vip_fvs.real_source_probe import RealSourceProbeBinding
+from tests.vip_fvs.tool_paths import resolve_ffmpeg, resolve_ffprobe
 from vip_fvs.real_source_service import (
     RealSourcePreparationRefusal,
     _frame_presentation_pts,
     _observed_pts,
 )
 
-FFMPEG = Path(shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg")
-FFPROBE = Path(shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe")
+FFMPEG = resolve_ffmpeg()
+FFPROBE = resolve_ffprobe()
 
 
 def _frame(tick: int, stream: int = 0, alias: str = "best_effort_timestamp") -> dict:

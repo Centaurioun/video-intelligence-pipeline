@@ -5,7 +5,6 @@ import hashlib
 import json
 from pathlib import Path
 import copy
-import shutil
 import subprocess
 from dataclasses import replace
 
@@ -25,11 +24,12 @@ from gate3.pts import PtsTable
 from gate3.rational import TimeBase
 from gate3.refinement import refine
 from gate3.authority import RECORD_KIND_REFINEMENT, evidence_digest as refinement_evidence_digest
+from tests.vip_fvs.tool_paths import resolve_ffmpeg, resolve_ffprobe
 from tests.vip_fvs.unit.test_real_source_temporal_authority import _identity_for_measured_request
 
 
-FFMPEG = Path(shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg")
-FFPROBE = Path(shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe")
+FFMPEG = resolve_ffmpeg()
+FFPROBE = resolve_ffprobe()
 
 
 def _authorization(artifacts, source: Path, output_root: Path) -> PreviewAuthorization:

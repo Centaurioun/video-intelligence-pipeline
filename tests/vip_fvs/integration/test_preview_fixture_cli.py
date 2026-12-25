@@ -9,16 +9,16 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import subprocess
 
 import pytest
 
+from tests.vip_fvs.tool_paths import resolve_ffmpeg, resolve_ffprobe
 from vip_fvs.cli import main
 import vip_fvs.real_preview_receipt as receipts
 
-FFMPEG = Path(shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg")
-FFPROBE = Path(shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe")
+FFMPEG = resolve_ffmpeg()
+FFPROBE = resolve_ffprobe()
 pytestmark = pytest.mark.skipif(
     not (FFMPEG.is_file() and FFPROBE.is_file()),
     reason="real ffmpeg/ffprobe binaries are required",
