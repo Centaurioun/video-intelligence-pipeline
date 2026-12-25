@@ -121,23 +121,56 @@ struct PersonalPreviewCache {
         return true
     }
 
-    mutating func store(_ image: NSImage, for hitID: String, library: String, generation: String?) {
-        guard self.library == library, self.generation == generation else { return }
+    struct StoreResult: Equatable, Sendable {
+        let stored: Bool
+        let evictedIDs: [String]
+    }
+
+    @discardableResult
+    mutating func store(_ image: NSImage, for hitID: String, library: String, generation: String?) -> StoreResult {
+        guard self.library == library, self.generation == generation else {
+            return StoreResult(stored: false, evictedIDs: [])
+        }
         let cost = Self.decodedCost(image)
-        guard cost > 0, cost <= Self.maximumDecodedBytes else { return }
+        guard cost > 0, cost <= Self.maximumDecodedBytes else {
+            return StoreResult(stored: false, evictedIDs: [])
+        }
         if let previous = images.removeValue(forKey: hitID) {
             decodedBytes = max(0, decodedBytes - Self.decodedCost(previous))
         }
         insertionOrder.removeAll { $0 == hitID }
+        var evictedIDs: [String] = []
         while decodedBytes + cost > Self.maximumDecodedBytes, !insertionOrder.isEmpty {
             let oldest = insertionOrder.removeFirst()
             if let evicted = images.removeValue(forKey: oldest) {
                 decodedBytes = max(0, decodedBytes - Self.decodedCost(evicted))
+                evictedIDs.append(oldest)
             }
         }
         images[hitID] = image
         decodedBytes += cost
         insertionOrder.append(hitID)
+        return StoreResult(stored: true, evictedIDs: evictedIDs)
+    }
+
+    @discardableResult
+    mutating func store(
+        _ image: NSImage,
+        for hitID: String,
+        library: String,
+        generation: String?,
+        updating states: inout [String: PersonalPreviewCardState]
+    ) -> StoreResult {
+        let result = store(image, for: hitID, library: library, generation: generation)
+        for evictedID in result.evictedIDs {
+            states[evictedID] = .notRequested
+        }
+        if result.stored && images[hitID] != nil {
+            states[hitID] = .available
+        } else if self.library == library && self.generation == generation {
+            states[hitID] = .unavailable
+        }
+        return result
     }
 
     mutating func clear() {
@@ -439,7 +472,7 @@ struct PersonalLibraryManagementView: View {
                             Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 430)
                                 .accessibilityLabel("Selected cached candidate sample")
                         } else {
-                            Text(previewStates[hit.id]?.accessibilityDescription ?? "Loading selected sample preview…")
+                            Text(previewStates[hit.id]?.resolved(hasImage: false).accessibilityDescription ?? "Loading selected sample preview…")
                                 .frame(maxWidth: .infinity, minHeight: 180)
                         }
                         let sourceLabel = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
@@ -481,7 +514,7 @@ struct PersonalLibraryManagementView: View {
                                                 Image(nsImage: preview).resizable().scaledToFit()
                                                     .frame(width: 150, height: 86)
                                             } else {
-                                                Text(previewStates[sample.id]?.accessibilityDescription ?? "Cached sample unavailable")
+                                                Text(previewStates[sample.id]?.resolved(hasImage: false).accessibilityDescription ?? "Cached sample unavailable")
                                                     .font(.caption).frame(width: 150, height: 86)
                                             }
                                             Text(verbatim: SourceTimingFormatting.windowSummary(
@@ -595,8 +628,13 @@ struct PersonalLibraryManagementView: View {
                 if !cancelled && current && visiblePreviewIDs.contains(id) {
                     switch result {
                     case .available(let image):
-                        previewCache.store(image, for: id, library: library, generation: generation)
-                        previewStates[id] = .available
+                        _ = previewCache.store(
+                            image,
+                            for: id,
+                            library: library,
+                            generation: generation,
+                            updating: &previewStates
+                        )
                     case .unavailable:
                         previewStates[id] = .unavailable
                     case .failed(let code):
