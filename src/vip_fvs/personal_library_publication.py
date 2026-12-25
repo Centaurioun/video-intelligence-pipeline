@@ -319,15 +319,19 @@ def reusable_windows(index, library_id, jobs, target, prior):
     return result
 
 
-def search(index, library_id, jobs, client, query, *, top_k):
-    """Rank profile-bound sealed windows using the shared CP04 text client."""
-    import numpy as np
-
+def validate_library_query(query, top_k):
     if (type(query) is not str or not query.strip()
             or type(top_k) is not int or not 1 <= top_k <= 100):
         raise ValueError("LIBRARY_QUERY_INVALID")
     if len(query.encode("utf-8")) > 1024:
         raise ValueError("LIBRARY_QUERY_TOO_LONG")
+
+
+def search(index, library_id, jobs, client, query, *, top_k):
+    """Rank profile-bound sealed windows using the shared CP04 text client."""
+    import numpy as np
+
+    validate_library_query(query, top_k)
     manifest, identity = completed_generation(index, library_id, jobs)
     if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
         from .personal_production import production_release

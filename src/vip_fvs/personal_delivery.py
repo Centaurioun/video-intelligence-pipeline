@@ -45,21 +45,53 @@ class DeliveryService(LibraryManagement):
 
     def restore(self, item):
         path = Path(item.root_path)
+        # Scope is checked before reading the persisted binding or touching
+        # the root. Startup restoration also visits registry entries.
+        if self.allowed is not None and path != self.allowed:
+            return False
         try:
-            expected = json.loads((self.state / item.library_id).read_text())
+            from .source_adapter import _read_regular_file_bytes
+            expected = json.loads(_read_regular_file_bytes(
+                self.state / item.library_id, allowed_root=self.state, max_bytes=4096,
+                code_prefix="LIBRARY_BINDING",
+            ))
+            if (type(expected) is not list or len(expected) != 3
+                    or type(expected[0]) is not str or type(expected[1]) is not int
+                    or type(expected[2]) is not int):
+                raise ValueError("LIBRARY_BINDING_INVALID")
             current = path.lstat()
             if (expected == [str(path), current.st_dev, current.st_ino] and path.is_dir()
-                    and path.resolve() == path and (self.allowed is None or self.allowed == path)):
+                    and path.resolve() == path):
                 self._roots[path] = current
                 return True
         except (OSError, ValueError):
             pass
+        self._roots.pop(path, None)
         return False
 
     def desktop(self, operation, arguments):
         if not self._desktop:
             raise ValueError("DESKTOP_REQUIRED")
+        if self.allowed is not None:
+            self.validate_arguments(operation, arguments, values=True)
+        # Check the target library before create/relink can modify registry
+        # metadata or the persisted root binding. The supplied new path alone
+        # does not authorize changing an existing library.
+        if "library_id" in arguments and self.allowed is not None:
+            try:
+                target = self.registry.get(arguments["library_id"])
+            except KeyError:
+                raise ValueError("LIBRARY_SCOPE_DENIED") from None
+            if Path(target.root_path) != self.allowed:
+                raise ValueError("LIBRARY_SCOPE_DENIED")
+        if operation == "library_list" and self.allowed is not None:
+            return dict(status="OK", libraries=[
+                dict(library_id=item.library_id, name=item.name)
+                for item in self.registry.libraries() if Path(item.root_path) == self.allowed
+            ])
         if operation in ("library_create", "library_relink"):
+            if self.allowed is not None and arguments["path"] != str(self.allowed):
+                raise ValueError("LIBRARY_SCOPE_DENIED")
             path = Path(arguments["path"])
             if (not path.is_absolute() or path.resolve() != path or not path.is_dir()
                     or path.is_relative_to(self.state) or self.state.is_relative_to(path)
@@ -502,6 +534,71 @@ class PersonalCollectionWorkspace:
         self._closed = True
         if self._owns_store:
             self.store.close()
+
+    def _catalog_context(self):
+        """Project only sealed generations of libraries admitted to this desktop."""
+        from types import SimpleNamespace
+        from .personal_library_publication import completed_generation_with_inventory
+
+        entries = []
+        generations = []
+        for library in self._service.registry.libraries():
+            # Never open another library's publication through a scoped surface.
+            if self._service.allowed is not None and Path(library.root_path) != self._service.allowed:
+                continue
+            if not self._service.restore(library):
+                raise ValueError("LIBRARY_OFFLINE")
+            try:
+                manifest, identity, inventory = completed_generation_with_inventory(
+                    self._service.index, library.library_id, self._service.jobs
+                )
+            except FileNotFoundError:
+                if os.path.lexists(self._service.index / library.library_id / "current"):
+                    raise ValueError("LIBRARY_GENERATION_INVALID")
+                continue
+            generations.append((library.library_id, manifest.sha256))
+            streams = {}
+            for window in identity.expected_coverage:
+                for binding in window["occurrence_bindings"]:
+                    streams.setdefault((binding["occurrence_id"], binding["source_revision_id"]), set()).add(
+                        window["stream_index"]
+                    )
+            included = set(manifest.included_occurrence_ids)
+            for entry in inventory.entries:
+                candidates = streams.get((entry.occurrence_id, entry.source_revision_id), set())
+                stream = next(iter(candidates)) if len(candidates) == 1 else None
+                entries.append(SimpleNamespace(
+                    occurrence_id=entry.occurrence_id, revision_id=entry.source_revision_id,
+                    source_sha256=entry.sha256, selected_stream_index=stream,
+                    occurrence_identity_state="VERIFIED" if stream is not None else "UNKNOWN",
+                    display_name=Path(entry.relative_path).name,
+                    indexed=entry.occurrence_id in included,
+                ))
+        digest = hashlib.sha256(json.dumps(
+            sorted(generations), separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")).hexdigest()
+        return SimpleNamespace(manifest=SimpleNamespace(entries=tuple(entries), manifest_digest=digest))
+
+    @staticmethod
+    def _catalog_metadata(_context, entry):
+        if entry.selected_stream_index is None:
+            return None
+        return dict(match_state="MATCHED", occurrence_id=entry.occurrence_id,
+                    revision_id=entry.revision_id, source_sha256=entry.source_sha256,
+                    stream_index=entry.selected_stream_index,
+                    index_state="INDEXED" if entry.indexed else "UNINDEXED")
+
+    def media_catalog(self, *, filter, limit, offset):
+        from .media_catalog_projection import project_media_catalog, validate_catalog_arguments
+        validate_catalog_arguments(filter, limit, offset)
+        return project_media_catalog(self._catalog_context(), metadata_lookup=self._catalog_metadata,
+                                     preview_summary=lambda _context: {},
+                                     filter=filter, limit=limit, offset=offset)
+
+    def media_catalog_summary(self):
+        from .media_catalog_projection import summarize_media_catalog
+        return summarize_media_catalog(self._catalog_context(), metadata_lookup=self._catalog_metadata,
+                                       preview_summary=lambda _context: {})
 
     @staticmethod
     def _window_reference_record(reference: object) -> dict:

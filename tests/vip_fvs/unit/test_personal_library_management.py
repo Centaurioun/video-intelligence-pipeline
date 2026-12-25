@@ -143,4 +143,3 @@ def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
     result = handlers["library_search"](library_id=key, query="dance")
     assert result == {"status": "OK", "hits": []}
     assert captured == {"library_id": key, "query": "dance", "top_k": 10}
-

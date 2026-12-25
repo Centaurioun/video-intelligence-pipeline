@@ -700,6 +700,18 @@ class BridgeServer:
             return {"status": "UNAVAILABLE", "error_code": "DESKTOP_WORKSPACE_UNAVAILABLE"}
 
     def _media_status(self) -> dict[str, Any]:
+        if self._personal_preview_service is not None and self._personal_workspace is not None:
+            result = self._desktop(lambda ws: ws.media_catalog_summary())
+            if "declared_count" not in result:
+                return result
+            return {
+                "status": "OK", **result,
+                "operation_eligibility": {
+                    "media_status": "AVAILABLE", "media_catalog": "AVAILABLE",
+                    "media_manifest": "CONDITIONAL", "media_image": "CONDITIONAL",
+                    "media_prepare": "UNAVAILABLE",
+                },
+            }
         service = self._media_presentation
         if service is None:
             return {"status": "UNAVAILABLE", "error_code": "MEDIA_PRESENTATION_UNCONFIGURED"}
