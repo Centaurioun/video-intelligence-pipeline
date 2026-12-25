@@ -14,11 +14,19 @@ validates owner-created retrieval authorizations; it never manufactures one.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Sequence
 
+from ._retrieval_auth_checks import validate_retrieval_common
 from ._retrieval_auth_io import (
+    extract_optional_sha256,
+    read_authorization_mapping,
+    validate_raw_envelope,
+    validate_raw_flags_and_stages,
+    verify_raw_record_digest,
+)
+from ._retrieval_auth_primitives import (
     ALLOWED_RETRIEVAL_STAGES,
     FORBIDDEN_RETRIEVAL_STAGES,
     RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION,
@@ -28,19 +36,11 @@ from ._retrieval_auth_io import (
     compute_index_digest,
     compute_query_digest,
     compute_retrieval_record_digest,
-    extract_optional_sha256,
-    is_sha256_hex,
-    is_tz_aware,
     non_empty_str,
     parse_rfc3339,
-    read_authorization_mapping,
-    same_path,
     sha256_str,
     validate_path_attr,
-    validate_raw_envelope,
-    validate_raw_flags_and_stages,
     validate_stages,
-    verify_raw_record_digest,
 )
 
 _REQUIRED_STRING_FIELDS = (
@@ -197,106 +197,6 @@ def load_retrieval_authorization(path: str | Path) -> RetrievalAuthorization:
     )
 
 
-def _require_token_instance(authorization: Any) -> RetrievalAuthorization:
-    if authorization is None:
-        raise _fail("RETRIEVAL_AUTHORIZATION_REQUIRED")
-    if isinstance(authorization, RetrievalAuthorization):
-        return authorization
-    if hasattr(authorization, "source_path") or hasattr(authorization, "source_sha256"):
-        raise _fail("RETRIEVAL_AUTHORIZATION_BUILD_TOKEN_FORBIDDEN")
-    raise _fail("RETRIEVAL_AUTHORIZATION_REQUIRED")
-
-
-def _check_token_status(authorization: RetrievalAuthorization) -> None:
-    if authorization.record_digest != authorization.computed_record_digest():
-        raise _fail("RETRIEVAL_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
-    if authorization.revoked:
-        raise _fail("RETRIEVAL_AUTHORIZATION_REVOKED")
-    if authorization.local_only is not True:
-        raise _fail("RETRIEVAL_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
-
-
-def _check_token_expiry(authorization: RetrievalAuthorization, now: datetime | None) -> None:
-    expiry = parse_rfc3339(authorization.expires_at)
-    instant = now or datetime.now(timezone.utc)
-    if not is_tz_aware(instant):
-        raise _fail("RETRIEVAL_AUTHORIZATION_EXPIRY_INVALID")
-    if expiry <= instant:
-        raise _fail("RETRIEVAL_AUTHORIZATION_EXPIRED")
-
-
-def _check_index_scope(authorization: RetrievalAuthorization, scope: RetrievalScope) -> None:
-    root = Path(scope.index_root)
-    if not same_path(authorization.index_root, root):
-        raise _fail("RETRIEVAL_AUTHORIZATION_INDEX_ROOT_MISMATCH")
-    if authorization.index_digest != compute_index_digest(root):
-        raise _fail("RETRIEVAL_AUTHORIZATION_INDEX_DIGEST_MISMATCH")
-
-
-def _check_model_scope(authorization: RetrievalAuthorization, scope: RetrievalScope) -> None:
-    if scope.model_root is not None and not same_path(authorization.model_root, Path(scope.model_root)):
-        raise _fail("RETRIEVAL_AUTHORIZATION_MODEL_ROOT_MISMATCH")
-    checks = (
-        (authorization.model_identity, scope.model_identity, "RETRIEVAL_AUTHORIZATION_MODEL_IDENTITY_MISMATCH"),
-        (authorization.model_revision, scope.model_revision, "RETRIEVAL_AUTHORIZATION_MODEL_REVISION_MISMATCH"),
-        (authorization.weights_sha256, scope.weights_sha256, "RETRIEVAL_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH"),
-    )
-    for actual, expected, code in checks:
-        if actual != expected:
-            raise _fail(code)
-
-
-def _check_generation_and_space_scope(authorization: RetrievalAuthorization, scope: RetrievalScope) -> None:
-    if scope.generation_id is not None and authorization.generation_id != scope.generation_id:
-        raise _fail("RETRIEVAL_AUTHORIZATION_GENERATION_ID_MISMATCH")
-    if scope.semantic_space_id is not None and authorization.semantic_space_id != scope.semantic_space_id:
-        raise _fail("RETRIEVAL_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
-
-
-def _check_required_manifest_scope(authorization: RetrievalAuthorization, manifest_digest: str | None) -> None:
-    if manifest_digest is None or not is_sha256_hex(str(manifest_digest)):
-        raise _fail("RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_REQUIRED")
-    if authorization.manifest_digest is None:
-        raise _fail("RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_REQUIRED")
-    if authorization.manifest_digest != manifest_digest:
-        raise _fail("RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_MISMATCH")
-
-
-def _check_manifest_scope(authorization: RetrievalAuthorization, scope: RetrievalScope) -> None:
-    if scope.require_manifest_digest:
-        _check_required_manifest_scope(authorization, scope.manifest_digest)
-        return
-    if scope.manifest_digest is not None and authorization.manifest_digest != scope.manifest_digest:
-        raise _fail("RETRIEVAL_AUTHORIZATION_MANIFEST_DIGEST_MISMATCH")
-
-
-def _check_query_scope(authorization: RetrievalAuthorization, scope: RetrievalScope) -> None:
-    if authorization.query_digest is None:
-        return
-    if scope.query is None:
-        raise _fail("RETRIEVAL_AUTHORIZATION_QUERY_DIGEST_REQUIRED")
-    if authorization.query_digest != compute_query_digest(scope.query):
-        raise _fail("RETRIEVAL_AUTHORIZATION_QUERY_DIGEST_MISMATCH")
-
-
-def _validate_retrieval_common(
-    authorization: Any,
-    scope: RetrievalScope,
-    *,
-    now: datetime | None = None,
-) -> RetrievalAuthorization:
-    token = _require_token_instance(authorization)
-    _check_token_status(token)
-    _check_token_expiry(token, now)
-    validate_stages(token.allowed_stages)
-    _check_index_scope(token, scope)
-    _check_model_scope(token, scope)
-    _check_generation_and_space_scope(token, scope)
-    _check_manifest_scope(token, scope)
-    _check_query_scope(token, scope)
-    return token
-
-
 def preflight_retrieval_authorization(
     authorization: Any,
     scope: RetrievalScope,
@@ -304,7 +204,7 @@ def preflight_retrieval_authorization(
     now: datetime | None = None,
 ) -> RetrievalAuthorization:
     """CLI preflight validation before local model loading or index access."""
-    return _validate_retrieval_common(authorization, scope, now=now)
+    return validate_retrieval_common(authorization, scope, RetrievalAuthorization, now)
 
 
 def require_retrieval_authorization(
@@ -316,7 +216,7 @@ def require_retrieval_authorization(
     """Full downstream retrieval authorization gate before engine query execution."""
     non_empty_str(scope.generation_id, "generation_id")
     non_empty_str(scope.semantic_space_id, "semantic_space_id")
-    return _validate_retrieval_common(authorization, scope, now=now)
+    return validate_retrieval_common(authorization, scope, RetrievalAuthorization, now)
 
 
 def enforce_runtime_retrieval_authorization(
