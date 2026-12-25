@@ -821,6 +821,12 @@
       "shard": "adversarial-and-scripts"
     },
     {
+      "test_path": "tests/vip_fvs/adversarial/test_multi_source_attestation_adversarial.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts",
+      "rationale": "Pure-Python synthetic adversarial tests for multi-source attestation forwarding (merged in PR #420)."
+    },
+    {
       "test_path": "tests/vip_fvs/adversarial/test_provenance_authority.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
@@ -1161,6 +1167,12 @@
       "rationale": "Pure-Python synthetic unit tests for deferred model startup validation boundaries."
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_multi_source_attestation.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for multi-source attestation dispatch (merged in PR #420)."
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_multi_source_attribution.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1265,6 +1277,12 @@
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit",
       "rationale": "Executes 18 pure-Python synthetic adapter unit tests on Linux while preserving 4 meaningful Darwin-only skips (sys.platform != darwin); no live signing, enrollment, Keychain, or installed-trust mutation."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_authority_macos_hardening.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for hardened macOS source-authority Python adapter (merged in PR #421); no native binary or Keychain mutation."
     },
     {
       "test_path": "tests/vip_fvs/unit/test_source_authority_verify.py",
