@@ -439,9 +439,9 @@ class AuthenticSiglip2Session:
         materialized = list(paths)
         if not materialized:
             raise ValueError("NO_IMAGES")
-        effective_batch_size = self.default_batch_size if batch_size is None else batch_size
-        if isinstance(effective_batch_size, bool) or not isinstance(effective_batch_size, int) or effective_batch_size < 1:
-            raise ValueError(f"INVALID_BATCH_SIZE:{effective_batch_size}")
+        effective_batch_size = _validate_batch_size(
+            self.default_batch_size if batch_size is None else batch_size
+        )
 
         for item in materialized:
             if isinstance(item, (str, Path)):
@@ -496,6 +496,14 @@ class AuthenticSiglip2Session:
         return self.encode_texts(texts)
 
 
+def _validate_batch_size(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"INVALID_BATCH_SIZE:{value}")
+    if value < 1:
+        raise ValueError(f"INVALID_BATCH_SIZE:{value}")
+    return value
+
+
 def open_authentic_siglip2_session(
     profile: ModelProfile | None = None,
     model_root: Path | str = PINNED_SIGLIP2_BASE_ROOT,
@@ -533,8 +541,7 @@ def open_authentic_siglip2_session(
     if any(parameter.dtype != torch.float32 for parameter in model.parameters()):
         raise ValueError("SIGLIP2_COMPUTE_DTYPE_UNSUPPORTED")
 
-    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
-        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+    _validate_batch_size(batch_size)
     runtime_identity = f"siglip2-base-native-authentic:{profile.frozen_revision}:{device}"
     return AuthenticSiglip2Session(
         profile=profile,
