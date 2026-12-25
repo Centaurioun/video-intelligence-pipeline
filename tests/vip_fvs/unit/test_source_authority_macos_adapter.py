@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import ctypes
 from dataclasses import replace
 import hashlib
 import json
@@ -17,6 +18,7 @@ from vip_fvs.source_authority.macos import (
     NativeAuthorityError,
     NativeErrorCode,
 )
+from vip_fvs.source_authority import macos_identity as macos_identity_module
 from vip_fvs.source_authority import macos_runtime as macos_runtime_module
 from vip_fvs.source_authority import macos_deployment as macos_deployment_module
 from vip_fvs.source_authority.macos_runtime import HelperRuntime
@@ -480,63 +482,62 @@ def test_auth2_timeout_separation_for_interactive_and_non_interactive_ops(helper
         replace(helper_runtime, non_interactive_timeout=0.0)
 
 
+class _FakeCF:
+    def __init__(self, signing_flags: int) -> None:
+        self.signing_flags = signing_flags
+        self.strings: list[bytes] = []
+        self.released: list[object] = []
+
+    def CFURLCreateFromFileSystemRepresentation(self, _alloc, _path_bytes, _length, _is_dir):
+        return 101
+
+    def CFStringCreateWithCString(self, _alloc, raw_bytes, _encoding):
+        self.strings.append(raw_bytes)
+        return 200 + len(self.strings)
+
+    def CFDictionaryGetValue(self, _info, _key):
+        return 301
+
+    def CFNumberGetValue(self, _num_ref, _num_type, out_ptr):
+        ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_int64))[0] = self.signing_flags
+        return True
+
+    def CFRelease(self, ref):
+        self.released.append(ref)
+
+
+class _FakeSecurity:
+    def __init__(self, copy_info_status: int = 0) -> None:
+        self.copy_info_status = copy_info_status
+        self.validity_flags: list[int] = []
+        self.copy_info_flags: list[int] = []
+
+    def SecRequirementCreateWithString(self, _req_str, _flags, out_ptr):
+        ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_void_p))[0] = 401
+        return 0
+
+    def SecStaticCodeCreateWithPath(self, _url, _flags, out_ptr):
+        ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_void_p))[0] = 501
+        return 0
+
+    def SecStaticCodeCheckValidity(self, _code, flags, _requirement):
+        self.validity_flags.append(flags)
+        return 0
+
+    def SecCodeCopySigningInformation(self, _code, flags, out_ptr):
+        self.copy_info_flags.append(flags)
+        if self.copy_info_status == 0:
+            ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_void_p))[0] = 601
+        return self.copy_info_status
+
+
 def test_auth2_identity_check_requires_strict_flags_developer_id_oids_and_hardened_runtime():
-    import ctypes
-    from vip_fvs.source_authority import macos_identity as macos_identity_module
-
-    class FakeCF:
-        def __init__(self, signing_flags: int) -> None:
-            self.signing_flags = signing_flags
-            self.strings: list[bytes] = []
-            self.released: list[object] = []
-
-        def CFURLCreateFromFileSystemRepresentation(self, _alloc, _path_bytes, _length, _is_dir):
-            return 101
-
-        def CFStringCreateWithCString(self, _alloc, raw_bytes, _encoding):
-            self.strings.append(raw_bytes)
-            return 200 + len(self.strings)
-
-        def CFDictionaryGetValue(self, _info, _key):
-            return 301
-
-        def CFNumberGetValue(self, _num_ref, _num_type, out_ptr):
-            ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_int64))[0] = self.signing_flags
-            return True
-
-        def CFRelease(self, ref):
-            self.released.append(ref)
-
-    class FakeSecurity:
-        def __init__(self, copy_info_status: int = 0) -> None:
-            self.copy_info_status = copy_info_status
-            self.validity_flags: list[int] = []
-            self.copy_info_flags: list[int] = []
-
-        def SecRequirementCreateWithString(self, _req_str, _flags, out_ptr):
-            ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_void_p))[0] = 401
-            return 0
-
-        def SecStaticCodeCreateWithPath(self, _url, _flags, out_ptr):
-            ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_void_p))[0] = 501
-            return 0
-
-        def SecStaticCodeCheckValidity(self, _code, flags, _requirement):
-            self.validity_flags.append(flags)
-            return 0
-
-        def SecCodeCopySigningInformation(self, _code, flags, out_ptr):
-            self.copy_info_flags.append(flags)
-            if self.copy_info_status == 0:
-                ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_void_p))[0] = 601
-            return self.copy_info_status
-
     hardened_and_libval = (
         macos_identity_module.K_SEC_CODE_SIGNATURE_RUNTIME
         | macos_identity_module.K_SEC_CODE_SIGNATURE_LIBRARY_VALIDATION
     )
-    cf_ok = FakeCF(hardened_and_libval)
-    sec_ok = FakeSecurity()
+    cf_ok = _FakeCF(hardened_and_libval)
+    sec_ok = _FakeSecurity()
     assert macos_identity_module._check_static_code(sec_ok, cf_ok, Path("/usr/local/bin/helper"), IDENTITY) is True
     assert sec_ok.validity_flags == [macos_identity_module.STRICT_VALIDATION_FLAGS]
     assert macos_identity_module.STRICT_VALIDATION_FLAGS == (
@@ -553,20 +554,18 @@ def test_auth2_identity_check_requires_strict_flags_developer_id_oids_and_harden
     assert "certificate leaf[field.1.2.840.113635.100.6.1.13]" in requirement_text
     assert f'certificate leaf[subject.OU] = "{IDENTITY.team_identifier}"' in requirement_text
 
-    # Missing library validation flag must fail closed.
+    # Missing library validation, missing Hardened Runtime, zero flags, or signing-info error must fail closed.
     assert macos_identity_module._check_static_code(
-        FakeSecurity(), FakeCF(macos_identity_module.K_SEC_CODE_SIGNATURE_RUNTIME), Path("/usr/local/bin/helper"), IDENTITY
-    ) is False
-    # Missing Hardened Runtime flag must fail closed.
-    assert macos_identity_module._check_static_code(
-        FakeSecurity(), FakeCF(macos_identity_module.K_SEC_CODE_SIGNATURE_LIBRARY_VALIDATION), Path("/usr/local/bin/helper"), IDENTITY
-    ) is False
-    # Zero flags or signing-info error must fail closed.
-    assert macos_identity_module._check_static_code(
-        FakeSecurity(), FakeCF(0), Path("/usr/local/bin/helper"), IDENTITY
+        _FakeSecurity(), _FakeCF(macos_identity_module.K_SEC_CODE_SIGNATURE_RUNTIME), Path("/usr/local/bin/helper"), IDENTITY
     ) is False
     assert macos_identity_module._check_static_code(
-        FakeSecurity(copy_info_status=-67062), FakeCF(hardened_and_libval), Path("/usr/local/bin/helper"), IDENTITY
+        _FakeSecurity(), _FakeCF(macos_identity_module.K_SEC_CODE_SIGNATURE_LIBRARY_VALIDATION), Path("/usr/local/bin/helper"), IDENTITY
+    ) is False
+    assert macos_identity_module._check_static_code(
+        _FakeSecurity(), _FakeCF(0), Path("/usr/local/bin/helper"), IDENTITY
+    ) is False
+    assert macos_identity_module._check_static_code(
+        _FakeSecurity(copy_info_status=-67062), _FakeCF(hardened_and_libval), Path("/usr/local/bin/helper"), IDENTITY
     ) is False
 
 

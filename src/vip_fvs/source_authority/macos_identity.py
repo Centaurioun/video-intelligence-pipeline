@@ -63,6 +63,11 @@ def _security_framework():
         return None
     security = ctypes.CDLL(security_path)
     cf = ctypes.CDLL(core_foundation_path)
+    _configure_framework_bindings(security, cf)
+    return security, cf
+
+
+def _configure_framework_bindings(security, cf) -> None:
     c_void_p, c_int32, c_uint32 = ctypes.c_void_p, ctypes.c_int32, ctypes.c_uint32
     cf.CFStringCreateWithCString.argtypes = [c_void_p, ctypes.c_char_p, c_uint32]
     cf.CFStringCreateWithCString.restype = c_void_p
@@ -81,11 +86,17 @@ def _security_framework():
     security.SecStaticCodeCheckValidity.restype = c_int32
     security.SecCodeCopySigningInformation.argtypes = [c_void_p, c_uint32, ctypes.POINTER(c_void_p)]
     security.SecCodeCopySigningInformation.restype = c_int32
-    return security, cf
+
+
+def _release_cf_refs(cf, *refs) -> None:
+    for ref in refs:
+        if ref:
+            cf.CFRelease(ref)
 
 
 def _check_static_code(security, cf, path: Path, identity: HelperIdentity) -> bool:
-    url = cf.CFURLCreateFromFileSystemRepresentation(None, os.fsencode(path), len(os.fsencode(path)), False)
+    raw_path = os.fsencode(path)
+    url = cf.CFURLCreateFromFileSystemRepresentation(None, raw_path, len(raw_path), False)
     if not url:
         return False
     requirement = _create_requirement(security, cf, identity)
@@ -100,31 +111,40 @@ def _check_static_code(security, cf, path: Path, identity: HelperIdentity) -> bo
             return False
         return _has_required_signing_flags(security, cf, code)
     finally:
-        for ref in (code, requirement, url):
-            if ref:
-                cf.CFRelease(ref)
+        _release_cf_refs(cf, code, requirement, url)
+
+
+def _copy_signing_info(security, code: ctypes.c_void_p) -> ctypes.c_void_p | None:
+    info = ctypes.c_void_p()
+    status = security.SecCodeCopySigningInformation(code, K_SEC_CS_SIGNING_INFORMATION, ctypes.byref(info))
+    return info if status == 0 and info else None
+
+
+def _read_signing_flags(cf, info: ctypes.c_void_p) -> int | None:
+    flags_key = cf.CFStringCreateWithCString(None, b"flags", K_CF_STRING_ENCODING_UTF8)
+    if not flags_key:
+        return None
+    try:
+        flags_ref = cf.CFDictionaryGetValue(info, flags_key)
+        if not flags_ref:
+            return None
+        flags_value = ctypes.c_int64()
+        if not cf.CFNumberGetValue(flags_ref, K_CF_NUMBER_SINT64_TYPE, ctypes.byref(flags_value)):
+            return None
+        return flags_value.value
+    finally:
+        cf.CFRelease(flags_key)
 
 
 def _has_required_signing_flags(security, cf, code: ctypes.c_void_p) -> bool:
-    info = ctypes.c_void_p()
-    flags_key = None
+    info = _copy_signing_info(security, code)
+    if not info:
+        return False
     try:
-        if security.SecCodeCopySigningInformation(code, K_SEC_CS_SIGNING_INFORMATION, ctypes.byref(info)) != 0 or not info:
-            return False
-        flags_key = cf.CFStringCreateWithCString(None, b"flags", K_CF_STRING_ENCODING_UTF8)
-        if not flags_key:
-            return False
-        flags_ref = cf.CFDictionaryGetValue(info, flags_key)
-        if not flags_ref:
-            return False
-        flags_value = ctypes.c_int64()
-        if not cf.CFNumberGetValue(flags_ref, K_CF_NUMBER_SINT64_TYPE, ctypes.byref(flags_value)):
-            return False
-        return (flags_value.value & REQUIRED_CODE_SIGNING_FLAGS) == REQUIRED_CODE_SIGNING_FLAGS
+        flags = _read_signing_flags(cf, info)
+        return flags is not None and (flags & REQUIRED_CODE_SIGNING_FLAGS) == REQUIRED_CODE_SIGNING_FLAGS
     finally:
-        for ref in (flags_key, info):
-            if ref:
-                cf.CFRelease(ref)
+        cf.CFRelease(info)
 
 
 def _build_requirement_text(identity: HelperIdentity) -> str:
