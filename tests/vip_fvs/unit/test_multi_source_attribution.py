@@ -877,7 +877,7 @@ def _write_valid_generation_attestation(
         "execution_authorization_ref": "auth-ref-test-1",
         "producer_source_sha": "1" * 40,
         "producer_source_tree_sha256": "2" * 64,
-        "source_sha256s": [],
+        "source_sha256s": list(generation_provenance._complete_source_hashes(paths)),
         "committed_rows": rows,
         "committed_vector_bytes": vector_bytes,
         "artifacts": artifacts,
@@ -1072,7 +1072,14 @@ def test_retrieve_multi_source_fails_closed_when_engine_query_omits_expected_att
 def test_persistent_local_engine_query_verifies_v1_and_v2_attestation(
     tmp_path: Path, schema_version: int
 ) -> None:
-    from persistent_local_index.storage import _V2_WRITE_PERMIT, open_or_create_generation
+    import numpy as np
+    from persistent_local_index.storage import (
+        PersistedSample,
+        _V2_WRITE_PERMIT,
+        append_source_segment,
+        connect_db,
+        open_or_create_generation,
+    )
 
     rt = _runtime()
     spec = model_space.build_generation_spec(
@@ -1081,11 +1088,40 @@ def test_persistent_local_engine_query_verifies_v1_and_v2_attestation(
         provenance_contract_version=1 if schema_version == 2 else None,
     )
     index_root = tmp_path / f"index_v{schema_version}"
+    permit = _V2_WRITE_PERMIT if schema_version == 2 else None
     if schema_version == 2:
-        paths = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+        paths = open_or_create_generation(index_root, spec, _v2_write_permit=permit)
         (index_root / "generations" / ".creation.lock").touch()
     else:
         paths = open_or_create_generation(index_root, spec)
+
+    dim = spec.space.embedding_dim
+    vector = np.ones((1, dim), dtype=np.float32)
+    vector /= np.linalg.norm(vector)
+    sample = PersistedSample(
+        pts=0, timebase_num=1, timebase_den=90000, pts_time=0.0,
+        timestamp_human="00:00:00.000", thumbnail_stage_path=paths.staging / "thumb.jpg",
+    )
+    conn = connect_db(paths, _v2_write_permit=permit)
+    try:
+        append_source_segment(
+            paths, conn, source_sha256="a" * 64,
+            source_metadata={
+                "size_bytes": 1, "stream_index": 0, "codec": "h264",
+                "width": 64, "height": 64, "timebase_num": 1,
+                "timebase_den": 90000, "duration_seconds": 1.0, "source_revision": None,
+            },
+            samples=[sample], normalized_vectors=vector, expected_dim=dim, stream_index=0,
+            _v2_write_permit=permit,
+        )
+        with conn:
+            conn.execute(
+                "INSERT INTO source_locations (path, source_sha256, last_observed_size,"
+                " last_observed_mtime_ns, last_observed_at) VALUES (?,?,?,?,?)",
+                ("/synthetic/clip.mp4", "a" * 64, 1, 1, "2026-01-01T00:00:00+00:00"),
+            )
+    finally:
+        conn.close()
 
     valid_digest = _write_valid_generation_attestation(paths, spec)
     tampered_digest = ("f" if valid_digest[0] != "f" else "0") + valid_digest[1:]
@@ -1107,7 +1143,7 @@ def test_persistent_local_engine_query_verifies_v1_and_v2_attestation(
         top_k=1,
         expected_attestation_sha256=valid_digest,
     )
-    assert result == {"hello": ()}
+    assert len(result["hello"]) == 1
     assert embedder_calls == 1
 
     # Tampered digest fails closed before invoking the direct text embedder.

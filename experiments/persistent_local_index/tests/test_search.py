@@ -33,6 +33,8 @@ from persistent_local_index.search import (
 )
 from persistent_local_index.storage import (
     WriterLock,
+    PersistedSample,
+    append_source_segment,
     _V2_WRITE_PERMIT,
     connect_db,
     open_or_create_generation,
@@ -551,6 +553,35 @@ def test_v2_attestation_failure_precedes_deferred_text_embedder(tmp_path: Path):
     assert generation.lock.is_file()
 
 
+def _seed_synthetic_v2_row(generation):
+    """Exercise encoder/lock ordering with a nonempty synthetic generation."""
+    vector = np.ones((1, 768), dtype=np.float32)
+    vector /= np.linalg.norm(vector)
+    sample = PersistedSample(
+        pts=0, timebase_num=1, timebase_den=90000, pts_time=0.0,
+        timestamp_human="00:00:00.000", thumbnail_stage_path=generation.staging / "thumb.jpg",
+    )
+    conn = connect_db(generation, _v2_write_permit=_V2_WRITE_PERMIT)
+    try:
+        append_source_segment(
+            generation, conn, source_sha256="a" * 64,
+            source_metadata={"size_bytes": 1, "stream_index": 0, "codec": "h264",
+                             "width": 64, "height": 64, "timebase_num": 1,
+                             "timebase_den": 90000, "duration_seconds": 1.0,
+                             "source_revision": None},
+            samples=[sample], normalized_vectors=vector, expected_dim=768, stream_index=0,
+            _v2_write_permit=_V2_WRITE_PERMIT,
+        )
+        with conn:
+            conn.execute(
+                "INSERT INTO source_locations (path, source_sha256, last_observed_size,"
+                " last_observed_mtime_ns, last_observed_at) VALUES (?,?,?,?,?)",
+                ("/synthetic/clip.mp4", "a" * 64, 1, 1, "2026-01-01T00:00:00+00:00"),
+            )
+    finally:
+        conn.close()
+
+
 def test_v2_test_only_approved_decision_exercises_deferred_query_path(tmp_path: Path):
     base = make_spec()
     spec = build_generation_spec(
@@ -558,7 +589,8 @@ def test_v2_test_only_approved_decision_exercises_deferred_query_path(tmp_path: 
         schema_version=2, provenance_contract_version=1,
     )
     index_root = tmp_path / "index"
-    open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    generation = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    _seed_synthetic_v2_row(generation)
     (index_root / "generations" / ".creation.lock").touch()
     events = []
 
@@ -587,6 +619,7 @@ def test_v2_query_keeps_shared_generation_lock_until_results_complete(tmp_path: 
     spec = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
     index_root = tmp_path / "index"
     generation = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    _seed_synthetic_v2_row(generation)
     (index_root / "generations" / ".creation.lock").touch()
     embedder_started = threading.Event()
     release_embedder = threading.Event()
@@ -691,7 +724,7 @@ def _write_valid_test_attestation(paths, spec) -> str:
         "execution_authorization_ref": "auth-ref-test-1",
         "producer_source_sha": "1" * 40,
         "producer_source_tree_sha256": "2" * 64,
-        "source_sha256s": [],
+        "source_sha256s": list(generation_provenance._complete_source_hashes(paths)),
         "committed_rows": rows,
         "committed_vector_bytes": vector_bytes,
         "artifacts": artifacts,
@@ -739,6 +772,7 @@ def test_query_generation_accepts_direct_embedder_and_factory_with_attestation(
     else:
         generation = open_or_create_generation(index_root, spec)
 
+    _seed_synthetic_v2_row(generation)
     valid_digest = _write_valid_test_attestation(generation, spec)
     tampered_digest = ("e" if valid_digest[0] != "e" else "0") + valid_digest[1:]
 
@@ -755,16 +789,18 @@ def test_query_generation_accepts_direct_embedder_and_factory_with_attestation(
         factory_calls.append("built")
         return inner_embedder
 
-    assert query_generation(
+    direct_res = query_generation(
         index_root, spec, ["direct"], direct_embedder, top_k=1,
         expected_attestation_sha256=valid_digest,
-    ) == {"direct": ()}
+    )
+    assert len(direct_res["direct"]) == 1
     assert direct_calls == [("direct",)]
 
-    assert query_generation(
+    factory_res = query_generation(
         index_root, spec, ["factory"], factory, top_k=1,
         expected_attestation_sha256=valid_digest,
-    ) == {"factory": ()}
+    )
+    assert len(factory_res["factory"]) == 1
     assert factory_calls == ["built"]
 
     # Invalid / tampered digest must fail closed before constructing factory or calling direct embedder.
