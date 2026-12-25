@@ -26,10 +26,16 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 """
 from __future__ import annotations
 
+import gc
 import os
+import resource
 import shutil
+import sys
+import threading
+import time
 import traceback
 import uuid
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -38,12 +44,31 @@ from typing import Callable, Sequence
 
 import numpy as np
 
-from persistent_local_index.media import (
-    make_thumbnail,
-    probe_stream,
-    sample_one_pass,
-    sha256_file,
+from persistent_local_index.checkpoints import (
+    CheckpointPolicy,
+    DEFAULT_CHECKPOINT_TTL_SECONDS,
+    DEFAULT_CHUNK_DURATION_SECONDS,
+    DEFAULT_MAX_STAGING_BYTES,
+    LoadedChunkCheckpoint,
+    cleanup_staging_checkpoints,
+    load_and_verify_chunk_checkpoint,
+    purge_source_checkpoints,
+    write_chunk_checkpoint,
 )
+from persistent_local_index.embedding import embed_images as _embedding_embed_images
+from persistent_local_index.media import (
+    RawSampledFrame,
+    StreamInfo,
+    TimeWindow,
+    make_thumbnail,
+    make_thumbnail_from_image,
+    partition_time_windows,
+    probe_stream,
+    sample_one_pass as _media_sample_one_pass,
+    sha256_file,
+    stream_sampled_frames,
+)
+sample_one_pass = _media_sample_one_pass
 from persistent_local_index.model_space import GenerationSpec
 from persistent_local_index.storage import (
     GenerationPaths,
@@ -63,6 +88,157 @@ from persistent_local_index.siglip2_native import AuthenticSiglip2Session
 
 #: Only these container extensions are discovered.  Never widen implicitly.
 ALLOWED_EXTENSIONS = (".mp4", ".mov", ".m4v", ".mkv")
+
+MAX_DECODE_WORKERS = 16
+
+
+def _current_process_rss_bytes() -> int:
+    """Best-effort current process RSS in bytes (Linux /proc/self/statm, fallback ru_maxrss)."""
+    statm = Path("/proc/self/statm")
+    if statm.is_file():
+        try:
+            parts = statm.read_text(encoding="utf-8").split()
+            if len(parts) >= 2:
+                return int(parts[1]) * os.sysconf("SC_PAGE_SIZE")
+        except (OSError, ValueError):
+            pass
+    usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    # macOS reports ru_maxrss in bytes; Linux reports KiB.
+    return int(usage if sys.platform == "darwin" else usage * 1024)
+
+
+@dataclass(frozen=True)
+class ArchiveConcurrencyProfile:
+    """Bounded archive concurrency and checkpointing profile.
+
+    ``embed_workers`` is strictly pinned to ``1`` so an ``AuthenticSiglip2Session``
+    (or PyTorch MPS backend) is never shared across concurrent threads.
+    """
+
+    decode_workers: int = 1
+    embed_workers: int = 1
+    frame_queue_maxsize: int = 16
+    batch_size: int = 8
+    chunk_duration_seconds: float | None = DEFAULT_CHUNK_DURATION_SECONDS
+    rss_high_watermark_bytes: int | None = None
+    rss_low_watermark_bytes: int | None = None
+    max_staging_bytes: int = DEFAULT_MAX_STAGING_BYTES
+    checkpoint_ttl_seconds: float = DEFAULT_CHECKPOINT_TTL_SECONDS
+    rss_provider: Callable[[], int] | None = None
+
+    def __post_init__(self) -> None:
+        if (
+            isinstance(self.decode_workers, bool)
+            or not isinstance(self.decode_workers, int)
+            or not (1 <= self.decode_workers <= MAX_DECODE_WORKERS)
+        ):
+            raise ValueError(
+                f"INVALID_DECODE_WORKERS:{self.decode_workers!r}:must_be_in_1..{MAX_DECODE_WORKERS}"
+            )
+        if isinstance(self.embed_workers, bool) or self.embed_workers != 1:
+            raise ValueError("EMBED_WORKERS_MUST_BE_ONE")
+        if (
+            isinstance(self.frame_queue_maxsize, bool)
+            or not isinstance(self.frame_queue_maxsize, int)
+            or self.frame_queue_maxsize < 1
+        ):
+            raise ValueError(f"INVALID_FRAME_QUEUE_MAXSIZE:{self.frame_queue_maxsize!r}")
+        if (
+            isinstance(self.batch_size, bool)
+            or not isinstance(self.batch_size, int)
+            or self.batch_size < 1
+        ):
+            raise ValueError(f"INVALID_BATCH_SIZE:{self.batch_size!r}")
+        if self.rss_high_watermark_bytes is not None:
+            if (
+                isinstance(self.rss_high_watermark_bytes, bool)
+                or not isinstance(self.rss_high_watermark_bytes, int)
+                or self.rss_high_watermark_bytes <= 0
+            ):
+                raise ValueError(
+                    f"INVALID_RSS_HIGH_WATERMARK:{self.rss_high_watermark_bytes!r}"
+                )
+        if self.rss_low_watermark_bytes is not None:
+            if (
+                isinstance(self.rss_low_watermark_bytes, bool)
+                or not isinstance(self.rss_low_watermark_bytes, int)
+                or self.rss_low_watermark_bytes <= 0
+            ):
+                raise ValueError(
+                    f"INVALID_RSS_LOW_WATERMARK:{self.rss_low_watermark_bytes!r}"
+                )
+            if (
+                self.rss_high_watermark_bytes is not None
+                and self.rss_low_watermark_bytes > self.rss_high_watermark_bytes
+            ):
+                raise ValueError("RSS_LOW_WATERMARK_EXCEEDS_HIGH_WATERMARK")
+        # Validate checkpoint policy bounds immediately.
+        self.checkpoint_policy()
+
+    def checkpoint_policy(self) -> CheckpointPolicy:
+        return CheckpointPolicy(
+            chunk_duration_seconds=self.chunk_duration_seconds,
+            max_staging_bytes=self.max_staging_bytes,
+            checkpoint_ttl_seconds=self.checkpoint_ttl_seconds,
+        )
+
+    @property
+    def effective_rss_low_watermark_bytes(self) -> int | None:
+        if self.rss_high_watermark_bytes is None:
+            return None
+        if self.rss_low_watermark_bytes is not None:
+            return self.rss_low_watermark_bytes
+        return max(1, int(self.rss_high_watermark_bytes * 0.8))
+
+
+class MemoryWatermarkGate:
+    """Admission gate that pauses decode workers when RSS exceeds the high watermark."""
+
+    def __init__(
+        self,
+        high_watermark_bytes: int | None,
+        low_watermark_bytes: int | None = None,
+        *,
+        rss_provider: Callable[[], int] | None = None,
+        poll_interval_seconds: float = 0.01,
+        max_wait_seconds: float = 1.0,
+    ) -> None:
+        self.high_watermark_bytes = high_watermark_bytes
+        self.low_watermark_bytes = (
+            low_watermark_bytes
+            if low_watermark_bytes is not None
+            else (max(1, int(high_watermark_bytes * 0.8)) if high_watermark_bytes else None)
+        )
+        self._rss_provider = rss_provider or _current_process_rss_bytes
+        self._poll_interval = poll_interval_seconds
+        self._max_wait = max_wait_seconds
+        self._cond = threading.Condition()
+        self.pause_events = 0
+
+    def notify_released(self) -> None:
+        with self._cond:
+            self._cond.notify_all()
+
+    def wait_for_admission(
+        self, *, has_other_inflight: Callable[[], bool] | None = None
+    ) -> None:
+        if self.high_watermark_bytes is None:
+            return
+        low = self.low_watermark_bytes or self.high_watermark_bytes
+        if self._rss_provider() < self.high_watermark_bytes:
+            return
+        with self._cond:
+            self.pause_events += 1
+        gc.collect()
+        deadline = time.monotonic() + self._max_wait
+        while self._rss_provider() > low:
+            if has_other_inflight is not None and not has_other_inflight():
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            with self._cond:
+                self._cond.wait(timeout=min(self._poll_interval, remaining))
 
 
 def _row_width_bytes(spec: GenerationSpec) -> int:
@@ -225,6 +401,350 @@ def _check_locator_for_change_detection(
         raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
 
 
+def _embedder_accepts_pil_images(image_embedder: object) -> bool:
+    return (
+        getattr(image_embedder, "__func__", None) is AuthenticSiglip2Session.embed_images
+        or image_embedder is _embedding_embed_images
+        or bool(getattr(image_embedder, "_accepts_pil_images", False))
+    )
+
+
+def _embed_chunk_frames(
+    image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    frames: Sequence[RawSampledFrame],
+    *,
+    expected_dim: int,
+    batch_size: int,
+    fallback_stage_dir: Path,
+) -> np.ndarray:
+    if not frames:
+        return np.zeros((0, expected_dim), dtype=np.float32)
+    if _embedder_accepts_pil_images(image_embedder):
+        images = [frame.image for frame in frames]
+        try:
+            return np.asarray(image_embedder(images, batch_size=batch_size))
+        except TypeError:
+            return np.asarray(image_embedder(images))
+    # Backward-compatible path for path-only test doubles / CLI fake embedders.
+    fallback_stage_dir.mkdir(parents=True, exist_ok=True)
+    png_paths: list[Path] = []
+    try:
+        for idx, frame in enumerate(frames):
+            png_path = fallback_stage_dir / f"s_{idx:06d}.png"
+            frame.image.save(png_path, format="PNG")
+            png_paths.append(png_path)
+        return np.asarray(image_embedder(png_paths))
+    finally:
+        shutil.rmtree(fallback_stage_dir, ignore_errors=True)
+
+
+@dataclass
+class _DecodedChunk:
+    window: TimeWindow
+    frames: tuple[RawSampledFrame, ...]
+    samples: tuple[PersistedSample, ...]
+    reused_checkpoint: LoadedChunkCheckpoint | None = None
+
+
+@dataclass
+class _PreparedSource:
+    video: Path
+    staging: Path
+    observation: _LocatorObservation | None = None
+    initial_fingerprint: tuple[int, int, int, int, int] | None = None
+    stream: StreamInfo | None = None
+    windows: tuple[TimeWindow, ...] = ()
+    decoded_chunks: tuple[_DecodedChunk, ...] = ()
+    error: Exception | None = None
+
+
+def _iter_chunk_frames(
+    snapshot: Path,
+    interval_seconds: float,
+    *,
+    stream: StreamInfo,
+    window: TimeWindow,
+    prev_last_pts: int | None,
+    max_queue_size: int,
+    admission_wait: Callable[[], None] | None,
+    staging: Path,
+):
+    """Stream raw RGB frames by default; honor monkeypatched ``sample_one_pass`` in tests."""
+    if sample_one_pass is not _media_sample_one_pass and window.chunk_index == 0 and window.is_final:
+        from PIL import Image
+
+        legacy_frames = sample_one_pass(
+            snapshot, interval_seconds, staging / "frames"
+        )
+        for frame in legacy_frames:
+            with Image.open(frame.image_path) as handle:
+                rgb = handle.convert("RGB")
+            yield RawSampledFrame(
+                pts=frame.pts,
+                pts_time=frame.pts_time,
+                timebase_num=frame.timebase_num,
+                timebase_den=frame.timebase_den,
+                timestamp_human=frame.timestamp_human,
+                image=rgb,
+            )
+        return
+    yield from stream_sampled_frames(
+        snapshot,
+        interval_seconds,
+        stream_info=stream,
+        window=window,
+        prev_selected_pts=prev_last_pts,
+        max_queue_size=max_queue_size,
+        admission_wait=admission_wait,
+    )
+
+
+def _decode_source_chunks(
+    snapshot: Path,
+    staging: Path,
+    generation: GenerationPaths,
+    spec: GenerationSpec,
+    source_sha256: str,
+    stream: StreamInfo,
+    windows: tuple[TimeWindow, ...],
+    profile: ArchiveConcurrencyProfile,
+    memory_gate: MemoryWatermarkGate | None = None,
+    has_other_inflight: Callable[[], bool] | None = None,
+) -> tuple[_DecodedChunk, ...]:
+    """Decode only incomplete chunks while verifying existing checkpoints."""
+    decoded: list[_DecodedChunk] = []
+    prev_last_pts: int | None = None
+    admission_wait = (
+        (lambda: memory_gate.wait_for_admission(has_other_inflight=has_other_inflight))
+        if memory_gate is not None
+        else None
+    )
+    for window in windows:
+        existing_ckpt = load_and_verify_chunk_checkpoint(
+            generation,
+            source_sha256=source_sha256,
+            space_id=spec.space_id,
+            generation_id=spec.generation_id,
+            sampling_interval_seconds=spec.sampling_interval_seconds,
+            chunk_duration_seconds=profile.chunk_duration_seconds,
+            window=window,
+            stream=stream,
+            expected_dim=spec.space.embedding_dim,
+            prev_last_pts=prev_last_pts,
+        )
+        if existing_ckpt is not None:
+            if existing_ckpt.samples:
+                prev_last_pts = existing_ckpt.samples[-1].pts
+            decoded.append(
+                _DecodedChunk(
+                    window=window,
+                    frames=(),
+                    samples=existing_ckpt.samples,
+                    reused_checkpoint=existing_ckpt,
+                )
+            )
+            continue
+
+        if admission_wait is not None:
+            admission_wait()
+        chunk_frames: list[RawSampledFrame] = []
+        chunk_samples: list[PersistedSample] = []
+        thumb_dir = staging / f"chunk_{window.chunk_index:06d}_thumbs"
+        for idx, frame in enumerate(
+            _iter_chunk_frames(
+                snapshot,
+                spec.sampling_interval_seconds,
+                stream=stream,
+                window=window,
+                prev_last_pts=prev_last_pts,
+                max_queue_size=profile.frame_queue_maxsize,
+                admission_wait=admission_wait,
+                staging=staging,
+            )
+        ):
+            thumb_path = thumb_dir / f"{idx:06d}.jpg"
+            make_thumbnail_from_image(frame.image, thumb_path)
+            chunk_frames.append(frame)
+            chunk_samples.append(
+                PersistedSample(
+                    pts=frame.pts,
+                    timebase_num=frame.timebase_num,
+                    timebase_den=frame.timebase_den,
+                    pts_time=frame.pts_time,
+                    timestamp_human=frame.timestamp_human,
+                    thumbnail_stage_path=thumb_path,
+                )
+            )
+            prev_last_pts = frame.pts
+
+        decoded.append(
+            _DecodedChunk(
+                window=window,
+                frames=tuple(chunk_frames),
+                samples=tuple(chunk_samples),
+                reused_checkpoint=None,
+            )
+        )
+    return tuple(decoded)
+
+
+def _embed_and_commit_prepared_source(
+    prepared: _PreparedSource,
+    generation: GenerationPaths,
+    spec: GenerationSpec,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    profile: ArchiveConcurrencyProfile,
+    *,
+    on_chunk_complete: Callable[[int, LoadedChunkCheckpoint], None] | None = None,
+) -> SourceIndexResult:
+    """Serialize embedding, checkpointing, and atomic commit on the main writer thread."""
+    video = prepared.video
+    display_path = str(video)
+    source_sha256 = prepared.observation.source_sha256 if prepared.observation else ""
+    try:
+        if prepared.error is not None:
+            raise prepared.error
+        assert prepared.observation is not None
+        assert prepared.initial_fingerprint is not None
+        observation = prepared.observation
+        initial_fingerprint = prepared.initial_fingerprint
+        snapshot = prepared.staging / "source.snapshot"
+        row_width_bytes = _row_width_bytes(spec)
+        policy = profile.checkpoint_policy()
+
+        conn = connect_db(
+            generation,
+            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+        )
+        try:
+            reconcile_vector_tail(
+                generation, conn, row_width_bytes,
+                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+            )
+            existing = conn.execute(
+                "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
+                (source_sha256,),
+            ).fetchone()
+            if existing is not None and existing["state"] == "COMPLETE":
+                disposition = (
+                    "REUSED_DUPLICATE"
+                    if _is_new_location(conn, video, source_sha256)
+                    else "SKIPPED_UNCHANGED"
+                )
+                _check_locator_for_change_detection(observation, initial_fingerprint)
+                with conn:
+                    _upsert_location(conn, observation)
+                return SourceIndexResult(
+                    display_path, source_sha256, disposition,
+                    int(existing["row_start"]), int(existing["row_end"]), None,
+                )
+        finally:
+            conn.close()
+
+        assert prepared.stream is not None
+        stream = prepared.stream
+
+        completed_chunks: list[LoadedChunkCheckpoint] = []
+        for decoded in prepared.decoded_chunks:
+            if decoded.reused_checkpoint is not None:
+                ckpt = decoded.reused_checkpoint
+            else:
+                chunk_vectors = _embed_chunk_frames(
+                    image_embedder,
+                    decoded.frames,
+                    expected_dim=spec.space.embedding_dim,
+                    batch_size=profile.batch_size,
+                    fallback_stage_dir=prepared.staging / f"chunk_{decoded.window.chunk_index:06d}_frames",
+                )
+                ckpt = write_chunk_checkpoint(
+                    generation,
+                    source_sha256=source_sha256,
+                    space_id=spec.space_id,
+                    generation_id=spec.generation_id,
+                    sampling_interval_seconds=spec.sampling_interval_seconds,
+                    chunk_duration_seconds=profile.chunk_duration_seconds,
+                    window=decoded.window,
+                    stream=stream,
+                    expected_dim=spec.space.embedding_dim,
+                    samples=decoded.samples,
+                    vectors=chunk_vectors,
+                    policy=policy,
+                )
+            completed_chunks.append(ckpt)
+            if on_chunk_complete is not None:
+                on_chunk_complete(decoded.window.chunk_index, ckpt)
+
+        all_samples: list[PersistedSample] = []
+        vector_parts: list[np.ndarray] = []
+        last_pts: int | None = None
+        for ckpt in completed_chunks:
+            for sample in ckpt.samples:
+                if last_pts is not None:
+                    if sample.pts == last_pts:
+                        raise ValueError(f"DUPLICATE_PTS:{sample.pts}")
+                    if sample.pts < last_pts:
+                        raise ValueError(f"NON_MONOTONIC_PTS:{sample.pts}<{last_pts}")
+                last_pts = sample.pts
+                all_samples.append(sample)
+            if ckpt.vectors.shape[0] > 0:
+                vector_parts.append(ckpt.vectors)
+
+        if not all_samples:
+            raise ValueError("NO_SAMPLES")
+
+        vectors = (
+            np.concatenate(vector_parts, axis=0)
+            if len(vector_parts) > 1
+            else vector_parts[0]
+        )
+        thumbnail_paths = [sample.thumbnail_stage_path for sample in all_samples]
+
+        conn = connect_db(
+            generation,
+            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+        )
+        try:
+            _check_locator_for_change_detection(observation, initial_fingerprint)
+            _mark_in_progress(conn, snapshot, source_sha256, stream)
+            reconcile_vector_tail(
+                generation, conn, row_width_bytes,
+                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+            )
+            row_start, row_end = append_source_segment(
+                generation,
+                conn,
+                source_sha256=source_sha256,
+                source_metadata=_source_metadata(snapshot, stream),
+                samples=all_samples,
+                normalized_vectors=vectors,
+                expected_dim=spec.space.embedding_dim,
+                stream_index=stream.stream_index,
+                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+            )
+            with conn:
+                _upsert_location(conn, observation)
+                _supersede_unreferenced_objects(conn, source_sha256)
+        finally:
+            conn.close()
+
+        _publish_thumbnails(generation, row_start, thumbnail_paths)
+        purge_source_checkpoints(generation, source_sha256, spec.space_id)
+        return SourceIndexResult(display_path, source_sha256, "INDEXED", row_start, row_end, None)
+    except Exception as exc:  # noqa: BLE001 - a per-source failure must not abort the run
+        try:
+            _record_failure(generation, video, source_sha256, exc)
+        except Exception:  # failure recording must not replace the source failure
+            pass
+        error = f"{type(exc).__name__}:{exc}"
+        if len(error) > 500:
+            error = error[:497] + "..."
+        return SourceIndexResult(
+            display_path, source_sha256, "FAILED", None, None, error
+        )
+    finally:
+        shutil.rmtree(prepared.staging, ignore_errors=True)
+
+
 def index_one_source(
     video: Path,
     generation: GenerationPaths,
@@ -232,8 +752,10 @@ def index_one_source(
     image_embedder: Callable[[Sequence[Path]], np.ndarray],
     *,
     _v2_write_permit: object | None = None,
+    concurrency_profile: ArchiveConcurrencyProfile | None = None,
+    on_chunk_complete: Callable[[int, LoadedChunkCheckpoint], None] | None = None,
 ) -> SourceIndexResult:
-    """Index one source, or explain why it was skipped/reused/failed."""
+    """Index one source with chunked checkpoints, or explain why it was skipped/reused/failed."""
     if spec.schema_version == 2:
         session = getattr(image_embedder, "__self__", None)
         if (_v2_write_permit is not _V2_WRITE_PERMIT
@@ -242,13 +764,23 @@ def index_one_source(
             raise ValueError("V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE")
         if not authentic_session_matches_space(session, spec.space):
             raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+    profile = concurrency_profile or ArchiveConcurrencyProfile()
     video = Path(video)
     display_path = str(video)
     source_sha256 = ""
     staging = generation.staging / f"source-{uuid.uuid4().hex[:12]}"
+    memory_gate = MemoryWatermarkGate(
+        profile.rss_high_watermark_bytes,
+        profile.effective_rss_low_watermark_bytes,
+        rss_provider=profile.rss_provider,
+    )
     try:
         row_width_bytes = _row_width_bytes(spec)
         staging.mkdir(parents=True, exist_ok=True)
+        cleanup_staging_checkpoints(
+            generation,
+            ttl_seconds=profile.checkpoint_ttl_seconds,
+        )
         observation, initial_fingerprint = _copy_source_snapshot(
             video, staging / "source.snapshot"
         )
@@ -287,28 +819,119 @@ def index_one_source(
             conn.close()
 
         stream = probe_stream(snapshot)
-        frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
-        if not frames:
+        windows = partition_time_windows(
+            stream.duration_seconds, profile.chunk_duration_seconds
+        )
+        policy = profile.checkpoint_policy()
+        completed_chunks: list[LoadedChunkCheckpoint] = []
+        prev_last_pts: int | None = None
+        admission_wait = (
+            (lambda: memory_gate.wait_for_admission())
+            if profile.rss_high_watermark_bytes is not None
+            else None
+        )
+
+        for window in windows:
+            existing_ckpt = load_and_verify_chunk_checkpoint(
+                generation,
+                source_sha256=source_sha256,
+                space_id=spec.space_id,
+                generation_id=spec.generation_id,
+                sampling_interval_seconds=spec.sampling_interval_seconds,
+                chunk_duration_seconds=profile.chunk_duration_seconds,
+                window=window,
+                stream=stream,
+                expected_dim=spec.space.embedding_dim,
+                prev_last_pts=prev_last_pts,
+            )
+            if existing_ckpt is not None:
+                ckpt = existing_ckpt
+                if ckpt.samples:
+                    prev_last_pts = ckpt.samples[-1].pts
+            else:
+                if admission_wait is not None:
+                    admission_wait()
+                chunk_frames: list[RawSampledFrame] = []
+                chunk_samples: list[PersistedSample] = []
+                thumb_dir = staging / f"chunk_{window.chunk_index:06d}_thumbs"
+                for idx, frame in enumerate(
+                    _iter_chunk_frames(
+                        snapshot,
+                        spec.sampling_interval_seconds,
+                        stream=stream,
+                        window=window,
+                        prev_last_pts=prev_last_pts,
+                        max_queue_size=profile.frame_queue_maxsize,
+                        admission_wait=admission_wait,
+                        staging=staging,
+                    )
+                ):
+                    thumb_path = thumb_dir / f"{idx:06d}.jpg"
+                    make_thumbnail_from_image(frame.image, thumb_path)
+                    chunk_frames.append(frame)
+                    chunk_samples.append(
+                        PersistedSample(
+                            pts=frame.pts,
+                            timebase_num=frame.timebase_num,
+                            timebase_den=frame.timebase_den,
+                            pts_time=frame.pts_time,
+                            timestamp_human=frame.timestamp_human,
+                            thumbnail_stage_path=thumb_path,
+                        )
+                    )
+                    prev_last_pts = frame.pts
+
+                chunk_vectors = _embed_chunk_frames(
+                    image_embedder,
+                    chunk_frames,
+                    expected_dim=spec.space.embedding_dim,
+                    batch_size=profile.batch_size,
+                    fallback_stage_dir=staging / f"chunk_{window.chunk_index:06d}_frames",
+                )
+                ckpt = write_chunk_checkpoint(
+                    generation,
+                    source_sha256=source_sha256,
+                    space_id=spec.space_id,
+                    generation_id=spec.generation_id,
+                    sampling_interval_seconds=spec.sampling_interval_seconds,
+                    chunk_duration_seconds=profile.chunk_duration_seconds,
+                    window=window,
+                    stream=stream,
+                    expected_dim=spec.space.embedding_dim,
+                    samples=chunk_samples,
+                    vectors=chunk_vectors,
+                    policy=policy,
+                )
+                memory_gate.notify_released()
+
+            completed_chunks.append(ckpt)
+            if on_chunk_complete is not None:
+                on_chunk_complete(window.chunk_index, ckpt)
+
+        all_samples: list[PersistedSample] = []
+        vector_parts: list[np.ndarray] = []
+        last_pts: int | None = None
+        for ckpt in completed_chunks:
+            for sample in ckpt.samples:
+                if last_pts is not None:
+                    if sample.pts == last_pts:
+                        raise ValueError(f"DUPLICATE_PTS:{sample.pts}")
+                    if sample.pts < last_pts:
+                        raise ValueError(f"NON_MONOTONIC_PTS:{sample.pts}<{last_pts}")
+                last_pts = sample.pts
+                all_samples.append(sample)
+            if ckpt.vectors.shape[0] > 0:
+                vector_parts.append(ckpt.vectors)
+
+        if not all_samples:
             raise ValueError("NO_SAMPLES")
 
-        thumbnail_paths: list[Path] = []
-        samples: list[PersistedSample] = []
-        for index, frame in enumerate(frames):
-            thumbnail = staging / "thumbs" / f"{index:06d}.jpg"
-            make_thumbnail(frame.image_path, thumbnail)
-            thumbnail_paths.append(thumbnail)
-            samples.append(
-                PersistedSample(
-                    pts=frame.pts,
-                    timebase_num=frame.timebase_num,
-                    timebase_den=frame.timebase_den,
-                    pts_time=frame.pts_time,
-                    timestamp_human=frame.timestamp_human,
-                    thumbnail_stage_path=thumbnail,
-                )
-            )
-
-        vectors = np.asarray(image_embedder([f.image_path for f in frames]))
+        vectors = (
+            np.concatenate(vector_parts, axis=0)
+            if len(vector_parts) > 1
+            else vector_parts[0]
+        )
+        thumbnail_paths = [sample.thumbnail_stage_path for sample in all_samples]
 
         conn = connect_db(
             generation,
@@ -328,7 +951,7 @@ def index_one_source(
                 conn,
                 source_sha256=source_sha256,
                 source_metadata=_source_metadata(snapshot, stream),
-                samples=samples,
+                samples=all_samples,
                 normalized_vectors=vectors,
                 expected_dim=spec.space.embedding_dim,
                 stream_index=stream.stream_index,
@@ -341,6 +964,7 @@ def index_one_source(
             conn.close()
 
         _publish_thumbnails(generation, row_start, thumbnail_paths)
+        purge_source_checkpoints(generation, source_sha256, spec.space_id)
         return SourceIndexResult(display_path, source_sha256, "INDEXED", row_start, row_end, None)
     except Exception as exc:  # noqa: BLE001 - a per-source failure must not abort the run
         try:
@@ -354,6 +978,9 @@ def index_one_source(
             display_path, source_sha256, "FAILED", None, None, error
         )
     finally:
+        # Remove only the transient per-invocation staging dir; durable chunk
+        # checkpoints under generation.staging / "checkpoints" are preserved on
+        # failure for crash-resumable indexing and purged on source completion.
         shutil.rmtree(staging, ignore_errors=True)
 
 
@@ -528,6 +1155,115 @@ def _record_failure(generation: GenerationPaths, video: Path, source_sha256: str
 # --------------------------------------------------------------------------
 
 
+def _index_inputs_concurrent(
+    discovered: tuple[Path, ...],
+    generation: GenerationPaths,
+    spec: GenerationSpec,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    profile: ArchiveConcurrencyProfile,
+    *,
+    on_chunk_complete: Callable[[int, LoadedChunkCheckpoint], None] | None = None,
+) -> tuple[SourceIndexResult, ...]:
+    """Decode up to ``decode_workers`` sources in parallel; embed and commit serially in order."""
+    cleanup_staging_checkpoints(
+        generation, ttl_seconds=profile.checkpoint_ttl_seconds
+    )
+    memory_gate = MemoryWatermarkGate(
+        profile.rss_high_watermark_bytes,
+        profile.effective_rss_low_watermark_bytes,
+        rss_provider=profile.rss_provider,
+    )
+    inflight_lock = threading.Lock()
+    inflight_count = 0
+
+    def _has_other_inflight() -> bool:
+        with inflight_lock:
+            return inflight_count > 1
+
+    def _prepare_worker(video: Path) -> _PreparedSource:
+        nonlocal inflight_count
+        staging = generation.staging / f"source-{uuid.uuid4().hex[:12]}"
+        prepared = _PreparedSource(video=Path(video), staging=staging)
+        with inflight_lock:
+            inflight_count += 1
+        try:
+            memory_gate.wait_for_admission(has_other_inflight=_has_other_inflight)
+            staging.mkdir(parents=True, exist_ok=True)
+            observation, initial_fingerprint = _copy_source_snapshot(
+                prepared.video, staging / "source.snapshot"
+            )
+            prepared.observation = observation
+            prepared.initial_fingerprint = initial_fingerprint
+            snapshot = staging / "source.snapshot"
+
+            # Read-only fast-path check for already-COMPLETE sources avoids redundant decode.
+            conn = connect_db(generation, readonly=True)
+            try:
+                existing = conn.execute(
+                    "SELECT state FROM source_objects WHERE source_sha256=?",
+                    (observation.source_sha256,),
+                ).fetchone()
+                if existing is not None and existing["state"] == "COMPLETE":
+                    return prepared
+            finally:
+                conn.close()
+
+            stream = probe_stream(snapshot)
+            windows = partition_time_windows(
+                stream.duration_seconds, profile.chunk_duration_seconds
+            )
+            prepared.stream = stream
+            prepared.windows = windows
+            prepared.decoded_chunks = _decode_source_chunks(
+                snapshot,
+                staging,
+                generation,
+                spec,
+                observation.source_sha256,
+                stream,
+                windows,
+                profile,
+                memory_gate=memory_gate,
+                has_other_inflight=_has_other_inflight,
+            )
+            return prepared
+        except Exception as exc:  # noqa: BLE001
+            prepared.error = exc
+            return prepared
+        finally:
+            with inflight_lock:
+                inflight_count -= 1
+
+    results: list[SourceIndexResult] = []
+    max_ahead = profile.decode_workers
+    with ThreadPoolExecutor(max_workers=profile.decode_workers) as executor:
+        futures: dict[int, Future[_PreparedSource]] = {}
+        next_submit = 0
+        total = len(discovered)
+
+        while next_submit < total and len(futures) < max_ahead:
+            futures[next_submit] = executor.submit(_prepare_worker, discovered[next_submit])
+            next_submit += 1
+
+        for commit_index in range(total):
+            prepared = futures.pop(commit_index).result()
+            if next_submit < total:
+                futures[next_submit] = executor.submit(_prepare_worker, discovered[next_submit])
+                next_submit += 1
+            result = _embed_and_commit_prepared_source(
+                prepared,
+                generation,
+                spec,
+                image_embedder,
+                profile,
+                on_chunk_complete=on_chunk_complete,
+            )
+            results.append(result)
+            memory_gate.notify_released()
+
+    return tuple(results)
+
+
 def index_inputs(
     input_path: Path,
     index_root: Path,
@@ -536,8 +1272,11 @@ def index_inputs(
     *,
     base_attestation_sha256: str | None = None,
     execution_authorization_ref: str | None = None,
+    concurrency_profile: ArchiveConcurrencyProfile | None = None,
+    on_chunk_complete: Callable[[int, LoadedChunkCheckpoint], None] | None = None,
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
+    profile = concurrency_profile or ArchiveConcurrencyProfile()
     authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
     session = image_embedder
     if authentic_v2 and not is_loader_issued_authentic_session(session):
@@ -564,13 +1303,26 @@ def index_inputs(
         finally:
             conn.close()
 
-        results = tuple(
-            index_one_source(
-                video, generation, spec, image_embedder,
-                _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
+        discovered = discover_inputs(input_path)
+        if profile.decode_workers > 1 and len(discovered) > 1:
+            results = _index_inputs_concurrent(
+                discovered,
+                generation,
+                spec,
+                image_embedder,
+                profile,
+                on_chunk_complete=on_chunk_complete,
             )
-            for video in discover_inputs(input_path)
-        )
+        else:
+            results = tuple(
+                index_one_source(
+                    video, generation, spec, image_embedder,
+                    _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
+                    concurrency_profile=profile,
+                    on_chunk_complete=on_chunk_complete,
+                )
+                for video in discovered
+            )
         if authentic_v2 and not any(result.disposition == "FAILED" for result in results):
             conn = connect_db(
                 generation,
