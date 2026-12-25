@@ -32,17 +32,20 @@ public enum AuthorityCrypto {
         public let terminalDisplayPayloadText: String
     }
 
+    private static let unsafeTerminalScalarValues: Set<UInt32> = [
+        0x061C, 0x200E, 0x200F, 0x2028, 0x2029,
+    ]
+    private static let unsafeTerminalScalarRanges: [ClosedRange<UInt32>] = [
+        0x0000...0x001F,
+        0x007F...0x009F,
+        0x202A...0x202E,
+        0x2066...0x2069,
+    ]
+
     public static func isUnsafeTerminalScalar(_ scalar: Unicode.Scalar) -> Bool {
         let value = scalar.value
-        return value <= 0x001F
-            || (0x007F...0x009F).contains(value)
-            || value == 0x061C
-            || value == 0x200E
-            || value == 0x200F
-            || value == 0x2028
-            || value == 0x2029
-            || (0x202A...0x202E).contains(value)
-            || (0x2066...0x2069).contains(value)
+        return unsafeTerminalScalarValues.contains(value)
+            || unsafeTerminalScalarRanges.contains(where: { $0.contains(value) })
     }
 
     public static func sanitizeTerminalText(_ text: String) -> String {
