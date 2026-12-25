@@ -403,13 +403,11 @@ def test_run_surface_desktop_partial_init_failure_closes_collection_store(
     assert store_closed, "CollectionStore.close() must run on partial initialization failure"
 
 
-def test_run_surface_mcp_returns_structured_error_envelopes(
+def _capture_personal_mcp_handlers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import json
+) -> dict[str, object]:
     import vip_fvs.mcp_server as mcp_server_mod
     import vip_fvs.personal_delivery as delivery_mod
-    import vip_fvs.personal_library_registry as registry_mod
     import vip_fvs.personal_model_client as client_mod
 
     state = tmp_path / "state"
@@ -441,10 +439,19 @@ def test_run_surface_mcp_returns_structured_error_envelopes(
 
     delivery_mod.run_surface("mcp", state, config=None, allowed=None)
     assert set(captured_handlers) == {"library_list", "library_status", "library_search"}
+    return captured_handlers
 
+
+def test_run_surface_mcp_returns_structured_error_envelopes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    import vip_fvs.mcp_server as mcp_server_mod
+    import vip_fvs.personal_library_registry as registry_mod
+
+    captured_handlers = _capture_personal_mcp_handlers(tmp_path, monkeypatch)
     valid_id = registry_mod.LibraryId.new().value
 
-    # Unauthorized library_search -> LIBRARY_SCOPE_DENIED with hits=[] and isError=True
     content, is_err = mcp_server_mod._invoke_handler(
         captured_handlers["library_search"],
         {"library_id": valid_id, "query": "sunset"},
@@ -456,7 +463,6 @@ def test_run_surface_mcp_returns_structured_error_envelopes(
         "hits": [],
     }
 
-    # Unauthorized library_status -> LIBRARY_SCOPE_DENIED without hits/candidates
     content, is_err = mcp_server_mod._invoke_handler(
         captured_handlers["library_status"],
         {"library_id": valid_id},
@@ -467,8 +473,19 @@ def test_run_surface_mcp_returns_structured_error_envelopes(
     assert "hits" not in payload
     assert "candidates" not in payload
 
-    # Simulate missing library target raising KeyError("LIBRARY_NOT_FOUND")
-    class _MissingTargetView:
+
+def test_run_surface_mcp_maps_domain_and_unhandled_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    import vip_fvs.mcp_server as mcp_server_mod
+    import vip_fvs.personal_delivery as delivery_mod
+    import vip_fvs.personal_library_registry as registry_mod
+
+    captured_handlers = _capture_personal_mcp_handlers(tmp_path, monkeypatch)
+    valid_id = registry_mod.LibraryId.new().value
+
+    class _ErrorView:
         def __init__(self, *_a, **_kw) -> None:
             pass
 
@@ -476,55 +493,39 @@ def test_run_surface_mcp_returns_structured_error_envelopes(
             return True
 
         def mcp_handlers(self, _ids):
-            def _missing_status(**_args):
-                raise KeyError("LIBRARY_NOT_FOUND")
-
-            def _invalid_query(**_args):
-                raise ValueError("LIBRARY_QUERY_INVALID")
-
-            def _unknown_val(**_args):
-                raise ValueError("/private/secret/path")
+            def _raise(exc):
+                def _fn(**_args):
+                    raise exc
+                return _fn
 
             return {
-                "library_list": _unknown_val,
-                "library_status": _missing_status,
-                "library_search": _invalid_query,
+                "library_list": _raise(ValueError("/private/secret/path")),
+                "library_status": _raise(KeyError("LIBRARY_NOT_FOUND")),
+                "library_search": _raise(ValueError("LIBRARY_QUERY_INVALID")),
             }
 
-    monkeypatch.setattr(delivery_mod, "DeliveryService", _MissingTargetView)
+    monkeypatch.setattr(delivery_mod, "DeliveryService", _ErrorView)
 
     content, is_err = mcp_server_mod._invoke_handler(
-        captured_handlers["library_status"],
-        {"library_id": valid_id},
+        captured_handlers["library_status"], {"library_id": valid_id}
+    )
+    assert is_err is True
+    assert json.loads(content[0].text) == {"status": "ERROR", "error_code": "LIBRARY_NOT_FOUND"}
+
+    content, is_err = mcp_server_mod._invoke_handler(
+        captured_handlers["library_search"], {"library_id": valid_id, "query": "   "}
     )
     assert is_err is True
     assert json.loads(content[0].text) == {
-        "status": "ERROR",
-        "error_code": "LIBRARY_NOT_FOUND",
+        "status": "ERROR", "error_code": "LIBRARY_QUERY_INVALID", "hits": [],
     }
 
-    content, is_err = mcp_server_mod._invoke_handler(
-        captured_handlers["library_search"],
-        {"library_id": valid_id, "query": "   "},
-    )
-    assert is_err is True
-    assert json.loads(content[0].text) == {
-        "status": "ERROR",
-        "error_code": "LIBRARY_QUERY_INVALID",
-        "hits": [],
-    }
-
-    # Unknown ValueError collapses fail-closed to DISCOVERY_FAILED without leaking path
     content, is_err = mcp_server_mod._invoke_handler(captured_handlers["library_list"], {})
     assert is_err is True
-    assert json.loads(content[0].text) == {
-        "status": "ERROR",
-        "error_code": "DISCOVERY_FAILED",
-    }
+    assert json.loads(content[0].text) == {"status": "ERROR", "error_code": "DISCOVERY_FAILED"}
     assert "/private" not in content[0].text
 
-    # Unhandled RuntimeError propagates to _invoke_handler and collapses without candidates key
-    class _CrashingView(_MissingTargetView):
+    class _CrashingView(_ErrorView):
         def mcp_handlers(self, _ids):
             def _boom(**_args):
                 raise RuntimeError("/private/crash")
@@ -533,8 +534,7 @@ def test_run_surface_mcp_returns_structured_error_envelopes(
 
     monkeypatch.setattr(delivery_mod, "DeliveryService", _CrashingView)
     content, is_err = mcp_server_mod._invoke_handler(
-        captured_handlers["library_search"],
-        {"library_id": valid_id, "query": "sunset"},
+        captured_handlers["library_search"], {"library_id": valid_id, "query": "sunset"}
     )
     assert is_err is True
     crash_payload = json.loads(content[0].text)
