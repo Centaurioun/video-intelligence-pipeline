@@ -10,7 +10,7 @@ import selectors
 import subprocess
 import sys
 import time
-from typing import Callable
+from typing import Callable, Mapping
 
 from .macos_deployment import root_protected_deployment_path
 from .macos_identity import HelperIdentity, check_code_identity
@@ -47,7 +47,7 @@ def _run_helper(argv, *, input, capture_output, timeout, check, shell, env=None)
     # Keep the controlling terminal available to the helper's /dev/tty prompt.
     process = subprocess.Popen(
         argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        shell=shell, env=env,
+        shell=shell, env=_build_helper_env(env),
     )
     try:
         deadline = time.monotonic() + timeout
@@ -101,6 +101,18 @@ def _run_helper(argv, *, input, capture_output, timeout, check, shell, env=None)
     return subprocess.CompletedProcess(argv, process.returncode, bytes(stdout), bytes(stderr))
 
 
+# Minimal helper environment:
+# - PATH is pinned to system directories and never inherited.
+# - TERM supports /dev/tty confirmation prompts.
+# - LANG / LC_CTYPE preserve UTF-8 locale encoding for terminal/Foundation text.
+# - HOME / TMPDIR provide standard macOS user/temp paths for Foundation/Keychain
+#   runtime internals; HOME and TMPDIR confer no authority (USER is omitted).
+# - All loader and interpreter injection variables (DYLD_*, LD_*, PYTHON*, etc.)
+#   are excluded by allowlist even when an explicit env mapping is passed.
+_SAFE_HELPER_PATH = "/usr/bin:/bin"
+_ALLOWED_ENV_KEYS = ("HOME", "LANG", "LC_CTYPE", "TERM", "TMPDIR")
+
+
 @dataclass(frozen=True)
 class HelperRuntime:
     executable: str | os.PathLike[str] | None
@@ -151,6 +163,16 @@ def _validate_deployment(runtime: HelperRuntime, resolved: Path) -> None:
         raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_INVALID, "native helper deployment path is writable by an untrusted user")
     if not identity_checker(resolved, runtime.identity):
         raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_INVALID, "native helper code identity is invalid")
+
+
+def _build_helper_env(source_env: Mapping[str, str] | None = None) -> dict[str, str]:
+    parent = os.environ if source_env is None else source_env
+    env: dict[str, str] = {"PATH": _SAFE_HELPER_PATH}
+    for key in _ALLOWED_ENV_KEYS:
+        value = parent.get(key)
+        if isinstance(value, str) and value:
+            env[key] = value
+    return env
 
 
 def invoke_helper(runtime: HelperRuntime, executable: Path, request: bytes) -> subprocess.CompletedProcess[bytes]:
