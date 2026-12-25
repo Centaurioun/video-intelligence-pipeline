@@ -40,42 +40,13 @@ _LOGGER = logging.getLogger(__name__)
 _MAX_QUERY_BYTES = 1024
 _MAX_ID_BYTES = 256
 _ID_ARGUMENT_KEYS = frozenset({"library_id", "candidate_ref", "reference_id"})
-_ALLOWED_HANDLER_ERROR_CODES = frozenset({
-    # Personal library domain refusal codes
-    "LIBRARY_SCOPE_DENIED",
-    "LIBRARY_NOT_FOUND",
-    "LIBRARY_QUERY_INVALID",
-    "LIBRARY_QUERY_TOO_LONG",
-    "LIBRARY_CLIENT_PROFILE_MISMATCH",
-    "LIBRARY_INDEX_PROFILE_MISMATCH",
-    "BRIDGE_ARGUMENTS_INVALID",
-    # Image-reference domain refusal codes
-    "REFERENCE_IDENTITY_INVALID",
-    "INVALID_TOP_K",
+_PERSONAL_LIBRARY_TOOLS = frozenset({"library_list", "library_status", "library_search"})
+_IMAGE_REFERENCE_PERMISSION_CODES = frozenset({
     "IMAGE_REFERENCE_DISABLED",
     "REFERENCE_UNKNOWN_OR_EXPIRED",
     "REFERENCE_MODALITY_MISMATCH",
-    # Public reference admission codes from reference_admission.project_public_reference_error
-    "REFERENCE_ADMISSION_FAILED",
-    "REFERENCE_NOT_REGISTERED",
-    "REFERENCE_NOT_ACTIVE",
-    "REFERENCE_SCOPE_NOT_AUTHORIZED",
-    "REFERENCE_PROVENANCE_MISMATCH",
-    "REFERENCE_ALLOWED_ROOT_REQUIRED",
-    "REFERENCE_PATH_ESCAPE_REFUSED",
-    "REFERENCE_UNREADABLE",
-    "REFERENCE_LIMIT_EXCEEDED",
-    "REFERENCE_DIGEST_MISMATCH",
-    "REFERENCE_IMAGE_MULTIFRAME_REFUSED",
-    "REFERENCE_IMAGE_MALFORMED",
-    "REFERENCE_VIDEO_METADATA_INVALID",
-    "REFERENCE_VIDEO_PTS_INVALID",
-    "REFERENCE_MANIFEST_COMMITMENT_REQUIRED",
-    "REFERENCE_MANIFEST_DIGEST_MISMATCH",
-    "REFERENCE_REGISTRY_DIGEST_MISMATCH",
-    "REFERENCE_REGISTRY_INVALID",
-    "VISUAL_EVIDENCE_SYMLINK_REFUSED",
 })
+_IMAGE_REFERENCE_EXTRA_VALUE_CODES = frozenset({"REFERENCE_ADMISSION_FAILED", "INVALID_TOP_K"})
 _TOOLS = (
     types.Tool(name="library_list", description="List authorized personal libraries.", inputSchema={
         "type": "object", "properties": {}, "required": [], "additionalProperties": False},
@@ -234,7 +205,7 @@ def _make_server(
             discard = getattr(handler, "discard_session_history", None)
             if callable(discard):
                 discard()
-            content, is_err = _invoke_handler(handler, args_dict)
+            content, is_err = _invoke_handler(handler, args_dict, tool_name=name)
             commit = getattr(handler, "commit_session_history", None)
             if not is_err and callable(commit):
                 try:
@@ -268,48 +239,107 @@ def _make_server(
 
 
 def _json_result(value: object, *, is_error: bool = False) -> list[types.TextContent]:
-    return [types.TextContent(type="text", text=json.dumps(value, ensure_ascii=False, separators=(",", ":")))]
+    return [types.TextContent(
+        type="text",
+        text=json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
+    )]
 
 
-def _invoke_handler(handler: Any, arguments: dict[str, Any]) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+def _unexpected_error_result() -> tuple[list[types.TextContent], bool]:
+    return _json_result(
+        {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []},
+    ), True
+
+
+def _project_public_refusal_code(exc: Exception, *, tool_name: str | None) -> str | None:
+    """Project intentional public refusal exceptions using governed domain contracts."""
+    if len(exc.args) != 1 or type(exc.args[0]) is not str:
+        return None
+    code = exc.args[0]
+    exc_type = type(exc)
+    if tool_name in _PERSONAL_LIBRARY_TOOLS:
+        from .personal_delivery import _PERSONAL_MCP_ERROR_CODES
+
+        if exc_type is KeyError and code == "LIBRARY_NOT_FOUND":
+            return code
+        if exc_type is ValueError and code in _PERSONAL_MCP_ERROR_CODES and code != "LIBRARY_NOT_FOUND":
+            return code
+        return None
+    if tool_name == "search_by_image":
+        if exc_type is PermissionError and code in _IMAGE_REFERENCE_PERMISSION_CODES:
+            return code
+        if exc_type is ValueError:
+            from .reference_admission import _ALLOWED_PUBLIC_ERROR_CODES
+
+            if code in _ALLOWED_PUBLIC_ERROR_CODES or code in _IMAGE_REFERENCE_EXTRA_VALUE_CODES:
+                return code
+    return None
+
+
+def _format_visual_bundle(
+    payload: dict[str, Any],
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    bundle = payload["bundle"]
+    images = payload["images"]
+    if not isinstance(bundle, dict) or not isinstance(images, (list, tuple)):
+        return _unexpected_error_result()
+    budget = bundle.get("budget")
+    max_resp = budget.get("max_serialized_response_bytes") if isinstance(budget, dict) else None
+    if type(max_resp) is not int or max_resp <= 0:
+        return _unexpected_error_result()
+    bundle_text = json.dumps(bundle, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    content: list[types.TextContent | types.ImageContent] = [
+        types.TextContent(type="text", text=bundle_text)
+    ]
+    for img in images:
+        if (
+            not isinstance(img, dict)
+            or type(img.get("data_base64")) is not str
+            or type(img.get("mime_type")) is not str
+        ):
+            return _unexpected_error_result()
+        content.append(
+            types.ImageContent(type="image", data=img["data_base64"], mimeType=img["mime_type"])
+        )
+    envelope_bytes = len(
+        json.dumps(
+            [item.model_dump(mode="json") for item in content],
+            ensure_ascii=False,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode("utf-8")
+    )
+    if envelope_bytes > max_resp:
+        return _json_result(
+            {"status": "ERROR", "error_code": "VISUAL_RAG_BUDGET_EXCEEDED", "candidates": []},
+        ), True
+    return content, False
+
+
+def _invoke_handler(
+    handler: Any,
+    arguments: dict[str, Any],
+    *,
+    tool_name: str | None = None,
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
     try:
         payload = handler(**arguments)
-        is_err = isinstance(payload, dict) and payload.get("status") == "ERROR"
-        if not is_err and isinstance(payload, dict) and "bundle" in payload and "images" in payload:
-            bundle_text = json.dumps(payload["bundle"], ensure_ascii=False, separators=(",", ":"))
-            content: list[types.TextContent | types.ImageContent] = [
-                types.TextContent(type="text", text=bundle_text)
-            ]
-            for img in payload["images"]:
-                data_b64 = str(img["data_base64"])
-                content.append(
-                    types.ImageContent(
-                        type="image",
-                        data=data_b64,
-                        mimeType=str(img["mime_type"]),
-                    )
-                )
-            envelope_bytes = len(
-                json.dumps(
-                    [item.model_dump(mode="json") for item in content],
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                ).encode("utf-8")
-            )
-            max_resp = int(payload["bundle"]["budget"]["max_serialized_response_bytes"])
-            if envelope_bytes > max_resp:
-                return _json_result(
-                    {"status": "ERROR", "error_code": "VISUAL_RAG_BUDGET_EXCEEDED", "candidates": []},
-                ), True
-            return content, False
-        return _json_result(payload), is_err
-    except (ValueError, PermissionError, KeyError) as exc:
-        code = exc.args[0] if exc.args and type(exc.args[0]) is str else None
-        if code in _ALLOWED_HANDLER_ERROR_CODES:
+    except Exception as exc:
+        code = _project_public_refusal_code(exc, tool_name=tool_name)
+        if code is not None:
             return _json_result({"status": "ERROR", "error_code": code}), True
-        return _json_result({"status": "ERROR", "error_code": "DISCOVERY_FAILED"}), True
+        return _unexpected_error_result()
+    try:
+        if not isinstance(payload, dict):
+            return _unexpected_error_result()
+        is_err = payload.get("status") == "ERROR"
+        if is_err and (type(payload.get("error_code")) is not str or not payload["error_code"].strip()):
+            return _unexpected_error_result()
+        if not is_err and "bundle" in payload and "images" in payload:
+            return _format_visual_bundle(payload)
+        return _json_result(payload), is_err
     except Exception:
-        return _json_result({"status": "ERROR", "error_code": "DISCOVERY_FAILED"}), True
+        return _unexpected_error_result()
 
 
 def _build_server(
