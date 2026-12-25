@@ -30,11 +30,11 @@ import os
 import shutil
 import traceback
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import Any, Callable, Sequence
 
 import numpy as np
 
@@ -44,7 +44,8 @@ from persistent_local_index.media import (
     sample_one_pass,
     sha256_file,
 )
-from persistent_local_index.model_space import GenerationSpec
+from persistent_local_index.model_space import GenerationSpec, load_manifest, validate_manifest_compatibility
+from persistent_local_index.embedding import is_deferred_encoder
 from persistent_local_index.storage import (
     GenerationPaths,
     PersistedSample,
@@ -55,7 +56,10 @@ from persistent_local_index.storage import (
     connect_db,
     generation_paths,
     open_or_create_generation,
+    read_committed_counts,
+    read_manifest_committed_rows,
     reconcile_vector_tail,
+    require_committed_geometry,
 )
 from persistent_local_index.siglip2_native import (
     authentic_session_matches_space, is_loader_issued_authentic_session,
@@ -226,23 +230,50 @@ def _check_locator_for_change_detection(
         raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
 
 
+def _is_zero_arg_factory(obj: object) -> bool:
+    return is_deferred_encoder(obj)
+
+
+def _validate_v2_source_embedder(
+    spec: GenerationSpec,
+    image_embedder: object,
+    _v2_write_permit: object | None,
+) -> None:
+    session = getattr(image_embedder, "__self__", None)
+    if (
+        _v2_write_permit is not _V2_WRITE_PERMIT
+        or not is_loader_issued_authentic_session(session)
+        or getattr(image_embedder, "__func__", None) is not AuthenticSiglip2Session.embed_images
+    ):
+        raise ValueError("V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE")
+    if not authentic_session_matches_space(session, spec.space):
+        raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+
+
 def index_one_source(
     video: Path,
     generation: GenerationPaths,
     spec: GenerationSpec,
-    image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], Callable[[Sequence[Path]], np.ndarray]],
     *,
     _v2_write_permit: object | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
+    lazy_factory = _is_zero_arg_factory(image_embedder)
     if spec.schema_version == 2:
-        session = getattr(image_embedder, "__self__", None)
-        if (_v2_write_permit is not _V2_WRITE_PERMIT
-                or not is_loader_issued_authentic_session(session)
-                or getattr(image_embedder, "__func__", None) is not AuthenticSiglip2Session.embed_images):
-            raise ValueError("V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE")
-        if not authentic_session_matches_space(session, spec.space):
-            raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+        if lazy_factory:
+            if _v2_write_permit is not _V2_WRITE_PERMIT:
+                raise ValueError("V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE")
+        else:
+            _validate_v2_source_embedder(spec, image_embedder, _v2_write_permit)
+    if lazy_factory:
+        # Direct callers also validate before staging or recording source failures.
+        image_embedder = image_embedder()
+        if spec.schema_version == 2:
+            _validate_v2_source_embedder(spec, image_embedder, _v2_write_permit)
+        elif not callable(image_embedder):
+            raise ValueError("ENCODER_FACTORY_INVALID_RESULT")
+        lazy_factory = False
     video = Path(video)
     display_path = str(video)
     source_sha256 = ""
@@ -275,11 +306,25 @@ def index_one_source(
                     if _is_new_location(conn, video, source_sha256)
                     else "SKIPPED_UNCHANGED"
                 )
+                # A v2 attestation binds the SQLite bytes. An identical location
+                # needs no write merely to advance its observation timestamp.
+                location = conn.execute(
+                    "SELECT source_sha256, last_observed_size, last_observed_mtime_ns"
+                    " FROM source_locations WHERE path=?", (str(video),)
+                ).fetchone()
+                unchanged_location = location is not None and tuple(location) == (
+                    source_sha256, observation.last_observed_size, observation.last_observed_mtime_ns
+                )
+                if spec.schema_version == 2 and lazy_factory and not unchanged_location:
+                    # Validate before any location mutation. A failed factory
+                    # must leave the previously attested generation intact.
+                    _validate_v2_source_embedder(spec, image_embedder(), _v2_write_permit)
                 # This bounded recheck detects changes observed before association.
                 # A change after it and before SQLite commit remains possible.
                 _check_locator_for_change_detection(observation, initial_fingerprint)
-                with conn:
-                    _upsert_location(conn, observation)
+                if spec.schema_version != 2 or not unchanged_location:
+                    with conn:
+                        _upsert_location(conn, observation)
                 return SourceIndexResult(
                     display_path, source_sha256, disposition,
                     int(existing["row_start"]), int(existing["row_end"]), None,
@@ -309,7 +354,10 @@ def index_one_source(
                 )
             )
 
-        vectors = np.asarray(image_embedder([f.image_path for f in frames]))
+        resolved_embedder = image_embedder() if lazy_factory else image_embedder
+        if lazy_factory and spec.schema_version == 2:
+            _validate_v2_source_embedder(spec, resolved_embedder, _v2_write_permit)
+        vectors = np.asarray(resolved_embedder([f.image_path for f in frames]))
 
         conn = connect_db(
             generation,
@@ -552,6 +600,117 @@ class _StagedSource:
     error: str | None = None
 
 
+def _unchanged_source_batch(
+    input_paths: Sequence[Path],
+    index_root: Path,
+    spec: GenerationSpec,
+    base_attestation_sha256: str | None,
+) -> tuple[SourceIndexResult, ...] | None:
+    """Return a read-only no-op result while holding the existing generation locks."""
+    paths = generation_paths(index_root / "generations" / spec.generation_id)
+    if not paths.manifest.is_file() or not paths.lock.is_file():
+        return None
+    if spec.schema_version == 2 and not base_attestation_sha256:
+        return None
+    root_lock = (
+        WriterLock.existing_shared(paths.root.parent / ".creation.lock")
+        if spec.schema_version == 2
+        else nullcontext()
+    )
+    with root_lock, WriterLock.existing_shared(paths.lock):
+        validate_manifest_compatibility(load_manifest(paths.manifest), spec)
+        if spec.schema_version == 2:
+            from persistent_local_index.generation_provenance import verify_generation_attestation
+
+            verify_generation_attestation(
+                paths, base_attestation_sha256, verification_mode="sealed_header"
+            )
+        # Immutable SQLite ignores WAL. If sidecars exist, leave recovery to
+        # the existing writer path instead of treating the main file as current.
+        if any(Path(str(paths.database) + suffix).exists() for suffix in ("-wal", "-shm")):
+            return None
+        conn = connect_db(paths, readonly=True, immutable=True)
+        try:
+            rows, committed_bytes = read_committed_counts(conn)
+            require_committed_geometry(rows, committed_bytes, _row_width_bytes(spec))
+            mirror = read_manifest_committed_rows(load_manifest(paths.manifest))
+            if mirror > rows:
+                raise ValueError(f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{rows}")
+            physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
+            if physical < committed_bytes:
+                raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
+            # A stale mirror or excess tail needs the existing repair path.
+            if mirror != rows or physical != committed_bytes or not paths.vectors.is_file():
+                return None
+            results = []
+            for video in input_paths:
+                try:
+                    before = _source_stat_fingerprint(video)
+                    digest = sha256_file(video)
+                    after = _source_stat_fingerprint(video)
+                except OSError:
+                    return None
+                if before != after:
+                    return None
+                row = conn.execute(
+                    "SELECT o.row_start, o.row_end, l.last_observed_size, l.last_observed_mtime_ns"
+                    " FROM source_locations l JOIN source_objects o ON o.source_sha256=l.source_sha256"
+                    " WHERE l.path=? AND l.source_sha256=? AND o.state='COMPLETE'",
+                    (str(video), digest),
+                ).fetchone()
+                if row is None or (row[2], row[3]) != (after[2], after[3]):
+                    return None
+                results.append(
+                    SourceIndexResult(
+                        str(video), digest, "SKIPPED_UNCHANGED", int(row[0]), int(row[1]), None
+                    )
+                )
+            return tuple(results)
+        finally:
+            conn.close()
+
+
+def _unchanged_inputs(
+    input_path: Path, index_root: Path, spec: GenerationSpec, base_attestation_sha256: str | None,
+) -> tuple[SourceIndexResult, ...] | None:
+    """Return a read-only no-op result while holding the existing generation locks."""
+    paths = generation_paths(index_root / "generations" / spec.generation_id)
+    if not paths.manifest.is_file() or not paths.lock.is_file():
+        return None
+    if spec.schema_version == 2 and not base_attestation_sha256:
+        return None
+    return _unchanged_source_batch(
+        discover_inputs(input_path), index_root, spec, base_attestation_sha256
+    )
+
+
+def _resolve_batch_embedder(
+    spec: GenerationSpec,
+    image_embedder: Any,
+    authentic_v2: bool,
+) -> tuple[object | None, Callable[[Sequence[Path]], np.ndarray]]:
+    """Materialize (if deferred) and validate the embedder/session for a batch."""
+    if _is_zero_arg_factory(image_embedder):
+        produced = image_embedder()
+        if authentic_v2:
+            if not is_loader_issued_authentic_session(produced):
+                raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
+            if not authentic_session_matches_space(produced, spec.space):
+                raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+            return produced, produced.embed_images
+        if not callable(produced):
+            raise ValueError("ENCODER_FACTORY_INVALID_RESULT")
+        return produced, produced
+
+    if authentic_v2:
+        if not is_loader_issued_authentic_session(image_embedder):
+            raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
+        if not authentic_session_matches_space(image_embedder, spec.space):
+            raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+        return image_embedder, image_embedder.embed_images
+    return image_embedder, image_embedder
+
+
 def _preflight_v2_batch_staging(
     index_root: Path,
     spec: GenerationSpec,
@@ -720,11 +879,24 @@ def _commit_staged_source(
                     if _is_new_location(conn, staged.video, staged.source_sha256)
                     else "SKIPPED_UNCHANGED"
                 )
+                # A v2 attestation binds the SQLite bytes. An identical location
+                # needs no write merely to advance its observation timestamp.
+                location = conn.execute(
+                    "SELECT source_sha256, last_observed_size, last_observed_mtime_ns"
+                    " FROM source_locations WHERE path=?",
+                    (str(staged.video),),
+                ).fetchone()
+                unchanged_location = location is not None and tuple(location) == (
+                    staged.source_sha256,
+                    staged.observation.last_observed_size,
+                    staged.observation.last_observed_mtime_ns,
+                )
                 _check_locator_for_change_detection(
                     staged.observation, staged.initial_fingerprint
                 )
-                with conn:
-                    _upsert_location(conn, staged.observation)
+                if spec.schema_version != 2 or not unchanged_location:
+                    with conn:
+                        _upsert_location(conn, staged.observation)
                 return SourceIndexResult(
                     staged.display_path,
                     staged.source_sha256,
@@ -795,25 +967,27 @@ def index_source_batch(
     input_paths: Sequence[Path],
     index_root: Path,
     spec: GenerationSpec,
-    image_embedder: Callable[[Sequence[Path]], np.ndarray] | object,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], object] | object,
     *,
     base_attestation_sha256: str | None = None,
     execution_authorization_ref: str | None = None,
 ) -> IndexSummary:
     """Index an explicit ordered sequence of authorized inputs in one generation commit."""
     authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
-    session = image_embedder
-    if authentic_v2 and not is_loader_issued_authentic_session(session):
-        raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
-    if authentic_v2 and not authentic_session_matches_space(session, spec.space):
-        raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
     if authentic_v2 and not execution_authorization_ref:
         raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
-    if authentic_v2:
-        image_embedder = session.embed_images
 
     resolved_root = Path(index_root)
     paths_tuple = tuple(Path(path) for path in input_paths)
+    if _is_zero_arg_factory(image_embedder):
+        unchanged = _unchanged_source_batch(
+            paths_tuple, resolved_root, spec, base_attestation_sha256
+        )
+        if unchanged is not None:
+            return IndexSummary(spec.generation_id, 0, len(unchanged), 0, 0, unchanged)
+
+    # Refusal must precede generation creation, staging, schema writes and failure records.
+    session, resolved_embedder = _resolve_batch_embedder(spec, image_embedder, authentic_v2)
 
     if not authentic_v2:
         with _index_generation_lock(
@@ -825,7 +999,7 @@ def index_source_batch(
             finally:
                 conn.close()
             results = tuple(
-                index_one_source(video, generation, spec, image_embedder)
+                index_one_source(video, generation, spec, resolved_embedder)
                 for video in paths_tuple
             )
         return IndexSummary(
@@ -850,7 +1024,7 @@ def index_source_batch(
                 video,
                 batch_staging,
                 spec,
-                image_embedder,
+                resolved_embedder,
                 known_complete_shas=known_complete_shas,
             )
             for video in paths_tuple
@@ -942,19 +1116,12 @@ def index_inputs(
     input_path: Path,
     index_root: Path,
     spec: GenerationSpec,
-    image_embedder: Callable[[Sequence[Path]], np.ndarray] | object,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], object] | object,
     *,
     base_attestation_sha256: str | None = None,
     execution_authorization_ref: str | None = None,
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
-    authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
-    if authentic_v2 and not is_loader_issued_authentic_session(image_embedder):
-        raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
-    if authentic_v2 and not authentic_session_matches_space(image_embedder, spec.space):
-        raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
-    if authentic_v2 and not execution_authorization_ref:
-        raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
     return index_source_batch(
         discover_inputs(input_path),
         index_root,

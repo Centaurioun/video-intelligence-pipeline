@@ -76,7 +76,7 @@ def mock_github_env(tmp_path: Path) -> dict[str, str]:
         "    if [[ -n \"${MOCK_GH_JSON:-}\" ]]; then\n"
         "      printf '%s\\n' \"$MOCK_GH_JSON\"\n"
         "    else\n"
-        "      printf '%s\\n' '{\"isPrivate\":true,\"visibility\":\"PRIVATE\",\"defaultBranchRef\":{\"name\":\"main\"},\"url\":\"https://github.com/Centaurioun/video-intelligence-pipeline\"}'\n"
+        "      printf '%s\\n' '{\"isPrivate\":false,\"visibility\":\"PUBLIC\",\"defaultBranchRef\":{\"name\":\"main\"},\"url\":\"https://github.com/Centaurioun/video-intelligence-pipeline\"}'\n"
         "    fi\n"
         "    exit 0\n"
         "    ;;\n"
@@ -120,6 +120,10 @@ def base_test_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
     run_git(base_dir, "checkout", "-B", "main")
     # Copy current candidate verify-workspace.sh into the clone
     shutil.copy2(VERIFY_SCRIPT, base_dir / "scripts" / "verify-workspace.sh")
+    shutil.copy2(REPO_ROOT / "scripts" / "verify-repository-visibility.py",
+                 base_dir / "scripts" / "verify-repository-visibility.py")
+    shutil.copy2(REPO_ROOT / "docs" / "decisions" / "repository-publication-policy.json",
+                 base_dir / "docs" / "decisions" / "repository-publication-policy.json")
     return base_dir
 
 
@@ -131,6 +135,10 @@ def isolated_worktree(base_test_repo: Path, tmp_path: Path):
     run_git(base_test_repo, "worktree", "add", "-b", branch_name, str(wt_dir), "HEAD")
     # Ensure wt_dir has the current candidate verify-workspace.sh under test
     shutil.copy2(VERIFY_SCRIPT, wt_dir / "scripts" / "verify-workspace.sh")
+    shutil.copy2(REPO_ROOT / "scripts" / "verify-repository-visibility.py",
+                 wt_dir / "scripts" / "verify-repository-visibility.py")
+    shutil.copy2(REPO_ROOT / "docs" / "decisions" / "repository-publication-policy.json",
+                 wt_dir / "docs" / "decisions" / "repository-publication-policy.json")
     try:
         yield wt_dir, branch_name
     finally:
@@ -521,7 +529,7 @@ def test_10_invalid_option_rejection_is_preserved(isolated_worktree):
 def test_11_require_pushed_canonical_main_behavior(base_test_repo: Path, mock_github_env):
     proc_pushed = run_verifier(base_test_repo, "--require-pushed", env=mock_github_env)
     assert "PASS  remote main exists and is the GitHub default branch" in proc_pushed.stdout
-    assert "PASS  GitHub repository visibility is private" in proc_pushed.stdout
+    assert "PASS  GitHub repository visibility matches policy: PUBLIC" in proc_pushed.stdout
     assert "FAIL  remote main/default-branch verification failed" not in verifier_output(proc_pushed)
 
     env_ls_fail = dict(mock_github_env)
@@ -541,7 +549,7 @@ def test_12_require_pushed_succeeds_in_feature_worktree(isolated_worktree, mock_
 
     assert proc.returncode == 0
     assert "PASS  remote main exists and is the GitHub default branch" in proc.stdout
-    assert "PASS  GitHub repository visibility is private" in proc.stdout
+    assert "PASS  GitHub repository visibility matches policy: PUBLIC" in proc.stdout
     assert "Verification passed with 1 check(s) SKIPPED / NOT_OBSERVED" in proc.stdout
 
 
@@ -577,18 +585,18 @@ def test_14_require_pushed_rejects_unavailable_remote_main(isolated_worktree, mo
     assert "FAIL  remote main/default-branch verification failed" in verifier_output(proc)
 
 
-def test_15_require_pushed_rejects_public_repository(isolated_worktree, mock_github_env):
+def test_15_require_pushed_rejects_private_repository(isolated_worktree, mock_github_env):
     wt_dir, _ = isolated_worktree
     env = github_metadata_env(mock_github_env, {
-        "isPrivate": False,
-        "visibility": "PUBLIC",
+        "isPrivate": True,
+        "visibility": "PRIVATE",
         "defaultBranchRef": {"name": "main"},
         "url": "https://github.com/Centaurioun/video-intelligence-pipeline",
     })
     proc = run_verifier(wt_dir, "--feature-worktree", "--require-pushed", env=env)
 
     assert proc.returncode != 0
-    assert "FAIL  GitHub repository privacy could not be verified" in verifier_output(proc)
+    assert "FAIL  GitHub repository visibility could not be verified against policy" in verifier_output(proc)
 
 
 @pytest.mark.parametrize("metadata_case", ("cli failure", "empty output", "malformed JSON", "invalid shape"))
@@ -610,7 +618,7 @@ def test_16_require_pushed_fails_closed_on_invalid_github_metadata(
     output = verifier_output(proc)
 
     assert proc.returncode != 0
-    assert "FAIL  GitHub repository privacy could not be verified" in output
+    assert "FAIL  GitHub repository visibility could not be verified against policy" in output
     assert "FAIL  remote main/default-branch verification failed" in output
     assert "Traceback" not in output
     assert "JSONDecodeError" not in output
