@@ -14,6 +14,7 @@ fallback, because a silent fallback would make measured runs unreproducible.
 from __future__ import annotations
 
 import hashlib
+import inspect
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Sequence
@@ -26,6 +27,29 @@ from persistent_local_index.model_space import (
 )
 
 _SUPPORTED_DEVICES = ("cpu", "mps")
+
+
+@dataclass(frozen=True)
+class DeferredEncoder:
+    """Explicitly mark a factory that opens an encoder or session on demand."""
+
+    factory: Any
+
+    def __call__(self):
+        return self.factory()
+
+
+def is_deferred_encoder(value: object) -> bool:
+    if isinstance(value, DeferredEncoder):
+        return True
+    if not callable(value):
+        return False
+    try:
+        # Retain compatibility with legacy factories declared with no parameters.
+        # Optional and variadic parameters belong to ordinary encoders.
+        return not inspect.signature(value).parameters
+    except (TypeError, ValueError):
+        return False
 
 #: `padding="max_length"` is SigLIP's trained text contract, not a preference.
 #: The preserved spike showed that omitting it produced 7/7 MISS on a real source.
