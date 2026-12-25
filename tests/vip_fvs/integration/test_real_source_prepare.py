@@ -182,7 +182,15 @@ def test_prepare_real_source_carries_persisted_audio_first_video_stream(
         (0, "audio"), (1, "video")
     ]
 
+    from dataclasses import replace
+
     runtime = _runtime()
+    runtime = replace(
+        runtime,
+        semantic_space=replace(
+            runtime.semantic_space, model_identity="vip-fvs-injected-synthetic-test"
+        ),
+    )
     index_root = tmp_path / "index"
     output_root = tmp_path / "output"
     from persistent_local_index.model_space import build_generation_spec
