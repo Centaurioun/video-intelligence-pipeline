@@ -552,9 +552,17 @@ def test_v2_attestation_failure_precedes_deferred_text_embedder(tmp_path: Path):
 
 
 def test_v2_test_only_approved_decision_exercises_deferred_query_path(tmp_path: Path):
+    from dataclasses import replace
+
     base = make_spec()
+    v2_space = replace(
+        base.space,
+        device_backend="pytorch-cpu",
+        precision_policy_id="siglip2-fp32-compute-fp32-output",
+        precision_policy_version=1,
+    )
     spec = build_generation_spec(
-        base.space, sampling_interval_seconds=base.sampling_interval_seconds,
+        v2_space, sampling_interval_seconds=base.sampling_interval_seconds,
         schema_version=2, provenance_contract_version=1,
     )
     index_root = tmp_path / "index"
@@ -580,11 +588,18 @@ def test_v2_test_only_approved_decision_exercises_deferred_query_path(tmp_path: 
 
 
 def test_v2_query_keeps_shared_generation_lock_until_results_complete(tmp_path: Path):
+    from dataclasses import replace
     import threading
     import time
 
     base = make_spec()
-    spec = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    v2_space = replace(
+        base.space,
+        device_backend="pytorch-cpu",
+        precision_policy_id="siglip2-fp32-compute-fp32-output",
+        precision_policy_version=1,
+    )
+    spec = build_generation_spec(v2_space, schema_version=2, provenance_contract_version=1)
     index_root = tmp_path / "index"
     generation = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
     (index_root / "generations" / ".creation.lock").touch()

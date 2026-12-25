@@ -26,7 +26,6 @@ _PROFILE_SPECS = {
 }
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
-_IDENTITY_MAPPING_VERSION = "vip-model-profile-semantic-identity-v1"
 _ASSET_MAPPING_VERSION = "vip-processor-assets-v1"
 _SUPPORTED_DEVICE_BACKENDS = frozenset({"cpu", "pytorch-cpu", "pytorch-mps"})
 _SUPPORTED_PRECISION_POLICY_VERSIONS = {
@@ -215,40 +214,23 @@ def validate_model_profile(profile: ModelProfile) -> None:
     _validate_profile_assets(profile)
 
 
-def _effective_image_preprocessing_digest(profile: ModelProfile) -> str:
-    """Bind V2's effective representation inputs using an explicit v1 mapping.
-
-    V1 retains the historical raw preprocessing digest byte-for-byte. V2's
-    effective image-to-vector transform also depends on the selected device
-    backend and versioned precision policy, so those fields enter this mapping.
-    """
-    if profile.profile_id == "vip-v1-siglip-base-224":
-        return profile.image_preprocessing_digest
-    identity = {
-        "identity_mapping": _IDENTITY_MAPPING_VERSION,
-        "profile_id": profile.profile_id,
-        "image_preprocessing_digest": profile.image_preprocessing_digest,
-        "device_backend": profile.device_backend,
-        "precision_policy_id": profile.precision_policy_id,
-        "precision_policy_version": profile.precision_policy_version,
-    }
-    payload = json.dumps(identity, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
-
 def profile_semantic_space(profile: ModelProfile) -> model_space.SemanticSpace:
-    """Map a validated profile to the existing persisted SemanticSpace shape."""
+    """Map a validated profile to a SemanticSpace with explicit V2 runtime fields."""
     validate_model_profile(profile)
+    is_v1 = profile.profile_id == "vip-v1-siglip-base-224"
     return model_space.SemanticSpace(
         model_identity=profile.model_id,
         frozen_revision=profile.frozen_revision,
         weights_sha256=profile.weights_sha256,
         processor_digest=profile.processor_digest,
-        image_preprocessing_digest=_effective_image_preprocessing_digest(profile),
+        image_preprocessing_digest=profile.image_preprocessing_digest,
         text_preprocessing_contract=profile.text_preprocessing_contract,
         embedding_dim=profile.embedding_dim,
         dtype=profile.output_dtype,
         normalization=profile.normalization,
+        device_backend=None if is_v1 else profile.device_backend,
+        precision_policy_id=None if is_v1 else profile.precision_policy_id,
+        precision_policy_version=None if is_v1 else profile.precision_policy_version,
     )
 
 

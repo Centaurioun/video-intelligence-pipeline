@@ -18,7 +18,10 @@ from persistent_local_index.storage import (
     GenerationPaths, WriterLock, read_committed_counts, read_generation_state,
     require_committed_geometry,
 )
-from persistent_local_index.siglip2_native import authentic_session_matches_space
+from persistent_local_index.siglip2_native import (
+    _PROFILE_DEVICE,
+    authentic_session_matches_space,
+)
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,9 @@ class GenerationArtifactReceipt:
     weights_sha256: str
     processor_digest: str
     image_preprocessing_digest: str
+    device_backend: str
+    precision_policy_id: str
+    precision_policy_version: int
     runtime_identity: str
     device: str
     execution_authorization_ref: str
@@ -148,6 +154,9 @@ def finalize_generation_receipt(
         raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
     artifacts, rows, vector_bytes = artifact_set(paths, spec)
     profile = session.profile
+    expected_device = _PROFILE_DEVICE.get(profile.device_backend)
+    if expected_device is None or session.device != expected_device:
+        raise ValueError("AUTHENTIC_SESSION_DEVICE_BACKEND_MISMATCH")
     source_sha256s = _complete_source_hashes(paths)
     try:
         producer_source_sha = subprocess.run(
@@ -166,14 +175,34 @@ def finalize_generation_receipt(
         source_hasher.update((Path(__file__).parent / name).read_bytes())
     producer_source_tree_sha256 = source_hasher.hexdigest()
     receipt = GenerationArtifactReceipt(
-        spec.schema_version, 1, revision, base_receipt_sha256, base_attestation_sha256,
-        spec.generation_id, spec.space_id, spec.sampling_policy_id,
-        spec.sampling_policy_version, spec.sampling_interval_seconds,
-        spec.selected_stream_policy, profile.model_id, profile.frozen_revision,
-        profile.weights_sha256, profile.processor_digest, profile.image_preprocessing_digest,
-        session.runtime_identity, session.device, execution_authorization_ref,
-        producer_source_sha, producer_source_tree_sha256, source_sha256s,
-        rows, vector_bytes, artifacts,
+        schema_version=spec.schema_version,
+        provenance_contract_version=1,
+        artifact_revision=revision,
+        base_receipt_sha256=base_receipt_sha256,
+        base_attestation_sha256=base_attestation_sha256,
+        generation_id=spec.generation_id,
+        space_id=spec.space_id,
+        sampling_policy_id=spec.sampling_policy_id,
+        sampling_policy_version=spec.sampling_policy_version,
+        sampling_interval_seconds=spec.sampling_interval_seconds,
+        selected_stream_policy=spec.selected_stream_policy,
+        model_identity=profile.model_id,
+        model_revision=profile.frozen_revision,
+        weights_sha256=profile.weights_sha256,
+        processor_digest=profile.processor_digest,
+        image_preprocessing_digest=profile.image_preprocessing_digest,
+        device_backend=profile.device_backend,
+        precision_policy_id=profile.precision_policy_id,
+        precision_policy_version=profile.precision_policy_version,
+        runtime_identity=session.runtime_identity,
+        device=session.device,
+        execution_authorization_ref=execution_authorization_ref,
+        producer_source_sha=producer_source_sha,
+        producer_source_tree_sha256=producer_source_tree_sha256,
+        source_sha256s=source_sha256s,
+        committed_rows=rows,
+        committed_vector_bytes=vector_bytes,
+        artifacts=artifacts,
     )
     payload = asdict(receipt)
     raw, digest = _canonical_digest(payload)
@@ -211,6 +240,7 @@ def _verify_generation_receipt(
     current_source_shas = _complete_source_hashes(paths)
     producer_sha = receipt.get("producer_source_sha")
     source_shas = receipt.get("source_sha256s")
+    expected_device = _PROFILE_DEVICE.get(spec.space.device_backend)
     expected_receipt_fields = {
         "schema_version": spec.schema_version,
         "provenance_contract_version": 1,
@@ -225,11 +255,23 @@ def _verify_generation_receipt(
         "weights_sha256": spec.space.weights_sha256,
         "processor_digest": spec.space.processor_digest,
         "image_preprocessing_digest": spec.space.image_preprocessing_digest,
+        "device_backend": spec.space.device_backend,
+        "precision_policy_id": spec.space.precision_policy_id,
+        "precision_policy_version": spec.space.precision_policy_version,
+        "device": expected_device,
         "committed_rows": rows,
         "committed_vector_bytes": vector_bytes,
     }
-    if (any(receipt.get(key) != value for key, value in expected_receipt_fields.items())
-            or not isinstance(receipt.get("artifact_revision"), int)
+    if (expected_device is None
+            or not isinstance(spec.space.device_backend, str)
+            or not spec.space.device_backend
+            or not isinstance(spec.space.precision_policy_id, str)
+            or not spec.space.precision_policy_id
+            or type(spec.space.precision_policy_version) is not int
+            or spec.space.precision_policy_version < 1
+            or type(receipt.get("precision_policy_version")) is not int
+            or any(receipt.get(key) != value for key, value in expected_receipt_fields.items())
+            or type(receipt.get("artifact_revision")) is not int
             or receipt["artifact_revision"] < 1
             or not receipt.get("runtime_identity")
             or not receipt.get("execution_authorization_ref")

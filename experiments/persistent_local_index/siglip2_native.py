@@ -379,6 +379,9 @@ def authentic_session_matches_space(session: object, space: object) -> bool:
         ("embedding_dim", profile.embedding_dim),
         ("dtype", profile.output_dtype),
         ("normalization", profile.normalization),
+        ("device_backend", profile.device_backend),
+        ("precision_policy_id", profile.precision_policy_id),
+        ("precision_policy_version", profile.precision_policy_version),
     )
     return all(getattr(space, name, None) == value for name, value in bindings)
 

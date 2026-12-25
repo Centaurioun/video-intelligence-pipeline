@@ -285,3 +285,269 @@ def test_schema_v2_requires_provenance_version_in_direct_spec():
             sampling_interval_seconds=v1.sampling_interval_seconds,
             selected_stream_policy=v1.selected_stream_policy,
         )
+
+
+def test_v1_manifest_omits_optional_v2_fields_and_preserves_space_id(tmp_path: Path):
+    from persistent_local_index.model_space import generation_spec_from_manifest
+
+    v1_spec = build_generation_spec(_space())
+    manifest_path = tmp_path / "manifest.json"
+    write_manifest(manifest_path, v1_spec, committed_rows=0)
+    manifest = load_manifest(manifest_path)
+
+    assert "device_backend" not in manifest["space"]
+    assert "precision_policy_id" not in manifest["space"]
+    assert "precision_policy_version" not in manifest["space"]
+    assert manifest["space_id"] == (
+        "f4564a3d4bb124d2eb9b0d2ce9394edba174eda4d44ef422daf60aad3ce5b100"
+    )
+    validate_manifest_compatibility(manifest, v1_spec)
+    assert generation_spec_from_manifest(manifest) == v1_spec
+
+
+def test_v2_manifest_exposes_and_requires_explicit_runtime_fields(tmp_path: Path):
+    from persistent_local_index.model_space import (
+        _V2_MANIFEST_WRITE_PERMIT,
+        generation_spec_from_manifest,
+    )
+
+    v2_space = replace(
+        _space(),
+        model_identity="google/siglip2-base-patch16-224",
+        text_preprocessing_contract="siglip2-base-224:text-authentic:v1",
+        device_backend="pytorch-cpu",
+        precision_policy_id="siglip2-fp32-compute-fp32-output",
+        precision_policy_version=1,
+    )
+    v2_spec = build_generation_spec(v2_space, schema_version=2, provenance_contract_version=1)
+    manifest_path = tmp_path / "manifest.json"
+    write_manifest(
+        manifest_path, v2_spec, committed_rows=0, _v2_write_permit=_V2_MANIFEST_WRITE_PERMIT
+    )
+    manifest = load_manifest(manifest_path)
+
+    assert manifest["space"]["device_backend"] == "pytorch-cpu"
+    assert manifest["space"]["precision_policy_id"] == "siglip2-fp32-compute-fp32-output"
+    assert manifest["space"]["precision_policy_version"] == 1
+    validate_manifest_compatibility(manifest, v2_spec)
+    assert generation_spec_from_manifest(manifest) == v2_spec
+
+    for field in ("device_backend", "precision_policy_id", "precision_policy_version"):
+        tampered = json.loads(json.dumps(manifest))
+        del tampered["space"][field]
+        with pytest.raises(ValueError, match=f"MANIFEST_FIELD_MISSING:space\\.{field}"):
+            generation_spec_from_manifest(tampered)
+        with pytest.raises(ValueError, match=f"MANIFEST_FIELD_MISSING:space\\.{field}"):
+            validate_manifest_compatibility(tampered, v2_spec)
+
+    bool_version = json.loads(json.dumps(manifest))
+    bool_version["space"]["precision_policy_version"] = True
+    with pytest.raises(ValueError, match="MANIFEST_FIELD_INVALID:space\\.precision_policy_version"):
+        generation_spec_from_manifest(bool_version)
+    with pytest.raises(ValueError, match="MANIFEST_MISMATCH:precision_policy_version"):
+        validate_manifest_compatibility(bool_version, v2_spec)
+
+
+def test_assert_same_space_reports_explicit_device_backend_and_precision_mismatches():
+    cpu_space = replace(
+        _space(),
+        model_identity="google/siglip2-base-patch16-224",
+        text_preprocessing_contract="siglip2-base-224:text-authentic:v1",
+        device_backend="pytorch-cpu",
+        precision_policy_id="siglip2-fp32-compute-fp32-output",
+        precision_policy_version=1,
+    )
+    mps_space = replace(cpu_space, device_backend="pytorch-mps")
+    fp16_space = replace(cpu_space, precision_policy_id="siglip2-fp16-compute-fp32-output")
+
+    assert semantic_space_id(cpu_space) != semantic_space_id(mps_space)
+    assert (
+        build_generation_spec(cpu_space, schema_version=2, provenance_contract_version=1).generation_id
+        != build_generation_spec(mps_space, schema_version=2, provenance_contract_version=1).generation_id
+    )
+    with pytest.raises(
+        ValueError,
+        match="SEMANTIC_SPACE_MISMATCH:device_backend:expected='pytorch-cpu':live='pytorch-mps'",
+    ):
+        assert_same_space(cpu_space, mps_space)
+    with pytest.raises(ValueError, match="SEMANTIC_SPACE_MISMATCH:precision_policy_id"):
+        assert_same_space(cpu_space, fp16_space)
+
+
+def test_finalize_and_verify_generation_receipt_validates_runtime_fields_and_device(tmp_path: Path):
+    import hashlib
+    from persistent_local_index.generation_provenance import (
+        _verify_generation_receipt,
+        finalize_generation_receipt,
+    )
+    from persistent_local_index.model_profile import ModelProfile, profile_semantic_space
+    from persistent_local_index.model_space import canonical_json
+    from persistent_local_index.siglip2_native import (
+        _AUTHENTIC_SESSION_CAPABILITY,
+        AUTHENTIC_TEXT_CONTRACT,
+        AuthenticSiglip2Session,
+    )
+    from persistent_local_index.storage import (
+        _V2_WRITE_PERMIT,
+        connect_db,
+        open_or_create_generation,
+    )
+
+    assets = tuple((name, "a" * 64) for name in sorted(SIGLIP2_BASE_PROCESSOR_ASSETS))
+    proc_payload = canonical_json({
+        "identity_mapping": "vip-processor-assets-v1",
+        "assets": [{"name": name, "sha256": digest} for name, digest in assets],
+    })
+    profile = ModelProfile(
+        profile_id="vip-v2-siglip2-base-224",
+        model_id="google/siglip2-base-patch16-224",
+        family="siglip2",
+        frozen_revision="1" * 40,
+        weights_sha256="b" * 64,
+        processor_asset_digests=assets,
+        processor_digest=hashlib.sha256(proc_payload.encode("utf-8")).hexdigest(),
+        image_preprocessing_digest="c" * 64,
+        text_preprocessing_contract=AUTHENTIC_TEXT_CONTRACT,
+        image_size=224,
+        patch_size=16,
+        embedding_dim=768,
+        output_dtype="float32",
+        normalization="l2",
+        loader_kind="siglip2-auto",
+        device_backend="pytorch-cpu",
+        precision_policy_id="siglip2-fp32-compute-fp32-output",
+        precision_policy_version=1,
+    )
+    space = profile_semantic_space(profile)
+    spec = build_generation_spec(space, schema_version=2, provenance_contract_version=1)
+    paths = open_or_create_generation(tmp_path / "idx", spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    conn = connect_db(paths, _v2_write_permit=_V2_WRITE_PERMIT)
+    try:
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    finally:
+        conn.close()
+
+    mismatched_session = AuthenticSiglip2Session(
+        profile=profile,
+        runtime_identity="siglip2-base-native-authentic:test:mps",
+        model=None,
+        processor=None,
+        device="mps",
+        model_root=tmp_path,
+        _loader_capability=_AUTHENTIC_SESSION_CAPABILITY,
+    )
+    with pytest.raises(ValueError, match="AUTHENTIC_SESSION_DEVICE_BACKEND_MISMATCH"):
+        finalize_generation_receipt(
+            paths, spec, mismatched_session, revision=1, execution_authorization_ref="auth-1"
+        )
+
+    session = AuthenticSiglip2Session(
+        profile=profile,
+        runtime_identity="siglip2-base-native-authentic:test:cpu",
+        model=None,
+        processor=None,
+        device="cpu",
+        model_root=tmp_path,
+        _loader_capability=_AUTHENTIC_SESSION_CAPABILITY,
+    )
+    receipt = finalize_generation_receipt(
+        paths, spec, session, revision=1, execution_authorization_ref="auth-1"
+    )
+    assert receipt.device_backend == "pytorch-cpu"
+    assert receipt.precision_policy_id == "siglip2-fp32-compute-fp32-output"
+    assert receipt.precision_policy_version == 1
+    assert receipt.device == "cpu"
+
+    receipts_dir = paths.root / "provenance" / "receipts"
+    receipt_files = list(receipts_dir.glob("*.json"))
+    assert len(receipt_files) == 1
+    receipt_sha = receipt_files[0].stem
+    verified = _verify_generation_receipt(paths, receipt_sha)
+    assert verified.receipt["device"] == "cpu"
+    assert verified.receipt["device_backend"] == "pytorch-cpu"
+    assert verified.receipt["precision_policy_id"] == "siglip2-fp32-compute-fp32-output"
+    assert verified.receipt["precision_policy_version"] == 1
+
+    base_payload = json.loads(receipt_files[0].read_text(encoding="utf-8"))
+    for field, bad_value in (
+        ("device", "mps"),
+        ("device_backend", "pytorch-mps"),
+        ("precision_policy_id", "siglip2-fp16-compute-fp32-output"),
+        ("precision_policy_version", 2),
+        ("precision_policy_version", True),
+    ):
+        tampered = dict(base_payload)
+        tampered[field] = bad_value
+        raw = canonical_json(tampered).encode("utf-8")
+        bad_sha = hashlib.sha256(raw).hexdigest()
+        (receipts_dir / f"{bad_sha}.json").write_bytes(raw)
+        with pytest.raises(ValueError, match="PROVENANCE_ARTIFACT_DIGEST_MISMATCH"):
+            _verify_generation_receipt(paths, bad_sha)
+
+
+def test_cli_entry_points_populate_explicit_v2_runtime_fields_and_preserve_v1(tmp_path: Path):
+    import hashlib
+    from types import SimpleNamespace
+    from persistent_local_index import cli as index_cli
+    from vip_fvs import cli as product_cli
+
+    siglip2_root = tmp_path / "siglip2-model"
+    siglip2_root.mkdir()
+    weights = siglip2_root / "model.safetensors"
+    weights.write_bytes(b"synthetic-siglip2-weights")
+    weights_sha = hashlib.sha256(weights.read_bytes()).hexdigest()
+    (siglip2_root / "revision.txt").write_text("1" * 40 + "\n", encoding="utf-8")
+    for name in SIGLIP2_BASE_PROCESSOR_ASSETS:
+        (siglip2_root / name).write_bytes(f"asset-{name}".encode("utf-8"))
+    raw_preproc_digest = hashlib.sha256(
+        (siglip2_root / "preprocessor_config.json").read_bytes()
+    ).hexdigest()
+
+    cpu_args = SimpleNamespace(
+        model_root=str(siglip2_root),
+        weights_sha256=weights_sha,
+        model_identity="google/siglip2-base-patch16-224",
+        model_revision="1" * 40,
+        device="cpu",
+        fake_embedder=False,
+    )
+    mps_args = SimpleNamespace(**{**vars(cpu_args), "device": "mps"})
+
+    cli_cpu = index_cli._build_space(cpu_args)
+    cli_mps = index_cli._build_space(mps_args)
+    _, product_cpu = product_cli._validate_real_model_space(cpu_args)
+    _, product_mps = product_cli._validate_real_model_space(mps_args)
+
+    assert cli_cpu == product_cpu
+    assert cli_mps == product_mps
+    assert cli_cpu.image_preprocessing_digest == raw_preproc_digest
+    assert cli_cpu.device_backend == "pytorch-cpu"
+    assert cli_mps.device_backend == "pytorch-mps"
+    assert cli_cpu.precision_policy_id == "siglip2-fp32-compute-fp32-output"
+    assert cli_cpu.precision_policy_version == 1
+    assert semantic_space_id(cli_cpu) != semantic_space_id(cli_mps)
+    with pytest.raises(ValueError, match="SEMANTIC_SPACE_MISMATCH:device_backend"):
+        assert_same_space(cli_cpu, cli_mps)
+
+    v1_root = tmp_path / "siglip-v1-model"
+    v1_root.mkdir()
+    v1_weights = v1_root / "model.safetensors"
+    v1_weights.write_bytes(b"synthetic-siglip-v1-weights")
+    v1_weights_sha = hashlib.sha256(v1_weights.read_bytes()).hexdigest()
+    (v1_root / "revision.txt").write_text("2" * 40 + "\n", encoding="utf-8")
+    for name in V1_PROCESSOR_ASSETS:
+        (v1_root / name).write_bytes(f"v1-asset-{name}".encode("utf-8"))
+    v1_args = SimpleNamespace(
+        model_root=str(v1_root),
+        weights_sha256=v1_weights_sha,
+        model_identity="google/siglip-base-patch16-224",
+        model_revision="2" * 40,
+        device="cpu",
+        fake_embedder=False,
+    )
+    v1_cli_space = index_cli._build_space(v1_args)
+    _, v1_product_space = product_cli._validate_real_model_space(v1_args)
+    assert v1_cli_space == v1_product_space
+    assert v1_cli_space.device_backend is None
+    assert v1_cli_space.precision_policy_id is None
+    assert v1_cli_space.precision_policy_version is None

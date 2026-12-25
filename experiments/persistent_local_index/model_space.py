@@ -73,6 +73,9 @@ class SemanticSpace:
     embedding_dim: int
     dtype: str
     normalization: str
+    device_backend: str | None = None
+    precision_policy_id: str | None = None
+    precision_policy_version: int | None = None
 
 
 @dataclass(frozen=True)
@@ -186,9 +189,18 @@ def digest_image_preprocessing_assets(model_root: Path) -> str:
 # --------------------------------------------------------------------------
 
 
+def _space_payload(space: SemanticSpace) -> dict[str, object]:
+    """Serialize a SemanticSpace, omitting None optional V2 fields to preserve V1 hashes."""
+    payload = asdict(space)
+    for field in _V2_SPACE_FIELDS:
+        if payload[field] is None:
+            del payload[field]
+    return payload
+
+
 def semantic_space_id(space: SemanticSpace) -> str:
     """Deterministic 64-hex identity of a semantic space."""
-    return _sha256_bytes(canonical_json(asdict(space)).encode("utf-8"))
+    return _sha256_bytes(canonical_json(_space_payload(space)).encode("utf-8"))
 
 
 def generation_id_for(
@@ -253,7 +265,7 @@ def build_generation_spec(
 # fail-closed compatibility
 # --------------------------------------------------------------------------
 
-_SPACE_FIELDS: tuple[str, ...] = (
+_BASE_SPACE_FIELDS: tuple[str, ...] = (
     "model_identity",
     "frozen_revision",
     "weights_sha256",
@@ -264,6 +276,14 @@ _SPACE_FIELDS: tuple[str, ...] = (
     "dtype",
     "normalization",
 )
+
+_V2_SPACE_FIELDS: tuple[str, ...] = (
+    "device_backend",
+    "precision_policy_id",
+    "precision_policy_version",
+)
+
+_SPACE_FIELDS: tuple[str, ...] = _BASE_SPACE_FIELDS + _V2_SPACE_FIELDS
 
 
 def assert_same_space(expected: SemanticSpace, live: SemanticSpace) -> None:
@@ -287,7 +307,7 @@ def _manifest_payload(spec: GenerationSpec, committed_rows: int) -> dict[str, ob
         "schema_version": spec.schema_version,
         "generation_id": spec.generation_id,
         "space_id": spec.space_id,
-        "space": asdict(spec.space),
+        "space": _space_payload(spec.space),
         "sampling_policy_id": spec.sampling_policy_id,
         "sampling_policy_version": spec.sampling_policy_version,
         "sampling_interval_seconds": spec.sampling_interval_seconds,
@@ -393,11 +413,34 @@ def validate_manifest_compatibility(
     space = manifest.get("space")
     if not isinstance(space, Mapping):
         raise ValueError("MANIFEST_SPACE_NOT_OBJECT")
-    for field in _SPACE_FIELDS:
+    for field in _BASE_SPACE_FIELDS:
         if field not in space:
             raise ValueError(f"MANIFEST_FIELD_MISSING:space.{field}")
         expected_value = getattr(live.space, field)
-        if space[field] != expected_value:
+        if space[field] != expected_value or type(space[field]) is not type(expected_value):
+            raise ValueError(
+                f"MANIFEST_MISMATCH:{field}:"
+                f"expected={expected_value!r}:found={space[field]!r}"
+            )
+    for field in _V2_SPACE_FIELDS:
+        expected_value = getattr(live.space, field)
+        if live.schema_version == 2:
+            if field not in space or space[field] is None:
+                raise ValueError(f"MANIFEST_FIELD_MISSING:space.{field}")
+            if space[field] != expected_value or type(space[field]) is not type(expected_value):
+                raise ValueError(
+                    f"MANIFEST_MISMATCH:{field}:"
+                    f"expected={expected_value!r}:found={space[field]!r}"
+                )
+        elif expected_value is not None:
+            if field not in space:
+                raise ValueError(f"MANIFEST_FIELD_MISSING:space.{field}")
+            if space[field] != expected_value or type(space[field]) is not type(expected_value):
+                raise ValueError(
+                    f"MANIFEST_MISMATCH:{field}:"
+                    f"expected={expected_value!r}:found={space[field]!r}"
+                )
+        elif field in space and space[field] is not None:
             raise ValueError(
                 f"MANIFEST_MISMATCH:{field}:"
                 f"expected={expected_value!r}:found={space[field]!r}"
@@ -414,13 +457,22 @@ def generation_spec_from_manifest(manifest: Mapping[str, object]) -> GenerationS
     space_payload = manifest.get("space")
     if not isinstance(space_payload, Mapping):
         raise ValueError("MANIFEST_SPACE_NOT_OBJECT")
-    missing = [field for field in _SPACE_FIELDS if field not in space_payload]
+    schema_version = int(manifest["schema_version"])
+    missing = [field for field in _BASE_SPACE_FIELDS if field not in space_payload]
+    if schema_version == 2:
+        missing.extend(
+            field for field in _V2_SPACE_FIELDS
+            if field not in space_payload or space_payload[field] is None
+        )
     if missing:
         raise ValueError(f"MANIFEST_FIELD_MISSING:space.{missing[0]}")
+    precision_version = space_payload.get("precision_policy_version")
+    if precision_version is not None and type(precision_version) is not int:
+        raise ValueError("MANIFEST_FIELD_INVALID:space.precision_policy_version")
     return GenerationSpec(
-        schema_version=int(manifest["schema_version"]),
+        schema_version=schema_version,
         generation_id=str(manifest["generation_id"]),
-        space=SemanticSpace(**{field: space_payload[field] for field in _SPACE_FIELDS}),
+        space=SemanticSpace(**{field: space_payload.get(field) for field in _SPACE_FIELDS}),
         space_id=str(manifest["space_id"]),
         sampling_policy_id=str(manifest["sampling_policy_id"]),
         sampling_policy_version=int(manifest["sampling_policy_version"]),

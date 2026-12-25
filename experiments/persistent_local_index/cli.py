@@ -66,10 +66,22 @@ def _build_space(args) -> SemanticSpace:
         raise ValueError("PROCESSOR_ASSET_MISSING:preprocessor_config.json")
     image_digest = hashlib.sha256(preprocessing_asset.read_bytes()).hexdigest()
     text_contract = TEXT_PREPROCESSING_CONTRACT
+    device_backend: str | None = None
+    precision_policy_id: str | None = None
+    precision_policy_version: int | None = None
     if is_siglip2:
         text_contract = AUTHENTIC_TEXT_CONTRACT
         if args.fake_embedder:
             text_contract = "vip-v2-siglip2-base-224:text-synthetic:v1"
+        device = getattr(args, "device", "cpu") or "cpu"
+        if device == "mps":
+            device_backend = "pytorch-mps"
+        elif device == "cpu":
+            device_backend = "pytorch-cpu"
+        else:
+            raise ValueError(f"UNSUPPORTED_DEVICE:{device!r}")
+        precision_policy_id = getattr(args, "precision_policy_id", None) or "siglip2-fp32-compute-fp32-output"
+        precision_policy_version = getattr(args, "precision_policy_version", None) or 1
     return SemanticSpace(
         model_identity=model_identity,
         # Synthetic compatibility retains the historical digest-derived space;
@@ -82,6 +94,9 @@ def _build_space(args) -> SemanticSpace:
         embedding_dim=EMBEDDING_DIM,
         dtype="float32",
         normalization="l2",
+        device_backend=device_backend,
+        precision_policy_id=precision_policy_id,
+        precision_policy_version=precision_policy_version,
     )
 
 

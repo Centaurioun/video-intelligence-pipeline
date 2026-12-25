@@ -1032,6 +1032,25 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     return runtime, authorization
 
 
+def _siglip2_runtime_space_fields(
+    is_siglip2: bool, args: Any
+) -> tuple[str | None, str | None, int | None]:
+    if not is_siglip2:
+        return None, None, None
+    device = getattr(args, "device", "cpu") or "cpu"
+    if device == "mps":
+        device_backend = "pytorch-mps"
+    elif device == "cpu":
+        device_backend = "pytorch-cpu"
+    else:
+        raise ValueError(f"UNSUPPORTED_DEVICE:{device!r}")
+    precision_policy_id = (
+        getattr(args, "precision_policy_id", None) or "siglip2-fp32-compute-fp32-output"
+    )
+    precision_policy_version = getattr(args, "precision_policy_version", None) or 1
+    return device_backend, precision_policy_id, precision_policy_version
+
+
 def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
     """Validate on-disk model weights, processor assets, and revision before load."""
     from persistent_local_index.local_model import LocalModelSpec, validate_local_model
@@ -1079,6 +1098,9 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
     validate_local_model(spec)
 
     text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
+    device_backend, precision_policy_id, precision_policy_version = _siglip2_runtime_space_fields(
+        is_siglip2, args
+    )
     space = SemanticSpace(
         args.model_identity,
         args.model_revision,
@@ -1089,6 +1111,9 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
         EMBEDDING_DIM,
         EMBEDDING_DTYPE,
         "l2",
+        device_backend=device_backend,
+        precision_policy_id=precision_policy_id,
+        precision_policy_version=precision_policy_version,
     )
     return spec, space
 
@@ -1742,10 +1767,16 @@ def _open_run_local_runtime(args: Any) -> Any:
             checked_root, args.weights_sha256, device=checked_device
         ),
     )
+    device_backend, precision_policy_id, precision_policy_version = _siglip2_runtime_space_fields(
+        processor_assets is not None, args
+    )
     space = SemanticSpace(
         args.model_identity, args.model_revision, args.weights_sha256,
         processor_digest, digest_image_preprocessing_assets(root), text_contract,
         EMBEDDING_DIM, EMBEDDING_DTYPE, "l2",
+        device_backend=device_backend,
+        precision_policy_id=precision_policy_id,
+        precision_policy_version=precision_policy_version,
     )
     return checked_runtime(
         image_embedder=lambda paths: embed_images(handle.runtime, paths),
