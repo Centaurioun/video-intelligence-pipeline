@@ -93,9 +93,9 @@ def _fake_gh_dir(repo: Path) -> Path:
         "#!/usr/bin/env bash\n"
         'case "$*" in\n'
         "  *\"repo view\"*) printf '%s\\n' "
-        "'{\"isPrivate\":true,\"visibility\":\"PRIVATE\","
+        "'{\"isPrivate\":false,\"visibility\":\"PUBLIC\","
         "\"defaultBranchRef\":{\"name\":\"main\"},"
-        "\"url\":\"https://example.invalid/r\"}' ;;\n"
+        "\"url\":\"https://github.com/Centaurioun/video-intelligence-pipeline\"}' ;;\n"
         "  *) exit 1 ;;\n"
         "esac\n"
     )
@@ -118,6 +118,12 @@ class SourceAuthorizationRemovalTests(unittest.TestCase):
         _git(repo, "init", "-q", "-b", "main", ".")
         (repo / "scripts").mkdir()
         shutil.copyfile(SCRIPT_PATH, repo / "scripts" / "verify-workspace.sh")
+        shutil.copyfile(SCRIPTS_DIR / "verify-repository-visibility.py",
+                        repo / "scripts" / "verify-repository-visibility.py")
+        policy_dir = repo / "docs" / "decisions"
+        policy_dir.mkdir(parents=True)
+        shutil.copyfile(REPO_ROOT / "docs" / "decisions" / "repository-publication-policy.json",
+                        policy_dir / "repository-publication-policy.json")
         (repo / "scripts" / "verify-workspace.sh").chmod(0o755)
         for relpath, content in (extra_files or {}).items():
             _write(repo, relpath, content)

@@ -122,8 +122,8 @@ def test_real_mode_never_falls_back_to_fake_helpers(monkeypatch, tmp_path):
     assert calls == {"image": 0, "text": 0}
 
 
-def test_explicit_real_configuration_cannot_be_overridden_by_fake_flag(monkeypatch, tmp_path):
-    """Supplied callables and space stay active while fake_embedder=True preserves fake provenance."""
+def test_explicit_configuration_preserves_space_and_declared_provenance(monkeypatch, tmp_path):
+    """The flag records provenance without replacing the supplied callables or space."""
     observed = {}
 
     def index(_self, _source, _root, spec, image_embedder):

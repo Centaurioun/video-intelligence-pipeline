@@ -427,9 +427,7 @@ class SyntheticVerticalSliceServices:
             "invocation_ref": "fvs:retrieval",
         }
         if local_semantic_runtime is not None:
-            # A checked local runtime is authoritative; pass its explicit
-            # embedders, semantic-space identity, and provenance flag through
-            # without allowing the synthetic fallback seam to replace them.
+            # Preserve the checked runtime's provenance with its explicit seams.
             retrieval_kwargs.update(
                 image_embedder=local_semantic_runtime.image_embedder,
                 text_embedder=local_semantic_runtime.text_embedder,
