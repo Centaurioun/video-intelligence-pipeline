@@ -1,6 +1,45 @@
 import AppKit
 import SwiftUI
 
+enum PersonalPreviewRetryState: Equatable, Sendable {
+    case hidden
+    case enabled
+    case loading
+
+    var isVisible: Bool { self != .hidden }
+    var isEnabled: Bool { self == .enabled }
+
+    var accessibilityLabel: String {
+        switch self {
+        case .hidden: ""
+        case .enabled: "Retry Preview"
+        case .loading: "Loading preview"
+        }
+    }
+
+    var accessibilityHint: String {
+        switch self {
+        case .hidden: ""
+        case .enabled: "Requests the preview image again for the selected item"
+        case .loading: "Preview request is already in progress"
+        }
+    }
+}
+
+struct PersonalPreviewRetryButton: View {
+    let state: PersonalPreviewRetryState
+    let action: () -> Void
+
+    var body: some View {
+        if state.isVisible {
+            Button("Retry Preview", systemImage: "arrow.clockwise", action: action)
+                .disabled(!state.isEnabled)
+                .accessibilityLabel(state.accessibilityLabel)
+                .accessibilityHint(state.accessibilityHint)
+        }
+    }
+}
+
 enum PersonalPreviewCardState: Equatable, Sendable {
     case notRequested
     case loading
@@ -13,6 +52,11 @@ enum PersonalPreviewCardState: Equatable, Sendable {
             return .notRequested
         }
         return self
+    }
+
+    func retryActionState(selected: Bool, hasImage: Bool) -> PersonalPreviewRetryState {
+        guard selected, !hasImage else { return .hidden }
+        return resolved(hasImage: false) == .loading ? .loading : .enabled
     }
 
     var accessibilityDescription: String {
@@ -38,6 +82,7 @@ struct PersonalDiscoveryResults: View {
     let onSelect: (String) -> Void
     let onPlay: (ManagedLibraryReply.Hit) -> Void
     let onSaveToCollection: ((ManagedLibraryReply.Hit) -> Void)?
+    let onRetryPreview: ((ManagedLibraryReply.Hit) -> Void)?
 
     init(
         hits: [ManagedLibraryReply.Hit],
@@ -50,7 +95,8 @@ struct PersonalDiscoveryResults: View {
         onPreviewHidden: @escaping (String) -> Void = { _ in },
         onSelect: @escaping (String) -> Void,
         onPlay: @escaping (ManagedLibraryReply.Hit) -> Void,
-        onSaveToCollection: ((ManagedLibraryReply.Hit) -> Void)? = nil
+        onSaveToCollection: ((ManagedLibraryReply.Hit) -> Void)? = nil,
+        onRetryPreview: ((ManagedLibraryReply.Hit) -> Void)? = nil
     ) {
         self.hits = hits
         self.presentation = presentation
@@ -63,6 +109,7 @@ struct PersonalDiscoveryResults: View {
         self.onSelect = onSelect
         self.onPlay = onPlay
         self.onSaveToCollection = onSaveToCollection
+        self.onRetryPreview = onRetryPreview
     }
 
     private func item(_ hit: ManagedLibraryReply.Hit, compact: Bool) -> some View {
@@ -77,7 +124,8 @@ struct PersonalDiscoveryResults: View {
             onPreviewHidden: { onPreviewHidden(hit.id) },
             onSelect: { onSelect(hit.id) },
             onPlay: { onPlay(hit) },
-            onSaveToCollection: onSaveToCollection.map { handler in { handler(hit) } }
+            onSaveToCollection: onSaveToCollection.map { handler in { handler(hit) } },
+            onRetryPreview: onRetryPreview.map { handler in { handler(hit) } }
         )
     }
 
@@ -112,6 +160,7 @@ struct PersonalDiscoveryHitView: View {
     let onSelect: () -> Void
     let onPlay: () -> Void
     let onSaveToCollection: (() -> Void)?
+    let onRetryPreview: (() -> Void)?
 
     init(
         hit: ManagedLibraryReply.Hit,
@@ -124,7 +173,8 @@ struct PersonalDiscoveryHitView: View {
         onPreviewHidden: @escaping () -> Void = {},
         onSelect: @escaping () -> Void,
         onPlay: @escaping () -> Void,
-        onSaveToCollection: (() -> Void)? = nil
+        onSaveToCollection: (() -> Void)? = nil,
+        onRetryPreview: (() -> Void)? = nil
     ) {
         self.hit = hit
         self.compact = compact
@@ -137,6 +187,7 @@ struct PersonalDiscoveryHitView: View {
         self.onSelect = onSelect
         self.onPlay = onPlay
         self.onSaveToCollection = onSaveToCollection
+        self.onRetryPreview = onRetryPreview
     }
 
     private var seconds: Double? {
@@ -150,6 +201,10 @@ struct PersonalDiscoveryHitView: View {
 
     private var resolvedPreviewState: PersonalPreviewCardState {
         previewState.resolved(hasImage: previewImage != nil)
+    }
+
+    private var retryActionState: PersonalPreviewRetryState {
+        resolvedPreviewState.retryActionState(selected: selected, hasImage: previewImage != nil)
     }
 
     var body: some View {
@@ -196,6 +251,10 @@ struct PersonalDiscoveryHitView: View {
                 Button("Play original", systemImage: "play.fill", action: onPlay)
                 if let onSaveToCollection {
                     Button("Save", systemImage: "bookmark", action: onSaveToCollection)
+                        .controlSize(.small)
+                }
+                if let onRetryPreview {
+                    PersonalPreviewRetryButton(state: retryActionState, action: onRetryPreview)
                         .controlSize(.small)
                 }
             }
@@ -248,6 +307,7 @@ struct PersonalResearchResults: View {
     let onSelect: (String) -> Void
     let onPlay: (ManagedLibraryReply.Hit) -> Void
     let onSave: (ManagedLibraryReply.Hit) -> Void
+    var onRetryPreview: ((ManagedLibraryReply.Hit) -> Void)? = nil
 
     @State private var sources: [ManagedLibraryReply.CatalogSource] = []
     @State private var sourceCatalogStatus = "Loading source catalog…"
@@ -301,7 +361,8 @@ struct PersonalResearchResults: View {
                             onPreviewVisible: { onPreviewVisible(selectedHit) },
                             onPreviewHidden: { onPreviewHidden(selectedHit.id) },
                             onSelect: { onSelect(selectedHit.id) },
-                            onPlay: { onPlay(selectedHit) }, onSaveToCollection: { onSave(selectedHit) })
+                            onPlay: { onPlay(selectedHit) }, onSaveToCollection: { onSave(selectedHit) },
+                            onRetryPreview: onRetryPreview.map { handler in { handler(selectedHit) } })
 
                         let local = ResearchResultProjection.candidateLocalHits(hits,
                             selectedOccurrenceID: selectedHit.occurrence_id,
