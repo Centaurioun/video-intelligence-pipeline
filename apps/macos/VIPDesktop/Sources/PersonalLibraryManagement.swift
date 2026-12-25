@@ -483,6 +483,12 @@ struct PersonalLibraryManagementView: View {
                         } else {
                             Text(previewStates[hit.id]?.resolved(hasImage: false).accessibilityDescription ?? "Loading selected sample preview…")
                                 .frame(maxWidth: .infinity, minHeight: 180)
+                            if previewStates[hit.id] != .loading {
+                                Button("Retry selected preview") {
+                                    previewStates[hit.id] = .notRequested
+                                    enqueuePreviewIfNeeded(hit)
+                                }
+                            }
                         }
                         let sourceLabel = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
                         Text("\(sourceLabel) · candidate-local indexed samples")
