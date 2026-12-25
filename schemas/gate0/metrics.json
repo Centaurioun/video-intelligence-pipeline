@@ -72,7 +72,10 @@
           "minimum": 0
         },
         "denominator": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "exclusiveMinimum": 0
         },
         "calculation_version": {

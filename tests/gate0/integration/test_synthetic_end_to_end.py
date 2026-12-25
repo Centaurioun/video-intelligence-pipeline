@@ -29,9 +29,9 @@ FIXTURE_ROOT = REPO_ROOT / "tests/gate0/fixtures/synthetic-input"
 REVIEW_ROOT = REPO_ROOT / "tests/gate0/fixtures/review-input"
 ARTIFACT_FILENAMES = (
     "source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl",
-    "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl",
-    "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl",
-    "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md",
+    "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "adjudicated_gold_events.jsonl",
+    "window_judgments.jsonl", "window_sample_manifest.jsonl", "run_manifest.json",
+    "ranked_candidates.jsonl", "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md",
 )
 STAGES = ("prepare", "inventory", "split", "label", "preflight", "extract", "embed", "rank")
 
@@ -124,7 +124,7 @@ class SyntheticEndToEndTest(unittest.TestCase):
         self.assertEqual(verdict["stop_reason_detail"], "SYNTHETIC_FIXTURE_NOT_AUTHORIZED_CORPUS")
 
         verifier = _run("scripts/verify-gate0.py", "--candidate-root", str(self.run_dir),
-                        "--foreign-keys", "--manifest-closure", "--artifact-count", "13")
+                        "--foreign-keys", "--manifest-closure", "--artifact-count", "14")
         self.assertEqual(verifier.returncode, 0, verifier.stderr)
         self.assertIn("foreign_keys=PASS", verifier.stdout)
         self.assertIn("manifest_closure=PASS", verifier.stdout)

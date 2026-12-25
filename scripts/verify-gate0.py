@@ -12,9 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from gate0.config import ConfigError, load_config  # noqa: E402
 from gate0.repeat import frozen_input_digest  # noqa: E402
-from gate0.contracts.validator import ContractError, validate_artifact_set  # noqa: E402
-
-ARTIFACT_FILENAMES = ("source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl", "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl", "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl", "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md")
+from gate0.contracts.validator import ARTIFACT_FILENAMES, ContractError, validate_artifact_set  # noqa: E402
 
 
 def iter_schema_refs(node: object) -> list[str]:
@@ -81,10 +79,10 @@ def validate_schema_payloads(root: Path, registry: dict[str, object], candidate_
         raise ValueError("--schema-payloads requires the jsonschema package") from exc
     artifacts = registry.get("artifacts")
     schemas = registry.get("schemas")
-    if not isinstance(artifacts, (list, tuple)) or tuple(artifacts) != ARTIFACT_FILENAMES or len(set(artifacts)) != 13:
-        raise ValueError("registry must contain the exact 13 artifact owners")
+    if not isinstance(artifacts, (list, tuple)) or tuple(artifacts) != ARTIFACT_FILENAMES or len(set(artifacts)) != 14:
+        raise ValueError("registry must contain the exact 14 artifact owners")
     if not isinstance(schemas, dict) or set(schemas) != set(ARTIFACT_FILENAMES):
-        raise ValueError("registry schema map must cover the exact 13 artifact owners")
+        raise ValueError("registry schema map must cover the exact 14 artifact owners")
     candidate = load_candidate_root(candidate_root)
     first_failure: str | None = None
     for name in ARTIFACT_FILENAMES:
@@ -124,7 +122,7 @@ def load_candidate_root(path: Path) -> dict[str, object]:
         raise ValueError("candidate root is not a directory")
     names = {p.name for p in path.iterdir() if p.is_file()}
     if names != set(ARTIFACT_FILENAMES):
-        raise ValueError("candidate root must contain exactly 13 result files")
+        raise ValueError("candidate root must contain exactly 14 result files")
     result: dict[str, object] = {}
     for name in ARTIFACT_FILENAMES:
         file = path / name
@@ -177,7 +175,7 @@ def validate_manifest_closure(candidate: dict[str, object]) -> None:
         raise ValueError("manifest closure requires run_manifest.json to be a JSON object")
     envelopes = manifest.get("artifact_envelopes")
     if not isinstance(envelopes, list) or len(envelopes) != len(ARTIFACT_FILENAMES):
-        raise ValueError("manifest closure requires one artifact envelope per owner (13)")
+        raise ValueError("manifest closure requires one artifact envelope per owner (14)")
     attempts = manifest.get("attempts", [])
     attempt_ids = {item.get("attempt_id") for item in attempts if isinstance(item, dict)}
     owners: dict[str, dict] = {}
@@ -204,7 +202,7 @@ def validate_manifest_closure(candidate: dict[str, object]) -> None:
         owners[owner] = envelope
         by_id[artifact_id] = envelope
     if set(owners) != set(ARTIFACT_FILENAMES):
-        raise ValueError("manifest closure requires one artifact envelope per owner (13)")
+        raise ValueError("manifest closure requires one artifact envelope per owner (14)")
     edges: dict[str, list[str]] = {}
     for owner, envelope in owners.items():
         refs = envelope.get("input_artifact_refs")
@@ -318,17 +316,17 @@ def main(argv: list[str] | None = None) -> int:
         try:
             registry = json.loads((root / "schemas/gate0/registry.json").read_text(encoding="utf-8"))
             artifacts = tuple(registry["artifacts"])
-            if artifacts != ARTIFACT_FILENAMES or len(set(artifacts)) != 13:
-                raise ValueError("registry must contain the exact 13 artifact owners")
+            if artifacts != ARTIFACT_FILENAMES or len(set(artifacts)) != 14:
+                raise ValueError("registry must contain the exact 14 artifact owners")
             if args.schemas:
                 for name, rel in registry["schemas"].items():
                     path = root / "schemas/gate0" / rel
                     if name not in ARTIFACT_FILENAMES or not path.is_file():
                         raise ValueError(f"missing schema for {name}")
             if args.artifact_count is not None:
-                if args.artifact_count != 13:
-                    raise ValueError("artifact count must be exactly 13")
-                print("artifact_count=13")
+                if args.artifact_count != 14:
+                    raise ValueError("artifact count must be exactly 14")
+                print("artifact_count=14")
             if args.foreign_keys:
                 if args.candidate_root is None:
                     raise ValueError("--candidate-root is required for semantic foreign-key validation")

@@ -69,8 +69,8 @@ def test_fixture_catalog_entries_have_required_oracle_fields():
         } <= fixture.keys()
 
 
-def test_run_result_contract_is_exactly_thirteen_and_policy_json_is_not_an_artifact():
-    assert len(ARTIFACT_FILENAMES) == 13
+def test_run_result_contract_is_exactly_fourteen_and_policy_json_is_not_an_artifact():
+    assert len(ARTIFACT_FILENAMES) == 14
     assert "policy.json" not in ARTIFACT_FILENAMES
     assert "config/gate0/default.json" not in ARTIFACT_FILENAMES
 

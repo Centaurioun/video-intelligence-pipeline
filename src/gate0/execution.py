@@ -74,6 +74,7 @@ from gate0.labels import (
     CANONICAL_TIME_DOMAINS as LABEL_TIME_DOMAINS,
     FAMILIES as LABEL_FAMILIES,
     PRESENCE as LABEL_PRESENCE,
+    build_adjudicated_gold_events,
     build_gold_events,
     build_queries,
     label_version_digest,
@@ -685,7 +686,7 @@ def _stage_prepare(run_dir: Path, run_id: str, corpus: Mapping[str, Any], labels
         },
         "label_isolation": {
             "ranker_inputs": [CORPUS_FILE, QUERY_VECTORS_FILE, "queries.jsonl"],
-            "ranker_excludes": [LABELS_FILE, "gold_events.jsonl", "window_judgments.jsonl"],
+            "ranker_excludes": [LABELS_FILE, "gold_events.jsonl", "adjudicated_gold_events.jsonl", "window_judgments.jsonl"],
         },
         "host_sandbox_observation": "NOT_OBSERVED",
         # D8: the closed per-run arm registry is declared at prepare time. Both
@@ -793,9 +794,12 @@ def _stage_label(run_dir: Path, manifest: dict[str, Any], labels: Mapping[str, A
     query_version = str(labels.get("query_version", "queries-synthetic-v1"))
     queries = build_queries(_query_rows(labels), _query_split(labels), query_version)
     label_version = label_version_digest([row["payload"] for row in queries])
-    gold = build_gold_events(_gold_inputs(labels), queries, label_version)
+    gold_inputs = _gold_inputs(labels)
+    gold = build_gold_events(gold_inputs, queries, label_version)
+    adjudicated_gold = build_adjudicated_gold_events(gold_inputs, queries, label_version)
     _write_jsonl_artifact(run_dir / "queries.jsonl", queries)
     _write_jsonl_artifact(run_dir / "gold_events.jsonl", gold)
+    _write_jsonl_artifact(run_dir / "adjudicated_gold_events.jsonl", adjudicated_gold)
     manifest["query_version"] = query_version
     manifest["label_version"] = label_version
     manifest["query_version_digest"] = label_version_digest([row["payload"] for row in queries])
@@ -933,7 +937,12 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
         return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL",
                     "reason": "QUERY_VERSION_DIGEST_MISMATCH",
                     "evidence_state": _manifest_evidence_state(manifest)}
-    gold = [json.loads(line)["payload"] for line in (run_dir / "gold_events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    adjudicated_gold_path = run_dir / "adjudicated_gold_events.jsonl"
+    if not adjudicated_gold_path.is_file():
+        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL",
+                    "reason": "ADJUDICATED_GOLD_MISSING",
+                    "evidence_state": _manifest_evidence_state(manifest)}
+    adjudicated_gold = [json.loads(line)["payload"] for line in adjudicated_gold_path.read_text(encoding="utf-8").splitlines() if line.strip()]
     candidates = [json.loads(line)["payload"] for line in (run_dir / "ranked_candidates.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     # The published ranked record carries no duplicate window coordinates (the
     # typed window record is canonical), so re-join them here for the metric
@@ -1005,7 +1014,7 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
                           ranking_digest=manifest["ranking_digest"], baseline_digest=manifest["baseline_digest"],
                           gold_version_digest=manifest["gold_version_digest"],
                           query_version_digest=manifest["query_version_digest"], validity="VALID",
-                          ranked_candidates=candidates, gold_events=gold,
+                          ranked_candidates=candidates, adjudicated_gold_events=adjudicated_gold,
                           coverage=manifest.get("target_counts"))
     except ValueError as exc:
         return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": f"EVALUATION:{exc}", "evidence_state": _manifest_evidence_state(manifest)}
@@ -1186,6 +1195,10 @@ def _publish_artifact_envelopes(run_dir: Path, manifest: dict[str, Any], config:
     envelopes["gold_events.jsonl"] = _envelope("gold_events.jsonl", payloads["gold_events.jsonl"], producer=producer,
                                                policy_id=processing_id, retention="DERIVED_RESTRICTED",
                                                inputs=(_ref(envelopes["queries.jsonl"]),))
+    envelopes["adjudicated_gold_events.jsonl"] = _envelope(
+        "adjudicated_gold_events.jsonl", payloads["adjudicated_gold_events.jsonl"], producer=producer,
+        policy_id=processing_id, retention="DERIVED_RESTRICTED",
+        inputs=(_ref(envelopes["gold_events.jsonl"]),))
     envelopes["window_sample_manifest.jsonl"] = _envelope(
         "window_sample_manifest.jsonl", payloads["window_sample_manifest.jsonl"], producer=producer,
         policy_id=processing_id, retention="DERIVED_REPLAYABLE", inputs=(_ref(envelopes["source_manifest.json"]),))
@@ -1199,7 +1212,7 @@ def _publish_artifact_envelopes(run_dir: Path, manifest: dict[str, Any], config:
     envelopes["metrics.json"] = _envelope(
         "metrics.json", payloads["metrics.json"], producer=producer, policy_id=processing_id,
         retention="DERIVED_REPLAYABLE",
-        inputs=(_ref(envelopes["gold_events.jsonl"]), _ref(envelopes["window_judgments.jsonl"]),
+        inputs=(_ref(envelopes["adjudicated_gold_events.jsonl"]), _ref(envelopes["window_judgments.jsonl"]),
                 _ref(envelopes["ranked_candidates.jsonl"])))
     envelopes["gate_decision.md"] = _envelope(
         "gate_decision.md", payloads["gate_decision.md"], producer=producer, policy_id=processing_id,

@@ -41,6 +41,7 @@ def _fixture(tmp_path: Path, *, unknown: str | None, reviewed_count: int = 24,
     ]
     (run_dir / "queries.jsonl").write_text("".join(json.dumps({"payload": q}) + "\n" for q in queries), encoding="utf-8")
     (run_dir / "gold_events.jsonl").write_text("", encoding="utf-8")
+    (run_dir / "adjudicated_gold_events.jsonl").write_text("", encoding="utf-8")
     (run_dir / "ranked_candidates.jsonl").write_text("", encoding="utf-8")
     sample_records = sorted([
         {"record_id": f"sample-{i}", "record_type": "sample_target", "record_schema_version": "gate0.v1",

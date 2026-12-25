@@ -57,9 +57,9 @@ import generated_media  # noqa: E402
 STAGES = ("prepare", "inventory", "split", "label", "preflight", "extract", "embed", "rank")
 ARTIFACT_FILENAMES = (
     "source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl",
-    "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl",
-    "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl",
-    "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md",
+    "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "adjudicated_gold_events.jsonl",
+    "window_judgments.jsonl", "window_sample_manifest.jsonl", "run_manifest.json",
+    "ranked_candidates.jsonl", "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md",
 )
 
 TOOLS_AVAILABLE = (

@@ -15,9 +15,9 @@ GATE_DECISION_PAYLOAD = {
     "metrics_digest", "threshold_digest", "authority", "reviewers", "decided_at",
 }
 
-def test_registry_is_exactly_the_closed_thirteen_artifact_set():
+def test_registry_is_exactly_the_closed_fourteen_artifact_set():
     registry = json.loads((SCHEMA_ROOT / "registry.json").read_text())
-    assert tuple(registry["artifacts"]) == ARTIFACT_FILENAMES and len(ARTIFACT_FILENAMES) == 13
+    assert tuple(registry["artifacts"]) == ARTIFACT_FILENAMES and len(ARTIFACT_FILENAMES) == 14
     assert set(registry["schemas"]) == set(ARTIFACT_FILENAMES)
     for name in ARTIFACT_FILENAMES:
         assert (SCHEMA_ROOT / registry["schemas"][name]).is_file()
@@ -51,16 +51,16 @@ def test_every_artifact_schema_is_closed_and_has_required_fields(artifact):
     assert schema.get("properties") and schema.get("required")
     _assert_closed(schema, artifact)
 
-def test_artifact_count_rejects_missing_and_fourteenth_result():
-    with pytest.raises(ContractError, match="exactly 13"):
+def test_artifact_count_rejects_missing_and_fifteenth_result():
+    with pytest.raises(ContractError, match="exactly 14"):
         validate_artifact_set(ARTIFACT_FILENAMES[:-1], {})
-    with pytest.raises(ContractError, match="exactly 13"):
+    with pytest.raises(ContractError, match="exactly 14"):
         validate_artifact_set(ARTIFACT_FILENAMES + ("unexpected.json",), {})
 
 def test_executable_verifier_wires_schema_and_count_checks():
-    result = subprocess.run([sys.executable, str(ROOT / "scripts/verify-gate0.py"), "--schemas", "--artifact-count=13"], cwd=ROOT, text=True, capture_output=True)
+    result = subprocess.run([sys.executable, str(ROOT / "scripts/verify-gate0.py"), "--schemas", "--artifact-count=14"], cwd=ROOT, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr + result.stdout
-    assert "artifact_count=13" in result.stdout
+    assert "artifact_count=14" in result.stdout
 
 def test_run_manifest_schema_resolves_sandbox_and_requires_residual_state_surface():
     schema = json.loads((SCHEMA_ROOT / "run_manifest.json").read_text())
@@ -361,4 +361,39 @@ def test_tombstoned_artifact_consumption_via_envelope_refs_fails():
         "artifact_type": "gate_decision.md",
     })
     with pytest.raises(ContractError, match="tombstoned"):
+        validate_artifact_set(candidate)
+
+
+def test_adjudicated_gold_unresolved_source_assertion_id_fails():
+    candidate = _fixture_candidate()
+    candidate["adjudicated_gold_events.jsonl"][0]["source_assertion_ids"] = [
+        "assertion_gold_1", "assertion_missing",
+    ]
+    with pytest.raises(ContractError, match="does not resolve to gold_events"):
+        validate_artifact_set(candidate)
+
+
+def test_adjudicated_gold_duplicate_or_wrong_arity_source_assertion_ids_fails():
+    candidate = _fixture_candidate()
+    candidate["adjudicated_gold_events.jsonl"][0]["source_assertion_ids"] = [
+        "assertion_gold_1", "assertion_gold_1",
+    ]
+    with pytest.raises(ContractError, match="distinct"):
+        validate_artifact_set(candidate)
+
+    candidate = _fixture_candidate()
+    candidate["adjudicated_gold_events.jsonl"][0]["source_assertion_ids"] = ["assertion_gold_1"]
+    with pytest.raises(ContractError, match="exactly two"):
+        validate_artifact_set(candidate)
+
+
+def test_adjudicated_gold_unknown_evidence_class_and_invalid_grade_fail():
+    candidate = _fixture_candidate()
+    candidate["adjudicated_gold_events.jsonl"][0]["evidence_class"] = "NOT_OBSERVED"
+    with pytest.raises(ContractError, match="evidence_class"):
+        validate_artifact_set(candidate)
+
+    candidate = _fixture_candidate()
+    candidate["adjudicated_gold_events.jsonl"][0]["grade"] = True
+    with pytest.raises(ContractError, match="grade"):
         validate_artifact_set(candidate)

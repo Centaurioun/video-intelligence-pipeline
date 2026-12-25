@@ -21,11 +21,14 @@ from gate0.failure import membership_digest
 ARTIFACT_FILENAMES = (
     "source_manifest.json", "discovery_authorizations.jsonl",
     "policy_decisions.jsonl", "split_manifest.json", "queries.jsonl",
-    "gold_events.jsonl", "window_judgments.jsonl",
-    "window_sample_manifest.jsonl", "run_manifest.json",
-    "ranked_candidates.jsonl", "runtime_and_failure_ledger.json",
-    "metrics.json", "gate_decision.md",
+    "gold_events.jsonl", "adjudicated_gold_events.jsonl",
+    "window_judgments.jsonl", "window_sample_manifest.jsonl",
+    "run_manifest.json", "ranked_candidates.jsonl",
+    "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md",
 )
+CANONICAL_EVIDENCE_CLASSES = frozenset({
+    "MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE",
+})
 
 DISCOVERY_TYPES = ("source_manifest", "discovery_authorization")
 DISCOVERY_OPERATIONS = {"DISCOVER", "HASH", "PROBE"}
@@ -73,7 +76,7 @@ def _artifact_payloads(candidate: Any) -> Mapping[str, Any]:
         _fail("candidate artifact set must be a mapping")
     names = tuple(candidate)
     if len(names) != len(ARTIFACT_FILENAMES) or set(names) != set(ARTIFACT_FILENAMES):
-        _fail("artifact set must contain exactly 13 named files")
+        _fail("artifact set must contain exactly 14 named files")
     return candidate
 
 
@@ -264,7 +267,7 @@ def _validate_arm_registry(run: Mapping[str, Any]) -> dict[str, str]:
 def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, Mapping[str, Any]]) -> None:
     """Validate the closed candidate graph beyond JSON Schema structure."""
     if len(envs) != len(ARTIFACT_FILENAMES) or set(envs) != set(ARTIFACT_FILENAMES):
-        _fail("candidate must provide one envelope for each of 13 artifact owners")
+        _fail("candidate must provide one envelope for each of 14 artifact owners")
     ids: dict[str, tuple[str, str]] = {}
     for name, env in envs.items():
         aid = _id(env.get("artifact_id"), f"{name} artifact_id")
@@ -308,6 +311,52 @@ def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, 
         env = envs.get(name) if name else None
         if env and env.get("availability_status") == "AVAILABLE":
             _fail("tombstoned artifact remains AVAILABLE")
+
+    gold_rows = _rows(candidate["gold_events.jsonl"])
+    adjudicated_rows = _rows(candidate["adjudicated_gold_events.jsonl"])
+    gold_by_assertion_id: dict[str, Mapping[str, Any]] = {}
+    for row in gold_rows:
+        aid = row.get("assertion_id")
+        if aid is not None:
+            aid_str = _id(aid, "gold_event assertion_id")
+            if aid_str in gold_by_assertion_id:
+                _fail("duplicate gold_event assertion_id")
+            gold_by_assertion_id[aid_str] = row
+        ev_class = row.get("evidence_class")
+        if ev_class is not None and (not isinstance(ev_class, str) or ev_class not in CANONICAL_EVIDENCE_CLASSES):
+            _fail("invalid gold_event evidence_class")
+    seen_adjudicated_ids: set[str] = set()
+    for row in adjudicated_rows:
+        adj_id = row.get("adjudicated_event_id")
+        if adj_id is not None:
+            adj_id_str = _id(adj_id, "adjudicated_gold_event adjudicated_event_id")
+            if adj_id_str in seen_adjudicated_ids:
+                _fail("duplicate adjudicated_gold_event id")
+            seen_adjudicated_ids.add(adj_id_str)
+        grade = row.get("grade")
+        if isinstance(grade, bool) or not isinstance(grade, int) or grade not in (0, 1, 2):
+            _fail("invalid adjudicated gold grade")
+        ev_class = row.get("evidence_class")
+        if not isinstance(ev_class, str) or ev_class not in CANONICAL_EVIDENCE_CLASSES:
+            _fail("invalid adjudicated gold evidence_class")
+        source_ids = row.get("source_assertion_ids")
+        if (not isinstance(source_ids, Sequence)
+                or isinstance(source_ids, (str, bytes, bytearray))
+                or len(source_ids) != 2):
+            _fail("adjudicated gold must reference exactly two source_assertion_ids")
+        resolved_ids = [_id(item, "adjudicated gold source_assertion_id") for item in source_ids]
+        if len(set(resolved_ids)) != 2:
+            _fail("adjudicated gold source_assertion_ids must be distinct")
+        reviewers: set[str] = set()
+        for source_id in resolved_ids:
+            raw_row = gold_by_assertion_id.get(source_id)
+            if raw_row is None:
+                _fail("adjudicated gold source_assertion_id does not resolve to gold_events")
+            reviewer = raw_row.get("reviewer_id")
+            if reviewer is not None:
+                reviewers.add(str(reviewer))
+        if reviewers and len(reviewers) != 2:
+            _fail("adjudicated gold source_assertion_ids must reference two distinct reviewers")
 
     sampling = _rows(candidate["window_sample_manifest.jsonl"])
     slots: set[str] = set(); ticks: set[tuple[Any, Any]] = set()
@@ -466,7 +515,7 @@ def validate_artifact_set(candidate: Any, refs: Mapping[str, Any] | None = None)
     if not isinstance(candidate, Mapping):
         names = tuple(candidate) if isinstance(candidate, Sequence) and not isinstance(candidate, (str, bytes, bytearray)) else ()
         if len(names) != len(ARTIFACT_FILENAMES) or set(names) != set(ARTIFACT_FILENAMES):
-            _fail("artifact set must contain exactly 13 named files")
+            _fail("artifact set must contain exactly 14 named files")
     if refs is not None:
         if not isinstance(refs, Mapping) or "artifacts" not in refs:
             _fail("foreign-key validation requires typed candidate artifacts")
