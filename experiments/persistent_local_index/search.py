@@ -62,6 +62,7 @@ from persistent_local_index.storage import (
 
 THUMBNAIL_PRESENT = "PRESENT"
 THUMBNAIL_MISSING = "MISSING"
+_SCORE_TILE_ROWS = 16_384
 
 
 @dataclass(frozen=True)
@@ -246,37 +247,51 @@ def _validate_query_arguments(
 
 
 _NATIVE_FLOAT32 = np.dtype(np.float32)
-_SCORE_TILE_ROWS = 16_384
+
+
+def _score_inputs(matrix: np.ndarray, query_vector: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Validate score geometry and convert the query to float32."""
+    matrix = np.asarray(matrix)
+    query_vector = np.asarray(query_vector)
+    if matrix.ndim != 2:
+        raise ValueError(f"VECTOR_SHAPE:{matrix.shape}")
+    if query_vector.ndim != 1 or query_vector.shape[0] != matrix.shape[1]:
+        raise ValueError(f"QUERY_SHAPE:{query_vector.shape}!={matrix.shape[1]}")
+    if matrix.dtype.kind not in "fiu" or query_vector.dtype.kind not in "fiu":
+        raise ValueError("VECTOR_DTYPE_INVALID")
+    query_f32 = np.asarray(query_vector, dtype=np.float32)
+    if not np.isfinite(query_f32).all():
+        raise ValueError("QUERY_NONFINITE")
+    return matrix, query_f32
+
+
+def _native_float32_scores(matrix: np.ndarray, query_f32: np.ndarray) -> np.ndarray:
+    """Score the native float32 view without copying the committed matrix."""
+    return matrix @ query_f32
+
+
+def _converted_tile_scores(matrix: np.ndarray, query_f32: np.ndarray) -> np.ndarray:
+    """Convert other byte orders and dtypes one bounded row range at a time."""
+    scores = np.empty(matrix.shape[0], dtype=np.float32)
+    for start in range(0, matrix.shape[0], _SCORE_TILE_ROWS):
+        end = min(start + _SCORE_TILE_ROWS, matrix.shape[0])
+        tile = np.asarray(matrix[start:end], dtype=np.float32)
+        scores[start:end] = tile @ query_f32
+        del tile
+    return scores
 
 
 def _scores_for(matrix: np.ndarray, query_vector: np.ndarray) -> np.ndarray:
-    """Exact cosine scores for a committed vector prefix.
-
-    Vectors and query are already L2-normalized before persistence, so cosine is
-    one float32 matvec promoted to float64 — the same arithmetic the reference
-    ``exact_top_k`` performs, so both paths agree bit-for-bit.
-
-    On native little-endian hosts the read-only ``"<f4"`` memmap already matches
-    ``np.float32``, so ``np.asarray(..., dtype=np.float32)`` creates a zero-copy
-    view directly over the mapped file buffer.  Non-native endian or non-float32
-    inputs fall back to row-tiled conversion so scoring never allocates a full
-    matrix copy on the heap or mutates read-only buffers.
-    """
-    row_count = int(matrix.shape[0])
-    if row_count == 0:
-        return np.empty(0, dtype=np.float64)
-
-    query_f32 = np.asarray(query_vector, dtype=np.float32)
-    if matrix.dtype == _NATIVE_FLOAT32:
-        matrix_f32 = np.asarray(matrix, dtype=np.float32)
-        return (matrix_f32 @ query_f32).astype(np.float64)
-
-    scores = np.empty(row_count, dtype=np.float64)
-    for start in range(0, row_count, _SCORE_TILE_ROWS):
-        end = min(start + _SCORE_TILE_ROWS, row_count)
-        tile = np.asarray(matrix[start:end], dtype=np.float32)
-        scores[start:end] = (tile @ query_f32).astype(np.float64)
-    return scores
+    """Compute exact float32 cosine scores and promote them to float64."""
+    with np.errstate(over="ignore", invalid="ignore"):
+        matrix, query_f32 = _score_inputs(matrix, query_vector)
+        if matrix.dtype == _NATIVE_FLOAT32:
+            scores = _native_float32_scores(matrix, query_f32)
+        else:
+            scores = _converted_tile_scores(matrix, query_f32)
+        if not np.isfinite(scores).all():
+            raise ValueError("SCORES_NONFINITE")
+    return scores.astype(np.float64)
 
 
 def _scores_for_batch(
@@ -302,22 +317,35 @@ def _scores_for_batch(
     if query_count == 1 or not allow_sgemm:
         return [_scores_for(matrix, queries[index]) for index in range(query_count)]
 
-    row_count = int(matrix.shape[0])
-    if row_count == 0:
-        return [np.empty(0, dtype=np.float64) for _ in range(query_count)]
+    with np.errstate(over="ignore", invalid="ignore"):
+        matrix = np.asarray(matrix)
+        if matrix.ndim != 2:
+            raise ValueError(f"VECTOR_SHAPE:{matrix.shape}")
+        if queries.ndim != 2 or queries.shape[1] != matrix.shape[1]:
+            raise ValueError(f"QUERY_SHAPE:{queries.shape}!={matrix.shape[1]}")
+        if matrix.dtype.kind not in "fiu" or queries.dtype.kind not in "fiu":
+            raise ValueError("VECTOR_DTYPE_INVALID")
+        queries_f32 = np.asarray(queries, dtype=np.float32)
+        if not np.isfinite(queries_f32).all():
+            raise ValueError("QUERY_NONFINITE")
 
-    queries_f32 = np.asarray(queries, dtype=np.float32)
-    if matrix.dtype == _NATIVE_FLOAT32:
-        matrix_f32 = np.asarray(matrix, dtype=np.float32)
-        batch = (matrix_f32 @ queries_f32.T).astype(np.float64)
-        return [np.ascontiguousarray(batch[:, index]) for index in range(query_count)]
+        row_count = int(matrix.shape[0])
+        if row_count == 0:
+            return [np.empty(0, dtype=np.float64) for _ in range(query_count)]
 
-    batch = np.empty((row_count, query_count), dtype=np.float64)
-    for start in range(0, row_count, _SCORE_TILE_ROWS):
-        end = min(start + _SCORE_TILE_ROWS, row_count)
-        tile = np.asarray(matrix[start:end], dtype=np.float32)
-        batch[start:end, :] = (tile @ queries_f32.T).astype(np.float64)
-    return [np.ascontiguousarray(batch[:, index]) for index in range(query_count)]
+        if matrix.dtype == _NATIVE_FLOAT32:
+            batch = matrix @ queries_f32.T
+        else:
+            batch = np.empty((row_count, query_count), dtype=np.float32)
+            for start in range(0, row_count, _SCORE_TILE_ROWS):
+                end = min(start + _SCORE_TILE_ROWS, row_count)
+                tile = np.asarray(matrix[start:end], dtype=np.float32)
+                batch[start:end, :] = tile @ queries_f32.T
+                del tile
+        if not np.isfinite(batch).all():
+            raise ValueError("SCORES_NONFINITE")
+    batch_f64 = batch.astype(np.float64)
+    return [np.ascontiguousarray(batch_f64[:, index]) for index in range(query_count)]
 
 
 def exact_top_k_indexed(
