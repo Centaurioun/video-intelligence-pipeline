@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections.abc import Sequence as AbcSequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
-import inspect
 import math
 from pathlib import Path
 import re
@@ -13,6 +12,12 @@ from typing import Literal, Sequence
 
 from gate0.inventory import InventoryPayload
 from . import local_semantic
+from ._attestation_dispatch import (
+    EngineQueryRequest,
+    invoke_engine_query,
+    invoke_multi_location_query,
+    validate_expected_attestation_sha256,
+)
 from .multi_source_index import _check_manifest_binding
 from .reels_contracts import (
     MULTI_SOURCE_HIT_STREAM_MISMATCH,
@@ -180,45 +185,6 @@ def _candidate_sort_key(cand: MultiSourceRetrievalCandidate) -> tuple[Any, ...]:
     )
 
 
-def _supports_expected_attestation_kwarg(fn: object) -> bool:
-    """Return True iff ``fn`` accepts ``expected_attestation_sha256`` by keyword."""
-    try:
-        sig = inspect.signature(fn)
-    except (TypeError, ValueError):
-        return False
-    param = sig.parameters.get("expected_attestation_sha256")
-    if param is not None and param.kind in (
-        inspect.Parameter.POSITIONAL_OR_KEYWORD,
-        inspect.Parameter.KEYWORD_ONLY,
-    ):
-        return True
-    return any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
-
-
-def _invoke_engine_query(
-    query_fn: object,
-    root_path: Path,
-    spec: object,
-    texts: Sequence[str],
-    text_embedder: object,
-    *,
-    top_k: int,
-    expected_attestation_sha256: str | None,
-) -> dict[str, Sequence[object]]:
-    if expected_attestation_sha256 is None:
-        return query_fn(root_path, spec, texts, text_embedder, top_k=top_k)  # type: ignore[operator]
-    if not _supports_expected_attestation_kwarg(query_fn):
-        raise ValueError("ENGINE_ATTESTATION_UNSUPPORTED")
-    return query_fn(  # type: ignore[operator]
-        root_path,
-        spec,
-        texts,
-        text_embedder,
-        top_k=top_k,
-        expected_attestation_sha256=expected_attestation_sha256,
-    )
-
-
 def retrieve_multi_source(
     index_root: str | Path,
     manifest: MultiSourceManifest,
@@ -254,11 +220,7 @@ def retrieve_multi_source(
         raise ValueError("SEMANTIC_SPACE_RUNTIME_MISMATCH")
     if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
         raise ValueError("INVALID_TOP_K")
-    if expected_attestation_sha256 is not None and (
-        not isinstance(expected_attestation_sha256, str)
-        or _SHA256_RE.fullmatch(expected_attestation_sha256) is None
-    ):
-        raise ValueError("ATTESTATION_DIGEST_INVALID")
+    validate_expected_attestation_sha256(expected_attestation_sha256)
     texts = [query] if isinstance(query, str) else list(query)
     if not texts or any(not isinstance(text, str) or not text.strip() for text in texts):
         raise ValueError("NO_QUERIES")
@@ -288,17 +250,17 @@ def retrieve_multi_source(
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
     _check_manifest_binding(root_path, manifest, generation_id, space_id)
+    query_request = EngineQueryRequest(
+        root_path=root_path,
+        spec=spec,
+        texts=texts,
+        text_embedder=runtime.text_embedder,
+        top_k=top_k,
+        expected_attestation_sha256=expected_attestation_sha256,
+    )
 
     if not allow_verified_multi_occurrence_attribution:
-        by_query = _invoke_engine_query(
-            engine.query,
-            root_path,
-            spec,
-            texts,
-            runtime.text_embedder,
-            top_k=top_k,
-            expected_attestation_sha256=expected_attestation_sha256,
-        )
+        by_query = invoke_engine_query(engine.query, query_request)
         candidates: list[MultiSourceRetrievalCandidate] = []
         for text in texts:
             if text not in by_query:
@@ -360,17 +322,7 @@ def retrieve_multi_source(
         )
 
     # Opt-in 6-way provenance-verified attribution
-    query_multi = getattr(engine, "query_multi_locations", None)
-    target_query = query_multi if callable(query_multi) else engine.query
-    by_query = _invoke_engine_query(
-        target_query,
-        root_path,
-        spec,
-        texts,
-        runtime.text_embedder,
-        top_k=top_k,
-        expected_attestation_sha256=expected_attestation_sha256,
-    )
+    by_query = invoke_multi_location_query(engine, query_request)
 
     all_candidates: list[MultiSourceRetrievalCandidate] = []
     for text in texts:
