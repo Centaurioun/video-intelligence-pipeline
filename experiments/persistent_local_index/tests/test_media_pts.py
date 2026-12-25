@@ -432,13 +432,11 @@ def _mock_showinfo_run(
     tmp_path: Path,
     timebase: str,
     entries: list[tuple[int, str]],
-    *,
-    banner: str = "ffmpeg version 6.1.1 Copyright",
 ) -> None:
     from types import SimpleNamespace
 
     lines = [
-        f"{banner}\n",
+        "ffmpeg version 6.1.1 Copyright\n",
         f"[Parsed_showinfo_1] config in time_base: {timebase}, frame_rate: 30000/1001\n",
     ]
     for idx, (pts, pts_time_str) in enumerate(entries):
@@ -462,7 +460,7 @@ def _mock_showinfo_run(
 
 
 @pytest.mark.parametrize(
-    ("timebase", "pts", "pts_time_str"),
+    "case",
     [
         # Exact zero
         ("1/90000", 0, "0"),
@@ -491,10 +489,11 @@ def _mock_showinfo_run(
     ],
 )
 def test_sampler_accepts_showinfo_6g_rounding_and_stores_exact_rational_pts_time(
-    monkeypatch, tmp_path: Path, timebase: str, pts: int, pts_time_str: str,
+    monkeypatch, tmp_path: Path, case: tuple[str, int, str],
 ) -> None:
     from fractions import Fraction
 
+    timebase, pts, pts_time_str = case
     num, den = (int(part) for part in timebase.split("/", 1))
     _mock_showinfo_run(monkeypatch, tmp_path, timebase, [(pts, pts_time_str)])
     frames = sample_one_pass(tmp_path / "long.mp4", 1.0, tmp_path / "stage")
@@ -508,7 +507,7 @@ def test_sampler_accepts_showinfo_6g_rounding_and_stores_exact_rational_pts_time
 
 
 @pytest.mark.parametrize(
-    ("timebase", "pts", "pts_time_str"),
+    "case",
     [
         # Zero PTS must only accept exact zero
         ("1/90000", 0, "0.000001"),
@@ -529,8 +528,9 @@ def test_sampler_accepts_showinfo_6g_rounding_and_stores_exact_rational_pts_time
     ],
 )
 def test_sampler_rejects_pts_time_exceeding_one_6g_ulp(
-    monkeypatch, tmp_path: Path, timebase: str, pts: int, pts_time_str: str,
+    monkeypatch, tmp_path: Path, case: tuple[str, int, str],
 ) -> None:
+    timebase, pts, pts_time_str = case
     _mock_showinfo_run(monkeypatch, tmp_path, timebase, [(pts, pts_time_str)])
     with pytest.raises(ValueError, match="SAMPLE_PTS_ROUNDTRIP_FAILED"):
         sample_one_pass(tmp_path / "bad.mp4", 1.0, tmp_path / "stage")
