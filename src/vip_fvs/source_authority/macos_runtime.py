@@ -19,6 +19,12 @@ from .macos_protocol import NativeAuthorityError, NativeErrorCode
 _MAX_STREAM_BYTES = 4096
 
 
+def _require_request_bytes(value: object) -> bytes:
+    if not isinstance(value, bytes):
+        raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "native helper request must be bytes")
+    return value
+
+
 def _stop_process(process: subprocess.Popen) -> None:
     """Reap the helper even when an interactive request is interrupted."""
     try:
@@ -36,15 +42,15 @@ def _stop_process(process: subprocess.Popen) -> None:
 
 
 def _run_helper(argv, *, input, capture_output, timeout, check, shell, env=None):
+    pending = memoryview(_require_request_bytes(input))
+    stdout, stderr = bytearray(), bytearray()
     # Keep the controlling terminal available to the helper's /dev/tty prompt.
     process = subprocess.Popen(
         argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         shell=shell, env=env,
     )
-    deadline = time.monotonic() + timeout
-    stdout, stderr = bytearray(), bytearray()
-    pending = memoryview(input)
     try:
+        deadline = time.monotonic() + timeout
         with selectors.DefaultSelector() as selector:
             for stream, event, label in (
                 (process.stdin, selectors.EVENT_WRITE, "stdin"),
@@ -148,6 +154,7 @@ def _validate_deployment(runtime: HelperRuntime, resolved: Path) -> None:
 
 
 def invoke_helper(runtime: HelperRuntime, executable: Path, request: bytes) -> subprocess.CompletedProcess[bytes]:
+    request = _require_request_bytes(request)
     try:
         operation = json.loads(request).get("operation")
     except (ValueError, AttributeError, TypeError):
