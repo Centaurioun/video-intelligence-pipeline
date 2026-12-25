@@ -387,63 +387,40 @@ _STREAM_INSPECTION_ERRORS = {
     "invalid box": "SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID",
     "invalid large-size box": "SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID",
 }
-_REQUIRED_MANIFEST_FIELDS = frozenset({
-    "schema_version", "snapshot_id", "source_locator", "source_revision_id",
-    "authorization_id", "snapshot_sha256", "source_byte_count",
-    "max_source_bytes", "max_store_bytes", "retention", "threat_model",
-    "manifest_sha256",
-})
-_MANIFEST_THREAT_MODEL = (
-    "protects_against_other_users_and_accidental_changes_not_malicious_same_user_processes"
-)
 
 
-def _read_manifest_bytes_nofollow(manifest_path: Path) -> bytes:
-    """Read a 0o400 manifest file (<= 1 MiB) through an O_NOFOLLOW descriptor."""
-    manifest_fd = _open_regular_nofollow(manifest_path)
+def _close_open_fds(fds: tuple[int, ...]) -> None:
+    for fd in fds:
+        if fd < 0:
+            continue
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
+def _unlink_stage_file(child: Path) -> None:
+    if not child.is_file() or child.is_symlink():
+        return
     try:
-        manifest_stat = os.fstat(manifest_fd)
-        if stat.S_IMODE(manifest_stat.st_mode) != 0o400:
-            raise _error("SNAPSHOT_FILE_PERMISSIONS_UNSAFE")
-        if manifest_stat.st_size > 1024 * 1024:
-            raise _error("SNAPSHOT_MANIFEST_TOO_LARGE")
-        chunks: list[bytes] = []
-        total = 0
-        while True:
-            block = os.read(manifest_fd, 65536)
-            if not block:
-                break
-            total += len(block)
-            if total > 1024 * 1024:
-                raise _error("SNAPSHOT_MANIFEST_TOO_LARGE")
-            chunks.append(block)
-        return b"".join(chunks)
-    finally:
-        os.close(manifest_fd)
+        child.chmod(0o600)
+        child.unlink()
+    except OSError:
+        pass
 
 
-def _validate_manifest_fields(manifest: Any, snapshot_id: str) -> None:
-    """Validate schema v1 manifest keys, types, and invariants."""
-    if not isinstance(manifest, dict) or set(manifest) != _REQUIRED_MANIFEST_FIELDS:
-        raise _error("SNAPSHOT_MANIFEST_MISMATCH")
-    if (type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1
-            or manifest["snapshot_id"] != snapshot_id
-            or manifest["retention"] != "retain_while_evidence_replayable"
-            or manifest["threat_model"] != _MANIFEST_THREAT_MODEL):
-        raise _error("SNAPSHOT_MANIFEST_MISMATCH")
-    locator = manifest["source_locator"]
-    auth_id = manifest["authorization_id"]
-    rev_id = manifest["source_revision_id"]
-    if (not isinstance(locator, str) or not Path(locator).is_absolute()
-            or not isinstance(auth_id, str) or not auth_id.strip()):
-        raise _error("SNAPSHOT_MANIFEST_MISMATCH")
-    if rev_id is not None and (not isinstance(rev_id, str) or not rev_id.strip()):
-        raise _error("SNAPSHOT_MANIFEST_MISMATCH")
-    if (not _digest(manifest["snapshot_sha256"]) or not _digest(manifest["manifest_sha256"])
-            or type(manifest["source_byte_count"]) is not int or manifest["source_byte_count"] < 0
-            or type(manifest["max_source_bytes"]) is not int or manifest["max_source_bytes"] <= 0
-            or type(manifest["max_store_bytes"]) is not int or manifest["max_store_bytes"] <= 0):
-        raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+def _cleanup_unpublished_stage(stage_dir: Path, published: bool) -> None:
+    if published or stage_dir.is_symlink():
+        return
+    if not stage_dir.exists():
+        return
+    # This path is a fresh UUID created by this call only.
+    for child in stage_dir.iterdir():
+        _unlink_stage_file(child)
+    try:
+        stage_dir.rmdir()
+    except OSError:
+        pass
 
 
 def _read_snapshot_bytes(
@@ -555,9 +532,9 @@ class SourceSnapshotStore:
         except OSError as exc:
             raise _error("SNAPSHOT_STORE_LOCK_UNAVAILABLE") from exc
         _fsync_dir(self.root)
-        # Lightweight rebuildable lookup map: (snapshot_sha256, source_locator) -> [snapshot_id, ...]
-        self._manifest_index: dict[tuple[str, str], list[str]] = {}
-        self._indexed_snapshot_ids: dict[str, tuple[str, str]] = {}
+        from vip_fvs.snapshot_manifest_index import SnapshotManifestIndex
+
+        self._manifest_index = SnapshotManifestIndex(self.snapshots)
 
     def _lock(self) -> int:
         fd = os.open(self.lock_path, os.O_RDWR | getattr(os, "O_NOFOLLOW", 0))
@@ -694,7 +671,7 @@ class SourceSnapshotStore:
                 )
                 try:
                     self.verify(result)
-                    self._record_manifest_index_entry(
+                    self._manifest_index.record(
                         snapshot_dir.name, snapshot_sha256, str(source),
                     )
                     return result
@@ -710,25 +687,8 @@ class SourceSnapshotStore:
             except OSError as exc:
                 raise _error("SOURCE_SNAPSHOT_CAPTURE_FAILED") from exc
         finally:
-            for fd in (out_fd, source_fd, stage_fd):
-                if fd >= 0:
-                    try:
-                        os.close(fd)
-                    except OSError:
-                        pass
-            if not published and stage_dir.exists() and not stage_dir.is_symlink():
-                # This path is a fresh UUID created by this call only.
-                for child in stage_dir.iterdir():
-                    if child.is_file() and not child.is_symlink():
-                        try:
-                            child.chmod(0o600)
-                            child.unlink()
-                        except OSError:
-                            pass
-                try:
-                    stage_dir.rmdir()
-                except OSError:
-                    pass
+            _close_open_fds((out_fd, source_fd, stage_fd))
+            _cleanup_unpublished_stage(stage_dir, published)
             fcntl.flock(lock_fd, fcntl.LOCK_UN)
             os.close(lock_fd)
 
@@ -787,82 +747,12 @@ class SourceSnapshotStore:
         if supplied_manifest_digest != calculated:
             raise _error("SNAPSHOT_MANIFEST_DIGEST_MISMATCH")
 
-    def _record_manifest_index_entry(
-        self, snapshot_id: str, snapshot_sha256: str, source_locator: str,
-    ) -> None:
-        key = (snapshot_sha256, source_locator)
-        prior_key = self._indexed_snapshot_ids.get(snapshot_id)
-        if prior_key is not None and prior_key != key:
-            prior_ids = self._manifest_index.get(prior_key)
-            if prior_ids and snapshot_id in prior_ids:
-                prior_ids.remove(snapshot_id)
-                if not prior_ids:
-                    self._manifest_index.pop(prior_key, None)
-        bucket = self._manifest_index.setdefault(key, [])
-        if snapshot_id not in bucket:
-            bucket.append(snapshot_id)
-            bucket.sort()
-        self._indexed_snapshot_ids[snapshot_id] = key
-
-    def _evict_manifest_index_entry(self, snapshot_id: str) -> None:
-        key = self._indexed_snapshot_ids.pop(snapshot_id, None)
-        if key is None:
-            return
-        bucket = self._manifest_index.get(key)
-        if bucket and snapshot_id in bucket:
-            bucket.remove(snapshot_id)
-            if not bucket:
-                self._manifest_index.pop(key, None)
-
-    def _read_and_validate_manifest(self, snapshot_id: str) -> tuple[dict[str, Any], str]:
-        """Read and validate one candidate's ``manifest.json`` without hashing media bytes."""
-        if not isinstance(snapshot_id, str) or re.fullmatch(r"[0-9a-f]{32}", snapshot_id) is None:
-            raise _error("SNAPSHOT_ID_INVALID")
-        snapshot_dir = self.snapshots / snapshot_id
-        _owned_private_dir(snapshot_dir, create=False)
+    def _load_verified_candidate(self, snapshot_id: str) -> VerifiedSourceSnapshot | None:
         try:
-            manifest_bytes = _read_manifest_bytes_nofollow(snapshot_dir / "manifest.json")
-            manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
-            manifest = json.loads(manifest_bytes)
+            return self.load_verified_snapshot(snapshot_id)
         except SourceSnapshotError:
-            raise
-        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-            raise _error("SNAPSHOT_EVIDENCE_UNREADABLE") from exc
-
-        _validate_manifest_fields(manifest, snapshot_id)
-        body = dict(manifest)
-        supplied_manifest_digest = body.pop("manifest_sha256", None)
-        calculated = hashlib.sha256(
-            json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-        ).hexdigest()
-        if supplied_manifest_digest != calculated:
-            raise _error("SNAPSHOT_MANIFEST_DIGEST_MISMATCH")
-        return manifest, manifest_sha256
-
-    def _sync_manifest_index(self) -> None:
-        """Synchronize the in-memory manifest lookup map with disk snapshot directories."""
-        if not self.snapshots.is_dir():
-            self._manifest_index.clear()
-            self._indexed_snapshot_ids.clear()
-            return
-        current_ids = {
-            candidate.name
-            for candidate in self.snapshots.iterdir()
-            if _is_snapshot_candidate(candidate)
-        }
-        stale_ids = [sid for sid in self._indexed_snapshot_ids if sid not in current_ids]
-        for sid in stale_ids:
-            self._evict_manifest_index_entry(sid)
-        for sid in sorted(current_ids):
-            if sid in self._indexed_snapshot_ids:
-                continue
-            try:
-                manifest, _manifest_sha256 = self._read_and_validate_manifest(sid)
-            except SourceSnapshotError:
-                continue
-            self._record_manifest_index_entry(
-                sid, manifest["snapshot_sha256"], manifest["source_locator"],
-            )
+            self._manifest_index.evict(snapshot_id)
+            return None
 
     def find_verified_snapshot(
         self,
@@ -882,38 +772,15 @@ class SourceSnapshotStore:
         locator_str = str(Path(source_locator).expanduser().absolute())
         if not self.snapshots.is_dir():
             return None
-        self._sync_manifest_index()
         expected_identity = (
             locator_str,
             expected_sha256,
             str(authorization_id),
             source_revision_id,
         )
-        candidate_ids = list(self._manifest_index.get((expected_sha256, locator_str), ()))
-        for snapshot_id in candidate_ids:
-            try:
-                manifest, _manifest_sha256 = self._read_and_validate_manifest(snapshot_id)
-            except SourceSnapshotError:
-                self._evict_manifest_index_entry(snapshot_id)
-                continue
-            manifest_identity = (
-                manifest["source_locator"],
-                manifest["snapshot_sha256"],
-                manifest["authorization_id"],
-                manifest["source_revision_id"],
-            )
-            if manifest_identity != expected_identity:
-                if (manifest["snapshot_sha256"], manifest["source_locator"]) != (expected_sha256, locator_str):
-                    self._record_manifest_index_entry(
-                        snapshot_id, manifest["snapshot_sha256"], manifest["source_locator"],
-                    )
-                continue
-            try:
-                snapshot = self.load_verified_snapshot(snapshot_id)
-            except SourceSnapshotError:
-                self._evict_manifest_index_entry(snapshot_id)
-                continue
-            if _snapshot_matches(snapshot, expected_identity):
+        for snapshot_id in self._manifest_index.matching_candidates(expected_identity):
+            snapshot = self._load_verified_candidate(snapshot_id)
+            if snapshot is not None and _snapshot_matches(snapshot, expected_identity):
                 return snapshot
         return None
 

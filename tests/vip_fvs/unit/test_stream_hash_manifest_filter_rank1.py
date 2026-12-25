@@ -38,10 +38,9 @@ def _capture_blob(
     store: SourceSnapshotStore,
     src: Path,
     blob: bytes,
-    *,
-    authorization_id: str = "auth:synthetic",
-    source_revision_id: str | None = "rev:synthetic",
+    identity: tuple[str, str | None] = ("auth:synthetic", "rev:synthetic"),
 ):
+    authorization_id, source_revision_id = identity
     src.write_bytes(blob)
     return src, store.capture(
         src,
@@ -49,6 +48,13 @@ def _capture_blob(
         authorization_id=authorization_id,
         source_revision_id=source_revision_id,
     )
+
+
+def _forbid_read_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _forbidden(self: Path) -> bytes:
+        raise AssertionError(f"Path.read_bytes must not be called: {self}")
+
+    monkeypatch.setattr(pathlib.Path, "read_bytes", _forbidden)
 
 
 # ---------------------------------------------------------------------------
@@ -67,11 +73,7 @@ def test_find_verified_snapshot_hashes_only_manifest_matched_candidates(
     for i in range(12):
         blob = f"synthetic-video-payload-{i:02d}-".encode() + bytes([i]) * 2048
         src, snap = _capture_blob(
-            store,
-            tmp_path / f"vid-{i:02d}.mp4",
-            blob,
-            authorization_id=f"auth:{i:02d}",
-            source_revision_id=f"rev:{i:02d}",
+            store, tmp_path / f"vid-{i:02d}.mp4", blob, (f"auth:{i:02d}", f"rev:{i:02d}"),
         )
         captured.append((src, blob, snap))
 
@@ -160,24 +162,28 @@ def test_find_verified_snapshot_fails_closed_on_tampered_payload_or_manifest(
 
 
 # ---------------------------------------------------------------------------
-# 2. Streaming SHA-256 in core_analysis.py (no full-file read_bytes)
+# 2. Streaming SHA-256 helpers (no full-file Path.read_bytes)
 # ---------------------------------------------------------------------------
 
 
-def test_core_analysis_streaming_hash_never_calls_read_bytes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("hash_fn", "payload_kib"),
+    [
+        (core_analysis._sha256_file_streaming, 1536),
+        (iso_bmff_stream.sha256_file_streaming, 1200),
+    ],
+)
+def test_streaming_hash_helpers_never_call_read_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hash_fn, payload_kib: int,
 ) -> None:
-    """_sha256_file_streaming computes exact SHA-256 across >1 MiB files without Path.read_bytes."""
+    """Streaming SHA-256 helpers compute exact digests across >1 MiB files without Path.read_bytes."""
     source = tmp_path / "large.bin"
-    payload = b"Z" * (1536 * 1024)  # 1.5 MiB
+    payload = b"Z" * (payload_kib * 1024)
     source.write_bytes(payload)
     expected = hashlib.sha256(payload).hexdigest()
 
-    def forbidden_read_bytes(self: Path) -> bytes:
-        raise AssertionError(f"Path.read_bytes must not be called: {self}")
-
-    monkeypatch.setattr(pathlib.Path, "read_bytes", forbidden_read_bytes)
-    assert core_analysis._sha256_file_streaming(source) == expected
+    _forbid_read_bytes(monkeypatch)
+    assert hash_fn(source) == expected
 
 
 # ---------------------------------------------------------------------------
@@ -222,10 +228,7 @@ def test_streaming_temporal_binding_bounds_ram_for_large_mdat_payload(
         source_revision_id="rev:large",
     )
 
-    def forbidden_read_bytes(self: Path) -> bytes:
-        raise AssertionError(f"Path.read_bytes must not be called: {self}")
-
-    monkeypatch.setattr(pathlib.Path, "read_bytes", forbidden_read_bytes)
+    _forbid_read_bytes(monkeypatch)
 
     tracemalloc.start()
     try:
@@ -252,19 +255,17 @@ def test_streaming_temporal_binding_bounds_ram_for_large_mdat_payload(
     assert measured["pts_ticks"] == (0, 40, 120, 120)
 
 
-def test_streaming_failure_injection_oversized_moov_truncated_read_and_invalid_bounds(
+def test_streaming_failure_injection_oversized_moov_and_truncated_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Fail-closed accounting for oversized moov, truncated read, invalid top-level bounds, and quotas."""
+    """Fail-closed accounting for oversized moov metadata cap and truncated OS reads."""
     base_mp4 = build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40, 40))
 
-    # 1. Oversized moov metadata cap fails closed with SNAPSHOT_TEMPORAL_METADATA_TOO_LARGE.
     moov_file = tmp_path / "moov.mp4"
     moov_file.write_bytes(base_mp4)
     with pytest.raises(SourceSnapshotError, match="SNAPSHOT_TEMPORAL_METADATA_TOO_LARGE"):
         source_snapshot._read_snapshot_bytes(moov_file, limit=len(base_mp4), max_moov_bytes=16)
 
-    # 2. Truncated read (EOF before fstat size) fails closed with SNAPSHOT_READ_INCOMPLETE.
     real_os_read = os.read
     truncated_once = False
 
@@ -278,22 +279,23 @@ def test_streaming_failure_injection_oversized_moov_truncated_read_and_invalid_b
     monkeypatch.setattr(iso_bmff_stream.os, "read", short_read)
     with pytest.raises(SourceSnapshotError, match="SNAPSHOT_READ_INCOMPLETE"):
         source_snapshot._read_snapshot_bytes(moov_file, limit=len(base_mp4))
-    monkeypatch.setattr(iso_bmff_stream.os, "read", real_os_read)
 
-    # 3. Invalid top-level box bounds (declared box extends past EOF) fails closed.
+
+def test_streaming_failure_injection_invalid_bounds_and_store_quota(tmp_path: Path) -> None:
+    """Fail-closed accounting for invalid top-level box bounds, trailing bytes, and store quota."""
+    base_mp4 = build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40, 40))
+
     bad_top_level = base_mp4 + struct.pack(">I4s", 1024, b"free") + b"short"
     bad_file = tmp_path / "bad-top-level.mp4"
     bad_file.write_bytes(bad_top_level)
     with pytest.raises(SourceSnapshotError, match="SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID"):
         source_snapshot._read_snapshot_bytes(bad_file, limit=len(bad_top_level))
 
-    # 4. Trailing sub-header bytes (< 8 bytes) fail closed.
     trailing_file = tmp_path / "trailing.mp4"
     trailing_file.write_bytes(base_mp4 + b"123")
     with pytest.raises(SourceSnapshotError, match="SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID"):
         source_snapshot._read_snapshot_bytes(trailing_file, limit=len(base_mp4) + 3)
 
-    # 5. Store quota exhaustion fails closed with STORE_QUOTA_EXCEEDED.
     tight_store = SourceSnapshotStore(
         tmp_path / "tight-store", max_source_bytes=64_000, max_store_bytes=1024,
     )
@@ -305,19 +307,3 @@ def test_streaming_failure_injection_oversized_moov_truncated_read_and_invalid_b
             expected_sha256=hashlib.sha256(b"X" * 2048).hexdigest(),
             authorization_id="auth:quota",
         )
-
-
-def test_iso_bmff_sha256_file_streaming_without_read_bytes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """vip_fvs.iso_bmff_stream.sha256_file_streaming hashes via 1 MiB reads, not read_bytes."""
-    source = tmp_path / "resolved.mp4"
-    payload = b"R" * (1200 * 1024)
-    source.write_bytes(payload)
-    digest = hashlib.sha256(payload).hexdigest()
-
-    def forbidden_read_bytes(self: Path) -> bytes:
-        raise AssertionError(f"Path.read_bytes must not be called: {self}")
-
-    monkeypatch.setattr(pathlib.Path, "read_bytes", forbidden_read_bytes)
-    assert iso_bmff_stream.sha256_file_streaming(source) == digest
