@@ -181,6 +181,7 @@ def native_verifier(helper: Path) -> MacOSSignatureVerifier:
     ))
 
 
+@pytest.mark.macos_only
 def test_auth2_package1_canonical_bytes_verify_through_native_helper(native_helper: Path):
     instance = native_verifier(native_helper)
     assert instance.verify(VECTOR_PUBLIC_KEY, VECTOR_MESSAGE, VECTOR_SIGNATURE) is True
@@ -226,6 +227,7 @@ def test_auth2_package1_canonical_bytes_verify_through_native_helper(native_help
     assert verified.revocation_checked is False
 
 
+@pytest.mark.macos_only
 def test_auth2_native_helper_capabilities_and_identity_fail_closed(native_helper: Path):
     capability_run = subprocess.run(
         [str(native_helper)],
@@ -249,6 +251,7 @@ def test_auth2_native_helper_capabilities_and_identity_fail_closed(native_helper
     assert identity_error.value.code is NativeErrorCode.HELPER_IDENTITY_INVALID
 
 
+@pytest.mark.macos_only
 def test_auth2_native_helper_rejects_unsupported_and_duplicate_requests(native_helper: Path):
     instance = native_verifier(native_helper)
     bad_algorithm = {
@@ -283,6 +286,7 @@ def test_auth2_native_helper_rejects_unsupported_and_duplicate_requests(native_h
     assert json.loads(duplicate.stdout)["code"] == "INVALID_INPUT"
 
 
+@pytest.mark.macos_only
 def test_auth2_native_helper_rejects_changed_message_and_signature(native_helper: Path):
     instance = native_verifier(native_helper)
     assert instance.verify(VECTOR_PUBLIC_KEY, VECTOR_MESSAGE + b"x", VECTOR_SIGNATURE) is False

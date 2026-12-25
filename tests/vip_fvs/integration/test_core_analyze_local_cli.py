@@ -4,6 +4,7 @@ import json
 import hashlib
 from fractions import Fraction
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -95,8 +96,8 @@ def test_real_without_fake_refuses_before_media_or_model_access_in_fresh_process
 
 
 def test_generated_media_cli_publishes_snapshot_bound_multihit_report_and_topk_saturation(tmp_path):
-    ffmpeg = "/opt/homebrew/bin/ffmpeg"
-    ffprobe = "/opt/homebrew/bin/ffprobe"
+    ffmpeg = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+    ffprobe = shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe"
     if not Path(ffmpeg).is_file() or not Path(ffprobe).is_file():
         pytest.skip("generated synthetic media verification requires installed FFmpeg/ffprobe")
     source = tmp_path / "synthetic.mp4"
@@ -160,8 +161,8 @@ def test_generated_media_cli_publishes_snapshot_bound_multihit_report_and_topk_s
 
 
 def test_generated_media_cli_publishes_zero_match_for_empty_injected_query(tmp_path, monkeypatch, capsys):
-    ffmpeg = "/opt/homebrew/bin/ffmpeg"
-    ffprobe = "/opt/homebrew/bin/ffprobe"
+    ffmpeg = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+    ffprobe = shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe"
     if not Path(ffmpeg).is_file() or not Path(ffprobe).is_file():
         pytest.skip("generated synthetic media verification requires installed FFmpeg/ffprobe")
     source = tmp_path / "synthetic.mp4"

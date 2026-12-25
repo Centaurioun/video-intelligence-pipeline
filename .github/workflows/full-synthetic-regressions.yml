@@ -1,0 +1,86 @@
+name: Full synthetic regressions (3.11 / 3.14)
+
+# Directory-level Linux synthetic regression lane covering all active non-parked
+# Python test directories outside Gate-0 and Gate-2:
+#   - tests/gate1
+#   - tests/retrieval_quality
+#   - tests/scripts
+#   - tests/vip_controller
+#   - tests/vip_fvs
+#
+# Scope boundaries:
+# - tests/gate0 remains in `.github/workflows/gate0-broad-synthetic-regressions.yml`
+#   and `.github/workflows/gate0-d1-integrated-regressions.yml`.
+# - tests/gate2 remains in `.github/workflows/gate2-receipt-report-regressions.yml`.
+# - Parked tests/gate3/ is intentionally excluded from this directory list.
+# - Historical PR #258 and PR #265 workflows (python-synthetic-smoke.yml and
+#   canonical-history-regressions.yml) remain untouched.
+# - Platform-specific or non-synthetic tests are excluded only via registered
+#   strict pytest markers (`macos_only`, `requires_model`, `requires_authentic_media`)
+#   configured in `pytest.ini` (`--strict-markers`).
+# - Separate lanes (not executed here; pending explicit Owner approval):
+#   * Native macOS Swift tests under `native/source-authority` (`swift test` on macos-latest).
+#   * Live workspace audit checks (`scripts/verify-workspace.sh`).
+#
+# Checkout depth is load-bearing: `tests/scripts/` includes canonical-history
+# and workspace verification tests that inspect preserved Git history objects.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-synthetic-regressions-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-synthetic-regressions:
+    name: Full synthetic suite / Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.14']
+
+    steps:
+      - name: Check out the repository with complete history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements/gate0.lock
+
+      - name: Install system FFmpeg for generated-media synthetic tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Install locked test prerequisites only (no model weights)
+        run: |
+          python -m pip install -r requirements/gate0.lock
+          python -m pip install 'jsonschema==4.26.0' 'numpy>=2.3,<3' 'pillow>=11.1,<13'
+
+      - name: Run directory-level synthetic regressions with strict marker exclusions
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          python -m pytest -q -rs \
+            -m "not macos_only and not requires_model and not requires_authentic_media" \
+            tests/gate1 \
+            tests/retrieval_quality \
+            tests/scripts \
+            tests/vip_controller \
+            tests/vip_fvs
