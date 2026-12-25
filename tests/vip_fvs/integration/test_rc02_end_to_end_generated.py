@@ -1223,3 +1223,117 @@ def test_9_a4_library_playback_enriches_relative_path_and_fails_closed_on_drift(
             store.close()
         env["jobs"].close()
         env["registry"].close()
+
+
+def test_10_on_demand_preview_probes_showinfo_pts_on_nonzero_start_vfr_and_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """_extract_on_demand verifies decoded showinfo timebase and integer PTS on synthetic
+    non-zero start_pts / VFR clips and fails closed to UNAVAILABLE when verification fails."""
+    import vip_fvs.personal_preview_adapter as preview_adapter
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if ffmpeg is None or ffprobe is None:
+        pytest.skip("ffmpeg/ffprobe not available")
+    monkeypatch.setenv("VIP_FFMPEG", ffmpeg)
+    monkeypatch.setenv("VIP_FFPROBE", ffprobe)
+
+    state = tmp_path / "state"
+    state.mkdir(parents=True, mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+    (state / "stage").mkdir(mode=0o700)
+
+    lib_dir = (tmp_path / "library").resolve()
+    lib_dir.mkdir(mode=0o700)
+    clip = lib_dir / "nonzero_vfr.mp4"
+    # Synthesize a clip with a non-zero start_pts via output_ts_offset (1.5s) and VFR-compatible mp4.
+    subprocess.run(
+        [
+            ffmpeg, "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc2=s=64x64:d=3:r=5",
+            "-vf", "setpts='if(eq(N,0),0,if(eq(N,1),0.3/TB,if(eq(N,2),1.1/TB,PTS)))'",
+            "-fps_mode", "vfr",
+            "-output_ts_offset", "1.5",
+            "-c:v", "mpeg4", "-pix_fmt", "yuv420p",
+            str(clip),
+        ],
+        check=True,
+        timeout=30,
+    )
+
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    service = DeliveryService(state, registry, jobs, client=None, allowed=None, desktop=True)
+    preview_service = PersonalPreviewService(state, service=service)
+    service.preview_service = preview_service
+    created = service.desktop("library_create", {"path": str(lib_dir)})
+    library_id = created["library_id"]
+    source = InventoryRoot.create(lib_dir, library_id)
+    job = jobs.begin_preparation(library_id)
+
+    class _StubWorker:
+        def request(self, _request, *, timeout):
+            return {"kind": "result", "result": {"vectors": [[1.0] + [0.0] * 767]}}
+
+    sock_dir_base = "/private/tmp" if Path("/private/tmp").is_dir() else "/tmp"
+    with tempfile.TemporaryDirectory(dir=sock_dir_base) as sock_dir:
+        sock_path = Path(sock_dir) / "o.sock"
+        controller = PersonalModelController(sock_path, _StubWorker(), production_release())
+        (state / "owner.sock").symlink_to(sock_path)
+        try:
+            service.process(source, job)
+        finally:
+            controller.close()
+
+    try:
+        manifest, identity, _snapshot = completed_generation_with_inventory(
+            state / "index", library_id, jobs
+        )
+        window = identity.expected_coverage[0]
+        binding = window["occurrence_bindings"][0]
+        assert window["start_pts"] > 0
+
+        from vip_fvs.media_presentation_contracts import MediaScope
+
+        scope = MediaScope(
+            kind="RETAINED_WINDOW",
+            selection_id=(
+                f"personal:{library_id}:{manifest.sha256}"
+                f":{binding['occurrence_id']}:{window['window_fingerprint']}"
+            ),
+        )
+
+        # 1. Evict cache, then run real FFmpeg _extract_on_demand with -copyts + showinfo
+        shutil.rmtree(state / "preview-cache", ignore_errors=True)
+        res = preview_service.personal_manifest(scope, limit=8, offset=0)
+        assert res["status"] == "OK"
+        for sample in res["samples"]:
+            assert sample["media_state"] == "READY"
+            assert sample["timing_basis"] == "SOURCE_NATIVE_PTS"
+            assert sample["requested_position"] is None
+            assert window["start_pts"] <= sample["pts"] < window["end_pts_exclusive"]
+
+        # 2. Evict cache and inject a showinfo timebase mismatch -> fail closed to UNAVAILABLE
+        shutil.rmtree(state / "preview-cache", ignore_errors=True)
+        real_run = preview_adapter.subprocess.run
+
+        def _bad_showinfo_run(cmd, **kwargs):
+            completed = real_run(cmd, **kwargs)
+            return subprocess.CompletedProcess(
+                cmd,
+                completed.returncode,
+                completed.stdout,
+                b"[Parsed_showinfo_1 @ 0x1] config in time_base: 1/999999\n"
+                b"[Parsed_showinfo_1 @ 0x1] n: 0 pts: 0 pts_time:0\n",
+            )
+
+        monkeypatch.setattr(preview_adapter.subprocess, "run", _bad_showinfo_run)
+        unavail = preview_service.personal_manifest(scope, limit=8, offset=0)
+        assert unavail["status"] == "OK"
+        assert all(s["media_state"] == "UNAVAILABLE" for s in unavail["samples"])
+        assert all(s["derivative_id"] is None for s in unavail["samples"])
+    finally:
+        jobs.close()
+        registry.close()
+

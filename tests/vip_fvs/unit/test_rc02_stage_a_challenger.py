@@ -447,6 +447,11 @@ def test_a6_library_cancel_transitions_to_cancelling_before_aborting_in_flight_e
             env["state"] / "index", library_id, jobs
         )
         assert manifest.sha256 == prior_generation
+        # Cancelled job must leave zero orphaned staging entries in PersonalPreviewCache.
+        cache = env["service"].preview_service.cache_for(library_id)
+        if cache._manifest_path.exists():
+            entries = json.loads(cache._manifest_path.read_text(encoding="utf-8"))
+            assert all(not e.get("generation_id", "").startswith("pending:") for e in entries.values())
     finally:
         cancel_triggered.set()
         for thread in list(service.threads):
@@ -454,3 +459,93 @@ def test_a6_library_cancel_transitions_to_cancelling_before_aborting_in_flight_e
         env["server"].close()
         jobs.close()
         env["registry"].close()
+
+
+def test_a5_published_library_first_view_hits_preview_cache_without_on_demand_extract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Published library via DeliveryService.process binds indexing previews to manifest.sha256
+    so first desktop personal_manifest hits cache with zero _extract_on_demand calls."""
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if ffmpeg is None or ffprobe is None:
+        pytest.skip("ffmpeg/ffprobe not available")
+    monkeypatch.setenv("VIP_FFMPEG", ffmpeg)
+    monkeypatch.setenv("VIP_FFPROBE", ffprobe)
+
+    state = tmp_path / "state"
+    state.mkdir(parents=True, mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+    (state / "stage").mkdir(mode=0o700)
+
+    lib_dir = (tmp_path / "library").resolve()
+    lib_dir.mkdir(mode=0o700)
+    clip = lib_dir / "clip.mp4"
+    subprocess.run(
+        [
+            ffmpeg, "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=blue:s=64x64:d=2:r=2",
+            "-c:v", "mpeg4", "-pix_fmt", "yuv420p",
+            str(clip),
+        ],
+        check=True,
+        timeout=30,
+    )
+
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    service = DeliveryService(state, registry, jobs, client=None, allowed=None, desktop=True)
+    preview_service = PersonalPreviewService(state, service=service)
+    service.preview_service = preview_service
+    created = service.desktop("library_create", {"path": str(lib_dir)})
+    library_id = created["library_id"]
+    source = InventoryRoot.create(lib_dir, library_id)
+    job = jobs.begin_preparation(library_id)
+
+    class _StubWorker:
+        def request(self, _request, *, timeout):
+            return {"kind": "result", "result": {"vectors": [[1.0] + [0.0] * 767]}}
+
+    sock_dir_base = "/private/tmp" if Path("/private/tmp").is_dir() else "/tmp"
+    with tempfile.TemporaryDirectory(dir=sock_dir_base) as sock_dir:
+        sock_path = Path(sock_dir) / "o.sock"
+        controller = PersonalModelController(sock_path, _StubWorker(), production_release())
+        (state / "owner.sock").symlink_to(sock_path)
+        try:
+            service.process(source, job)
+        finally:
+            controller.close()
+
+    try:
+        manifest, identity, _snapshot = completed_generation_with_inventory(
+            state / "index", library_id, jobs
+        )
+        window = identity.expected_coverage[0]
+        binding = window["occurrence_bindings"][0]
+
+        def _forbid_extract(*args, **kwargs):
+            raise AssertionError("_extract_on_demand called despite indexing preview cache")
+
+        monkeypatch.setattr(preview_service, "_extract_on_demand", _forbid_extract)
+        from vip_fvs.media_presentation_contracts import MediaScope
+
+        scope = MediaScope(
+            kind="RETAINED_WINDOW",
+            selection_id=(
+                f"personal:{library_id}:{manifest.sha256}"
+                f":{binding['occurrence_id']}:{window['window_fingerprint']}"
+            ),
+        )
+        res = preview_service.personal_manifest(scope, limit=8, offset=0)
+        assert res["status"] == "OK"
+        assert {s["profile"] for s in res["samples"]} == {"CARD", "SELECTED"}
+        assert all(s["media_state"] == "READY" for s in res["samples"])
+        assert all(s["timing_basis"] == "SOURCE_NATIVE_PTS" for s in res["samples"])
+        assert all(
+            window["start_pts"] <= s["pts"] < window["end_pts_exclusive"]
+            for s in res["samples"]
+        )
+    finally:
+        jobs.close()
+        registry.close()
+
