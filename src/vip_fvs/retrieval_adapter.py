@@ -196,6 +196,89 @@ class _DefaultFvsSemanticIndexEngine(PersistentLocalSemanticIndexEngine):
         return query_generation(index_root, spec, texts, text_embedder, top_k=top_k)
 
 
+def _resolve_explicit_provenance(
+    image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    text_embedder: Callable[[Sequence[str]], np.ndarray],
+    semantic_space: SemanticSpace,
+    provenance: EmbedderProvenance | None,
+) -> EmbedderProvenance:
+    image_prov = embedder_provenance(image_embedder)
+    text_prov = embedder_provenance(text_embedder)
+    if image_prov is not text_prov:
+        raise ValueError("EMBEDDER_PROVENANCE_MISMATCH")
+    if provenance is not None and provenance is not image_prov:
+        raise ValueError("EMBEDDER_PROVENANCE_MISMATCH")
+    is_fake_space = (
+        getattr(semantic_space, "model_identity", None) == fake_semantic_space().model_identity
+    )
+    if image_prov is EmbedderProvenance.REAL_LOCAL_MODEL and is_fake_space:
+        raise ValueError("EMBEDDER_PROVENANCE_MISMATCH")
+    return image_prov
+
+
+def _resolve_explicit_seams(
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | None,
+    text_embedder: Callable[[Sequence[str]], np.ndarray] | None,
+    semantic_space: SemanticSpace | None,
+    provenance: EmbedderProvenance | None,
+) -> tuple[
+    Callable[[Sequence[Path]], np.ndarray],
+    Callable[[Sequence[str]], np.ndarray],
+    SemanticSpace,
+    EmbedderProvenance,
+]:
+    if image_embedder is None or text_embedder is None:
+        raise ValueError("EMBEDDERS_REQUIRED")
+    if semantic_space is None:
+        raise ValueError("SEMANTIC_SPACE_REQUIRED")
+    resolved = _resolve_explicit_provenance(
+        image_embedder, text_embedder, semantic_space, provenance
+    )
+    return image_embedder, text_embedder, semantic_space, resolved
+
+
+def _resolve_default_seams(
+    fake_embedder: bool, provenance: EmbedderProvenance | None
+) -> tuple[
+    Callable[[Sequence[Path]], np.ndarray],
+    Callable[[Sequence[str]], np.ndarray],
+    SemanticSpace,
+    EmbedderProvenance,
+]:
+    if provenance is EmbedderProvenance.REAL_LOCAL_MODEL:
+        raise ValueError("EMBEDDERS_REQUIRED")
+    if provenance is EmbedderProvenance.SYNTHETIC_FAKE or fake_embedder:
+        return (
+            fake_image_embedder,
+            fake_text_embedder,
+            fake_semantic_space(),
+            EmbedderProvenance.SYNTHETIC_FAKE,
+        )
+    raise ValueError("EMBEDDERS_REQUIRED")
+
+
+def _resolve_retrieval_seams(
+    *,
+    fake_embedder: bool,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | None,
+    text_embedder: Callable[[Sequence[str]], np.ndarray] | None,
+    semantic_space: SemanticSpace | None,
+    provenance: EmbedderProvenance | None,
+) -> tuple[
+    Callable[[Sequence[Path]], np.ndarray],
+    Callable[[Sequence[str]], np.ndarray],
+    SemanticSpace,
+    EmbedderProvenance,
+]:
+    if provenance is not None and not isinstance(provenance, EmbedderProvenance):
+        raise ValueError("INVALID_EMBEDDER_PROVENANCE")
+    if any(value is not None for value in (image_embedder, text_embedder, semantic_space)):
+        return _resolve_explicit_seams(
+            image_embedder, text_embedder, semantic_space, provenance
+        )
+    return _resolve_default_seams(fake_embedder, provenance)
+
+
 def retrieve(
     source_binding: Any,
     query: str | Sequence[str] | QueryEnvelope,
@@ -221,37 +304,18 @@ def retrieve(
     texts = _query_texts(query)
     if top_k < 1:
         raise ValueError("INVALID_TOP_K")
-    if provenance is not None and not isinstance(provenance, EmbedderProvenance):
-        raise ValueError("INVALID_EMBEDDER_PROVENANCE")
     # Derive execution provenance from typed embedder tokens rather than a
     # caller boolean flag.  Explicit callables must carry matching
     # EmbedderProvenance tokens; untagged or mismatched inputs fail closed.
-    explicit_components = any(
-        value is not None for value in (image_embedder, text_embedder, semantic_space)
+    image_embedder, text_embedder, semantic_space, resolved_provenance = (
+        _resolve_retrieval_seams(
+            fake_embedder=fake_embedder,
+            image_embedder=image_embedder,
+            text_embedder=text_embedder,
+            semantic_space=semantic_space,
+            provenance=provenance,
+        )
     )
-    if explicit_components:
-        if image_embedder is None or text_embedder is None:
-            raise ValueError("EMBEDDERS_REQUIRED")
-        if semantic_space is None:
-            raise ValueError("SEMANTIC_SPACE_REQUIRED")
-        image_prov = embedder_provenance(image_embedder)
-        text_prov = embedder_provenance(text_embedder)
-        if image_prov is not text_prov:
-            raise ValueError("EMBEDDER_PROVENANCE_MISMATCH")
-        if provenance is not None and provenance is not image_prov:
-            raise ValueError("EMBEDDER_PROVENANCE_MISMATCH")
-        resolved_provenance = image_prov
-    elif provenance is EmbedderProvenance.REAL_LOCAL_MODEL:
-        raise ValueError("EMBEDDERS_REQUIRED")
-    elif provenance is EmbedderProvenance.SYNTHETIC_FAKE or fake_embedder:
-        image_embedder = fake_image_embedder
-        text_embedder = fake_text_embedder
-        semantic_space = fake_semantic_space()
-        resolved_provenance = EmbedderProvenance.SYNTHETIC_FAKE
-    else:
-        raise ValueError("EMBEDDERS_REQUIRED")
-    assert image_embedder is not None and text_embedder is not None
-    assert semantic_space is not None
     selected_engine = engine if engine is not None else _DefaultFvsSemanticIndexEngine()
     spec = selected_engine.build_generation_spec(semantic_space)
     source_path = Path(_binding_value(source_binding, "source_path"))

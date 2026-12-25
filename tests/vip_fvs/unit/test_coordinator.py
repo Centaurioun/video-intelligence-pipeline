@@ -93,6 +93,7 @@ def test_direct_index_local_rejects_forged_synthetic_preflight_before_engine(tmp
 
 
 def test_synthetic_vertical_slice_forwards_runtime_provenance(tmp_path, monkeypatch):
+    from dataclasses import replace
     import numpy as np
     from tests.vip_fvs.fixtures.materialize import materialize_fixture
     from vip_fvs import retrieval_adapter as adapter
@@ -128,7 +129,7 @@ def test_synthetic_vertical_slice_forwards_runtime_provenance(tmp_path, monkeypa
             lambda texts: np.ones((len(texts), 768), dtype=np.float32),
             EmbedderProvenance.REAL_LOCAL_MODEL,
         ),
-        semantic_space=fake_semantic_space(),
+        semantic_space=replace(fake_semantic_space(), model_identity="test-only-injected-space"),
         provenance=EmbedderProvenance.REAL_LOCAL_MODEL,
         runtime_identity="test-real",
     )

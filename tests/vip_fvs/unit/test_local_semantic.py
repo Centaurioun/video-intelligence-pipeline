@@ -136,8 +136,8 @@ def test_real_mode_never_falls_back_to_fake_helpers(monkeypatch, tmp_path):
     assert calls == {"image": 0, "text": 0}
 
 
-def test_explicit_real_configuration_cannot_be_overridden_by_fake_flag(monkeypatch, tmp_path):
-    """A supplied real space must not be silently replaced by synthetic identity."""
+def test_explicit_configuration_preserves_space_and_declared_provenance(monkeypatch, tmp_path):
+    """Typed provenance records synthetic execution without replacing the supplied space."""
     monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", lambda *_args: None)
     monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "query", lambda *_args, **_kwargs: {"query": ()})
 
@@ -145,13 +145,13 @@ def test_explicit_real_configuration_cannot_be_overridden_by_fake_flag(monkeypat
         {"source_path": tmp_path / "source.mp4"},
         "query",
         tmp_path / "index",
-        image_embedder=_stub_image_embedder,
-        text_embedder=_stub_text_embedder,
+        image_embedder=tag_embedder(_raw_stub_image_embedder, EmbedderProvenance.SYNTHETIC_FAKE),
+        text_embedder=tag_embedder(_raw_stub_text_embedder, EmbedderProvenance.SYNTHETIC_FAKE),
         semantic_space=_real_space(),
         fake_embedder=True,
     )
 
-    assert result.fake_embedder_used is False
+    assert result.fake_embedder_used is True
     assert result.space_id == build_generation_spec(_real_space()).space_id
 
 

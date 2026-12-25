@@ -7,6 +7,7 @@ test is expected to remain useful while the coordinator wiring is integrated.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -80,7 +81,7 @@ def test_injected_embedder_synthetic_query_is_explicitly_non_fake(
         fake_embedder=False,
         image_embedder=adapter.tag_embedder(injected_image, adapter.EmbedderProvenance.REAL_LOCAL_MODEL),
         text_embedder=adapter.tag_embedder(injected_text, adapter.EmbedderProvenance.REAL_LOCAL_MODEL),
-        semantic_space=adapter.fake_semantic_space(),
+        semantic_space=replace(adapter.fake_semantic_space(), model_identity="test-only-injected-space"),
         invocation_ref="synthetic-local/attempt-1",
     )
 

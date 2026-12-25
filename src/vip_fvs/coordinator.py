@@ -427,14 +427,14 @@ class SyntheticVerticalSliceServices:
             "invocation_ref": "fvs:retrieval",
         }
         if local_semantic_runtime is not None:
-            # A checked runtime is authoritative; pass its explicit embedders,
-            # semantic-space identity, and typed provenance token through.
-            retrieval_kwargs.pop("fake_embedder", None)
+            # A checked runtime is authoritative; preserve its typed provenance
+            # token and derived fake flag alongside its explicit seams.
             retrieval_kwargs.update(
                 image_embedder=local_semantic_runtime.image_embedder,
                 text_embedder=local_semantic_runtime.text_embedder,
                 semantic_space=local_semantic_runtime.semantic_space,
                 provenance=local_semantic_runtime.provenance,
+                fake_embedder=local_semantic_runtime.fake,
             )
         retrieval_result = retrieve(binding, query, root / "index", **retrieval_kwargs)
         retrieval = {"generation_id": retrieval_result.generation_id, "space_id": retrieval_result.space_id,
