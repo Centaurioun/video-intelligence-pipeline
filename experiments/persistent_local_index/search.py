@@ -34,7 +34,6 @@ from dataclasses import dataclass
 from contextlib import nullcontext
 import errno
 from fractions import Fraction
-import inspect
 import json
 import os
 from pathlib import Path
@@ -44,6 +43,8 @@ import stat
 from typing import Callable, Mapping, Sequence
 
 import numpy as np
+
+from persistent_local_index.embedding import is_deferred_encoder
 
 from persistent_local_index.model_space import (
     GenerationSpec,
@@ -62,6 +63,7 @@ from persistent_local_index.storage import (
 
 THUMBNAIL_PRESENT = "PRESENT"
 THUMBNAIL_MISSING = "MISSING"
+_SCORE_TILE_ROWS = 16_384
 
 
 @dataclass(frozen=True)
@@ -245,14 +247,49 @@ def _validate_query_arguments(
     return matrix, query_vector
 
 
-def _scores_for(matrix: np.ndarray, query_vector: np.ndarray) -> np.ndarray:
-    """Exact cosine scores for a committed vector prefix.
+def _score_inputs(matrix: np.ndarray, query_vector: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Validate score geometry and convert the query to float32."""
+    matrix = np.asarray(matrix)
+    query_vector = np.asarray(query_vector)
+    if matrix.ndim != 2:
+        raise ValueError(f"VECTOR_SHAPE:{matrix.shape}")
+    if query_vector.ndim != 1 or query_vector.shape[0] != matrix.shape[1]:
+        raise ValueError(f"QUERY_SHAPE:{query_vector.shape}!={matrix.shape[1]}")
+    if matrix.dtype.kind not in "fiu" or query_vector.dtype.kind not in "fiu":
+        raise ValueError("VECTOR_DTYPE_INVALID")
+    query_f32 = np.asarray(query_vector, dtype=np.float32)
+    if not np.isfinite(query_f32).all():
+        raise ValueError("QUERY_NONFINITE")
+    return matrix, query_f32
 
-    Vectors and query are already L2-normalized before persistence, so cosine is
-    one float32 matvec promoted to float64 — the same arithmetic the reference
-    ``exact_top_k`` performs, so both paths agree bit-for-bit.
-    """
-    return (matrix.astype(np.float32) @ query_vector.astype(np.float32)).astype(np.float64)
+
+def _native_float32_scores(matrix: np.ndarray, query_f32: np.ndarray) -> np.ndarray:
+    """Score the native float32 view without copying the committed matrix."""
+    return matrix @ query_f32
+
+
+def _converted_tile_scores(matrix: np.ndarray, query_f32: np.ndarray) -> np.ndarray:
+    """Convert other byte orders and dtypes one bounded row range at a time."""
+    scores = np.empty(matrix.shape[0], dtype=np.float32)
+    for start in range(0, matrix.shape[0], _SCORE_TILE_ROWS):
+        end = min(start + _SCORE_TILE_ROWS, matrix.shape[0])
+        tile = np.asarray(matrix[start:end], dtype=np.float32)
+        scores[start:end] = tile @ query_f32
+        del tile
+    return scores
+
+
+def _scores_for(matrix: np.ndarray, query_vector: np.ndarray) -> np.ndarray:
+    """Compute exact float32 cosine scores and promote them to float64."""
+    with np.errstate(over="ignore", invalid="ignore"):
+        matrix, query_f32 = _score_inputs(matrix, query_vector)
+        if matrix.dtype == np.dtype(np.float32):
+            scores = _native_float32_scores(matrix, query_f32)
+        else:
+            scores = _converted_tile_scores(matrix, query_f32)
+        if not np.isfinite(scores).all():
+            raise ValueError("SCORES_NONFINITE")
+    return scores.astype(np.float64)
 
 
 def exact_top_k_indexed(
@@ -648,9 +685,10 @@ def _query_generation_locked(
 
     generation, matrix, active_mask, close = open_generation_for_query(index_root, live_spec)
     try:
+        if matrix.shape[0] == 0:
+            return {query_text: () for query_text in queries}
         # One embedding batch for all queries: model cold-load is amortized
-        # without introducing a daemon.  Resolve any zero-argument lazy thunk
-        # only after the generation has been opened and validated.
+        # without introducing a daemon.
         encoder = _resolve_verified_encoder(text_embedder)
         query_matrix = np.asarray(encoder(queries))
         if query_matrix.ndim == 1:
@@ -761,8 +799,7 @@ def _query_generation_with_verifier(
     with root_context:
         with WriterLock.existing_shared(paths.lock):
             attestation_verifier(paths, expected_attestation_sha256)
-            encoder = text_embedder()
-            return _query_generation_locked(index_root, live_spec, texts, encoder, top_k=top_k)
+            return _query_generation_locked(index_root, live_spec, texts, text_embedder, top_k=top_k)
 
 
 def query_generation(
@@ -1485,18 +1522,8 @@ def _query_generation_with_locations_locked(
 def _resolve_verified_encoder(
     text_embedder: Callable[[Sequence[str]], np.ndarray] | Callable[[], Callable[[Sequence[str]], np.ndarray]],
 ) -> Callable[[Sequence[str]], np.ndarray]:
-    try:
-        sig = inspect.signature(text_embedder)
-        required = [
-            p
-            for p in sig.parameters.values()
-            if p.default is inspect.Parameter.empty
-            and p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
-        ]
-        if not required:
-            return text_embedder()  # type: ignore[call-arg,return-value]
-    except (TypeError, ValueError):
-        pass
+    if is_deferred_encoder(text_embedder):
+        return text_embedder()  # type: ignore[call-arg,return-value]
     return text_embedder  # type: ignore[return-value]
 
 

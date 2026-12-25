@@ -350,7 +350,13 @@ def _seed_complete_source(
             conn.execute(
                 "INSERT INTO source_locations (path, source_sha256, last_observed_size,"
                 " last_observed_mtime_ns, last_observed_at) VALUES (?,?,?,?,?)",
-                (str(video_path), source_sha, video_path.stat().st_size, 1, "2026-01-01T00:00:00+00:00"),
+                (
+                    str(video_path),
+                    source_sha,
+                    video_path.stat().st_size,
+                    video_path.stat().st_mtime_ns,
+                    "2026-01-01T00:00:00+00:00",
+                ),
             )
     finally:
         conn.close()
@@ -381,7 +387,9 @@ def test_index_inputs_lazy_factory_zero_loads_on_v1_skipped_and_reused_duplicate
     def lazy_factory():
         nonlocal factory_calls
         factory_calls += 1
-        raise AssertionError("embedder factory must not be called for SKIPPED_UNCHANGED or REUSED_DUPLICATE")
+        return lambda _paths: (_ for _ in ()).throw(
+            AssertionError("duplicate must not embed frames")
+        )
 
     # 100% SKIPPED_UNCHANGED -> 0 model loads
     summary_skip = index_inputs(video, index_root, spec, lazy_factory)
@@ -389,13 +397,14 @@ def test_index_inputs_lazy_factory_zero_loads_on_v1_skipped_and_reused_duplicate
     assert summary_skip.indexed == 0
     assert factory_calls == 0
 
-    # 100% REUSED_DUPLICATE -> 0 model loads
+    # REUSED_DUPLICATE writes a new location to SQLite -> validates model startup once,
+    # without embedding any frames.
     dup = video.parent / "clip_copy.mp4"
     shutil.copy2(video, dup)
     summary_dup = index_inputs(dup, index_root, spec, lazy_factory)
     assert summary_dup.reused == 1
     assert summary_dup.indexed == 0
-    assert factory_calls == 0
+    assert factory_calls == 1
 
 
 def test_index_inputs_lazy_factory_v2_skips_load_when_unchanged_and_loads_once_on_reused_duplicate(

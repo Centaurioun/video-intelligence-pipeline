@@ -19,6 +19,7 @@ from typing import Sequence
 from persistent_local_index.embedding import embed_images as _embed_images
 from persistent_local_index.embedding import embed_texts as _embed_texts
 from persistent_local_index.embedding import load_session, require_device
+from persistent_local_index.embedding import DeferredEncoder
 from persistent_local_index.local_model import LocalModelSpec, open_local_model
 from persistent_local_index.indexer import index_inputs
 from persistent_local_index.model_space import (
@@ -30,6 +31,7 @@ from persistent_local_index.model_space import (
     assert_same_space,
     build_generation_spec,
     digest_processor_assets,
+    digest_image_preprocessing_assets,
     generation_spec_from_manifest,
     load_manifest,
 )
@@ -87,16 +89,16 @@ def _build_space(args) -> SemanticSpace:
 
 
 def _build_image_embedder(model_root: Path, weights_sha256: str, device: str,
-                          model_revision: str | None = None):
-    session = _open_validated_session(Path(model_root), weights_sha256, device, model_revision)
+                          model_revision: str | None = None, expected_space: SemanticSpace | None = None):
+    session = _open_validated_session(Path(model_root), weights_sha256, device, model_revision, expected_space)
     if _is_siglip2(Path(model_root), weights_sha256, ""):
         return session
     return lambda paths: _embed_images(session, paths)
 
 
 def _build_text_embedder(model_root: Path, weights_sha256: str, device: str,
-                         model_revision: str | None = None):
-    session = _open_validated_session(Path(model_root), weights_sha256, device, model_revision)
+                         model_revision: str | None = None, expected_space: SemanticSpace | None = None):
+    session = _open_validated_session(Path(model_root), weights_sha256, device, model_revision, expected_space)
     return lambda texts: _embed_texts(session, texts)
 
 
@@ -123,7 +125,7 @@ def _call_load_session(
 
 
 def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
-                            model_revision: str | None = None):
+                            model_revision: str | None = None, expected_space: SemanticSpace | None = None):
     """Open the real session only through the checked local-model boundary."""
     root = Path(model_root)
     revision = model_revision if model_revision is not None else _revision_required(root)
@@ -133,6 +135,19 @@ def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
         processor_digest = digest_processor_assets(root, asset_names=processor_assets)
     else:
         processor_digest = digest_processor_assets(root)
+    if expected_space is not None and (
+        expected_space.weights_sha256 != weights_sha256
+        or expected_space.frozen_revision != revision
+        or expected_space.processor_digest != processor_digest
+        or expected_space.image_preprocessing_digest != digest_image_preprocessing_assets(root)
+        or expected_space.text_preprocessing_contract != (
+            AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
+        )
+        or expected_space.embedding_dim != EMBEDDING_DIM
+        or expected_space.dtype != "float32"
+        or expected_space.normalization != "l2"
+    ):
+        raise ValueError("MODEL_SPACE_BINDING_MISMATCH")
     spec = LocalModelSpec(
         root.resolve(),
         weights_sha256,
@@ -150,6 +165,10 @@ def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
             verified_artifacts=verified_artifacts,
         ),
     )
+    if expected_space is not None and is_siglip2:
+        from persistent_local_index.siglip2_native import authentic_session_matches_space
+        if not authentic_session_matches_space(handle.runtime, expected_space):
+            raise ValueError("MODEL_SPACE_BINDING_MISMATCH")
     return handle.runtime
 
 
@@ -221,13 +240,10 @@ def _cmd_index(args) -> int:
         provenance_contract_version=1 if authentic_siglip2 else None,
     )
     embedder = (
-        _fake_image_embedder()
-        if args.fake_embedder
-        else (
-            lambda: _build_image_embedder(
-                Path(args.model_root), args.weights_sha256, device, args.model_revision
-            )
-        )
+        _fake_image_embedder() if args.fake_embedder else
+        DeferredEncoder(lambda: _build_image_embedder(
+            Path(args.model_root), args.weights_sha256, device, args.model_revision, space
+        ))
     )
     summary = index_inputs(
         input_path, Path(args.index_root), spec, embedder,
@@ -295,12 +311,12 @@ def _cmd_query(args) -> int:
     if not texts:
         print("NO_QUERY_SUPPLIED", file=sys.stderr)
         return 2
-    if args.fake_embedder:
-        embedder = _fake_text_embedder()
-    else:
-        embedder = lambda: _build_text_embedder(
-            Path(args.model_root), args.weights_sha256, device, args.model_revision
-        )
+    embedder = (
+        _fake_text_embedder() if args.fake_embedder else
+        DeferredEncoder(lambda: _build_text_embedder(
+            Path(args.model_root), args.weights_sha256, device, args.model_revision, space
+        ))
+    )
     results = query_generation(
         Path(args.index_root), spec, texts, embedder, top_k=args.top_k,
         expected_attestation_sha256=expected_attestation if authentic_siglip2 else None,
