@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 from fractions import Fraction
-import math
 from typing import Any, Mapping
+
+from gate0._gold_rationals import is_exact_int, optional_rational, parse_exact_rational
 
 CANONICAL_TIME_DOMAINS = frozenset({
     "SEMANTIC_SECONDS",
@@ -18,10 +19,6 @@ CANONICAL_TIME_DOMAINS = frozenset({
 DEFAULT_GOLD_TIME_DOMAIN = "SEMANTIC_SECONDS"
 HALF_OPEN = "HALF_OPEN"
 _UNIT_TIME_BASE = Fraction(1, 1)
-
-
-def is_exact_int(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def validate_time_domain(event: Mapping[str, Any]) -> str:
@@ -51,54 +48,6 @@ def validate_stream_index(event: Mapping[str, Any], *, required: bool = False) -
     if not is_exact_int(value) or value < 0:
         raise ValueError("invalid gold stream_index")
     return value
-
-
-def _parse_rational_pair(numerator: Any, denominator: Any, field: str, positive: bool) -> Fraction:
-    if not is_exact_int(numerator) or not is_exact_int(denominator):
-        raise ValueError(f"{field} must be an exact rational number")
-    if denominator <= 0:
-        raise ValueError(f"{field} denominator must be positive")
-    result = Fraction(numerator, denominator)
-    if positive and result <= 0:
-        raise ValueError(f"{field} must be positive")
-    return result
-
-
-def _parse_numeric(value: Any, field: str, positive: bool) -> Fraction:
-    if is_exact_int(value):
-        result = Fraction(value)
-    elif isinstance(value, float) and math.isfinite(value):
-        result = Fraction(value)
-    else:
-        raise ValueError(f"{field} must be an exact rational number")
-    if positive and result <= 0:
-        raise ValueError(f"{field} must be positive")
-    return result
-
-
-def parse_exact_rational(
-    value: Any, *, field: str, allow_numeric: bool = False, positive: bool = False
-) -> Fraction:
-    if isinstance(value, Mapping):
-        if set(value) != {"numerator", "denominator"}:
-            raise ValueError(f"{field} must be an exact rational object")
-        return _parse_rational_pair(value["numerator"], value["denominator"], field, positive)
-    if isinstance(value, (tuple, list)):
-        if len(value) != 2:
-            raise ValueError(f"{field} must be an exact rational pair")
-        return _parse_rational_pair(value[0], value[1], field, positive)
-    if not allow_numeric:
-        raise ValueError(f"{field} must be an exact rational number")
-    return _parse_numeric(value, field, positive)
-
-
-def optional_rational(
-    event: Mapping[str, Any], key: str, default: Fraction, *, positive: bool = False
-) -> Fraction:
-    raw = event.get(key)
-    if raw is None:
-        return default
-    return parse_exact_rational(raw, field=f"gold {key}", positive=positive)
 
 
 def gold_group_key(

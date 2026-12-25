@@ -90,7 +90,7 @@ def _judgment(query_id: str = "q0", window_id: str = "w0", arm_id: str = "offlin
     return {"query_id": query_id, "window_id": window_id, "arm_id": arm_id, "grade": grade}
 
 
-def _eval(queries, judgments, *, candidates=None, gold=None, validity="VALID", coverage=None):
+def _eval(queries, judgments, **kwargs):
     return evaluate(
         queries,
         judgments,
@@ -98,10 +98,10 @@ def _eval(queries, judgments, *, candidates=None, gold=None, validity="VALID", c
         baseline_digest="m" * 64,
         gold_version_digest="g" * 64,
         query_version_digest="q" * 64,
-        validity=validity,
-        ranked_candidates=candidates,
-        gold_events=gold,
-        coverage=coverage,
+        validity=kwargs.get("validity", "VALID"),
+        ranked_candidates=kwargs.get("candidates"),
+        gold_events=kwargs.get("gold"),
+        coverage=kwargs.get("coverage"),
     )
 
 
