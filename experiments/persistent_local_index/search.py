@@ -34,7 +34,6 @@ from dataclasses import dataclass
 from contextlib import nullcontext
 import errno
 from fractions import Fraction
-import inspect
 import json
 import os
 from pathlib import Path
@@ -44,6 +43,8 @@ import stat
 from typing import Callable, Mapping, Sequence
 
 import numpy as np
+
+from persistent_local_index.embedding import is_deferred_encoder
 
 from persistent_local_index.model_space import (
     GenerationSpec,
@@ -1485,16 +1486,7 @@ def _query_generation_with_locations_locked(
 def _resolve_verified_encoder(
     text_embedder: Callable[[Sequence[str]], np.ndarray] | Callable[[], Callable[[Sequence[str]], np.ndarray]],
 ) -> Callable[[Sequence[str]], np.ndarray]:
-    try:
-        sig = inspect.signature(text_embedder)
-    except (TypeError, ValueError):
-        return text_embedder  # type: ignore[return-value]
-    required = [
-        p for p in sig.parameters.values()
-        if p.default is inspect.Parameter.empty
-        and p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
-    ]
-    if not required:
+    if is_deferred_encoder(text_embedder):
         return text_embedder()  # type: ignore[call-arg,return-value]
     return text_embedder  # type: ignore[return-value]
 

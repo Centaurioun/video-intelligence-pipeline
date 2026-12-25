@@ -174,7 +174,7 @@ def _seed_complete_source(
     return generation, source_sha
 
 
-def test_index_inputs_lazy_factory_zero_loads_on_v1_skipped_and_reused_duplicate(tmp_path: Path):
+def test_index_inputs_lazy_factory_skips_unchanged_and_validates_duplicate_write(tmp_path: Path):
     video = tmp_path / "media" / "clip.mp4"
     video.parent.mkdir(parents=True)
     video.write_bytes(b"synthetic-mp4-bytes")
@@ -198,7 +198,7 @@ def test_index_inputs_lazy_factory_zero_loads_on_v1_skipped_and_reused_duplicate
     def lazy_factory():
         nonlocal factory_calls
         factory_calls += 1
-        raise AssertionError("embedder factory must not be called for SKIPPED_UNCHANGED or REUSED_DUPLICATE")
+        return lambda paths: pytest.fail("duplicate must not embed frames")
 
     # 100% SKIPPED_UNCHANGED -> 0 model loads
     summary_skip = index_inputs(video, index_root, spec, lazy_factory)
@@ -206,13 +206,13 @@ def test_index_inputs_lazy_factory_zero_loads_on_v1_skipped_and_reused_duplicate
     assert summary_skip.indexed == 0
     assert factory_calls == 0
 
-    # 100% REUSED_DUPLICATE -> 0 model loads
+    # A new location changes the database and requires factory validation.
     dup = video.parent / "clip_copy.mp4"
     shutil.copy2(video, dup)
     summary_dup = index_inputs(dup, index_root, spec, lazy_factory)
     assert summary_dup.reused == 1
     assert summary_dup.indexed == 0
-    assert factory_calls == 0
+    assert factory_calls == 1
 
 
 def test_v1_query_generation_accepts_zero_arg_lazy_thunk(tmp_path: Path):
@@ -405,12 +405,12 @@ def test_index_inputs_lazy_factory_v2_skips_load_when_unchanged_and_loads_once_o
     shutil.copy2(video, dup)
     copied_db = index_root_dup / generation.database.relative_to(index_root)
     before_refusal = hashlib.sha256(copied_db.read_bytes()).hexdigest()
-    refused = index_inputs(
-        dup, index_root_dup, spec, lambda: object(),
-        base_attestation_sha256=attestation_sha,
-        execution_authorization_ref="auth-ref-refused",
-    )
-    assert refused.failed == 1
+    with pytest.raises(ValueError, match="AUTHENTIC_SESSION_NOT_LOADER_ISSUED"):
+        index_inputs(
+            dup, index_root_dup, spec, lambda: object(),
+            base_attestation_sha256=attestation_sha,
+            execution_authorization_ref="auth-ref-refused",
+        )
     assert hashlib.sha256(copied_db.read_bytes()).hexdigest() == before_refusal
     generation_provenance.verify_generation_attestation(
         __import__("persistent_local_index.storage", fromlist=["generation_paths"]).generation_paths(
@@ -485,3 +485,124 @@ def test_query_loader_rejects_mismatched_authentic_profile(monkeypatch, tmp_path
     with pytest.raises(ValueError, match="MODEL_SPACE_BINDING_MISMATCH"):
         index_cli._build_text_embedder(root, weights_digest, "cpu", REVISION, space)
     assert len(calls) == 1
+
+
+def test_lazy_refusal_does_not_create_or_modify_generation(tmp_path):
+    space = SemanticSpace(
+        model_identity="synthetic", frozen_revision=REVISION, weights_sha256="a" * 64,
+        processor_digest="b" * 64, image_preprocessing_digest="c" * 64,
+        text_preprocessing_contract="synthetic", embedding_dim=EMBEDDING_DIM,
+        dtype="float32", normalization="l2",
+    )
+    spec = build_generation_spec(space)
+    first = tmp_path / "first.mp4"
+    first.write_bytes(b"first")
+    root = tmp_path / "index"
+
+    def refuse():
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+
+    with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
+        index_inputs(first, root, spec, refuse)
+    assert not root.exists()
+    generation, _ = _seed_complete_source(root, spec, first)
+    before = generation.database.read_bytes()
+    second = tmp_path / "second.mp4"
+    second.write_bytes(b"second")
+    with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
+        index_inputs(second, root, spec, refuse)
+    assert generation.database.read_bytes() == before
+
+
+def test_optional_and_variadic_query_encoders_are_not_factories():
+    from persistent_local_index.search import _resolve_verified_encoder
+
+    def optional(texts=None):
+        return texts
+
+    def variadic(*texts):
+        return texts
+
+    assert _resolve_verified_encoder(optional) is optional
+    assert _resolve_verified_encoder(variadic) is variadic
+
+
+def test_lazy_factory_keeps_source_errors_per_source(monkeypatch, tmp_path):
+    from persistent_local_index import indexer
+
+    space = SemanticSpace(
+        model_identity="synthetic", frozen_revision=REVISION, weights_sha256="a" * 64,
+        processor_digest="b" * 64, image_preprocessing_digest="c" * 64,
+        text_preprocessing_contract="synthetic", embedding_dim=EMBEDDING_DIM,
+        dtype="float32", normalization="l2",
+    )
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"invalid synthetic media")
+    def bad_probe(_snapshot):
+        raise ValueError("SYNTHETIC_MEDIA_ERROR")
+    monkeypatch.setattr(indexer, "probe_stream", bad_probe)
+    summary = index_inputs(video, tmp_path / "index", build_generation_spec(space),
+                           lambda: lambda paths: pytest.fail("unexpected embedding"))
+    assert summary.failed == 1
+    assert "SYNTHETIC_MEDIA_ERROR" in summary.results[0].error
+
+
+@pytest.mark.parametrize("remove", [False, True])
+def test_lazy_noop_rejects_short_or_missing_vectors(tmp_path, remove):
+    space = SemanticSpace(
+        model_identity="synthetic", frozen_revision=REVISION, weights_sha256="a" * 64,
+        processor_digest="b" * 64, image_preprocessing_digest="c" * 64,
+        text_preprocessing_contract="synthetic", embedding_dim=EMBEDDING_DIM,
+        dtype="float32", normalization="l2",
+    )
+    spec = build_generation_spec(space)
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"synthetic")
+    root = tmp_path / "index"
+    generation, _ = _seed_complete_source(root, spec, video)
+    if remove:
+        generation.vectors.unlink()
+    else:
+        generation.vectors.write_bytes(b"short")
+    with pytest.raises(ValueError, match="VECTOR_FILE_SHORTER_THAN_COMMITTED"):
+        index_inputs(video, root, spec, lambda: pytest.fail("must not open a model"))
+
+
+def test_lazy_noop_does_not_create_sqlite_sidecars(tmp_path):
+    space = SemanticSpace(
+        model_identity="synthetic", frozen_revision=REVISION, weights_sha256="a" * 64,
+        processor_digest="b" * 64, image_preprocessing_digest="c" * 64,
+        text_preprocessing_contract="synthetic", embedding_dim=EMBEDDING_DIM,
+        dtype="float32", normalization="l2",
+    )
+    spec = build_generation_spec(space)
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"synthetic")
+    root = tmp_path / "index"
+    generation, _ = _seed_complete_source(root, spec, video)
+    assert index_inputs(video, root, spec, lambda: pytest.fail("unexpected load")).skipped == 1
+    assert not Path(str(generation.database) + "-wal").exists()
+    assert not Path(str(generation.database) + "-shm").exists()
+
+
+@pytest.mark.parametrize("artifact", ["wal", "shm", "excess_vector"])
+def test_lazy_noop_defers_recovery_when_artifacts_are_ambiguous(tmp_path, artifact):
+    from persistent_local_index.indexer import _unchanged_inputs
+
+    space = SemanticSpace(
+        model_identity="synthetic", frozen_revision=REVISION, weights_sha256="a" * 64,
+        processor_digest="b" * 64, image_preprocessing_digest="c" * 64,
+        text_preprocessing_contract="synthetic", embedding_dim=EMBEDDING_DIM,
+        dtype="float32", normalization="l2",
+    )
+    spec = build_generation_spec(space)
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"synthetic")
+    root = tmp_path / "index"
+    generation, _ = _seed_complete_source(root, spec, video)
+    if artifact == "excess_vector":
+        with generation.vectors.open("ab") as stream:
+            stream.write(b"tail")
+    else:
+        Path(str(generation.database) + "-" + artifact).write_bytes(b"unobserved")
+    assert _unchanged_inputs(video, root, spec, None) is None

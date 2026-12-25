@@ -18,6 +18,7 @@ from typing import Sequence
 from persistent_local_index.embedding import embed_images as _embed_images
 from persistent_local_index.embedding import embed_texts as _embed_texts
 from persistent_local_index.embedding import load_session, require_device
+from persistent_local_index.embedding import DeferredEncoder
 from persistent_local_index.local_model import LocalModelSpec, open_local_model
 from persistent_local_index.indexer import index_inputs
 from persistent_local_index.model_space import (
@@ -214,8 +215,9 @@ def _cmd_index(args) -> int:
     )
     embedder = (
         _fake_image_embedder() if args.fake_embedder else
-        lambda: _build_image_embedder(Path(args.model_root), args.weights_sha256, device,
-                                      args.model_revision, space)
+        DeferredEncoder(lambda: _build_image_embedder(
+            Path(args.model_root), args.weights_sha256, device, args.model_revision, space
+        ))
     )
     summary = index_inputs(
         input_path, Path(args.index_root), spec, embedder,
@@ -285,8 +287,9 @@ def _cmd_query(args) -> int:
         return 2
     embedder = (
         _fake_text_embedder() if args.fake_embedder else
-        lambda: _build_text_embedder(Path(args.model_root), args.weights_sha256, device,
-                                     args.model_revision, space)
+        DeferredEncoder(lambda: _build_text_embedder(
+            Path(args.model_root), args.weights_sha256, device, args.model_revision, space
+        ))
     )
     results = query_generation(
         Path(args.index_root), spec, texts, embedder, top_k=args.top_k,
