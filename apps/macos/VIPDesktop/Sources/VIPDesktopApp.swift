@@ -866,8 +866,9 @@ func sourceIdentityPlaybackArguments(occurrenceID: String, sourceRevisionID: Str
 func sourcePTSAsCMTime(pts: Int, timebaseNumerator: Int, timebaseDenominator: Int) -> CMTime? {
     guard timebaseNumerator > 0, timebaseDenominator > 0,
           timebaseNumerator <= Int(Int32.max), timebaseDenominator <= Int(Int32.max) else { return nil }
-    let ticks = CMTime(value: Int64(pts), timescale: Int32(timebaseDenominator))
-    let time = CMTimeMultiplyByRatio(ticks, multiplier: Int32(timebaseNumerator), divisor: 1)
+    let (scaledValue, overflow) = Int64(pts).multipliedReportingOverflow(by: Int64(timebaseNumerator))
+    guard !overflow else { return nil }
+    let time = CMTime(value: scaledValue, timescale: Int32(timebaseDenominator))
     return CMTIME_IS_NUMERIC(time) ? time : nil
 }
 
@@ -1999,6 +2000,8 @@ final class DiscoveryModel: ObservableObject {
     private var personalLocalInputGeneration: UInt64 = 0
     private let makePlaybackPlayer: (URL) -> AVPlayer
     let playbackSeekCoordinator: PlaybackSeekCoordinator
+    private let playbackController = PlaybackController()
+    private var activeVideoHitPlaybackTask: Task<Void, Never>?
     private let mediaImageCache = MediaImageCache()
     private var mediaRequestGeneration: UInt64 = 0
     private var livePersonalLocalMediaAcceptance: PersonalLocalSearchAcceptance?
@@ -2173,7 +2176,7 @@ final class DiscoveryModel: ObservableObject {
 
     init(
         launcherArguments: [String] = [], bridge: PythonBridge = PythonBridge(),
-        makePlaybackPlayer: @escaping (URL) -> AVPlayer = { AVPlayer(url: $0) },
+        makePlaybackPlayer: ((URL) -> AVPlayer)? = nil,
         playbackSeekCoordinator: PlaybackSeekCoordinator? = nil,
         workspacePreferenceDefaults: UserDefaults? = nil
     ) {
@@ -2181,8 +2184,20 @@ final class DiscoveryModel: ObservableObject {
         let preferenceStore = WorkspacePreferenceStore(defaults: workspacePreferenceDefaults)
         self.workspacePreferenceStore = preferenceStore
         self.workspacePresentation = preferenceStore.load()
-        self.makePlaybackPlayer = makePlaybackPlayer
-        self.playbackSeekCoordinator = playbackSeekCoordinator ?? .live
+        let resolvedCoordinator: PlaybackSeekCoordinator
+        if let coordinator = playbackSeekCoordinator {
+            resolvedCoordinator = coordinator
+        } else if let customFactory = makePlaybackPlayer {
+            resolvedCoordinator = PlaybackSeekCoordinator(
+                makePlayerForContext: { context in customFactory(context.url) }
+            )
+        } else {
+            resolvedCoordinator = .live
+        }
+        self.playbackSeekCoordinator = resolvedCoordinator
+        self.makePlaybackPlayer = makePlaybackPlayer ?? { url in
+            resolvedCoordinator.makePlayer(.urlOnly(url))
+        }
         personalLocalLibrarySearchCapability = PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: launcherArguments)
         personalLocalLibrarySearchStartupConfiguration = personalLocalLibrarySearchCapability.startupConfiguration
         mediaPresentationStartupConfiguration = MediaPresentationStartupConfiguration.parse(arguments: launcherArguments)
@@ -3019,7 +3034,7 @@ final class DiscoveryModel: ObservableObject {
         let settings = startupSettings
         activePersonalLocalPlaybackID = playbackID
         let owner = PlaybackPresentationOwner.candidate("personal-local:\(currentHit.id)")
-        preparePlayback(for: owner)
+        let playbackToken = preparePlayback(for: owner)
         isWorking = true
         defer {
             if activePersonalLocalPlaybackID == playbackID {
@@ -3033,6 +3048,7 @@ final class DiscoveryModel: ObservableObject {
                 sourceRevisionID: occurrence.source_revision_id
             )
             guard activePersonalLocalPlaybackID == playbackID,
+                  playbackController.isCurrent(token: playbackToken, owner: owner),
                   startupContextID == contextID, startupSettings == settings,
                   discoverModeContextID == modeContextID,
                   discoverSearchMode == .personalLocal,
@@ -3048,6 +3064,7 @@ final class DiscoveryModel: ObservableObject {
             previewStatus = "Original-source playback is inspection-only; source PTS remains the exact locator."
         } catch {
             guard activePersonalLocalPlaybackID == playbackID,
+                  playbackController.isCurrent(token: playbackToken, owner: owner),
                   startupContextID == contextID, discoverModeContextID == modeContextID,
                   selectedPersonalLocalHit?.id == hit.id else { return }
             setPlaybackFailure("Original source playback unavailable: \(error.localizedDescription)", for: owner)
@@ -3060,7 +3077,7 @@ final class DiscoveryModel: ObservableObject {
         sourceMediaInteractionRevision &+= 1
         hoveredSourceSampleIdentity = nil
         if activeCollectionOperationID != nil || activeMediaStatusRequestID != nil || activeIndexManagerRequestID != nil
-            || activeLibraryCatalogRequestID != nil {
+            || activeLibraryCatalogRequestID != nil || activeVideoHitPlaybackTask != nil {
             activeCollectionOperationID = nil
             activeMediaStatusRequestID = nil
             activeIndexManagerRequestID = nil
@@ -3128,20 +3145,30 @@ final class DiscoveryModel: ObservableObject {
     }
 
     private func clearPlayer() {
-        player?.pause()
+        playbackController.invalidate()
+        activeVideoHitPlaybackTask?.cancel()
+        activeVideoHitPlaybackTask = nil
+        if let existing = player {
+            PlaybackController.disposePlayer(existing)
+        }
         player = nil
         playerPresentationOwner = nil
     }
 
     private func bindPlayer(_ player: AVPlayer, to owner: PlaybackPresentationOwner) {
-        self.player?.pause()
+        if let existing = self.player, existing !== player {
+            PlaybackController.disposePlayer(existing)
+        }
         self.player = player
         playerPresentationOwner = owner
     }
 
-    private func preparePlayback(for owner: PlaybackPresentationOwner) {
+    @discardableResult
+    private func preparePlayback(for owner: PlaybackPresentationOwner) -> UInt64 {
         clearPlayer()
+        let token = playbackController.beginPlayback(owner: owner)
         playerPresentationOwner = owner
+        return token
     }
 
     private func setPlaybackFailure(_ message: String, for owner: PlaybackPresentationOwner) {
@@ -3155,22 +3182,36 @@ final class DiscoveryModel: ObservableObject {
         case .completed:
             return "Source seek completed."
         case .editListRejected(let reason):
-            switch reason {
-            case .missingVideoTrack:
-                return "Playback authorized · source timing could not be verified (no video track)."
-            case .segmentLoadFailed:
-                return "Playback authorized · source timing could not be verified (track segments unavailable)."
-            case .unmappedOrUnsupportedEditList:
-                return "Playback authorized · source timing could not be verified (unsupported edit list)."
-            }
+            return editListRejectionMessage(for: reason)
         case .readinessFailed(let timedOut):
             return timedOut
                 ? "Playback authorized · player readiness timed out."
                 : "Playback authorized · player item failed to become ready."
         case .seekFailed:
             return "Playback authorized · source seek failed."
+        case .seekTimedOut:
+            return "Playback authorized · source seek timed out."
+        case .abandonedWorkLimitReached:
+            return "Playback paused · previous framework operations are still unwinding."
         case .cancelled:
             return "Playback cancelled before seek completed."
+        }
+    }
+
+    private static func editListRejectionMessage(for reason: PlaybackEditListRejectionReason) -> String {
+        switch reason {
+        case .missingVideoTrack:
+            return "Playback authorized · source timing could not be verified (no video track)."
+        case .ambiguousVideoTrack(let count):
+            return "Playback authorized · source timing could not be verified (ambiguous container with \(count) video tracks)."
+        case .segmentLoadFailed:
+            return "Playback authorized · source timing could not be verified (track segments unavailable)."
+        case .preparationTimedOut:
+            return "Playback authorized · source track segment inspection timed out."
+        case .unmappedOrUnsupportedEditList:
+            return "Playback authorized · source timing could not be verified (unsupported edit list)."
+        case .assetPlayerMismatch:
+            return "Playback authorized · player asset did not match validated source context."
         }
     }
 
@@ -3369,13 +3410,18 @@ final class DiscoveryModel: ObservableObject {
             return
         }
         let owner = PlaybackPresentationOwner.candidate("video-hit:\(hit.id)")
-        preparePlayback(for: owner)
+        let playbackToken = preparePlayback(for: owner)
         isWorking = true
         previewStatus = "Checking original source playback authorization…"
         let settings = startupSettings
         let requestContextID = startupContextID
-        Task {
-            defer { isWorking = false }
+        activeVideoHitPlaybackTask = Task {
+            defer {
+                if playbackController.isCurrent(token: playbackToken, owner: owner) {
+                    activeVideoHitPlaybackTask = nil
+                    isWorking = false
+                }
+            }
             do {
                 let exchange = try await Task.detached(priority: .userInitiated) { [bridge] in
                     try await bridge.performOnIOWorker {
@@ -3392,10 +3438,12 @@ final class DiscoveryModel: ObservableObject {
                     occurrenceID: occurrenceID,
                     sourceRevisionID: sourceRevisionID
                 )
-                guard startupContextID == requestContextID,
+                guard !Task.isCancelled,
+                      playbackController.isCurrent(token: playbackToken, owner: owner),
+                      startupContextID == requestContextID,
                       startupSettings == settings,
-                      selectedVideoHit?.id == hit.id,
-                      let locator = playback.source_locator else {
+                      selectedVideoHit?.id == hit.id else { return }
+                guard let locator = playback.source_locator else {
                     setPlaybackFailure("Original source playback unavailable.", for: owner)
                     return
                 }
@@ -3408,11 +3456,15 @@ final class DiscoveryModel: ObservableObject {
                     url: URL(fileURLWithPath: locator),
                     mode: .presentationTime(target)
                 )
-                guard startupContextID == requestContextID,
+                guard !Task.isCancelled,
+                      playbackController.isCurrent(token: playbackToken, owner: owner),
+                      startupContextID == requestContextID,
                       startupSettings == settings,
                       selectedVideoHit?.id == hit.id,
                       playerPresentationOwner == owner else {
-                    if case .completed(let nextPlayer, _) = outcome { nextPlayer.pause() }
+                    if case .completed(let nextPlayer, _) = outcome {
+                        PlaybackController.disposePlayer(nextPlayer)
+                    }
                     return
                 }
                 switch outcome {
@@ -3423,12 +3475,15 @@ final class DiscoveryModel: ObservableObject {
                         timebaseNumerator: hit.timebase_num,
                         timebaseDenominator: hit.timebase_den
                     )
-                case .editListRejected, .readinessFailed, .seekFailed, .cancelled:
+                case .editListRejected, .readinessFailed, .seekFailed, .seekTimedOut,
+                     .abandonedWorkLimitReached, .cancelled:
                     clearPlayer()
                     previewStatus = Self.playbackCoordinatorFailureMessage(for: outcome)
                 }
             } catch {
-                guard startupContextID == requestContextID,
+                guard !Task.isCancelled,
+                      playbackController.isCurrent(token: playbackToken, owner: owner),
+                      startupContextID == requestContextID,
                       selectedVideoHit?.id == hit.id else { return }
                 setPlaybackFailure("Original source playback unavailable: \(error.localizedDescription)", for: owner)
             }
@@ -4757,7 +4812,7 @@ final class DiscoveryModel: ObservableObject {
               let locator = playback.source_locator else { throw BridgeError.operationFailure("PLAYBACK_REFUSED") }
 
         let owner = PlaybackPresentationOwner.candidate("collection:\(collectionID):\(selectionID)")
-        preparePlayback(for: owner)
+        let playbackToken = preparePlayback(for: owner)
         collectionSeekStatus[selectionID] = SourceTimingFormatting.seekInProgress(
             pts: pts, timebaseNumerator: timebaseNumerator, timebaseDenominator: timebaseDenominator
         )
@@ -4765,10 +4820,16 @@ final class DiscoveryModel: ObservableObject {
             url: URL(fileURLWithPath: locator),
             mode: .presentationTime(target)
         )
-        guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
+        guard !Task.isCancelled,
+              playbackController.isCurrent(token: playbackToken, owner: owner),
+              ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
               selectedCollection?.collection_id == collectionID,
+              savedSelections.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID })
+                || savedWindowReferences.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID }),
               playerPresentationOwner == owner else {
-            if case .completed(let nextPlayer, _) = outcome { nextPlayer.pause() }
+            if case .completed(let nextPlayer, _) = outcome {
+                PlaybackController.disposePlayer(nextPlayer)
+            }
             return
         }
         switch outcome {
@@ -4777,7 +4838,8 @@ final class DiscoveryModel: ObservableObject {
             collectionSeekStatus[selectionID] = SourceTimingFormatting.seekCompleted(
                 pts: pts, timebaseNumerator: timebaseNumerator, timebaseDenominator: timebaseDenominator
             )
-        case .editListRejected, .readinessFailed, .seekFailed, .cancelled:
+        case .editListRejected, .readinessFailed, .seekFailed, .seekTimedOut,
+             .abandonedWorkLimitReached, .cancelled:
             clearPlayer()
             collectionSeekStatus[selectionID] = Self.playbackCoordinatorFailureMessage(for: outcome)
         }
