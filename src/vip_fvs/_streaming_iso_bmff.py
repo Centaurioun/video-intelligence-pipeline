@@ -42,87 +42,90 @@ class StreamReadConfig:
     incomplete_error: Callable[[], Exception] = lambda: ValueError("incomplete read")
 
 
-def _read_exact_fd(fd: int, count: int, digest: Any, cfg: StreamReadConfig) -> bytes:
-    buf = bytearray()
-    remaining = count
-    while remaining > 0:
-        chunk = os.read(fd, min(remaining, _STREAM_CHUNK_BYTES))
+@dataclass
+class _BoxStreamState:
+    fd: int
+    digest: Any
+    meta_buf: bytearray
+    cfg: StreamReadConfig
+
+    def read_chunk(self, count: int) -> bytes:
+        chunk = os.read(self.fd, min(count, _STREAM_CHUNK_BYTES))
         if not chunk:
-            raise cfg.incomplete_error()
-        digest.update(chunk)
-        buf.extend(chunk)
-        remaining -= len(chunk)
-    return bytes(buf)
+            raise self.cfg.incomplete_error()
+        self.digest.update(chunk)
+        return chunk
 
+    def read_exact(self, count: int) -> bytes:
+        buf = bytearray()
+        remaining = count
+        while remaining > 0:
+            chunk = self.read_chunk(remaining)
+            buf.extend(chunk)
+            remaining -= len(chunk)
+        return bytes(buf)
 
-def _resolve_box_size(
-    fd: int,
-    raw_size: int,
-    rem_file: int,
-    digest: Any,
-    cfg: StreamReadConfig,
-) -> tuple[int, bytes]:
-    if raw_size == 1:
+    def stream_payload(self, payload_len: int, sink: bytearray | None) -> None:
+        remaining = payload_len
+        while remaining > 0:
+            chunk = self.read_chunk(remaining)
+            if sink is not None:
+                sink.extend(chunk)
+            remaining -= len(chunk)
+
+    def _read_extended_size(self, rem_file: int) -> tuple[int, bytes]:
         if rem_file < 16:
-            raise cfg.box_bounds_error()
-        ext = _read_exact_fd(fd, 8, digest, cfg)
+            raise self.cfg.box_bounds_error()
+        ext = self.read_exact(8)
         return struct.unpack(">Q", ext)[0], ext
-    if raw_size == 0:
-        return rem_file, b""
-    return raw_size, b""
+
+    def resolve_box_size(self, raw_size: int, rem_file: int) -> tuple[int, bytes]:
+        if raw_size == 0:
+            return rem_file, b""
+        if raw_size == 1:
+            return self._read_extended_size(rem_file)
+        return raw_size, b""
+
+    def _check_box_bounds(self, size: int, header_len: int, rem_file: int) -> None:
+        if size < header_len or size > rem_file:
+            raise self.cfg.box_bounds_error()
+
+    def read_box_header(self, rem_file: int) -> tuple[int, bytes, bytes]:
+        if rem_file < 8:
+            self.read_exact(rem_file)
+            raise self.cfg.box_bounds_error()
+        header = self.read_exact(8)
+        raw_size, kind = struct.unpack(">I4s", header)
+        size, ext = self.resolve_box_size(raw_size, rem_file)
+        full_header = header + ext
+        self._check_box_bounds(size, len(full_header), rem_file)
+        return size, kind, full_header
+
+    def _select_sink(self, kind: bytes, size: int, header: bytes) -> bytearray | None:
+        if kind not in _BUFFERED_TOP_LEVEL_BOXES:
+            return None
+        if len(self.meta_buf) + size > self.cfg.max_metadata_bytes:
+            raise self.cfg.quota_error()
+        self.meta_buf.extend(header)
+        return self.meta_buf
+
+    def stream_one_box(self, rem_file: int) -> int:
+        size, kind, header = self.read_box_header(rem_file)
+        sink = self._select_sink(kind, size, header)
+        self.stream_payload(size - len(header), sink)
+        return size
 
 
-def _read_box_header(
-    fd: int,
-    rem_file: int,
-    digest: Any,
-    cfg: StreamReadConfig,
-) -> tuple[int, bytes, bytes]:
-    if rem_file < 8:
-        _read_exact_fd(fd, rem_file, digest, cfg)
-        raise cfg.box_bounds_error()
-    header = _read_exact_fd(fd, 8, digest, cfg)
-    raw_size, kind = struct.unpack(">I4s", header)
-    size, ext = _resolve_box_size(fd, raw_size, rem_file, digest, cfg)
-    full_header = header + ext
-    if size < len(full_header) or size > rem_file:
-        raise cfg.box_bounds_error()
-    return size, kind, full_header
+def _checked_file_size(fd: int, cfg: StreamReadConfig) -> int:
+    file_size = os.fstat(fd).st_size
+    if cfg.limit is not None and file_size > cfg.limit:
+        raise cfg.quota_error()
+    return file_size
 
 
-def _stream_box_payload(
-    fd: int,
-    payload_len: int,
-    digest: Any,
-    sink: bytearray | None,
-    cfg: StreamReadConfig,
-) -> None:
-    remaining = payload_len
-    while remaining > 0:
-        chunk = os.read(fd, min(remaining, _STREAM_CHUNK_BYTES))
-        if not chunk:
-            raise cfg.incomplete_error()
-        digest.update(chunk)
-        if sink is not None:
-            sink.extend(chunk)
-        remaining -= len(chunk)
-
-
-def _stream_one_box(
-    fd: int,
-    rem_file: int,
-    state: tuple[Any, bytearray, StreamReadConfig],
-) -> int:
-    digest, meta_buf, cfg = state
-    size, kind, header = _read_box_header(fd, rem_file, digest, cfg)
-    sink: bytearray | None = None
-    if kind in _BUFFERED_TOP_LEVEL_BOXES:
-        if len(meta_buf) + size > cfg.max_metadata_bytes:
-            raise cfg.quota_error()
-        meta_buf.extend(header)
-        sink = meta_buf
-    _stream_box_payload(fd, size - len(header), digest, sink, cfg)
-    return size
+def _ensure_eof(fd: int, cfg: StreamReadConfig) -> None:
+    if os.read(fd, 1):
+        raise cfg.incomplete_error()
 
 
 def read_iso_bmff_moov_from_fd(
@@ -131,19 +134,14 @@ def read_iso_bmff_moov_from_fd(
 ) -> StreamedMoovBuffer:
     """Stream an ISO-BMFF file descriptor in 1 MiB chunks, buffering only metadata boxes."""
     cfg = config or StreamReadConfig()
-    file_size = os.fstat(fd).st_size
-    if cfg.limit is not None and file_size > cfg.limit:
-        raise cfg.quota_error()
+    file_size = _checked_file_size(fd, cfg)
     os.lseek(fd, 0, os.SEEK_SET)
-    digest = hashlib.sha256()
-    meta_buf = bytearray()
-    state = (digest, meta_buf, cfg)
+    state = _BoxStreamState(fd=fd, digest=hashlib.sha256(), meta_buf=bytearray(), cfg=cfg)
     pos = 0
     while pos < file_size:
-        pos += _stream_one_box(fd, file_size - pos, state)
-    if os.read(fd, 1):
-        raise cfg.incomplete_error()
-    return StreamedMoovBuffer(bytes(meta_buf), digest.hexdigest())
+        pos += state.stream_one_box(file_size - pos)
+    _ensure_eof(fd, cfg)
+    return StreamedMoovBuffer(bytes(state.meta_buf), state.digest.hexdigest())
 
 
 def measure_iso_bmff_timing_bytes(

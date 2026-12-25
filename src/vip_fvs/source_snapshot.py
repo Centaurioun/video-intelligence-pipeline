@@ -609,13 +609,8 @@ class SourceSnapshotStore:
         except OSError:
             pass
 
-    def _validate_capture_request(
-        self,
-        source_path: Path,
-        expected_sha256: str,
-        authorization_id: str,
-    ) -> tuple[Path, os.stat_result]:
-        source = Path(source_path)
+    @staticmethod
+    def _stat_regular_source(source: Path) -> os.stat_result:
         if not source.is_absolute():
             raise _error("SOURCE_PATH_SUBSTITUTED")
         try:
@@ -626,13 +621,32 @@ class SourceSnapshotStore:
             raise _error("SOURCE_PATH_NOT_REGULAR_NOFOLLOW")
         if source.resolve(strict=True) != source:
             raise _error("SOURCE_PATH_SUBSTITUTED")
+        return source_stat
+
+    @staticmethod
+    def _validate_capture_params(expected_sha256: str, authorization_id: str) -> None:
         if not _digest(expected_sha256):
             raise _error("AUTHORIZED_SOURCE_DIGEST_INVALID")
         if not isinstance(authorization_id, str) or not authorization_id.strip():
             raise _error("AUTHORIZATION_ID_REQUIRED")
+
+    def _validate_capture_request(
+        self,
+        source_path: Path,
+        expected_sha256: str,
+        authorization_id: str,
+    ) -> tuple[Path, os.stat_result]:
+        source = Path(source_path)
+        source_stat = self._stat_regular_source(source)
+        self._validate_capture_params(expected_sha256, authorization_id)
         if source_stat.st_size > self.max_source_bytes:
             raise _error("SOURCE_QUOTA_EXCEEDED")
         return source, source_stat
+
+    def _can_use_clonefile(self, opened: os.stat_result, stage_fd: int) -> bool:
+        if not self.enable_clonefile or sys.platform != "darwin":
+            return False
+        return _same_device(opened, stage_fd)
 
     def _try_stage_clonefile(
         self,
@@ -640,7 +654,7 @@ class SourceSnapshotStore:
         stage_fd: int,
         staged_blob: Path,
     ) -> bool:
-        if not (self.enable_clonefile and sys.platform == "darwin" and _same_device(ctx.opened, stage_fd)):
+        if not self._can_use_clonefile(ctx.opened, stage_fd):
             return False
         try:
             _clonefile_nofollow(ctx.source, staged_blob)
@@ -718,16 +732,21 @@ class SourceSnapshotStore:
             os.close(stage_fd)
 
     @staticmethod
+    def _unlink_stage_file(child: Path) -> None:
+        if not child.is_file() or child.is_symlink():
+            return
+        try:
+            child.chmod(0o600)
+            child.unlink()
+        except OSError:
+            pass
+
+    @staticmethod
     def _cleanup_stage_dir(stage_dir: Path) -> None:
         if not stage_dir.exists() or stage_dir.is_symlink():
             return
         for child in stage_dir.iterdir():
-            if child.is_file() and not child.is_symlink():
-                try:
-                    child.chmod(0o600)
-                    child.unlink()
-                except OSError:
-                    pass
+            SourceSnapshotStore._unlink_stage_file(child)
         try:
             stage_dir.rmdir()
         except OSError:
@@ -875,6 +894,32 @@ class SourceSnapshotStore:
             fcntl.flock(lock_fd, fcntl.LOCK_UN)
             os.close(lock_fd)
 
+    @staticmethod
+    def _verify_v1_manifest_layout(
+        manifest: dict[str, Any],
+        snapshot: VerifiedSourceSnapshot,
+        expected_dir: Path,
+    ) -> None:
+        if set(manifest) != _V1_MANIFEST_FIELDS:
+            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+        if snapshot.snapshot_path.parent != expected_dir:
+            raise _error("SNAPSHOT_PATH_OUTSIDE_STORE")
+
+    def _verify_v2_manifest_layout(
+        self,
+        manifest: dict[str, Any],
+        snapshot: VerifiedSourceSnapshot,
+    ) -> None:
+        expected_relpath = _blob_relpath(snapshot.sha256)
+        if set(manifest) != _V2_MANIFEST_FIELDS or manifest.get("blob_relpath") != expected_relpath:
+            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+        if manifest.get("capture_method") not in _CAPTURE_METHODS:
+            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+        expected_blob = self.root / expected_relpath
+        if snapshot.snapshot_path != expected_blob:
+            raise _error("SNAPSHOT_PATH_OUTSIDE_STORE")
+        check_private_dirs_mode([self.blobs, expected_blob.parent], _error)
+
     def _verify_manifest_layout(
         self,
         manifest: Any,
@@ -885,23 +930,12 @@ class SourceSnapshotStore:
             raise _error("SNAPSHOT_MANIFEST_MISMATCH")
         schema_version = manifest["schema_version"]
         if schema_version == 1:
-            if set(manifest) != _V1_MANIFEST_FIELDS:
-                raise _error("SNAPSHOT_MANIFEST_MISMATCH")
-            if snapshot.snapshot_path.parent != expected_dir:
-                raise _error("SNAPSHOT_PATH_OUTSIDE_STORE")
+            self._verify_v1_manifest_layout(manifest, snapshot, expected_dir)
             return
-        if schema_version != 2 or set(manifest) != _V2_MANIFEST_FIELDS:
-            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
-        expected_relpath = _blob_relpath(snapshot.sha256)
-        if (
-            manifest.get("blob_relpath") != expected_relpath
-            or manifest.get("capture_method") not in _CAPTURE_METHODS
-        ):
-            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
-        expected_blob = self.root / expected_relpath
-        if snapshot.snapshot_path != expected_blob:
-            raise _error("SNAPSHOT_PATH_OUTSIDE_STORE")
-        check_private_dirs_mode([self.blobs, expected_blob.parent], _error)
+        if schema_version == 2:
+            self._verify_v2_manifest_layout(manifest, snapshot)
+            return
+        raise _error("SNAPSHOT_MANIFEST_MISMATCH")
 
     def verify(self, snapshot: VerifiedSourceSnapshot) -> None:
         """Revalidate snapshot bytes and manifest immediately before consumption."""
@@ -979,6 +1013,35 @@ class SourceSnapshotStore:
             return None
         return snapshot if _snapshot_matches(snapshot, expected_identity) else None
 
+    def _lookup_indexed_snapshot(
+        self,
+        expected_identity: tuple[str, str, str, str | None],
+    ) -> VerifiedSourceSnapshot | None:
+        locator_str, expected_sha256, auth_str, revision_id = expected_identity
+        if not _digest(expected_sha256):
+            return None
+        idx_path = self._index_path(expected_sha256, locator_str, auth_str, revision_id)
+        candidate_id = lookup_index_snapshot_id(idx_path, _open_regular_nofollow)
+        if candidate_id is None:
+            return None
+        return self._try_load_matching_snapshot(candidate_id, expected_identity)
+
+    def _scan_legacy_snapshots(
+        self,
+        expected_identity: tuple[str, str, str, str | None],
+    ) -> VerifiedSourceSnapshot | None:
+        if not self.snapshots.is_dir():
+            return None
+        for candidate in sorted(self.snapshots.iterdir()):
+            if not _is_snapshot_candidate(candidate):
+                continue
+            if not manifest_matches_identity(candidate / "manifest.json", expected_identity, _open_regular_nofollow):
+                continue
+            found = self._try_load_matching_snapshot(candidate.name, expected_identity)
+            if found is not None:
+                return found
+        return None
+
     def find_verified_snapshot(
         self,
         source_locator: str | Path,
@@ -992,27 +1055,34 @@ class SourceSnapshotStore:
         expected_identity = (
             locator_str, expected_sha256, str(authorization_id), source_revision_id,
         )
-        if _digest(expected_sha256):
-            idx_path = self._index_path(
-                expected_sha256, locator_str, str(authorization_id), source_revision_id,
-            )
-            candidate_id = lookup_index_snapshot_id(idx_path, _open_regular_nofollow)
-            if candidate_id is not None:
-                found = self._try_load_matching_snapshot(candidate_id, expected_identity)
-                if found is not None:
-                    return found
+        found = self._lookup_indexed_snapshot(expected_identity)
+        if found is not None:
+            return found
+        return self._scan_legacy_snapshots(expected_identity)
 
-        if not self.snapshots.is_dir():
-            return None
-        for candidate in sorted(self.snapshots.iterdir()):
-            if not _is_snapshot_candidate(candidate):
-                continue
-            if not manifest_matches_identity(candidate / "manifest.json", expected_identity, _open_regular_nofollow):
-                continue
-            found = self._try_load_matching_snapshot(candidate.name, expected_identity)
-            if found is not None:
-                return found
-        return None
+    @staticmethod
+    def _resolve_v1_snapshot_path(source_files: list[Path]) -> Path:
+        if len(source_files) != 1 or not source_files[0].name.startswith("source"):
+            raise _error("SNAPSHOT_ENTRY_INVALID")
+        candidate = source_files[0]
+        if candidate.is_symlink() or not candidate.is_file():
+            raise _error("SNAPSHOT_ENTRY_INVALID")
+        return candidate
+
+    def _resolve_v2_snapshot_path(
+        self,
+        manifest: dict[str, Any],
+        source_files: list[Path],
+    ) -> Path:
+        if source_files:
+            raise _error("SNAPSHOT_ENTRY_INVALID")
+        expected_rel = _blob_relpath(manifest["snapshot_sha256"])
+        if manifest.get("blob_relpath") != expected_rel or manifest.get("capture_method") not in _CAPTURE_METHODS:
+            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+        resolved = self.root / expected_rel
+        if resolved.is_symlink() or not resolved.is_file():
+            raise _error("SNAPSHOT_ENTRY_INVALID")
+        return resolved
 
     def _resolve_loaded_snapshot_path(
         self,
@@ -1021,22 +1091,8 @@ class SourceSnapshotStore:
     ) -> Path:
         source_files = [item for item in entries if item.name != "manifest.json"]
         if manifest["schema_version"] == 1:
-            if (len(source_files) != 1 or not source_files[0].name.startswith("source")
-                    or source_files[0].is_symlink() or not source_files[0].is_file()):
-                raise _error("SNAPSHOT_ENTRY_INVALID")
-            return source_files[0]
-        if source_files:
-            raise _error("SNAPSHOT_ENTRY_INVALID")
-        expected_rel = _blob_relpath(manifest["snapshot_sha256"])
-        if (
-            manifest.get("blob_relpath") != expected_rel
-            or manifest.get("capture_method") not in _CAPTURE_METHODS
-        ):
-            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
-        resolved = self.root / expected_rel
-        if resolved.is_symlink() or not resolved.is_file():
-            raise _error("SNAPSHOT_ENTRY_INVALID")
-        return resolved
+            return self._resolve_v1_snapshot_path(source_files)
+        return self._resolve_v2_snapshot_path(manifest, source_files)
 
     def load_verified_snapshot(self, snapshot_id: str) -> VerifiedSourceSnapshot:
         """Load and revalidate one existing snapshot without capturing another copy."""
@@ -1448,14 +1504,36 @@ class SourceSnapshotStore:
         )
 
 
+def _assert_strict_private_dir(directory: Path) -> None:
+    info = directory.lstat()
+    if not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700:
+        raise SourceSnapshotError("SNAPSHOT_DIRECTORY_PERMISSIONS_UNSAFE")
+    if info.st_uid != os.getuid():
+        raise SourceSnapshotError("SNAPSHOT_DIRECTORY_PERMISSIONS_UNSAFE")
+
+
 def _check_evidence_dirs_strict(checked_dirs: list[Path], store_root: Path) -> None:
     for directory in checked_dirs:
-        info = directory.lstat()
-        if (not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700
-                or info.st_uid != os.getuid()):
-            raise SourceSnapshotError("SNAPSHOT_DIRECTORY_PERMISSIONS_UNSAFE")
+        _assert_strict_private_dir(directory)
     if store_root.is_symlink() or store_root.parent.is_symlink():
         raise SourceSnapshotError("SNAPSHOT_STORE_PATH_SUBSTITUTED")
+
+
+def _assert_evidence_manifest_path(snapshot_path: Path, manifest_path: Path, snapshot_id: Any) -> Path:
+    receipt_dir = manifest_path.parent
+    if not snapshot_path.is_absolute() or not manifest_path.is_absolute():
+        raise SourceSnapshotError("SNAPSHOT_PATH_BINDING_INVALID")
+    if receipt_dir.name != snapshot_id or receipt_dir.parent.name != "snapshots":
+        raise SourceSnapshotError("SNAPSHOT_PATH_BINDING_INVALID")
+    if manifest_path != receipt_dir / "manifest.json":
+        raise SourceSnapshotError("SNAPSHOT_PATH_BINDING_INVALID")
+    return receipt_dir
+
+
+def _is_v2_blob_path(snapshot_path: Path, store_root: Path) -> bool:
+    if snapshot_path.parent.parent != store_root / "blobs":
+        return False
+    return _digest(snapshot_path.name) and snapshot_path.parent.name == snapshot_path.name[:2]
 
 
 def _validate_evidence_paths(
@@ -1463,20 +1541,11 @@ def _validate_evidence_paths(
 ) -> tuple[Path, Path, Path, bool]:
     snapshot_path = Path(evidence["snapshot_path"])
     manifest_path = Path(evidence["manifest_path"])
-    receipt_dir = manifest_path.parent
-    if (not snapshot_path.is_absolute() or not manifest_path.is_absolute()
-            or receipt_dir.name != evidence["snapshot_id"]
-            or receipt_dir.parent.name != "snapshots"
-            or manifest_path != receipt_dir / "manifest.json"):
-        raise SourceSnapshotError("SNAPSHOT_PATH_BINDING_INVALID")
+    receipt_dir = _assert_evidence_manifest_path(snapshot_path, manifest_path, evidence["snapshot_id"])
     store_root = receipt_dir.parent.parent
     is_v1_layout = snapshot_path.parent == receipt_dir
-    is_v2_layout = (
-        snapshot_path.parent.parent == store_root / "blobs"
-        and _digest(snapshot_path.name)
-        and snapshot_path.parent.name == snapshot_path.name[:2]
-    )
-    if not (is_v1_layout or is_v2_layout):
+    is_v2_layout = _is_v2_blob_path(snapshot_path, store_root)
+    if not is_v1_layout and not is_v2_layout:
         raise SourceSnapshotError("SNAPSHOT_PATH_BINDING_INVALID")
     checked_dirs = [store_root, receipt_dir.parent, receipt_dir]
     if is_v2_layout:
@@ -1485,28 +1554,41 @@ def _validate_evidence_paths(
     return snapshot_path, manifest_path, store_root, is_v1_layout
 
 
+def _verify_v2_evidence_manifest(
+    manifest: dict[str, Any],
+    layout: tuple[bool, Path, Path],
+    source_digest: str,
+) -> None:
+    is_v1_layout, snapshot_path, store_root = layout
+    expected_rel = _blob_relpath(source_digest)
+    if is_v1_layout or snapshot_path != store_root / expected_rel:
+        raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
+    if set(manifest) != _V2_MANIFEST_FIELDS or manifest.get("blob_relpath") != expected_rel:
+        raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
+    if manifest.get("capture_method") not in _CAPTURE_METHODS:
+        raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
+
+
+def _verify_v1_evidence_manifest(manifest: dict[str, Any], is_v1_layout: bool) -> None:
+    if not is_v1_layout or set(manifest) != _V1_MANIFEST_FIELDS:
+        raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
+
+
 def _verify_evidence_manifest_schema(
     manifest: Any,
     layout: tuple[bool, Path, Path],
     source_digest: str,
 ) -> None:
-    is_v1_layout, snapshot_path, store_root = layout
     if not isinstance(manifest, dict) or type(manifest.get("schema_version")) is not int:
         raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
     schema_version = manifest["schema_version"]
     if schema_version == 1:
-        if not is_v1_layout or set(manifest) != _V1_MANIFEST_FIELDS:
-            raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
+        _verify_v1_evidence_manifest(manifest, layout[0])
         return
-    if (
-        schema_version != 2
-        or is_v1_layout
-        or snapshot_path != store_root / _blob_relpath(source_digest)
-        or set(manifest) != _V2_MANIFEST_FIELDS
-        or manifest.get("blob_relpath") != _blob_relpath(source_digest)
-        or manifest.get("capture_method") not in _CAPTURE_METHODS
-    ):
-        raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
+    if schema_version == 2:
+        _verify_v2_evidence_manifest(manifest, layout, source_digest)
+        return
+    raise SourceSnapshotError("SNAPSHOT_MANIFEST_BINDING_MISMATCH")
 
 
 def verify_snapshot_evidence(evidence: Any) -> None:
