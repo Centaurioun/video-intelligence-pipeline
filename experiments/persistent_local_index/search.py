@@ -246,13 +246,8 @@ def _validate_query_arguments(
     return matrix, query_vector
 
 
-def _scores_for(matrix: np.ndarray, query_vector: np.ndarray) -> np.ndarray:
-    """Exact cosine scores for a committed vector prefix.
-
-    Vectors and query are already L2-normalized before persistence, so cosine is
-    one float32 matvec promoted to float64 — the same arithmetic the reference
-    ``exact_top_k`` performs, so both paths agree bit-for-bit.
-    """
+def _score_inputs(matrix: np.ndarray, query_vector: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Validate score geometry and convert the query to float32."""
     matrix = np.asarray(matrix)
     query_vector = np.asarray(query_vector)
     if matrix.ndim != 2:
@@ -261,22 +256,36 @@ def _scores_for(matrix: np.ndarray, query_vector: np.ndarray) -> np.ndarray:
         raise ValueError(f"QUERY_SHAPE:{query_vector.shape}!={matrix.shape[1]}")
     if matrix.dtype.kind not in "fiu" or query_vector.dtype.kind not in "fiu":
         raise ValueError("VECTOR_DTYPE_INVALID")
+    query_f32 = np.asarray(query_vector, dtype=np.float32)
+    if not np.isfinite(query_f32).all():
+        raise ValueError("QUERY_NONFINITE")
+    return matrix, query_f32
+
+
+def _native_float32_scores(matrix: np.ndarray, query_f32: np.ndarray) -> np.ndarray:
+    """Score the native float32 view without copying the committed matrix."""
+    return matrix @ query_f32
+
+
+def _converted_tile_scores(matrix: np.ndarray, query_f32: np.ndarray) -> np.ndarray:
+    """Convert other byte orders and dtypes one bounded row range at a time."""
+    scores = np.empty(matrix.shape[0], dtype=np.float32)
+    for start in range(0, matrix.shape[0], _SCORE_TILE_ROWS):
+        end = min(start + _SCORE_TILE_ROWS, matrix.shape[0])
+        tile = np.asarray(matrix[start:end], dtype=np.float32)
+        scores[start:end] = tile @ query_f32
+        del tile
+    return scores
+
+
+def _scores_for(matrix: np.ndarray, query_vector: np.ndarray) -> np.ndarray:
+    """Compute exact float32 cosine scores and promote them to float64."""
     with np.errstate(over="ignore", invalid="ignore"):
-        query_f32 = np.asarray(query_vector, dtype=np.float32)
-        if not np.isfinite(query_f32).all():
-            raise ValueError("QUERY_NONFINITE")
+        matrix, query_f32 = _score_inputs(matrix, query_vector)
         if matrix.dtype == np.dtype(np.float32):
-            # Native float32 mappings can be scored directly without copying
-            # the committed vector matrix into heap memory.
-            scores = np.asarray(matrix) @ query_f32
+            scores = _native_float32_scores(matrix, query_f32)
         else:
-            # Convert only a bounded row range for other byte orders/dtypes.
-            scores = np.empty(matrix.shape[0], dtype=np.float32)
-            for start in range(0, matrix.shape[0], _SCORE_TILE_ROWS):
-                end = min(start + _SCORE_TILE_ROWS, matrix.shape[0])
-                tile = np.asarray(matrix[start:end], dtype=np.float32)
-                scores[start:end] = tile @ query_f32
-                del tile
+            scores = _converted_tile_scores(matrix, query_f32)
         if not np.isfinite(scores).all():
             raise ValueError("SCORES_NONFINITE")
     return scores.astype(np.float64)

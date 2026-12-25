@@ -46,6 +46,19 @@ def test_sm03_scores_match_independent_float32_calculation():
     np.testing.assert_array_equal(search._scores_for(matrix, query), expected)
 
 
+@pytest.mark.parametrize("dtype", ["<f4", ">f4", "<f8"])
+def test_scores_match_independent_elementwise_dyadic_oracle(dtype):
+    # Small powers of two make each product and sum exactly representable
+    # in float32, independent of BLAS accumulation order.
+    matrix = (np.array([[1, -2, 3], [4, 0, -1], [-3, 2, 1]]) / 4).astype(dtype)
+    query = np.array([2, -1, 4], dtype=np.float32) / 8
+    expected = [
+        sum(float(row[column]) * float(query[column]) for column in range(3))
+        for row in matrix
+    ]
+    np.testing.assert_array_equal(search._scores_for(matrix, query), expected)
+
+
 def test_sm04_top_k_ties_use_source_time_and_row_order():
     matrix = np.array([[1, 0], [1, 0], [1, 0], [0, 1]], dtype=np.float32)
     metadata = {
