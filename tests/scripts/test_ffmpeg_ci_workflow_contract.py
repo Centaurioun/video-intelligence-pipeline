@@ -2,15 +2,21 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTION_PATH = ROOT / ".github/actions/ensure-ffmpeg/action.yml"
 VIP_WORKFLOW_PATH = ROOT / ".github/workflows/vip-mega-goal-synthetic.yml"
 GATE0_WORKFLOW_PATH = ROOT / ".github/workflows/gate0-broad-synthetic-regressions.yml"
 FORBIDDEN_TOKENS = ("continue-on-error", "xfail", "if [ -f", "|| true", "--ignore=")
+FFPROBE_REAL_TEST = (
+    "tests/gate0/media/test_bounded_process.py"
+    "::test_measure_tool_on_real_ffprobe_is_stable_and_digest_bound"
+)
 
 
 def _read_text(path: Path) -> str:
@@ -21,6 +27,11 @@ def _read_text(path: Path) -> str:
 def _assert_no_forbidden_tokens(text: str, label: str) -> None:
     for token in FORBIDDEN_TOKENS:
         assert token not in text, f"Forbidden token {token!r} found in {label}"
+
+
+def _assert_contains_all(text: str, required: tuple[str, ...], label: str) -> None:
+    missing = [token for token in required if token not in text]
+    assert not missing, f"{label} missing required content: {missing}"
 
 
 def _subprocess_env(*, require_ffmpeg: bool, path_value: str) -> dict[str, str]:
@@ -34,6 +45,17 @@ def _subprocess_env(*, require_ffmpeg: bool, path_value: str) -> dict[str, str]:
     else:
         env.pop("VIP_REQUIRE_FFMPEG", None)
     return env
+
+
+def _run_pytest(args: list[str], *, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-rs", *args],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
 
 def _make_stub_tool(directory: Path, name: str) -> Path:
@@ -55,63 +77,69 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
         "apt-get update",
         "apt-get install -y ffmpeg",
     )
-    missing = [token for token in required if token not in text]
-    assert not missing, f"ensure-ffmpeg action missing required directives: {missing}"
+    _assert_contains_all(text, required, str(ACTION_PATH))
 
 
-def test_vip_mega_goal_workflow_provisions_ffmpeg_and_enforces_skip_guard() -> None:
-    text = _read_text(VIP_WORKFLOW_PATH)
-    _assert_no_forbidden_tokens(text, str(VIP_WORKFLOW_PATH))
-    assert "python-version: ['3.11', '3.14']" in text
-    assert "uses: ./.github/actions/ensure-ffmpeg" in text
-    assert "VIP_REQUIRE_FFMPEG: '1'" in text
-    assert "python -m pytest -q -rs" in text
+@pytest.mark.parametrize(
+    ("workflow_path", "extra_directives"),
+    [
+        (VIP_WORKFLOW_PATH, ("python -m pytest -q -rs",)),
+        (
+            GATE0_WORKFLOW_PATH,
+            (
+                "fetch-depth: 0",
+                "git cat-file -e d3d7a4611e375317e651049bceb345fe0d879744",
+                "git cat-file -e bf7e68e856cc64ddc5ca86be8172331320f77e74",
+                "python -m pytest -q -rs tests/gate0",
+            ),
+        ),
+    ],
+    ids=("vip-mega-goal", "gate0-broad"),
+)
+def test_workflow_provisions_ffmpeg_and_enforces_skip_guard(
+    workflow_path: Path,
+    extra_directives: tuple[str, ...],
+) -> None:
+    text = _read_text(workflow_path)
+    _assert_no_forbidden_tokens(text, str(workflow_path))
+    required = (
+        "python-version: ['3.11', '3.14']",
+        "uses: ./.github/actions/ensure-ffmpeg",
+        "VIP_REQUIRE_FFMPEG: '1'",
+        *extra_directives,
+    )
+    _assert_contains_all(text, required, str(workflow_path))
     assert text.index("uses: ./.github/actions/ensure-ffmpeg") < text.index("python -m pytest")
 
 
-def test_gate0_broad_workflow_provisions_ffmpeg_and_enforces_skip_guard() -> None:
-    text = _read_text(GATE0_WORKFLOW_PATH)
-    _assert_no_forbidden_tokens(text, str(GATE0_WORKFLOW_PATH))
-    assert "python-version: ['3.11', '3.14']" in text
-    assert "fetch-depth: 0" in text
-    assert "git cat-file -e d3d7a4611e375317e651049bceb345fe0d879744" in text
-    assert "git cat-file -e bf7e68e856cc64ddc5ca86be8172331320f77e74" in text
-    assert "uses: ./.github/actions/ensure-ffmpeg" in text
-    assert "VIP_REQUIRE_FFMPEG: '1'" in text
-    assert "python -m pytest -q -rs tests/gate0" in text
-    assert text.index("uses: ./.github/actions/ensure-ffmpeg") < text.index("python -m pytest")
-
-
-def test_ci_skip_guard_fails_closed_when_ffmpeg_missing(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("require_ffmpeg", "expect_nonzero", "expected_tokens"),
+    [
+        (True, True, ("VIP_REQUIRE_FFMPEG=1", "ffmpeg", "ffprobe")),
+        (False, False, ("1 skipped",)),
+    ],
+    ids=("ci-fails-closed", "local-skips-cleanly"),
+)
+def test_missing_ffmpeg_guard_behavior(
+    tmp_path: Path,
+    require_ffmpeg: bool,
+    expect_nonzero: bool,
+    expected_tokens: tuple[str, ...],
+) -> None:
     empty_bin = tmp_path / "empty-bin"
     empty_bin.mkdir()
-    proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            "-q",
-            "-rs",
-            "tests/gate0/media/test_bounded_process.py::test_measure_tool_on_real_ffprobe_is_stable_and_digest_bound",
-        ],
-        cwd=ROOT,
-        env=_subprocess_env(require_ffmpeg=True, path_value=str(empty_bin)),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert proc.returncode != 0
+    env = _subprocess_env(require_ffmpeg=require_ffmpeg, path_value=str(empty_bin))
+    proc = _run_pytest([FFPROBE_REAL_TEST], env=env)
     combined = proc.stdout + proc.stderr
-    assert "VIP_REQUIRE_FFMPEG=1" in combined
-    assert "ffmpeg" in combined
-    assert "ffprobe" in combined
+    assert (proc.returncode != 0) is expect_nonzero, combined
+    _assert_contains_all(combined, expected_tokens, "pytest output")
 
 
 def test_ci_skip_guard_fails_closed_on_unexpected_skip_even_with_tools_present(tmp_path: Path) -> None:
     stub_bin = tmp_path / "stub-bin"
     stub_bin.mkdir()
-    _make_stub_tool(stub_bin, "ffmpeg")
-    _make_stub_tool(stub_bin, "ffprobe")
+    for tool in ("ffmpeg", "ffprobe"):
+        _make_stub_tool(stub_bin, tool)
 
     dummy_test = tmp_path / "test_unexpected_skip.py"
     dummy_test.write_text(
@@ -120,46 +148,7 @@ def test_ci_skip_guard_fails_closed_on_unexpected_skip_even_with_tools_present(t
     )
     env = _subprocess_env(require_ffmpeg=True, path_value=str(stub_bin))
     env["PYTHONPATH"] = os.pathsep.join((str(ROOT), env["PYTHONPATH"]))
-    proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            "-q",
-            "-rs",
-            "-p",
-            "conftest",
-            str(dummy_test),
-        ],
-        cwd=ROOT,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    proc = _run_pytest(["-p", "conftest", str(dummy_test)], env=env)
     combined = proc.stdout + proc.stderr
     assert proc.returncode == 1, combined
-    assert "VIP_REQUIRE_FFMPEG skip guard" in combined
-    assert "unexpected skip" in combined
-
-
-def test_local_run_without_ci_flag_skips_ffmpeg_test_cleanly(tmp_path: Path) -> None:
-    empty_bin = tmp_path / "empty-bin"
-    empty_bin.mkdir()
-    proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            "-q",
-            "-rs",
-            "tests/gate0/media/test_bounded_process.py::test_measure_tool_on_real_ffprobe_is_stable_and_digest_bound",
-        ],
-        cwd=ROOT,
-        env=_subprocess_env(require_ffmpeg=False, path_value=str(empty_bin)),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "1 skipped" in proc.stdout
+    _assert_contains_all(combined, ("VIP_REQUIRE_FFMPEG skip guard", "unexpected skip"), "pytest output")
