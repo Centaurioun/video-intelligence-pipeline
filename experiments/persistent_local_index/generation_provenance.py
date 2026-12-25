@@ -139,6 +139,48 @@ def _complete_source_hashes(paths: GenerationPaths) -> tuple[str, ...]:
         conn.close()
 
 
+_PRODUCER_SOURCE_FILES: tuple[str, ...] = (
+    "cli.py", "generation_provenance.py", "indexer.py", "model_space.py",
+    "search.py", "siglip2_native.py", "storage.py",
+)
+_HEX_DIGITS = frozenset("0123456789abcdef")
+
+
+def _is_hex_digest(value: object, lengths: tuple[int, ...] = (64,)) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) in lengths
+        and all(char in _HEX_DIGITS for char in value)
+    )
+
+
+def _producer_source_provenance() -> tuple[str, str]:
+    try:
+        producer_source_sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parents[2],
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError("PRODUCER_SOURCE_REVISION_UNAVAILABLE") from exc
+    source_hasher = hashlib.sha256()
+    for name in _PRODUCER_SOURCE_FILES:
+        source_hasher.update(name.encode("utf-8") + b"\0")
+        source_hasher.update((Path(__file__).parent / name).read_bytes())
+    return producer_source_sha, source_hasher.hexdigest()
+
+
+def _write_exclusive_bytes(destination: Path, raw: bytes, exists_error: str) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
+    except FileExistsError as exc:
+        raise ValueError(exists_error) from exc
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(raw)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
 def finalize_generation_receipt(
     paths: GenerationPaths, spec: GenerationSpec, session: object, *, revision: int,
     base_receipt_sha256: str | None = None, base_attestation_sha256: str | None = None,
@@ -157,23 +199,7 @@ def finalize_generation_receipt(
     expected_device = _PROFILE_DEVICE.get(profile.device_backend)
     if expected_device is None or session.device != expected_device:
         raise ValueError("AUTHENTIC_SESSION_DEVICE_BACKEND_MISMATCH")
-    source_sha256s = _complete_source_hashes(paths)
-    try:
-        producer_source_sha = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parents[2],
-            check=True, capture_output=True, text=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError) as exc:
-        raise ValueError("PRODUCER_SOURCE_REVISION_UNAVAILABLE") from exc
-    source_files = (
-        "cli.py", "generation_provenance.py", "indexer.py", "model_space.py",
-        "search.py", "siglip2_native.py", "storage.py",
-    )
-    source_hasher = hashlib.sha256()
-    for name in source_files:
-        source_hasher.update(name.encode("utf-8") + b"\0")
-        source_hasher.update((Path(__file__).parent / name).read_bytes())
-    producer_source_tree_sha256 = source_hasher.hexdigest()
+    producer_source_sha, producer_source_tree_sha256 = _producer_source_provenance()
     receipt = GenerationArtifactReceipt(
         schema_version=spec.schema_version,
         provenance_contract_version=1,
@@ -199,49 +225,21 @@ def finalize_generation_receipt(
         execution_authorization_ref=execution_authorization_ref,
         producer_source_sha=producer_source_sha,
         producer_source_tree_sha256=producer_source_tree_sha256,
-        source_sha256s=source_sha256s,
+        source_sha256s=_complete_source_hashes(paths),
         committed_rows=rows,
         committed_vector_bytes=vector_bytes,
         artifacts=artifacts,
     )
-    payload = asdict(receipt)
-    raw, digest = _canonical_digest(payload)
+    raw, digest = _canonical_digest(asdict(receipt))
     destination = paths.root / "provenance" / "receipts" / f"{digest}.json"
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
-    except FileExistsError as exc:
-        raise ValueError("PROVENANCE_RECEIPT_ALREADY_EXISTS") from exc
-    with os.fdopen(fd, "wb") as stream:
-        stream.write(raw)
-        stream.flush()
-        os.fsync(stream.fileno())
+    _write_exclusive_bytes(destination, raw, "PROVENANCE_RECEIPT_ALREADY_EXISTS")
     return receipt
 
 
-def _verify_generation_receipt(
-    paths: GenerationPaths, receipt_sha256: str,
-) -> VerifiedGenerationReceipt:
-    if len(receipt_sha256) != 64 or any(c not in "0123456789abcdef" for c in receipt_sha256):
-        raise ValueError("RECEIPT_DIGEST_INVALID")
-    receipt_path = paths.root / "provenance" / "receipts" / f"{receipt_sha256}.json"
-    try:
-        raw = receipt_path.read_bytes()
-        receipt = json.loads(raw)
-    except (OSError, ValueError) as exc:
-        raise ValueError("RECEIPT_NOT_FOUND_OR_INVALID") from exc
-    canonical_receipt = canonical_json(receipt).encode("utf-8")
-    if raw != canonical_receipt or hashlib.sha256(canonical_receipt).hexdigest() != receipt_sha256:
-        raise ValueError("RECEIPT_DIGEST_MISMATCH")
-    if not isinstance(receipt, dict) or receipt.get("generation_id") != paths.root.name:
-        raise ValueError("RECEIPT_GENERATION_MISMATCH")
-    spec = generation_spec_from_manifest(load_manifest(paths.manifest))
-    current_artifacts, rows, vector_bytes = artifact_set(paths, spec)
-    current_source_shas = _complete_source_hashes(paths)
-    producer_sha = receipt.get("producer_source_sha")
-    source_shas = receipt.get("source_sha256s")
-    expected_device = _PROFILE_DEVICE.get(spec.space.device_backend)
-    expected_receipt_fields = {
+def _expected_receipt_fields(
+    spec: GenerationSpec, expected_device: str, rows: int, vector_bytes: int,
+) -> dict[str, object]:
+    return {
         "schema_version": spec.schema_version,
         "provenance_contract_version": 1,
         "space_id": spec.space_id,
@@ -262,28 +260,89 @@ def _verify_generation_receipt(
         "committed_rows": rows,
         "committed_vector_bytes": vector_bytes,
     }
-    if (expected_device is None
-            or not isinstance(spec.space.device_backend, str)
-            or not spec.space.device_backend
-            or not isinstance(spec.space.precision_policy_id, str)
-            or not spec.space.precision_policy_id
-            or type(spec.space.precision_policy_version) is not int
-            or spec.space.precision_policy_version < 1
-            or type(receipt.get("precision_policy_version")) is not int
-            or any(receipt.get(key) != value for key, value in expected_receipt_fields.items())
-            or type(receipt.get("artifact_revision")) is not int
-            or receipt["artifact_revision"] < 1
-            or not receipt.get("runtime_identity")
-            or not receipt.get("execution_authorization_ref")
-            or not isinstance(producer_sha, str) or len(producer_sha) not in (40, 64)
-            or any(c not in "0123456789abcdef" for c in producer_sha)
-            or not isinstance(receipt.get("producer_source_tree_sha256"), str)
-            or len(receipt["producer_source_tree_sha256"]) != 64
-            or not isinstance(source_shas, list)
-            or any(not isinstance(value, str) or len(value) != 64
-                   or any(c not in "0123456789abcdef" for c in value) for value in source_shas)
-            or tuple(source_shas) != current_source_shas
-            or receipt.get("artifacts") != current_artifacts):
+
+
+def _is_nonempty_str(value: object) -> bool:
+    return isinstance(value, str) and bool(value)
+
+
+def _validate_receipt_runtime_space(
+    spec: GenerationSpec, receipt: Mapping[str, object],
+) -> str:
+    expected_device = _PROFILE_DEVICE.get(spec.space.device_backend)
+    version = spec.space.precision_policy_version
+    if expected_device is None or not _is_nonempty_str(spec.space.device_backend):
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+    if not _is_nonempty_str(spec.space.precision_policy_id):
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+    if type(version) is not int or version < 1:
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+    if type(receipt.get("precision_policy_version")) is not int:
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+    return expected_device
+
+
+def _validate_receipt_producer_identity(receipt: Mapping[str, object]) -> None:
+    if not _is_hex_digest(receipt.get("producer_source_sha"), (40, 64)):
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+    tree_sha = receipt.get("producer_source_tree_sha256")
+    if not isinstance(tree_sha, str) or len(tree_sha) != 64:
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+
+
+def _validate_receipt_source_shas(
+    receipt: Mapping[str, object], current_source_shas: tuple[str, ...],
+) -> None:
+    source_shas = receipt.get("source_sha256s")
+    if not isinstance(source_shas, list) or tuple(source_shas) != current_source_shas:
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+    if not all(_is_hex_digest(value) for value in source_shas):
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+
+
+def _validate_receipt_metadata(
+    receipt: Mapping[str, object], current_source_shas: tuple[str, ...],
+) -> None:
+    revision = receipt.get("artifact_revision")
+    if type(revision) is not int or revision < 1:
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+    if not receipt.get("runtime_identity") or not receipt.get("execution_authorization_ref"):
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+    _validate_receipt_producer_identity(receipt)
+    _validate_receipt_source_shas(receipt, current_source_shas)
+
+
+def _load_receipt_payload(
+    paths: GenerationPaths, receipt_sha256: str,
+) -> dict[str, object]:
+    if not _is_hex_digest(receipt_sha256):
+        raise ValueError("RECEIPT_DIGEST_INVALID")
+    receipt_path = paths.root / "provenance" / "receipts" / f"{receipt_sha256}.json"
+    try:
+        raw = receipt_path.read_bytes()
+        receipt = json.loads(raw)
+    except (OSError, ValueError) as exc:
+        raise ValueError("RECEIPT_NOT_FOUND_OR_INVALID") from exc
+    canonical_receipt = canonical_json(receipt).encode("utf-8")
+    if raw != canonical_receipt or hashlib.sha256(canonical_receipt).hexdigest() != receipt_sha256:
+        raise ValueError("RECEIPT_DIGEST_MISMATCH")
+    if not isinstance(receipt, dict) or receipt.get("generation_id") != paths.root.name:
+        raise ValueError("RECEIPT_GENERATION_MISMATCH")
+    return receipt
+
+
+def _verify_generation_receipt(
+    paths: GenerationPaths, receipt_sha256: str,
+) -> VerifiedGenerationReceipt:
+    receipt = _load_receipt_payload(paths, receipt_sha256)
+    spec = generation_spec_from_manifest(load_manifest(paths.manifest))
+    current_artifacts, rows, vector_bytes = artifact_set(paths, spec)
+    expected_device = _validate_receipt_runtime_space(spec, receipt)
+    expected_fields = _expected_receipt_fields(spec, expected_device, rows, vector_bytes)
+    if any(receipt.get(key) != value for key, value in expected_fields.items()):
+        raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+    _validate_receipt_metadata(receipt, _complete_source_hashes(paths))
+    if receipt.get("artifacts") != current_artifacts:
         raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
     return VerifiedGenerationReceipt(receipt_sha256, paths.root.name, receipt)
 

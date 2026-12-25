@@ -1035,20 +1035,9 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
 def _siglip2_runtime_space_fields(
     is_siglip2: bool, args: Any
 ) -> tuple[str | None, str | None, int | None]:
-    if not is_siglip2:
-        return None, None, None
-    device = getattr(args, "device", "cpu") or "cpu"
-    if device == "mps":
-        device_backend = "pytorch-mps"
-    elif device == "cpu":
-        device_backend = "pytorch-cpu"
-    else:
-        raise ValueError(f"UNSUPPORTED_DEVICE:{device!r}")
-    precision_policy_id = (
-        getattr(args, "precision_policy_id", None) or "siglip2-fp32-compute-fp32-output"
-    )
-    precision_policy_version = getattr(args, "precision_policy_version", None) or 1
-    return device_backend, precision_policy_id, precision_policy_version
+    from persistent_local_index.siglip2_native import siglip2_runtime_space_fields
+
+    return siglip2_runtime_space_fields(is_siglip2, args)
 
 
 def _validate_real_model_space(args: Any) -> tuple[Any, Any]:

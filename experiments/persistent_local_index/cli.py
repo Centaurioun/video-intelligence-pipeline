@@ -36,6 +36,7 @@ from persistent_local_index.search import query_generation
 from persistent_local_index.siglip2_native import (
     AUTHENTIC_TEXT_CONTRACT,
     PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
+    siglip2_runtime_space_fields,
 )
 
 FIXED_SAMPLING_INTERVAL_SECONDS = 4.5
@@ -49,6 +50,16 @@ def _is_siglip2(model_root: Path, weights_sha256: str, model_identity: str) -> b
     )
 
 
+def _siglip2_text_contract(is_siglip2: bool, fake_embedder: bool) -> str:
+    if not is_siglip2:
+        return TEXT_PREPROCESSING_CONTRACT
+    return (
+        "vip-v2-siglip2-base-224:text-synthetic:v1"
+        if fake_embedder
+        else AUTHENTIC_TEXT_CONTRACT
+    )
+
+
 def _build_space(args) -> SemanticSpace:
     """Derive a semantic-space identity from explicit local assets."""
     model_root = Path(args.model_root)
@@ -57,31 +68,15 @@ def _build_space(args) -> SemanticSpace:
     model_revision = args.model_revision
     is_siglip2 = _is_siglip2(model_root, weights_sha256, model_identity)
     processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
-    if processor_assets is not None:
-        processor_digest = digest_processor_assets(model_root, asset_names=processor_assets)
-    else:
-        processor_digest = digest_processor_assets(model_root)
+    processor_digest = digest_processor_assets(model_root, asset_names=processor_assets)
     preprocessing_asset = model_root / "preprocessor_config.json"
     if not preprocessing_asset.is_file():
         raise ValueError("PROCESSOR_ASSET_MISSING:preprocessor_config.json")
     image_digest = hashlib.sha256(preprocessing_asset.read_bytes()).hexdigest()
-    text_contract = TEXT_PREPROCESSING_CONTRACT
-    device_backend: str | None = None
-    precision_policy_id: str | None = None
-    precision_policy_version: int | None = None
-    if is_siglip2:
-        text_contract = AUTHENTIC_TEXT_CONTRACT
-        if args.fake_embedder:
-            text_contract = "vip-v2-siglip2-base-224:text-synthetic:v1"
-        device = getattr(args, "device", "cpu") or "cpu"
-        if device == "mps":
-            device_backend = "pytorch-mps"
-        elif device == "cpu":
-            device_backend = "pytorch-cpu"
-        else:
-            raise ValueError(f"UNSUPPORTED_DEVICE:{device!r}")
-        precision_policy_id = getattr(args, "precision_policy_id", None) or "siglip2-fp32-compute-fp32-output"
-        precision_policy_version = getattr(args, "precision_policy_version", None) or 1
+    text_contract = _siglip2_text_contract(is_siglip2, bool(args.fake_embedder))
+    device_backend, precision_policy_id, precision_policy_version = (
+        siglip2_runtime_space_fields(is_siglip2, args)
+    )
     return SemanticSpace(
         model_identity=model_identity,
         # Synthetic compatibility retains the historical digest-derived space;

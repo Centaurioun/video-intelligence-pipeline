@@ -374,19 +374,11 @@ def test_assert_same_space_reports_explicit_device_backend_and_precision_mismatc
         assert_same_space(cpu_space, fp16_space)
 
 
-def test_finalize_and_verify_generation_receipt_validates_runtime_fields_and_device(tmp_path: Path):
+def _setup_v2_receipt_generation(tmp_path: Path):
     import hashlib
-    from persistent_local_index.generation_provenance import (
-        _verify_generation_receipt,
-        finalize_generation_receipt,
-    )
     from persistent_local_index.model_profile import ModelProfile, profile_semantic_space
     from persistent_local_index.model_space import canonical_json
-    from persistent_local_index.siglip2_native import (
-        _AUTHENTIC_SESSION_CAPABILITY,
-        AUTHENTIC_TEXT_CONTRACT,
-        AuthenticSiglip2Session,
-    )
+    from persistent_local_index.siglip2_native import AUTHENTIC_TEXT_CONTRACT
     from persistent_local_index.storage import (
         _V2_WRITE_PERMIT,
         connect_db,
@@ -418,51 +410,63 @@ def test_finalize_and_verify_generation_receipt_validates_runtime_fields_and_dev
         precision_policy_id="siglip2-fp32-compute-fp32-output",
         precision_policy_version=1,
     )
-    space = profile_semantic_space(profile)
-    spec = build_generation_spec(space, schema_version=2, provenance_contract_version=1)
+    spec = build_generation_spec(
+        profile_semantic_space(profile), schema_version=2, provenance_contract_version=1
+    )
     paths = open_or_create_generation(tmp_path / "idx", spec, _v2_write_permit=_V2_WRITE_PERMIT)
     conn = connect_db(paths, _v2_write_permit=_V2_WRITE_PERMIT)
     try:
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     finally:
         conn.close()
+    return profile, spec, paths
 
-    mismatched_session = AuthenticSiglip2Session(
+
+def _make_receipt_session(profile, tmp_path: Path, device: str):
+    from persistent_local_index.siglip2_native import (
+        _AUTHENTIC_SESSION_CAPABILITY,
+        AuthenticSiglip2Session,
+    )
+
+    return AuthenticSiglip2Session(
         profile=profile,
-        runtime_identity="siglip2-base-native-authentic:test:mps",
+        runtime_identity=f"siglip2-base-native-authentic:test:{device}",
         model=None,
         processor=None,
-        device="mps",
+        device=device,
         model_root=tmp_path,
         _loader_capability=_AUTHENTIC_SESSION_CAPABILITY,
     )
+
+
+def test_finalize_and_verify_generation_receipt_validates_runtime_fields_and_device(tmp_path: Path):
+    import hashlib
+    from persistent_local_index.generation_provenance import (
+        _verify_generation_receipt,
+        finalize_generation_receipt,
+    )
+    from persistent_local_index.model_space import canonical_json
+
+    profile, spec, paths = _setup_v2_receipt_generation(tmp_path)
     with pytest.raises(ValueError, match="AUTHENTIC_SESSION_DEVICE_BACKEND_MISMATCH"):
         finalize_generation_receipt(
-            paths, spec, mismatched_session, revision=1, execution_authorization_ref="auth-1"
+            paths, spec, _make_receipt_session(profile, tmp_path, "mps"),
+            revision=1, execution_authorization_ref="auth-1",
         )
 
-    session = AuthenticSiglip2Session(
-        profile=profile,
-        runtime_identity="siglip2-base-native-authentic:test:cpu",
-        model=None,
-        processor=None,
-        device="cpu",
-        model_root=tmp_path,
-        _loader_capability=_AUTHENTIC_SESSION_CAPABILITY,
-    )
     receipt = finalize_generation_receipt(
-        paths, spec, session, revision=1, execution_authorization_ref="auth-1"
+        paths, spec, _make_receipt_session(profile, tmp_path, "cpu"),
+        revision=1, execution_authorization_ref="auth-1",
     )
-    assert receipt.device_backend == "pytorch-cpu"
-    assert receipt.precision_policy_id == "siglip2-fp32-compute-fp32-output"
-    assert receipt.precision_policy_version == 1
-    assert receipt.device == "cpu"
+    assert (receipt.device, receipt.device_backend) == ("cpu", "pytorch-cpu")
+    assert (receipt.precision_policy_id, receipt.precision_policy_version) == (
+        "siglip2-fp32-compute-fp32-output", 1
+    )
 
     receipts_dir = paths.root / "provenance" / "receipts"
     receipt_files = list(receipts_dir.glob("*.json"))
     assert len(receipt_files) == 1
-    receipt_sha = receipt_files[0].stem
-    verified = _verify_generation_receipt(paths, receipt_sha)
+    verified = _verify_generation_receipt(paths, receipt_files[0].stem)
     assert verified.receipt["device"] == "cpu"
     assert verified.receipt["device_backend"] == "pytorch-cpu"
     assert verified.receipt["precision_policy_id"] == "siglip2-fp32-compute-fp32-output"
@@ -476,8 +480,7 @@ def test_finalize_and_verify_generation_receipt_validates_runtime_fields_and_dev
         ("precision_policy_version", 2),
         ("precision_policy_version", True),
     ):
-        tampered = dict(base_payload)
-        tampered[field] = bad_value
+        tampered = {**base_payload, field: bad_value}
         raw = canonical_json(tampered).encode("utf-8")
         bad_sha = hashlib.sha256(raw).hexdigest()
         (receipts_dir / f"{bad_sha}.json").write_bytes(raw)
