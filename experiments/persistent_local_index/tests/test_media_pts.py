@@ -27,13 +27,33 @@ from persistent_local_index.media import (
     sha256_file,
 )
 
-MEDIA = Path("/tmp/opt_media")
+MEDIA: Path | None = None
+
+
+@pytest.fixture(scope="module", autouse=True)
+def generated_media(tmp_path_factory):
+    """Generate independent CFR/VFR sources for the inherited regression cases."""
+    global MEDIA
+    media = tmp_path_factory.mktemp("synthetic-pts")
+    for name, vfr in (("cfr.mp4", False), ("vfr.mp4", True)):
+        command = [
+            "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+            "testsrc2=size=32x32:rate=25:duration=16",
+        ]
+        if vfr:
+            command += ["-vf", "setpts='if(lt(N,50),N,50+(N-50)*1.37)'",
+                        "-fps_mode", "vfr"]
+        command += ["-c:v", "mpeg4", str(media / name)]
+        subprocess.run(command, check=True)
+    MEDIA = media
+    yield
+    MEDIA = None
 
 
 def _fixture(name: str) -> Path:
+    assert MEDIA is not None
     path = MEDIA / name
-    if not path.is_file():
-        pytest.skip(f"missing inherited synthetic fixture {path}")
+    assert path.is_file(), f"missing generated synthetic fixture {path}"
     return path
 
 
@@ -47,6 +67,23 @@ def _full_enumeration_pts_time(video: Path) -> list[float]:
         float(f["pts_time"]) for f in json.loads(out)["frames"]
         if f.get("pts_time") is not None
     )
+
+
+def _decoded_pixels_by_pts(video: Path, destination: Path) -> dict[int, Path]:
+    """Independent test-only full decode, keyed by ffprobe's integer frame PTS."""
+    output = subprocess.run([
+        "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+        "frame=pts", "-of", "json", str(video),
+    ], capture_output=True, text=True, check=True).stdout
+    timestamps = [int(frame["pts"]) for frame in json.loads(output)["frames"]]
+    destination.mkdir()
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-copyts", "-i", str(video), "-map", "0:v:0",
+        "-fps_mode", "passthrough", str(destination / "%06d.png"),
+    ], check=True)
+    images = sorted(destination.glob("*.png"))
+    assert len(images) == len(timestamps) == len(set(timestamps))
+    return dict(zip(timestamps, images))
 
 
 # --- sha256 / probe --------------------------------------------------------
@@ -79,6 +116,7 @@ def _check_measured(video: Path, name: str, tmp_path: Path):
     assert frames, f"{name}: no samples"
     truth = _full_enumeration_pts_time(video)
     assert truth, f"{name}: ground-truth enumeration empty"
+    pixels = _decoded_pixels_by_pts(video, tmp_path / (name + "-oracle"))
     for frame in frames:
         assert isinstance(frame, SampledFrame)
         assert isinstance(frame.pts, int), f"{name}: pts not int"
@@ -91,6 +129,10 @@ def _check_measured(video: Path, name: str, tmp_path: Path):
             f"{name}: emitted pts_time {frame.pts_time} is NOT source-native"
         )
         assert frame.image_path.is_file()
+        assert frame.pts in pixels
+        with Image.open(frame.image_path) as actual, Image.open(pixels[frame.pts]) as expected:
+            assert actual.size == expected.size
+            assert actual.tobytes() == expected.tobytes(), f"{name}: wrong pixels for PTS {frame.pts}"
     times = [f.pts_time for f in frames]
     assert times == sorted(times), f"{name}: not in presentation order"
     return frames
@@ -385,10 +427,20 @@ def test_generated_audio_first_video_stream_binds_sample_pts_to_selected_pixels(
 # --- showinfo %.6g rounding bounds & long-media regression tests -----------
 
 
-def _mock_showinfo_run(monkeypatch, tmp_path: Path, timebase: str, entries: list[tuple[int, str]]) -> None:
+def _mock_showinfo_run(
+    monkeypatch,
+    tmp_path: Path,
+    timebase: str,
+    entries: list[tuple[int, str]],
+    *,
+    banner: str = "ffmpeg version 6.1.1 Copyright",
+) -> None:
     from types import SimpleNamespace
 
-    lines = [f"[Parsed_showinfo_1] config in time_base: {timebase}, frame_rate: 30000/1001\n"]
+    lines = [
+        f"{banner}\n",
+        f"[Parsed_showinfo_1] config in time_base: {timebase}, frame_rate: 30000/1001\n",
+    ]
     for idx, (pts, pts_time_str) in enumerate(entries):
         lines.append(f"[Parsed_showinfo_1] n: {idx} pts: {pts} pts_time:{pts_time_str}\n")
     stderr = "".join(lines)
@@ -431,13 +483,11 @@ def _mock_showinfo_run(monkeypatch, tmp_path: Path, timebase: str, entries: list
         # Scientific notation (very small and very large)
         ("1/90000", 1, "1.11111e-05"),           # 1.111111...e-5 -> %.6g = 1.11111e-05
         ("1/1000000", 100000000000, "1e+05"),    # 100000.0 -> scientific notation
-        ("1/90000", 9000036000, "1e+05"),        # 100000.4 -> within 1 ULP (1.0)
+        ("1/90000", 9000036000, "1e+05"),        # 100000.4 -> %.6g = 100000 == 1e+05
         ("1/1000000", 1234567890000, "1.23457e+06"),  # 1234567.89 -> %.6g = 1.23457e+06
-        # Halfway tie-rounding across power-of-10 boundary
-        ("1/1000000", 9999995, "10"),            # 9.999995 rounds up to 10 (err 5e-6 <= 1e-5)
-        ("1/1000000", 9999995, "9.99999"),       # tie rounded down (err 5e-6 <= 1e-5)
-        ("1/1000000", 10000050, "10"),           # 10.00005 tie rounded down (err 5e-5 <= 1e-4)
-        ("1/1000000", 10000050, "10.0001"),      # 10.00005 tie rounded up (err 5e-5 <= 1e-4)
+        # Power-of-10 rounding boundaries under legacy %.6g
+        ("1/1000000", 9999995, "10"),            # 9.999995 -> %.6g = 10
+        ("1/1000000", 10000050, "10"),           # 10.00005 -> %.6g = 10
     ],
 )
 def test_sampler_accepts_showinfo_6g_rounding_and_stores_exact_rational_pts_time(
