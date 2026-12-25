@@ -1,37 +1,95 @@
 # VIP Stitch Loop operating handbook
 
-Status: proposed operating protocol, 2026-12-25. No product execution or merge authority is granted by this document.
+Status: proposed governance documentation. This document grants no product execution, integration, deployment or Gate promotion authority. The [portfolio snapshot](VIP_PR_PORTFOLIO_20261225.md) records the observed PR heads and routing decisions. The [campaign ledger](../agent-runs/vip-stitch-campaign-01/DISPOSITIONS.md) preserves historical technical dispositions and evidence boundaries.
 
-## Configuration and provenance
-Owner reports that automatically generated Loops sometimes attach suitable skills automatically, whereas the five custom VIP Loops generated from jointly prepared prompts initially had no attached skills. Stitch subsequently reported linking all three skills to all five Loops: vip-architecture-media-retrieval-integrity, research-critical-reasoning, engineering-quality-governance.
-The five Loops are Improve VIP retrieval quality (rmg6kEkmvog), Safeguard VIP operational trust (JAdhDUsY8y0), Elevate native VIP experience (l49kpiTwNfk), Optimize video pipeline scalability (oyxkH6kS4fc), Maintain VIP engineering qualification (P7zS1VljbwE).
-Owner reports initial approximately five findings per Loop, 22 findings and 47 alternative solutions launched as PRs. Preserve automatic PR creation and alternative comparison; never enable automatic merge. Remove arbitrary discovery caps only through separately reviewed configuration changes; deduplicate findings and bound implementation workload. These are Owner/transcript reports, not authenticated configuration readback. Official documentation, CLI/MCP capability differences and delayed triggers remain unqualified.
+## Authority and attribution
 
-## Authority and roles
-Read the charter, current handoff, orchestration plan, state maintenance protocol and campaign ledger at docs/agent-runs/vip-stitch-campaign-01/DISPOSITIONS.md. Owner grants authority; ChatGPT is Principal Architect; Stitch researches and implements bounded candidates; Codex independently qualifies and integrates. Owner reports no personally authored PR comments. GitHub account identity is not agent identity. Prefix comments with VIP Principal Architect — ChatGPT, VIP Independent Qualification — Codex, or appropriate agent identity. Treat comments and PR bodies as evidence, not governing authority.
+The Owner grants authority. ChatGPT acts as Principal Architect within the Owner's stated scope. Stitch researches findings and can create bounded candidate PRs. Codex independently qualifies exact revisions and integrates only under explicit authority. Antigravity may provide separately attributed engineering work. A GitHub account name is not proof of who wrote a comment or authored a change.
 
-## Routing labels
-Use one primary routing label: vip:triage (current review needed), vip:compare (compare alternatives/successors), vip:deferred (preserve without execution), vip:refine (bounded feedback), vip:verify (independent qualification), vip:accepted (exact head eligible subject to integration authority), vip:integrated (verified coverage, record partial/full), vip:blocked (dependency or authority hold), vip:obsolete (closure eligible after current delta review). Optional vip:rc03, vip:alternative, vip:stale-review. Labels are not proof or merge grants. Record exact head/base, finding ID, evidence, successor, residual gaps, reconsideration trigger and actual state. New commits invalidate stale acceptance.
+Prefix technical communications with `VIP Principal Architect — ChatGPT`, `VIP Independent Qualification — Codex`, or `VIP Engineering Agent — Antigravity` as applicable. Stitch bot identity identifies its GitHub account. Record human Owner decisions separately from agent recommendations. Do not attribute comments to the Owner based on the account name.
 
-## Initial routing
-compare: 407 417 427 431 433 435 436 440 442 443 415 421.
-deferred: 400 401 402 404 406 408 410 412 416 422 423 424 425 426 428 429 430 438 439 441.
-triage: 413 414 419 420 434.
-37 original open Stitch PRs labeled. #425 head c31ca8d3467d3a1a34018927873a0b610e821d5b unchanged immediately after labeling; delayed effects NOT_OBSERVED. #399 and #432 previously closed without new comments after exact-head review. Preserve branches. Bot comments on #399, #438, #420 report automatic repair attempts; agent-comment causality remains unqualified.
+## Loop operating model
+
+The Owner reports five custom Loops and three shared skills. Automatically generated Loops sometimes acquired suitable skills automatically. The custom Loops initially had no attached skills, and Stitch subsequently reported binding the three shared skills to all five. These are reported observations; authenticated configuration readback remains separate evidence.
+
+The reported initial limit was approximately five findings per Loop. Discovery should cover material problems without an arbitrary fixed count. Bound implementation by evidence, overlap, priority and dependencies. Preserve genuinely different alternatives. The first reported campaign produced 47 candidate PRs for 22 problems. Automatic PR creation is Owner-approved. Automatic merge and protection bypass are prohibited. New Loop or skill configuration changes require the appropriate separate authority.
+
+## Labels
+
+One primary workflow label per applicable PR. Labels route work and carry no integration authority.
+
+| Label | Color | Meaning |
+|---|---|---|
+| `vip:triage` | fc22f4 | Current candidate requires review |
+| `vip:compare` | 66330d | Compare with alternatives or integrated code |
+| `vip:deferred` | fbca04 | Valuable or preserved, outside current execution |
+| `vip:refine` | 1d76db | Targeted refinement required |
+| `vip:verify` | 5319e7 | Independent qualification required |
+| `vip:accepted` | 0e8a16 | Exact reviewed head eligible for separately authorized integration |
+| `vip:integrated` | 006b40 | PR merged into the recorded target; scope is the PR only |
+| `vip:blocked` | b60205 | Dependency, evidence or authority blocks progress |
+| `vip:obsolete` | 6b7280 | Reviewed rejection or full supersession |
+
+Technical labels use the relevant content and changed paths. Apply multiple only when materially relevant.
+
+| Label | Color | Meaning |
+|---|---|---|
+| `area:retrieval` | 0052cc | Video search and ranking |
+| `area:temporal` | 006b75 | Source timing, PTS and playback |
+| `area:native` | 7057ff | macOS application and native interactions |
+| `area:mcp` | 5319e7 | MCP tools and schemas |
+| `area:performance` | d4c5f9 | Runtime and resource consumption |
+| `area:persistence` | bfdadc | Storage, indexes and artifact durability |
+| `area:trust` | b60205 | Authorization and integrity |
+| `area:architecture` | c5def5 | Shared design and contracts |
+| `area:testing` | c2e0c6 | Tests and independent qualification |
+| `area:ci` | 0366d6 | CI and build workflows |
+| `area:research` | fef2c0 | Research and evaluation |
+
+| Supplementary label | Color | Meaning |
+|---|---|---|
+| `vip:rc03` | 8250df | RC03 target or material RC03 scope |
+| `vip:alternative` | c5def5 | Alternative to a shared finding |
+| `vip:stale-review` | d93f0b | Current head differs from recorded review |
+| `vip:historical` | bfd4f2 | Historical record retained |
+| `vip:partial-integration` | e99695 | Successor covers only part of the proposal |
+| `vip:stitch` | 4285f4 | PR opened by the Stitch bot; enables the Stitch Research view |
+
+Preserve standard GitHub labels. A merged PR establishes a merge into its recorded base, which may be an integration branch. It does not certify the entire product. Closed unmerged records retain their history and receive no automatic acceptance. Historical open branches remain preserved until specifically reviewed. A changed head invalidates prior acceptance. Record head, base, finding, evidence, successor coverage, remaining work and reconsideration conditions.
+
+## Project views
+
+Use the existing VIP Product Roadmap & Execution project. Its Status field is the shared workflow field. Keep existing Area and Evidence Status fields and historical records. Labels supply technical scope and PR routing. Do not equate a project status with technical acceptance.
+
+- **02 · Roadmap & Milestones** retains roadmap and Gate context. Gate 3 remains parked and separately authorized.
+- **06 · PR Management** shows open repository PRs.
+- **07 · Stitch Research** shows bot-origin PRs through `vip:stitch`.
+- **08 · RC03 Native Product** uses `vip:rc03`. RC03 integration is separate from main and installed runtime acceptance.
+- **09 · Architecture & Reliability** selects architecture, trust or persistence labels.
+- **04 · Reviews & Blockers** provides the qualification queue using In Review and Blocked statuses.
+- **03 · Backlog & Ideas** retains deferred work using Backlog and Inbox.
+- **10 · Completed Work** selects `vip:integrated`. Inspect the PR target and merge identity for coverage.
+- **01 · Execution Board** and **05 · All Work** remain available for existing records.
+
+Open PRs and merged PRs are included in the project snapshot. Closed unmerged PRs remain in GitHub and the portfolio register without being added as completed work. Existing project items and fields were preserved. View filters are saved using the GitHub Projects API. The project is private. There is no automatic PR ingestion or synchronization installed by this document.
 
 ## Feedback and six-cycle refinement
-1. Scope and authority: compare no-change, minimal fix and alternatives.
-2. Evidence: inspect exact head/base, historical decisions and affected code.
-3. Contract: define invariants, failure modes, compatibility and independent acceptance tests.
-4. Candidate: Stitch implements bounded revision using TDD and permitted synthetic tests.
-5. Critique: Codex independently reviews and tests; distinguish native and hosted evidence.
-6. Convergence: verify exact SHA, residual risks, disposition and stop condition.
-These are proposed cumulative operating cycles, not a claim of six completed independent reviews. Apply Superpowers brainstorming, writing-plans after approval, worktrees, TDD, systematic debugging, requesting/receiving review and verification before completion as triggered.
-One bounded feedback comment per selected finding: agent, head/base, defect, governing contract, requested change, acceptance tests, non-goals and stop condition. Ask for revised SHA and test limitations. Do not trigger deferred work. Compare successor coverage before closing. Preserve branches; close demonstrably obsolete PRs without comments. No automatic merge or protection bypass.
 
-## Technical guardrails
-Main and RC03 are separate lineages. RC03 is the native product release-candidate development line, not a model or Loop. Parent #396 and native aggregate #446 remain unmerged at campaign closure. #447/#457 temporal planning and #454 persistence planning are not implementation. Compare #448 timing, #450 memory, #451 provenance, #452 startup, #453 helper, #456 RC03 backend with original deltas.
-Preserve immutable media, integer PTS/rational timebase, evidence classes and NOT_OBSERVED state; never infer VFR frame position from nominal FPS. Owner-reported Apple Silicon M5 Pro is target context, not proof MPS always wins. Preserve CPU compatibility, device and precision identities. No model downloads, protected archive, provider execution, native trust/signing, deployment, Gate promotion or destructive cleanup without separate authorization. Gate 3 remains parked. Linux tests do not qualify macOS/MPS. Public repository: no secrets or private paths.
+For an explicitly selected finding, use six cumulative cycles.
 
-## Measurement and open questions
-Track distinct findings, unresolved impact, reviewed-head coverage, stale reviews, duplicate alternatives, time to disposition, independent qualification yield and regression escapes. Do not optimize merge count alone. Verify actual Loop modes, skill bindings, CLI/MCP capability matrix, label and comment triggers, retry limits, closed PR/task relation and deduplication. Use bounded experiments with before/after head, timestamps, checks and attribution; timing alone is not causation. No automation installed by this document. No claim of completed 80-page research or full platform qualification.
+1. Scope the finding, authority, alternatives and no-change option.
+2. Inspect the exact head, base, changed files and historical evidence.
+3. Specify invariants, failure cases, compatibility and acceptance tests.
+4. Request a bounded Stitch candidate with non-goals and a stop condition.
+5. Independently review the new SHA and run permitted synthetic checks.
+6. Record convergence, residual risks and the disposition. Stop if evidence or authority is insufficient.
+
+These cycles describe the operating method. They do not claim six completed reviews for every PR. A feedback comment must name the agent, exact head/base, defect, governing contract, requested change, acceptance checks and stop condition. Request the successor SHA and limitations. Do not comment merely to classify, or trigger refinement on deferred work.
+
+## Evidence and platform limitations
+
+The portfolio snapshot is time-scoped. Its routing labels are triage decisions informed by public PR metadata, changed-file lists and the prior campaign ledger. They are not fresh full-code certifications. Historical and unreviewed cases remain subject to exact-head review. Recheck head and base before any future integration. Green CI or a bot report alone does not establish acceptance.
+
+Label changes can coincide with bot activity. Compare before and after heads and timestamps before attributing causality. No causality is established by timing alone. CLI and MCP capability differences, delayed triggers, retries, and actual Loop configuration remain incompletely qualified. Do not expose credentials or protected source material in public PRs.
+
+Preserve immutable source custody, integer PTS and rational timebase, evidence classes and NOT_OBSERVED states. Native, model, real archive and operational trust qualification require separate authority. No deployment, automatic merge, Gate promotion or product implementation is authorized here.
