@@ -69,13 +69,24 @@ public enum AuthorityKeyStore {
             expected: "CREATE OWNER KEY"
         )
         let keyReference = "vip.source-authority.owner.\(UUID().uuidString.lowercased())"
+        let attributes = try enrollmentKeyAttributes(keyReference: keyReference)
+        return try withEnrollmentSigtermGuard {
+            var error: Unmanaged<CFError>?
+            guard let privateKey = SecKeyCreateRandomKey(attributes as CFDictionary, &error) else {
+                throw AuthorityRefusal.secureEnclaveUnavailable
+            }
+            return try finalizeEnrollment(privateKey: privateKey, keyReference: keyReference)
+        }
+    }
+
+    private static func enrollmentKeyAttributes(keyReference: String) throws -> [CFString: Any] {
         guard let access = SecAccessControlCreateWithFlags(
             nil,
             kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
             [.privateKeyUsage, .userPresence],
             nil
         ) else { throw AuthorityRefusal.keychainFailure }
-        let attributes: [CFString: Any] = [
+        return [
             kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
             kSecAttrKeySizeInBits: 256,
             kSecAttrTokenID: kSecAttrTokenIDSecureEnclave,
@@ -85,6 +96,9 @@ public enum AuthorityKeyStore {
                 kSecAttrAccessControl: access,
             ],
         ]
+    }
+
+    private static func withEnrollmentSigtermGuard<T>(_ body: () throws -> T) rethrows -> T {
         sigtermReceived = 0
         var action = sigaction()
         action.__sigaction_u.__sa_handler = { _ in
@@ -100,10 +114,10 @@ public enum AuthorityKeyStore {
             }
             sigtermReceived = 0
         }
-        var error: Unmanaged<CFError>?
-        guard let privateKey = SecKeyCreateRandomKey(attributes as CFDictionary, &error) else {
-            throw AuthorityRefusal.secureEnclaveUnavailable
-        }
+        return try body()
+    }
+
+    private static func finalizeEnrollment(privateKey: SecKey, keyReference: String) throws -> EnrolledPublicKey {
         do {
             if sigtermReceived != 0 { throw AuthorityRefusal.cancelled }
             let publicKey = try AuthorityCrypto.externalPublicKey(of: privateKey)

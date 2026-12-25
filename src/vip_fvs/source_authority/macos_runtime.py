@@ -22,6 +22,16 @@ _ALLOWED_HELPER_ENV_KEYS = ("HOME", "TERM", "LANG", "LC_CTYPE", "TMPDIR")
 _SAFE_MINIMAL_PATH = "/usr/bin:/bin"
 
 
+def _require_positive_finite(name: str, value: float) -> None:
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be a positive finite number")
+
+
+def _require_non_negative_finite(name: str, value: float) -> None:
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"{name} must be a non-negative finite number")
+
+
 @dataclass(frozen=True)
 class HelperRuntime:
     executable: str | os.PathLike[str] | None
@@ -35,12 +45,9 @@ class HelperRuntime:
     termination_grace_seconds: float = DEFAULT_TERMINATION_GRACE_SECONDS
 
     def __post_init__(self) -> None:
-        if not math.isfinite(self.non_interactive_timeout) or self.non_interactive_timeout <= 0:
-            raise ValueError("non_interactive_timeout must be a positive finite number")
-        if not math.isfinite(self.interactive_timeout) or self.interactive_timeout <= 0:
-            raise ValueError("interactive_timeout must be a positive finite number")
-        if not math.isfinite(self.termination_grace_seconds) or self.termination_grace_seconds < 0:
-            raise ValueError("termination_grace_seconds must be a non-negative finite number")
+        _require_positive_finite("non_interactive_timeout", self.non_interactive_timeout)
+        _require_positive_finite("interactive_timeout", self.interactive_timeout)
+        _require_non_negative_finite("termination_grace_seconds", self.termination_grace_seconds)
 
 
 def timeout_for_operation(runtime: HelperRuntime, operation: str) -> float:
@@ -59,43 +66,49 @@ def _minimal_helper_env(source_env: Mapping[str, str] | None = None) -> dict[str
     return env
 
 
-def _run_helper_process(
-    argv: list[str],
-    *,
-    input: bytes,
-    capture_output: bool,
+def _communicate_with_grace(
+    process: subprocess.Popen[bytes],
+    request: bytes,
     timeout: float,
-    check: bool,
-    shell: bool,
-    env: dict[str, str],
-    termination_grace_seconds: float = DEFAULT_TERMINATION_GRACE_SECONDS,
-) -> subprocess.CompletedProcess[bytes]:
-    del check  # Helper refusals are returned as non-zero exit codes and decoded by the protocol layer.
-    stdout_pipe = subprocess.PIPE if capture_output else None
-    stderr_pipe = subprocess.PIPE if capture_output else None
-    with subprocess.Popen(
-        argv,
-        stdin=subprocess.PIPE,
-        stdout=stdout_pipe,
-        stderr=stderr_pipe,
-        shell=shell,
-        env=env,
-    ) as process:
+    termination_grace_seconds: float,
+) -> tuple[bytes, bytes]:
+    try:
+        return process.communicate(input=request, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        process.terminate()
         try:
-            stdout, stderr = process.communicate(input=input, timeout=timeout)
-        except subprocess.TimeoutExpired as exc:
-            process.terminate()
-            try:
-                stdout, stderr = process.communicate(timeout=termination_grace_seconds)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                stdout, stderr = process.communicate()
-            raise subprocess.TimeoutExpired(
-                process.args,
-                timeout,
-                output=stdout,
-                stderr=stderr,
-            ) from exc
+            stdout, stderr = process.communicate(timeout=termination_grace_seconds)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            stdout, stderr = process.communicate()
+        raise subprocess.TimeoutExpired(
+            process.args,
+            timeout,
+            output=stdout,
+            stderr=stderr,
+        ) from exc
+
+
+def _run_helper_process(
+    runtime: HelperRuntime,
+    executable: Path,
+    request: bytes,
+    timeout: float,
+) -> subprocess.CompletedProcess[bytes]:
+    with subprocess.Popen(
+        [str(executable)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        shell=False,
+        env=_minimal_helper_env(),
+    ) as process:
+        stdout, stderr = _communicate_with_grace(
+            process,
+            request,
+            timeout,
+            runtime.termination_grace_seconds,
+        )
         return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
 
 
@@ -138,19 +151,9 @@ def invoke_helper(
     timeout: float | None = None,
 ) -> subprocess.CompletedProcess[bytes]:
     effective_timeout = runtime.non_interactive_timeout if timeout is None else timeout
-    env = _minimal_helper_env()
     try:
         if runtime.runner is subprocess.run:
-            return _run_helper_process(
-                [str(executable)],
-                input=request,
-                capture_output=True,
-                timeout=effective_timeout,
-                check=False,
-                shell=False,
-                env=env,
-                termination_grace_seconds=runtime.termination_grace_seconds,
-            )
+            return _run_helper_process(runtime, executable, request, effective_timeout)
         return runtime.runner(
             [str(executable)],
             input=request,
@@ -158,7 +161,7 @@ def invoke_helper(
             timeout=effective_timeout,
             check=False,
             shell=False,
-            env=env,
+            env=_minimal_helper_env(),
         )
     except subprocess.TimeoutExpired as exc:
         raise NativeAuthorityError(NativeErrorCode.NATIVE_FAILURE, "native helper timed out") from exc
