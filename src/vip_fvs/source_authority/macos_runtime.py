@@ -2,25 +2,124 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
+import math
 import os
 from pathlib import Path
+import selectors
 import subprocess
 import sys
+import time
 from typing import Callable
 
 from .macos_deployment import root_protected_deployment_path
 from .macos_identity import HelperIdentity, check_code_identity
 from .macos_protocol import NativeAuthorityError, NativeErrorCode
 
+_MAX_STREAM_BYTES = 4096
+
+
+def _require_request_bytes(value: object) -> bytes:
+    if not isinstance(value, bytes):
+        raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "native helper request must be bytes")
+    return value
+
+
+def _stop_process(process: subprocess.Popen) -> None:
+    """Reap the helper even when an interactive request is interrupted."""
+    try:
+        process.terminate()
+    except ProcessLookupError:
+        pass
+    try:
+        process.wait(timeout=1)
+    except subprocess.TimeoutExpired:
+        try:
+            process.kill()
+        except ProcessLookupError:
+            pass
+        process.wait(timeout=1)
+
+
+def _run_helper(argv, *, input, capture_output, timeout, check, shell, env=None):
+    pending = memoryview(_require_request_bytes(input))
+    stdout, stderr = bytearray(), bytearray()
+    # Keep the controlling terminal available to the helper's /dev/tty prompt.
+    process = subprocess.Popen(
+        argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        shell=shell, env=env,
+    )
+    try:
+        deadline = time.monotonic() + timeout
+        with selectors.DefaultSelector() as selector:
+            for stream, event, label in (
+                (process.stdin, selectors.EVENT_WRITE, "stdin"),
+                (process.stdout, selectors.EVENT_READ, "stdout"),
+                (process.stderr, selectors.EVENT_READ, "stderr"),
+            ):
+                os.set_blocking(stream.fileno(), False)
+                if label == "stdin" and not pending:
+                    stream.close()
+                else:
+                    selector.register(stream, event, label)
+            while selector.get_map():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(argv, timeout)
+                events = selector.select(min(remaining, 0.05))
+                if not events and process.poll() is not None:
+                    # Descendants may retain pipe handles after the helper exits.
+                    break
+                for key, _ in events:
+                    stream, label = key.fileobj, key.data
+                    if label == "stdin":
+                        try:
+                            written = os.write(stream.fileno(), pending[:4096])
+                            pending = pending[written:]
+                        except BrokenPipeError:
+                            pending = pending[len(pending):]
+                        if pending:
+                            continue
+                    else:
+                        chunk = os.read(stream.fileno(), _MAX_STREAM_BYTES + 1)
+                        if chunk:
+                            output = stdout if label == "stdout" else stderr
+                            output.extend(chunk)
+                            if len(output) > _MAX_STREAM_BYTES:
+                                raise NativeAuthorityError(NativeErrorCode.NATIVE_FAILURE, "native helper output exceeded the bound")
+                            continue
+                    selector.unregister(stream)
+                    stream.close()
+            process.wait(timeout=max(0, deadline - time.monotonic()))
+    except BaseException:
+        _stop_process(process)
+        raise
+    finally:
+        for stream in (process.stdin, process.stdout, process.stderr):
+            if stream is not None:
+                stream.close()
+    return subprocess.CompletedProcess(argv, process.returncode, bytes(stdout), bytes(stderr))
+
 
 @dataclass(frozen=True)
 class HelperRuntime:
     executable: str | os.PathLike[str] | None
     identity: HelperIdentity | None
-    runner: Callable = subprocess.run
+    runner: Callable = _run_helper
     identity_checker: Callable[[Path, HelperIdentity], bool] | None = None
     deployment_path_checker: Callable[[Path], bool] | None = None
     platform: str = sys.platform
+    non_interactive_timeout: float = 10.0
+    interactive_timeout: float = 120.0
+
+    def __post_init__(self) -> None:
+        for value in (self.non_interactive_timeout, self.interactive_timeout):
+            try:
+                valid = type(value) in (int, float) and math.isfinite(value) and value > 0
+            except OverflowError:
+                valid = False
+            if not valid:
+                raise ValueError("helper timeouts must be positive finite numbers")
 
 
 def resolve_helper(runtime: HelperRuntime) -> Path:
@@ -55,12 +154,19 @@ def _validate_deployment(runtime: HelperRuntime, resolved: Path) -> None:
 
 
 def invoke_helper(runtime: HelperRuntime, executable: Path, request: bytes) -> subprocess.CompletedProcess[bytes]:
+    request = _require_request_bytes(request)
+    try:
+        operation = json.loads(request).get("operation")
+    except (ValueError, AttributeError, TypeError):
+        raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "native helper request is malformed") from None
+    # Public-key lookup may use the helper's authentication context too.
+    timeout = runtime.interactive_timeout if operation in ("sign", "enroll", "public-key") else runtime.non_interactive_timeout
     try:
         return runtime.runner(
             [str(executable)],
             input=request,
             capture_output=True,
-            timeout=10.0,
+            timeout=timeout,
             check=False,
             shell=False,
         )

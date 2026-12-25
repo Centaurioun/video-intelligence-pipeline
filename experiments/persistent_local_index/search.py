@@ -34,7 +34,6 @@ from dataclasses import dataclass
 from contextlib import nullcontext
 import errno
 from fractions import Fraction
-import inspect
 import json
 import os
 from pathlib import Path
@@ -44,6 +43,8 @@ import stat
 from typing import Callable, Mapping, Sequence
 
 import numpy as np
+
+from persistent_local_index.embedding import is_deferred_encoder
 
 from persistent_local_index.model_space import (
     GenerationSpec,
@@ -696,9 +697,12 @@ def _query_generation_locked(
 
     generation, matrix, active_mask, close = open_generation_for_query(index_root, live_spec)
     try:
+        if matrix.shape[0] == 0:
+            return {query_text: () for query_text in queries}
         # One embedding batch for all queries: model cold-load is amortized
         # without introducing a daemon.
-        query_matrix = np.asarray(text_embedder(queries))
+        encoder = _resolve_verified_encoder(text_embedder)
+        query_matrix = np.asarray(encoder(queries))
         if query_matrix.ndim == 1:
             query_matrix = query_matrix.reshape(1, -1)
         if query_matrix.shape[0] != len(queries):
@@ -811,9 +815,8 @@ def _query_generation_with_verifier(
     with root_context:
         with WriterLock.existing_shared(paths.lock):
             attestation_verifier(paths, expected_attestation_sha256)
-            encoder = _resolve_verified_encoder(text_embedder)
             return _query_generation_locked(
-                index_root, live_spec, texts, encoder, top_k=top_k,
+                index_root, live_spec, texts, text_embedder, top_k=top_k,
                 verify_segments_on_read=verify_segments_on_read,
             )
 
@@ -1462,7 +1465,8 @@ def _query_generation_with_locations_locked(
         if committed_rows == 0:
             return {query_text: () for query_text in queries}
 
-        query_matrix = np.asarray(text_embedder(queries))
+        encoder = _resolve_verified_encoder(text_embedder)
+        query_matrix = np.asarray(encoder(queries))
         if query_matrix.ndim == 1:
             query_matrix = query_matrix.reshape(1, -1)
         if query_matrix.shape[0] != len(queries):
@@ -1547,18 +1551,8 @@ def _query_generation_with_locations_locked(
 def _resolve_verified_encoder(
     text_embedder: Callable[[Sequence[str]], np.ndarray] | Callable[[], Callable[[Sequence[str]], np.ndarray]],
 ) -> Callable[[Sequence[str]], np.ndarray]:
-    try:
-        sig = inspect.signature(text_embedder)
-        required = [
-            p
-            for p in sig.parameters.values()
-            if p.default is inspect.Parameter.empty
-            and p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
-        ]
-        if not required:
-            return text_embedder()  # type: ignore[call-arg,return-value]
-    except (TypeError, ValueError):
-        pass
+    if is_deferred_encoder(text_embedder):
+        return text_embedder()  # type: ignore[call-arg,return-value]
     return text_embedder  # type: ignore[return-value]
 
 
