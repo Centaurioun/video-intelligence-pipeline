@@ -219,26 +219,30 @@ def _snapshot_matches(
     ) == expected_identity
 
 
-def _validate_iso_bmff_timing_bounds(raw: bytes | bytearray | memoryview) -> None:
+def _validate_iso_bmff_timing_bounds(raw: Any) -> None:
     """Reject timing fields that extend past their own ISO-BMFF boxes.
 
-    ``raw`` is the already-materialized snapshot byte view supplied by the caller,
-    so validation and timing measurement share one read of the digest-verified
-    snapshot instead of materializing it twice.
+    Accepts either a bytes-like buffer or a ``StreamedIsoBmffInspection``
+    returned by ``_read_snapshot_bytes``.  For a streamed inspection, top-level
+    box bounds were already validated across the entire file during the single
+    streaming pass, so this validates all nested boxes inside each buffered
+    ``moov`` box.
     """
+    from gate3.container import StreamedIsoBmffInspection
+
     containers = {b"moov", b"trak", b"mdia", b"minf", b"stbl", b"edts"}
 
-    def walk(start: int, end: int) -> None:
+    def walk(buf: bytes | bytearray | memoryview, start: int, end: int) -> None:
         pos = start
         while pos < end:
             if end - pos < 8:
                 raise _error("SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID")
-            size, kind = struct.unpack_from(">I4s", raw, pos)
+            size, kind = struct.unpack_from(">I4s", buf, pos)
             header = 8
             if size == 1:
                 if end - pos < 16:
                     raise _error("SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID")
-                size = struct.unpack_from(">Q", raw, pos + 8)[0]
+                size = struct.unpack_from(">Q", buf, pos + 8)[0]
                 header = 16
             elif size == 0:
                 size = end - pos
@@ -247,15 +251,15 @@ def _validate_iso_bmff_timing_bounds(raw: bytes | bytearray | memoryview) -> Non
             box_end = pos + size
             payload = pos + header
             if kind == b"mdhd":
-                version = raw[payload] if payload < box_end else -1
+                version = buf[payload] if payload < box_end else -1
                 required_size = 32 if version == 0 else 44 if version == 1 else 1 << 63
                 if size < required_size:
                     raise struct.error("mdhd timing fields exceed the declared box")
             elif kind in {b"stts", b"elst"}:
                 if box_end - payload < 8:
                     raise struct.error(f"{kind.decode('ascii')} header exceeds the declared box")
-                version = raw[payload]
-                count = struct.unpack_from(">I", raw, payload + 4)[0]
+                version = buf[payload]
+                count = struct.unpack_from(">I", buf, payload + 4)[0]
                 if kind == b"stts":
                     required_payload = 8 + 8 * count
                 elif version == 0:
@@ -267,10 +271,15 @@ def _validate_iso_bmff_timing_bounds(raw: bytes | bytearray | memoryview) -> Non
                 if box_end - payload < required_payload:
                     raise struct.error(f"{kind.decode('ascii')} entries exceed the declared box")
             if kind in containers:
-                walk(payload, box_end)
+                walk(buf, payload, box_end)
             pos = box_end
 
-    walk(0, len(raw))
+    if isinstance(raw, StreamedIsoBmffInspection):
+        for moov_box in raw.moov_boxes:
+            walk(moov_box, 0, len(moov_box))
+        return
+
+    walk(raw, 0, len(raw))
 
 
 def _write_all(fd: int, data: bytes) -> None:
@@ -379,33 +388,45 @@ def _digest_fd(fd: int, *, limit: int | None = None) -> tuple[int, str]:
     return total, digest.hexdigest()
 
 
-def _read_snapshot_bytes(path: Path, *, limit: int) -> memoryview:
-    """Materialize snapshot bytes once through an O_NOFOLLOW descriptor.
+_DEFAULT_MAX_MOOV_BYTES = 64 * 1024 * 1024
 
-    Returns a read-only view so the box-bounds validator and the timing parser
-    observe the same single materialization; the read is bounded by ``limit`` so
-    an oversized snapshot fails closed like the digest path does.
+
+def _read_snapshot_bytes(
+    path: Path, *, limit: int, max_moov_bytes: int = _DEFAULT_MAX_MOOV_BYTES,
+) -> Any:
+    """Stream-inspect a snapshot once through an O_NOFOLLOW descriptor.
+
+    Reads every byte in 1 MiB chunks to compute ``source_bytes_sha256`` and
+    validate top-level ISO-BMFF box bounds, while buffering only ``moov``
+    metadata boxes under ``max_moov_bytes`` instead of allocating a full-file
+    ``bytearray(size)``.
     """
+    from gate3.container import stream_iso_bmff_inspection_fd
+
     fd = _open_regular_nofollow(path)
     try:
         size = os.fstat(fd).st_size
         if size > limit:
             raise _error("SOURCE_QUOTA_EXCEEDED")
-        buffer = bytearray(size)
-        view = memoryview(buffer)
-        total = 0
-        while total < size:
-            # Bounded read chunks: ``os.read`` returns a ``bytes`` copy, so an
-            # unbounded read would transiently hold a second copy of the whole
-            # snapshot and defeat the single-copy peak contract.
-            chunk = os.read(fd, min(size - total, 1 << 20))
-            if not chunk:
-                break
-            buffer[total : total + len(chunk)] = chunk
-            total += len(chunk)
-        if total != size:
-            raise _error("SNAPSHOT_READ_INCOMPLETE")
-        return view.toreadonly()
+        try:
+            return stream_iso_bmff_inspection_fd(
+                fd,
+                expected_size=size,
+                limit=limit,
+                max_moov_bytes=max_moov_bytes,
+                strict_top_level_bounds=True,
+            )
+        except ValueError as exc:
+            message = str(exc)
+            if message == "SOURCE_QUOTA_EXCEEDED":
+                raise _error("SOURCE_QUOTA_EXCEEDED") from exc
+            if message == "SNAPSHOT_READ_INCOMPLETE":
+                raise _error("SNAPSHOT_READ_INCOMPLETE") from exc
+            if message == "MOOV_METADATA_LIMIT_EXCEEDED":
+                raise _error("SNAPSHOT_TEMPORAL_METADATA_TOO_LARGE") from exc
+            if message in {"invalid box", "invalid large-size box"}:
+                raise _error("SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID") from exc
+            raise
     finally:
         os.close(fd)
 
@@ -456,6 +477,9 @@ class SourceSnapshotStore:
         except OSError as exc:
             raise _error("SNAPSHOT_STORE_LOCK_UNAVAILABLE") from exc
         _fsync_dir(self.root)
+        # Lightweight rebuildable lookup map: (snapshot_sha256, source_locator) -> [snapshot_id, ...]
+        self._manifest_index: dict[tuple[str, str], list[str]] = {}
+        self._indexed_snapshot_ids: dict[str, tuple[str, str]] = {}
 
     def _lock(self) -> int:
         fd = os.open(self.lock_path, os.O_RDWR | getattr(os, "O_NOFOLLOW", 0))
@@ -592,6 +616,9 @@ class SourceSnapshotStore:
                 )
                 try:
                     self.verify(result)
+                    self._record_manifest_index_entry(
+                        snapshot_dir.name, snapshot_sha256, str(source),
+                    )
                     return result
                 except BaseException:
                     # A published-but-unverifiable snapshot is not evidence and
@@ -682,6 +709,129 @@ class SourceSnapshotStore:
         if supplied_manifest_digest != calculated:
             raise _error("SNAPSHOT_MANIFEST_DIGEST_MISMATCH")
 
+    def _record_manifest_index_entry(
+        self, snapshot_id: str, snapshot_sha256: str, source_locator: str,
+    ) -> None:
+        key = (snapshot_sha256, source_locator)
+        prior_key = self._indexed_snapshot_ids.get(snapshot_id)
+        if prior_key is not None and prior_key != key:
+            prior_ids = self._manifest_index.get(prior_key)
+            if prior_ids and snapshot_id in prior_ids:
+                prior_ids.remove(snapshot_id)
+                if not prior_ids:
+                    self._manifest_index.pop(prior_key, None)
+        bucket = self._manifest_index.setdefault(key, [])
+        if snapshot_id not in bucket:
+            bucket.append(snapshot_id)
+            bucket.sort()
+        self._indexed_snapshot_ids[snapshot_id] = key
+
+    def _evict_manifest_index_entry(self, snapshot_id: str) -> None:
+        key = self._indexed_snapshot_ids.pop(snapshot_id, None)
+        if key is None:
+            return
+        bucket = self._manifest_index.get(key)
+        if bucket and snapshot_id in bucket:
+            bucket.remove(snapshot_id)
+            if not bucket:
+                self._manifest_index.pop(key, None)
+
+    def _read_and_validate_manifest(self, snapshot_id: str) -> tuple[dict[str, Any], str]:
+        """Read and validate one candidate's ``manifest.json`` without hashing media bytes."""
+        if not isinstance(snapshot_id, str) or re.fullmatch(r"[0-9a-f]{32}", snapshot_id) is None:
+            raise _error("SNAPSHOT_ID_INVALID")
+        snapshot_dir = self.snapshots / snapshot_id
+        _owned_private_dir(snapshot_dir, create=False)
+        manifest_path = snapshot_dir / "manifest.json"
+        try:
+            manifest_fd = _open_regular_nofollow(manifest_path)
+            try:
+                manifest_stat = os.fstat(manifest_fd)
+                if stat.S_IMODE(manifest_stat.st_mode) != 0o400:
+                    raise _error("SNAPSHOT_FILE_PERMISSIONS_UNSAFE")
+                if manifest_stat.st_size > 1024 * 1024:
+                    raise _error("SNAPSHOT_MANIFEST_TOO_LARGE")
+                chunks: list[bytes] = []
+                total = 0
+                while True:
+                    block = os.read(manifest_fd, 65536)
+                    if not block:
+                        break
+                    total += len(block)
+                    if total > 1024 * 1024:
+                        raise _error("SNAPSHOT_MANIFEST_TOO_LARGE")
+                    chunks.append(block)
+                manifest_bytes = b"".join(chunks)
+            finally:
+                os.close(manifest_fd)
+            manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
+            manifest = json.loads(manifest_bytes)
+        except SourceSnapshotError:
+            raise
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise _error("SNAPSHOT_EVIDENCE_UNREADABLE") from exc
+
+        required = {
+            "schema_version", "snapshot_id", "source_locator", "source_revision_id",
+            "authorization_id", "snapshot_sha256", "source_byte_count",
+            "max_source_bytes", "max_store_bytes", "retention", "threat_model",
+            "manifest_sha256",
+        }
+        if (not isinstance(manifest, dict) or set(manifest) != required
+                or type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1
+                or manifest.get("snapshot_id") != snapshot_id
+                or manifest.get("retention") != "retain_while_evidence_replayable"
+                or manifest.get("threat_model") != "protects_against_other_users_and_accidental_changes_not_malicious_same_user_processes"
+                or not isinstance(manifest.get("source_locator"), str)
+                or not Path(manifest["source_locator"]).is_absolute()
+                or not isinstance(manifest.get("authorization_id"), str)
+                or not manifest["authorization_id"].strip()
+                or (manifest.get("source_revision_id") is not None
+                    and (not isinstance(manifest.get("source_revision_id"), str)
+                         or not manifest["source_revision_id"].strip()))
+                or not _digest(manifest.get("snapshot_sha256"))
+                or type(manifest.get("source_byte_count")) is not int
+                or manifest["source_byte_count"] < 0
+                or type(manifest.get("max_source_bytes")) is not int
+                or manifest["max_source_bytes"] <= 0
+                or type(manifest.get("max_store_bytes")) is not int
+                or manifest["max_store_bytes"] <= 0
+                or not _digest(manifest.get("manifest_sha256"))):
+            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+        body = dict(manifest)
+        supplied_manifest_digest = body.pop("manifest_sha256", None)
+        calculated = hashlib.sha256(
+            json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
+        if supplied_manifest_digest != calculated:
+            raise _error("SNAPSHOT_MANIFEST_DIGEST_MISMATCH")
+        return manifest, manifest_sha256
+
+    def _sync_manifest_index(self) -> None:
+        """Synchronize the in-memory manifest lookup map with disk snapshot directories."""
+        if not self.snapshots.is_dir():
+            self._manifest_index.clear()
+            self._indexed_snapshot_ids.clear()
+            return
+        current_ids = {
+            candidate.name
+            for candidate in self.snapshots.iterdir()
+            if _is_snapshot_candidate(candidate)
+        }
+        stale_ids = [sid for sid in self._indexed_snapshot_ids if sid not in current_ids]
+        for sid in stale_ids:
+            self._evict_manifest_index_entry(sid)
+        for sid in sorted(current_ids):
+            if sid in self._indexed_snapshot_ids:
+                continue
+            try:
+                manifest, _manifest_sha256 = self._read_and_validate_manifest(sid)
+            except SourceSnapshotError:
+                continue
+            self._record_manifest_index_entry(
+                sid, manifest["snapshot_sha256"], manifest["source_locator"],
+            )
+
     def find_verified_snapshot(
         self,
         source_locator: str | Path,
@@ -690,21 +840,48 @@ class SourceSnapshotStore:
         authorization_id: str,
         source_revision_id: str | None = None,
     ) -> VerifiedSourceSnapshot | None:
-        """Find and return an existing verified snapshot matching criteria without copying."""
+        """Find and return an existing verified snapshot matching criteria without copying.
+
+        Filters candidates by validated ``manifest.json`` metadata first via a
+        lightweight rebuildable index keyed by ``(snapshot_sha256, source_locator)``,
+        running full cryptographic ``verify()`` (and ``_digest_fd``) only on
+        manifest-matched candidates.
+        """
         locator_str = str(Path(source_locator).expanduser().absolute())
         if not self.snapshots.is_dir():
             return None
-        for candidate in sorted(self.snapshots.iterdir()):
-            if not _is_snapshot_candidate(candidate):
+        self._sync_manifest_index()
+        expected_identity = (
+            locator_str,
+            expected_sha256,
+            str(authorization_id),
+            source_revision_id,
+        )
+        candidate_ids = list(self._manifest_index.get((expected_sha256, locator_str), ()))
+        for snapshot_id in candidate_ids:
+            try:
+                manifest, _manifest_sha256 = self._read_and_validate_manifest(snapshot_id)
+            except SourceSnapshotError:
+                self._evict_manifest_index_entry(snapshot_id)
+                continue
+            manifest_identity = (
+                manifest["source_locator"],
+                manifest["snapshot_sha256"],
+                manifest["authorization_id"],
+                manifest["source_revision_id"],
+            )
+            if manifest_identity != expected_identity:
+                if (manifest["snapshot_sha256"], manifest["source_locator"]) != (expected_sha256, locator_str):
+                    self._record_manifest_index_entry(
+                        snapshot_id, manifest["snapshot_sha256"], manifest["source_locator"],
+                    )
                 continue
             try:
-                snapshot = self.load_verified_snapshot(candidate.name)
+                snapshot = self.load_verified_snapshot(snapshot_id)
             except SourceSnapshotError:
+                self._evict_manifest_index_entry(snapshot_id)
                 continue
-            if _snapshot_matches(
-                snapshot,
-                (locator_str, expected_sha256, str(authorization_id), source_revision_id),
-            ):
+            if _snapshot_matches(snapshot, expected_identity):
                 return snapshot
         return None
 

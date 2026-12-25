@@ -26,6 +26,7 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import traceback
@@ -168,6 +169,16 @@ def _source_metadata(video: Path, stream) -> dict[str, object]:
     }
 
 
+def _stat_result_fingerprint(stat_result: os.stat_result) -> tuple[int, int, int, int, int]:
+    return (
+        stat_result.st_dev,
+        stat_result.st_ino,
+        stat_result.st_size,
+        stat_result.st_mtime_ns,
+        stat_result.st_ctime_ns,
+    )
+
+
 def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
     """Return metadata used to detect replacement and transient in-place writes.
 
@@ -175,33 +186,68 @@ def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
     miss multiple writes within one timestamp tick, so the digest check remains
     necessary and metadata is a supplementary mutation guard.
     """
-    stat = video.stat()
-    return (
-        stat.st_dev,
-        stat.st_ino,
-        stat.st_size,
-        stat.st_mtime_ns,
-        stat.st_ctime_ns,
+    return _stat_result_fingerprint(video.stat())
+
+
+def _observe_source_locator(
+    locator: Path,
+) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
+    """Compute a single-pass streaming SHA-256 of ``locator`` with stat guard."""
+    locator = Path(locator)
+    before = _source_stat_fingerprint(locator)
+    hasher = hashlib.sha256()
+    with locator.open("rb") as source:
+        if _stat_result_fingerprint(os.fstat(source.fileno())) != before:
+            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            hasher.update(chunk)
+        if _stat_result_fingerprint(os.fstat(source.fileno())) != before:
+            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    after = _source_stat_fingerprint(locator)
+    if after != before:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    observation = _LocatorObservation(
+        source_path=locator,
+        source_sha256=hasher.hexdigest(),
+        last_observed_size=after[2],
+        last_observed_mtime_ns=after[3],
+        last_observed_at=_utc_now(),
     )
+    return observation, before
 
 
 def _copy_source_snapshot(
-    locator: Path, snapshot: Path
+    locator: Path,
+    snapshot: Path,
+    *,
+    expected_sha256: str | None = None,
+    expected_fingerprint: tuple[int, int, int, int, int] | None = None,
 ) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
-    """Capture bytes privately and record metadata observed around that copy."""
+    """Capture bytes privately while computing SHA-256 in the same 1 MiB loop."""
     locator = Path(locator)
     snapshot = Path(snapshot)
     before = _source_stat_fingerprint(locator)
+    if expected_fingerprint is not None and before != expected_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
     snapshot.parent.mkdir(parents=True, exist_ok=True)
+    hasher = hashlib.sha256()
     with locator.open("rb") as source, snapshot.open("wb") as destination:
-        shutil.copyfileobj(source, destination, length=1024 * 1024)
+        if _stat_result_fingerprint(os.fstat(source.fileno())) != before:
+            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            hasher.update(chunk)
+            destination.write(chunk)
+        if _stat_result_fingerprint(os.fstat(source.fileno())) != before:
+            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
         destination.flush()
         os.fsync(destination.fileno())
     after = _source_stat_fingerprint(locator)
     if after != before:
         raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
 
-    source_sha256 = sha256_file(snapshot)
+    source_sha256 = hasher.hexdigest()
+    if expected_sha256 is not None and source_sha256 != expected_sha256:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
     observation = _LocatorObservation(
         source_path=locator,
         source_sha256=source_sha256,
@@ -248,12 +294,8 @@ def index_one_source(
     staging = generation.staging / f"source-{uuid.uuid4().hex[:12]}"
     try:
         row_width_bytes = _row_width_bytes(spec)
-        staging.mkdir(parents=True, exist_ok=True)
-        observation, initial_fingerprint = _copy_source_snapshot(
-            video, staging / "source.snapshot"
-        )
+        observation, initial_fingerprint = _observe_source_locator(video)
         source_sha256 = observation.source_sha256
-        snapshot = staging / "source.snapshot"
 
         conn = connect_db(
             generation,
@@ -274,9 +316,10 @@ def index_one_source(
                     if _is_new_location(conn, video, source_sha256)
                     else "SKIPPED_UNCHANGED"
                 )
-                # This bounded recheck detects changes observed before association.
-                # A change after it and before SQLite commit remains possible.
-                _check_locator_for_change_detection(observation, initial_fingerprint)
+                # Confirm the locator stat fingerprint still matches the
+                # streaming SHA-256 read without re-reading the entire file.
+                if _source_stat_fingerprint(video) != initial_fingerprint:
+                    raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
                 with conn:
                     _upsert_location(conn, observation)
                 return SourceIndexResult(
@@ -285,6 +328,16 @@ def index_one_source(
                 )
         finally:
             conn.close()
+
+        staging.mkdir(parents=True, exist_ok=True)
+        snapshot = staging / "source.snapshot"
+        observation, initial_fingerprint = _copy_source_snapshot(
+            video,
+            snapshot,
+            expected_sha256=source_sha256,
+            expected_fingerprint=initial_fingerprint,
+        )
+        source_sha256 = observation.source_sha256
 
         stream = probe_stream(snapshot)
         frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
