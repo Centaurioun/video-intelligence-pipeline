@@ -90,7 +90,16 @@ def _build_image_embedder(model_root: Path, weights_sha256: str, device: str,
     session = _open_validated_session(Path(model_root), weights_sha256, device, model_revision)
     if _is_siglip2(Path(model_root), weights_sha256, ""):
         return session
-    return lambda paths: _embed_images(session, paths)
+
+    def _embedder(images, *, batch_size: int = 8, synchronize: bool = False):
+        return _embed_images(
+            session, images, batch_size=batch_size, synchronize=synchronize
+        )
+
+    _embedder.accepts_pil_images = True  # type: ignore[attr-defined]
+    if hasattr(session, "synchronize"):
+        _embedder.synchronize = session.synchronize  # type: ignore[attr-defined]
+    return _embedder
 
 
 def _build_text_embedder(model_root: Path, weights_sha256: str, device: str,
@@ -199,6 +208,8 @@ def _cmd_index(args) -> int:
                                       args.model_revision))
     summary = index_inputs(
         input_path, Path(args.index_root), spec, embedder,
+        batch_size=getattr(args, "batch_size", 8),
+        profile_sync=bool(getattr(args, "profile_sync", False)),
         base_attestation_sha256=getattr(args, "generation_attestation_sha256", None),
         execution_authorization_ref=authorization_ref,
     )
@@ -297,6 +308,8 @@ def build_parser() -> argparse.ArgumentParser:
     index.add_argument("--model-root", required=True); index.add_argument("--weights-sha256", required=True)
     index.add_argument("--model-identity", default=""); index.add_argument("--model-revision", default="")
     index.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    index.add_argument("--batch-size", type=int, default=8)
+    index.add_argument("--profile-sync", action="store_true")
     index.add_argument("--generation-attestation-sha256")
     index.add_argument("--execution-authorization-ref")
     index.add_argument("--fake-embedder", action="store_true", help=argparse.SUPPRESS); index.set_defaults(handler=_cmd_index)
