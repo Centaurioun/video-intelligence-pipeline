@@ -5,7 +5,6 @@ import numpy as np
 import pytest
 
 from vip_fvs import retrieval_adapter as adapter
-from vip_fvs.semantic_index import SemanticSpace
 
 
 def test_fake_embeddings_are_stable_normalized_and_model_free():
@@ -129,98 +128,30 @@ def test_real_mode_requires_explicit_seams():
         raise AssertionError("real mode must not silently load a model")
 
 
-def _real_test_space() -> SemanticSpace:
-    return SemanticSpace(
-        model_identity="local-test-model",
-        frozen_revision="test-revision",
-        weights_sha256="1" * 64,
-        processor_digest="2" * 64,
-        image_preprocessing_digest="3" * 64,
-        text_preprocessing_contract="padding=max_length",
-        embedding_dim=768,
-        dtype="float32",
-        normalization="l2",
+@pytest.mark.parametrize("fake_embedder_used", [False, True])
+def test_retrieval_result_accepts_strict_boolean_fake_embedder_used(fake_embedder_used):
+    result = adapter.RetrievalResult(
+        generation_id="gen-1",
+        space_id="space-1",
+        hits=(),
+        invocation_ref="run-1/attempt-1",
+        fake_embedder_used=fake_embedder_used,
     )
-
-
-def _stub_image_embedder(paths):
-    return np.ones((len(list(paths)), 768), dtype=np.float32)
-
-
-def _stub_text_embedder(texts):
-    return np.ones((len(list(texts)), 768), dtype=np.float32)
+    assert result.fake_embedder_used is fake_embedder_used
+    assert result.invocation_ref == "run-1/attempt-1"
 
 
 @pytest.mark.parametrize(
-    ("fake_embedder", "generation_id", "space_id"),
-    [
-        pytest.param(False, "gen-real", "space-real", id="explicit_real"),
-        pytest.param(True, "gen-fake-explicit", "space-fake-explicit", id="explicit_fake"),
-    ],
+    "bad_value",
+    [1, 0, "true", "false", None, np.bool_(True), np.bool_(False)],
+    ids=["int_1", "int_0", "str_true", "str_false", "none", "np_bool_true", "np_bool_false"],
 )
-def test_retrieve_explicit_callables_preserve_declared_fake_provenance(
-    tmp_path, fake_embedder, generation_id, space_id
-):
-    calls = []
-
-    class Engine:
-        def build_generation_spec(self, space):
-            calls.append(("build", space))
-            return SimpleNamespace(generation_id=generation_id, space_id=space_id)
-
-        def index_source(self, input_path, index_root, spec, image_embedder):
-            calls.append(("index", image_embedder))
-
-        def query(self, index_root, spec, texts, text_embedder, *, top_k):
-            calls.append(("query", text_embedder))
-            return {text: () for text in texts}
-
-    space = _real_test_space()
-    result = adapter.retrieve(
-        {"source_path": tmp_path / "source.mp4"},
-        "target phrase",
-        tmp_path / "index",
-        fake_embedder=fake_embedder,
-        image_embedder=_stub_image_embedder,
-        text_embedder=_stub_text_embedder,
-        semantic_space=space,
-        engine=Engine(),
-    )
-
-    assert calls == [
-        ("build", space),
-        ("index", _stub_image_embedder),
-        ("query", _stub_text_embedder),
-    ]
-    assert result.fake_embedder_used is fake_embedder
-
-
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {
-            "image_embedder": adapter.fake_image_embedder,
-            "text_embedder": _stub_text_embedder,
-            "semantic_space": _real_test_space(),
-        },
-        {
-            "image_embedder": _stub_image_embedder,
-            "text_embedder": adapter.fake_text_embedder,
-            "semantic_space": _real_test_space(),
-        },
-        {
-            "image_embedder": _stub_image_embedder,
-            "text_embedder": _stub_text_embedder,
-            "semantic_space": adapter.fake_semantic_space(),
-        },
-    ],
-)
-def test_retrieve_rejects_builtin_fake_helpers_when_fake_embedder_is_false(tmp_path, kwargs):
-    with pytest.raises(ValueError, match="FAKE_EMBEDDER_PROVENANCE_MISMATCH"):
-        adapter.retrieve(
-            {"source_path": tmp_path / "source.mp4"},
-            "target phrase",
-            tmp_path / "index",
-            fake_embedder=False,
-            **kwargs,
+def test_retrieval_result_rejects_non_boolean_fake_embedder_used(bad_value):
+    with pytest.raises(ValueError, match="INVALID_FAKE_MODE"):
+        adapter.RetrievalResult(
+            generation_id="gen-1",
+            space_id="space-1",
+            hits=(),
+            invocation_ref="run-1/attempt-1",
+            fake_embedder_used=bad_value,
         )

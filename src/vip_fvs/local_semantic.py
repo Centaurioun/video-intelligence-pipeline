@@ -153,7 +153,9 @@ class LocalSemanticResult:
     def __post_init__(self) -> None:
         if not isinstance(self.fake, bool):
             raise LocalSemanticRuntimeError("INVALID_FAKE_MODE")
-        if self.retrieval.fake_embedder_used != self.fake:
+        if not isinstance(getattr(self.retrieval, "fake_embedder_used", None), bool):
+            raise LocalSemanticRuntimeError("INVALID_FAKE_MODE")
+        if self.retrieval.fake_embedder_used is not self.fake:
             raise LocalSemanticRuntimeError("FAKE_EMBEDDER_PROVENANCE_MISMATCH")
 
     @property
@@ -205,8 +207,6 @@ def retrieve_local_semantic(
         semantic_space=runtime.semantic_space,
         invocation_ref=invocation_ref,
     )
-    if result.fake_embedder_used != runtime.fake:
-        raise LocalSemanticRuntimeError("FAKE_EMBEDDER_PROVENANCE_MISMATCH")
     return LocalSemanticResult(result, runtime.runtime_identity, runtime.fake)
 
 
