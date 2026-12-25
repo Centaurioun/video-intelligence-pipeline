@@ -416,7 +416,7 @@ def test_auth2_invoke_helper_scrubs_dyld_and_untrusted_env(monkeypatch):
     assert isinstance(env, dict)
     assert not any(key.startswith("DYLD_") for key in env)
     assert "UNTRUSTED_PARENT_VAR" not in env
-    assert env["PATH"] == "/usr/bin:/bin:/usr/sbin:/sbin"
+    assert env["PATH"] == "/usr/bin:/bin"
     assert env["HOME"] == "/Users/tester"
     assert env["TERM"] == "xterm-256color"
 
@@ -497,6 +497,12 @@ class _FakeCF:
 
     def CFDictionaryGetValue(self, _info, _key):
         return 301
+
+    def CFGetTypeID(self, _ref):
+        return 77
+
+    def CFNumberGetTypeID(self):
+        return 77
 
     def CFNumberGetValue(self, _num_ref, _num_type, out_ptr):
         ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_int64))[0] = self.signing_flags

@@ -29,6 +29,35 @@ public enum AuthorityCrypto {
         public let grantID: String
         public let purpose: String
         public let exactPayloadText: String
+        public let terminalDisplayPayloadText: String
+    }
+
+    public static func isUnsafeTerminalScalar(_ scalar: Unicode.Scalar) -> Bool {
+        let value = scalar.value
+        return value <= 0x001F
+            || (0x007F...0x009F).contains(value)
+            || value == 0x061C
+            || value == 0x200E
+            || value == 0x200F
+            || value == 0x2028
+            || value == 0x2029
+            || (0x202A...0x202E).contains(value)
+            || (0x2066...0x2069).contains(value)
+    }
+
+    public static func sanitizeTerminalText(_ text: String) -> String {
+        var result = ""
+        result.reserveCapacity(text.count)
+        for scalar in text.unicodeScalars {
+            if isUnsafeTerminalScalar(scalar) {
+                let hex = String(scalar.value, radix: 16, uppercase: true)
+                let padded = hex.count < 4 ? String(repeating: "0", count: 4 - hex.count) + hex : hex
+                result.append("\\u\(padded)")
+            } else {
+                result.unicodeScalars.append(scalar)
+            }
+        }
+        return result
     }
 
     public static func signingDisplay(message: Data) throws -> SigningDisplay {
@@ -44,7 +73,12 @@ public enum AuthorityCrypto {
               try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes]) == payloadBytes else {
             throw AuthorityRefusal.invalidInput
         }
-        return SigningDisplay(grantID: grantID, purpose: purpose, exactPayloadText: payloadText)
+        return SigningDisplay(
+            grantID: grantID,
+            purpose: purpose,
+            exactPayloadText: payloadText,
+            terminalDisplayPayloadText: sanitizeTerminalText(payloadText)
+        )
     }
 
     public static func verify(publicKeyBytes: Data, message: Data, signature: Data) throws -> Bool {

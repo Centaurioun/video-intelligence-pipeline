@@ -47,7 +47,7 @@ def _run_helper(argv, *, input, capture_output, timeout, check, shell, env=None)
     # Keep the controlling terminal available to the helper's /dev/tty prompt.
     process = subprocess.Popen(
         argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        shell=shell, env=_build_helper_env() if env is None else env,
+        shell=shell, env=_build_helper_env(env),
     )
     try:
         deadline = time.monotonic() + timeout
@@ -101,8 +101,16 @@ def _run_helper(argv, *, input, capture_output, timeout, check, shell, env=None)
     return subprocess.CompletedProcess(argv, process.returncode, bytes(stdout), bytes(stderr))
 
 
-_SAFE_HELPER_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
-_ALLOWED_ENV_KEYS = ("HOME", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TMPDIR", "USER")
+# Minimal helper environment:
+# - PATH is pinned to system directories and never inherited.
+# - TERM supports /dev/tty confirmation prompts.
+# - LANG / LC_CTYPE preserve UTF-8 locale encoding for terminal/Foundation text.
+# - HOME / TMPDIR provide standard macOS user/temp paths for Foundation/Keychain
+#   runtime internals; HOME and TMPDIR confer no authority (USER is omitted).
+# - All loader and interpreter injection variables (DYLD_*, LD_*, PYTHON*, etc.)
+#   are excluded by allowlist even when an explicit env mapping is passed.
+_SAFE_HELPER_PATH = "/usr/bin:/bin"
+_ALLOWED_ENV_KEYS = ("HOME", "LANG", "LC_CTYPE", "TERM", "TMPDIR")
 
 
 @dataclass(frozen=True)
@@ -162,7 +170,7 @@ def _build_helper_env(source_env: Mapping[str, str] | None = None) -> dict[str, 
     env: dict[str, str] = {"PATH": _SAFE_HELPER_PATH}
     for key in _ALLOWED_ENV_KEYS:
         value = parent.get(key)
-        if value is not None:
+        if isinstance(value, str) and value:
             env[key] = value
     return env
 

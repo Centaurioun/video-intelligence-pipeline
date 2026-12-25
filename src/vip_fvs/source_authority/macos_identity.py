@@ -14,6 +14,10 @@ K_CF_STRING_ENCODING_UTF8 = 0x08000100
 K_CF_NUMBER_SINT64_TYPE = 4
 
 # Security.framework SecCSFlags (CSCommon.h / SecStaticCode.h)
+# SecStaticCodeCheckValidity with K_SEC_CS_CHECK_ALL_ARCHITECTURES validates
+# the signature, nested code, and Developer ID requirement across all slices of
+# a universal binary. SecCodeCopySigningInformation below inspects kSecCodeInfoFlags
+# ("flags") for the static code's default/host architecture slice only.
 K_SEC_CS_CHECK_ALL_ARCHITECTURES = 1 << 0
 K_SEC_CS_CHECK_NESTED_CODE = 1 << 3
 K_SEC_CS_STRICT_VALIDATE = 1 << 4
@@ -61,9 +65,12 @@ def _security_framework():
     core_foundation_path = find_library("CoreFoundation")
     if not security_path or not core_foundation_path:
         return None
-    security = ctypes.CDLL(security_path)
-    cf = ctypes.CDLL(core_foundation_path)
-    _configure_framework_bindings(security, cf)
+    try:
+        security = ctypes.CDLL(security_path)
+        cf = ctypes.CDLL(core_foundation_path)
+        _configure_framework_bindings(security, cf)
+    except (OSError, AttributeError):
+        return None
     return security, cf
 
 
@@ -75,6 +82,10 @@ def _configure_framework_bindings(security, cf) -> None:
     cf.CFURLCreateFromFileSystemRepresentation.restype = c_void_p
     cf.CFDictionaryGetValue.argtypes = [c_void_p, c_void_p]
     cf.CFDictionaryGetValue.restype = c_void_p
+    cf.CFGetTypeID.argtypes = [c_void_p]
+    cf.CFGetTypeID.restype = ctypes.c_ulong
+    cf.CFNumberGetTypeID.argtypes = []
+    cf.CFNumberGetTypeID.restype = ctypes.c_ulong
     cf.CFNumberGetValue.argtypes = [c_void_p, ctypes.c_long, c_void_p]
     cf.CFNumberGetValue.restype = ctypes.c_bool
     cf.CFRelease.argtypes = [c_void_p]
@@ -94,6 +105,12 @@ def _release_cf_refs(cf, *refs) -> None:
             cf.CFRelease(ref)
 
 
+def _create_static_code(security, url) -> ctypes.c_void_p | None:
+    code = ctypes.c_void_p()
+    status = security.SecStaticCodeCreateWithPath(url, 0, ctypes.byref(code))
+    return code if status == 0 and code else None
+
+
 def _check_static_code(security, cf, path: Path, identity: HelperIdentity) -> bool:
     raw_path = os.fsencode(path)
     url = cf.CFURLCreateFromFileSystemRepresentation(None, raw_path, len(raw_path), False)
@@ -103,9 +120,9 @@ def _check_static_code(security, cf, path: Path, identity: HelperIdentity) -> bo
     if not requirement:
         cf.CFRelease(url)
         return False
-    code = ctypes.c_void_p()
+    code = _create_static_code(security, url)
     try:
-        if security.SecStaticCodeCreateWithPath(url, 0, ctypes.byref(code)) != 0:
+        if not code:
             return False
         if security.SecStaticCodeCheckValidity(code, STRICT_VALIDATION_FLAGS, requirement) != 0:
             return False
@@ -126,12 +143,12 @@ def _read_signing_flags(cf, info: ctypes.c_void_p) -> int | None:
         return None
     try:
         flags_ref = cf.CFDictionaryGetValue(info, flags_key)
-        if not flags_ref:
+        if not flags_ref or cf.CFGetTypeID(flags_ref) != cf.CFNumberGetTypeID():
             return None
         flags_value = ctypes.c_int64()
         if not cf.CFNumberGetValue(flags_ref, K_CF_NUMBER_SINT64_TYPE, ctypes.byref(flags_value)):
             return None
-        return flags_value.value
+        return flags_value.value if flags_value.value >= 0 else None
     finally:
         cf.CFRelease(flags_key)
 
@@ -164,7 +181,7 @@ def _create_requirement(security, cf, identity: HelperIdentity) -> ctypes.c_void
         return None
     ref = ctypes.c_void_p()
     try:
-        if security.SecRequirementCreateWithString(requirement_text_ref, 0, ctypes.byref(ref)) != 0:
+        if security.SecRequirementCreateWithString(requirement_text_ref, 0, ctypes.byref(ref)) != 0 or not ref:
             return None
         return ref
     finally:
