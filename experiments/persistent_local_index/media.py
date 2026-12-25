@@ -136,6 +136,31 @@ def probe_stream(video: Path, *, stream_index: int | None = None) -> StreamInfo:
     )
 
 
+def _decimal_ulp_6g(value: Fraction) -> Fraction:
+    """Return 1 ULP for 6-significant-digit ``%.6g`` formatting of ``value > 0``."""
+    if value <= 0:
+        raise ValueError("VALUE_MUST_BE_POSITIVE")
+    num, den = value.numerator, value.denominator
+    exp = len(str(num)) - len(str(den))
+    if exp >= 0:
+        if num < den * (10 ** exp):
+            exp -= 1
+    else:
+        if num * (10 ** (-exp)) < den:
+            exp -= 1
+    ulp_exp = exp - 5
+    return Fraction(10 ** ulp_exp) if ulp_exp >= 0 else Fraction(1, 10 ** (-ulp_exp))
+
+
+def _pts_time_matches_showinfo_6g(reconstructed: Fraction, exact_time: Fraction) -> bool:
+    """Validate FFmpeg ``showinfo`` ``%.6g`` ``pts_time`` against exact rational PTS."""
+    if reconstructed < 0 or exact_time < 0:
+        return False
+    if reconstructed == 0:
+        return exact_time == 0
+    return abs(reconstructed - exact_time) <= _decimal_ulp_6g(reconstructed)
+
+
 def sample_one_pass(
     video: Path, every_seconds: float, staging_dir: Path, *, stream_index: int | None = None
 ) -> list[SampledFrame]:
@@ -201,9 +226,7 @@ def sample_one_pass(
             raise ValueError(f"INVALID_PTS:{raw_pts!r}")
         pts = int(raw_pts)
         reconstructed = Fraction(pts * info.timebase_num, info.timebase_den)
-        tolerance = min(max(1e-6, abs(pts_time) * 1e-5),
-                        0.49 * info.timebase_num / info.timebase_den)
-        if pts < 0 or abs(float(reconstructed - exact_time)) > tolerance:
+        if pts < 0 or not _pts_time_matches_showinfo_6g(reconstructed, exact_time):
             raise ValueError(
                 f"SAMPLE_PTS_ROUNDTRIP_FAILED:{pts_time}:{pts}:"
                 f"{info.timebase_num}/{info.timebase_den}"
@@ -215,7 +238,7 @@ def sample_one_pass(
         frames.append(
             SampledFrame(
                 pts=pts,
-                pts_time=pts_time,
+                pts_time=float(reconstructed),
                 timebase_num=info.timebase_num,
                 timebase_den=info.timebase_den,
                 timestamp_human=readable_timestamp(pts, info.timebase_num, info.timebase_den),

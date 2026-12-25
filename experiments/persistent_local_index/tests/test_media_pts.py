@@ -380,3 +380,160 @@ def test_generated_audio_first_video_stream_binds_sample_pts_to_selected_pixels(
     assert sha256_file(video) == before
     if vfr:
         assert len({frame.pts for frame in frames}) == len(frames)
+
+
+# --- showinfo %.6g rounding bounds & long-media regression tests -----------
+
+
+def _mock_showinfo_run(monkeypatch, tmp_path: Path, timebase: str, entries: list[tuple[int, str]]) -> None:
+    from types import SimpleNamespace
+
+    lines = [f"[Parsed_showinfo_1] config in time_base: {timebase}, frame_rate: 30000/1001\n"]
+    for idx, (pts, pts_time_str) in enumerate(entries):
+        lines.append(f"[Parsed_showinfo_1] n: {idx} pts: {pts} pts_time:{pts_time_str}\n")
+    stderr = "".join(lines)
+
+    def run(cmd, **kwargs):
+        if cmd[0] == "ffprobe":
+            return SimpleNamespace(
+                stdout=json.dumps({"streams": [{"index": 0, "codec_type": "video", "time_base": timebase}]}),
+                stderr="",
+                returncode=0,
+            )
+        stage = tmp_path / "stage"
+        stage.mkdir(exist_ok=True)
+        for i in range(1, len(entries) + 1):
+            (stage / f"s_{i:06d}.png").write_bytes(b"generated pixel")
+        return SimpleNamespace(stdout="", stderr=stderr, returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+
+@pytest.mark.parametrize(
+    ("timebase", "pts", "pts_time_str"),
+    [
+        # Exact zero
+        ("1/90000", 0, "0"),
+        ("1/1000000", 0, "0"),
+        # 10s region (1 ULP = 1e-4)
+        ("1/90000", 912912, "10.1435"),          # 10.14346666... -> %.6g = 10.1435
+        ("1/1000000", 10143467, "10.1435"),      # 10.143467 -> %.6g = 10.1435
+        # 300s region (1 ULP = 1e-3)
+        ("1/90000", 27000040, "300"),            # 300.000444... -> %.6g = 300
+        ("1/90000", 27000399, "300.004"),        # 300.004433... -> %.6g = 300.004
+        ("1/1000000", 300000499, "300"),         # 300.000499 -> %.6g = 300
+        ("1/1000000", 300123456, "300.123"),     # 300.123456 -> %.6g = 300.123
+        # 7200s region (1 ULP = 1e-2)
+        ("1/90000", 648000400, "7200"),          # 7200.004444... -> %.6g = 7200
+        ("1/90000", 648011200, "7200.12"),       # 7200.124444... -> %.6g = 7200.12
+        ("1/1000000", 7200004999, "7200"),       # 7200.004999 -> %.6g = 7200
+        ("1/1000000", 7200124999, "7200.12"),    # 7200.124999 -> %.6g = 7200.12
+        # Scientific notation (very small and very large)
+        ("1/90000", 1, "1.11111e-05"),           # 1.111111...e-5 -> %.6g = 1.11111e-05
+        ("1/1000000", 100000000000, "1e+05"),    # 100000.0 -> scientific notation
+        ("1/90000", 9000036000, "1e+05"),        # 100000.4 -> within 1 ULP (1.0)
+        ("1/1000000", 1234567890000, "1.23457e+06"),  # 1234567.89 -> %.6g = 1.23457e+06
+        # Halfway tie-rounding across power-of-10 boundary
+        ("1/1000000", 9999995, "10"),            # 9.999995 rounds up to 10 (err 5e-6 <= 1e-5)
+        ("1/1000000", 9999995, "9.99999"),       # tie rounded down (err 5e-6 <= 1e-5)
+        ("1/1000000", 10000050, "10"),           # 10.00005 tie rounded down (err 5e-5 <= 1e-4)
+        ("1/1000000", 10000050, "10.0001"),      # 10.00005 tie rounded up (err 5e-5 <= 1e-4)
+    ],
+)
+def test_sampler_accepts_showinfo_6g_rounding_and_stores_exact_rational_pts_time(
+    monkeypatch, tmp_path: Path, timebase: str, pts: int, pts_time_str: str,
+) -> None:
+    from fractions import Fraction
+
+    num, den = (int(part) for part in timebase.split("/", 1))
+    _mock_showinfo_run(monkeypatch, tmp_path, timebase, [(pts, pts_time_str)])
+    frames = sample_one_pass(tmp_path / "long.mp4", 1.0, tmp_path / "stage")
+    assert len(frames) == 1
+    frame = frames[0]
+    assert frame.pts == pts
+    assert (frame.timebase_num, frame.timebase_den) == (num, den)
+    expected = float(Fraction(pts * num, den))
+    assert frame.pts_time == expected
+    assert abs(frame.pts * frame.timebase_num / frame.timebase_den - frame.pts_time) < 1e-12
+
+
+@pytest.mark.parametrize(
+    ("timebase", "pts", "pts_time_str"),
+    [
+        # Zero PTS must only accept exact zero
+        ("1/90000", 0, "0.000001"),
+        ("1/1000000", 0, "1e-06"),
+        # Positive PTS with zero pts_time must fail
+        ("1/90000", 1, "0"),
+        # > 1 ULP disagreement at 10s (1 ULP = 1e-4)
+        ("1/90000", 900000, "10.0002"),
+        ("1/1000000", 10000000, "10.00011"),
+        # > 1 ULP disagreement at 300s (1 ULP = 1e-3)
+        ("1/90000", 27000000, "300.002"),
+        ("1/1000000", 300000000, "300.0011"),
+        # > 1 ULP disagreement at 7200s (1 ULP = 1e-2)
+        ("1/90000", 648000000, "7200.02"),
+        ("1/1000000", 7200000000, "7200.011"),
+        # > 1 ULP disagreement in scientific notation (1 ULP = 1.0 at 1e+05)
+        ("1/1000000", 100000000000, "1.00002e+05"),
+    ],
+)
+def test_sampler_rejects_pts_time_exceeding_one_6g_ulp(
+    monkeypatch, tmp_path: Path, timebase: str, pts: int, pts_time_str: str,
+) -> None:
+    _mock_showinfo_run(monkeypatch, tmp_path, timebase, [(pts, pts_time_str)])
+    with pytest.raises(ValueError, match="SAMPLE_PTS_ROUNDTRIP_FAILED"):
+        sample_one_pass(tmp_path / "bad.mp4", 1.0, tmp_path / "stage")
+
+
+def test_sampler_refuses_non_monotonic_pts(monkeypatch, tmp_path: Path) -> None:
+    _mock_showinfo_run(monkeypatch, tmp_path, "1/90000", [(900000, "10"), (810000, "9")])
+    with pytest.raises(ValueError, match="NON_MONOTONIC_PTS"):
+        sample_one_pass(tmp_path / "nonmonotonic.mp4", 1.0, tmp_path / "stage")
+
+
+@pytest.mark.parametrize("timescale", [90000, 1000000])
+@pytest.mark.parametrize("vfr", [False, True])
+def test_long_synthetic_cfr_and_vfr_clips_pass_showinfo_roundtrip_without_enumeration(
+    monkeypatch, tmp_path: Path, timescale: int, vfr: bool,
+) -> None:
+    """12s+ CFR/VFR clips at 1/90000 and 1/1000000 must pass roundtrip with no -show_frames."""
+    video = tmp_path / f"long_{'vfr' if vfr else 'cfr'}_{timescale}.mp4"
+    command = [
+        "ffmpeg", "-v", "error", "-f", "lavfi",
+        "-i", "testsrc=size=32x32:rate=30000/1001:duration=12",
+    ]
+    if vfr:
+        command += ["-vf", "setpts='if(lt(N,10),N,10+(N-10)*1.1)'", "-fps_mode", "vfr"]
+    command += [
+        "-video_track_timescale", str(timescale),
+        "-c:v", "mpeg4", str(video),
+    ]
+    subprocess.run(command, capture_output=True, text=True, check=True)
+
+    info = probe_stream(video)
+    assert (info.timebase_num, info.timebase_den) == (1, timescale)
+
+    calls: list[object] = []
+    real_run = subprocess.run
+
+    def spy_run(cmd, *args, **kwargs):
+        calls.append(cmd)
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", spy_run)
+    frames = sample_one_pass(video, 1.25, tmp_path / f"samples_{timescale}_{vfr}")
+    flat = " ".join(
+        " ".join(map(str, c)) if isinstance(c, (list, tuple)) else str(c) for c in calls
+    )
+    assert "-show_frames" not in flat, "FULL_FRAME_ENUMERATION_STILL_PRESENT"
+    assert len(frames) >= 8
+    assert frames[-1].pts_time >= 10.0
+    for frame in frames:
+        assert type(frame.pts) is int and frame.pts >= 0
+        assert (frame.timebase_num, frame.timebase_den) == (1, timescale)
+        assert abs(frame.pts * frame.timebase_num / frame.timebase_den - frame.pts_time) < 1e-12
+        assert frame.image_path.is_file()
+    assert [f.pts for f in frames] == sorted(f.pts for f in frames)
+    assert len({f.pts for f in frames}) == len(frames)
+
