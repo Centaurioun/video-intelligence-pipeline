@@ -1,12 +1,19 @@
 import AppKit
 import SwiftUI
 
-enum PersonalPreviewCardState: Equatable {
+enum PersonalPreviewCardState: Equatable, Sendable {
     case notRequested
     case loading
     case available
     case unavailable
     case failed(String)
+
+    func resolved(hasImage: Bool) -> Self {
+        if !hasImage && self == .available {
+            return .notRequested
+        }
+        return self
+    }
 
     var accessibilityDescription: String {
         switch self {
@@ -141,6 +148,10 @@ struct PersonalDiscoveryHitView: View {
         seconds.map { String(format: "Candidate at %.1f s", $0) } ?? "Candidate moment"
     }
 
+    private var resolvedPreviewState: PersonalPreviewCardState {
+        previewState.resolved(hasImage: previewImage != nil)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 3 : 9) {
             Button(action: onSelect) {
@@ -152,12 +163,12 @@ struct PersonalDiscoveryHitView: View {
                                     .frame(width: 52, height: 38).clipped()
                                     .clipShape(RoundedRectangle(cornerRadius: 5))
                             } else {
-                                Image(systemName: previewState == .loading ? "hourglass" : "photo")
+                                Image(systemName: resolvedPreviewState == .loading ? "hourglass" : "photo")
                                     .frame(width: 52, height: 38)
                                     .foregroundStyle(.secondary)
                                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
                             }
-                            Text(previewState.accessibilityDescription)
+                            Text(resolvedPreviewState.accessibilityDescription)
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
@@ -199,8 +210,8 @@ struct PersonalDiscoveryHitView: View {
 
     @ViewBuilder
     private var previewPlaceholder: some View {
-        switch previewState {
-        case .notRequested:
+        switch resolvedPreviewState {
+        case .notRequested, .available:
             Label("Preview not requested", systemImage: "photo")
                 .font(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 72)
@@ -209,9 +220,6 @@ struct PersonalDiscoveryHitView: View {
             ProgressView("Loading preview")
                 .frame(maxWidth: .infinity, minHeight: 72)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-        case .available:
-            Label("Preview is being displayed", systemImage: "photo")
-                .font(.caption).foregroundStyle(.secondary)
         case .unavailable:
             Label("Source preview unavailable", systemImage: "photo.badge.exclamationmark")
                 .font(.caption).foregroundStyle(.secondary)
@@ -308,7 +316,7 @@ struct PersonalResearchResults: View {
                                             if let image = previewImages[hit.id] {
                                                 Image(nsImage: image).resizable().scaledToFit().frame(width: 112, height: 68)
                                             } else {
-                                                Text((previewStates[hit.id] ?? .notRequested).accessibilityDescription)
+                                                Text((previewStates[hit.id] ?? .notRequested).resolved(hasImage: false).accessibilityDescription)
                                                     .font(.caption2).frame(width: 112, height: 68)
                                             }
                                             Text("PTS \(hit.start_pts) · \(hit.timebase_num)/\(hit.timebase_den)")
