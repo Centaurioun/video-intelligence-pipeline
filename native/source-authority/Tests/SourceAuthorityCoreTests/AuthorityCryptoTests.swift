@@ -79,20 +79,43 @@ import Testing
     }
 }
 
-@Test func signingDisplayEscapesC1AndBiDiControlsWithoutAlteringCanonicalVerification() throws {
-    let payload = "{\"grant_id\":\"grant-tty-1\",\"purpose\":\"DISCOVER\",\"scope\":{\"note\":\"del\u{007F}csi\u{009B}rlo\u{202E}lri\u{2066}alm\u{061C}lrm\u{200E}rlm\u{200F}\"}}"
+@Test func sanitizeTerminalTextPreservesOrdinaryUnicodeAndEscapesControlsAndBoundaries() {
+    let ordinary = "caf\u{00E9} \u{1F3AC} \u{65E5}\u{672C}\u{8A9E} — clip"
+    #expect(AuthorityCrypto.sanitizeTerminalText(ordinary) == ordinary)
+
+    let unsafe = "a\u{001B}[31mred\r\nb\u{007F}c\u{0085}d\u{009B}e\u{2028}f\u{2029}g\u{202E}h\u{2066}i\u{061C}\u{200E}\u{200F}"
+    let sanitized = AuthorityCrypto.sanitizeTerminalText(unsafe)
+    #expect(!sanitized.unicodeScalars.contains(where: { AuthorityCrypto.isUnsafeTerminalScalar($0) }))
+    #expect(sanitized.contains("\\u001B[31mred\\u000D\\u000Ab"))
+    #expect(sanitized.contains("\\u007F"))
+    #expect(sanitized.contains("\\u0085"))
+    #expect(sanitized.contains("\\u009B"))
+    #expect(sanitized.contains("\\u2028"))
+    #expect(sanitized.contains("\\u2029"))
+    #expect(sanitized.contains("\\u202E"))
+    #expect(sanitized.contains("\\u2066"))
+    #expect(sanitized.contains("\\u061C"))
+    #expect(sanitized.contains("\\u200E"))
+    #expect(sanitized.contains("\\u200F"))
+}
+
+@Test func signingDisplayDistinguishesCanonicalBytesFromTerminalDisplayEncoding() throws {
+    let note = "caf\u{00E9} \u{65E5}\u{672C}\u{8A9E} del\u{007F}nel\u{0085}csi\u{009B}ls\u{2028}ps\u{2029}rlo\u{202E}lri\u{2066}alm\u{061C}lrm\u{200E}rlm\u{200F}"
+    let payload = "{\"grant_id\":\"grant-tty-1\",\"purpose\":\"DISCOVER\",\"scope\":{\"note\":\"\(note)\"}}"
     let message = Data("VIP-SOURCE-AUTHORITY-GRANT/v1\0".utf8) + Data(payload.utf8)
     let display = try AuthorityCrypto.signingDisplay(message: message)
     #expect(display.grantID == "grant-tty-1")
     #expect(display.purpose == "DISCOVER")
-    #expect(!display.exactPayloadText.unicodeScalars.contains(where: { AuthorityCrypto.isUnsafeTerminalScalar($0) }))
-    #expect(display.exactPayloadText.contains("\\u007F"))
-    #expect(display.exactPayloadText.contains("\\u009B"))
-    #expect(display.exactPayloadText.contains("\\u202E"))
-    #expect(display.exactPayloadText.contains("\\u2066"))
-    #expect(display.exactPayloadText.contains("\\u061C"))
-    #expect(display.exactPayloadText.contains("\\u200E"))
-    #expect(display.exactPayloadText.contains("\\u200F"))
+    #expect(display.exactPayloadText == payload)
+    #expect(display.terminalDisplayPayloadText != display.exactPayloadText)
+    #expect(display.terminalDisplayPayloadText.contains("caf\u{00E9} \u{65E5}\u{672C}\u{8A9E}"))
+    #expect(!display.terminalDisplayPayloadText.unicodeScalars.contains(where: { AuthorityCrypto.isUnsafeTerminalScalar($0) }))
+    #expect(display.terminalDisplayPayloadText.contains("\\u007F"))
+    #expect(display.terminalDisplayPayloadText.contains("\\u0085"))
+    #expect(display.terminalDisplayPayloadText.contains("\\u009B"))
+    #expect(display.terminalDisplayPayloadText.contains("\\u2028"))
+    #expect(display.terminalDisplayPayloadText.contains("\\u2029"))
+    #expect(display.terminalDisplayPayloadText.contains("\\u202E"))
 
     let attributes: [CFString: Any] = [
         kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
@@ -106,17 +129,23 @@ import Testing
     let algorithm = SecKeyAlgorithm.ecdsaSignatureMessageX962SHA256
     let signature = try #require(SecKeyCreateSignature(privateKey, algorithm, message as CFData, &error) as Data?)
     #expect(try AuthorityCrypto.verify(publicKeyBytes: publicKey, message: message, signature: signature))
-    #expect(try !AuthorityCrypto.verify(publicKeyBytes: publicKey, message: Data("VIP-SOURCE-AUTHORITY-GRANT/v1\0".utf8) + Data(display.exactPayloadText.utf8), signature: signature))
+    let escapedMessage = Data("VIP-SOURCE-AUTHORITY-GRANT/v1\0".utf8) + Data(display.terminalDisplayPayloadText.utf8)
+    #expect(try !AuthorityCrypto.verify(publicKeyBytes: publicKey, message: escapedMessage, signature: signature))
 }
 
-@Test func validDisplayTextRejectsDelC1AndBiDiControls() {
-    #expect(AuthorityKeyStore.validDisplayText("grant-123 safe summary", limit: 128))
+@Test func validDisplayTextAcceptsOrdinaryUnicodeAndRejectsControlsAndBoundaries() {
+    #expect(AuthorityKeyStore.validDisplayText("grant-123 caf\u{00E9} \u{1F3AC} \u{65E5}\u{672C}\u{8A9E}", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{001B}[31m", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\rline", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\nline", limit: 128))
     #expect(!AuthorityKeyStore.validDisplayText("bad\u{007F}del", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{0085}nel", limit: 128))
     #expect(!AuthorityKeyStore.validDisplayText("bad\u{009B}csi", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{2028}ls", limit: 128))
+    #expect(!AuthorityKeyStore.validDisplayText("bad\u{2029}ps", limit: 128))
     #expect(!AuthorityKeyStore.validDisplayText("bad\u{202E}rlo", limit: 128))
     #expect(!AuthorityKeyStore.validDisplayText("bad\u{2066}lri", limit: 128))
     #expect(!AuthorityKeyStore.validDisplayText("bad\u{061C}alm", limit: 128))
     #expect(!AuthorityKeyStore.validDisplayText("bad\u{200E}lrm", limit: 128))
     #expect(!AuthorityKeyStore.validDisplayText("bad\u{200F}rlm", limit: 128))
-    #expect(!AuthorityKeyStore.validDisplayText("bad\u{001B}esc", limit: 128))
 }

@@ -22,8 +22,6 @@ DEFAULT_INTERACTIVE_TIMEOUT_SECONDS = 120.0
 DEFAULT_TERMINATION_GRACE_SECONDS = 2.0
 # Public-key lookup may use the helper's authentication context too.
 INTERACTIVE_OPERATIONS = frozenset({"sign", "enroll", "public-key"})
-_ALLOWED_HELPER_ENV_KEYS = ("HOME", "TERM", "LANG", "LC_CTYPE", "TMPDIR")
-_SAFE_MINIMAL_PATH = "/usr/bin:/bin"
 _MAX_STREAM_BYTES = 4096
 
 
@@ -43,16 +41,6 @@ def _require_non_negative_finite(name: str, value: object) -> None:
         valid = False
     if not valid:
         raise ValueError(f"{name} must be a non-negative finite number")
-
-
-def _minimal_helper_env(source_env: Mapping[str, str] | None = None) -> dict[str, str]:
-    parent = os.environ if source_env is None else source_env
-    env = {"PATH": _SAFE_MINIMAL_PATH}
-    for key in _ALLOWED_HELPER_ENV_KEYS:
-        value = parent.get(key)
-        if value:
-            env[key] = value
-    return env
 
 
 def _require_request_bytes(value: object) -> bytes:
@@ -152,11 +140,10 @@ def _drain_helper_streams(
 def _run_helper(argv, *, input, timeout, shell, env=None, **options):
     pending = memoryview(_require_request_bytes(input))
     termination_grace_seconds = options.get("termination_grace_seconds", 1)
-    effective_env = _minimal_helper_env() if env is None else env
     # Keep the controlling terminal available to the helper's /dev/tty prompt.
     process = subprocess.Popen(
         argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        shell=shell, env=effective_env,
+        shell=shell, env=_build_helper_env(env),
     )
     try:
         deadline = time.monotonic() + timeout
@@ -170,6 +157,18 @@ def _run_helper(argv, *, input, timeout, shell, env=None, **options):
             if stream is not None:
                 stream.close()
     return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
+
+
+# Minimal helper environment:
+# - PATH is pinned to system directories and never inherited.
+# - TERM supports /dev/tty confirmation prompts.
+# - LANG / LC_CTYPE preserve UTF-8 locale encoding for terminal/Foundation text.
+# - HOME / TMPDIR provide standard macOS user/temp paths for Foundation/Keychain
+#   runtime internals; HOME and TMPDIR confer no authority (USER is omitted).
+# - All loader and interpreter injection variables (DYLD_*, LD_*, PYTHON*, etc.)
+#   are excluded by allowlist even when an explicit env mapping is passed.
+_SAFE_HELPER_PATH = "/usr/bin:/bin"
+_ALLOWED_ENV_KEYS = ("HOME", "LANG", "LC_CTYPE", "TERM", "TMPDIR")
 
 
 @dataclass(frozen=True)
@@ -227,6 +226,16 @@ def _validate_deployment(runtime: HelperRuntime, resolved: Path) -> None:
         raise NativeAuthorityError(NativeErrorCode.HELPER_IDENTITY_INVALID, "native helper code identity is invalid")
 
 
+def _build_helper_env(source_env: Mapping[str, str] | None = None) -> dict[str, str]:
+    parent = os.environ if source_env is None else source_env
+    env: dict[str, str] = {"PATH": _SAFE_HELPER_PATH}
+    for key in _ALLOWED_ENV_KEYS:
+        value = parent.get(key)
+        if isinstance(value, str) and value:
+            env[key] = value
+    return env
+
+
 def invoke_helper(
     runtime: HelperRuntime,
     executable: Path,
@@ -246,7 +255,7 @@ def invoke_helper(
                 timeout=effective_timeout,
                 check=False,
                 shell=False,
-                env=_minimal_helper_env(),
+                env=_build_helper_env(),
                 termination_grace_seconds=runtime.termination_grace_seconds,
             )
         return runtime.runner(

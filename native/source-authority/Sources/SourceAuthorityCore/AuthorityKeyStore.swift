@@ -45,9 +45,8 @@ public enum AuthorityKeyStore {
         let display = try AuthorityCrypto.signingDisplay(message: message)
         guard display.grantID == grantID, display.purpose == purpose else { throw AuthorityRefusal.invalidInput }
         let digest = SHA256.hash(data: message).map { String(format: "%02x", $0) }.joined()
-        let safePayloadText = AuthorityCrypto.sanitizeTerminalText(display.exactPayloadText)
         try confirmOnTerminal(
-            "Sign \(purpose) grant \(grantID); payload SHA-256 \(digest). Caller summary (untrusted): \(scopeSummary). Exact signed Package 1 payload follows:\n\(safePayloadText)\nType SIGN \(digest) to continue:",
+            "Sign \(purpose) grant \(grantID); payload SHA-256 \(digest). Caller summary (untrusted): \(scopeSummary). Exact signed Package 1 payload (terminal-safe display) follows:\n\(display.terminalDisplayPayloadText)\nType SIGN \(digest) to continue:",
             expected: "SIGN \(digest)"
         )
         let key = try privateKey(keyReference: keyReference, reason: "Sign VIP source-authority grant \(grantID) (\(purpose))")

@@ -14,6 +14,16 @@ MAX_MESSAGE_BYTES = 65_536
 MAX_PUBLIC_KEY_BYTES = 65
 MAX_SIGNATURE_BYTES = 72
 _ALGORITHM = "ECDSA_P256_SHA256"
+_GRANT_SIGNING_DOMAIN = b"VIP-SOURCE-AUTHORITY-GRANT/v1\x00"
+_UNSAFE_TERMINAL_CODEPOINTS = frozenset({
+    0x061C,
+    0x200E,
+    0x200F,
+    0x2028,
+    0x2029,
+    *range(0x202A, 0x202F),
+    *range(0x2066, 0x206A),
+})
 
 
 @dataclass(frozen=True)
@@ -65,6 +75,7 @@ class MacOSSignatureVerifier:
             raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "signing scope confirmation is incomplete")
         if not _summary_values_are_strings(displayed_grant_summary):
             raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "signing scope confirmation is malformed")
+        _validate_signing_terminal_safety(message, displayed_grant_summary)
         response = self._call(
             "sign",
             _sign_fields(message, displayed_grant_summary, key_reference),
@@ -127,6 +138,37 @@ def _has_grant_summary_fields(value: object) -> bool:
 
 def _summary_values_are_strings(value: dict[str, str]) -> bool:
     return all(isinstance(item, str) for item in value.values())
+
+
+def _is_unsafe_terminal_char(char: str) -> bool:
+    codepoint = ord(char)
+    return (
+        codepoint <= 0x001F
+        or (0x007F <= codepoint <= 0x009F)
+        or (codepoint in _UNSAFE_TERMINAL_CODEPOINTS)
+    )
+
+
+def _contains_unsafe_terminal_control(text: str) -> bool:
+    return any(_is_unsafe_terminal_char(char) for char in text)
+
+
+def _validate_signing_terminal_safety(message: bytes, summary: dict[str, str]) -> None:
+    payload_bytes = message.removeprefix(_GRANT_SIGNING_DOMAIN)
+    try:
+        decoded_payload = payload_bytes.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "signing message is not valid UTF-8") from exc
+    if _contains_unsafe_terminal_control(decoded_payload):
+        raise NativeAuthorityError(
+            NativeErrorCode.INVALID_INPUT,
+            "signing message contains unsafe terminal control characters",
+        )
+    if any(_contains_unsafe_terminal_control(value) for value in summary.values()):
+        raise NativeAuthorityError(
+            NativeErrorCode.INVALID_INPUT,
+            "signing scope confirmation contains unsafe terminal control characters",
+        )
 
 
 def _sign_fields(message: bytes, summary: dict[str, str], key_reference: str) -> dict[str, object]:

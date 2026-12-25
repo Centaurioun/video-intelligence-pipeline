@@ -29,17 +29,23 @@ public enum AuthorityCrypto {
         public let grantID: String
         public let purpose: String
         public let exactPayloadText: String
+        public let terminalDisplayPayloadText: String
     }
+
+    private static let unsafeTerminalScalarValues: Set<UInt32> = [
+        0x061C, 0x200E, 0x200F, 0x2028, 0x2029,
+    ]
+    private static let unsafeTerminalScalarRanges: [ClosedRange<UInt32>] = [
+        0x0000...0x001F,
+        0x007F...0x009F,
+        0x202A...0x202E,
+        0x2066...0x2069,
+    ]
 
     public static func isUnsafeTerminalScalar(_ scalar: Unicode.Scalar) -> Bool {
         let value = scalar.value
-        return value <= 0x001F
-            || (0x007F...0x009F).contains(value)
-            || value == 0x061C
-            || value == 0x200E
-            || value == 0x200F
-            || (0x202A...0x202E).contains(value)
-            || (0x2066...0x2069).contains(value)
+        return unsafeTerminalScalarValues.contains(value)
+            || unsafeTerminalScalarRanges.contains(where: { $0.contains(value) })
     }
 
     public static func sanitizeTerminalText(_ text: String) -> String {
@@ -47,7 +53,9 @@ public enum AuthorityCrypto {
         result.reserveCapacity(text.count)
         for scalar in text.unicodeScalars {
             if isUnsafeTerminalScalar(scalar) {
-                result.append(String(format: "\\u%04X", scalar.value))
+                let hex = String(scalar.value, radix: 16, uppercase: true)
+                let padded = hex.count < 4 ? String(repeating: "0", count: 4 - hex.count) + hex : hex
+                result.append("\\u\(padded)")
             } else {
                 result.unicodeScalars.append(scalar)
             }
@@ -71,7 +79,8 @@ public enum AuthorityCrypto {
         return SigningDisplay(
             grantID: grantID,
             purpose: purpose,
-            exactPayloadText: sanitizeTerminalText(payloadText)
+            exactPayloadText: payloadText,
+            terminalDisplayPayloadText: sanitizeTerminalText(payloadText)
         )
     }
 
