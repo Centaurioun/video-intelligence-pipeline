@@ -658,10 +658,12 @@ def _add_query_local_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
     query_local.add_argument("--model-profile-json", default=None,
                              help="closed profile identity for an explicitly fake synthetic query")
+    query_local.add_argument("--retrieval-authorization", default=None,
+                             help="exact owner retrieval authorization artifact (vip_fvs.retrieval_authorization.v1)")
     query_local.add_argument("--pilot-authorization", default=None,
-                             help="exact owner authorization artifact")
+                             help="versioned retrieval authorization dispatch during migration; BUILD pilot tokens are refused")
     query_local.add_argument("--output-root", default=None,
-                             help="authorization-bound local output root")
+                             help="optional local output root")
     query_local.add_argument("--model-root", default=None)
     query_local.add_argument("--model-identity", default=None)
     query_local.add_argument("--model-revision", default=None)
@@ -679,6 +681,10 @@ def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_multi.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
     query_multi.add_argument("--model-profile-json", default=None,
                              help="closed profile identity for an explicitly fake synthetic query")
+    query_multi.add_argument("--retrieval-authorization", default=None,
+                             help="exact owner retrieval authorization artifact (vip_fvs.retrieval_authorization.v1)")
+    query_multi.add_argument("--pilot-authorization", default=None,
+                             help="versioned retrieval authorization dispatch during migration; BUILD pilot tokens are refused")
     query_multi.add_argument("--model-root", default=None)
     query_multi.add_argument("--model-identity", default=None)
     query_multi.add_argument("--model-revision", default=None)
@@ -895,6 +901,21 @@ def _load_product_authorization(path: str | Path | None) -> Any:
         raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
 
 
+def _load_retrieval_product_authorization(args: Any) -> Any:
+    retrieval_path = getattr(args, "retrieval_authorization", None)
+    pilot_path = getattr(args, "pilot_authorization", None)
+    if retrieval_path and pilot_path:
+        raise ValueError("RETRIEVAL_AUTHORIZATION_INVALID:RETRIEVAL_AUTHORIZATION_AMBIGUOUS")
+    path = retrieval_path or pilot_path
+    if not path:
+        return None
+    from .retrieval_authorization import RetrievalAuthorizationError, load_retrieval_authorization
+    try:
+        return load_retrieval_authorization(Path(path))
+    except (OSError, ValueError, RetrievalAuthorizationError) as exc:
+        raise ValueError(f"RETRIEVAL_AUTHORIZATION_INVALID:{exc}") from exc
+
+
 def _apply_authorized_model_defaults(args: Any, authorization: Any) -> None:
     for field in ("model_root", "model_identity", "model_revision", "weights_sha256"):
         if not getattr(args, field, None) and getattr(authorization, field, None):
@@ -916,6 +937,11 @@ def _require_product_model_inputs(args: Any, *, index_operation: bool) -> Any:
             "--pilot-authorization": getattr(args, "pilot_authorization", None),
             "--output-root": getattr(args, "output_root", None),
         })
+    else:
+        required["--retrieval-authorization"] = (
+            getattr(args, "retrieval_authorization", None)
+            or getattr(args, "pilot_authorization", None)
+        )
     missing = [name for name, value in required.items() if not value]
     if missing:
         raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:" + ",".join(missing))
@@ -974,24 +1000,56 @@ def _validate_index_product_authorization(
 def _validate_query_product_authorization(
     args: Any, authorization: Any, model_contract: Any
 ) -> None:
-    from .pilot_authorization import PilotAuthorizationError, _same_path, require_snapshot_lifecycle
+    from .retrieval_authorization import RetrievalAuthorizationError, preflight_retrieval_authorization
+
     try:
-        require_snapshot_lifecycle(authorization, required_stages={"query"})
-        if getattr(args, "index_root", None) and not _same_path(authorization.index_root, Path(args.index_root)):
-            raise ValueError("PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
-        if args.output_root and not _same_path(authorization.output_root, Path(args.output_root)):
-            raise ValueError("PILOT_AUTHORIZATION_OUTPUT_ROOT_MISMATCH")
-        if not _same_path(authorization.model_root, model_contract.model_root):
-            raise ValueError("PILOT_AUTHORIZATION_MODEL_ROOT_MISMATCH")
-        if model_contract.model_revision != authorization.model_revision:
-            raise ValueError("PILOT_AUTHORIZATION_MODEL_REVISION_MISMATCH")
-        if model_contract.weights_sha256 != authorization.weights_sha256:
-            raise ValueError("PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
-    except (OSError, ValueError, PilotAuthorizationError) as exc:
-        raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
+        manifest_arg = getattr(args, "manifest", None)
+        manifest_digest: str | None = None
+        require_manifest_digest = bool(manifest_arg) or getattr(args, "command", None) == "query-multi"
+        binding_generation_id: str | None = None
+        binding_space_id: str | None = None
+        index_root = Path(args.index_root)
+        if manifest_arg:
+            from .source_adapter import load_multi_source_manifest
+
+            manifest_path = Path(manifest_arg)
+            _validate_cli_input_file_nofollow(manifest_path, "MANIFEST")
+            _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
+            manifest = load_multi_source_manifest(manifest_path)
+            manifest_digest = manifest.manifest_digest
+            binding_path = index_root / ".vip_fvs_multi_source_binding.json"
+            if binding_path.exists() or binding_path.is_symlink():
+                _validate_cli_input_file_nofollow(binding_path, "MANIFEST_BINDING")
+                binding_raw = json.loads(binding_path.read_text(encoding="utf-8"))
+                if isinstance(binding_raw, Mapping):
+                    gen_val = binding_raw.get("generation_id")
+                    space_val = binding_raw.get("space_id")
+                    if isinstance(gen_val, str) and gen_val.strip():
+                        binding_generation_id = gen_val
+                    if isinstance(space_val, str) and space_val.strip():
+                        binding_space_id = space_val
+        envelope = getattr(args, "_query_envelope", None)
+        query_text = getattr(envelope, "text", None) if envelope is not None else getattr(args, "query", None)
+        preflight_retrieval_authorization(
+            authorization,
+            index_root=index_root,
+            model_root=model_contract.model_root,
+            model_identity=args.model_identity,
+            model_revision=model_contract.model_revision,
+            weights_sha256=model_contract.weights_sha256,
+            generation_id=binding_generation_id,
+            semantic_space_id=binding_space_id,
+            manifest_digest=manifest_digest,
+            require_manifest_digest=require_manifest_digest,
+            query=query_text,
+        )
+    except (OSError, ValueError, RetrievalAuthorizationError) as exc:
+        raise ValueError(f"RETRIEVAL_AUTHORIZATION_INVALID:{exc}") from exc
 
 
-def _validate_product_runtime_identity(args: Any, runtime: Any) -> None:
+def _validate_product_runtime_identity(
+    args: Any, runtime: Any, *, authorization: Any = None
+) -> None:
     if runtime.fake:
         raise ValueError("REAL_RUNTIME_MUST_NOT_BE_FAKE")
     space = runtime.semantic_space
@@ -999,11 +1057,30 @@ def _validate_product_runtime_identity(args: Any, runtime: Any) -> None:
             or space.frozen_revision != args.model_revision
             or space.weights_sha256 != args.weights_sha256):
         raise ValueError("LOCAL_RUNTIME_IDENTITY_MISMATCH")
+    from .retrieval_authorization import RetrievalAuthorization
+
+    if isinstance(authorization, RetrievalAuthorization):
+        from persistent_local_index.model_space import SemanticSpace, build_generation_spec
+
+        if isinstance(space, SemanticSpace):
+            gen_spec = build_generation_spec(space)
+            if authorization.generation_id != gen_spec.generation_id:
+                raise ValueError("RETRIEVAL_AUTHORIZATION_INVALID:RETRIEVAL_AUTHORIZATION_GENERATION_ID_MISMATCH")
+            if authorization.semantic_space_id != gen_spec.space_id:
+                raise ValueError("RETRIEVAL_AUTHORIZATION_INVALID:RETRIEVAL_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
+        else:
+            mock_gen_id = getattr(space, "generation_id", None)
+            mock_space_id = getattr(space, "space_id", None)
+            if mock_gen_id is not None and authorization.generation_id != mock_gen_id:
+                raise ValueError("RETRIEVAL_AUTHORIZATION_INVALID:RETRIEVAL_AUTHORIZATION_GENERATION_ID_MISMATCH")
+            if mock_space_id is not None and authorization.semantic_space_id != mock_space_id:
+                raise ValueError("RETRIEVAL_AUTHORIZATION_INVALID:RETRIEVAL_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
 
 
 def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     """Resolve an explicit fake runtime or a fully specified local one."""
     authorization_path = getattr(args, "pilot_authorization", None)
+    retrieval_authorization_path = getattr(args, "retrieval_authorization", None)
     output_root = getattr(args, "output_root", None)
     profile_path = getattr(args, "model_profile_json", None)
     if profile_path and not args.fake_embedder:
@@ -1011,24 +1088,30 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     if args.fake_embedder:
         if any((getattr(args, "model_root", None), getattr(args, "model_identity", None),
                 getattr(args, "model_revision", None), getattr(args, "weights_sha256", None),
-                authorization_path, output_root)):
+                authorization_path, retrieval_authorization_path, output_root)):
             raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
         runtime = _fake_profile_runtime(profile_path) if profile_path else _fake_runtime()
         if not runtime.fake:
             raise ValueError("EXPLICIT_FAKE_RUNTIME_REQUIRED")
         return runtime, None
 
-    authorization = _load_product_authorization(authorization_path)
-    if authorization is not None:
-        _apply_authorized_model_defaults(args, authorization)
-    model_contract = _require_product_model_inputs(args, index_operation=index_operation)
-    if authorization is not None:
-        if index_operation:
+    if index_operation:
+        authorization = _load_product_authorization(authorization_path)
+        if authorization is not None:
+            _apply_authorized_model_defaults(args, authorization)
+        model_contract = _require_product_model_inputs(args, index_operation=True)
+        if authorization is not None:
             _validate_index_product_authorization(args, authorization, model_contract)
-        else:
-            _validate_query_product_authorization(args, authorization, model_contract)
+    else:
+        authorization = _load_retrieval_product_authorization(args)
+        if authorization is None:
+            raise ValueError("RETRIEVAL_AUTHORIZATION_REQUIRED")
+        _apply_authorized_model_defaults(args, authorization)
+        model_contract = _require_product_model_inputs(args, index_operation=False)
+        _validate_query_product_authorization(args, authorization, model_contract)
+        args._retrieval_authorization = authorization
     runtime = _real_runtime(args)
-    _validate_product_runtime_identity(args, runtime)
+    _validate_product_runtime_identity(args, runtime, authorization=authorization)
     return runtime, authorization
 
 
@@ -1099,6 +1182,17 @@ def _real_runtime(args: Any, *, verified_model: tuple[Any, Any] | None = None) -
     from persistent_local_index.local_model import open_local_model
 
     spec, space = verified_model if verified_model is not None else _validate_real_model_space(args)
+    retrieval_auth = getattr(args, "_retrieval_authorization", None)
+    if retrieval_auth is not None:
+        from persistent_local_index.model_space import build_generation_spec
+        from .retrieval_authorization import RetrievalAuthorization
+
+        if isinstance(retrieval_auth, RetrievalAuthorization):
+            gen_spec = build_generation_spec(space)
+            if retrieval_auth.generation_id != gen_spec.generation_id:
+                raise ValueError("RETRIEVAL_AUTHORIZATION_INVALID:RETRIEVAL_AUTHORIZATION_GENERATION_ID_MISMATCH")
+            if retrieval_auth.semantic_space_id != gen_spec.space_id:
+                raise ValueError("RETRIEVAL_AUTHORIZATION_INVALID:RETRIEVAL_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
     handle = open_local_model(
         spec,
         loader=lambda checked_root, checked_device: load_session(
@@ -1539,13 +1633,20 @@ def _index_local_product(args: Any, runtime: Any, owner_authorization: Any, engi
     )
 
 
-def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
+def _query_local_product(
+    args: Any, runtime: Any, envelope: Any, engine: Any, owner_authorization: Any = None,
+) -> Mapping[str, Any]:
     from . import coordinator
 
-    result = coordinator.query_local_index(
-        Path(args.index_root), envelope.text, runtime=runtime,
-        semantic_space=runtime.semantic_space, engine=engine, top_k=args.top_k,
-    )
+    kwargs: dict[str, Any] = {
+        "runtime": runtime,
+        "semantic_space": runtime.semantic_space,
+        "engine": engine,
+        "top_k": args.top_k,
+    }
+    if owner_authorization is not None or not runtime.fake:
+        kwargs["retrieval_authorization"] = owner_authorization
+    result = coordinator.query_local_index(Path(args.index_root), envelope.text, **kwargs)
     return {**result, "hits": [{**hit, "location_kind": "POINT"} for hit in result["hits"]]}
 
 
@@ -1583,7 +1684,9 @@ def _validate_cli_dir_nofollow(path: Path, code: str) -> None:
         raise ValueError(f"{code}_NOT_DIRECTORY")
 
 
-def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
+def _query_multi_product(
+    args: Any, runtime: Any, envelope: Any, engine: Any, owner_authorization: Any = None,
+) -> Mapping[str, Any]:
     from dataclasses import asdict
     from .multi_source_retrieval import retrieve_multi_source
     from .source_adapter import load_multi_source_manifest
@@ -1599,15 +1702,19 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
         _validate_cli_input_file_nofollow(sm_path, "SOURCE_MANIFEST")
 
     manifest = load_multi_source_manifest(manifest_path)
-    result = asdict(retrieve_multi_source(
-        index_root, manifest, envelope.text,
-        runtime=runtime, semantic_space=runtime.semantic_space,
-        engine=engine, top_k=args.top_k,
-        allow_verified_multi_occurrence_attribution=bool(
+    kwargs: dict[str, Any] = {
+        "runtime": runtime,
+        "semantic_space": runtime.semantic_space,
+        "engine": engine,
+        "top_k": args.top_k,
+        "allow_verified_multi_occurrence_attribution": bool(
             getattr(args, "attribute_verified_occurrences", False)
         ),
-        source_manifest_paths=source_manifests,
-    ))
+        "source_manifest_paths": source_manifests,
+    }
+    if owner_authorization is not None or not runtime.fake:
+        kwargs["retrieval_authorization"] = owner_authorization
+    result = asdict(retrieve_multi_source(index_root, manifest, envelope.text, **kwargs))
     result["operation"] = "query-multi"
     return result
 
@@ -1653,6 +1760,8 @@ def _emit_product_result(result: Any, runtime: Any, *, is_index: bool) -> int:
 def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindings: Any) -> int:
     # Validate query semantics before runtime construction or index access.
     envelope, is_index = _prepare_product_command(args, synthetic_preflight, admission_bindings)
+    if envelope is not None:
+        args._query_envelope = envelope
     from .semantic_index import PersistentLocalSemanticIndexEngine
     runtime, owner_authorization = _product_runtime(args, index_operation=is_index)
     engine = PersistentLocalSemanticIndexEngine()
@@ -1661,8 +1770,8 @@ def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindi
             args, runtime, owner_authorization, engine, synthetic_preflight, admission_bindings
         ),
         "index-multi": lambda: _index_multi_product(args, runtime, engine),
-        "query-local": lambda: _query_local_product(args, runtime, envelope, engine),
-        "query-multi": lambda: _query_multi_product(args, runtime, envelope, engine),
+        "query-local": lambda: _query_local_product(args, runtime, envelope, engine, owner_authorization),
+        "query-multi": lambda: _query_multi_product(args, runtime, envelope, engine, owner_authorization),
     }
     return _emit_product_result(handlers[args.command](), runtime, is_index=is_index)
 

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vip_fvs.retrieval_authorization.v1",
+  "title": "VIP FVS dedicated retrieval authorization v1",
+  "description": "Generation-bound, local-only RETRIEVAL authorization contract for real-mode query-local and query-multi. Explicitly separated from single-source BUILD PilotAuthorization tokens.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "authorization_id",
+    "purpose",
+    "index_root",
+    "index_digest",
+    "generation_id",
+    "model_root",
+    "model_identity",
+    "model_revision",
+    "weights_sha256",
+    "semantic_space_id",
+    "allowed_stages",
+    "local_only",
+    "revoked",
+    "expires_at",
+    "policy_digest",
+    "scope_digest",
+    "record_digest"
+  ],
+  "properties": {
+    "schema_version": { "const": "vip_fvs.retrieval_authorization.v1" },
+    "authorization_id": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "purpose": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "index_root": { "type": "string", "minLength": 1, "pattern": "^/" },
+    "index_digest": { "$ref": "#/$defs/sha256" },
+    "generation_id": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "manifest_digest": { "$ref": "#/$defs/sha256" },
+    "model_root": { "type": "string", "minLength": 1, "pattern": "^/" },
+    "model_identity": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "model_revision": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "weights_sha256": { "$ref": "#/$defs/sha256" },
+    "semantic_space_id": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "allowed_stages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "uniqueItems": true,
+      "items": { "const": "query" }
+    },
+    "local_only": { "const": true },
+    "revoked": { "type": "boolean" },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "policy_digest": { "$ref": "#/$defs/sha256" },
+    "scope_digest": { "$ref": "#/$defs/sha256" },
+    "record_digest": { "$ref": "#/$defs/sha256" },
+    "query_digest": { "$ref": "#/$defs/sha256" }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

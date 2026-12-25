@@ -308,15 +308,31 @@ def query_local_index(
     semantic_space: SemanticSpace,
     engine: SemanticIndexEngine,
     top_k: int = 5,
+    retrieval_authorization: Any = None,
 ) -> dict[str, Any]:
     """Query an existing local generation without accepting a source path."""
     checked = _checked_product_inputs(runtime, semantic_space)
+    if checked.fake and retrieval_authorization is not None:
+        raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
     if top_k < 1:
         raise ValueError("INVALID_TOP_K")
     texts = [str(query)] if isinstance(query, str) else [str(item) for item in query]
     if not texts or any(not text.strip() for text in texts):
         raise ValueError("NO_QUERIES")
     spec = _generation_spec(engine, semantic_space)
+    if not checked.fake:
+        from .retrieval_authorization import require_retrieval_authorization
+
+        require_retrieval_authorization(
+            retrieval_authorization,
+            index_root=Path(index_root),
+            generation_id=spec.generation_id,
+            semantic_space_id=spec.space_id,
+            model_identity=semantic_space.model_identity,
+            model_revision=semantic_space.frozen_revision,
+            weights_sha256=semantic_space.weights_sha256,
+            query=texts,
+        )
     results = engine.query(Path(index_root), spec, texts, checked.text_embedder, top_k=top_k)
     hits = [_record(hit) for text in texts for hit in results[text]]
     return {

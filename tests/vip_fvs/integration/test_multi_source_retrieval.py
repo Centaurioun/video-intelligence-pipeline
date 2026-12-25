@@ -281,3 +281,90 @@ def test_repeated_queries_preserve_generation_space_identity_and_do_not_mutate_i
     assert len(engine.query_calls) == 2
     after = sorted(str(p) for p in root.rglob("*")) if root.exists() else []
     assert after == before
+
+
+def test_real_mode_retrieve_multi_source_enforces_retrieval_authorization_before_engine_query(
+    tmp_path: Path,
+) -> None:
+    from vip_fvs.local_semantic import checked_runtime
+    from vip_fvs.retrieval_authorization import (
+        RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION,
+        RetrievalAuthorization,
+        RetrievalAuthorizationError,
+        compute_index_digest,
+        compute_retrieval_record_digest,
+    )
+
+    path = Path("/fixture/a.mp4")
+    manifest = _manifest(_entry(path))
+    index_root = tmp_path / "index"
+    model_root = tmp_path / "model"
+    engine = QueryEngine((_hit(path),))
+    real_runtime = checked_runtime(
+        image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
+        text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+        semantic_space=_space(),
+        fake=False,
+        runtime_identity="fixture-real-runtime",
+    )
+
+    # Missing authorization fails closed before engine.query
+    with pytest.raises(RetrievalAuthorizationError, match="RETRIEVAL_AUTHORIZATION_REQUIRED"):
+        _retrieve(manifest, engine, runtime=real_runtime, index_root=index_root)
+    assert engine.query_calls == []
+
+    # Authorization without manifest_digest fails closed for multi-source retrieval
+    base_body = {
+        "schema_version": RETRIEVAL_AUTHORIZATION_SCHEMA_VERSION,
+        "authorization_id": "ret-auth-multi-1",
+        "purpose": "synthetic real-mode multi-source retrieval",
+        "index_root": str(index_root.resolve()),
+        "index_digest": compute_index_digest(index_root),
+        "generation_id": engine.spec.generation_id,
+        "model_root": str(model_root.resolve()),
+        "model_identity": _space().model_identity,
+        "model_revision": _space().frozen_revision,
+        "weights_sha256": _space().weights_sha256,
+        "semantic_space_id": engine.spec.space_id,
+        "allowed_stages": ["query"],
+        "local_only": True,
+        "revoked": False,
+        "expires_at": "2999-01-01T00:00:00+00:00",
+        "policy_digest": "3" * 64,
+        "scope_digest": "5" * 64,
+    }
+    no_manifest_token = RetrievalAuthorization(
+        **{
+            **base_body,
+            "index_root": index_root.resolve(),
+            "model_root": model_root.resolve(),
+            "allowed_stages": ("query",),
+            "record_digest": compute_retrieval_record_digest(base_body),
+        }
+    )
+    with pytest.raises(RetrievalAuthorizationError, match="MANIFEST_DIGEST_REQUIRED"):
+        _retrieve(
+            manifest, engine, runtime=real_runtime, index_root=index_root,
+            retrieval_authorization=no_manifest_token,
+        )
+    assert engine.query_calls == []
+
+    # Valid multi-source RetrievalAuthorization bound to manifest_digest succeeds
+    bound_body = {**base_body, "manifest_digest": manifest.manifest_digest}
+    valid_token = RetrievalAuthorization(
+        **{
+            **bound_body,
+            "index_root": index_root.resolve(),
+            "model_root": model_root.resolve(),
+            "allowed_stages": ("query",),
+            "record_digest": compute_retrieval_record_digest(bound_body),
+        }
+    )
+    result = _retrieve(
+        manifest, engine, runtime=real_runtime, index_root=index_root,
+        retrieval_authorization=valid_token,
+    )
+    assert result.manifest_digest == manifest.manifest_digest
+    assert result.generation_id == engine.spec.generation_id
+    assert len(engine.query_calls) == 1
+

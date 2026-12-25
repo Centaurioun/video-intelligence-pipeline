@@ -193,6 +193,7 @@ def retrieve_multi_source(
     source_manifest_paths: Sequence[str | Path] = (),
     allowed_inventory_root: str | Path | None = None,
     expected_attestation_sha256: str | None = None,
+    retrieval_authorization: object = None,
 ) -> MultiSourceRetrievalResult:
     """Query the current semantic generation and bind every hit to ``manifest``.
 
@@ -208,6 +209,8 @@ def retrieve_multi_source(
         raise TypeError("allow_verified_multi_occurrence_attribution must be bool")
     if not isinstance(runtime, local_semantic.CheckedLocalSemanticRuntime):
         raise ValueError("CHECKED_RUNTIME_REQUIRED")
+    if runtime.fake and retrieval_authorization is not None:
+        raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
     if not isinstance(semantic_space, SemanticSpace):
         raise ValueError("SEMANTIC_SPACE_REQUIRED")
     if semantic_space != runtime.semantic_space:
@@ -242,6 +245,21 @@ def retrieve_multi_source(
         raise ValueError("ENGINE_GENERATION_ID_MISSING")
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
+    if not runtime.fake:
+        from .retrieval_authorization import require_retrieval_authorization
+
+        require_retrieval_authorization(
+            retrieval_authorization,
+            index_root=root_path,
+            generation_id=generation_id,
+            semantic_space_id=space_id,
+            manifest_digest=manifest.manifest_digest,
+            require_manifest_digest=True,
+            model_identity=semantic_space.model_identity,
+            model_revision=semantic_space.frozen_revision,
+            weights_sha256=semantic_space.weights_sha256,
+            query=texts,
+        )
     _check_manifest_binding(root_path, manifest, generation_id, space_id)
 
     if not allow_verified_multi_occurrence_attribution:
