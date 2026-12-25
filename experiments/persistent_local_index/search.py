@@ -62,6 +62,7 @@ from persistent_local_index.storage import (
 
 THUMBNAIL_PRESENT = "PRESENT"
 THUMBNAIL_MISSING = "MISSING"
+_SCORE_TILE_ROWS = 16_384
 
 
 @dataclass(frozen=True)
@@ -252,7 +253,33 @@ def _scores_for(matrix: np.ndarray, query_vector: np.ndarray) -> np.ndarray:
     one float32 matvec promoted to float64 — the same arithmetic the reference
     ``exact_top_k`` performs, so both paths agree bit-for-bit.
     """
-    return (matrix.astype(np.float32) @ query_vector.astype(np.float32)).astype(np.float64)
+    matrix = np.asarray(matrix)
+    query_vector = np.asarray(query_vector)
+    if matrix.ndim != 2:
+        raise ValueError(f"VECTOR_SHAPE:{matrix.shape}")
+    if query_vector.ndim != 1 or query_vector.shape[0] != matrix.shape[1]:
+        raise ValueError(f"QUERY_SHAPE:{query_vector.shape}!={matrix.shape[1]}")
+    if matrix.dtype.kind not in "fiu" or query_vector.dtype.kind not in "fiu":
+        raise ValueError("VECTOR_DTYPE_INVALID")
+    with np.errstate(over="ignore", invalid="ignore"):
+        query_f32 = np.asarray(query_vector, dtype=np.float32)
+        if not np.isfinite(query_f32).all():
+            raise ValueError("QUERY_NONFINITE")
+        if matrix.dtype == np.dtype(np.float32):
+            # Native float32 mappings can be scored directly without copying
+            # the committed vector matrix into heap memory.
+            scores = np.asarray(matrix) @ query_f32
+        else:
+            # Convert only a bounded row range for other byte orders/dtypes.
+            scores = np.empty(matrix.shape[0], dtype=np.float32)
+            for start in range(0, matrix.shape[0], _SCORE_TILE_ROWS):
+                end = min(start + _SCORE_TILE_ROWS, matrix.shape[0])
+                tile = np.asarray(matrix[start:end], dtype=np.float32)
+                scores[start:end] = tile @ query_f32
+                del tile
+        if not np.isfinite(scores).all():
+            raise ValueError("SCORES_NONFINITE")
+    return scores.astype(np.float64)
 
 
 def exact_top_k_indexed(
