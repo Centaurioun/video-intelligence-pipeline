@@ -219,30 +219,26 @@ def _snapshot_matches(
     ) == expected_identity
 
 
-def _validate_iso_bmff_timing_bounds(raw: Any) -> None:
+def _validate_iso_bmff_timing_bounds(raw: bytes | bytearray | memoryview) -> None:
     """Reject timing fields that extend past their own ISO-BMFF boxes.
 
-    Accepts either a bytes-like buffer or a ``StreamedIsoBmffInspection``
-    returned by ``_read_snapshot_bytes``.  For a streamed inspection, top-level
-    box bounds were already validated across the entire file during the single
-    streaming pass, so this validates all nested boxes inside each buffered
-    ``moov`` box.
+    ``raw`` is the already-materialized snapshot byte view supplied by the caller,
+    so validation and timing measurement share one read of the digest-verified
+    snapshot instead of materializing it twice.
     """
-    from gate3.container import StreamedIsoBmffInspection
-
     containers = {b"moov", b"trak", b"mdia", b"minf", b"stbl", b"edts"}
 
-    def walk(buf: bytes | bytearray | memoryview, start: int, end: int) -> None:
+    def walk(start: int, end: int) -> None:
         pos = start
         while pos < end:
             if end - pos < 8:
                 raise _error("SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID")
-            size, kind = struct.unpack_from(">I4s", buf, pos)
+            size, kind = struct.unpack_from(">I4s", raw, pos)
             header = 8
             if size == 1:
                 if end - pos < 16:
                     raise _error("SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID")
-                size = struct.unpack_from(">Q", buf, pos + 8)[0]
+                size = struct.unpack_from(">Q", raw, pos + 8)[0]
                 header = 16
             elif size == 0:
                 size = end - pos
@@ -251,15 +247,15 @@ def _validate_iso_bmff_timing_bounds(raw: Any) -> None:
             box_end = pos + size
             payload = pos + header
             if kind == b"mdhd":
-                version = buf[payload] if payload < box_end else -1
+                version = raw[payload] if payload < box_end else -1
                 required_size = 32 if version == 0 else 44 if version == 1 else 1 << 63
                 if size < required_size:
                     raise struct.error("mdhd timing fields exceed the declared box")
             elif kind in {b"stts", b"elst"}:
                 if box_end - payload < 8:
                     raise struct.error(f"{kind.decode('ascii')} header exceeds the declared box")
-                version = buf[payload]
-                count = struct.unpack_from(">I", buf, payload + 4)[0]
+                version = raw[payload]
+                count = struct.unpack_from(">I", raw, payload + 4)[0]
                 if kind == b"stts":
                     required_payload = 8 + 8 * count
                 elif version == 0:
@@ -271,15 +267,10 @@ def _validate_iso_bmff_timing_bounds(raw: Any) -> None:
                 if box_end - payload < required_payload:
                     raise struct.error(f"{kind.decode('ascii')} entries exceed the declared box")
             if kind in containers:
-                walk(buf, payload, box_end)
+                walk(payload, box_end)
             pos = box_end
 
-    if isinstance(raw, StreamedIsoBmffInspection):
-        for moov_box in raw.moov_boxes:
-            walk(moov_box, 0, len(moov_box))
-        return
-
-    walk(raw, 0, len(raw))
+    walk(0, len(raw))
 
 
 def _write_all(fd: int, data: bytes) -> None:
@@ -389,6 +380,70 @@ def _digest_fd(fd: int, *, limit: int | None = None) -> tuple[int, str]:
 
 
 _DEFAULT_MAX_MOOV_BYTES = 64 * 1024 * 1024
+_STREAM_INSPECTION_ERRORS = {
+    "SOURCE_QUOTA_EXCEEDED": "SOURCE_QUOTA_EXCEEDED",
+    "SNAPSHOT_READ_INCOMPLETE": "SNAPSHOT_READ_INCOMPLETE",
+    "MOOV_METADATA_LIMIT_EXCEEDED": "SNAPSHOT_TEMPORAL_METADATA_TOO_LARGE",
+    "invalid box": "SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID",
+    "invalid large-size box": "SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID",
+}
+_REQUIRED_MANIFEST_FIELDS = frozenset({
+    "schema_version", "snapshot_id", "source_locator", "source_revision_id",
+    "authorization_id", "snapshot_sha256", "source_byte_count",
+    "max_source_bytes", "max_store_bytes", "retention", "threat_model",
+    "manifest_sha256",
+})
+_MANIFEST_THREAT_MODEL = (
+    "protects_against_other_users_and_accidental_changes_not_malicious_same_user_processes"
+)
+
+
+def _read_manifest_bytes_nofollow(manifest_path: Path) -> bytes:
+    """Read a 0o400 manifest file (<= 1 MiB) through an O_NOFOLLOW descriptor."""
+    manifest_fd = _open_regular_nofollow(manifest_path)
+    try:
+        manifest_stat = os.fstat(manifest_fd)
+        if stat.S_IMODE(manifest_stat.st_mode) != 0o400:
+            raise _error("SNAPSHOT_FILE_PERMISSIONS_UNSAFE")
+        if manifest_stat.st_size > 1024 * 1024:
+            raise _error("SNAPSHOT_MANIFEST_TOO_LARGE")
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            block = os.read(manifest_fd, 65536)
+            if not block:
+                break
+            total += len(block)
+            if total > 1024 * 1024:
+                raise _error("SNAPSHOT_MANIFEST_TOO_LARGE")
+            chunks.append(block)
+        return b"".join(chunks)
+    finally:
+        os.close(manifest_fd)
+
+
+def _validate_manifest_fields(manifest: Any, snapshot_id: str) -> None:
+    """Validate schema v1 manifest keys, types, and invariants."""
+    if not isinstance(manifest, dict) or set(manifest) != _REQUIRED_MANIFEST_FIELDS:
+        raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+    if (type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1
+            or manifest["snapshot_id"] != snapshot_id
+            or manifest["retention"] != "retain_while_evidence_replayable"
+            or manifest["threat_model"] != _MANIFEST_THREAT_MODEL):
+        raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+    locator = manifest["source_locator"]
+    auth_id = manifest["authorization_id"]
+    rev_id = manifest["source_revision_id"]
+    if (not isinstance(locator, str) or not Path(locator).is_absolute()
+            or not isinstance(auth_id, str) or not auth_id.strip()):
+        raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+    if rev_id is not None and (not isinstance(rev_id, str) or not rev_id.strip()):
+        raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+    if (not _digest(manifest["snapshot_sha256"]) or not _digest(manifest["manifest_sha256"])
+            or type(manifest["source_byte_count"]) is not int or manifest["source_byte_count"] < 0
+            or type(manifest["max_source_bytes"]) is not int or manifest["max_source_bytes"] <= 0
+            or type(manifest["max_store_bytes"]) is not int or manifest["max_store_bytes"] <= 0):
+        raise _error("SNAPSHOT_MANIFEST_MISMATCH")
 
 
 def _read_snapshot_bytes(
@@ -401,34 +456,57 @@ def _read_snapshot_bytes(
     metadata boxes under ``max_moov_bytes`` instead of allocating a full-file
     ``bytearray(size)``.
     """
-    from gate3.container import stream_iso_bmff_inspection_fd
+    from vip_fvs.iso_bmff_stream import IsoBmffStreamOptions, stream_iso_bmff_inspection_fd
 
     fd = _open_regular_nofollow(path)
     try:
         size = os.fstat(fd).st_size
         if size > limit:
             raise _error("SOURCE_QUOTA_EXCEEDED")
+        opts = IsoBmffStreamOptions(
+            expected_size=size,
+            limit=limit,
+            max_moov_bytes=max_moov_bytes,
+            strict_top_level_bounds=True,
+        )
         try:
-            return stream_iso_bmff_inspection_fd(
-                fd,
-                expected_size=size,
-                limit=limit,
-                max_moov_bytes=max_moov_bytes,
-                strict_top_level_bounds=True,
-            )
+            return stream_iso_bmff_inspection_fd(fd, opts)
         except ValueError as exc:
-            message = str(exc)
-            if message == "SOURCE_QUOTA_EXCEEDED":
-                raise _error("SOURCE_QUOTA_EXCEEDED") from exc
-            if message == "SNAPSHOT_READ_INCOMPLETE":
-                raise _error("SNAPSHOT_READ_INCOMPLETE") from exc
-            if message == "MOOV_METADATA_LIMIT_EXCEEDED":
-                raise _error("SNAPSHOT_TEMPORAL_METADATA_TOO_LARGE") from exc
-            if message in {"invalid box", "invalid large-size box"}:
-                raise _error("SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID") from exc
+            mapped = _STREAM_INSPECTION_ERRORS.get(str(exc))
+            if mapped is not None:
+                raise _error(mapped) from exc
             raise
     finally:
         os.close(fd)
+
+
+def _measure_snapshot_timing(
+    snapshot: VerifiedSourceSnapshot, selected_stream_index: int,
+) -> dict[str, Any]:
+    """Read, validate, and parse ISO-BMFF timing via frozen ``gate3.container``."""
+    from gate3.container import parse_iso_bmff_timing_bytes
+    from vip_fvs.iso_bmff_stream import StreamedIsoBmffInspection
+
+    raw = _read_snapshot_bytes(
+        snapshot.snapshot_path, limit=snapshot.max_source_bytes,
+    )
+    if isinstance(raw, StreamedIsoBmffInspection):
+        if not raw.moov_boxes:
+            raise ValueError("moov missing")
+        for extra_moov in raw.moov_boxes[1:]:
+            _validate_iso_bmff_timing_bounds(extra_moov)
+        timing_buf = raw.moov_boxes[0]
+        _validate_iso_bmff_timing_bounds(timing_buf)
+        measured = parse_iso_bmff_timing_bytes(
+            timing_buf, selected_stream_index=selected_stream_index,
+        )
+        if measured.get("source_bytes_sha256") == hashlib.sha256(timing_buf).hexdigest():
+            measured["source_bytes_sha256"] = raw.source_bytes_sha256
+        return measured
+    _validate_iso_bmff_timing_bounds(raw)
+    return parse_iso_bmff_timing_bytes(
+        raw, selected_stream_index=selected_stream_index,
+    )
 
 
 def _owned_private_dir(path: Path, *, create: bool) -> None:
@@ -742,28 +820,8 @@ class SourceSnapshotStore:
             raise _error("SNAPSHOT_ID_INVALID")
         snapshot_dir = self.snapshots / snapshot_id
         _owned_private_dir(snapshot_dir, create=False)
-        manifest_path = snapshot_dir / "manifest.json"
         try:
-            manifest_fd = _open_regular_nofollow(manifest_path)
-            try:
-                manifest_stat = os.fstat(manifest_fd)
-                if stat.S_IMODE(manifest_stat.st_mode) != 0o400:
-                    raise _error("SNAPSHOT_FILE_PERMISSIONS_UNSAFE")
-                if manifest_stat.st_size > 1024 * 1024:
-                    raise _error("SNAPSHOT_MANIFEST_TOO_LARGE")
-                chunks: list[bytes] = []
-                total = 0
-                while True:
-                    block = os.read(manifest_fd, 65536)
-                    if not block:
-                        break
-                    total += len(block)
-                    if total > 1024 * 1024:
-                        raise _error("SNAPSHOT_MANIFEST_TOO_LARGE")
-                    chunks.append(block)
-                manifest_bytes = b"".join(chunks)
-            finally:
-                os.close(manifest_fd)
+            manifest_bytes = _read_manifest_bytes_nofollow(snapshot_dir / "manifest.json")
             manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
             manifest = json.loads(manifest_bytes)
         except SourceSnapshotError:
@@ -771,33 +829,7 @@ class SourceSnapshotStore:
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise _error("SNAPSHOT_EVIDENCE_UNREADABLE") from exc
 
-        required = {
-            "schema_version", "snapshot_id", "source_locator", "source_revision_id",
-            "authorization_id", "snapshot_sha256", "source_byte_count",
-            "max_source_bytes", "max_store_bytes", "retention", "threat_model",
-            "manifest_sha256",
-        }
-        if (not isinstance(manifest, dict) or set(manifest) != required
-                or type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1
-                or manifest.get("snapshot_id") != snapshot_id
-                or manifest.get("retention") != "retain_while_evidence_replayable"
-                or manifest.get("threat_model") != "protects_against_other_users_and_accidental_changes_not_malicious_same_user_processes"
-                or not isinstance(manifest.get("source_locator"), str)
-                or not Path(manifest["source_locator"]).is_absolute()
-                or not isinstance(manifest.get("authorization_id"), str)
-                or not manifest["authorization_id"].strip()
-                or (manifest.get("source_revision_id") is not None
-                    and (not isinstance(manifest.get("source_revision_id"), str)
-                         or not manifest["source_revision_id"].strip()))
-                or not _digest(manifest.get("snapshot_sha256"))
-                or type(manifest.get("source_byte_count")) is not int
-                or manifest["source_byte_count"] < 0
-                or type(manifest.get("max_source_bytes")) is not int
-                or manifest["max_source_bytes"] <= 0
-                or type(manifest.get("max_store_bytes")) is not int
-                or manifest["max_store_bytes"] <= 0
-                or not _digest(manifest.get("manifest_sha256"))):
-            raise _error("SNAPSHOT_MANIFEST_MISMATCH")
+        _validate_manifest_fields(manifest, snapshot_id)
         body = dict(manifest)
         supplied_manifest_digest = body.pop("manifest_sha256", None)
         calculated = hashlib.sha256(
@@ -984,15 +1016,7 @@ class SourceSnapshotStore:
                 or not snapshot.source_revision_id.strip()):
             raise _error("SNAPSHOT_TEMPORAL_DECLARATION_INVALID")
         try:
-            from gate3.container import parse_iso_bmff_timing_bytes
-
-            raw = _read_snapshot_bytes(
-                snapshot.snapshot_path, limit=snapshot.max_source_bytes,
-            )
-            _validate_iso_bmff_timing_bounds(raw)
-            measured = parse_iso_bmff_timing_bytes(
-                raw, selected_stream_index=selected_stream_index,
-            )
+            measured = _measure_snapshot_timing(snapshot, selected_stream_index)
         except (OSError, ValueError, struct.error) as exc:
             raise _error("SNAPSHOT_TEMPORAL_MEASUREMENT_REFUSED") from exc
         if measured.get("source_bytes_sha256") != snapshot.sha256:
@@ -1092,15 +1116,7 @@ class SourceSnapshotStore:
                 or not snapshot.source_revision_id.strip()):
             raise _error("SNAPSHOT_TEMPORAL_DECLARATION_INVALID")
         try:
-            from gate3.container import parse_iso_bmff_timing_bytes
-
-            raw = _read_snapshot_bytes(
-                snapshot.snapshot_path, limit=snapshot.max_source_bytes,
-            )
-            _validate_iso_bmff_timing_bounds(raw)
-            measured = parse_iso_bmff_timing_bytes(
-                raw, selected_stream_index=selected_stream_index,
-            )
+            measured = _measure_snapshot_timing(snapshot, selected_stream_index)
         except (OSError, ValueError, struct.error) as exc:
             raise _error("SNAPSHOT_TEMPORAL_MEASUREMENT_REFUSED") from exc
         if measured.get("source_bytes_sha256") != snapshot.sha256:

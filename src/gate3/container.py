@@ -6,11 +6,8 @@ unsupported ``ctts``/``elst``/ambiguous-multi-track shapes fail closed with a
 deterministic, attributable reason instead of being silently reinterpreted.
 """
 from __future__ import annotations
-from dataclasses import dataclass
-import hashlib,os,pathlib,struct
+import hashlib,pathlib,struct
 from collections.abc import Mapping
-STREAM_CHUNK_BYTES=1<<20
-DEFAULT_MAX_MOOV_BYTES=64*1024*1024
 DERIVATION="iso-bmff: mdhd.timescale + stts + elst"
 CTTS_DERIVATION_SUFFIX=" + ctts composition offsets"
 VIDEO_HANDLER=b"vide"
@@ -31,169 +28,6 @@ BYTE_SOURCE_LIST_FIELDS=("files_hashing_to_declared_digest",)
 def _exact_int(value):
     """In-repo type-aware integer identity: ``bool`` is not an integer here (FR-10/MAJOR-B)."""
     return isinstance(value,int) and not isinstance(value,bool)
-
-
-def _sha256_file_streaming(path:pathlib.Path)->str:
-    """Compute SHA-256 of ``path`` using bounded 1 MiB streaming reads."""
-    digest=hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda:handle.read(STREAM_CHUNK_BYTES),b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-@dataclass(frozen=True)
-class StreamedIsoBmffInspection:
-    """Bounded streaming inspection of an ISO-BMFF container.
-
-    Captures the full-file streaming SHA-256 digest and byte count while
-    buffering only top-level ``moov`` metadata boxes under ``max_moov_bytes``.
-    Media payload boxes (such as ``mdat``) are streamed and hashed without
-    being retained in RAM.
-    """
-
-    source_bytes_sha256:str
-    byte_count:int
-    moov_boxes:tuple[memoryview,...]
-    max_moov_bytes:int
-
-
-def stream_iso_bmff_inspection_fd(
-    fd:int,
-    *,
-    expected_size:int|None=None,
-    limit:int|None=None,
-    max_moov_bytes:int=DEFAULT_MAX_MOOV_BYTES,
-    strict_top_level_bounds:bool=False,
-)->StreamedIsoBmffInspection:
-    """Stream an open ISO-BMFF descriptor in 1 MiB chunks.
-
-    Computes ``source_bytes_sha256`` over every byte, validates top-level box
-    bounds, enforces ``limit`` and ``max_moov_bytes`` fail-closed, and retains
-    only top-level ``moov`` boxes in memory.
-    """
-    if isinstance(max_moov_bytes,bool) or not isinstance(max_moov_bytes,int) or max_moov_bytes<=0:
-        raise ValueError("MAX_MOOV_BYTES_INVALID")
-    digest=hashlib.sha256()
-    total=0
-    moov_boxes:list[memoryview]=[]
-    moov_buffered_bytes=0
-    state="HEADER"
-    header_buf=bytearray()
-    box_remaining:int|None=None
-    active_moov:bytearray|None=None
-
-    os.lseek(fd,0,os.SEEK_SET)
-    while True:
-        chunk=os.read(fd,STREAM_CHUNK_BYTES)
-        if not chunk:
-            break
-        total+=len(chunk)
-        if limit is not None and total>limit:
-            raise ValueError("SOURCE_QUOTA_EXCEEDED")
-        digest.update(chunk)
-        off=0
-        n=len(chunk)
-        while off<n:
-            if state=="HEADER":
-                need=8-len(header_buf)
-                take=min(need,n-off)
-                header_buf.extend(chunk[off:off+take])
-                off+=take
-                if len(header_buf)<8:
-                    break
-                size,kind=struct.unpack_from(">I4s",header_buf,0)
-                if size==1:
-                    state="EXT_SIZE"
-                    continue
-                if size==0:
-                    box_remaining=None
-                else:
-                    if size<8:
-                        raise ValueError("invalid box")
-                    box_remaining=size-8
-                if kind==b"moov":
-                    projected=moov_buffered_bytes+8+(box_remaining or 0)
-                    if projected>max_moov_bytes:
-                        raise ValueError("MOOV_METADATA_LIMIT_EXCEEDED")
-                    active_moov=bytearray(header_buf)
-                    moov_buffered_bytes+=8
-                header_buf.clear()
-                if box_remaining==0:
-                    if active_moov is not None:
-                        moov_boxes.append(memoryview(active_moov).toreadonly())
-                        active_moov=None
-                    state="HEADER"
-                else:
-                    state="BODY"
-            elif state=="EXT_SIZE":
-                need=16-len(header_buf)
-                take=min(need,n-off)
-                header_buf.extend(chunk[off:off+take])
-                off+=take
-                if len(header_buf)<16:
-                    break
-                kind=bytes(header_buf[4:8])
-                size=struct.unpack_from(">Q",header_buf,8)[0]
-                if size<16:
-                    raise ValueError("invalid box")
-                box_remaining=size-16
-                if kind==b"moov":
-                    projected=moov_buffered_bytes+16+box_remaining
-                    if projected>max_moov_bytes:
-                        raise ValueError("MOOV_METADATA_LIMIT_EXCEEDED")
-                    active_moov=bytearray(header_buf)
-                    moov_buffered_bytes+=16
-                header_buf.clear()
-                if box_remaining==0:
-                    if active_moov is not None:
-                        moov_boxes.append(memoryview(active_moov).toreadonly())
-                        active_moov=None
-                    state="HEADER"
-                else:
-                    state="BODY"
-            else:
-                if box_remaining is None:
-                    rem=n-off
-                    if active_moov is not None:
-                        if moov_buffered_bytes+rem>max_moov_bytes:
-                            raise ValueError("MOOV_METADATA_LIMIT_EXCEEDED")
-                        active_moov.extend(chunk[off:])
-                        moov_buffered_bytes+=rem
-                    off=n
-                else:
-                    take=min(box_remaining,n-off)
-                    if active_moov is not None:
-                        active_moov.extend(chunk[off:off+take])
-                        moov_buffered_bytes+=take
-                    box_remaining-=take
-                    off+=take
-                    if box_remaining==0:
-                        if active_moov is not None:
-                            moov_boxes.append(memoryview(active_moov).toreadonly())
-                            active_moov=None
-                        state="HEADER"
-
-    if expected_size is not None and total!=expected_size:
-        raise ValueError("SNAPSHOT_READ_INCOMPLETE")
-    if state=="EXT_SIZE":
-        raise ValueError("invalid large-size box")
-    if state=="HEADER" and header_buf:
-        if strict_top_level_bounds:
-            raise ValueError("invalid box")
-    if state=="BODY":
-        if box_remaining is None:
-            if active_moov is not None:
-                moov_boxes.append(memoryview(active_moov).toreadonly())
-                active_moov=None
-        elif box_remaining>0:
-            raise ValueError("invalid box")
-    return StreamedIsoBmffInspection(
-        source_bytes_sha256=digest.hexdigest(),
-        byte_count=total,
-        moov_boxes=tuple(moov_boxes),
-        max_moov_bytes=max_moov_bytes,
-    )
 
 
 def _resolved_byte_source_path(artifact,digest):
@@ -219,7 +53,7 @@ def _resolved_byte_source_path(artifact,digest):
         try:
             path=pathlib.Path(candidate)
             if not path.is_file():continue
-            if _sha256_file_streaming(path)==digest:return str(path)
+            if hashlib.sha256(path.read_bytes()).hexdigest()==digest:return str(path)
         except OSError:
             continue
     return None
@@ -319,37 +153,30 @@ def _select_stream(timing,selected_stream_index):
         raise ValueError("no timing-bearing video trak: the selected stream must be an explicit video stream")
     raise ValueError(f"ambiguous container: {len(video)} timing-bearing video traks require an explicit selected stream selector")
 def parse_iso_bmff_timing_bytes(raw,*,selected_stream_index=None):
-    """Parse timing from container bytes or a ``StreamedIsoBmffInspection``.
+    """Parse timing from already-materialized container bytes.
 
     ``raw`` may be any bytes-like buffer (``bytes``/``bytearray``/read-only
-    ``memoryview``) or a ``StreamedIsoBmffInspection`` carrying bounded
-    ``moov`` metadata boxes and a full-file streaming SHA-256 digest.  The
-    bytes are never mutated.
+    ``memoryview``); the bytes are never mutated.  This entry point exists so a
+    caller that already holds digest-verified snapshot bytes can share them with
+    the box-bounds validator instead of reading the whole file a second time.
     """
-    if isinstance(raw,StreamedIsoBmffInspection):
-        if not raw.moov_boxes:raise ValueError("moov missing")
-        buf=raw.moov_boxes[0]
-        source_digest=raw.source_bytes_sha256
-    else:
-        buf=raw
-        source_digest=None
-    moov=_find(buf,b"moov")
+    moov=_find(raw,b"moov")
     if not moov:raise ValueError("moov missing")
-    traks=[x for x in _boxes(buf,moov[0],moov[1]) if x[0]==b"trak"]
+    traks=[x for x in _boxes(raw,moov[0],moov[1]) if x[0]==b"trak"]
     timing=[]
     for idx,(_t,a,b,_p) in enumerate(traks):
-        t=_trak_timing(buf,a,b)
+        t=_trak_timing(raw,a,b)
         if t:t["traks_index"]=idx;timing.append(t)
     if not timing:raise ValueError("no timing-bearing trak")
     selected,identity=_select_stream(timing,selected_stream_index)
     stream_index=selected["traks_index"];a,b=selected["a"],selected["b"]
-    ts,dur=_parse_mdhd(buf,selected["mdhd"][0]);deltas=selected["deltas"]
+    ts,dur=_parse_mdhd(raw,selected["mdhd"][0]);deltas=selected["deltas"]
     dts=[];cur=0
     for delta in deltas:
         dts.append(cur);cur+=delta
-    ct=_find_path(buf,[b"mdia",b"minf",b"stbl",b"ctts"],a,b)
+    ct=_find_path(raw,[b"mdia",b"minf",b"stbl",b"ctts"],a,b)
     if ct is not None:
-        offsets=_parse_ctts(buf,ct,len(deltas))
+        offsets=_parse_ctts(raw,ct,len(deltas))
         pts=[d+o for d,o in zip(dts,offsets)]
         if any(p<0 for p in pts):raise ValueError("unsupported ctts: composition offsets produce a negative presentation PTS")
         derivation=DERIVATION+CTTS_DERIVATION_SUFFIX
@@ -358,10 +185,8 @@ def parse_iso_bmff_timing_bytes(raw,*,selected_stream_index=None):
     presentation=sorted(pts)
     reordered=tuple(pts)!=tuple(dts)
     tail=deltas[-1];computed=presentation[-1]+tail
-    el=_find_path(buf,[b"edts",b"elst"],a,b)
-    origin=_parse_elst(buf,el[0]) if el else 0
-    if source_digest is None:
-        source_digest=hashlib.sha256(buf).hexdigest()
+    el=_find_path(raw,[b"edts",b"elst"],a,b)
+    origin=_parse_elst(raw,el[0]) if el else 0
     return {"media_timescale":ts,"duration_ts":dur,"duration_consistency":"MATCH" if dur==computed else "MISMATCH",
             # ``pts_ticks`` is the retained presentation-order enumeration used
             # by PtsTable and refinement.  Keep decode-order evidence separate
@@ -373,42 +198,10 @@ def parse_iso_bmff_timing_bytes(raw,*,selected_stream_index=None):
             "media_time_offset":origin,"presentation_origin_ticks":origin,"stream_index":stream_index,
             "stream_count":len(traks),"stream_handler":(selected["handler"] or b"").decode("ascii","replace"),
             "stream_identity_derivation":identity,"selected_stream_index":stream_index,
-            "derivation":derivation,"source_bytes_sha256":source_digest}
-
-
-def parse_iso_bmff_timing_stream(
-    path_or_fd,
-    *,
-    selected_stream_index=None,
-    limit:int|None=None,
-    max_moov_bytes:int=DEFAULT_MAX_MOOV_BYTES,
-    strict_top_level_bounds:bool=False,
-):
-    """Stream-hash and measure ISO-BMFF timing in 1 MiB chunks without full-file RAM allocation."""
-    if isinstance(path_or_fd,int) and not isinstance(path_or_fd,bool):
-        inspection=stream_iso_bmff_inspection_fd(
-            path_or_fd,
-            limit=limit,
-            max_moov_bytes=max_moov_bytes,
-            strict_top_level_bounds=strict_top_level_bounds,
-        )
-        return parse_iso_bmff_timing_bytes(inspection,selected_stream_index=selected_stream_index)
-    fd=os.open(pathlib.Path(path_or_fd),os.O_RDONLY)
-    try:
-        inspection=stream_iso_bmff_inspection_fd(
-            fd,
-            limit=limit,
-            max_moov_bytes=max_moov_bytes,
-            strict_top_level_bounds=strict_top_level_bounds,
-        )
-    finally:
-        os.close(fd)
-    return parse_iso_bmff_timing_bytes(inspection,selected_stream_index=selected_stream_index)
-
-
+            "derivation":derivation,"source_bytes_sha256":hashlib.sha256(raw).hexdigest()}
 def parse_iso_bmff_timing(path,*,selected_stream_index=None):
-    """Measure timing from the file at ``path`` using 1 MiB streaming reads."""
-    return parse_iso_bmff_timing_stream(path,selected_stream_index=selected_stream_index)
+    """Measure timing from the whole file at ``path`` (convenience entry point)."""
+    return parse_iso_bmff_timing_bytes(pathlib.Path(path).read_bytes(),selected_stream_index=selected_stream_index)
 def verified_measurement_artifact(artifact,*,require_resolved_bytes=False):
     """Validate a persisted measurement artifact as an admissible byte-bound basis.
 

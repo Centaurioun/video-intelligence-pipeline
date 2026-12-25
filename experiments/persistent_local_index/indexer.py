@@ -216,6 +216,13 @@ def _observe_source_locator(
     return observation, before
 
 
+def _check_fd_fingerprint(
+    fd: int, expected: tuple[int, int, int, int, int],
+) -> None:
+    if _stat_result_fingerprint(os.fstat(fd)) != expected:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+
+
 def _copy_source_snapshot(
     locator: Path,
     snapshot: Path,
@@ -232,21 +239,16 @@ def _copy_source_snapshot(
     snapshot.parent.mkdir(parents=True, exist_ok=True)
     hasher = hashlib.sha256()
     with locator.open("rb") as source, snapshot.open("wb") as destination:
-        if _stat_result_fingerprint(os.fstat(source.fileno())) != before:
-            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+        _check_fd_fingerprint(source.fileno(), before)
         for chunk in iter(lambda: source.read(1 << 20), b""):
             hasher.update(chunk)
             destination.write(chunk)
-        if _stat_result_fingerprint(os.fstat(source.fileno())) != before:
-            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+        _check_fd_fingerprint(source.fileno(), before)
         destination.flush()
         os.fsync(destination.fileno())
     after = _source_stat_fingerprint(locator)
-    if after != before:
-        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
-
     source_sha256 = hasher.hexdigest()
-    if expected_sha256 is not None and source_sha256 != expected_sha256:
+    if after != before or (expected_sha256 is not None and source_sha256 != expected_sha256):
         raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
     observation = _LocatorObservation(
         source_path=locator,
@@ -269,6 +271,35 @@ def _check_locator_for_change_detection(
         or sha256_file(locator) != observation.source_sha256
     ):
         raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+
+
+def _try_reuse_complete_source(
+    conn,
+    observation: _LocatorObservation,
+    initial_fingerprint: tuple[int, int, int, int, int],
+    display_path: str,
+) -> SourceIndexResult | None:
+    """Reuse an already COMPLETE source_object without staging or copying bytes."""
+    source_sha256 = observation.source_sha256
+    existing = conn.execute(
+        "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
+        (source_sha256,),
+    ).fetchone()
+    if existing is None or existing["state"] != "COMPLETE":
+        return None
+    disposition = (
+        "REUSED_DUPLICATE"
+        if _is_new_location(conn, observation.source_path, source_sha256)
+        else "SKIPPED_UNCHANGED"
+    )
+    if _source_stat_fingerprint(observation.source_path) != initial_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+    with conn:
+        _upsert_location(conn, observation)
+    return SourceIndexResult(
+        display_path, source_sha256, disposition,
+        int(existing["row_start"]), int(existing["row_end"]), None,
+    )
 
 
 def index_one_source(
@@ -306,26 +337,9 @@ def index_one_source(
                 generation, conn, row_width_bytes,
                 _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
             )
-            existing = conn.execute(
-                "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
-                (source_sha256,),
-            ).fetchone()
-            if existing is not None and existing["state"] == "COMPLETE":
-                disposition = (
-                    "REUSED_DUPLICATE"
-                    if _is_new_location(conn, video, source_sha256)
-                    else "SKIPPED_UNCHANGED"
-                )
-                # Confirm the locator stat fingerprint still matches the
-                # streaming SHA-256 read without re-reading the entire file.
-                if _source_stat_fingerprint(video) != initial_fingerprint:
-                    raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
-                with conn:
-                    _upsert_location(conn, observation)
-                return SourceIndexResult(
-                    display_path, source_sha256, disposition,
-                    int(existing["row_start"]), int(existing["row_end"]), None,
-                )
+            reused = _try_reuse_complete_source(conn, observation, initial_fingerprint, display_path)
+            if reused is not None:
+                return reused
         finally:
             conn.close()
 

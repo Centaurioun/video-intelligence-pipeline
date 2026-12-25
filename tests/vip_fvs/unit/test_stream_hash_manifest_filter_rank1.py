@@ -7,10 +7,10 @@ Covers:
 - Streaming pre-publication SHA-256 in ``vip_fvs.core_analysis`` (zero
   ``Path.read_bytes`` calls; preserves ``SOURCE_CHANGED_BEFORE_PUBLICATION``).
 - Streaming ISO-BMFF inspection in ``source_snapshot._read_snapshot_bytes`` and
-  ``gate3.container`` (bounded RAM independent of large ``mdat``/``free`` payloads,
-  byte-for-byte parity on valid/malformed fixtures, and fail-closed handling for
-  truncated reads, oversized ``moov`` boxes, invalid box bounds, unsafe
-  permissions, and quota exhaustion).
+  ``vip_fvs.iso_bmff_stream`` (bounded RAM independent of large ``mdat``/``free``
+  payloads, byte-for-byte parity with frozen ``gate3.container``, and fail-closed
+  handling for truncated reads, oversized ``moov`` boxes, invalid box bounds,
+  unsafe permissions, and quota exhaustion).
 """
 from __future__ import annotations
 
@@ -24,9 +24,9 @@ from pathlib import Path
 
 import pytest
 
-import gate3.container as container_module
 from gate3.fixturegen import build_mp4
 import vip_fvs.core_analysis as core_analysis
+import vip_fvs.iso_bmff_stream as iso_bmff_stream
 import vip_fvs.source_snapshot as source_snapshot
 from vip_fvs.source_snapshot import (
     SourceSnapshotError,
@@ -36,14 +36,12 @@ from vip_fvs.source_snapshot import (
 
 def _capture_blob(
     store: SourceSnapshotStore,
-    tmp_path: Path,
-    name: str,
+    src: Path,
     blob: bytes,
     *,
     authorization_id: str = "auth:synthetic",
     source_revision_id: str | None = "rev:synthetic",
 ):
-    src = tmp_path / name
     src.write_bytes(blob)
     return src, store.capture(
         src,
@@ -70,8 +68,7 @@ def test_find_verified_snapshot_hashes_only_manifest_matched_candidates(
         blob = f"synthetic-video-payload-{i:02d}-".encode() + bytes([i]) * 2048
         src, snap = _capture_blob(
             store,
-            tmp_path,
-            f"vid-{i:02d}.mp4",
+            tmp_path / f"vid-{i:02d}.mp4",
             blob,
             authorization_id=f"auth:{i:02d}",
             source_revision_id=f"rev:{i:02d}",
@@ -128,7 +125,7 @@ def test_find_verified_snapshot_fails_closed_on_tampered_payload_or_manifest(
         tmp_path / "store", max_source_bytes=64_000, max_store_bytes=256_000,
     )
     blob1 = b"snapshot-payload-one"
-    src1, snap1 = _capture_blob(store, tmp_path, "one.mp4", blob1)
+    src1, snap1 = _capture_blob(store, tmp_path / "one.mp4", blob1)
     sha1 = hashlib.sha256(blob1).hexdigest()
 
     # Tamper media bytes of snap1.
@@ -142,7 +139,7 @@ def test_find_verified_snapshot_fails_closed_on_tampered_payload_or_manifest(
 
     # Capture a second snapshot and tamper its manifest permissions (unsafe mode 0o644).
     blob2 = b"snapshot-payload-two"
-    src2, snap2 = _capture_blob(store, tmp_path, "two.mp4", blob2)
+    src2, snap2 = _capture_blob(store, tmp_path / "two.mp4", blob2)
     sha2 = hashlib.sha256(blob2).hexdigest()
     snap2.manifest_path.chmod(0o644)
 
@@ -249,8 +246,8 @@ def test_streaming_temporal_binding_bounds_ram_for_large_mdat_payload(
     # Peak Python allocation must stay far below the 16 MiB mdat size (bounded ~1-4 MiB).
     assert peak < 6 * 1024 * 1024, f"streaming peak {peak} bytes was not bounded below mdat size"
 
-    # Also verify container.parse_iso_bmff_timing streams without Path.read_bytes.
-    measured = container_module.parse_iso_bmff_timing(snapshot.snapshot_path)
+    # Also verify iso_bmff_stream.parse_iso_bmff_timing_stream streams without Path.read_bytes.
+    measured = iso_bmff_stream.parse_iso_bmff_timing_stream(snapshot.snapshot_path)
     assert measured["source_bytes_sha256"] == expected_sha
     assert measured["pts_ticks"] == (0, 40, 120, 120)
 
@@ -278,10 +275,10 @@ def test_streaming_failure_injection_oversized_moov_truncated_read_and_invalid_b
             return real_os_read(fd, 8)
         return b""
 
-    monkeypatch.setattr(container_module.os, "read", short_read)
+    monkeypatch.setattr(iso_bmff_stream.os, "read", short_read)
     with pytest.raises(SourceSnapshotError, match="SNAPSHOT_READ_INCOMPLETE"):
         source_snapshot._read_snapshot_bytes(moov_file, limit=len(base_mp4))
-    monkeypatch.setattr(container_module.os, "read", real_os_read)
+    monkeypatch.setattr(iso_bmff_stream.os, "read", real_os_read)
 
     # 3. Invalid top-level box bounds (declared box extends past EOF) fails closed.
     bad_top_level = base_mp4 + struct.pack(">I4s", 1024, b"free") + b"short"
@@ -310,10 +307,10 @@ def test_streaming_failure_injection_oversized_moov_truncated_read_and_invalid_b
         )
 
 
-def test_resolved_byte_source_path_streams_without_read_bytes(
+def test_iso_bmff_sha256_file_streaming_without_read_bytes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """gate3.container._resolved_byte_source_path hashes via 1 MiB streaming reads, not read_bytes."""
+    """vip_fvs.iso_bmff_stream.sha256_file_streaming hashes via 1 MiB reads, not read_bytes."""
     source = tmp_path / "resolved.mp4"
     payload = b"R" * (1200 * 1024)
     source.write_bytes(payload)
@@ -323,7 +320,4 @@ def test_resolved_byte_source_path_streams_without_read_bytes(
         raise AssertionError(f"Path.read_bytes must not be called: {self}")
 
     monkeypatch.setattr(pathlib.Path, "read_bytes", forbidden_read_bytes)
-    resolved = container_module._resolved_byte_source_path(
-        {"source_path": str(source)}, digest,
-    )
-    assert resolved == str(source)
+    assert iso_bmff_stream.sha256_file_streaming(source) == digest
