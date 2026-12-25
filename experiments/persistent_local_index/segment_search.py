@@ -1,0 +1,105 @@
+"""Schema v3 multi-segment query backing and scoring helpers."""
+from __future__ import annotations
+
+from typing import Callable
+
+import numpy as np
+
+from persistent_local_index.model_space import GenerationSpec
+from persistent_local_index.segment_manifest import load_segment_manifest
+from persistent_local_index.segment_reader import SegmentedVectorMatrix
+from persistent_local_index.segments import SegmentManifest
+from persistent_local_index.storage import GenerationPaths
+
+
+def _validate_monolithic_backing(
+    generation: GenerationPaths,
+    committed_bytes: int,
+    link_guards: tuple[Callable, Callable] | None,
+) -> None:
+    if link_guards is None:
+        physical = generation.vectors.stat().st_size if generation.vectors.exists() else 0
+    elif committed_bytes > 0:
+        assert_regular, _ = link_guards
+        physical = assert_regular(generation.vectors, "VECTORS").st_size
+    else:
+        _, assert_optional = link_guards
+        assert_optional(generation.vectors, "VECTORS")
+        physical = generation.vectors.lstat().st_size if generation.vectors.exists() else 0
+    if physical < committed_bytes:
+        raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
+
+
+def validate_vector_backing(
+    generation: GenerationPaths,
+    live_spec: GenerationSpec,
+    committed_rows: int,
+    committed_bytes: int,
+    *,
+    link_guards: tuple[Callable, Callable] | None = None,
+) -> SegmentManifest | None:
+    """Validate schema v3 segment manifest or v1/v2 monolithic vectors file."""
+    if live_spec.schema_version != 3:
+        _validate_monolithic_backing(generation, committed_bytes, link_guards)
+        return None
+    if link_guards is not None:
+        assert_regular, _ = link_guards
+        assert_regular(generation.segment_manifest, "SEGMENT_MANIFEST")
+    seg_manifest = load_segment_manifest(generation.segment_manifest, live_spec)
+    if (
+        seg_manifest.committed_rows != committed_rows
+        or seg_manifest.committed_vector_bytes != committed_bytes
+    ):
+        raise ValueError("PROVENANCE_SEGMENT_COMMITTED_COUNTS_MISMATCH")
+    return seg_manifest
+
+
+def open_vector_matrix(
+    generation: GenerationPaths,
+    seg_manifest: SegmentManifest | None,
+    shape: tuple[int, int],
+    *,
+    open_binary_fn: Callable | None = None,
+) -> tuple[np.memmap | SegmentedVectorMatrix, Callable[[], None]]:
+    """Open either a schema v3 SegmentedVectorMatrix or a v1/v2 read-only memmap."""
+    if seg_manifest is not None:
+        seg_matrix = SegmentedVectorMatrix(
+            generation.segments, seg_manifest, open_segment_fn=open_binary_fn
+        )
+        return seg_matrix, seg_matrix.close
+    handle = (
+        open_binary_fn(generation.vectors)
+        if open_binary_fn is not None
+        else generation.vectors.open("rb")
+    )
+    try:
+        matrix = np.memmap(handle, dtype="<f4", mode="r", shape=shape)
+    except BaseException:
+        handle.close()
+        raise
+    holder = [matrix]
+
+    def _close() -> None:
+        holder.clear()
+        handle.close()
+
+    return matrix, _close
+
+
+def score_query_batch(
+    matrix: np.ndarray | SegmentedVectorMatrix,
+    query_matrix: np.ndarray,
+    count: int,
+    score_fn: Callable,
+    *,
+    verify_segments_on_read: bool = False,
+) -> list[np.ndarray]:
+    """Score a batch of queries, verifying segment bytes at most once when requested."""
+    return [
+        score_fn(
+            matrix,
+            query_matrix[index],
+            verify_segments=(verify_segments_on_read and index == 0),
+        )
+        for index in range(count)
+    ]

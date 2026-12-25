@@ -51,7 +51,12 @@ from persistent_local_index.model_space import (
     read_manifest_committed_rows,
     validate_manifest_compatibility,
 )
-from persistent_local_index.segments import SegmentedVectorMatrix, load_segment_manifest
+from persistent_local_index.segment_search import (
+    open_vector_matrix,
+    score_query_batch,
+    validate_vector_backing,
+)
+from persistent_local_index.segments import SegmentedVectorMatrix
 from persistent_local_index.storage import (
     GenerationPaths,
     WriterLock,
@@ -589,19 +594,9 @@ def open_generation_for_query(
             raise ValueError(
                 f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
             )
-        if live_spec.schema_version == 3:
-            seg_manifest = load_segment_manifest(generation.segment_manifest, live_spec)
-            if (
-                seg_manifest.committed_rows != committed_rows
-                or seg_manifest.committed_vector_bytes != committed_bytes
-            ):
-                raise ValueError("PROVENANCE_SEGMENT_COMMITTED_COUNTS_MISMATCH")
-        else:
-            physical = generation.vectors.stat().st_size if generation.vectors.exists() else 0
-            if physical < committed_bytes:
-                raise ValueError(
-                    f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
-                )
+        seg_manifest = validate_vector_backing(
+            generation, live_spec, committed_rows, committed_bytes
+        )
     finally:
         conn.close()
 
@@ -614,33 +609,16 @@ def open_generation_for_query(
             lambda: None,
         )
 
-    if live_spec.schema_version == 3:
-        seg_matrix = SegmentedVectorMatrix(generation.segments, seg_manifest)
-        try:
-            active_mask = load_active_row_mask(
-                generation, committed_rows, immutable=immutable
-            )
-        except BaseException:
-            seg_matrix.close()
-            raise
-        return generation, seg_matrix, active_mask, seg_matrix.close
-
-    handle = generation.vectors.open("rb")
-    try:
-        matrix = np.memmap(handle, dtype="<f4", mode="r", shape=(committed_rows, columns))
-    except BaseException:
-        handle.close()
-        raise
-
-    holder = [matrix]
-
-    def _close() -> None:
-        holder.clear()
-        handle.close()
-
-    active_mask = load_active_row_mask(
-        generation, committed_rows, immutable=immutable
+    matrix, _close = open_vector_matrix(
+        generation, seg_manifest, (committed_rows, columns)
     )
+    try:
+        active_mask = load_active_row_mask(
+            generation, committed_rows, immutable=immutable
+        )
+    except BaseException:
+        _close()
+        raise
     return generation, matrix, active_mask, _close
 
 
@@ -736,15 +714,10 @@ def _query_generation_locked(
         committed_rows = int(matrix.shape[0])
         # Pass 1: score each query ONCE and keep only the row ids that could be
         # returned (winning rows plus any tie straddling the Top-K cut).
-        # Verify segment bytes at most once across a multi-query batch.
-        scores_per_query = [
-            _scores_for(
-                matrix,
-                query_matrix[index],
-                verify_segments=(verify_segments_on_read and index == 0),
-            )
-            for index in range(len(queries))
-        ]
+        scores_per_query = score_query_batch(
+            matrix, query_matrix, len(queries), _scores_for,
+            verify_segments_on_read=verify_segments_on_read,
+        )
         selected_per_query = [
             _select_candidate_rows(scores_per_query[index], active_mask, top_k)
             for index in range(len(queries))
@@ -1355,25 +1328,13 @@ def _open_generation_for_located_query(
             raise ValueError(
                 f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
             )
-        if live_spec.schema_version == 3:
-            _assert_regular_single_link(generation.segment_manifest, "SEGMENT_MANIFEST")
-            seg_manifest = load_segment_manifest(generation.segment_manifest, live_spec)
-            if (
-                seg_manifest.committed_rows != committed_rows
-                or seg_manifest.committed_vector_bytes != committed_bytes
-            ):
-                raise ValueError("PROVENANCE_SEGMENT_COMMITTED_COUNTS_MISMATCH")
-        else:
-            if committed_bytes > 0:
-                vec_info = _assert_regular_single_link(generation.vectors, "VECTORS")
-                physical = vec_info.st_size
-            else:
-                _assert_optional_regular_single_link(generation.vectors, "VECTORS")
-                physical = generation.vectors.lstat().st_size if generation.vectors.exists() else 0
-            if physical < committed_bytes:
-                raise ValueError(
-                    f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
-                )
+        seg_manifest = validate_vector_backing(
+            generation,
+            live_spec,
+            committed_rows,
+            committed_bytes,
+            link_guards=(_assert_regular_single_link, _assert_optional_regular_single_link),
+        )
     finally:
         conn.close()
 
@@ -1386,37 +1347,20 @@ def _open_generation_for_located_query(
             lambda: None,
         )
 
-    if live_spec.schema_version == 3:
-        seg_matrix = SegmentedVectorMatrix(
-            generation.segments,
-            seg_manifest,
-            open_segment_fn=lambda p: _open_readonly_binary_nofollow(p, "VECTOR_SEGMENT"),
-        )
-        try:
-            active_mask = _load_active_row_mask_guarded(
-                generation, committed_rows, immutable=immutable
-            )
-        except BaseException:
-            seg_matrix.close()
-            raise
-        return generation, seg_matrix, active_mask, seg_matrix.close
-
-    handle = _open_readonly_binary_nofollow(generation.vectors, "VECTORS")
-    try:
-        matrix = np.memmap(handle, dtype="<f4", mode="r", shape=(committed_rows, columns))
-    except BaseException:
-        handle.close()
-        raise
-
-    holder = [matrix]
-
-    def _close() -> None:
-        holder.clear()
-        handle.close()
-
-    active_mask = _load_active_row_mask_guarded(
-        generation, committed_rows, immutable=immutable
+    label = "VECTOR_SEGMENT" if seg_manifest else "VECTORS"
+    matrix, _close = open_vector_matrix(
+        generation,
+        seg_manifest,
+        (committed_rows, columns),
+        open_binary_fn=lambda p: _open_readonly_binary_nofollow(p, label),
     )
+    try:
+        active_mask = _load_active_row_mask_guarded(
+            generation, committed_rows, immutable=immutable
+        )
+    except BaseException:
+        _close()
+        raise
     return generation, matrix, active_mask, _close
 
 
@@ -1533,14 +1477,10 @@ def _query_generation_with_locations_locked(
             )
 
         immutable = live_spec.schema_version in (2, 3)
-        scores_per_query = [
-            _scores_for(
-                matrix,
-                query_matrix[index],
-                verify_segments=(verify_segments_on_read and index == 0),
-            )
-            for index in range(len(queries))
-        ]
+        scores_per_query = score_query_batch(
+            matrix, query_matrix, len(queries), _scores_for,
+            verify_segments_on_read=verify_segments_on_read,
+        )
         selected_per_query = [
             _select_candidate_rows(scores_per_query[index], active_mask, top_k)
             for index in range(len(queries))

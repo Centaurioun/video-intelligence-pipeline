@@ -452,183 +452,25 @@ def index_multi_source_manifest(
         raise ValueError("ENGINE_SPACE_ID_MISSING")
     _validate_generation_tree_nofollow(index_root, generation_id)
 
-    has_batch = callable(getattr(engine, "index_sources_batch", None))
-    index_source_patched = "index_source" in getattr(engine, "__dict__", {})
-    use_batch = has_batch and not index_source_patched
+    from .multi_source_batch import ManifestIndexContext, execute_manifest_entries
 
-    if use_batch:
-        result_slots: list[MultiSourceEntryResult | None] = [None] * len(manifest.entries)
-        eligible: list[tuple[int, SourceManifestEntry]] = []
-        for idx, entry in enumerate(manifest.entries):
-            if opted_in:
-                eligible.append((idx, entry))
-                continue
-            try:
-                authorized = authorize_source(entry)
-            except Exception as exc:  # noqa: BLE001 - this source must fail closed
-                result_slots[idx] = _entry_result(
-                    entry, "FAILED", error=f"AUTHORIZATION_CHECK_FAILED:{type(exc).__name__}"
-                )
-                continue
-            if authorized is not True:
-                result_slots[idx] = _entry_result(entry, "REFUSED", error="SOURCE_USE_NOT_AUTHORIZED")
-                continue
-
-            path = entry.source_path
-            try:
-                actual_digest = _digest_file(path)
-            except ValueError as exc:
-                code = str(exc)
-                if code in {"SOURCE_SYMLINK_REFUSED", "SOURCE_HARDLINK_REFUSED", "SOURCE_UNREADABLE"}:
-                    result_slots[idx] = _entry_result(entry, "FAILED", error="SOURCE_NOT_REGULAR_FILE")
-                else:
-                    result_slots[idx] = _entry_result(entry, "FAILED", error=f"SOURCE_UNREADABLE:{code}")
-                continue
-            except OSError as exc:
-                result_slots[idx] = _entry_result(
-                    entry, "FAILED", error=f"SOURCE_UNREADABLE:{type(exc).__name__}"
-                )
-                continue
-            if actual_digest != entry.source_sha256:
-                result_slots[idx] = _entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH")
-                continue
-            eligible.append((idx, entry))
-
-        if eligible:
-            try:
-                batch_summary = engine.index_sources_batch(
-                    [Path(entry.source_path) for _, entry in eligible],
-                    Path(index_root),
-                    spec,
-                    image_embedder,
-                )
-                batch_items = getattr(batch_summary, "results", None)
-                if batch_items is None or len(batch_items) != len(eligible):
-                    raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
-                for (idx, entry), indexed in zip(eligible, batch_items):
-                    disposition = getattr(indexed, "disposition", None)
-                    if not isinstance(disposition, str) or not disposition:
-                        result_slots[idx] = _entry_result(
-                            entry, "FAILED", error="INDEX_FAILED:ValueError:ENGINE_DISPOSITION_MISSING"
-                        )
-                        continue
-                    observed_digest = getattr(indexed, "source_sha256", None)
-                    if observed_digest != entry.source_sha256:
-                        if opted_in:
-                            result_slots[idx] = _entry_result(
-                                entry, "FAILED", error="INDEX_FAILED:ValueError:SOURCE_DIGEST_MISMATCH_AFTER_INDEX"
-                            )
-                        else:
-                            result_slots[idx] = _entry_result(
-                                entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX"
-                            )
-                        continue
-                    source_path = getattr(indexed, "path", str(entry.source_path))
-                    if str(source_path) != str(entry.source_path):
-                        result_slots[idx] = _entry_result(
-                            entry, "FAILED", error="INDEX_FAILED:ValueError:ENGINE_SOURCE_PATH_MISMATCH"
-                        )
-                        continue
-                    result_slots[idx] = _entry_result(
-                        entry,
-                        disposition,
-                        row_start=getattr(indexed, "row_start", None),
-                        row_end=getattr(indexed, "row_end", None),
-                        error=getattr(indexed, "error", None),
-                    )
-            except Exception as exc:  # noqa: BLE001 - preserve ordered batch result
-                for idx, entry in eligible:
-                    if result_slots[idx] is None:
-                        result_slots[idx] = _entry_result(
-                            entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
-                        )
-        results = [item for item in result_slots if item is not None]
-    else:
-        results = []
-        for entry in manifest.entries:
-            if opted_in:
-                # Authorization and digest checks were completed for the whole batch.
-                try:
-                    summary = engine.index_source(Path(entry.source_path), Path(index_root), spec, image_embedder)
-                    indexed = _summary_entry(summary)
-                    disposition = getattr(indexed, "disposition", None)
-                    if not isinstance(disposition, str) or not disposition:
-                        raise ValueError("ENGINE_DISPOSITION_MISSING")
-                    observed_digest = getattr(indexed, "source_sha256", None)
-                    if observed_digest != entry.source_sha256:
-                        raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
-                    source_path = getattr(indexed, "path", str(entry.source_path))
-                    if str(source_path) != str(entry.source_path):
-                        raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
-                    results.append(_entry_result(entry, disposition,
-                        row_start=getattr(indexed, "row_start", None),
-                        row_end=getattr(indexed, "row_end", None),
-                        error=getattr(indexed, "error", None)))
-                except Exception as exc:  # noqa: BLE001 - preserve ordered batch result
-                    results.append(_entry_result(entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"))
-                continue
-            try:
-                authorized = authorize_source(entry)
-            except Exception as exc:  # noqa: BLE001 - this source must fail closed
-                results.append(_entry_result(
-                    entry, "FAILED", error=f"AUTHORIZATION_CHECK_FAILED:{type(exc).__name__}"
-                ))
-                continue
-            if authorized is not True:
-                results.append(_entry_result(entry, "REFUSED", error="SOURCE_USE_NOT_AUTHORIZED"))
-                continue
-
-            path = entry.source_path
-            try:
-                actual_digest = _digest_file(path)
-            except ValueError as exc:
-                code = str(exc)
-                if code in {"SOURCE_SYMLINK_REFUSED", "SOURCE_HARDLINK_REFUSED", "SOURCE_UNREADABLE"}:
-                    results.append(_entry_result(entry, "FAILED", error="SOURCE_NOT_REGULAR_FILE"))
-                else:
-                    results.append(_entry_result(entry, "FAILED", error=f"SOURCE_UNREADABLE:{code}"))
-                continue
-            except OSError as exc:
-                results.append(_entry_result(
-                    entry, "FAILED", error=f"SOURCE_UNREADABLE:{type(exc).__name__}"
-                ))
-                continue
-            if actual_digest != entry.source_sha256:
-                results.append(_entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH"))
-                continue
-
-            try:
-                summary = engine.index_source(
-                    path, Path(index_root), spec, image_embedder
-                )
-                indexed = _summary_entry(summary)
-                disposition = getattr(indexed, "disposition", None)
-                if not isinstance(disposition, str) or not disposition:
-                    raise ValueError("ENGINE_DISPOSITION_MISSING")
-                observed_digest = getattr(indexed, "source_sha256", None)
-                if observed_digest != entry.source_sha256:
-                    results.append(_entry_result(
-                        entry,
-                        "REFUSED",
-                        error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX",
-                    ))
-                    continue
-                row_start = getattr(indexed, "row_start", None)
-                row_end = getattr(indexed, "row_end", None)
-                source_path = getattr(indexed, "path", str(path))
-                if str(source_path) != str(path):
-                    raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
-                results.append(_entry_result(
-                    entry,
-                    disposition,
-                    row_start=row_start,
-                    row_end=row_end,
-                    error=getattr(indexed, "error", None),
-                ))
-            except Exception as exc:  # noqa: BLE001 - isolate independent source errors
-                results.append(_entry_result(
-                    entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
-                ))
+    batch_ctx = ManifestIndexContext(
+        index_root=Path(index_root),
+        engine=engine,
+        spec=spec,
+        image_embedder=image_embedder,
+        authorize_source=authorize_source,
+        opted_in=opted_in,
+    )
+    results = execute_manifest_entries(
+        manifest.entries,
+        batch_ctx,
+        {
+            "entry_result": _entry_result,
+            "digest_file": _digest_file,
+            "summary_entry": _summary_entry,
+        },
+    )
 
     result = MultiSourceIndexResult(
         manifest_digest=manifest.manifest_digest,

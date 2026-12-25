@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import fcntl
 import os
-import shutil
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -184,20 +183,15 @@ def open_or_create_generation(
             raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
     if not generation_root.exists():
         _reject_sibling_generation_with_other_space(generations_dir, spec)
-    dirs = [generation_root, paths.thumbs, paths.staging]
-    if spec.schema_version == 3:
-        dirs.append(paths.segments)
-    for directory in dirs:
+    for directory in (generation_root, paths.thumbs, paths.staging):
         directory.mkdir(parents=True, exist_ok=True)
 
-    if paths.manifest.is_file():
+    manifest_exists = paths.manifest.is_file()
+    if manifest_exists:
         # Validate BEFORE touching the database so a foreign generation cannot
         # be silently adopted.
         manifest = load_manifest(paths.manifest)
         validate_manifest_compatibility(manifest, spec)
-        if spec.schema_version == 3:
-            from persistent_local_index.segments import load_segment_manifest
-            load_segment_manifest(paths.segment_manifest, spec)
     else:
         # A different generation_id is expected when the semantic space or
         # sampling policy changes (that is the point of generation identity).
@@ -208,24 +202,11 @@ def open_or_create_generation(
             paths.manifest, spec, committed_rows=0,
             _v2_write_permit=_V2_MANIFEST_WRITE_PERMIT if sealed_schema else None,
         )
-        if spec.schema_version == 3:
-            from persistent_local_index.segments import (
-                build_segment_manifest,
-                write_segment_manifest,
-            )
-            write_segment_manifest(
-                paths.segment_manifest,
-                build_segment_manifest(spec, (), base_receipt_sha256=None),
-            )
 
-    if spec.schema_version != 3:
-        paths.vectors.touch(exist_ok=True)
+    from persistent_local_index.segment_storage import ensure_v3_generation_layout
+    ensure_v3_generation_layout(paths, spec, manifest_exists=manifest_exists)
     paths.lock.touch(exist_ok=True)
-
-    conn = connect_db(
-        paths,
-        _v2_write_permit=_V2_WRITE_PERMIT if sealed_schema else None,
-    )
+    conn = connect_db(paths, _v2_write_permit=_V2_WRITE_PERMIT if sealed_schema else None)
     try:
         with conn:
             _ensure_generation_state(conn, spec)
@@ -276,13 +257,8 @@ def _reject_sibling_generation_with_other_space(
                 ("selected_stream_policy", spec.selected_stream_policy),
             )
         )
-        existing_version = existing.get("schema_version")
-        if (
-            same_sampling
-            and existing_version in (1, 2, 3)
-            and spec.schema_version in (1, 2, 3)
-            and existing_version != spec.schema_version
-        ):
+        from persistent_local_index.segment_storage import is_compatible_schema_sibling
+        if is_compatible_schema_sibling(same_sampling, existing.get("schema_version"), spec.schema_version):
             compatible_siblings += 1
             continue
         raise ValueError(
@@ -495,44 +471,13 @@ def reconcile_vector_tail(
             f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
         )
 
-    if manifest_spec.schema_version == 3:
-        from persistent_local_index.segments import load_segment_manifest, verify_segment_files
-
-        seg_manifest = load_segment_manifest(paths.segment_manifest, manifest_spec)
-        if (
-            seg_manifest.committed_rows != committed_rows
-            or seg_manifest.committed_vector_bytes != committed_bytes
-        ):
-            raise ValueError(
-                f"PROVENANCE_SEGMENT_COMMITTED_COUNTS_MISMATCH:"
-                f"manifest=({seg_manifest.committed_rows},{seg_manifest.committed_vector_bytes}):"
-                f"sqlite=({committed_rows},{committed_bytes})"
-            )
-        verify_segment_files(paths.segments, seg_manifest, verify_bytes=False)
-        cleanup_orphan_staging(paths)
-        if mirror != committed_rows:
-            _write_manifest_mirror_from_paths(
-                paths, conn, committed_rows, _v2_write_permit=_v2_write_permit
-            )
-        return committed_rows, committed_bytes
-
-    physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
-    if physical < committed_bytes:
-        raise ValueError(
-            f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
-        )
-    if physical > committed_bytes:
-        with paths.vectors.open("r+b") as handle:
-            handle.truncate(committed_bytes)
-            handle.flush()
-            os.fsync(handle.fileno())
-
-    if mirror != committed_rows:
-        _write_manifest_mirror_from_paths(
+    from persistent_local_index.segment_storage import reconcile_backing_tail
+    return reconcile_backing_tail(
+        paths, conn, manifest_spec, (committed_rows, committed_bytes, mirror),
+        lambda: _write_manifest_mirror_from_paths(
             paths, conn, committed_rows, _v2_write_permit=_v2_write_permit
-        )
-
-    return committed_rows, committed_bytes
+        ),
+    )
 
 
 # --------------------------------------------------------------------------
@@ -715,196 +660,10 @@ def _write_manifest_mirror_from_paths(
     )
 
 
-def cleanup_orphan_staging(paths: GenerationPaths, *, keep_dirs: set[Path] | None = None) -> int:
-    """Safely remove orphan files/directories left inside ``paths.staging`` after a crash."""
-    if not paths.staging.is_dir():
-        return 0
-    keep = {p.resolve() for p in (keep_dirs or set())}
-    removed = 0
-    for child in list(paths.staging.iterdir()):
-        try:
-            if child.resolve() in keep:
-                continue
-        except OSError:
-            pass
-        if child.is_dir() and not child.is_symlink():
-            shutil.rmtree(child, ignore_errors=True)
-        else:
-            child.unlink(missing_ok=True)
-        removed += 1
-    return removed
-
-
-def commit_staged_segment_batch(
-    paths: GenerationPaths,
-    conn: sqlite3.Connection,
-    spec: GenerationSpec,
-    staged_sources: Sequence[Mapping[str, object]],
-    *,
-    base_receipt_sha256: str | None = None,
-    _v2_write_permit: object | None = None,
-) -> tuple[list[tuple[int, int]], object]:
-    """Atomically publish staged segments and commit a batch of sources for schema v3.
-
-    Each item in ``staged_sources`` must contain:
-      - ``source_sha256``: str
-      - ``source_metadata``: Mapping[str, object]
-      - ``samples``: Sequence[PersistedSample]
-      - ``staged_segments``: Sequence[StagedSegment]
-      - ``stream_index``: int
-      - ``location_observation``: object | None (with source_path, source_sha256,
-        last_observed_size, last_observed_mtime_ns, last_observed_at)
-    """
-    from persistent_local_index.segments import (
-        SegmentEntry,
-        build_segment_manifest,
-        load_segment_manifest,
-        publish_staged_segments,
-        write_segment_manifest,
-    )
-
-    if spec.schema_version != 3 or spec.provenance_contract_version != 2:
-        raise ValueError("SEGMENT_BATCH_COMMIT_REQUIRES_SCHEMA_V3_CONTRACT_V2")
-    if _v2_write_permit is not _V2_WRITE_PERMIT:
-        raise ValueError("V2_VECTOR_APPEND_GATE_REQUIRED")
-
-    generation_dim = _validate_generation_dimension(paths, conn, spec.space.embedding_dim)
-    row_width = generation_dim * 4
-    committed_rows, committed_bytes = read_committed_counts(conn)
-    require_committed_geometry(committed_rows, committed_bytes, row_width)
-
-    current_manifest = load_segment_manifest(paths.segment_manifest, spec)
-    if (
-        current_manifest.committed_rows != committed_rows
-        or current_manifest.committed_vector_bytes != committed_bytes
-    ):
-        raise ValueError("PROVENANCE_SEGMENT_COMMITTED_COUNTS_MISMATCH")
-
-    all_segments = list(current_manifest.segments)
-    cursor_rows = committed_rows
-    cursor_bytes = committed_bytes
-    row_ranges: list[tuple[int, int]] = []
-
-    # Publish all immutable content-addressed segment files (0o444) before DB commit.
-    for item in staged_sources:
-        samples = item["samples"]
-        staged_segs = item["staged_segments"]
-        if not samples or not staged_segs:
-            raise ValueError("NO_SAMPLES")
-        total_seg_rows = sum(seg.row_count for seg in staged_segs)
-        if total_seg_rows != len(samples):
-            raise ValueError(f"STAGED_SEGMENT_ROW_MISMATCH:{total_seg_rows}!={len(samples)}")
-        publish_staged_segments(staged_segs, paths.segments)
-        source_row_start = cursor_rows
-        for seg in staged_segs:
-            seg_start = cursor_rows
-            seg_end = seg_start + seg.row_count
-            all_segments.append(
-                SegmentEntry(
-                    segment_index=len(all_segments),
-                    segment_sha256=seg.segment_sha256,
-                    row_start=seg_start,
-                    row_end=seg_end,
-                    row_count=seg.row_count,
-                    byte_length=seg.byte_length,
-                )
-            )
-            cursor_rows = seg_end
-            cursor_bytes += seg.byte_length
-        row_ranges.append((source_row_start, cursor_rows))
-
-    updated_seg_manifest = build_segment_manifest(
-        spec, all_segments, base_receipt_sha256=base_receipt_sha256
-    )
-
-    # One SQLite transaction for all sources, samples, locations, and authoritative counts.
-    with conn:
-        for item, (row_start, row_end) in zip(staged_sources, row_ranges):
-            source_sha256 = str(item["source_sha256"])
-            source_metadata = item["source_metadata"]
-            samples = item["samples"]
-            stream = int(item["stream_index"])
-            conn.execute(
-                "INSERT OR REPLACE INTO source_objects ("
-                "source_sha256, source_revision, size_bytes, stream_index, codec, width, height,"
-                " timebase_num, timebase_den, duration_seconds, state, row_start, row_end,"
-                " indexed_at, active) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)",
-                (
-                    source_sha256,
-                    source_metadata.get("source_revision"),
-                    int(source_metadata["size_bytes"]),
-                    stream,
-                    str(source_metadata["codec"]),
-                    int(source_metadata["width"]),
-                    int(source_metadata["height"]),
-                    int(source_metadata["timebase_num"]),
-                    int(source_metadata["timebase_den"]),
-                    source_metadata.get("duration_seconds"),
-                    "COMPLETE",
-                    row_start,
-                    row_end,
-                    _utc_now(),
-                ),
-            )
-            conn.executemany(
-                "INSERT OR REPLACE INTO samples ("
-                "row_id, source_sha256, stream_index, pts, timebase_num, timebase_den, pts_time,"
-                " timestamp_human, thumbnail_relpath, active) VALUES (?,?,?,?,?,?,?,?,?,1)",
-                [
-                    (
-                        row_start + offset,
-                        source_sha256,
-                        stream,
-                        int(sample.pts),
-                        int(sample.timebase_num),
-                        int(sample.timebase_den),
-                        float(sample.pts_time),
-                        sample.timestamp_human,
-                        f"thumbs/{row_start + offset}.jpg",
-                    )
-                    for offset, sample in enumerate(samples)
-                ],
-            )
-            obs = item.get("location_observation")
-            if obs is not None:
-                conn.execute(
-                    "INSERT INTO source_locations (path, source_sha256, last_observed_size,"
-                    " last_observed_mtime_ns, last_observed_at) VALUES (?,?,?,?,?)"
-                    " ON CONFLICT(path) DO UPDATE SET source_sha256=excluded.source_sha256,"
-                    " last_observed_size=excluded.last_observed_size,"
-                    " last_observed_mtime_ns=excluded.last_observed_mtime_ns,"
-                    " last_observed_at=excluded.last_observed_at",
-                    (
-                        str(obs.source_path),
-                        obs.source_sha256,
-                        obs.last_observed_size,
-                        obs.last_observed_mtime_ns,
-                        obs.last_observed_at,
-                    ),
-                )
-        # Deactivate any COMPLETE object with no remaining location reference.
-        if staged_sources:
-            conn.execute(
-                "UPDATE source_objects SET state='SUPERSEDED', active=0"
-                " WHERE state='COMPLETE' AND active=1"
-                "   AND source_sha256 NOT IN (SELECT source_sha256 FROM source_locations)"
-            )
-            conn.execute(
-                "UPDATE samples SET active=0 WHERE source_sha256 IN"
-                " (SELECT source_sha256 FROM source_objects WHERE active=0)"
-            )
-        conn.execute(
-            "UPDATE generation_state SET committed_row_count=?, committed_vector_bytes=? "
-            "WHERE singleton=1",
-            (cursor_rows, cursor_bytes),
-        )
-
-    # Atomic pointer swap: write segment_manifest.json and manifest.json via os.replace.
-    write_segment_manifest(paths.segment_manifest, updated_seg_manifest)
-    _write_manifest_mirror_from_paths(
-        paths, conn, cursor_rows, _v2_write_permit=_v2_write_permit
-    )
-    return row_ranges, updated_seg_manifest
+from persistent_local_index.segment_storage import (  # noqa: E402, F401
+    cleanup_orphan_staging,
+    commit_staged_segment_batch,
+)
 
 
 def memmap_committed_prefix(
