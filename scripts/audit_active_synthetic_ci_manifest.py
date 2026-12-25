@@ -141,7 +141,12 @@ def _find_missing_paths(repo_root: Path, paths: list[str]) -> list[str]:
 
 
 def list_shard_modules(repo_root: Path, manifest_path: Path, shard_id: str) -> tuple[list[str], list[str]]:
-    """Audit manifest fail-closed and return ``(errors, test_paths)`` for ``shard_id``."""
+    """Audit manifest fail-closed and return ``(errors, test_paths)`` for ``shard_id``.
+
+    Resolves paths from the single validated manifest snapshot returned by
+    ``_audit_loaded_manifest`` (no second disk read) and assumes an immutable
+    repository checkout between audit and pytest execution.
+    """
     errors, _, payload = _audit_loaded_manifest(repo_root, manifest_path)
     if errors:
         return errors, []

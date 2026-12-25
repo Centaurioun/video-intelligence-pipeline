@@ -160,11 +160,27 @@ def test_manifest_structural_violations_fail_closed(
         assert any(expected in err for err in errors), f"Missing {expected!r} in {errors}"
 
 
-def test_malformed_manifest_json_fails_closed(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("raw_text", "expected_error"),
+    [
+        ("{not valid json", "failed to parse manifest JSON"),
+        ("[]", "manifest root must be a JSON object"),
+        ('{"schema_version": 1}', "missing required top-level key"),
+    ],
+    ids=["invalid_json", "non_object_root", "missing_required_keys"],
+)
+def test_malformed_manifest_fails_closed_without_writing_output(
+    tmp_path: Path,
+    raw_text: str,
+    expected_error: str,
+) -> None:
     manifest_path = tmp_path / "bad-manifest.json"
-    manifest_path.write_text("{not valid json", encoding="utf-8")
-    errors, _ = audit_manifest(tmp_path, manifest_path)
-    assert any("failed to parse manifest JSON" in err for err in errors)
+    manifest_path.write_text(raw_text, encoding="utf-8")
+    out_file = tmp_path / "shard.txt"
+    proc = _run_list_shard(tmp_path, manifest_path, "fast-shard", out_file)
+    assert proc.returncode == 1
+    assert expected_error in proc.stderr
+    assert not out_file.exists()
 
 
 def test_unauthorized_shard_and_workflow_assignments_fail_closed(tmp_path: Path) -> None:
@@ -222,10 +238,16 @@ def test_unauthorized_shard_and_workflow_assignments_fail_closed(tmp_path: Path)
             "nonexistent-shard",
             "unknown shard id",
         ),
+        (
+            ["tests/vip_fvs/unit/test_alpha.py"],
+            _base_valid_modules(),
+            "media-shard",
+            "dangling manifest entry",
+        ),
     ],
-    ids=["empty_shard", "unknown_shard"],
+    ids=["empty_shard", "unknown_shard", "missing_path"],
 )
-def test_empty_and_unknown_shard_fail_closed_without_writing_output(
+def test_empty_unknown_and_missing_path_shards_fail_closed_without_writing_output(
     tmp_path: Path,
     test_files: list[str],
     modules: list[dict],
@@ -258,6 +280,20 @@ def test_list_shard_output_file_resolves_all_repository_shards(tmp_path: Path) -
         1 for entry in payload["modules"] if entry["tier"] in ("linux-synthetic-fast", "linux-synthetic-media")
     )
     assert total_sharded == linux_sharded_total
+    stdout_proc = _run_script(
+        "list-shard",
+        "--repo-root",
+        str(ROOT),
+        "--manifest",
+        str(MANIFEST),
+        "--shard",
+        "linux-synthetic-media",
+    )
+    assert stdout_proc.returncode == 0, stdout_proc.stderr
+    assert stdout_proc.stderr == ""
+    media_paths = stdout_proc.stdout.splitlines()
+    assert media_paths == sorted(media_paths)
+    assert "tests/vip_fvs/integration/test_real_source_prepare.py" in media_paths
 
 
 @pytest.mark.parametrize(
