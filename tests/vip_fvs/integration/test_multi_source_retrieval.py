@@ -281,3 +281,139 @@ def test_repeated_queries_preserve_generation_space_identity_and_do_not_mutate_i
     assert len(engine.query_calls) == 2
     after = sorted(str(p) for p in root.rglob("*")) if root.exists() else []
     assert after == before
+
+
+def _make_multi_source_authorization(
+    tmp_path: Path, *, index_root: Path, space: SemanticSpace, space_id: str, **overrides
+):
+    import hashlib
+    from vip_fvs.pilot_authorization import load_pilot_authorization
+
+    source = tmp_path / "multi-auth-source.mp4"
+    if not source.exists():
+        source.write_bytes(b"synthetic multi-source auth fixture")
+    record = {
+        "source_path": str(source.resolve()),
+        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "purpose": "synthetic multi-source retrieval test",
+        "model_root": str((tmp_path / "model").resolve()),
+        "model_revision": space.frozen_revision,
+        "weights_sha256": space.weights_sha256,
+        "runtime_root": str((tmp_path / "runtime").resolve()),
+        "index_root": str(index_root.resolve()),
+        "output_root": str((tmp_path / "output").resolve()),
+        "allowed_stages": ["decode", "embed", "index", "query"],
+        "authorization_id": "auth:direct-query-multi",
+        "source_revision_id": "rev:direct-query-multi",
+        "query_digest": "1" * 64,
+        "semantic_space_id": space_id,
+        "model_identity": space.model_identity,
+        "index_digest": hashlib.sha256(
+            json.dumps(str(index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest(),
+        "local_only": True,
+        "expires_at": "2999-01-01T00:00:00+00:00",
+        "revoked": False,
+        "selected_stream_index": 0,
+        "policy_digest": "3" * 64,
+        "scope_digest": "5" * 64,
+    }
+    record.update(overrides)
+    body = {k: v for k, v in record.items() if k != "record_digest"}
+    record["record_digest"] = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    auth_path = tmp_path / "multi-query-auth.json"
+    auth_path.write_text(json.dumps(record), encoding="utf-8")
+    return load_pilot_authorization(auth_path)
+
+
+def test_direct_retrieve_multi_source_enforces_real_mode_authorization_and_rejects_fake_mix(tmp_path: Path):
+    from vip_fvs.local_semantic import checked_runtime
+    from vip_fvs.pilot_authorization import PilotAuthorizationError
+
+    path = Path("/fixture/a.mp4")
+    manifest = _manifest(_entry(path))
+    index_root = tmp_path / "index"
+    index_root.mkdir()
+    engine = QueryEngine((_hit(path),))
+    real_runtime = checked_runtime(
+        image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
+        text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+        semantic_space=_space(),
+        fake=False,
+        runtime_identity="real-multi-runtime",
+    )
+    fake_rt = _runtime()[0]
+    valid_auth = _make_multi_source_authorization(
+        tmp_path, index_root=index_root, space=_space(), space_id=engine.spec.space_id
+    )
+
+    # Real-mode without authorization fails closed before engine.query.
+    with pytest.raises(PilotAuthorizationError, match="PILOT_AUTHORIZATION_REQUIRED"):
+        _retrieve(manifest, engine, real_runtime, index_root=index_root)
+    assert engine.query_calls == []
+
+    # Real-mode with valid authorization succeeds.
+    result = _retrieve(manifest, engine, real_runtime, index_root=index_root, authorization=valid_auth)
+    assert len(result.candidates) == 1
+    assert len(engine.query_calls) == 1
+
+    # Fake-mode with real authorization fails closed before engine.query.
+    engine.query_calls.clear()
+    with pytest.raises(PilotAuthorizationError, match="FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS"):
+        _retrieve(manifest, engine, fake_rt, index_root=index_root, authorization=valid_auth)
+    assert engine.query_calls == []
+
+
+@pytest.mark.parametrize("use_multi_locations", [False, True])
+@pytest.mark.parametrize(
+    ("overrides", "expected_code"),
+    [
+        ({"revoked": True}, "PILOT_AUTHORIZATION_REVOKED"),
+        ({"expires_at": "2020-01-01T00:00:00+00:00"}, "PILOT_AUTHORIZATION_EXPIRED"),
+        ({"semantic_space_id": "wrong-space"}, "PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH"),
+        ({"index_digest": "0" * 64}, "PILOT_AUTHORIZATION_INDEX_DIGEST_MISMATCH"),
+        ({"model_identity": "wrong-model"}, "PILOT_AUTHORIZATION_MODEL_IDENTITY_MISMATCH"),
+    ],
+)
+def test_direct_retrieve_multi_source_rejects_invalid_real_authorization_before_engine_query(
+    tmp_path: Path,
+    use_multi_locations: bool,
+    overrides: dict[str, object],
+    expected_code: str,
+):
+    from vip_fvs.local_semantic import checked_runtime
+    from vip_fvs.pilot_authorization import PilotAuthorizationError
+
+    path = Path("/fixture/a.mp4")
+    manifest = _manifest(_entry(path))
+    index_root = tmp_path / "index"
+    index_root.mkdir()
+    engine = QueryEngine((_hit(path),))
+    multi_location_calls: list[tuple] = []
+    if use_multi_locations:
+        engine.query_multi_locations = lambda *a, **k: (multi_location_calls.append((a, k)) or {})
+
+    real_runtime = checked_runtime(
+        image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
+        text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+        semantic_space=_space(),
+        fake=False,
+    )
+    bad_auth = _make_multi_source_authorization(
+        tmp_path, index_root=index_root, space=_space(), space_id=engine.spec.space_id, **overrides
+    )
+
+    with pytest.raises(PilotAuthorizationError, match=expected_code):
+        _retrieve(
+            manifest,
+            engine,
+            real_runtime,
+            index_root=index_root,
+            allow_verified_multi_occurrence_attribution=use_multi_locations,
+            authorization=bad_auth,
+        )
+    assert engine.query_calls == []
+    assert multi_location_calls == []
+

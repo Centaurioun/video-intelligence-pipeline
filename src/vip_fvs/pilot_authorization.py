@@ -354,7 +354,46 @@ def require_prepare_authorization(
         raise _fail("PREPARE_AUTHORIZATION_SOURCE_DIGEST_MISMATCH")
 
 
-def require_snapshot_lifecycle(authorization: PilotAuthorization | None, *, required_stages: set[str]) -> None:
+def _authorization_record_digest(authorization: PilotAuthorization) -> str:
+    """Recompute the canonical SHA-256 digest of an extended PilotAuthorization."""
+    body: dict[str, Any] = {
+        "source_path": str(authorization.source_path),
+        "source_sha256": authorization.source_sha256,
+        "purpose": authorization.purpose,
+        "model_root": str(authorization.model_root),
+        "model_revision": authorization.model_revision,
+        "weights_sha256": authorization.weights_sha256,
+        "runtime_root": str(authorization.runtime_root),
+        "index_root": str(authorization.index_root),
+        "output_root": str(authorization.output_root),
+        "allowed_stages": list(authorization.allowed_stages),
+        "authorization_id": authorization.authorization_id,
+        "source_revision_id": authorization.source_revision_id,
+        "query_digest": authorization.query_digest,
+        "semantic_space_id": authorization.semantic_space_id,
+        "model_identity": authorization.model_identity,
+        "index_digest": authorization.index_digest,
+        "local_only": authorization.local_only,
+        "expires_at": authorization.expires_at,
+        "revoked": authorization.revoked,
+        "selected_stream_index": authorization.selected_stream_index,
+        "policy_digest": authorization.policy_digest,
+        "scope_digest": authorization.scope_digest,
+    }
+    if authorization.corpus_separation_ref is not None or authorization.schema_version is not None:
+        body["corpus_separation_ref"] = authorization.corpus_separation_ref
+        body["schema_version"] = authorization.schema_version
+    return hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+
+def require_snapshot_lifecycle(
+    authorization: PilotAuthorization | None,
+    *,
+    required_stages: set[str],
+    now: datetime | None = None,
+) -> None:
     """Require explicit active local lifecycle/scope fields before snapshot capture."""
     if not isinstance(authorization, PilotAuthorization):
         raise _fail("PILOT_AUTHORIZATION_REQUIRED")
@@ -370,12 +409,79 @@ def require_snapshot_lifecycle(authorization: PilotAuthorization | None, *, requ
         expiry = datetime.fromisoformat(authorization.expires_at.replace("Z", "+00:00"))
     except ValueError as exc:
         raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID") from exc
-    if expiry.tzinfo is None or expiry.utcoffset() is None:
+    instant = now or datetime.now(timezone.utc)
+    if (
+        expiry.tzinfo is None
+        or expiry.utcoffset() is None
+        or instant.tzinfo is None
+        or instant.utcoffset() is None
+    ):
         raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID")
-    if expiry <= datetime.now(timezone.utc):
+    if expiry <= instant:
         raise _fail("PILOT_AUTHORIZATION_EXPIRED")
     if not required_stages.issubset(set(authorization.allowed_stages)):
         raise _fail("PILOT_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
 
 
-__all__ = ["PilotAuthorization", "PilotAuthorizationError", "load_pilot_authorization", "require_pilot_authorization", "require_prepare_authorization", "require_snapshot_lifecycle"]
+def require_retrieval_authorization(
+    authorization: PilotAuthorization | None,
+    *,
+    index_root: Path,
+    model_identity: str,
+    model_revision: str,
+    weights_sha256: str,
+    output_root: Path | None = None,
+    model_root: Path | None = None,
+    semantic_space_id: str | None = None,
+    now: datetime | None = None,
+) -> None:
+    """Fail-closed retrieval authorization check shared by CLI and query APIs."""
+    require_snapshot_lifecycle(authorization, required_stages={"query"}, now=now)
+    assert isinstance(authorization, PilotAuthorization)
+    if authorization.record_digest is None:
+        raise _fail("PILOT_AUTHORIZATION_RECORD_DIGEST_REQUIRED")
+    if authorization.record_digest != _authorization_record_digest(authorization):
+        raise _fail("PILOT_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+    if not isinstance(authorization.model_identity, str) or not authorization.model_identity.strip():
+        raise _fail("PILOT_AUTHORIZATION_MODEL_IDENTITY_REQUIRED")
+    if not isinstance(authorization.index_digest, str) or not authorization.index_digest:
+        raise _fail("PILOT_AUTHORIZATION_INDEX_DIGEST_REQUIRED")
+    if not isinstance(authorization.semantic_space_id, str) or not authorization.semantic_space_id.strip():
+        raise _fail("PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_REQUIRED")
+
+    resolved_index_root = Path(index_root)
+    if not _same_path(authorization.index_root, resolved_index_root):
+        raise _fail("PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
+    expected_index_digest = hashlib.sha256(
+        json.dumps(str(resolved_index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    if authorization.index_digest != expected_index_digest:
+        raise _fail("PILOT_AUTHORIZATION_INDEX_DIGEST_MISMATCH")
+    if output_root is not None and not _same_path(authorization.output_root, Path(output_root)):
+        raise _fail("PILOT_AUTHORIZATION_OUTPUT_ROOT_MISMATCH")
+    if model_root is not None and not _same_path(authorization.model_root, Path(model_root)):
+        raise _fail("PILOT_AUTHORIZATION_MODEL_ROOT_MISMATCH")
+    if not isinstance(model_identity, str) or model_identity != authorization.model_identity:
+        raise _fail("PILOT_AUTHORIZATION_MODEL_IDENTITY_MISMATCH")
+    if not isinstance(model_revision, str) or model_revision != authorization.model_revision:
+        raise _fail("PILOT_AUTHORIZATION_MODEL_REVISION_MISMATCH")
+    if not isinstance(weights_sha256, str) or weights_sha256 != authorization.weights_sha256:
+        raise _fail("PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
+    if semantic_space_id is not None:
+        if (
+            not isinstance(semantic_space_id, str)
+            or not semantic_space_id.strip()
+            or semantic_space_id != authorization.semantic_space_id
+        ):
+            raise _fail("PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
+
+
+__all__ = [
+    "PilotAuthorization",
+    "PilotAuthorizationError",
+    "load_pilot_authorization",
+    "require_pilot_authorization",
+    "require_prepare_authorization",
+    "require_retrieval_authorization",
+    "require_snapshot_lifecycle",
+]
