@@ -1,0 +1,16 @@
+[project]
+name = "video-intelligence-pipeline"
+version = "0.0.0"
+description = "Minimal dependency declaration for synthetic CI test prerequisites."
+requires-python = ">=3.11"
+
+[dependency-groups]
+ci-synthetic = [
+    "pytest==8.3.3",
+    "jsonschema==4.26.0",
+    "numpy>=2.3,<3",
+    "pillow>=11.1,<13",
+]
+
+[tool.uv]
+package = false
