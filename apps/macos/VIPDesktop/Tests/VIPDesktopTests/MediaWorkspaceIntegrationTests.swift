@@ -1975,6 +1975,38 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertTrue(created === sentinel)
     }
 
+    private func makeTimeoutRetryCoordinator(
+        firstPlayer: AVPlayer,
+        secondPlayer: AVPlayer,
+        gate: PlaybackOperationGate,
+        captureContinuation: @escaping @MainActor (CheckedContinuation<Bool, Never>) -> Void
+    ) -> PlaybackSeekCoordinator {
+        var attempt = 0
+        return PlaybackSeekCoordinator(
+            deadlines: PlaybackSeekDeadlines(preparation: .seconds(1), readiness: .seconds(1), seek: .milliseconds(25)),
+            loadVideoSegments: { _ in Self.validPlaybackSegments() },
+            makePlayer: { _ in attempt == 0 ? firstPlayer : secondPlayer },
+            awaitReadiness: { _, _ in .ready },
+            performSeek: { _, _ in
+                attempt += 1
+                guard attempt == 1 else { return true }
+                return await withCheckedContinuation { captureContinuation($0) }
+            },
+            operationGate: gate
+        )
+    }
+
+    private func waitUntilIdleAndStatusContains(
+        _ expected: String,
+        model: DiscoveryModel,
+        currentStatus: @MainActor (DiscoveryModel) -> String?
+    ) async throws {
+        for _ in 0..<300 {
+            if !model.isWorking, currentStatus(model)?.contains(expected) == true { return }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
     private func assertSameOwnerReplacementDiscardsStaleResult(
         staleSucceeded: Bool,
         prepareModel: @MainActor (DiscoveryModel) throws -> Void,
@@ -1985,42 +2017,25 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         let firstPlayer = AVPlayer()
         let secondPlayer = AVPlayer()
         let gate = PlaybackOperationGate(maxOutstandingOperations: 2)
-        var attempt = 0
         var releaseFirstSeek: CheckedContinuation<Bool, Never>?
-        let coordinator = PlaybackSeekCoordinator(
-            deadlines: PlaybackSeekDeadlines(preparation: .seconds(1), readiness: .seconds(1), seek: .milliseconds(25)),
-            loadVideoSegments: { _ in Self.validPlaybackSegments() },
-            makePlayer: { _ in attempt == 0 ? firstPlayer : secondPlayer },
-            awaitReadiness: { _, _ in .ready },
-            performSeek: { _, _ in
-                attempt += 1
-                if attempt == 1 {
-                    return await withCheckedContinuation { releaseFirstSeek = $0 }
-                }
-                return true
-            },
-            operationGate: gate
+        let coordinator = makeTimeoutRetryCoordinator(
+            firstPlayer: firstPlayer, secondPlayer: secondPlayer, gate: gate,
+            captureContinuation: { releaseFirstSeek = $0 }
         )
         let model = configuredModel(child: child, playbackSeekCoordinator: coordinator)
         try prepareModel(model)
 
         trigger(model)
-        for _ in 0..<300 where model.isWorking || currentStatus(model)?.contains("timed out") != true {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntilIdleAndStatusContains("timed out", model: model, currentStatus: currentStatus)
         XCTAssertNil(model.player)
         XCTAssertEqual(gate.outstandingCount, 1)
         XCTAssertEqual(gate.abandonedCount, 1)
 
-        // Immediately retry the exact same owner while request #1's seek is still abandoned.
         trigger(model)
-        for _ in 0..<300 where model.isWorking || currentStatus(model)?.contains("completed") != true {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        try await waitUntilIdleAndStatusContains("completed", model: model, currentStatus: currentStatus)
         XCTAssertTrue(model.player === secondPlayer)
         let winningStatus = currentStatus(model)
 
-        // Late settlement of the superseded same-owner request must not overwrite player or status.
         releaseFirstSeek?.resume(returning: staleSucceeded)
         try await Task.sleep(for: .milliseconds(30))
         XCTAssertTrue(model.player === secondPlayer)
