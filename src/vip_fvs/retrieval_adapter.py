@@ -169,17 +169,22 @@ def retrieve(
     texts = _query_texts(query)
     if top_k < 1:
         raise ValueError("INVALID_TOP_K")
-    # An explicit semantic runtime is authoritative even if a compatibility
-    # caller leaves the historical ``fake_embedder`` flag enabled.  Never
-    # replace supplied real callables/space with the synthetic seam: doing so
-    # would make the result provenance claim fake execution incorrectly.
-    explicit_real = any(value is not None for value in (image_embedder, text_embedder, semantic_space))
-    if explicit_real:
+    # An explicit semantic runtime is authoritative: never replace supplied
+    # callables or semantic_space with the synthetic fallback helpers, and
+    # preserve the caller's fake_embedder provenance flag.  Reject claiming
+    # fake_embedder=False when any built-in synthetic helper is supplied.
+    explicit_runtime = any(value is not None for value in (image_embedder, text_embedder, semantic_space))
+    if explicit_runtime:
         if image_embedder is None or text_embedder is None:
             raise ValueError("EMBEDDERS_REQUIRED")
         if semantic_space is None:
             raise ValueError("SEMANTIC_SPACE_REQUIRED")
-        fake_embedder = False
+        if not fake_embedder and (
+            image_embedder is fake_image_embedder
+            or text_embedder is fake_text_embedder
+            or semantic_space == fake_semantic_space()
+        ):
+            raise ValueError("FAKE_EMBEDDER_PROVENANCE_MISMATCH")
     elif not fake_embedder:
         raise ValueError("EMBEDDERS_REQUIRED")
     else:

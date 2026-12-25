@@ -2,8 +2,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from vip_fvs import retrieval_adapter as adapter
+from vip_fvs.semantic_index import SemanticSpace
 
 
 def test_fake_embeddings_are_stable_normalized_and_model_free():
@@ -125,3 +127,126 @@ def test_real_mode_requires_explicit_seams():
         assert str(exc) == "EMBEDDERS_REQUIRED"
     else:  # pragma: no cover
         raise AssertionError("real mode must not silently load a model")
+
+
+def _real_test_space() -> SemanticSpace:
+    return SemanticSpace(
+        model_identity="local-test-model",
+        frozen_revision="test-revision",
+        weights_sha256="1" * 64,
+        processor_digest="2" * 64,
+        image_preprocessing_digest="3" * 64,
+        text_preprocessing_contract="padding=max_length",
+        embedding_dim=768,
+        dtype="float32",
+        normalization="l2",
+    )
+
+
+def _stub_image_embedder(paths):
+    return np.ones((len(list(paths)), 768), dtype=np.float32)
+
+
+def _stub_text_embedder(texts):
+    return np.ones((len(list(texts)), 768), dtype=np.float32)
+
+
+def test_retrieve_explicit_real_callables_report_non_fake_provenance(tmp_path):
+    calls = []
+
+    class Engine:
+        def build_generation_spec(self, space):
+            calls.append(("build", space))
+            return SimpleNamespace(generation_id="gen-real", space_id="space-real")
+
+        def index_source(self, input_path, index_root, spec, image_embedder):
+            calls.append(("index", image_embedder))
+
+        def query(self, index_root, spec, texts, text_embedder, *, top_k):
+            calls.append(("query", text_embedder))
+            return {text: () for text in texts}
+
+    space = _real_test_space()
+    result = adapter.retrieve(
+        {"source_path": tmp_path / "source.mp4"},
+        "target phrase",
+        tmp_path / "index",
+        fake_embedder=False,
+        image_embedder=_stub_image_embedder,
+        text_embedder=_stub_text_embedder,
+        semantic_space=space,
+        engine=Engine(),
+    )
+
+    assert calls == [
+        ("build", space),
+        ("index", _stub_image_embedder),
+        ("query", _stub_text_embedder),
+    ]
+    assert result.fake_embedder_used is False
+
+
+def test_retrieve_explicit_callables_preserve_fake_embedder_true(tmp_path):
+    calls = []
+
+    class Engine:
+        def build_generation_spec(self, space):
+            calls.append(("build", space))
+            return SimpleNamespace(generation_id="gen-fake-explicit", space_id="space-fake-explicit")
+
+        def index_source(self, input_path, index_root, spec, image_embedder):
+            calls.append(("index", image_embedder))
+
+        def query(self, index_root, spec, texts, text_embedder, *, top_k):
+            calls.append(("query", text_embedder))
+            return {text: () for text in texts}
+
+    space = _real_test_space()
+    result = adapter.retrieve(
+        {"source_path": tmp_path / "source.mp4"},
+        "target phrase",
+        tmp_path / "index",
+        fake_embedder=True,
+        image_embedder=_stub_image_embedder,
+        text_embedder=_stub_text_embedder,
+        semantic_space=space,
+        engine=Engine(),
+    )
+
+    assert calls == [
+        ("build", space),
+        ("index", _stub_image_embedder),
+        ("query", _stub_text_embedder),
+    ]
+    assert result.fake_embedder_used is True
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {
+            "image_embedder": adapter.fake_image_embedder,
+            "text_embedder": _stub_text_embedder,
+            "semantic_space": _real_test_space(),
+        },
+        {
+            "image_embedder": _stub_image_embedder,
+            "text_embedder": adapter.fake_text_embedder,
+            "semantic_space": _real_test_space(),
+        },
+        {
+            "image_embedder": _stub_image_embedder,
+            "text_embedder": _stub_text_embedder,
+            "semantic_space": adapter.fake_semantic_space(),
+        },
+    ],
+)
+def test_retrieve_rejects_builtin_fake_helpers_when_fake_embedder_is_false(tmp_path, kwargs):
+    with pytest.raises(ValueError, match="FAKE_EMBEDDER_PROVENANCE_MISMATCH"):
+        adapter.retrieve(
+            {"source_path": tmp_path / "source.mp4"},
+            "target phrase",
+            tmp_path / "index",
+            fake_embedder=False,
+            **kwargs,
+        )
