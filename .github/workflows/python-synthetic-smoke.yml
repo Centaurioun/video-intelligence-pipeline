@@ -34,6 +34,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: Verify or install FFmpeg and FFprobe
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+          command -v ffmpeg
+          command -v ffprobe
+
       - name: Run deterministic local-only contract and timing tests
         env:
           PYTHONPATH: src:experiments:scripts
