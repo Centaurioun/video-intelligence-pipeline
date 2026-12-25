@@ -208,6 +208,54 @@ final class MediaBridgeContractTests: XCTestCase {
             arguments: ["scope": ["kind": "WINDOW"], "extra": true]))
     }
 
+    func testRequestedOffsetsTimingBasisAllowedOnlyForRetainedWindowWithRequestedPosition() throws {
+        let retainedScope: [String: Any] = ["kind": "RETAINED_WINDOW", "selection_id": "personal:lib:gen:occ:fp"]
+        let sourceScope: [String: Any] = ["kind": "SOURCE", "source": [
+            "catalog_sha256": String(repeating: "a", count: 64), "occurrence_id": "occ",
+            "source_revision_id": "rev", "source_sha256": String(repeating: "b", count: 64), "stream_index": 0,
+        ]]
+        let baseSample: [String: Any] = [
+            "sample_id": "sample", "pts": 0, "timebase_num": 1, "timebase_den": 1000,
+            "timing_basis": "REQUESTED_OFFSETS_NOT_NATIVE_PTS",
+            "requested_position": ["requested_start_pts": 0, "requested_seek_seconds": 0],
+            "media_state": "READY", "derivative_id": "d", "profile": "CARD",
+            "artifact_sha256": String(repeating: "b", count: 64), "mime": "image/jpeg",
+            "byte_length": 1, "width": 1, "height": 1,
+            "parent_commitment_sha256": String(repeating: "c", count: 64),
+        ]
+
+        func manifestEnvelope(scope: [String: Any], sample: [String: Any]) throws -> RawBridgeTransportEnvelope {
+            let result: [String: Any] = [
+                "status": "OK", "scope": scope, "samples": [sample],
+                "manifest_commitment_sha256": String(repeating: "c", count: 64),
+                "physical_sample_count": 1, "rendition_count": 1, "limit": 8, "offset": 0, "next_offset": NSNull(),
+            ]
+            return try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: wireFrame(result))
+        }
+
+        // RETAINED_WINDOW accepts REQUESTED_OFFSETS_NOT_NATIVE_PTS when requested_position is present.
+        XCTAssertNoThrow(try BridgeResponseContract.validate(
+            try manifestEnvelope(scope: retainedScope, sample: baseSample), operation: .media_manifest
+        ))
+
+        // RETAINED_WINDOW rejects REQUESTED_OFFSETS_NOT_NATIVE_PTS when requested_position is null or > 1024 bytes.
+        var missingPos = baseSample
+        missingPos["requested_position"] = NSNull()
+        XCTAssertThrowsError(try BridgeResponseContract.validate(
+            try manifestEnvelope(scope: retainedScope, sample: missingPos), operation: .media_manifest
+        ))
+        var hugePos = baseSample
+        hugePos["requested_position"] = ["pad": String(repeating: "x", count: 1100)]
+        XCTAssertThrowsError(try BridgeResponseContract.validate(
+            try manifestEnvelope(scope: retainedScope, sample: hugePos), operation: .media_manifest
+        ))
+
+        // SOURCE scope rejects REQUESTED_OFFSETS_NOT_NATIVE_PTS even when requested_position is present.
+        XCTAssertThrowsError(try BridgeResponseContract.validate(
+            try manifestEnvelope(scope: sourceScope, sample: baseSample), operation: .media_manifest
+        ))
+    }
+
     private func json(_ value: Any) throws -> String {
         let data = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
         return String(data: data, encoding: .utf8)!
