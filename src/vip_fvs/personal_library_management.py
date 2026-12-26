@@ -5,6 +5,9 @@ import os
 from fractions import Fraction
 from pathlib import Path
 
+from ._personal_library_catalog import (
+    build_library_catalog_reply, validate_catalog_arguments, validate_page_bounds,
+)
 from .personal_library_publication import (
     completed_generation, completed_generation_with_inventory, search, validate_library_query,
 )
@@ -15,14 +18,14 @@ _FIELDS = {
     "library_status": {"library_id"}, "library_search": {"library_id", "query", "top_k"},
     "library_index": {"library_id"}, "library_cancel": {"library_id", "job_id"},
     "library_retry": {"library_id", "job_id"},
-    "library_catalog": {"library_id", "limit", "offset"},
+    "library_catalog": {"library_id", "limit", "offset", "occurrence_id"},
     "library_samples": {"library_id", "generation", "occurrence_id", "source_revision_id", "limit", "offset"},
     "library_reconcile": {"library_id", "job_id"},
     "library_playback": {"library_id", "occurrence_id", "window_fingerprint", "generation"},
 }
 _OPTIONAL_FIELDS = {
     "library_search": {"top_k"},
-    "library_catalog": {"limit", "offset"},
+    "library_catalog": {"limit", "offset", "occurrence_id"},
     "library_samples": {"limit", "offset"},
     "library_reconcile": {"execution_id"},
 }
@@ -46,11 +49,10 @@ class LibraryManagement:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         if op == "library_search":
             validate_library_query(args["query"], args.get("top_k", 10))
-        if op in ("library_catalog", "library_samples"):
-            limit, offset = args.get("limit", 8 if op == "library_samples" else 50), args.get("offset", 0)
-            maximum = 32 if op == "library_samples" else 100
-            if type(limit) is not int or not 1 <= limit <= maximum or type(offset) is not int or offset < 0:
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if op == "library_catalog":
+            validate_catalog_arguments(args)
+        if op == "library_samples":
+            validate_page_bounds(args, 8, 32)
         if op in ("library_samples", "library_playback"):
             fields = ("generation", "occurrence_id", "source_revision_id") if op == "library_samples" else (
                 "generation", "occurrence_id", "window_fingerprint")
@@ -146,28 +148,9 @@ class LibraryManagement:
             return result
         if op == "library_catalog":
             self.validate_arguments(op, args, values=True)
-            limit = args.get("limit", 50)
-            offset = args.get("offset", 0)
-            items = []
-            generation = None
-            try:
-                manifest, _, inventory = completed_generation_with_inventory(self.index, key, self.jobs)
-            except (FileNotFoundError, ValueError, OSError, TypeError, KeyError):
-                pass
-            else:
-                generation = manifest.sha256
-                included = set(manifest.included_occurrence_ids)
-                for entry in inventory.entries:
-                    items.append(dict(
-                        occurrence_id=entry.occurrence_id,
-                        source_revision_id=entry.source_revision_id,
-                        relative_path=entry.relative_path,
-                        source_sha256=entry.sha256,
-                        index_state="INDEXED" if entry.occurrence_id in included else "EXCLUDED",
-                    ))
-            total = len(items)
-            return dict(status="OK", library_id=key, generation=generation,
-                        items=items[offset:offset + limit], total=total, offset=offset)
+            return build_library_catalog_reply(
+                key, args, lambda: completed_generation_with_inventory(self.index, key, self.jobs),
+            )
         if op == "library_samples":
             self.validate_arguments(op, args, values=True)
             limit, offset = args.get("limit", 8), args.get("offset", 0)
