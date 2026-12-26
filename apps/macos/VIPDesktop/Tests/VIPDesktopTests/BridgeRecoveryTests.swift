@@ -332,6 +332,211 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertTrue(first.range(of: #"^vip-[0-9a-f]{32}-[0-9a-f]{26}$"#, options: .regularExpression) != nil)
         XCTAssertNotEqual(first, second)
     }
+
+    private func waitUntil(_ predicate: () -> Bool, timeout: TimeInterval = 2) -> Bool {
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        while Date() < deadline {
+            if predicate() { return true }
+            Thread.sleep(forTimeInterval: 0.005)
+        }
+        return predicate()
+    }
+
+    private func monitoredSession(
+        maximumStdoutBufferBytes: Int = maximumBridgeLineBytes + 1
+    ) throws -> (session: BridgeChildSession, stdinPipe: Pipe, stdoutPipe: Pipe, stderrPipe: Pipe) {
+        let stdinPipe = Pipe()
+        let stdoutPipe = Pipe()
+        let stderrPipe = Pipe()
+        try configureNonBlockingPipeDescriptor(stdoutPipe.fileHandleForReading.fileDescriptor)
+        try configureNonBlockingPipeDescriptor(stderrPipe.fileHandleForReading.fileDescriptor)
+        let childSession = BridgeChildSession(
+            process: Process(),
+            input: stdinPipe.fileHandleForWriting,
+            output: stdoutPipe.fileHandleForReading,
+            stderr: stderrPipe.fileHandleForReading,
+            configuration: BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:]),
+            generation: UUID(),
+            maximumStdoutBufferBytes: maximumStdoutBufferBytes
+        )
+        childSession.startReadSources()
+        return (childSession, stdinPipe, stdoutPipe, stderrPipe)
+    }
+
+    func testReadChunkTimesOutWithTypedTransportUncertainError() throws {
+        let harness = try monitoredSession()
+        defer {
+            harness.session.observeExit()
+            harness.session.requestCleanup()
+            _ = harness.session.waitForRetirement(timeout: 1)
+            try? harness.stdinPipe.fileHandleForReading.close()
+            try? harness.stdoutPipe.fileHandleForWriting.close()
+            try? harness.stderrPipe.fileHandleForWriting.close()
+        }
+
+        XCTAssertThrowsError(try harness.session.readStdoutChunk(deadline: .now() + 0.05)) { error in
+            guard case BridgeError.transportUncertain(let detail) = error else {
+                return XCTFail("Expected BridgeError.transportUncertain, got \(error)")
+            }
+            XCTAssertEqual(detail, "pipe_read_timeout")
+        }
+
+        harness.session.observeExit()
+        harness.session.requestCleanup()
+        XCTAssertTrue(harness.session.waitForRetirement(timeout: 1))
+        XCTAssertTrue(harness.session.isRetired)
+        XCTAssertEqual(harness.session.activeReadSourceCount, 0)
+    }
+
+    func testStdoutBackpressureSuspendsResumesAndCancelsCleanly() throws {
+        let harness = try monitoredSession(maximumStdoutBufferBytes: 16)
+        defer {
+            harness.session.observeExit()
+            harness.session.requestCleanup()
+            _ = harness.session.waitForRetirement(timeout: 1)
+            try? harness.stdinPipe.fileHandleForReading.close()
+            try? harness.stdoutPipe.fileHandleForWriting.close()
+            try? harness.stderrPipe.fileHandleForWriting.close()
+        }
+
+        let firstBurst = Data("0123456789abcdefABCDEFGHIJKLMNOP".utf8)
+        try writeAllToPipe(fd: harness.stdoutPipe.fileHandleForWriting.fileDescriptor, data: firstBurst)
+        XCTAssertTrue(waitUntil {
+            harness.session.isStdoutSourceSuspended && harness.session.bufferedStdoutByteCount == 16
+        }, "Stdout DispatchSourceRead must suspend at the configured buffer cap.")
+
+        let firstChunk = try harness.session.readStdoutChunk(deadline: .now() + 1)
+        XCTAssertEqual(firstChunk, Data("0123456789abcdef".utf8))
+        let secondChunk = try harness.session.readStdoutChunk(deadline: .now() + 1)
+        XCTAssertEqual(secondChunk, Data("ABCDEFGHIJKLMNOP".utf8))
+
+        // Refill past cap so the source is suspended again, then cancel and retire while suspended.
+        try writeAllToPipe(fd: harness.stdoutPipe.fileHandleForWriting.fileDescriptor, data: firstBurst)
+        XCTAssertTrue(waitUntil {
+            harness.session.isStdoutSourceSuspended && harness.session.bufferedStdoutByteCount == 16
+        })
+
+        harness.session.observeExit()
+        harness.session.requestCleanup()
+        XCTAssertTrue(harness.session.waitForRetirement(timeout: 1))
+        XCTAssertTrue(harness.session.isRetired)
+        XCTAssertEqual(harness.session.activeReadSourceCount, 0)
+        XCTAssertFalse(harness.session.isStdoutSourceSuspended)
+    }
+
+    func testStderrDrainsIntoRingBufferAndRetiresWithInheritedWriteDescriptors() throws {
+        let harness = try monitoredSession()
+        defer {
+            try? harness.stdinPipe.fileHandleForReading.close()
+            try? harness.stdoutPipe.fileHandleForWriting.close()
+            try? harness.stderrPipe.fileHandleForWriting.close()
+        }
+
+        let message = Data("worker diagnostic line\n".utf8)
+        try writeAllToPipe(fd: harness.stderrPipe.fileHandleForWriting.fileDescriptor, data: message)
+        XCTAssertTrue(waitUntil { harness.session.stderrTail().contains("worker diagnostic line") })
+
+        // Keep stdout and stderr write descriptors open to simulate an inherited grandchild FD.
+        harness.session.observeExit()
+        harness.session.requestCleanup()
+        XCTAssertTrue(harness.session.waitForRetirement(timeout: 1))
+        XCTAssertTrue(harness.session.isRetired)
+        XCTAssertEqual(harness.session.activeReadSourceCount, 0)
+    }
+
+    func testPythonBridgeReadResponsePropagatesTimeoutDeadlineAndQuarantinesChild() throws {
+        let controller = TimeoutProbingBridgeController()
+        let bridge = PythonBridge(controller: controller, operationTimeout: 0.2, childExitTimeout: 1)
+        let config = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        try bridge.start(configuration: config)
+
+        let beforeCall = DispatchTime.now()
+        XCTAssertThrowsError(try bridge.search(query: "stalled", topK: 1)) { error in
+            guard case BridgeError.transportUncertain(let detail) = error else {
+                return XCTFail("Expected BridgeError.transportUncertain, got \(error)")
+            }
+            XCTAssertEqual(detail, "pipe_read_timeout")
+        }
+
+        let observedDeadline = try XCTUnwrap(controller.lastObservedDeadline)
+        XCTAssertGreaterThan(observedDeadline.uptimeNanoseconds, beforeCall.uptimeNanoseconds)
+        XCTAssertEqual(controller.interruptCount, 1, "Timeout must quarantine and interrupt the stalled child.")
+        XCTAssertEqual(controller.cleanupCount, 1)
+        XCTAssertFalse(controller.isRunning)
+    }
+
+    func testRapidStartStopSessionCyclesRetireCleanly() throws {
+        for _ in 0..<25 {
+            let harness = try monitoredSession(maximumStdoutBufferBytes: 64)
+            try writeAllToPipe(
+                fd: harness.stdoutPipe.fileHandleForWriting.fileDescriptor,
+                data: Data(repeating: 0x61, count: 64)
+            )
+            harness.session.observeExit()
+            harness.session.requestCleanup()
+            XCTAssertTrue(harness.session.waitForRetirement(timeout: 1))
+            XCTAssertTrue(harness.session.isRetired)
+            XCTAssertEqual(harness.session.activeReadSourceCount, 0)
+            try? harness.stdinPipe.fileHandleForReading.close()
+            try? harness.stdoutPipe.fileHandleForWriting.close()
+            try? harness.stderrPipe.fileHandleForWriting.close()
+        }
+    }
+}
+
+private final class TimeoutProbingBridgeController: BridgeChildController, @unchecked Sendable {
+    private let lock = NSLock()
+    private var running = false
+    private var generation: UUID?
+    private var recordedDeadline: DispatchTime?
+    private var interrupts = 0
+    private var cleanups = 0
+
+    var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
+    var lastObservedDeadline: DispatchTime? { lock.lock(); defer { lock.unlock() }; return recordedDeadline }
+    var interruptCount: Int { lock.lock(); defer { lock.unlock() }; return interrupts }
+    var cleanupCount: Int { lock.lock(); defer { lock.unlock() }; return cleanups }
+
+    func start(configuration: BridgeLaunchConfiguration, generation: UUID) throws -> UUID {
+        lock.lock(); defer { lock.unlock() }
+        self.generation = generation
+        self.running = true
+        return generation
+    }
+
+    func writeRequest(_ request: Data, generation: UUID) throws {
+        lock.lock(); defer { lock.unlock() }
+        guard running, self.generation == generation else { throw BridgeError.notRunning }
+    }
+
+    func readChunk(generation: UUID) throws -> Data {
+        throw BridgeError.transportUncertain("unexpected_undeadlined_read")
+    }
+
+    func readChunk(generation: UUID, deadline: DispatchTime) throws -> Data {
+        lock.lock()
+        recordedDeadline = deadline
+        lock.unlock()
+        throw BridgeError.transportUncertain("pipe_read_timeout")
+    }
+
+    func interruptAndWait(timeout: TimeInterval, generation: UUID?) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let generation, self.generation == generation else { return false }
+        interrupts += 1
+        running = false
+        return true
+    }
+
+    @discardableResult
+    func cleanupAfterExit(generation: UUID?) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let generation, self.generation == generation else { return false }
+        cleanups += 1
+        running = false
+        self.generation = nil
+        return true
+    }
 }
 
 private final class LockedExitResults: @unchecked Sendable {
