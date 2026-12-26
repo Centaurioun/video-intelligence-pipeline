@@ -28,6 +28,22 @@ class TechnicalQCReport:
                                   "audio observation", "provider/cloud inference"]}
 
 
+_FAIL_REASONS = frozenset({"OUTPUT_TIMING_CONTRADICTION", "VERIFIER_NOT_PASS", "INVALID_SCOPE"})
+
+
+def _check_result(reasons: list[str], check_reasons: tuple[str, ...]) -> str:
+    matched = set(check_reasons).intersection(reasons)
+    if matched & _FAIL_REASONS:
+        return "FAIL"
+    return "BLOCKED" if matched else "PASS"
+
+
+def _overall_status(reasons: list[str]) -> str:
+    if _FAIL_REASONS.intersection(reasons):
+        return "FAIL"
+    return "BLOCKED" if reasons else "PASS"
+
+
 class TechnicalQC:
     @staticmethod
     def evaluate(verification: PreviewVerification, *, measured_output_streams: int | None = None,
@@ -55,15 +71,15 @@ class TechnicalQC:
             reasons.append("EXPECTED_DURATION_NOT_BOUND")
         elif verification.measured_output_duration_ticks != verification.expected_output_duration_ticks:
             reasons.append("OUTPUT_TIMING_CONTRADICTION")
-        status = "PASS" if not reasons else "BLOCKED"
+        status = _overall_status(reasons)
         checks = tuple(
-            {"check": name, "result": "BLOCKED" if blocked else "PASS", "evidence_class": "MEASURED"}
-            for name, blocked in (
-                ("independent_verification", any(r in reasons for r in ("VERIFIER_NOT_PASS", "VERIFIER_NOT_INDEPENDENT"))),
-                ("output_stream_identity", "OUTPUT_STREAM_NOT_OBSERVED" in reasons),
-                ("output_timing", any(r in reasons for r in ("OUTPUT_TIMING_NOT_OBSERVED", "EXPECTED_DURATION_NOT_BOUND", "OUTPUT_TIMING_CONTRADICTION"))),
-                ("nonproduction_scope", "INVALID_SCOPE" in reasons),
-                ("attempt_identity", "ATTEMPT_MISMATCH" in reasons),
+            {"check": name, "result": _check_result(reasons, check_reasons), "evidence_class": "MEASURED"}
+            for name, check_reasons in (
+                ("independent_verification", ("VERIFIER_NOT_PASS", "VERIFIER_NOT_INDEPENDENT")),
+                ("output_stream_identity", ("OUTPUT_STREAM_NOT_OBSERVED",)),
+                ("output_timing", ("OUTPUT_TIMING_NOT_OBSERVED", "EXPECTED_DURATION_NOT_BOUND", "OUTPUT_TIMING_CONTRADICTION")),
+                ("nonproduction_scope", ("INVALID_SCOPE",)),
+                ("attempt_identity", ("ATTEMPT_MISMATCH",)),
             )
         )
         return TechnicalQCReport(status, verification.artifact_id, tuple(reasons), checks, attempt_id=bound_attempt if isinstance(bound_attempt, str) else "")

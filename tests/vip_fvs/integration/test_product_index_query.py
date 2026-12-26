@@ -397,16 +397,20 @@ def test_supported_cli_indexes_then_queries_persisted_fixture_in_fresh_processes
         "--top-k", "1", "--fake-embedder", "--model-profile-json", str(profile_path),
     ], cwd=repo, env=env, check=True, capture_output=True, text=True)
     query_result = json.loads(queried.stdout)
+    assert query_result["schema"] == "vip_fvs.query_result.v2"
+    assert query_result["operation"] == "query-local"
     assert query_result["runtime_mode"] == "fake"
     assert query_result["generation_id"] == index_result["generation_id"]
     assert query_result["space_id"] == index_result["space_id"]
     assert query_result["query_count"] == 1
-    hit = query_result["hits"][0]
-    assert hit["rank"] == 1
-    assert hit["location_kind"] == "POINT"
-    assert hit["source_sha256"] == source_digest
-    assert isinstance(hit["pts"], int) and hit["pts"] >= 0
-    assert hit["timebase_num"] > 0 and hit["timebase_den"] > 0
+    candidate = query_result["candidates"][0]
+    assert candidate["rank"] == 1
+    assert candidate["candidate_type"] == "POINT"
+    assert candidate["evidence_class"] == "MATCHED"
+    assert candidate["binding_eligible"] is False
+    assert candidate["source_sha256"] == source_digest
+    assert isinstance(candidate["source_sample_pts"], int) and candidate["source_sample_pts"] >= 0
+    assert candidate["source_timebase_num"] > 0 and candidate["source_timebase_den"] > 0
 
     mismatched_profile = dict(profile, frozen_revision="2" * 40)
     mismatched_profile_path = tmp_path / "mismatched-synthetic-profile.json"
@@ -417,7 +421,11 @@ def test_supported_cli_indexes_then_queries_persisted_fixture_in_fresh_processes
         "--fake-embedder", "--model-profile-json", str(mismatched_profile_path),
     ], cwd=repo, env=env, capture_output=True, text=True, check=False)
     assert refused.returncode != 0
-    assert json.loads(refused.stdout)["error_code"] == "PRODUCT_COMMAND_FAILED"
+    refused_payload = json.loads(refused.stdout)
+    assert refused_payload["schema"] == "vip_fvs.cli_error.v1"
+    assert refused_payload["command"] == "query-local"
+    assert refused_payload["error_code"] != "PRODUCT_COMMAND_FAILED"
+    assert isinstance(refused_payload["details"], dict)
 
 def test_product_summaries_are_compact_deterministic_json(tmp_path: Path) -> None:
     import vip_fvs.coordinator as coordinator
