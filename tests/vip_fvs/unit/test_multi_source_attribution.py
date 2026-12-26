@@ -836,9 +836,7 @@ def test_source_manifest_recovery_propagates_link_hardlink_and_escape_errors(
         )
 
 
-def test_retrieve_multi_source_attestation_fails_closed_without_multi_location_query(
-    tmp_path: Path,
-) -> None:
+def _make_single_source_attestation_fixture(tmp_path: Path):
     media_dir = tmp_path / "media"
     media_dir.mkdir()
     p1 = media_dir / "one.mp4"
@@ -857,143 +855,124 @@ def test_retrieve_multi_source_attestation_fails_closed_without_multi_location_q
     )
     rt = _runtime()
     spec = model_space.build_generation_spec(rt.semantic_space)
+    return p1, b1, m_v1_1, rt, spec
+
+
+class _ThreeMethodAttestationSpyEngine:
+    def __init__(self, spec, source_path: Path, source_sha256: str) -> None:
+        self._spec = spec
+        self._source_path = str(source_path)
+        self._source_sha256 = source_sha256
+        self.query_calls = 0
+
+    def build_generation_spec(self, space):
+        return self._spec
+
+    def index_source(self, *args, **kwargs):
+        raise AssertionError
+
+    def query(self, index_root, live_spec, texts, text_embedder, *, top_k):
+        self.query_calls += 1
+        hit = SimpleNamespace(
+            query="red", rank=1, score=0.9, row_id=0,
+            source_path=self._source_path, source_sha256=self._source_sha256,
+            pts=10, timebase_num=1, timebase_den=25,
+            timestamp_human="00:00:00.400", thumbnail_path=None,
+            thumbnail_status="MISSING", stream_index=0,
+        )
+        return {t: (hit,) for t in texts}
+
+
+class _NonCallableMultiAttestationSpyEngine(_ThreeMethodAttestationSpyEngine):
+    query_multi_locations = None
+
+
+class _FourMethodAttestationSpyEngine(_ThreeMethodAttestationSpyEngine):
+    def __init__(self, spec, source_path: Path, source_sha256: str) -> None:
+        super().__init__(spec, source_path, source_sha256)
+        self.received_attestations: list[str | None] = []
+
+    def query(self, index_root, live_spec, texts, text_embedder, *, top_k):
+        self.query_calls += 1
+        raise AssertionError("engine.query must not be called")
+
+    def query_multi_locations(
+        self,
+        index_root,
+        live_spec,
+        texts,
+        text_embedder,
+        *,
+        top_k,
+        expected_attestation_sha256=None,
+    ):
+        self.received_attestations.append(expected_attestation_sha256)
+        hit = LocatedSearchHit(
+            query="red", rank=1, score=0.9, row_id=0,
+            source_path=self._source_path, registered_locations=(self._source_path,),
+            source_sha256=self._source_sha256, pts=10, timebase_num=1, timebase_den=25,
+            timestamp_human="00:00:00.400", thumbnail_path=None,
+            thumbnail_status="MISSING", stream_index=0,
+        )
+        return {t: (hit,) for t in texts}
+
+
+def test_retrieve_multi_source_attestation_fails_closed_without_multi_location_query(
+    tmp_path: Path,
+) -> None:
+    p1, b1, m_v1_1, rt, spec = _make_single_source_attestation_fixture(tmp_path)
     expected_digest = "a" * 64
 
-    class _ThreeMethodSpyEngine:
-        def __init__(self) -> None:
-            self.query_calls = 0
-
-        def build_generation_spec(self, space):
-            return spec
-
-        def index_source(self, *args, **kwargs):
-            raise AssertionError
-
-        def query(self, index_root, live_spec, texts, text_embedder, *, top_k):
-            self.query_calls += 1
-            hit = SimpleNamespace(
-                query="red", rank=1, score=0.9, row_id=0,
-                source_path=str(p1), source_sha256=b1.source_sha256,
-                pts=10, timebase_num=1, timebase_den=25,
-                timestamp_human="00:00:00.400", thumbnail_path=None,
-                thumbnail_status="MISSING", stream_index=0,
-            )
-            return {t: (hit,) for t in texts}
-
-    class _NonCallableMultiSpyEngine(_ThreeMethodSpyEngine):
-        query_multi_locations = None
-
-    class _FourMethodSpyEngine:
-        def __init__(self) -> None:
-            self.query_calls = 0
-            self.received_attestations: list[str | None] = []
-
-        def build_generation_spec(self, space):
-            return spec
-
-        def index_source(self, *args, **kwargs):
-            raise AssertionError
-
-        def query(self, index_root, live_spec, texts, text_embedder, *, top_k):
-            self.query_calls += 1
-            raise AssertionError("engine.query must not be called")
-
-        def query_multi_locations(
-            self,
-            index_root,
-            live_spec,
-            texts,
-            text_embedder,
-            *,
-            top_k,
-            expected_attestation_sha256=None,
-        ):
-            self.received_attestations.append(expected_attestation_sha256)
-            hit = LocatedSearchHit(
-                query="red", rank=1, score=0.9, row_id=0,
-                source_path=str(p1), registered_locations=(str(p1),),
-                source_sha256=b1.source_sha256, pts=10, timebase_num=1, timebase_den=25,
-                timestamp_human="00:00:00.400", thumbnail_path=None,
-                thumbnail_status="MISSING", stream_index=0,
-            )
-            return {t: (hit,) for t in texts}
-
-    # 1. Default path (allow_verified_multi_occurrence_attribution=False) must fail closed
-    # before calling engine.query when engine.query lacks expected_attestation_sha256.
-    default_spy_3 = _ThreeMethodSpyEngine()
+    default_spy_3 = _ThreeMethodAttestationSpyEngine(spec, p1, b1.source_sha256)
     with pytest.raises(ValueError, match="ENGINE_ATTESTATION_UNSUPPORTED"):
         multi_source_retrieval.retrieve_multi_source(
-            tmp_path / "no_idx",
-            m_v1_1,
-            "red",
-            runtime=rt,
-            semantic_space=rt.semantic_space,
-            engine=default_spy_3,
-            top_k=1,
+            tmp_path / "no_idx", m_v1_1, "red",
+            runtime=rt, semantic_space=rt.semantic_space, engine=default_spy_3, top_k=1,
             allow_verified_multi_occurrence_attribution=False,
             expected_attestation_sha256=expected_digest,
         )
     assert default_spy_3.query_calls == 0
 
-    default_spy_4 = _FourMethodSpyEngine()
+    default_spy_4 = _FourMethodAttestationSpyEngine(spec, p1, b1.source_sha256)
     with pytest.raises(ValueError, match="ENGINE_ATTESTATION_UNSUPPORTED"):
         multi_source_retrieval.retrieve_multi_source(
-            tmp_path / "no_idx",
-            m_v1_1,
-            "red",
-            runtime=rt,
-            semantic_space=rt.semantic_space,
-            engine=default_spy_4,
-            top_k=1,
+            tmp_path / "no_idx", m_v1_1, "red",
+            runtime=rt, semantic_space=rt.semantic_space, engine=default_spy_4, top_k=1,
             allow_verified_multi_occurrence_attribution=False,
             expected_attestation_sha256=expected_digest,
         )
     assert default_spy_4.query_calls == 0
     assert default_spy_4.received_attestations == []
 
-    # 2. Opt-in path on 3-method engine (missing query_multi_locations) must fail closed
-    # before calling engine.query.
-    fallback_spy = _ThreeMethodSpyEngine()
-    with pytest.raises(ValueError, match="ENGINE_ATTESTATION_UNSUPPORTED"):
-        multi_source_retrieval.retrieve_multi_source(
-            tmp_path / "no_idx",
-            m_v1_1,
-            "red",
-            runtime=rt,
-            semantic_space=rt.semantic_space,
-            engine=fallback_spy,
-            top_k=1,
-            allow_verified_multi_occurrence_attribution=True,
-            expected_attestation_sha256=expected_digest,
-        )
-    assert fallback_spy.query_calls == 0
 
-    # 2b. Opt-in path on engine with non-callable query_multi_locations must also fail closed.
-    non_callable_spy = _NonCallableMultiSpyEngine()
-    with pytest.raises(ValueError, match="ENGINE_ATTESTATION_UNSUPPORTED"):
-        multi_source_retrieval.retrieve_multi_source(
-            tmp_path / "no_idx",
-            m_v1_1,
-            "red",
-            runtime=rt,
-            semantic_space=rt.semantic_space,
-            engine=non_callable_spy,
-            top_k=1,
-            allow_verified_multi_occurrence_attribution=True,
-            expected_attestation_sha256=expected_digest,
-        )
-    assert non_callable_spy.query_calls == 0
+def test_retrieve_multi_source_opt_in_attestation_fails_closed_without_callable_multi_query(
+    tmp_path: Path,
+) -> None:
+    p1, b1, m_v1_1, rt, spec = _make_single_source_attestation_fixture(tmp_path)
+    expected_digest = "a" * 64
 
-    # 3. Opt-in path on 4-method engine with callable query_multi_locations forwards digest unchanged.
-    verified_spy = _FourMethodSpyEngine()
+    for spy_cls in (_ThreeMethodAttestationSpyEngine, _NonCallableMultiAttestationSpyEngine):
+        spy = spy_cls(spec, p1, b1.source_sha256)
+        with pytest.raises(ValueError, match="ENGINE_ATTESTATION_UNSUPPORTED"):
+            multi_source_retrieval.retrieve_multi_source(
+                tmp_path / "no_idx", m_v1_1, "red",
+                runtime=rt, semantic_space=rt.semantic_space, engine=spy, top_k=1,
+                allow_verified_multi_occurrence_attribution=True,
+                expected_attestation_sha256=expected_digest,
+            )
+        assert spy.query_calls == 0
+
+
+def test_retrieve_multi_source_opt_in_attestation_forwards_digest_to_multi_location_query(
+    tmp_path: Path,
+) -> None:
+    p1, b1, m_v1_1, rt, spec = _make_single_source_attestation_fixture(tmp_path)
+    expected_digest = "a" * 64
+    verified_spy = _FourMethodAttestationSpyEngine(spec, p1, b1.source_sha256)
+
     res = multi_source_retrieval.retrieve_multi_source(
-        tmp_path / "no_idx",
-        m_v1_1,
-        "red",
-        runtime=rt,
-        semantic_space=rt.semantic_space,
-        engine=verified_spy,
-        top_k=1,
+        tmp_path / "no_idx", m_v1_1, "red",
+        runtime=rt, semantic_space=rt.semantic_space, engine=verified_spy, top_k=1,
         allow_verified_multi_occurrence_attribution=True,
         expected_attestation_sha256=expected_digest,
     )
