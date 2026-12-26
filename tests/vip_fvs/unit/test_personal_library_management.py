@@ -145,39 +145,115 @@ def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
     assert captured == {"library_id": key, "query": "dance", "top_k": 10}
 
 
-def test_library_reconcile_transitions_interrupted_uncertain_to_failed_and_unblocks_retry(management):
+def test_library_reconcile_fails_closed_without_authenticated_reconcile_callback(management):
     from vip_fvs.personal_library_jobs import JobError, reconcile_interrupted_job
 
     service, folder = management
+    assert service._reconcile is None
+    assert not hasattr(service, "_default_reconcile_job")
     enqueued = []
     service.enqueue = lambda lib: enqueued.append(lib.library_id) or service.jobs.create_job(
         lib.library_id, unit_ids=("u-retry",)
     )
     key = service.desktop("library_create", {"path": str(folder)})["library_id"]
     job = service.jobs.create_job(key, unit_ids=("u-1", "u-2"))
-    service.jobs.transition(job.job_id, "RUNNING", execution_id="exec-mgmt-1")
+    service.jobs.transition(job.job_id, "RUNNING", execution_id="exec-mgmt-unauth")
     service.jobs.checkpoint(job.job_id, "u-1", artifact_ref="art-1")
     reconcile_interrupted_job(service.jobs, job.job_id, owner=None)
     assert service.jobs.get(job.job_id).state == "INTERRUPTED_UNCERTAIN"
 
-    with pytest.raises(JobError, match="JOB_EXECUTION_UNRESOLVED"):
-        service.desktop("library_retry", {"library_id": key, "job_id": job.job_id})
-
+    with pytest.raises(ValueError, match="LIBRARY_RECONCILE_DENIED"):
+        service.desktop("library_reconcile", {"library_id": key, "job_id": job.job_id})
     with pytest.raises(ValueError, match="LIBRARY_RECONCILE_DENIED"):
         service.desktop("library_reconcile", {
-            "library_id": key, "job_id": job.job_id, "execution_id": "wrong-exec",
+            "library_id": key, "job_id": job.job_id, "execution_id": "exec-mgmt-unauth",
         })
 
-    reconciled = service.desktop("library_reconcile", {"library_id": key, "job_id": job.job_id})
-    assert reconciled == {
-        "status": "OK",
-        "library_id": key,
-        "job_id": job.job_id,
-        "state": "FAILED",
-    }
+    assert service.jobs.get(job.job_id).state == "INTERRUPTED_UNCERTAIN"
     assert service.jobs.checkpoint_refs(job.job_id) == {"u-1": "art-1"}
+    with pytest.raises(JobError, match="JOB_EXECUTION_UNRESOLVED"):
+        service.desktop("library_retry", {"library_id": key, "job_id": job.job_id})
+    assert enqueued == []
 
-    retried = service.desktop("library_retry", {"library_id": key, "job_id": job.job_id})
-    assert retried["status"] == "OK"
-    assert retried["state"] == "QUEUED"
-    assert enqueued == [key]
+
+def test_library_reconcile_transitions_interrupted_uncertain_to_failed_and_unblocks_retry(
+    tmp_path,
+):
+    from persistent_local_index.storage import WriterLock
+    from vip_fvs.personal_library_jobs import (
+        ExecutionObservation, JobError, reconcile_interrupted_job,
+    )
+    from vip_fvs.personal_library_management import LibraryManagement
+
+    registry = PersonalLibraryRegistry(tmp_path / "registry")
+    jobs = JobStore(tmp_path / "jobs")
+    folder = tmp_path / "generated"
+    folder.mkdir()
+    state_dir = tmp_path / "state"
+    state_dir.mkdir()
+    try:
+        enqueued = []
+
+        def authenticated_reconcile(library_id: str, job_id: str, execution_id: str):
+            with WriterLock(state_dir / "preparation.lock"):
+                lifetime = f"reconcile:{execution_id}"
+
+                class _AuthenticatedOwner:
+                    def inspect(self, jid: str, eid: str) -> ExecutionObservation:
+                        matched = (jid == job_id and eid == execution_id)
+                        return ExecutionObservation(
+                            authority_confirmed=matched,
+                            job_id=jid,
+                            execution_id=eid,
+                            running=False,
+                            controller_lifetime=lifetime if matched else None,
+                        )
+
+                return jobs.reconcile_interrupted(
+                    job_id,
+                    _AuthenticatedOwner(),
+                    library_id=library_id,
+                    execution_id=execution_id,
+                    controller_lifetime=lifetime,
+                    lock_free_confirmed=True,
+                    preparation_lock_free=True,
+                )
+
+        service = LibraryManagement(
+            registry, jobs, tmp_path / "index", (folder,),
+            enqueue=lambda lib: enqueued.append(lib.library_id) or jobs.create_job(
+                lib.library_id, unit_ids=("u-retry",)
+            ),
+            reconcile=authenticated_reconcile,
+        )
+        key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+        job = jobs.create_job(key, unit_ids=("u-1", "u-2"))
+        jobs.transition(job.job_id, "RUNNING", execution_id="exec-mgmt-1")
+        jobs.checkpoint(job.job_id, "u-1", artifact_ref="art-1")
+        reconcile_interrupted_job(jobs, job.job_id, owner=None)
+        assert jobs.get(job.job_id).state == "INTERRUPTED_UNCERTAIN"
+
+        with pytest.raises(JobError, match="JOB_EXECUTION_UNRESOLVED"):
+            service.desktop("library_retry", {"library_id": key, "job_id": job.job_id})
+
+        with pytest.raises(ValueError, match="LIBRARY_RECONCILE_DENIED"):
+            service.desktop("library_reconcile", {
+                "library_id": key, "job_id": job.job_id, "execution_id": "wrong-exec",
+            })
+
+        reconciled = service.desktop("library_reconcile", {"library_id": key, "job_id": job.job_id})
+        assert reconciled == {
+            "status": "OK",
+            "library_id": key,
+            "job_id": job.job_id,
+            "state": "FAILED",
+        }
+        assert jobs.checkpoint_refs(job.job_id) == {"u-1": "art-1"}
+
+        retried = service.desktop("library_retry", {"library_id": key, "job_id": job.job_id})
+        assert retried["status"] == "OK"
+        assert retried["state"] == "QUEUED"
+        assert enqueued == [key]
+    finally:
+        registry.close()
+        jobs.close()

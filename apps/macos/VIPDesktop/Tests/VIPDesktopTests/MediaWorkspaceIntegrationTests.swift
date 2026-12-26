@@ -1880,4 +1880,101 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         XCTAssertNil(outOfRangeModel.player)
     }
 
+    func testPlayVideoHitOriginalSourceFailsClosedOnEditListGapOverlapAndWarpAnomalies() async throws {
+        let hit = BridgeVideoHit(
+            rank: 1,
+            score: 0.9,
+            representation_kind: "VIDEO_WINDOW",
+            generation_id: "g-1",
+            revision_id: "r-1",
+            video_space_id: "vs-1",
+            vector_row_id: 1,
+            expected_ordinal: 0,
+            window_fingerprint: String(repeating: "d", count: 64),
+            source_sha256: String(repeating: "a", count: 64),
+            stream_index: 0,
+            start_pts: 9001,
+            end_pts_exclusive: 18001,
+            timebase_num: 1001,
+            timebase_den: 30000,
+            evidence_class: "MATCHED",
+            binding_eligible: true,
+            occurrence_id: "occ-1",
+            source_revision_id: "rev-1",
+            occurrence_bindings: nil
+        )
+        let anomalies: [(String, [PlaybackSegmentMapping])] = [
+            ("empty-segment", []),
+            ("gap", [
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: .zero, duration: CMTime(value: 100, timescale: 1)),
+                    target: CMTimeRange(start: .zero, duration: CMTime(value: 100, timescale: 1))),
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: CMTime(value: 100, timescale: 1), duration: CMTime(value: 400, timescale: 1)),
+                    target: CMTimeRange(start: CMTime(value: 110, timescale: 1), duration: CMTime(value: 400, timescale: 1))),
+            ]),
+            ("overlap", [
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: .zero, duration: CMTime(value: 200, timescale: 1)),
+                    target: CMTimeRange(start: .zero, duration: CMTime(value: 200, timescale: 1))),
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: CMTime(value: 200, timescale: 1), duration: CMTime(value: 400, timescale: 1)),
+                    target: CMTimeRange(start: CMTime(value: 190, timescale: 1), duration: CMTime(value: 400, timescale: 1))),
+            ]),
+            ("warped", [
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: .zero, duration: CMTime(value: 600, timescale: 1)),
+                    target: CMTimeRange(start: .zero, duration: CMTime(value: 500, timescale: 1))),
+            ]),
+            ("empty-edit-list-at-target", [
+                PlaybackSegmentMapping(isEmpty: true,
+                    source: CMTimeRange(start: .zero, duration: .zero),
+                    target: CMTimeRange(start: .zero, duration: CMTime(value: 400, timescale: 1))),
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: .zero, duration: CMTime(value: 200, timescale: 1)),
+                    target: CMTimeRange(start: CMTime(value: 400, timescale: 1), duration: CMTime(value: 200, timescale: 1))),
+            ]),
+        ]
+        for (label, segments) in anomalies {
+            let child = AcknowledgementBarrierChild(imageData: Data())
+            var seekInvoked = false
+            let model = configuredModel(
+                child: child,
+                seekPlaybackPlayer: { _, _, completion in
+                    seekInvoked = true
+                    completion(true)
+                },
+                loadPlaybackTrackSegments: { _ in segments }
+            )
+            model.selectedVideoHit = hit
+            model.playVideoHitOriginalSource(hit)
+            for _ in 0..<300 where model.isWorking {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            XCTAssertFalse(seekInvoked, "Anomalous segment mapping '\(label)' must fail closed without calling seekPlaybackPlayer.")
+            XCTAssertNil(model.player, "Anomalous segment mapping '\(label)' must leave player nil.")
+            XCTAssertTrue(model.previewStatus.contains("Original source playback unavailable"),
+                          "Unexpected previewStatus for '\(label)': \(model.previewStatus)")
+        }
+
+        // Valid contiguous segment succeeds.
+        let validChild = AcknowledgementBarrierChild(imageData: Data())
+        var validSeekTime: CMTime?
+        let validModel = configuredModel(
+            child: validChild,
+            seekPlaybackPlayer: { _, time, completion in
+                validSeekTime = time
+                completion(true)
+            }
+        )
+        validModel.selectedVideoHit = hit
+        validModel.playVideoHitOriginalSource(hit)
+        for _ in 0..<300 where validModel.isWorking {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertNotNil(validModel.player)
+        XCTAssertNotNil(validSeekTime)
+        XCTAssertTrue(validModel.previewStatus.contains("completed"))
+    }
+
 }

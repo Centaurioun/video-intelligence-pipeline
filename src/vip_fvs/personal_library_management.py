@@ -73,32 +73,6 @@ class LibraryManagement:
                 raise ValueError("LIBRARY_ROOT_INVALID")
             self._roots[path.resolve()] = path.stat()
 
-    def _default_reconcile_job(self, library_id: str, job_id: str, execution_id: str):
-        from .personal_library_jobs import ExecutionObservation
-
-        lifetime = f"management:{execution_id}"
-
-        class _StoppedOwner:
-            def inspect(self, jid: str, eid: str) -> ExecutionObservation:
-                matched = (jid == job_id and eid == execution_id)
-                return ExecutionObservation(
-                    authority_confirmed=matched,
-                    job_id=jid,
-                    execution_id=eid,
-                    running=False,
-                    controller_lifetime=lifetime if matched else None,
-                )
-
-        return self.jobs.reconcile_interrupted(
-            job_id,
-            _StoppedOwner(),
-            library_id=library_id,
-            execution_id=execution_id,
-            controller_lifetime=lifetime,
-            lock_free_confirmed=True,
-            preparation_lock_free=True,
-        )
-
     def _available(self, path):
         try:
             return (path in self._roots and not path.is_symlink() and path.resolve() == path
@@ -239,14 +213,13 @@ class LibraryManagement:
             if exec_id is not None and exec_id != job.execution_id:
                 raise ValueError("LIBRARY_RECONCILE_DENIED")
             if job.state == "INTERRUPTED_UNCERTAIN":
+                if self._reconcile is None:
+                    raise ValueError("LIBRARY_RECONCILE_DENIED")
                 effective_exec_id = exec_id if exec_id is not None else job.execution_id
                 if not isinstance(effective_exec_id, str) or not effective_exec_id:
                     raise ValueError("LIBRARY_RECONCILE_DENIED")
                 try:
-                    if self._reconcile is not None:
-                        job = self._reconcile(key, job.job_id, effective_exec_id)
-                    else:
-                        job = self._default_reconcile_job(key, job.job_id, effective_exec_id)
+                    job = self._reconcile(key, job.job_id, effective_exec_id)
                 except ValueError:
                     raise
                 except Exception as exc:

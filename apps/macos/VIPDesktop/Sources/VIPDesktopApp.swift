@@ -3351,7 +3351,7 @@ final class DiscoveryModel: ObservableObject {
             previewStatus = "Original playback is unavailable because this result is not binding eligible or source identity is unavailable."
             return
         }
-        guard let target = sourcePTSAsCMTime(
+        guard let presentationTime = sourcePTSAsCMTime(
             pts: hit.start_pts,
             timebaseNumerator: hit.timebase_num,
             timebaseDenominator: hit.timebase_den
@@ -3390,7 +3390,36 @@ final class DiscoveryModel: ObservableObject {
                     setPlaybackFailure("Original source playback unavailable.", for: owner)
                     return
                 }
-                let player = makePlaybackPlayer(URL(fileURLWithPath: locator))
+                let assetURL = URL(fileURLWithPath: locator)
+                let target: CMTime
+                if let loadPlaybackTrackSegments {
+                    let segments = try await loadPlaybackTrackSegments(assetURL)
+                    guard let mapped = PlaybackController.mapPresentationTimeToTarget(
+                        presentationTime, segments: segments
+                    ) else {
+                        throw BridgeError.invalidPayload
+                    }
+                    target = mapped
+                } else {
+                    let asset = AVURLAsset(url: assetURL)
+                    guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+                        throw BridgeError.invalidPayload
+                    }
+                    let segments = try await track.load(.segments)
+                    guard let mapped = PlaybackController.mapPresentationTimeToTarget(
+                        presentationTime, trackSegments: segments
+                    ) else {
+                        throw BridgeError.invalidPayload
+                    }
+                    target = mapped
+                }
+                guard startupContextID == requestContextID,
+                      startupSettings == settings,
+                      selectedVideoHit?.id == hit.id else {
+                    setPlaybackFailure("Original source playback unavailable.", for: owner)
+                    return
+                }
+                let player = makePlaybackPlayer(assetURL)
                 bindPlayer(player, to: owner)
                 previewStatus = SourceTimingFormatting.seekInProgress(
                     pts: hit.start_pts,
