@@ -327,6 +327,17 @@ def validate_library_query(query, top_k):
         raise ValueError("LIBRARY_QUERY_TOO_LONG")
 
 
+def compatibility_digest(identity) -> str:
+    """Compute canonical compatibility SHA-256 over space, policy, and runtime identity."""
+    return hashlib.sha256(
+        canonical_bytes({
+            "video_space_id": identity.video_space_id,
+            "video_policy_id": identity.video_policy_id,
+            "runtime_identity": identity.runtime_identity,
+        })
+    ).hexdigest()
+
+
 def _validate_search_client(identity, client):
     if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
         from .personal_production import production_release
@@ -427,13 +438,7 @@ def search(index, library_id, jobs, client, query, *, top_k):
     ]
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"
-    compatibility_sha256 = hashlib.sha256(
-        canonical_bytes({
-            "video_space_id": identity.video_space_id,
-            "video_policy_id": identity.video_policy_id,
-            "runtime_identity": identity.runtime_identity,
-        })
-    ).hexdigest()
+    compatibility_sha256 = compatibility_digest(identity)
     return dict(
         generation=manifest.sha256,
         generation_id=identity.video_generation_id,
