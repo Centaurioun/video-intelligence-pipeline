@@ -1042,32 +1042,17 @@ def _build_real_model_spec_and_space(args: Any) -> tuple[Any, Any]:
         TEXT_PREPROCESSING_CONTRACT,
         SemanticSpace,
         digest_image_preprocessing_assets,
-        digest_processor_assets,
     )
-    from persistent_local_index.siglip2_native import (
-        AUTHENTIC_TEXT_CONTRACT,
-        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
-    )
+    from persistent_local_index.siglip2_native import AUTHENTIC_TEXT_CONTRACT
+    from ._prepare_real_helpers import digest_real_processor_assets, is_real_siglip2_args
 
     root = Path(args.model_root).resolve(strict=False)
     if not root.is_dir():
         raise ValueError("MODEL_ROOT_NOT_FOUND")
 
-    is_siglip2 = (
-        getattr(args, "model_identity", None) == "google/siglip2-base-patch16-224"
-        or getattr(args, "weights_sha256", None) == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
-        or (root / "tokenizer.model").is_file()
-    )
-
+    is_siglip2 = is_real_siglip2_args(args, root)
     processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
-    try:
-        if processor_assets is not None:
-            processor_digest = digest_processor_assets(root, asset_names=processor_assets)
-        else:
-            processor_digest = digest_processor_assets(root)
-    except ValueError as exc:
-        raise ValueError(str(exc).replace("PROCESSOR_ASSET_MISSING", "MODEL_PROCESSOR_ASSET_MISSING", 1)) from exc
-
+    processor_digest = digest_real_processor_assets(root, processor_assets)
     spec = LocalModelSpec(
         root,
         args.weights_sha256,
@@ -1076,7 +1061,6 @@ def _build_real_model_spec_and_space(args: Any) -> tuple[Any, Any]:
         device=args.device,
         processor_assets=processor_assets,
     )
-
     text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
     space = SemanticSpace(
         args.model_identity,
@@ -1104,23 +1088,17 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
 def _real_runtime(args: Any, *, verified_model: tuple[Any, Any] | None = None) -> Any:
     """Open the already-authorized local runtime; never a fake fallback."""
     from persistent_local_index.embedding import embed_images, embed_texts, load_session
-    from persistent_local_index.local_model import _accepts_verified_open, open_local_model
+    from persistent_local_index.local_model import open_local_model
 
     spec, space = (
         verified_model if verified_model is not None else _build_real_model_spec_and_space(args)
     )
-
-    def _loader(checked_root: Path, checked_device: str, *, _verified_open: Any = None) -> Any:
-        if _verified_open is not None and _accepts_verified_open(load_session):
-            return load_session(
-                checked_root,
-                args.weights_sha256,
-                device=checked_device,
-                _verified_open=_verified_open,
-            )
-        return load_session(checked_root, args.weights_sha256, device=checked_device)
-
-    handle = open_local_model(spec, loader=_loader)
+    handle = open_local_model(
+        spec,
+        loader=lambda checked_root, checked_device: load_session(
+            checked_root, args.weights_sha256, device=checked_device
+        ),
+    )
     from .local_semantic import checked_runtime
     return checked_runtime(
         image_embedder=lambda paths: embed_images(handle.runtime, paths),
@@ -1134,80 +1112,25 @@ def _prepare_real(
     args: Any, *, synthetic_preflight: SyntheticPreflightContext | None = None,
     admission_bindings: Sequence[AdmissionBinding] | None = None,
 ) -> dict[str, Any]:
-    if synthetic_preflight is not None or admission_bindings is not None:
-        if synthetic_preflight is None or admission_bindings is None:
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        require_synthetic_preflight(
-            synthetic_preflight, bindings=admission_bindings, operation="prepare-real",
-            output_root=Path(args.output_root),
-        )
-        raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
-    if getattr(args, "allow_unbounded_local_pilot", False) and not getattr(args, "preverified_snapshot_id", None):
-        raise SystemExit("UNBOUNDED_LOCAL_PILOT_REQUIRES_PREVERIFIED_SNAPSHOT_ID")
-    from .pilot_authorization import (PilotAuthorizationError, load_pilot_authorization,
-                                      require_prepare_authorization)
-    authorization_path = Path(args.pilot_authorization)
-    try:
-        owner_authorization = load_pilot_authorization(authorization_path)
-    except (OSError, ValueError, PilotAuthorizationError) as exc:
-        raise SystemExit(f"PREPARE_AUTHORIZATION_INVALID:{exc}") from exc
-    try:
-        require_prepare_authorization(owner_authorization, source_path=Path(args.source),
-            source_revision_id=args.source_revision_id, query=args.query,
-            model_root=Path(args.model_root), model_identity=args.model_identity,
-            model_revision=args.model_revision, weights_sha256=args.weights_sha256,
-            index_root=Path(args.index_root), output_root=Path(args.output_root),
-            selected_stream_index=getattr(args, "selected_stream_index", None),
-            verify_source_digest=False)
-    except PilotAuthorizationError as exc:
-        raise SystemExit(str(exc)) from exc
-    from .source_snapshot import SourceSnapshotStore
-    try:
-        snapshot_store = SourceSnapshotStore(
-            Path(args.source_snapshot_root), max_source_bytes=args.max_source_bytes,
-            max_store_bytes=args.max_store_bytes,
-        )
-        if getattr(args, "preverified_snapshot_id", None):
-            preverified_snapshot = snapshot_store.load_verified_snapshot(args.preverified_snapshot_id)
-            if (preverified_snapshot.source_locator != str(Path(args.source).expanduser().absolute())
-                    or preverified_snapshot.sha256 != owner_authorization.source_sha256
-                    or preverified_snapshot.authorization_id != str(owner_authorization.authorization_id)
-                    or preverified_snapshot.source_revision_id != owner_authorization.source_revision_id):
-                raise ValueError("PREVERIFIED_SNAPSHOT_AUTHORIZATION_BINDING_MISMATCH")
-        else:
-            preverified_snapshot = snapshot_store.capture(
-                Path(args.source).expanduser().absolute(), expected_sha256=owner_authorization.source_sha256,
-                authorization_id=str(owner_authorization.authorization_id),
-                source_revision_id=owner_authorization.source_revision_id,
-            )
-    except (OSError, TypeError, ValueError) as exc:
-        raise SystemExit(f"PREPARE_SOURCE_SNAPSHOT_REFUSED:{exc}") from exc
+    from ._prepare_real_helpers import (
+        build_prepare_real_request,
+        capture_or_load_prepare_snapshot,
+        guard_prepare_real_preflight,
+        load_and_check_prepare_authorization,
+        require_prepare_semantic_space_authorization,
+    )
+
+    guard_prepare_real_preflight(args, synthetic_preflight, admission_bindings)
+    owner_authorization = load_and_check_prepare_authorization(args)
+    preverified_snapshot = capture_or_load_prepare_snapshot(args, owner_authorization)
     verified_spec, semantic_space = _validate_real_model_space(args)
-    from persistent_local_index.model_space import semantic_space_id
-    try:
-        require_prepare_authorization(owner_authorization, source_path=Path(args.source),
-            source_revision_id=args.source_revision_id, query=args.query,
-            model_root=Path(args.model_root), model_identity=str(semantic_space.model_identity),
-            model_revision=str(semantic_space.frozen_revision),
-            weights_sha256=str(semantic_space.weights_sha256), index_root=Path(args.index_root),
-            output_root=Path(args.output_root), selected_stream_index=getattr(args, "selected_stream_index", None),
-            semantic_space_id=semantic_space_id(semantic_space), verify_source_digest=False)
-    except PilotAuthorizationError as exc:
-        raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
+    require_prepare_semantic_space_authorization(args, owner_authorization, semantic_space)
     runtime = _real_runtime(args, verified_model=(verified_spec, semantic_space))
     if runtime.semantic_space != semantic_space:
         raise SystemExit("PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:SEMANTIC_SPACE_RUNTIME_MISMATCH")
-    request = RealSourceRequest(source_path=Path(args.source).expanduser().absolute(), query=args.query,
-        authorization=owner_authorization,
-        runtime=runtime, index_root=Path(args.index_root), output_root=Path(args.output_root),
-        run_dir=Path(args.run_dir), source_revision_id=owner_authorization.source_revision_id,
-        model_root=Path(args.model_root), source_snapshot_root=Path(args.source_snapshot_root),
-        max_source_bytes=args.max_source_bytes, max_store_bytes=args.max_store_bytes,
-        preverified_snapshot=preverified_snapshot,
-        probe_timeout_seconds=(None if getattr(args, "allow_unbounded_local_pilot", False)
-                               else DEFAULT_PROBE_TIMEOUT_SECONDS),
-        selected_stream_index=getattr(args, "selected_stream_index", None) if getattr(args, "selected_stream_index", None) is not None else owner_authorization.selected_stream_index,
-        attempt_id=args.attempt_id, probe_executable=Path(args.probe_executable))
+    request = build_prepare_real_request(
+        args, owner_authorization, runtime, preverified_snapshot
+    )
     result = prepare_real_source(request)
     receipt = build_preparation_receipt(result, run_id=args.attempt_id, attempt_id=args.attempt_id)
     receipt_path = save_real_receipt(receipt, Path(args.output_root) / "real-receipt.json")
@@ -1741,11 +1664,7 @@ def _run_local_model_identity(
 
 def _open_run_local_runtime(args: Any) -> Any:
     from persistent_local_index.embedding import embed_images, embed_texts, load_session
-    from persistent_local_index.local_model import (
-        LocalModelSpec,
-        _accepts_verified_open,
-        open_local_model,
-    )
+    from persistent_local_index.local_model import LocalModelSpec, open_local_model
     from persistent_local_index.model_space import (
         EMBEDDING_DIM, EMBEDDING_DTYPE, SemanticSpace,
         digest_image_preprocessing_assets,
@@ -1758,18 +1677,12 @@ def _open_run_local_runtime(args: Any) -> Any:
         root, args.weights_sha256, processor_digest, args.model_revision,
         device=args.device, processor_assets=processor_assets,
     )
-
-    def _loader(checked_root: Path, checked_device: str, *, _verified_open: Any = None) -> Any:
-        if _verified_open is not None and _accepts_verified_open(load_session):
-            return load_session(
-                checked_root,
-                args.weights_sha256,
-                device=checked_device,
-                _verified_open=_verified_open,
-            )
-        return load_session(checked_root, args.weights_sha256, device=checked_device)
-
-    handle = open_local_model(spec, loader=_loader)
+    handle = open_local_model(
+        spec,
+        loader=lambda checked_root, checked_device: load_session(
+            checked_root, args.weights_sha256, device=checked_device
+        ),
+    )
     space = SemanticSpace(
         args.model_identity, args.model_revision, args.weights_sha256,
         processor_digest, digest_image_preprocessing_assets(root), text_contract,

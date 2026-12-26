@@ -295,11 +295,10 @@ def test_open_local_model_with_verified_token_hashes_siglip2_weights_exactly_twi
     )
     handle = local_model.open_local_model(
         spec,
-        loader=lambda checked_root, checked_device, *, _verified_open=None: embedding.load_session(
+        loader=lambda checked_root, checked_device: embedding.load_session(
             checked_root,
             weights_digest,
             device=checked_device,
-            _verified_open=_verified_open,
         ),
     )
     assert handle.runtime.authentic is True
@@ -359,5 +358,6 @@ def test_forged_verified_open_context_is_rejected_by_load_session(tmp_path: Path
         processor_assets=local_model.SIGLIP2_BASE_PROCESSOR_ASSETS,
         _capability=object(),
     )
-    with pytest.raises(ValueError, match="INVALID_VERIFIED_OPEN_CONTEXT"):
-        embedding.load_session(root.resolve(), weights_digest, device="cpu", _verified_open=forged)
+    with local_model._bind_verified_open_context(forged):
+        with pytest.raises(ValueError, match="INVALID_VERIFIED_OPEN_CONTEXT"):
+            embedding.load_session(root.resolve(), weights_digest, device="cpu")

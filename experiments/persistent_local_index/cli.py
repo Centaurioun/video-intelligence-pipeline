@@ -133,19 +133,12 @@ def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
         device=device,
         processor_assets=processor_assets,
     )
-    from persistent_local_index.local_model import _accepts_verified_open
-
-    def _loader(checked_root: Path, checked_device: str, *, _verified_open=None):
-        if _verified_open is not None and _accepts_verified_open(load_session):
-            return load_session(
-                checked_root,
-                weights_sha256,
-                device=checked_device,
-                _verified_open=_verified_open,
-            )
-        return load_session(checked_root, weights_sha256, device=checked_device)
-
-    handle = open_local_model(spec, loader=_loader)
+    handle = open_local_model(
+        spec,
+        loader=lambda checked_root, checked_device: load_session(
+            checked_root, weights_sha256, device=checked_device
+        ),
+    )
     if expected_space is not None and is_siglip2:
         from persistent_local_index.siglip2_native import authentic_session_matches_space
         if not authentic_session_matches_space(handle.runtime, expected_space):

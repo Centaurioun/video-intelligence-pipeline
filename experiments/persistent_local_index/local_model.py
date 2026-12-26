@@ -7,13 +7,15 @@ Transformers/Torch import or model acquisition is performed here.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import hashlib
 import inspect
 import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterator, Mapping
 
 from .model_space import (
     PROCESSOR_ASSETS,
@@ -26,6 +28,9 @@ _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
 _SUPPORTED_DEVICES = frozenset({"cpu", "mps"})
 _VERIFIED_OPEN_CAPABILITY = object()
+_ACTIVE_VERIFIED_OPEN: contextvars.ContextVar[Any] = contextvars.ContextVar(
+    "vip_active_verified_open", default=None
+)
 
 
 @dataclass(frozen=True)
@@ -42,34 +47,65 @@ class _VerifiedOpenContext:
     _capability: object = field(default=None, repr=False, compare=False)
 
 
+def _get_active_verified_open() -> Any:
+    return _ACTIVE_VERIFIED_OPEN.get()
+
+
+@contextlib.contextmanager
+def _bind_verified_open_context(token: _VerifiedOpenContext) -> Iterator[None]:
+    reset_token = _ACTIVE_VERIFIED_OPEN.set(token)
+    try:
+        yield
+    finally:
+        _ACTIVE_VERIFIED_OPEN.reset(reset_token)
+
+
+def _has_verified_open_capability(token: object) -> bool:
+    return (
+        type(token) is _VerifiedOpenContext
+        and token._capability is _VERIFIED_OPEN_CAPABILITY
+    )
+
+
+def _canonical_absolute_root(model_root: Path) -> Path | None:
+    root = Path(model_root)
+    if not root.is_absolute():
+        return None
+    if root != root.resolve(strict=False):
+        return None
+    return root
+
+
+def _optional_binding_matches(actual: object, expected: object) -> bool:
+    return expected is None or actual == expected
+
+
+def _matches_optional_bindings(
+    token: _VerifiedOpenContext,
+    weights_sha256: str | None,
+    device: str | None,
+) -> bool:
+    if not _optional_binding_matches(token.weights_sha256, weights_sha256):
+        return False
+    return _optional_binding_matches(token.device, device)
+
+
 def _is_valid_verified_open_context(
     token: object,
     *,
     model_root: Path,
     weights_sha256: str | None = None,
-    processor_digest: str | None = None,
     device: str | None = None,
-    weights_name: str = "model.safetensors",
 ) -> bool:
     """Return True only for an authentic, loader-minted token matching the exact target."""
-    if type(token) is not _VerifiedOpenContext:
+    if not _has_verified_open_capability(token):
         return False
-    if token._capability is not _VERIFIED_OPEN_CAPABILITY:
+    root = _canonical_absolute_root(model_root)
+    if root is None or token.model_root != root:
         return False
-    root = Path(model_root)
-    if not root.is_absolute() or root != root.resolve(strict=False):
+    if token.weights_name != "model.safetensors":
         return False
-    if token.model_root != root:
-        return False
-    if token.weights_name != weights_name:
-        return False
-    if weights_sha256 is not None and token.weights_sha256 != weights_sha256:
-        return False
-    if processor_digest is not None and token.processor_digest != processor_digest:
-        return False
-    if device is not None and token.device != device:
-        return False
-    return True
+    return _matches_optional_bindings(token, weights_sha256, device)
 
 
 @dataclass(frozen=True)
@@ -217,9 +253,10 @@ def _invoke_loader(
     spec: LocalModelSpec,
     verified_open: _VerifiedOpenContext,
 ) -> Any:
-    if _accepts_verified_open(loader):
-        return loader(spec.model_root, spec.device, _verified_open=verified_open)
-    return loader(spec.model_root, spec.device)
+    with _bind_verified_open_context(verified_open):
+        if _accepts_verified_open(loader):
+            return loader(spec.model_root, spec.device, _verified_open=verified_open)
+        return loader(spec.model_root, spec.device)
 
 
 def open_local_model(

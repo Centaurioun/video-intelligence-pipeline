@@ -103,13 +103,92 @@ def _load_adapter(model_root: Path, expected_weights_sha256: str):
     )
 
 
+def _require_valid_verified_open(
+    verified_open: Any,
+    model_root: Path,
+    expected_weights_sha256: str,
+    device: str,
+) -> Any:
+    from .local_model import _is_valid_verified_open_context
+
+    if not _is_valid_verified_open_context(
+        verified_open,
+        model_root=model_root,
+        weights_sha256=expected_weights_sha256,
+        device=device,
+    ):
+        raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
+    return verified_open
+
+
+def _verify_session_weights(
+    model_root: Path, expected_weights_sha256: str, device: str
+) -> Any:
+    from .local_model import _get_active_verified_open
+
+    weights = model_root / "model.safetensors"
+    if not weights.is_file():
+        raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
+    verified_open = _get_active_verified_open()
+    if verified_open is not None:
+        return _require_valid_verified_open(
+            verified_open, model_root, expected_weights_sha256, device
+        )
+    if _digest_file(weights) != expected_weights_sha256:
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    return None
+
+
+def _is_siglip2_session_target(
+    model_root: Path, expected_weights_sha256: str, profile: Any
+) -> bool:
+    from .siglip2_native import PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
+
+    if profile is not None and getattr(profile, "family", None) == "siglip2":
+        return True
+    if expected_weights_sha256 == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256:
+        return True
+    return (model_root / "tokenizer.model").is_file()
+
+
+def _open_siglip2_session(
+    model_root: Path, device: str, profile: Any, verified_open: Any
+) -> Any:
+    from .local_model import _accepts_verified_open
+    from .siglip2_native import open_authentic_siglip2_session
+
+    if verified_open is not None and _accepts_verified_open(open_authentic_siglip2_session):
+        return open_authentic_siglip2_session(
+            profile=profile,
+            model_root=model_root,
+            device=device,
+            _verified_open=verified_open,
+        )
+    return open_authentic_siglip2_session(
+        profile=profile,
+        model_root=model_root,
+        device=device,
+    )
+
+
+def _move_adapter_to_mps(adapter: Any, device: str) -> None:
+    if device != "mps":
+        return
+    # The Gate-0 adapter is CPU-only by contract.  This experimental wrapper
+    # performs the move on the caller's behalf; the adapter itself is not
+    # modified, so no Gate-0 contract changes.
+    import torch
+
+    adapter.model.to(torch.device("mps")).eval()
+    adapter.device = "mps"
+
+
 def load_session(
     model_root: Path,
     expected_weights_sha256: str,
     *,
     device: str,
     profile: Any = None,
-    _verified_open: Any = None,
 ) -> LocalSiglipSession | Any:
     """Load the frozen local model for an explicitly requested device.
 
@@ -124,62 +203,11 @@ def load_session(
     model_root = Path(model_root)
     if not model_root.is_absolute():
         raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
-    weights = model_root / "model.safetensors"
-    if not weights.is_file():
-        raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
-    if _verified_open is not None:
-        from .local_model import _is_valid_verified_open_context
-
-        if not _is_valid_verified_open_context(
-            _verified_open,
-            model_root=model_root,
-            weights_sha256=expected_weights_sha256,
-            device=device,
-        ):
-            raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
-    else:
-        if _digest_file(weights) != expected_weights_sha256:
-            raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
-
-    from .siglip2_native import (
-        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
-        open_authentic_siglip2_session,
-    )
-
-    is_siglip2 = False
-    if profile is not None and getattr(profile, "family", None) == "siglip2":
-        is_siglip2 = True
-    elif expected_weights_sha256 == PINNED_SIGLIP2_BASE_WEIGHTS_SHA256:
-        is_siglip2 = True
-    elif (model_root / "tokenizer.model").is_file():
-        is_siglip2 = True
-
-    if is_siglip2:
-        if _verified_open is not None:
-            from .local_model import _accepts_verified_open
-
-            if _accepts_verified_open(open_authentic_siglip2_session):
-                return open_authentic_siglip2_session(
-                    profile=profile,
-                    model_root=model_root,
-                    device=device,
-                    _verified_open=_verified_open,
-                )
-        return open_authentic_siglip2_session(
-            profile=profile,
-            model_root=model_root,
-            device=device,
-        )
-
+    verified_open = _verify_session_weights(model_root, expected_weights_sha256, device)
+    if _is_siglip2_session_target(model_root, expected_weights_sha256, profile):
+        return _open_siglip2_session(model_root, device, profile, verified_open)
     adapter = _load_adapter(model_root, expected_weights_sha256)
-    if device == "mps":
-        # The Gate-0 adapter is CPU-only by contract.  This experimental wrapper
-        # performs the move on the caller's behalf; the adapter itself is not
-        # modified, so no Gate-0 contract changes.
-        import torch
-
-        adapter.model.to(torch.device("mps")).eval()
-        adapter.device = "mps"
+    _move_adapter_to_mps(adapter, device)
     return LocalSiglipSession(adapter=adapter, device=device, dimension=EMBEDDING_DIM)
 
 
