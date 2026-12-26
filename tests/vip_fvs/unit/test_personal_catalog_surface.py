@@ -266,6 +266,9 @@ def test_cs01_playback_shape_validated_before_lookup(surface, monkeypatch):
 @pytest.mark.parametrize("operation,values,code", [
     ("library_catalog", {"limit": True}, "BRIDGE_ARGUMENTS_INVALID"),
     ("library_catalog", {"offset": -1}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_catalog", {"occurrence_id": ""}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_catalog", {"occurrence_id": "   "}, "BRIDGE_ARGUMENTS_INVALID"),
+    ("library_catalog", {"occurrence_id": 42}, "BRIDGE_ARGUMENTS_INVALID"),
     ("library_samples", {"generation": "g", "occurrence_id": "o", "source_revision_id": "r", "limit": 33}, "BRIDGE_ARGUMENTS_INVALID"),
     ("library_samples", {"generation": "", "occurrence_id": "o", "source_revision_id": "r"}, "BRIDGE_ARGUMENTS_INVALID"),
     ("library_search", {"query": "", "top_k": 1}, "LIBRARY_QUERY_INVALID"),

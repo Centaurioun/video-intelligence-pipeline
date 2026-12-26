@@ -24,7 +24,7 @@ struct ManagedLibraryReply: Decodable {
         let relative_path: String?
         var id: String { occurrence_id + window_fingerprint }
     }
-    struct CatalogSource: Decodable, Identifiable {
+    struct CatalogSource: Decodable, Identifiable, Equatable {
         let occurrence_id, source_revision_id, relative_path, index_state: String
         var id: String { occurrence_id }
     }

@@ -208,6 +208,39 @@ final class MediaBridgeContractTests: XCTestCase {
             arguments: ["scope": ["kind": "WINDOW"], "extra": true]))
     }
 
+    func testLibraryCatalogOptionalOccurrenceIDContract() throws {
+        XCTAssertEqual(BridgeOperation.library_catalog.requiredArguments, ["library_id"])
+        XCTAssertEqual(BridgeOperation.library_catalog.allowedArguments, ["library_id", "limit", "offset", "occurrence_id"])
+
+        let unfiltered = try BridgeRequestContract.encode(
+            requestID: "req-unfiltered", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "limit": 50, "offset": 0]
+        )
+        XCTAssertFalse(unfiltered.isEmpty)
+
+        let targeted = try BridgeRequestContract.encode(
+            requestID: "req-targeted", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "occurrence_id": "occ-1500", "limit": 1, "offset": 0]
+        )
+        let decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: targeted) as? [String: Any])
+        let arguments = try XCTUnwrap(decoded["arguments"] as? [String: Any])
+        XCTAssertEqual(arguments["occurrence_id"] as? String, "occ-1500")
+        XCTAssertEqual(arguments["limit"] as? Int, 1)
+        XCTAssertEqual(arguments["offset"] as? Int, 0)
+
+        for invalidArguments in [
+            ["library_id": "lib-1", "occurrence_id": ""],
+            ["library_id": "lib-1", "occurrence_id": "   "],
+            ["library_id": "lib-1", "occurrence_id": 42],
+            ["library_id": "lib-1", "occurrence_id": "occ-1500", "limit": 101],
+            ["library_id": "lib-1", "occurrence_id": "occ-1500", "offset": -1],
+        ] as [[String: Any]] {
+            XCTAssertThrowsError(try BridgeRequestContract.encode(
+                requestID: "req-invalid", operation: "library_catalog", arguments: invalidArguments
+            ))
+        }
+    }
+
     private func json(_ value: Any) throws -> String {
         let data = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
         return String(data: data, encoding: .utf8)!

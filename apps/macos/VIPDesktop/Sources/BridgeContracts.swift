@@ -21,7 +21,7 @@ enum BridgeOperation: String, CaseIterable {
         case .library_create: ["path"]
         case .library_relink: ["library_id", "path"]
         case .library_index, .library_status: ["library_id"]
-        case .library_catalog: ["library_id", "limit", "offset"]
+        case .library_catalog: ["library_id", "limit", "offset", "occurrence_id"]
         case .library_samples: ["library_id", "generation", "occurrence_id", "source_revision_id", "limit", "offset"]
         case .library_cancel, .library_retry, .library_reconcile: ["library_id", "job_id"]
         case .library_playback: ["library_id", "occurrence_id", "window_fingerprint", "generation"]

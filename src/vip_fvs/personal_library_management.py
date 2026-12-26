@@ -15,14 +15,14 @@ _FIELDS = {
     "library_status": {"library_id"}, "library_search": {"library_id", "query", "top_k"},
     "library_index": {"library_id"}, "library_cancel": {"library_id", "job_id"},
     "library_retry": {"library_id", "job_id"},
-    "library_catalog": {"library_id", "limit", "offset"},
+    "library_catalog": {"library_id", "limit", "offset", "occurrence_id"},
     "library_samples": {"library_id", "generation", "occurrence_id", "source_revision_id", "limit", "offset"},
     "library_reconcile": {"library_id", "job_id"},
     "library_playback": {"library_id", "occurrence_id", "window_fingerprint", "generation"},
 }
 _OPTIONAL_FIELDS = {
     "library_search": {"top_k"},
-    "library_catalog": {"limit", "offset"},
+    "library_catalog": {"limit", "offset", "occurrence_id"},
     "library_samples": {"limit", "offset"},
     "library_reconcile": {"execution_id"},
 }
@@ -50,6 +50,9 @@ class LibraryManagement:
             limit, offset = args.get("limit", 8 if op == "library_samples" else 50), args.get("offset", 0)
             maximum = 32 if op == "library_samples" else 100
             if type(limit) is not int or not 1 <= limit <= maximum or type(offset) is not int or offset < 0:
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if op == "library_catalog" and "occurrence_id" in args:
+            if type(args["occurrence_id"]) is not str or not args["occurrence_id"].strip():
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         if op in ("library_samples", "library_playback"):
             fields = ("generation", "occurrence_id", "source_revision_id") if op == "library_samples" else (
@@ -148,6 +151,7 @@ class LibraryManagement:
             self.validate_arguments(op, args, values=True)
             limit = args.get("limit", 50)
             offset = args.get("offset", 0)
+            occurrence_id = args.get("occurrence_id")
             items = []
             generation = None
             try:
@@ -158,6 +162,8 @@ class LibraryManagement:
                 generation = manifest.sha256
                 included = set(manifest.included_occurrence_ids)
                 for entry in inventory.entries:
+                    if occurrence_id is not None and entry.occurrence_id != occurrence_id:
+                        continue
                     items.append(dict(
                         occurrence_id=entry.occurrence_id,
                         source_revision_id=entry.source_revision_id,
