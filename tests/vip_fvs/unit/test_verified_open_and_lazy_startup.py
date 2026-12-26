@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-
 from persistent_local_index import (
     generation_provenance,
     local_model,
@@ -47,7 +46,7 @@ def _make_siglip2_bundle(model_dir: Path, weights: bytes) -> tuple[str, str]:
     model_dir.mkdir(parents=True, exist_ok=True)
     (model_dir / "model.safetensors").write_bytes(weights)
     for name in model_space.SIGLIP2_BASE_PROCESSOR_ASSETS:
-        (model_dir / name).write_bytes(f"asset:{name}".encode("utf-8"))
+        (model_dir / name).write_bytes(f"asset:{name}".encode())
     weights_digest = hashlib.sha256(weights).hexdigest()
     proc_digest = model_space.digest_processor_assets(
         model_dir, asset_names=model_space.SIGLIP2_BASE_PROCESSOR_ASSETS
@@ -55,7 +54,43 @@ def _make_siglip2_bundle(model_dir: Path, weights: bytes) -> tuple[str, str]:
     return weights_digest, proc_digest
 
 
-def _install_fake_torch_and_transformers(monkeypatch: pytest.MonkeyPatch) -> None:
+_TEST_REVISION = "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+
+
+def _setup_siglip2_spec(
+    model_dir: Path, weights: bytes, monkeypatch: pytest.MonkeyPatch
+) -> local_model.LocalModelSpec:
+    digest, proc_digest = _make_siglip2_bundle(model_dir, weights)
+    (model_dir / "revision.txt").write_text(_TEST_REVISION, encoding="utf-8")
+    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", digest)
+    return local_model.LocalModelSpec(
+        model_root=model_dir.resolve(),
+        weights_sha256=digest,
+        processor_digest=proc_digest,
+        frozen_revision=_TEST_REVISION,
+        device="cpu",
+        processor_assets=model_space.SIGLIP2_BASE_PROCESSOR_ASSETS,
+    )
+
+
+class _FakeModel:
+    def __init__(self, dtype: object) -> None:
+        self._dtype = dtype
+
+    def to(self, _device):
+        return self
+
+    def eval(self):
+        return self
+
+    def parameters(self):
+        return iter((SimpleNamespace(dtype=self._dtype),))
+
+
+def _install_fake_torch_and_transformers(
+    monkeypatch: pytest.MonkeyPatch,
+    consumed_weights: list[bytes] | None = None,
+) -> None:
     fake_float32 = object()
     fake_torch = SimpleNamespace(
         float32=fake_float32,
@@ -65,15 +100,10 @@ def _install_fake_torch_and_transformers(monkeypatch: pytest.MonkeyPatch) -> Non
         ),
     )
 
-    class _FakeModel:
-        def to(self, _device):
-            return self
-
-        def eval(self):
-            return self
-
-        def parameters(self):
-            return iter((SimpleNamespace(dtype=fake_float32),))
+    def _from_pretrained(root, **_kwargs):
+        if consumed_weights is not None:
+            consumed_weights.append((Path(root) / "model.safetensors").read_bytes())
+        return _FakeModel(fake_float32)
 
     monkeypatch.setitem(sys.modules, "torch", fake_torch)
     monkeypatch.setitem(
@@ -81,7 +111,7 @@ def _install_fake_torch_and_transformers(monkeypatch: pytest.MonkeyPatch) -> Non
         "transformers",
         SimpleNamespace(
             AutoProcessor=SimpleNamespace(from_pretrained=lambda *a, **k: object()),
-            AutoModel=SimpleNamespace(from_pretrained=lambda *a, **k: _FakeModel()),
+            AutoModel=SimpleNamespace(from_pretrained=_from_pretrained),
         ),
     )
 
@@ -159,43 +189,6 @@ def test_query_generation_with_locations_defers_embedder_on_empty_queries_and_em
     assert factory_calls == []
 
 
-def _install_recording_transformers(
-    monkeypatch: pytest.MonkeyPatch, consumed_weights: list[bytes]
-) -> None:
-    fake_float32 = object()
-    fake_torch = SimpleNamespace(
-        float32=fake_float32,
-        device=lambda dev: dev,
-        backends=SimpleNamespace(
-            mps=SimpleNamespace(is_built=lambda: False, is_available=lambda: False)
-        ),
-    )
-
-    class _FakeModel:
-        def to(self, _device):
-            return self
-
-        def eval(self):
-            return self
-
-        def parameters(self):
-            return iter((SimpleNamespace(dtype=fake_float32),))
-
-    def _from_pretrained(root, **_kwargs):
-        consumed_weights.append((Path(root) / "model.safetensors").read_bytes())
-        return _FakeModel()
-
-    monkeypatch.setitem(sys.modules, "torch", fake_torch)
-    monkeypatch.setitem(
-        sys.modules,
-        "transformers",
-        SimpleNamespace(
-            AutoProcessor=SimpleNamespace(from_pretrained=lambda *a, **k: object()),
-            AutoModel=SimpleNamespace(from_pretrained=_from_pretrained),
-        ),
-    )
-
-
 def test_open_local_model_refuses_swap_and_restore_consumed_artifact_mismatch(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -205,27 +198,16 @@ def test_open_local_model_refuses_swap_and_restore_consumed_artifact_mismatch(
     weights_a = b"A" * 4096
     weights_b = b"B" * 4096
     model_dir = tmp_path / "swap_and_restore"
-    digest_a, proc_digest = _make_siglip2_bundle(model_dir, weights_a)
-    (model_dir / "revision.txt").write_text("75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2", encoding="utf-8")
-    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", digest_a)
+    spec = _setup_siglip2_spec(model_dir, weights_a, monkeypatch)
 
     consumed: list[bytes] = []
-    _install_recording_transformers(monkeypatch, consumed)
-
-    spec = local_model.LocalModelSpec(
-        model_root=model_dir.resolve(),
-        weights_sha256=digest_a,
-        processor_digest=proc_digest,
-        frozen_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-        device="cpu",
-        processor_assets=model_space.SIGLIP2_BASE_PROCESSOR_ASSETS,
-    )
+    _install_fake_torch_and_transformers(monkeypatch, consumed)
 
     def _swap_and_restore_loader(checked_root: Path, checked_device: str):
         weights_path = checked_root / "model.safetensors"
         weights_path.write_bytes(weights_b)
         try:
-            return embedding.load_session(checked_root, digest_a, device=checked_device)
+            return embedding.load_session(checked_root, spec.weights_sha256, device=checked_device)
         finally:
             weights_path.write_bytes(weights_a)
 
@@ -243,12 +225,10 @@ def test_stale_verified_open_token_cannot_authorize_replaced_or_repeated_open(
     weights_a = b"valid-artifact-A" * 64
     weights_b = b"swapped-artifact" * 64
     model_dir = tmp_path / "stale_token"
-    digest_a, proc_digest = _make_siglip2_bundle(model_dir, weights_a)
-    (model_dir / "revision.txt").write_text("75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2", encoding="utf-8")
-    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", digest_a)
+    spec = _setup_siglip2_spec(model_dir, weights_a, monkeypatch)
 
     consumed: list[bytes] = []
-    _install_recording_transformers(monkeypatch, consumed)
+    _install_fake_torch_and_transformers(monkeypatch, consumed)
 
     captured_tokens: list[object] = []
     orig_open_authentic = siglip2_native.open_authentic_siglip2_session
@@ -261,18 +241,10 @@ def test_stale_verified_open_token_cannot_authorize_replaced_or_repeated_open(
 
     monkeypatch.setattr(siglip2_native, "open_authentic_siglip2_session", _capturing_open_authentic)
 
-    spec = local_model.LocalModelSpec(
-        model_root=model_dir.resolve(),
-        weights_sha256=digest_a,
-        processor_digest=proc_digest,
-        frozen_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-        device="cpu",
-        processor_assets=model_space.SIGLIP2_BASE_PROCESSOR_ASSETS,
-    )
     handle = local_model.open_local_model(
         spec,
         loader=lambda checked_root, checked_device: embedding.load_session(
-            checked_root, digest_a, device=checked_device
+            checked_root, spec.weights_sha256, device=checked_device
         ),
     )
     assert handle.runtime.authentic is True
@@ -296,7 +268,7 @@ def test_stale_verified_open_token_cannot_authorize_replaced_or_repeated_open(
         local_model._bind_verified_open_context(retained_token),
         pytest.raises(ValueError, match="INVALID_VERIFIED_OPEN_CONTEXT"),
     ):
-        embedding.load_session(model_dir.resolve(), digest_a, device="cpu")
+        embedding.load_session(model_dir.resolve(), spec.weights_sha256, device="cpu")
     assert consumed == [weights_a]
 
 
@@ -309,12 +281,10 @@ def test_retained_profile_refuses_replaced_weights_and_retry_succeeds_after_rest
     weights_a = b"authentic-A" * 64
     weights_b = b"tampered--B" * 64
     model_dir = tmp_path / "profile_and_retry"
-    digest_a, proc_digest = _make_siglip2_bundle(model_dir, weights_a)
-    (model_dir / "revision.txt").write_text("75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2", encoding="utf-8")
-    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", digest_a)
+    spec = _setup_siglip2_spec(model_dir, weights_a, monkeypatch)
 
     consumed: list[bytes] = []
-    _install_recording_transformers(monkeypatch, consumed)
+    _install_fake_torch_and_transformers(monkeypatch, consumed)
 
     profile = siglip2_native.build_authentic_siglip2_base_profile(model_dir.resolve())
     (model_dir / "model.safetensors").write_bytes(weights_b)
@@ -322,23 +292,17 @@ def test_retained_profile_refuses_replaced_weights_and_retry_succeeds_after_rest
     with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
         open_authentic_siglip2_session(profile=profile, model_root=model_dir.resolve(), device="cpu")
     with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
-        embedding.load_session(model_dir.resolve(), digest_a, device="cpu", profile=profile)
+        embedding.load_session(
+            model_dir.resolve(), spec.weights_sha256, device="cpu", profile=profile
+        )
     assert consumed == []
 
     # Restore valid artifact A and retry: must succeed with no leaked failure state.
     (model_dir / "model.safetensors").write_bytes(weights_a)
-    spec = local_model.LocalModelSpec(
-        model_root=model_dir.resolve(),
-        weights_sha256=digest_a,
-        processor_digest=proc_digest,
-        frozen_revision="75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
-        device="cpu",
-        processor_assets=model_space.SIGLIP2_BASE_PROCESSOR_ASSETS,
-    )
     handle = local_model.open_local_model(
         spec,
         loader=lambda checked_root, checked_device: embedding.load_session(
-            checked_root, digest_a, device=checked_device, profile=profile
+            checked_root, spec.weights_sha256, device=checked_device, profile=profile
         ),
     )
     assert handle.runtime.authentic is True
@@ -359,30 +323,33 @@ def test_live_verified_open_lease_rejects_mismatched_target_operation_and_double
     monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", digest_a)
 
     consumed: list[bytes] = []
-    _install_recording_transformers(monkeypatch, consumed)
+    _install_fake_torch_and_transformers(monkeypatch, consumed)
     stat_a = local_model._weights_stat_identity(root_a / "model.safetensors")
 
+    base_target = local_model._VerifiedOpenTarget(
+        model_root=root_a.resolve(),
+        weights_sha256=digest_a,
+        device="cpu",
+        weights_stat=stat_a,
+        operation="siglip2-authentic-session",
+    )
+    wrong_op_target = local_model._VerifiedOpenTarget(
+        model_root=root_a.resolve(),
+        weights_sha256=digest_a,
+        device="cpu",
+        weights_stat=stat_a,
+        operation="other-operation",
+    )
+
     with (
-        local_model._mint_verified_open_lease(
-            model_root=root_a.resolve(),
-            weights_sha256=digest_a,
-            device="cpu",
-            weights_stat=stat_a,
-            operation="other-operation",
-        ) as wrong_op_token,
+        local_model._mint_verified_open_lease(wrong_op_target) as wrong_op_token,
         pytest.raises(ValueError, match="INVALID_VERIFIED_OPEN_CONTEXT"),
     ):
         open_authentic_siglip2_session(
             model_root=root_a.resolve(), device="cpu", _verified_open=wrong_op_token
         )
 
-    with local_model._mint_verified_open_lease(
-        model_root=root_a.resolve(),
-        weights_sha256=digest_a,
-        device="cpu",
-        weights_stat=stat_a,
-        operation="siglip2-authentic-session",
-    ) as live_token:
+    with local_model._mint_verified_open_lease(base_target) as live_token:
         # Different path identity is refused.
         with pytest.raises(ValueError, match="INVALID_VERIFIED_OPEN_CONTEXT"):
             open_authentic_siglip2_session(
@@ -400,13 +367,7 @@ def test_live_verified_open_lease_rejects_mismatched_target_operation_and_double
             )
 
     # Replacing the file before first consumption inside a live lease is refused.
-    with local_model._mint_verified_open_lease(
-        model_root=root_a.resolve(),
-        weights_sha256=digest_a,
-        device="cpu",
-        weights_stat=stat_a,
-        operation="siglip2-authentic-session",
-    ) as swapped_token:
+    with local_model._mint_verified_open_lease(base_target) as swapped_token:
         (root_a / "model.safetensors").write_bytes(weights_b)
         with pytest.raises(ValueError, match="INVALID_VERIFIED_OPEN_CONTEXT"):
             open_authentic_siglip2_session(

@@ -134,35 +134,25 @@ def _is_siglip2_session_target(
     return (model_root / "tokenizer.model").is_file()
 
 
-def _open_siglip2_session(
-    model_root: Path,
-    expected_weights_sha256: str,
-    device: str,
-    profile: Any,
-    weights_stat: tuple[int, int, int, int, int],
-) -> Any:
+def _open_siglip2_session(target: Any, profile: Any) -> Any:
     from .local_model import _accepts_verified_open, _mint_verified_open_lease
     from .siglip2_native import open_authentic_siglip2_session
 
-    canonical_root = model_root.resolve(strict=False)
-    if model_root == canonical_root and _accepts_verified_open(open_authentic_siglip2_session):
-        with _mint_verified_open_lease(
-            model_root=canonical_root,
-            weights_sha256=expected_weights_sha256,
-            device=device,
-            weights_stat=weights_stat,
-            operation="siglip2-authentic-session",
-        ) as verified_open:
+    canonical_root = target.model_root.resolve(strict=False)
+    if target.model_root == canonical_root and _accepts_verified_open(
+        open_authentic_siglip2_session
+    ):
+        with _mint_verified_open_lease(target) as verified_open:
             return open_authentic_siglip2_session(
                 profile=profile,
-                model_root=model_root,
-                device=device,
+                model_root=target.model_root,
+                device=target.device,
                 _verified_open=verified_open,
             )
     return open_authentic_siglip2_session(
         profile=profile,
-        model_root=model_root,
-        device=device,
+        model_root=target.model_root,
+        device=target.device,
     )
 
 
@@ -200,9 +190,15 @@ def load_session(
         raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
     weights_stat = _verify_session_weights(model_root, expected_weights_sha256)
     if _is_siglip2_session_target(model_root, expected_weights_sha256, profile):
-        return _open_siglip2_session(
-            model_root, expected_weights_sha256, device, profile, weights_stat
+        from .local_model import _VerifiedOpenTarget
+
+        target = _VerifiedOpenTarget(
+            model_root=model_root,
+            weights_sha256=expected_weights_sha256,
+            device=device,
+            weights_stat=weights_stat,
         )
+        return _open_siglip2_session(target, profile)
     adapter = _load_adapter(model_root, expected_weights_sha256)
     _move_adapter_to_mps(adapter, device)
     return LocalSiglipSession(adapter=adapter, device=device, dimension=EMBEDDING_DIM)

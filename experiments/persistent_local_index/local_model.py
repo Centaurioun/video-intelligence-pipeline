@@ -81,30 +81,32 @@ def _bind_verified_open_context(token: _VerifiedOpenContext) -> Iterator[None]:
         _ACTIVE_VERIFIED_OPEN.reset(reset_token)
 
 
+@dataclass(frozen=True)
+class _VerifiedOpenTarget:
+    """Expected target identity for minting or consuming a verified-open lease."""
+
+    model_root: Path
+    weights_sha256: str | None = None
+    device: str | None = None
+    weights_stat: tuple[int, int, int, int, int] | None = None
+    operation: str | None = "siglip2-authentic-session"
+
+
 @contextlib.contextmanager
 def _mint_verified_open_lease(
-    *,
-    model_root: Path,
-    weights_sha256: str,
-    device: str,
-    weights_stat: tuple[int, int, int, int, int],
-    operation: str = "siglip2-authentic-session",
-    processor_digest: str | None = None,
-    frozen_revision: str | None = None,
-    weights_name: str = "model.safetensors",
-    processor_assets: tuple[str, ...] | None = None,
+    target: _VerifiedOpenTarget,
 ) -> Iterator[_VerifiedOpenContext]:
     lease = _VerifiedOpenLeaseState()
     token = _VerifiedOpenContext(
-        model_root=Path(model_root),
-        weights_sha256=weights_sha256,
-        processor_digest=processor_digest,
-        frozen_revision=frozen_revision,
-        device=device,
-        weights_name=weights_name,
-        processor_assets=processor_assets,
-        weights_stat=weights_stat,
-        operation=operation,
+        model_root=Path(target.model_root),
+        weights_sha256=target.weights_sha256 or "",
+        processor_digest=None,
+        frozen_revision=None,
+        device=target.device or "",
+        weights_name="model.safetensors",
+        processor_assets=None,
+        weights_stat=target.weights_stat,
+        operation=target.operation or "siglip2-authentic-session",
         owner_thread_id=threading.get_ident(),
         _capability=_VERIFIED_OPEN_CAPABILITY,
         _lease=lease,
@@ -145,29 +147,19 @@ def _optional_binding_matches(actual: object, expected: object) -> bool:
 
 
 def _matches_optional_bindings(
-    token: _VerifiedOpenContext,
-    weights_sha256: str | None,
-    device: str | None,
-    operation: str | None,
-    weights_stat: tuple[int, int, int, int, int] | None,
+    token: _VerifiedOpenContext, target: _VerifiedOpenTarget
 ) -> bool:
     checks = (
-        (token.weights_sha256, weights_sha256),
-        (token.device, device),
-        (token.operation, operation),
-        (token.weights_stat, weights_stat),
+        (token.weights_sha256, target.weights_sha256),
+        (token.device, target.device),
+        (token.operation, target.operation),
+        (token.weights_stat, target.weights_stat),
     )
     return all(_optional_binding_matches(actual, expected) for actual, expected in checks)
 
 
 def _is_valid_verified_open_context(
-    token: object,
-    *,
-    model_root: Path,
-    weights_sha256: str | None = None,
-    device: str | None = None,
-    operation: str | None = None,
-    weights_stat: tuple[int, int, int, int, int] | None = None,
+    token: object, target: _VerifiedOpenTarget
 ) -> bool:
     """Return True only for a live, unconsumed, loader-minted token matching the exact target."""
     if not _has_verified_open_capability(token):
@@ -175,32 +167,19 @@ def _is_valid_verified_open_context(
     assert isinstance(token, _VerifiedOpenContext)
     if not _has_live_verified_open_lease(token):
         return False
-    root = _canonical_absolute_root(model_root)
+    root = _canonical_absolute_root(target.model_root)
     if root is None or token.model_root != root:
         return False
     if token.weights_name != "model.safetensors":
         return False
-    return _matches_optional_bindings(token, weights_sha256, device, operation, weights_stat)
+    return _matches_optional_bindings(token, target)
 
 
 def _consume_verified_open_context(
-    token: object,
-    *,
-    model_root: Path,
-    weights_sha256: str | None = None,
-    device: str | None = None,
-    operation: str | None = None,
-    weights_stat: tuple[int, int, int, int, int] | None = None,
+    token: object, target: _VerifiedOpenTarget
 ) -> _VerifiedOpenContext:
     """Validate and atomically consume a live single-use verification token."""
-    if not _is_valid_verified_open_context(
-        token,
-        model_root=model_root,
-        weights_sha256=weights_sha256,
-        device=device,
-        operation=operation,
-        weights_stat=weights_stat,
-    ):
+    if not _is_valid_verified_open_context(token, target):
         raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
     assert isinstance(token, _VerifiedOpenContext)
     assert token._lease is not None

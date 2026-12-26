@@ -307,6 +307,7 @@ def _consume_session_verified_open_weights(
     from .local_model import (
         _consume_verified_open_context,
         _get_active_verified_open,
+        _VerifiedOpenTarget,
         _weights_stat_identity,
     )
 
@@ -317,10 +318,12 @@ def _consume_session_verified_open_weights(
     current_stat = _weights_stat_identity(weights) if weights.is_file() else None
     consumed = _consume_verified_open_context(
         token,
-        model_root=root,
-        device=device,
-        operation="siglip2-authentic-session",
-        weights_stat=current_stat,
+        _VerifiedOpenTarget(
+            model_root=root,
+            device=device,
+            operation="siglip2-authentic-session",
+            weights_stat=current_stat,
+        ),
     )
     if current_stat is None:
         raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
@@ -364,10 +367,10 @@ def _build_authentic_siglip2_base_profile_inner(
     root: Path,
     *,
     device_backend: str = "pytorch-cpu",
-    precision_policy_id: str = "siglip2-fp32-compute-fp32-output",
-    precision_policy_version: int = 1,
+    precision_policy: tuple[str, int] = ("siglip2-fp32-compute-fp32-output", 1),
     verified_weights_sha256: str | None = None,
 ) -> ModelProfile:
+    precision_policy_id, precision_policy_version = precision_policy
     if precision_policy_id != "siglip2-fp32-compute-fp32-output":
         raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
     weights_sha256 = _resolve_authentic_weights_sha256(root, verified_weights_sha256)
@@ -414,8 +417,7 @@ def build_authentic_siglip2_base_profile(
     return _build_authentic_siglip2_base_profile_inner(
         Path(model_root),
         device_backend=device_backend,
-        precision_policy_id=precision_policy_id,
-        precision_policy_version=precision_policy_version,
+        precision_policy=(precision_policy_id, precision_policy_version),
     )
 
 
