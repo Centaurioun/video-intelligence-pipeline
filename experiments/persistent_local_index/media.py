@@ -32,6 +32,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from persistent_local_index._snapshot_custody import fd_subprocess_kwargs
+
 #: `showinfo` emits source-native presentation times; capture them in order.
 SHOWINFO_PTS_TIME = re.compile(r"pts_time:([0-9]+(?:\.[0-9]+)?)")
 SHOWINFO_CONFIG_TIMEBASE = re.compile(r"config in time_base:\s*([^\s,]+)")
@@ -94,7 +96,7 @@ def probe_stream(video: Path, *, stream_index: int | None = None) -> StreamInfo:
         ["ffprobe", "-v", "error", "-select_streams", "v" if stream_index is not None else "v:0", "-show_entries",
          "stream=index,codec_type,time_base,width,height,codec_name,duration",
          "-of", "json", str(video)],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, check=True, **fd_subprocess_kwargs(video),
     )
     payload = json.loads(completed.stdout)
     streams = payload.get("streams") or []
@@ -240,7 +242,7 @@ def sample_one_pass(
     completed = subprocess.run(
         ["ffmpeg", "-v", "info", "-copyts", "-i", str(video), "-map", f"0:{info.stream_index}", "-vf", expression,
          "-fps_mode", "passthrough", "-y", str(staging_dir / "s_%06d.png")],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, check=True, **fd_subprocess_kwargs(video),
     )
     images = sorted(staging_dir.glob("s_*.png"))
     if not images:

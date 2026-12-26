@@ -11,6 +11,7 @@ import tempfile
 from typing import Any
 
 from persistent_local_index import indexer as _persistent_indexer
+from persistent_local_index._snapshot_custody import read_verified_snapshot_bytes
 
 from .semantic_index import VerifiedSourceSnapshot, supports_verified_snapshot_kwarg
 from .source_adapter import _open_parent_dir_nofollow, _stat_identity
@@ -28,8 +29,9 @@ def read_source_bytes_and_observation(
 ) -> tuple[bytes, int, int]:
     """Read source bytes and (size, mtime_ns) from a verified snapshot or direct path."""
     if verified_snapshot is not None:
+        payload = read_verified_snapshot_bytes(verified_snapshot, Path(input_path))
         return (
-            verified_snapshot.snapshot_path.read_bytes(),
+            payload,
             verified_snapshot.last_observed_size,
             verified_snapshot.last_observed_mtime_ns,
         )
