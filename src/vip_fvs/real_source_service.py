@@ -207,6 +207,12 @@ def _retrieve_real_source_hits(
     return retrieved, hits
 
 
+def _require_measured_authoritative_evidence_class(authoritative_evidence_class: Any) -> str:
+    if type(authoritative_evidence_class) is not str or authoritative_evidence_class != "MEASURED":
+        raise _refuse("AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH")
+    return authoritative_evidence_class
+
+
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
     """Probe, retrieve, and prepare one sealed editorial-review bundle."""
     _enforce_synthetic_preflight_refusal(request)
@@ -300,6 +306,9 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
         raise _refuse("AUTHORITATIVE_REFINEMENT_NOT_BINDING_ELIGIBLE")
     authoritative_evidence_class, tb = _verified_authoritative_refinement_scope(
         authoritative, probe, source_pts
+    )
+    authoritative_evidence_class = _require_measured_authoritative_evidence_class(
+        authoritative_evidence_class
     )
     # Complete every read, normalization and serialization this publication needs
     # BEFORE the first byte is written.  A field only dereferenced after the write
