@@ -18,6 +18,10 @@ from persistent_local_index.storage import (
     GenerationPaths, WriterLock, read_committed_counts, read_generation_state,
     require_committed_geometry,
 )
+from persistent_local_index.segment_provenance import (
+    artifact_set_for_spec, expected_provenance_contract, provenance_source_files,
+    require_provenance_schema,
+)
 from persistent_local_index.siglip2_native import authentic_session_matches_space
 
 
@@ -93,7 +97,12 @@ def _artifact(path: Path) -> dict[str, object]:
     return {"sha256": digest.hexdigest(), "size_bytes": size}
 
 
-def artifact_set(paths: GenerationPaths, spec: GenerationSpec) -> tuple[dict[str, object], int, int]:
+def artifact_set(
+    paths: GenerationPaths,
+    spec: GenerationSpec,
+    *,
+    verify_segment_bytes: bool = True,
+) -> tuple[dict[str, object], int, int]:
     validate_manifest_compatibility(load_manifest(paths.manifest), spec)
     if Path(str(paths.database) + "-wal").exists() or Path(str(paths.database) + "-shm").exists():
         raise ValueError("PROVENANCE_SQLITE_WAL_AMBIGUOUS")
@@ -116,11 +125,9 @@ def artifact_set(paths: GenerationPaths, spec: GenerationSpec) -> tuple[dict[str
             raise ValueError("PROVENANCE_DATABASE_IDENTITY_MISMATCH")
     finally:
         conn.close()
-    vector_size = paths.vectors.stat().st_size if paths.vectors.exists() else 0
-    if vector_size != vector_bytes:
-        raise ValueError(f"PROVENANCE_VECTOR_PREFIX_MISMATCH:{vector_size}!={vector_bytes}")
-    return ({"manifest": _artifact(paths.manifest), "database": _artifact(paths.database),
-             "vectors": _artifact(paths.vectors)}, rows, vector_bytes)
+    return artifact_set_for_spec(
+        paths, spec, (rows, vector_bytes), (_artifact, verify_segment_bytes),
+    )
 
 
 def _complete_source_hashes(paths: GenerationPaths) -> tuple[str, ...]:
@@ -138,15 +145,14 @@ def finalize_generation_receipt(
     base_receipt_sha256: str | None = None, base_attestation_sha256: str | None = None,
     execution_authorization_ref: str,
 ) -> GenerationArtifactReceipt:
-    if spec.schema_version != 2 or spec.provenance_contract_version != 1:
-        raise ValueError("PROVENANCE_REQUIRES_SCHEMA_V2_CONTRACT_V1")
+    is_v3 = require_provenance_schema(spec)
     if not authentic_session_matches_space(session, spec.space):
         raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
     if revision < 1:
         raise ValueError("PROVENANCE_REVISION_INVALID")
     if not execution_authorization_ref.strip():
         raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
-    artifacts, rows, vector_bytes = artifact_set(paths, spec)
+    artifacts, rows, vector_bytes = artifact_set(paths, spec, verify_segment_bytes=not is_v3)
     profile = session.profile
     source_sha256s = _complete_source_hashes(paths)
     try:
@@ -156,17 +162,15 @@ def finalize_generation_receipt(
         ).stdout.strip()
     except (OSError, subprocess.CalledProcessError) as exc:
         raise ValueError("PRODUCER_SOURCE_REVISION_UNAVAILABLE") from exc
-    source_files = (
-        "cli.py", "generation_provenance.py", "indexer.py", "model_space.py",
-        "search.py", "siglip2_native.py", "storage.py",
-    )
+    source_files = provenance_source_files(spec)
     source_hasher = hashlib.sha256()
     for name in source_files:
         source_hasher.update(name.encode("utf-8") + b"\0")
         source_hasher.update((Path(__file__).parent / name).read_bytes())
     producer_source_tree_sha256 = source_hasher.hexdigest()
     receipt = GenerationArtifactReceipt(
-        spec.schema_version, 1, revision, base_receipt_sha256, base_attestation_sha256,
+        spec.schema_version, int(spec.provenance_contract_version), revision,
+        base_receipt_sha256, base_attestation_sha256,
         spec.generation_id, spec.space_id, spec.sampling_policy_id,
         spec.sampling_policy_version, spec.sampling_interval_seconds,
         spec.selected_stream_policy, profile.model_id, profile.frozen_revision,
@@ -191,7 +195,10 @@ def finalize_generation_receipt(
 
 
 def _verify_generation_receipt(
-    paths: GenerationPaths, receipt_sha256: str,
+    paths: GenerationPaths,
+    receipt_sha256: str,
+    *,
+    verify_segment_bytes: bool = True,
 ) -> VerifiedGenerationReceipt:
     if len(receipt_sha256) != 64 or any(c not in "0123456789abcdef" for c in receipt_sha256):
         raise ValueError("RECEIPT_DIGEST_INVALID")
@@ -207,13 +214,14 @@ def _verify_generation_receipt(
     if not isinstance(receipt, dict) or receipt.get("generation_id") != paths.root.name:
         raise ValueError("RECEIPT_GENERATION_MISMATCH")
     spec = generation_spec_from_manifest(load_manifest(paths.manifest))
-    current_artifacts, rows, vector_bytes = artifact_set(paths, spec)
+    current_artifacts, rows, vector_bytes = artifact_set(paths, spec, verify_segment_bytes=verify_segment_bytes)
     current_source_shas = _complete_source_hashes(paths)
     producer_sha = receipt.get("producer_source_sha")
     source_shas = receipt.get("source_sha256s")
+    expected_contract = expected_provenance_contract(spec.schema_version)
     expected_receipt_fields = {
         "schema_version": spec.schema_version,
-        "provenance_contract_version": 1,
+        "provenance_contract_version": expected_contract,
         "space_id": spec.space_id,
         "generation_id": spec.generation_id,
         "sampling_policy_id": spec.sampling_policy_id,
@@ -261,9 +269,10 @@ def write_generation_review_attestation(
     root_lock_path = paths.root.parent / ".creation.lock"
     with WriterLock.existing_shared(root_lock_path):
         with WriterLock.existing_shared(paths.lock):
-            verified = _verify_generation_receipt(paths, receipt_sha256)
+            verified = _verify_generation_receipt(paths, receipt_sha256, verify_segment_bytes=True)
+            att_contract = 2 if int(verified.receipt["schema_version"]) == 3 else 1
             attestation = GenerationReviewAttestation(
-                1, verified.generation_id,
+                att_contract, verified.generation_id,
                 int(verified.receipt["artifact_revision"]), receipt_sha256,
                 verified.receipt["artifacts"], identity, review_finding,
             )
@@ -282,7 +291,10 @@ def write_generation_review_attestation(
 
 
 def verify_generation_attestation(
-    paths: GenerationPaths, expected_attestation_sha256: str,
+    paths: GenerationPaths,
+    expected_attestation_sha256: str,
+    *,
+    verify_segment_bytes: bool = True,
 ) -> VerifiedGenerationAttestation:
     if len(expected_attestation_sha256) != 64 or any(c not in "0123456789abcdef" for c in expected_attestation_sha256):
         raise ValueError("ATTESTATION_DIGEST_INVALID")
@@ -301,7 +313,7 @@ def verify_generation_attestation(
     }
     if not isinstance(att, dict) or not required_fields <= set(att):
         raise ValueError("ATTESTATION_SHAPE_INVALID")
-    if (att["attestation_contract_version"] != 1
+    if (att["attestation_contract_version"] not in (1, 2)
             or not isinstance(att["reviewer_identity"], str)
             or not att["reviewer_identity"].strip()
             or not isinstance(att["finding"], str)
@@ -310,9 +322,17 @@ def verify_generation_attestation(
     if att["generation_id"] != paths.root.name:
         raise ValueError("ATTESTATION_GENERATION_MISMATCH")
     receipt_sha = str(att["receipt_sha256"])
-    verified_receipt = _verify_generation_receipt(paths, receipt_sha)
+    from persistent_local_index.segment_provenance import validate_attestation_contract
+
+    verified_receipt = _verify_generation_receipt(
+        paths, receipt_sha, verify_segment_bytes=verify_segment_bytes
+    )
     receipt = verified_receipt.receipt
+    validate_attestation_contract(att, receipt)
     if (att.get("artifact_revision") != receipt.get("artifact_revision")
             or receipt.get("artifacts") != att.get("artifacts")):
         raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
     return VerifiedGenerationAttestation(expected_attestation_sha256, paths.root.name, receipt_sha, receipt)
+
+
+from persistent_local_index.segment_provenance import audit_generation_segments  # noqa: E402, F401

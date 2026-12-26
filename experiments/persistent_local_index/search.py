@@ -52,6 +52,13 @@ from persistent_local_index.model_space import (
     read_manifest_committed_rows,
     validate_manifest_compatibility,
 )
+from persistent_local_index.segment_search import (
+    open_vector_matrix,
+    score_query_batch,
+    validate_vector_backing,
+    verify_attestation_for_spec,
+)
+from persistent_local_index.segments import SegmentedVectorMatrix
 from persistent_local_index.storage import (
     GenerationPaths,
     WriterLock,
@@ -231,13 +238,19 @@ def exact_top_k(
 
 
 def _validate_query_arguments(
-    vectors: np.ndarray, query: np.ndarray, top_k: int
-) -> tuple[np.ndarray, np.ndarray]:
+    vectors: np.ndarray | SegmentedVectorMatrix, query: np.ndarray, top_k: int
+) -> tuple[np.ndarray | SegmentedVectorMatrix, np.ndarray]:
     """Shared validation for both exact-search entry points."""
     if top_k < 1:
         raise ValueError(f"INVALID_TOP_K:{top_k}")
-    matrix = np.asarray(vectors)
     query_vector = np.asarray(query).reshape(-1)
+    if isinstance(vectors, SegmentedVectorMatrix):
+        if query_vector.shape[0] != vectors.shape[1]:
+            raise ValueError(
+                f"QUERY_SHAPE:{query_vector.shape[0]}!={vectors.shape[1]}"
+            )
+        return vectors, query_vector
+    matrix = np.asarray(vectors)
     if matrix.ndim != 2:
         raise ValueError(f"VECTOR_SHAPE:{matrix.shape}")
     if query_vector.shape[0] != matrix.shape[1]:
@@ -279,8 +292,15 @@ def _converted_tile_scores(matrix: np.ndarray, query_f32: np.ndarray) -> np.ndar
     return scores
 
 
-def _scores_for(matrix: np.ndarray, query_vector: np.ndarray) -> np.ndarray:
+def _scores_for(
+    matrix: np.ndarray | SegmentedVectorMatrix,
+    query_vector: np.ndarray,
+    *,
+    verify_segments: bool = False,
+) -> np.ndarray:
     """Compute exact float32 cosine scores and promote them to float64."""
+    if isinstance(matrix, SegmentedVectorMatrix):
+        return matrix.score_query(query_vector, verify_segments=verify_segments)
     with np.errstate(over="ignore", invalid="ignore"):
         matrix, query_f32 = _score_inputs(matrix, query_vector)
         if matrix.dtype == np.dtype(np.float32):
@@ -579,7 +599,8 @@ def open_generation_for_query(
     manifest = load_manifest(generation.manifest)
     validate_manifest_compatibility(manifest, live_spec)
 
-    conn = connect_db(generation, readonly=True, immutable=live_spec.schema_version == 2)
+    immutable = live_spec.schema_version in (2, 3)
+    conn = connect_db(generation, readonly=True, immutable=immutable)
     try:
         committed_rows, committed_bytes = read_committed_counts(conn)
         require_committed_geometry(
@@ -590,15 +611,12 @@ def open_generation_for_query(
             raise ValueError(
                 f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
             )
-        physical = generation.vectors.stat().st_size if generation.vectors.exists() else 0
-        if physical < committed_bytes:
-            raise ValueError(
-                f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
-            )
+        seg_manifest = validate_vector_backing(
+            generation, live_spec, (committed_rows, committed_bytes)
+        )
     finally:
         conn.close()
 
-    row_width = live_spec.space.embedding_dim * 4
     columns = live_spec.space.embedding_dim
     if committed_rows == 0:
         return (
@@ -608,22 +626,16 @@ def open_generation_for_query(
             lambda: None,
         )
 
-    handle = generation.vectors.open("rb")
-    try:
-        matrix = np.memmap(handle, dtype="<f4", mode="r", shape=(committed_rows, columns))
-    except BaseException:
-        handle.close()
-        raise
-
-    holder = [matrix]
-
-    def _close() -> None:
-        holder.clear()
-        handle.close()
-
-    active_mask = load_active_row_mask(
-        generation, committed_rows, immutable=live_spec.schema_version == 2
+    matrix, _close = open_vector_matrix(
+        generation, seg_manifest, (committed_rows, columns)
     )
+    try:
+        active_mask = load_active_row_mask(
+            generation, committed_rows, immutable=immutable
+        )
+    except BaseException:
+        _close()
+        raise
     return generation, matrix, active_mask, _close
 
 
@@ -688,6 +700,7 @@ def _query_generation_locked(
     text_embedder: Callable[[Sequence[str]], np.ndarray],
     *,
     top_k: int,
+    verify_segments_on_read: bool = False,
 ) -> dict[str, tuple[SearchHit, ...]]:
     """Answer repeated text queries against persisted vectors read-only.
 
@@ -721,9 +734,10 @@ def _query_generation_locked(
         committed_rows = int(matrix.shape[0])
         # Pass 1: score each query ONCE and keep only the row ids that could be
         # returned (winning rows plus any tie straddling the Top-K cut).
-        scores_per_query = [
-            _scores_for(matrix, query_matrix[index]) for index in range(len(queries))
-        ]
+        scores_per_query = score_query_batch(
+            matrix, query_matrix, _scores_for,
+            verify_segments_on_read=verify_segments_on_read,
+        )
         selected_per_query = [
             _select_candidate_rows(scores_per_query[index], active_mask, top_k)
             for index in range(len(queries))
@@ -732,12 +746,13 @@ def _query_generation_locked(
         for row_ids in selected_per_query:
             union.update(row_ids)
 
+        immutable = live_spec.schema_version in (2, 3)
         # Fetch the first winner union together. If missing rows require a
         # lower score cohort, cache every requested id (including missing
         # metadata) and fetch only newly needed ids as the exact scan expands.
         metadata = fetch_sample_metadata(
             generation, committed_rows, sorted(union),
-            immutable=live_spec.schema_version == 2,
+            immutable=immutable,
         )
         fetched = set(union)
 
@@ -747,7 +762,7 @@ def _query_generation_locked(
                 metadata.update(
                     fetch_sample_metadata(
                         generation, committed_rows, missing,
-                        immutable=live_spec.schema_version == 2,
+                        immutable=immutable,
                     )
                 )
                 fetched.update(missing)
@@ -795,9 +810,11 @@ def _query_generation_with_verifier(
     top_k: int,
     expected_attestation_sha256: str | None = None,
     attestation_verifier: Callable[[GenerationPaths, str], object],
+    verify_segments_on_read: bool = False,
 ) -> dict[str, tuple[SearchHit, ...]]:
-    """Verify v2 trust under a shared lock before constructing the text encoder."""
-    if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
+    """Verify v2/v3 trust under a shared lock before constructing the text encoder."""
+    sealed_schema = live_spec.schema_version in (2, 3)
+    if not sealed_schema and expected_attestation_sha256 is None:
         return _query_generation_locked(index_root, live_spec, texts, text_embedder, top_k=top_k)
     if expected_attestation_sha256 is None:
         raise ValueError("GENERATION_ATTESTATION_REQUIRED")
@@ -809,12 +826,15 @@ def _query_generation_with_verifier(
     )
     root_context = (
         WriterLock.existing_shared(Path(index_root) / "generations" / ".creation.lock")
-        if live_spec.schema_version == 2 else nullcontext()
+        if sealed_schema else nullcontext()
     )
     with root_context:
         with WriterLock.existing_shared(paths.lock):
             attestation_verifier(paths, expected_attestation_sha256)
-            return _query_generation_locked(index_root, live_spec, texts, text_embedder, top_k=top_k)
+            return _query_generation_locked(
+                index_root, live_spec, texts, text_embedder, top_k=top_k,
+                verify_segments_on_read=verify_segments_on_read,
+            )
 
 
 def query_generation(
@@ -825,16 +845,22 @@ def query_generation(
     *,
     top_k: int,
     expected_attestation_sha256: str | None = None,
+    verify_segments_on_read: bool = False,
 ) -> dict[str, tuple[SearchHit, ...]]:
-    if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
+    sealed_schema = live_spec.schema_version in (2, 3)
+    if not sealed_schema and expected_attestation_sha256 is None:
         return _query_generation_locked(index_root, live_spec, texts, text_embedder, top_k=top_k)
     if expected_attestation_sha256 is None:
         raise ValueError("GENERATION_ATTESTATION_REQUIRED")
     from persistent_local_index.generation_provenance import verify_generation_attestation
+
     return _query_generation_with_verifier(
         index_root, live_spec, texts, text_embedder, top_k=top_k,
         expected_attestation_sha256=expected_attestation_sha256,
-        attestation_verifier=verify_generation_attestation,
+        attestation_verifier=lambda paths, digest: verify_attestation_for_spec(
+            verify_generation_attestation, paths, live_spec, digest
+        ),
+        verify_segments_on_read=verify_segments_on_read,
     )
 
 
@@ -1000,6 +1026,8 @@ def _validate_generation_tree_links(index_root: Path, live_spec: GenerationSpec)
     _assert_optional_regular_single_link(Path(f"{generation.database}-wal"), "DATABASE_WAL")
     _assert_optional_regular_single_link(Path(f"{generation.database}-shm"), "DATABASE_SHM")
     _assert_optional_regular_single_link(generation.vectors, "VECTORS")
+    _assert_optional_regular_single_link(generation.segment_manifest, "SEGMENT_MANIFEST")
+    _assert_optional_no_symlink_dir(generation.segments, "SEGMENTS_DIR")
     _assert_optional_regular_single_link(generation.lock, "WRITER_LOCK")
     _assert_optional_no_symlink_dir(generation.thumbs, "THUMBS_DIR")
     return generation
@@ -1301,7 +1329,7 @@ def _open_generation_for_located_query(
     manifest = json.loads(raw_manifest.decode("utf-8"))
     validate_manifest_compatibility(manifest, live_spec)
 
-    immutable = live_spec.schema_version == 2
+    immutable = live_spec.schema_version in (2, 3)
     conn = _connect_db_ro_guarded(generation, immutable=immutable)
     try:
         committed_rows, committed_bytes = read_committed_counts(conn)
@@ -1313,16 +1341,12 @@ def _open_generation_for_located_query(
             raise ValueError(
                 f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
             )
-        if committed_bytes > 0:
-            vec_info = _assert_regular_single_link(generation.vectors, "VECTORS")
-            physical = vec_info.st_size
-        else:
-            _assert_optional_regular_single_link(generation.vectors, "VECTORS")
-            physical = generation.vectors.lstat().st_size if generation.vectors.exists() else 0
-        if physical < committed_bytes:
-            raise ValueError(
-                f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
-            )
+        seg_manifest = validate_vector_backing(
+            generation,
+            live_spec,
+            (committed_rows, committed_bytes),
+            link_guards=(_assert_regular_single_link, _assert_optional_regular_single_link),
+        )
     finally:
         conn.close()
 
@@ -1335,22 +1359,20 @@ def _open_generation_for_located_query(
             lambda: None,
         )
 
-    handle = _open_readonly_binary_nofollow(generation.vectors, "VECTORS")
-    try:
-        matrix = np.memmap(handle, dtype="<f4", mode="r", shape=(committed_rows, columns))
-    except BaseException:
-        handle.close()
-        raise
-
-    holder = [matrix]
-
-    def _close() -> None:
-        holder.clear()
-        handle.close()
-
-    active_mask = _load_active_row_mask_guarded(
-        generation, committed_rows, immutable=immutable
+    label = "VECTOR_SEGMENT" if seg_manifest else "VECTORS"
+    matrix, _close = open_vector_matrix(
+        generation,
+        seg_manifest,
+        (committed_rows, columns),
+        open_binary_fn=lambda p: _open_readonly_binary_nofollow(p, label),
     )
+    try:
+        active_mask = _load_active_row_mask_guarded(
+            generation, committed_rows, immutable=immutable
+        )
+    except BaseException:
+        _close()
+        raise
     return generation, matrix, active_mask, _close
 
 
@@ -1437,6 +1459,7 @@ def _query_generation_with_locations_locked(
     text_embedder: Callable[[Sequence[str]], np.ndarray],
     *,
     top_k: int,
+    verify_segments_on_read: bool = False,
 ) -> dict[str, tuple[LocatedSearchHit, ...]]:
     if type(top_k) is not int or top_k < 1:
         raise ValueError(f"INVALID_TOP_K:{top_k}")
@@ -1466,10 +1489,11 @@ def _query_generation_with_locations_locked(
                 f"QUERY_DIMENSION_MISMATCH:{query_matrix.shape[1]}!={expected_dim}"
             )
 
-        immutable = live_spec.schema_version == 2
-        scores_per_query = [
-            _scores_for(matrix, query_matrix[index]) for index in range(len(queries))
-        ]
+        immutable = live_spec.schema_version in (2, 3)
+        scores_per_query = score_query_batch(
+            matrix, query_matrix, _scores_for,
+            verify_segments_on_read=verify_segments_on_read,
+        )
         selected_per_query = [
             _select_candidate_rows(scores_per_query[index], active_mask, top_k)
             for index in range(len(queries))
@@ -1550,11 +1574,13 @@ def query_generation_with_locations(
     *,
     top_k: int,
     expected_attestation_sha256: str | None = None,
+    verify_segments_on_read: bool = False,
 ) -> dict[str, tuple[LocatedSearchHit, ...]]:
     """Read-only generation query returning all UTF-8 sorted registered locations per hit."""
     if type(top_k) is not int or top_k < 1:
         raise ValueError(f"INVALID_TOP_K:{top_k}")
-    if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
+    sealed_schema = live_spec.schema_version in (2, 3)
+    if not sealed_schema and expected_attestation_sha256 is None:
         return _query_generation_with_locations_locked(
             index_root, live_spec, texts, text_embedder, top_k=top_k  # type: ignore[arg-type]
         )
@@ -1568,12 +1594,15 @@ def query_generation_with_locations(
     _assert_optional_regular_single_link(paths.lock, "WRITER_LOCK")
     root_context = (
         WriterLock.existing_shared(creation_lock)
-        if live_spec.schema_version == 2
+        if sealed_schema
         else nullcontext()
     )
     with root_context:
         with WriterLock.existing_shared(paths.lock):
-            verify_generation_attestation(paths, expected_attestation_sha256)
+            verify_attestation_for_spec(
+                verify_generation_attestation, paths, live_spec, expected_attestation_sha256
+            )
             return _query_generation_with_locations_locked(
-                index_root, live_spec, texts, text_embedder, top_k=top_k  # type: ignore[arg-type]
+                index_root, live_spec, texts, text_embedder, top_k=top_k,  # type: ignore[arg-type]
+                verify_segments_on_read=verify_segments_on_read,
             )

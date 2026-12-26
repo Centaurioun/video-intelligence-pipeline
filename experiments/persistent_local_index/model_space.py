@@ -90,12 +90,23 @@ class GenerationSpec:
     provenance_contract_version: int | None = None
 
     def __post_init__(self) -> None:
-        if self.schema_version == 1 and self.provenance_contract_version is not None:
-            raise ValueError("PROVENANCE_VERSION_REQUIRES_SCHEMA_V2")
-        if self.schema_version == 2 and self.provenance_contract_version != 1:
-            raise ValueError("SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1")
-        if self.schema_version not in (1, 2):
-            raise ValueError(f"UNSUPPORTED_SCHEMA_VERSION:{self.schema_version}")
+        _validate_schema_provenance(self.schema_version, self.provenance_contract_version)
+
+
+_SCHEMA_PROVENANCE_CONTRACT: dict[int, tuple[int | None, str]] = {
+    1: (None, "PROVENANCE_VERSION_REQUIRES_SCHEMA_V2"),
+    2: (1, "SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1"),
+    3: (2, "SCHEMA_V3_REQUIRES_PROVENANCE_CONTRACT_V2"),
+}
+
+
+def _validate_schema_provenance(schema_version: int, provenance_contract_version: int | None) -> None:
+    expected = _SCHEMA_PROVENANCE_CONTRACT.get(schema_version)
+    if expected is None:
+        raise ValueError(f"UNSUPPORTED_SCHEMA_VERSION:{schema_version}")
+    expected_contract, err = expected
+    if provenance_contract_version != expected_contract:
+        raise ValueError(err)
 
 
 # --------------------------------------------------------------------------
@@ -221,12 +232,7 @@ def build_generation_spec(
     provenance_contract_version: int | None = None,
 ) -> GenerationSpec:
     """Build a versioned generation spec without changing semantic-space identity."""
-    if schema_version == 1 and provenance_contract_version is not None:
-        raise ValueError("PROVENANCE_VERSION_REQUIRES_SCHEMA_V2")
-    if schema_version == 2 and provenance_contract_version != 1:
-        raise ValueError("SCHEMA_V2_REQUIRES_PROVENANCE_CONTRACT_V1")
-    if schema_version not in (1, 2):
-        raise ValueError(f"UNSUPPORTED_SCHEMA_VERSION:{schema_version}")
+    _validate_schema_provenance(schema_version, provenance_contract_version)
     space_id = semantic_space_id(space)
     return GenerationSpec(
         schema_version=schema_version,
@@ -313,7 +319,7 @@ def write_manifest(
     crash mid-write cannot leave a truncated manifest.
     """
     path = Path(path)
-    if spec.schema_version == 2 and _v2_write_permit is not _V2_MANIFEST_WRITE_PERMIT:
+    if spec.schema_version in (2, 3) and _v2_write_permit is not _V2_MANIFEST_WRITE_PERMIT:
         raise ValueError("V2_MANIFEST_WRITE_GATE_REQUIRED")
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = _manifest_payload(spec, committed_rows)

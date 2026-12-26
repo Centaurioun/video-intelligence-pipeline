@@ -126,6 +126,14 @@ class GenerationPaths:
     staging: Path
     lock: Path
 
+    @property
+    def segments(self) -> Path:
+        return self.root / "segments"
+
+    @property
+    def segment_manifest(self) -> Path:
+        return self.root / "segment_manifest.json"
+
 
 @dataclass(frozen=True)
 class PersistedSample:
@@ -165,12 +173,13 @@ def open_or_create_generation(
     different generation/space fails closed rather than being reused.
     """
     index_root = Path(index_root)
-    if spec.schema_version == 2 and _v2_write_permit is not _V2_WRITE_PERMIT:
+    sealed_schema = spec.schema_version in (2, 3)
+    if sealed_schema and _v2_write_permit is not _V2_WRITE_PERMIT:
         raise ValueError("V2_GENERATION_WRITE_GATE_REQUIRED")
     generations_dir = index_root / "generations"
     generation_root = generations_dir / spec.generation_id
     paths = generation_paths(generation_root)
-    if spec.schema_version == 2:
+    if sealed_schema:
         if generation_root.exists() and not paths.manifest.is_file():
             raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
     if not generation_root.exists():
@@ -178,7 +187,8 @@ def open_or_create_generation(
     for directory in (generation_root, paths.thumbs, paths.staging):
         directory.mkdir(parents=True, exist_ok=True)
 
-    if paths.manifest.is_file():
+    manifest_exists = paths.manifest.is_file()
+    if manifest_exists:
         # Validate BEFORE touching the database so a foreign generation cannot
         # be silently adopted.
         manifest = load_manifest(paths.manifest)
@@ -191,16 +201,13 @@ def open_or_create_generation(
         # never mixes generations and never migrates automatically.
         write_manifest(
             paths.manifest, spec, committed_rows=0,
-            _v2_write_permit=_V2_MANIFEST_WRITE_PERMIT if spec.schema_version == 2 else None,
+            _v2_write_permit=_V2_MANIFEST_WRITE_PERMIT if sealed_schema else None,
         )
 
-    paths.vectors.touch(exist_ok=True)
+    from persistent_local_index.segment_storage import ensure_v3_generation_layout
+    ensure_v3_generation_layout(paths, spec, manifest_exists=manifest_exists)
     paths.lock.touch(exist_ok=True)
-
-    conn = connect_db(
-        paths,
-        _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-    )
+    conn = connect_db(paths, _v2_write_permit=_V2_WRITE_PERMIT if sealed_schema else None)
     try:
         with conn:
             _ensure_generation_state(conn, spec)
@@ -226,7 +233,7 @@ def _reject_sibling_generation_with_other_space(
     for candidate in sorted(generations_dir.iterdir()):
         manifest_path = candidate / "manifest.json"
         if not manifest_path.is_file():
-            if spec.schema_version == 2 and candidate.is_dir():
+            if spec.schema_version in (2, 3) and candidate.is_dir():
                 raise ValueError(f"UNVERIFIED_SIBLING_GENERATION:{candidate.name}")
             continue
         existing = load_manifest(manifest_path)
@@ -251,14 +258,15 @@ def _reject_sibling_generation_with_other_space(
                 ("selected_stream_policy", spec.selected_stream_policy),
             )
         )
-        if same_sampling and {existing.get("schema_version"), spec.schema_version} == {1, 2}:
+        from persistent_local_index.segment_storage import is_compatible_schema_sibling
+        if is_compatible_schema_sibling(same_sampling, existing.get("schema_version"), spec.schema_version):
             compatible_siblings += 1
             continue
         raise ValueError(
             f"GENERATION_MISMATCH:generation_id:expected={spec.generation_id!r}:"
             f"existing={existing.get('generation_id')!r}"
         )
-    if compatible_siblings > 1:
+    if compatible_siblings > 2:
         raise ValueError("GENERATION_MISMATCH:V1_V2_SIBLING_ALREADY_PRESENT")
 
 
@@ -310,7 +318,7 @@ def connect_db(
         raise ValueError("UNVERIFIED_GENERATION_DATABASE_WRITE_REFUSED")
     if paths.manifest.is_file():
         manifest = load_manifest(paths.manifest)
-        if (manifest.get("schema_version") == 2
+        if (manifest.get("schema_version") in (2, 3)
                 and _v2_write_permit is not _V2_WRITE_PERMIT):
             raise ValueError("V2_DATABASE_WRITE_GATE_REQUIRED")
     conn = sqlite3.connect(str(paths.database))
@@ -451,7 +459,7 @@ def reconcile_vector_tail(
     A stale (lower) manifest mirror is informational and is repaired.
     """
     manifest_spec = generation_spec_from_manifest(load_manifest(paths.manifest))
-    if (manifest_spec.schema_version == 2
+    if (manifest_spec.schema_version in (2, 3)
             and _v2_write_permit is not _V2_WRITE_PERMIT):
         raise ValueError("V2_VECTOR_RECONCILIATION_GATE_REQUIRED")
     committed_rows, committed_bytes = read_committed_counts(conn)
@@ -464,23 +472,13 @@ def reconcile_vector_tail(
             f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
         )
 
-    physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
-    if physical < committed_bytes:
-        raise ValueError(
-            f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
-        )
-    if physical > committed_bytes:
-        with paths.vectors.open("r+b") as handle:
-            handle.truncate(committed_bytes)
-            handle.flush()
-            os.fsync(handle.fileno())
-
-    if mirror != committed_rows:
-        _write_manifest_mirror_from_paths(
+    from persistent_local_index.segment_storage import reconcile_backing_tail
+    return reconcile_backing_tail(
+        paths, manifest_spec, (committed_rows, committed_bytes, mirror),
+        lambda: _write_manifest_mirror_from_paths(
             paths, conn, committed_rows, _v2_write_permit=_v2_write_permit
-        )
-
-    return committed_rows, committed_bytes
+        ),
+    )
 
 
 # --------------------------------------------------------------------------
@@ -659,8 +657,14 @@ def _write_manifest_mirror_from_paths(
     spec = generation_spec_from_manifest(manifest)
     write_manifest(
         paths.manifest, spec, committed_rows,
-        _v2_write_permit=_V2_MANIFEST_WRITE_PERMIT if spec.schema_version == 2 else None,
+        _v2_write_permit=_V2_MANIFEST_WRITE_PERMIT if spec.schema_version in (2, 3) else None,
     )
+
+
+from persistent_local_index.segment_storage import (  # noqa: E402, F401
+    cleanup_orphan_staging,
+    commit_staged_segment_batch,
+)
 
 
 def memmap_committed_prefix(

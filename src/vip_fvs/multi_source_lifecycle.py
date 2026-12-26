@@ -215,28 +215,19 @@ def reconcile_multi_source_index(
         from .multi_source_index import _preflight_source_bytes
         _preflight_source_bytes(current.entries, authorize_source)
 
-    def index_entry(entry: Any) -> Any:
-        # The C02 API consumes a closed manifest snapshot. Preserve the exact
-        # entry, and use a deterministic digest for this one-operation view.
-        body = {
-            "locator": str(entry.source_path),
-            "revision_id": entry.revision_id,
-            "source_sha256": entry.source_sha256,
-        }
-        digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        one = MultiSourceManifest(
-            (entry,),
-            digest,
-            schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
-        )
-        outcome = index_multi_source_manifest(
-            one, index_root=Path(index_root), engine=engine,
-            semantic_space=semantic_space, image_embedder=image_embedder,
-            authorize_source=authorize_source, _defer_manifest_binding=True,
-        )
-        if len(outcome.results) != 1:
-            raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
-        return outcome.results[0]
+    from .multi_source_lifecycle_batch import ReconcileBatchContext, make_reconcile_index_entry
+
+    index_entry = make_reconcile_index_entry(
+        plan_multi_source_reconciliation(previous, current),
+        current,
+        ReconcileBatchContext(
+            index_root=Path(index_root),
+            engine=engine,
+            semantic_space=semantic_space,
+            image_embedder=image_embedder,
+            authorize_source=authorize_source,
+        ),
+    )
 
     result = reconcile_multi_source_manifests(
         previous, current,

@@ -60,6 +60,7 @@ from persistent_local_index.storage import (
     reconcile_vector_tail,
     require_committed_geometry,
 )
+from persistent_local_index.segments import DEFAULT_MAX_SEGMENT_BYTES
 from persistent_local_index.siglip2_native import (
     authentic_session_matches_space, is_loader_issued_authentic_session,
 )
@@ -439,7 +440,7 @@ def remove_source_location(
     convention. Location and last-reference lifecycle changes commit together
     under the generation's existing single-writer lock.
     """
-    if spec.schema_version == 2:
+    if spec.schema_version in (2, 3):
         raise ValueError("V2_SOURCE_REMOVAL_REQUIRES_ATTESTED_APPEND")
     source_path = Path(source_path)
     generation = open_or_create_generation(index_root, spec)
@@ -591,10 +592,47 @@ def _record_failure(generation: GenerationPaths, video: Path, source_sha256: str
 # --------------------------------------------------------------------------
 
 
+from persistent_local_index.segment_indexer import (  # noqa: E402
+    BatchIndexOptions as _BatchIndexOptions,
+    BatchIndexRequest as _BatchIndexRequest,
+    _require_nonempty_auth_ref,
+    index_sources_batch_impl as _index_sources_batch_impl,
+    index_sources_batch_v3 as _index_sources_batch_v3,
+    require_authentic_session_and_auth as _require_authentic_session_and_auth,
+)
+from persistent_local_index.segment_staging import (  # noqa: E402, F401
+    ensure_v3_generation_dir_for_staging as _ensure_v3_generation_dir_for_staging,
+    stage_one_source_v3 as _stage_one_source_v3,
+)
+
+
+def index_sources_batch(
+    input_paths: Sequence[Path],
+    index_root: Path,
+    spec: GenerationSpec,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | object,
+    *,
+    base_attestation_sha256: str | None = None,
+    execution_authorization_ref: str | None = None,
+    max_segment_bytes: int = DEFAULT_MAX_SEGMENT_BYTES,
+) -> IndexSummary:
+    """Index an explicit sequence of sources in a single generation commit."""
+    return _index_sources_batch_impl(
+        _BatchIndexRequest(input_paths, Path(index_root), spec, image_embedder),
+        _BatchIndexOptions(
+            base_attestation_sha256=base_attestation_sha256,
+            execution_authorization_ref=execution_authorization_ref,
+            max_segment_bytes=max_segment_bytes,
+        ),
+    )
+
+
 def _unchanged_inputs(
     input_path: Path, index_root: Path, spec: GenerationSpec, base_attestation_sha256: str | None,
 ) -> tuple[SourceIndexResult, ...] | None:
     """Return a read-only no-op result while holding the existing generation locks."""
+    if spec.schema_version not in (1, 2):
+        return None
     paths = generation_paths(index_root / "generations" / spec.generation_id)
     if not paths.manifest.is_file() or not paths.lock.is_file():
         return None
@@ -649,6 +687,20 @@ def _unchanged_inputs(
             conn.close()
 
 
+def _materialize_lazy_embedder(
+    factory: Callable[[], object],
+    spec: GenerationSpec,
+    execution_authorization_ref: str | None,
+) -> object:
+    produced = factory()
+    if spec.schema_version in (2, 3):
+        _require_authentic_session_and_auth(produced, spec, execution_authorization_ref)
+        return produced
+    if not callable(produced):
+        raise ValueError("ENCODER_FACTORY_INVALID_RESULT")
+    return produced
+
+
 def index_inputs(
     input_path: Path,
     index_root: Path,
@@ -657,113 +709,26 @@ def index_inputs(
     *,
     base_attestation_sha256: str | None = None,
     execution_authorization_ref: str | None = None,
+    max_segment_bytes: int = DEFAULT_MAX_SEGMENT_BYTES,
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
-    authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
-    lazy_factory = _is_zero_arg_factory(image_embedder)
-    cached_session: object | None = None
-    cached_embedder: Callable[[Sequence[Path]], np.ndarray] | None = None
-
-    if lazy_factory:
-        factory = image_embedder
-
-        def _materialize_embedder() -> Callable[[Sequence[Path]], np.ndarray]:
-            nonlocal cached_session, cached_embedder
-            if cached_embedder is None:
-                produced = factory()
-                if authentic_v2:
-                    if not is_loader_issued_authentic_session(produced):
-                        raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
-                    if not authentic_session_matches_space(produced, spec.space):
-                        raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
-                    cached_session = produced
-                    cached_embedder = produced.embed_images
-                else:
-                    if not callable(produced):
-                        raise ValueError("ENCODER_FACTORY_INVALID_RESULT")
-                    cached_session = produced
-                    cached_embedder = produced
-            return cached_embedder
-
-        source_embedder: Any = _materialize_embedder
-    else:
-        cached_session = image_embedder
-        if authentic_v2 and not is_loader_issued_authentic_session(cached_session):
-            raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
-        if authentic_v2 and not authentic_session_matches_space(cached_session, spec.space):
-            raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
-        source_embedder = cached_session.embed_images if authentic_v2 else image_embedder
-
-    if authentic_v2 and not execution_authorization_ref:
-        raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
-
-    if lazy_factory:
+    if _is_zero_arg_factory(image_embedder):
+        if spec.schema_version in (2, 3):
+            _require_nonempty_auth_ref(execution_authorization_ref)
         unchanged = _unchanged_inputs(Path(input_path), Path(index_root), spec, base_attestation_sha256)
         if unchanged is not None:
             return IndexSummary(spec.generation_id, 0, len(unchanged), 0, 0, unchanged)
-        # Refusal must precede generation creation, schema writes and failure records.
-        source_embedder = _materialize_embedder()
-
-    with _index_generation_lock(
-        Path(index_root), spec, session=cached_session if authentic_v2 else None,
+        image_embedder = _materialize_lazy_embedder(image_embedder, spec, execution_authorization_ref)
+    elif spec.schema_version in (2, 3):
+        _require_authentic_session_and_auth(image_embedder, spec, execution_authorization_ref)
+    return index_sources_batch(
+        discover_inputs(input_path),
+        Path(index_root),
+        spec,
+        image_embedder,
         base_attestation_sha256=base_attestation_sha256,
-    ) as (generation, prior_attestation):
-        conn = connect_db(
-            generation,
-            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-        )
-        try:
-            reconcile_vector_tail(
-                generation, conn, _row_width_bytes(spec),
-                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-            )
-        finally:
-            conn.close()
-
-        results = tuple(
-            index_one_source(
-                video, generation, spec, source_embedder,
-                _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
-            )
-            for video in discover_inputs(input_path)
-        )
-        if authentic_v2 and not any(result.disposition == "FAILED" for result in results):
-            conn = connect_db(
-                generation,
-                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-            )
-            try:
-                busy, frames, checkpointed = conn.execute(
-                    "PRAGMA wal_checkpoint(TRUNCATE)"
-                ).fetchone()
-                if busy or (frames >= 0 and checkpointed != frames):
-                    raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
-            finally:
-                conn.close()
-            from persistent_local_index.generation_provenance import finalize_generation_receipt
-            from persistent_local_index.generation_provenance import artifact_set
-            unchanged = bool(prior_attestation) and (
-                prior_attestation.receipt.get("artifacts") == artifact_set(generation, spec)[0]
-            )
-            if not unchanged:
-                if lazy_factory and cached_session is None:
-                    _materialize_embedder()
-                finalize_generation_receipt(
-                    generation, spec, session=cached_session,
-                    revision=(int(prior_attestation.receipt.get("artifact_revision", 0)) + 1
-                              if prior_attestation else 1),
-                    base_receipt_sha256=(prior_attestation.receipt_sha256 if prior_attestation else None),
-                    base_attestation_sha256=base_attestation_sha256,
-                    execution_authorization_ref=execution_authorization_ref,
-                )
-
-    return IndexSummary(
-        generation_id=spec.generation_id,
-        indexed=sum(1 for r in results if r.disposition == "INDEXED"),
-        skipped=sum(1 for r in results if r.disposition == "SKIPPED_UNCHANGED"),
-        reused=sum(1 for r in results if r.disposition == "REUSED_DUPLICATE"),
-        failed=sum(1 for r in results if r.disposition == "FAILED"),
-        results=results,
+        execution_authorization_ref=execution_authorization_ref,
+        max_segment_bytes=max_segment_bytes,
     )
 
 

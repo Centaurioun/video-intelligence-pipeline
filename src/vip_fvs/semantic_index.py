@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Callable, Protocol, Sequence, runtime_checkable
+from typing import Any, Callable, Protocol, Sequence, runtime_checkable
 
 import numpy as np
 
@@ -57,6 +57,14 @@ class PersistentLocalSemanticIndexEngine:
         image_embedder: ImageEmbedder,
     ) -> IndexSummary:
         return indexer.index_inputs(input_path, index_root, spec, image_embedder)
+
+    def index_sources_batch(
+        self,
+        input_paths: Sequence[Path],
+        *args: Any,
+        **kwargs: Any,
+    ) -> IndexSummary:
+        return indexer.index_sources_batch(input_paths, *args, **kwargs)
 
     def query(
         self, index_root: Path, spec: GenerationSpec, texts: Sequence[str],

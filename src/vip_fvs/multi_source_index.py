@@ -452,91 +452,25 @@ def index_multi_source_manifest(
         raise ValueError("ENGINE_SPACE_ID_MISSING")
     _validate_generation_tree_nofollow(index_root, generation_id)
 
-    results: list[MultiSourceEntryResult] = []
-    for entry in manifest.entries:
-        if opted_in:
-            # Authorization and digest checks were completed for the whole batch.
-            try:
-                summary = engine.index_source(Path(entry.source_path), Path(index_root), spec, image_embedder)
-                indexed = _summary_entry(summary)
-                disposition = getattr(indexed, "disposition", None)
-                if not isinstance(disposition, str) or not disposition:
-                    raise ValueError("ENGINE_DISPOSITION_MISSING")
-                observed_digest = getattr(indexed, "source_sha256", None)
-                if observed_digest != entry.source_sha256:
-                    raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
-                source_path = getattr(indexed, "path", str(entry.source_path))
-                if str(source_path) != str(entry.source_path):
-                    raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
-                results.append(_entry_result(entry, disposition,
-                    row_start=getattr(indexed, "row_start", None),
-                    row_end=getattr(indexed, "row_end", None),
-                    error=getattr(indexed, "error", None)))
-            except Exception as exc:  # noqa: BLE001 - preserve ordered batch result
-                results.append(_entry_result(entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"))
-            continue
-        try:
-            authorized = authorize_source(entry)
-        except Exception as exc:  # noqa: BLE001 - this source must fail closed
-            results.append(_entry_result(
-                entry, "FAILED", error=f"AUTHORIZATION_CHECK_FAILED:{type(exc).__name__}"
-            ))
-            continue
-        if authorized is not True:
-            results.append(_entry_result(entry, "REFUSED", error="SOURCE_USE_NOT_AUTHORIZED"))
-            continue
+    from .multi_source_batch import ManifestIndexContext, execute_manifest_entries
 
-        path = entry.source_path
-        try:
-            actual_digest = _digest_file(path)
-        except ValueError as exc:
-            code = str(exc)
-            if code in {"SOURCE_SYMLINK_REFUSED", "SOURCE_HARDLINK_REFUSED", "SOURCE_UNREADABLE"}:
-                results.append(_entry_result(entry, "FAILED", error="SOURCE_NOT_REGULAR_FILE"))
-            else:
-                results.append(_entry_result(entry, "FAILED", error=f"SOURCE_UNREADABLE:{code}"))
-            continue
-        except OSError as exc:
-            results.append(_entry_result(
-                entry, "FAILED", error=f"SOURCE_UNREADABLE:{type(exc).__name__}"
-            ))
-            continue
-        if actual_digest != entry.source_sha256:
-            results.append(_entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH"))
-            continue
-
-        try:
-            summary = engine.index_source(
-                path, Path(index_root), spec, image_embedder
-            )
-            indexed = _summary_entry(summary)
-            disposition = getattr(indexed, "disposition", None)
-            if not isinstance(disposition, str) or not disposition:
-                raise ValueError("ENGINE_DISPOSITION_MISSING")
-            observed_digest = getattr(indexed, "source_sha256", None)
-            if observed_digest != entry.source_sha256:
-                results.append(_entry_result(
-                    entry,
-                    "REFUSED",
-                    error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX",
-                ))
-                continue
-            row_start = getattr(indexed, "row_start", None)
-            row_end = getattr(indexed, "row_end", None)
-            source_path = getattr(indexed, "path", str(path))
-            if str(source_path) != str(path):
-                raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
-            results.append(_entry_result(
-                entry,
-                disposition,
-                row_start=row_start,
-                row_end=row_end,
-                error=getattr(indexed, "error", None),
-            ))
-        except Exception as exc:  # noqa: BLE001 - isolate independent source errors
-            results.append(_entry_result(
-                entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
-            ))
+    batch_ctx = ManifestIndexContext(
+        index_root=Path(index_root),
+        engine=engine,
+        spec=spec,
+        image_embedder=image_embedder,
+        authorize_source=authorize_source,
+        opted_in=opted_in,
+    )
+    results = execute_manifest_entries(
+        manifest.entries,
+        batch_ctx,
+        {
+            "entry_result": _entry_result,
+            "digest_file": _digest_file,
+            "summary_entry": _summary_entry,
+        },
+    )
 
     result = MultiSourceIndexResult(
         manifest_digest=manifest.manifest_digest,
