@@ -51,7 +51,7 @@ struct ManagedLibraryReply: Decodable {
             self.evidence_class = evidence_class
         }
     }
-    struct CatalogSource: Decodable, Identifiable {
+    struct CatalogSource: Decodable, Identifiable, Equatable {
         let occurrence_id, source_revision_id, relative_path, index_state: String
         var id: String { occurrence_id }
     }
