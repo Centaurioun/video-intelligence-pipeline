@@ -413,8 +413,8 @@ class WriterLock:
         try:
             info = os.fstat(fd)
             if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
-                    or info.st_uid != os.geteuid()):
-                raise ValueError("INDEX_ARTIFACT_UNSAFE:writer.lock:TYPE_LINKS_OR_OWNER")
+                    or info.st_uid != os.geteuid() or info.st_mode & 0o022):
+                raise ValueError("INDEX_ARTIFACT_UNSAFE:writer.lock:TYPE_LINKS_OWNER_OR_MODE")
             _reject_acl_fd(fd, "writer.lock", directory=False)
             operation = fcntl.LOCK_SH if self._shared else fcntl.LOCK_EX
             fcntl.flock(fd, operation | (0 if self._shared or self._blocking else fcntl.LOCK_NB))

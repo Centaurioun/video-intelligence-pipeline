@@ -650,3 +650,102 @@ def test_write_all_handles_short_writes_and_rejects_zero_write(tmp_path: Path, m
     with pytest.raises(OSError, match="VECTOR_APPEND_ZERO_WRITE"):
         storage_module._write_all(fd, b"x")
     os.close(fd)
+
+
+@pytest.mark.parametrize("mode", [0o660, 0o606], ids=["group-write", "world-write"])
+def test_connect_db_refuses_writable_existing_database_before_sqlite(
+    paths: GenerationPaths, monkeypatch, mode: int,
+):
+    import persistent_local_index.storage as storage_module
+
+    original = paths.database.read_bytes()
+    os.chmod(paths.database, mode)
+    calls: list[tuple[object, ...]] = []
+    monkeypatch.setattr(storage_module.sqlite3, "connect", lambda *args, **kwargs: calls.append(args))
+
+    with pytest.raises(ValueError, match="INDEX_ARTIFACT_UNSAFE:index.sqlite"):
+        connect_db(paths)
+
+    assert calls == []
+    assert paths.database.read_bytes() == original
+    assert paths.database.stat().st_mode & 0o777 == mode
+
+
+@pytest.mark.parametrize("mode", [0o660, 0o606], ids=["group-write", "world-write"])
+def test_writer_lock_refuses_writable_existing_lock_before_flock(
+    paths: GenerationPaths, monkeypatch, mode: int,
+):
+    import persistent_local_index.storage as storage_module
+
+    original = paths.lock.read_bytes()
+    os.chmod(paths.lock, mode)
+    calls: list[int] = []
+    monkeypatch.setattr(storage_module.fcntl, "flock", lambda fd, operation: calls.append(fd))
+
+    with pytest.raises(ValueError, match="INDEX_ARTIFACT_UNSAFE:writer.lock"):
+        with WriterLock(paths.lock):
+            pytest.fail("unsafe lock must be refused before acquisition")
+
+    assert calls == []
+    assert paths.lock.read_bytes() == original
+    assert paths.lock.stat().st_mode & 0o777 == mode
+
+
+def test_owner_writable_artifacts_and_traversable_generation_remain_supported(paths: GenerationPaths):
+    os.chmod(paths.root, 0o755)
+    os.chmod(paths.database, 0o644)
+    os.chmod(paths.lock, 0o644)
+
+    conn = connect_db(paths)
+    conn.close()
+    with WriterLock(paths.lock):
+        pass
+
+
+def test_database_permission_refusal_closes_opened_artifact_descriptor(
+    paths: GenerationPaths, monkeypatch,
+):
+    import persistent_local_index._filesystem_custody as custody_module
+
+    os.chmod(paths.database, 0o660)
+    opened: list[int] = []
+    original_open = custody_module.os.open
+
+    def capture_open(name, flags, *args, **kwargs):
+        fd = original_open(name, flags, *args, **kwargs)
+        if name == "index.sqlite":
+            opened.append(fd)
+        return fd
+
+    monkeypatch.setattr(custody_module.os, "open", capture_open)
+    with pytest.raises(ValueError, match="INDEX_ARTIFACT_UNSAFE:index.sqlite"):
+        connect_db(paths)
+
+    assert len(opened) == 1
+    with pytest.raises(OSError):
+        os.fstat(opened[0])
+
+
+def test_lock_permission_refusal_closes_opened_artifact_descriptor(
+    paths: GenerationPaths, monkeypatch,
+):
+    import persistent_local_index.storage as storage_module
+
+    os.chmod(paths.lock, 0o660)
+    opened: list[int] = []
+    original_open = storage_module.os.open
+
+    def capture_open(name, flags, *args, **kwargs):
+        fd = original_open(name, flags, *args, **kwargs)
+        if name == str(paths.lock):
+            opened.append(fd)
+        return fd
+
+    monkeypatch.setattr(storage_module.os, "open", capture_open)
+    with pytest.raises(ValueError, match="INDEX_ARTIFACT_UNSAFE:writer.lock"):
+        with WriterLock(paths.lock):
+            pytest.fail("unsafe lock must be refused before acquisition")
+
+    assert len(opened) == 1
+    with pytest.raises(OSError):
+        os.fstat(opened[0])

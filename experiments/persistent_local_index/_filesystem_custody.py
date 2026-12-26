@@ -331,8 +331,8 @@ def _validate_existing_artifact(directory_fd: int, name: str) -> bool:
     try:
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
-                or info.st_uid != os.geteuid()):
-            raise ValueError(f"INDEX_ARTIFACT_UNSAFE:{name}:TYPE_LINKS_OR_OWNER")
+                or info.st_uid != os.geteuid() or info.st_mode & 0o022):
+            raise ValueError(f"INDEX_ARTIFACT_UNSAFE:{name}:TYPE_LINKS_OWNER_OR_MODE")
         _reject_acl_fd(fd, name, directory=False)
         return True
     finally:
