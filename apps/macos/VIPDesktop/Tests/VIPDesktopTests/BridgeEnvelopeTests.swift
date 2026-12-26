@@ -3953,6 +3953,15 @@ final class BridgeEnvelopeTests: XCTestCase {
             arguments: ["library_id": "lib-1"]
         )
         XCTAssertFalse(catalogMinimal.isEmpty)
+        let catalogTargeted = try BridgeRequestContract.encode(
+            requestID: "req-catalog-occ", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "occurrence_id": "occ-1500", "limit": 1, "offset": 0]
+        )
+        XCTAssertFalse(catalogTargeted.isEmpty)
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "req-catalog-blank-occ", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "occurrence_id": "   "]
+        ))
         XCTAssertThrowsError(try BridgeRequestContract.encode(
             requestID: "req-catalog-missing", operation: "library_catalog",
             arguments: ["limit": 10]
