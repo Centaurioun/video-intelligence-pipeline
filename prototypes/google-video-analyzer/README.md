@@ -2,19 +2,8 @@
 <img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
 </div>
 
-# Run and deploy your AI Studio app
+# Historical prototype — quarantined
 
-This contains everything you need to run your app locally.
+This source is preserved for historical research and is quarantined from ordinary execution.
 
-View your app in AI Studio: https://ai.studio/apps/bundled/video_analyzer
-
-## Run Locally
-
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Do not add provider credentials or attempt to launch this prototype. The original research history and security limitation are recorded in [PHASE_0_RESEARCH_NOTE.md](PHASE_0_RESEARCH_NOTE.md); the current quarantine disposition is in [SECURITY_DISPOSITION_2026-12-26.md](SECURITY_DISPOSITION_2026-12-26.md).

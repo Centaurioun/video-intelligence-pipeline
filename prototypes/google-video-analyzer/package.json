@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "dev": "node -e \"throw new Error('VIP historical prototype is quarantined; execution is disabled.')\"",
+    "build": "node -e \"throw new Error('VIP historical prototype is quarantined; execution is disabled.')\"",
+    "preview": "node -e \"throw new Error('VIP historical prototype is quarantined; execution is disabled.')\""
   },
   "dependencies": {
     "@google/genai": "^0.7.0",
