@@ -460,6 +460,13 @@
       "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
     },
     {
+      "test_path": "tests/gate0/unit/test_siglip_local_chunked_hash.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
       "test_path": "tests/gate0/unit/test_split_labels.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
