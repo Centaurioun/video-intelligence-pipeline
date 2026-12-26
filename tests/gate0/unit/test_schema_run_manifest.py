@@ -331,13 +331,13 @@ def test_unknown_extension_key_is_refused() -> None:
     _assert_invalid(_manifest(custom_note="x"))
 
 
-def test_artifact_type_vocabulary_is_exactly_thirteen_registered_filenames() -> None:
+def test_artifact_type_vocabulary_is_exactly_fourteen_registered_filenames() -> None:
     for pointer in ("#/$defs/envelope/properties/artifact_type", "#/$defs/ref/properties/artifact_type"):
         node: object = SCHEMA
         for part in pointer[2:].split("/"):
             node = node[part]  # type: ignore[index]
         assert tuple(node["enum"]) == ARTIFACT_TYPES
-        assert len(node["enum"]) == 13
+        assert len(node["enum"]) == 14
     for name in ARTIFACT_TYPES:
         _assert_valid(_manifest(artifact_envelopes=[{**ENVELOPE, "artifact_type": name}]))
     _assert_invalid(_manifest(artifact_envelopes=[{**ENVELOPE, "artifact_type": "run_manifest"}]))

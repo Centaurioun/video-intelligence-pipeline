@@ -11,7 +11,8 @@ from gate0.identity import digest_bytes, opaque_id, validate_digest, validate_op
 
 ARTIFACT_TYPES = (
     "source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl",
-    "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl",
+    "split_manifest.json", "queries.jsonl", "gold_events.jsonl",
+    "adjudicated_gold_events.jsonl", "window_judgments.jsonl",
     "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl",
     "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md",
 )

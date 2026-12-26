@@ -124,7 +124,7 @@ def _manifest(config: dict, *, config_digest: str | None = None) -> dict:
 def _run_evaluate(tmp_path: Path, config: dict, envelope: Path, manifest: dict | None = None):
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    for name in ("queries.jsonl", "gold_events.jsonl", "ranked_candidates.jsonl"):
+    for name in ("queries.jsonl", "gold_events.jsonl", "adjudicated_gold_events.jsonl", "ranked_candidates.jsonl"):
         (run_dir / name).write_text("", encoding="utf-8")
     return _stage_evaluate(
         run_dir,

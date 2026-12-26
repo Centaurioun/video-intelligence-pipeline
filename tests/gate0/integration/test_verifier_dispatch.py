@@ -37,9 +37,9 @@ CONFIG_PATH = REPO_ROOT / "config/gate0/default.json"
 
 ARTIFACT_FILENAMES = (
     "source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl",
-    "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl",
-    "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl",
-    "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md",
+    "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "adjudicated_gold_events.jsonl",
+    "window_judgments.jsonl", "window_sample_manifest.jsonl", "run_manifest.json",
+    "ranked_candidates.jsonl", "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md",
 )
 STAGES = ("prepare", "inventory", "split", "label", "preflight", "extract", "embed", "rank")
 RUN_ID = "run_f4_dispatch"
@@ -296,9 +296,9 @@ class SchemaPayloadsLayerBoundaryTest(unittest.TestCase):
 
 class VerifierDispatchSurfaceUnchangedTest(unittest.TestCase):
     def test_artifact_count_flag_still_prints_and_passes(self) -> None:
-        result = _verifier("--artifact-count", "13")
+        result = _verifier("--artifact-count", "14")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("artifact_count=13", result.stdout)
+        self.assertIn("artifact_count=14", result.stdout)
         self.assertNotIn("manifest_closure=", result.stdout)
 
     def test_schemas_flag_still_passes_without_payload_checks(self) -> None:
@@ -313,10 +313,10 @@ class VerifierDispatchSurfaceUnchangedTest(unittest.TestCase):
         self.assertIn("foreign_keys=PASS", result.stdout)
 
     def test_manifest_closure_combines_with_artifact_count(self) -> None:
-        result = _verifier("--manifest-closure", "--artifact-count", "13",
+        result = _verifier("--manifest-closure", "--artifact-count", "14",
                            "--candidate-root", str(_RUN_DIR))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("artifact_count=13", result.stdout)
+        self.assertIn("artifact_count=14", result.stdout)
         self.assertIn("manifest_closure=PASS", result.stdout)
 
     def test_manifest_closure_fails_closed_when_combined_with_static_flags(self) -> None:

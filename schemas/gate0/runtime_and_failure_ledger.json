@@ -53,6 +53,7 @@
             "split_manifest.json",
             "queries.jsonl",
             "gold_events.jsonl",
+            "adjudicated_gold_events.jsonl",
             "window_judgments.jsonl",
             "window_sample_manifest.jsonl",
             "run_manifest.json",

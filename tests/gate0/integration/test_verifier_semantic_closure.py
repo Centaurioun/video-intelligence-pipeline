@@ -36,7 +36,8 @@ def test_wrong_dependency_digest_fails(tmp_path):
     root = clone(tmp_path)
     path = root / "run_manifest.json"
     data = json.loads(path.read_text())
-    data["artifact_envelopes"][9]["input_artifact_refs"][0]["payload_digest"] = "0" * 64
+    ranked_env = next(env for env in data["artifact_envelopes"] if env["artifact_type"] == "ranked_candidates.jsonl")
+    ranked_env["input_artifact_refs"][0]["payload_digest"] = "0" * 64
     path.write_text(json.dumps(data))
     result = run(root, "--foreign-keys")
     assert result.returncode == 30

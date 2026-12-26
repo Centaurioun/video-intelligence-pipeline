@@ -51,9 +51,9 @@ from gate0 import execution  # noqa: E402
 
 ARTIFACT_FILENAMES = (
     "source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl",
-    "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl",
-    "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl",
-    "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md",
+    "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "adjudicated_gold_events.jsonl",
+    "window_judgments.jsonl", "window_sample_manifest.jsonl", "run_manifest.json",
+    "ranked_candidates.jsonl", "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md",
 )
 STAGES = ("prepare", "inventory", "split", "label", "preflight", "extract", "embed", "rank")
 RUN_ID = "run_synthetic_e2e"
@@ -234,7 +234,11 @@ def _minimal_instance(root_schema: dict, schema: dict) -> object:
         items = schema.get("items")
         if not isinstance(items, dict):
             return []
-        return [_minimal_instance(root_schema, items) for _ in range(int(schema.get("minItems", 1)))]
+        count = int(schema.get("minItems", 1))
+        values = [_minimal_instance(root_schema, items) for _ in range(count)]
+        if schema.get("uniqueItems") and count > 1 and all(isinstance(v, str) for v in values):
+            values = [v if index == 0 else f"{v}_{index}" for index, v in enumerate(values)]
+        return values
     if type_name == "string" or (type_name is None and "pattern" in schema):
         pattern = schema.get("pattern")
         if pattern is not None:
@@ -345,7 +349,7 @@ class VerifierSchemaPayloadsTest(unittest.TestCase):
                          "verifier must report one line per artifact in registry order")
         self.assertEqual(set(statuses.values()), {"PASS"})
         self.assertEqual(_final_line(result.stdout), "schema_payloads=PASS")
-        print("\n[payload-schema] produced synthetic artifacts: 13/13 PASS")
+        print("\n[payload-schema] produced synthetic artifacts: 14/14 PASS")
 
     def test_schema_minimal_candidate_root_passes_payload_validation(self) -> None:
         result = _verifier("--schema-payloads", "--candidate-root", str(_MINIMAL_ROOT))
@@ -421,7 +425,7 @@ class VerifierSchemaPayloadsTest(unittest.TestCase):
         result = _verifier("--schema-payloads", "--candidate-root", str(negative))
         self.assertEqual(result.returncode, 30)
         self.assertIn("T01_INVALID:", result.stderr)
-        self.assertIn("exactly 13", result.stderr)
+        self.assertIn("exactly 14", result.stderr)
 
     def test_schemas_flag_alone_still_passes_without_payload_checks(self) -> None:
         result = _verifier("--schemas")

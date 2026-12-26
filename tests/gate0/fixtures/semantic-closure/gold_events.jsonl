@@ -1,1 +1,2 @@
-{"event_id":"gold_1","query_id":"query_1","target_id":"target_1"}
+{"assertion_id":"assertion_gold_1","event_id":"gold_1","query_id":"query_1","reviewer_id":"reviewer_1","grade":2,"evidence_class":"VISUALLY_OBSERVED","target_id":"target_1"}
+{"assertion_id":"assertion_gold_2","event_id":"gold_2","query_id":"query_1","reviewer_id":"reviewer_2","grade":2,"evidence_class":"VISUALLY_OBSERVED","target_id":"target_1"}

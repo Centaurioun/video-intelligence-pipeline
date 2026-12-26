@@ -120,6 +120,24 @@
       "created_at": "2026-01-01T00:00:00Z"
     },
     {
+      "artifact_id": "artifact_adjudicated_gold",
+      "artifact_type": "adjudicated_gold_events.jsonl",
+      "schema_version": "gate0.v1",
+      "payload_digest": "6767676767676767676767676767676767676767676767676767676767676767",
+      "producer_attempt_id": "attempt_preflight_1",
+      "input_artifact_refs": [
+        {
+          "artifact_id": "artifact_gold",
+          "artifact_type": "gold_events.jsonl",
+          "payload_digest": "6666666666666666666666666666666666666666666666666666666666666666"
+        }
+      ],
+      "policy_decision_id": "policy_process_1",
+      "retention_class": "DERIVED_REPLAYABLE",
+      "availability_status": "AVAILABLE",
+      "created_at": "2026-01-01T00:00:00Z"
+    },
+    {
       "artifact_id": "artifact_judgments",
       "artifact_type": "window_judgments.jsonl",
       "schema_version": "gate0.v1",
