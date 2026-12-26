@@ -636,3 +636,114 @@ def test_caller_constructed_authentic_session_has_no_loader_capability(tmp_path:
     )
     assert session.authentic is True
     assert session.is_loader_issued is False
+
+
+def test_authentic_siglip2_session_has_single_embed_images_definition():
+    import ast
+    import inspect
+    from persistent_local_index import siglip2_native
+
+    source_path = Path(siglip2_native.__file__)
+    tree = ast.parse(source_path.read_text(encoding="utf-8"))
+    class_defs = [
+        node for node in tree.body
+        if isinstance(node, ast.ClassDef) and node.name == "AuthenticSiglip2Session"
+    ]
+    assert len(class_defs) == 1
+    embed_defs = [
+        node for node in class_defs[0].body
+        if isinstance(node, ast.FunctionDef) and node.name == "embed_images"
+    ]
+    assert len(embed_defs) == 1, f"expected single embed_images method, found {len(embed_defs)}"
+
+    sig = inspect.signature(AuthenticSiglip2Session.embed_images)
+    assert "batch_size" in sig.parameters
+    assert sig.parameters["batch_size"].default == 8
+    assert "sync_per_batch" in sig.parameters
+    assert sig.parameters["sync_per_batch"].default is False
+
+
+def test_authentic_siglip2_session_sync_per_batch_gating_and_fp32_parity(
+    monkeypatch, tmp_path: Path,
+):
+    from PIL import Image
+    from persistent_local_index import siglip2_native
+
+    paths = []
+    for idx in range(5):
+        img_path = tmp_path / f"frame_{idx}.png"
+        Image.new("RGB", (16, 16), (idx * 40 + 10, idx * 20 + 5, 100)).save(img_path)
+        paths.append(img_path)
+
+    class _FakeTensor:
+        def __init__(self, array: np.ndarray):
+            self._array = array
+
+        def detach(self):
+            return self
+
+        def to(self, _device):
+            return self
+
+        def float(self):
+            return self
+
+        def numpy(self):
+            return self._array
+
+    class _DeterministicModel:
+        def __init__(self):
+            self.batch_sizes: list[int] = []
+
+        def get_image_features(self, **kwargs):
+            imgs = kwargs["images"]
+            self.batch_sizes.append(len(imgs))
+            rows = []
+            for img in imgs:
+                r, g, b = img.getpixel((0, 0))
+                vec = np.linspace(1.0 + r / 255.0, 2.0 + g / 255.0 + b / 510.0, 768, dtype=np.float32)
+                rows.append(vec)
+            return _FakeTensor(np.stack(rows).astype(np.float32))
+
+    class _PassThroughProcessor:
+        def __call__(self, images=None, **_kwargs):
+            return {"images": images}
+
+    sync_calls: list[str] = []
+    monkeypatch.setattr(siglip2_native, "_synchronize", lambda dev: sync_calls.append(dev))
+    monkeypatch.setattr(siglip2_native, "_to_device", lambda inputs, _dev: dict(inputs))
+
+    model = _DeterministicModel()
+    session = AuthenticSiglip2Session(
+        profile=_siglip2_profile(),
+        runtime_identity="test-sync-gating",
+        model=model,
+        processor=_PassThroughProcessor(),
+        device="mps",
+        model_root=tmp_path,
+        dimension=768,
+    )
+
+    baseline = session.embed_images(paths, batch_size=8, sync_per_batch=True)
+    assert len(sync_calls) == 1
+    assert model.batch_sizes == [5]
+
+    sync_calls.clear()
+    model.batch_sizes.clear()
+    deferred = session.embed_images(paths, batch_size=2, sync_per_batch=False)
+    assert len(sync_calls) == 1, "sync_per_batch=False must synchronize once after all batches"
+    assert model.batch_sizes == [2, 2, 1]
+
+    sync_calls.clear()
+    model.batch_sizes.clear()
+    per_batch = session.embed_images(paths, batch_size=2, sync_per_batch=True)
+    assert len(sync_calls) == 3, "sync_per_batch=True must synchronize once per batch"
+    assert model.batch_sizes == [2, 2, 1]
+
+    # Exact FP32 cosine similarity parity across batch sizes and sync flags
+    cosines_deferred = np.sum(baseline * deferred, axis=1)
+    cosines_per_batch = np.sum(baseline * per_batch, axis=1)
+    np.testing.assert_allclose(cosines_deferred, np.ones(5, dtype=np.float32), atol=1e-6)
+    np.testing.assert_allclose(cosines_per_batch, np.ones(5, dtype=np.float32), atol=1e-6)
+    np.testing.assert_allclose(deferred, baseline, atol=1e-6)
+

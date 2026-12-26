@@ -303,3 +303,80 @@ def test_load_session_moves_model_to_requested_device(monkeypatch, tmp_path: Pat
 def test_load_session_rejects_relative_model_root():
     with pytest.raises(ValueError, match="MODEL_PATH_MUST_BE_ABSOLUTE"):
         load_session(Path("relative/model"), "0" * 64, device="cpu")
+
+
+def test_embed_images_sync_per_batch_gating_and_fp32_parity(monkeypatch, tmp_path: Path):
+    from PIL import Image
+
+    paths = []
+    for i in range(5):
+        p = tmp_path / f"img_{i}.png"
+        Image.new("RGB", (16, 16), (i * 35 + 10, 20, 40)).save(p)
+        paths.append(p)
+
+    class _PixelTensor:
+        def __init__(self, array: np.ndarray):
+            self._array = array
+
+        def detach(self):
+            return self
+
+        def to(self, _device):
+            return self
+
+        def float(self):
+            return self
+
+        def numpy(self):
+            return self._array
+
+    class _PixelModel(_FakeModel):
+        def get_image_features(self, **kwargs):
+            self.image_calls.append(kwargs)
+            imgs = kwargs["images"]
+            rows = [
+                np.linspace(1.0 + img.getpixel((0, 0))[0] / 255.0, 2.0, 768, dtype=np.float32)
+                for img in imgs
+            ]
+            return _PixelTensor(np.stack(rows).astype(np.float32))
+
+    sync_calls: list[str] = []
+    monkeypatch.setattr(embedding, "_synchronize", lambda dev: sync_calls.append(dev))
+    monkeypatch.setattr(embedding, "_to_device", lambda inputs, _dev: dict(inputs))
+
+    session = LocalSiglipSession(
+        adapter=_FakeAdapter(_PixelModel(), _RecordingProcessor()),
+        device="mps",
+        dimension=768,
+    )
+
+    baseline = embed_images(session, paths, batch_size=8, sync_per_batch=True)
+    assert len(sync_calls) == 1
+
+    sync_calls.clear()
+    deferred = embed_images(session, paths, batch_size=2, sync_per_batch=False)
+    assert len(sync_calls) == 1
+
+    sync_calls.clear()
+    per_batch = embed_images(session, paths, batch_size=2, sync_per_batch=True)
+    assert len(sync_calls) == 3
+
+    np.testing.assert_allclose(np.sum(baseline * deferred, axis=1), np.ones(5), atol=1e-6)
+    np.testing.assert_allclose(np.sum(baseline * per_batch, axis=1), np.ones(5), atol=1e-6)
+    np.testing.assert_allclose(deferred, baseline, atol=1e-6)
+
+
+def test_embed_images_forwards_batch_size_and_sync_per_batch_to_authentic_session():
+    calls = []
+
+    class _AuthenticStub:
+        authentic = True
+
+        def encode_image_paths(self, paths, *, batch_size: int = 8, sync_per_batch: bool = False):
+            calls.append((list(paths), batch_size, sync_per_batch))
+            return np.ones((len(paths), 768), dtype=np.float32)
+
+    out = embed_images(_AuthenticStub(), ["a.png", "b.png"], batch_size=16, sync_per_batch=True)
+    assert out.shape == (2, 768)
+    assert calls == [(["a.png", "b.png"], 16, True)]
+
