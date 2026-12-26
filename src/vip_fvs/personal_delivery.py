@@ -500,29 +500,45 @@ def _extract_hit_key_targets(hit_key: object) -> tuple[object, object, object]:
     raise ValueError("INVALID_HIT_KEY")
 
 
+def _has_valid_personal_hit_strings(hit: dict) -> bool:
+    return all(type(hit[key]) is str and bool(hit[key]) for key in _PERSONAL_HIT_STRING_KEYS)
+
+
+def _has_valid_personal_hit_ints(hit: dict) -> bool:
+    return all(type(hit[key]) is int for key in _PERSONAL_HIT_INT_KEYS)
+
+
+def _has_valid_personal_hit_score(hit: dict) -> bool:
+    score_raw = hit["score"]
+    return type(score_raw) in (int, float) and math.isfinite(score_raw)
+
+
 def _validate_personal_hit_payload(hit: dict) -> str:
     if not _PERSONAL_HIT_REQUIRED_KEYS.issubset(hit):
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    for key in _PERSONAL_HIT_STRING_KEYS:
-        value = hit[key]
-        if type(value) is not str or not value:
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    for key in _PERSONAL_HIT_INT_KEYS:
-        if type(hit[key]) is not int:
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    score_raw = hit["score"]
-    if type(score_raw) not in (int, float) or not math.isfinite(score_raw):
+    if not _has_valid_personal_hit_strings(hit):
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    if not _has_valid_personal_hit_ints(hit):
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    if not _has_valid_personal_hit_score(hit):
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
     return _require_matched_evidence_class(hit.get("evidence_class", "MATCHED"))
 
 
+def _matching_window_binding(window: dict, window_fingerprint: str, occurrence_id: str):
+    if window["window_fingerprint"] != window_fingerprint:
+        return None
+    return next(
+        (binding for binding in window["occurrence_bindings"] if binding["occurrence_id"] == occurrence_id),
+        None,
+    )
+
+
 def _find_expected_window_binding(expected_coverage, window_fingerprint: str, occurrence_id: str):
     for row_idx, window in enumerate(expected_coverage):
-        if window["window_fingerprint"] != window_fingerprint:
-            continue
-        for binding in window["occurrence_bindings"]:
-            if binding["occurrence_id"] == occurrence_id:
-                return row_idx, window, binding
+        binding = _matching_window_binding(window, window_fingerprint, occurrence_id)
+        if binding is not None:
+            return row_idx, window, binding
     raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
 
 
