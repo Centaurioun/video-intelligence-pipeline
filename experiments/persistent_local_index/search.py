@@ -32,10 +32,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from contextlib import nullcontext
-import errno
 from fractions import Fraction
 import json
-import os
 from pathlib import Path
 import re
 import sqlite3
@@ -44,6 +42,15 @@ from typing import Callable, Mapping, Sequence
 
 import numpy as np
 
+from persistent_local_index.custody import (
+    assert_optional_regular_single_link as _assert_optional_regular_single_link,
+    assert_regular_single_link as _assert_regular_single_link,
+    connect_db_ro_guarded as _connect_db_ro_guarded,
+    open_readonly_binary_nofollow as _open_readonly_binary_nofollow,
+    preflight_generation_locks as _preflight_generation_locks,
+    read_readonly_json_nofollow as _read_readonly_json_nofollow,
+    validate_generation_tree_links as _validate_generation_tree_links,
+)
 from persistent_local_index.embedding import is_deferred_encoder
 
 from persistent_local_index.model_space import (
@@ -561,25 +568,19 @@ def open_generation_for_query(
     tolerated read-only (SQLite is the authority) and is never repaired here.
     """
     index_root = Path(index_root)
-    generation_root = index_root / "generations" / live_spec.generation_id
-    generation = GenerationPaths(
-        root=generation_root,
-        manifest=generation_root / "manifest.json",
-        database=generation_root / "index.sqlite",
-        vectors=generation_root / "vectors.f32",
-        thumbs=generation_root / "thumbs",
-        staging=generation_root / "staging",
-        lock=generation_root / "writer.lock",
-    )
-    if not generation.manifest.is_file():
+    generation = _validate_generation_tree_links(index_root, live_spec)
+    try:
+        generation.manifest.lstat()
+    except FileNotFoundError as exc:
         # A query for a semantic space with no generation here is a space
         # mismatch, not merely a missing file: name the conflicting space.
-        _raise_if_sibling_space_conflicts(index_root, live_spec)
-        raise ValueError(f"MANIFEST_MISSING:{generation.manifest}")
-    manifest = load_manifest(generation.manifest)
+        _raise_if_sibling_space_conflicts_guarded(index_root, live_spec)
+        raise ValueError(f"MANIFEST_MISSING:{generation.manifest}") from exc
+    _, manifest = _read_readonly_json_nofollow(generation.manifest, "MANIFEST")
     validate_manifest_compatibility(manifest, live_spec)
 
-    conn = connect_db(generation, readonly=True, immutable=live_spec.schema_version == 2)
+    immutable = live_spec.schema_version == 2
+    conn = _connect_db_ro_guarded(generation, immutable=immutable)
     try:
         committed_rows, committed_bytes = read_committed_counts(conn)
         require_committed_geometry(
@@ -590,7 +591,11 @@ def open_generation_for_query(
             raise ValueError(
                 f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
             )
-        physical = generation.vectors.stat().st_size if generation.vectors.exists() else 0
+        if committed_bytes > 0:
+            physical = _assert_regular_single_link(generation.vectors, "VECTORS").st_size
+        else:
+            vec_info = _assert_optional_regular_single_link(generation.vectors, "VECTORS")
+            physical = vec_info.st_size if vec_info is not None else 0
         if physical < committed_bytes:
             raise ValueError(
                 f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
@@ -598,7 +603,6 @@ def open_generation_for_query(
     finally:
         conn.close()
 
-    row_width = live_spec.space.embedding_dim * 4
     columns = live_spec.space.embedding_dim
     if committed_rows == 0:
         return (
@@ -608,7 +612,7 @@ def open_generation_for_query(
             lambda: None,
         )
 
-    handle = generation.vectors.open("rb")
+    handle = _open_readonly_binary_nofollow(generation.vectors, "VECTORS")
     try:
         matrix = np.memmap(handle, dtype="<f4", mode="r", shape=(committed_rows, columns))
     except BaseException:
@@ -621,8 +625,8 @@ def open_generation_for_query(
         holder.clear()
         handle.close()
 
-    active_mask = load_active_row_mask(
-        generation, committed_rows, immutable=live_spec.schema_version == 2
+    active_mask = _load_active_row_mask_guarded(
+        generation, committed_rows, immutable=immutable
     )
     return generation, matrix, active_mask, _close
 
@@ -801,11 +805,9 @@ def _query_generation_with_verifier(
         return _query_generation_locked(index_root, live_spec, texts, text_embedder, top_k=top_k)
     if expected_attestation_sha256 is None:
         raise ValueError("GENERATION_ATTESTATION_REQUIRED")
-    generation_root = Path(index_root) / "generations" / live_spec.generation_id
-    paths = GenerationPaths(
-        generation_root, generation_root / "manifest.json", generation_root / "index.sqlite",
-        generation_root / "vectors.f32", generation_root / "thumbs", generation_root / "staging",
-        generation_root / "writer.lock",
+    paths = _validate_generation_tree_links(Path(index_root), live_spec)
+    _preflight_generation_locks(
+        paths, include_creation_lock=live_spec.schema_version == 2
     )
     root_context = (
         WriterLock.existing_shared(Path(index_root) / "generations" / ".creation.lock")
@@ -842,9 +844,6 @@ def query_generation(
 # Read-only multi-location metadata & query seam (W1 / M1)
 # --------------------------------------------------------------------------
 
-_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
-_O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
-_O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
 _SHA256_HEX_RE = re.compile(r"[0-9a-f]{64}")
 
 _ROW_METADATA_WITH_LOCATIONS_SQL = (
@@ -857,170 +856,6 @@ _ROW_METADATA_WITH_LOCATIONS_SQL = (
     " FROM samples s LEFT JOIN source_objects o ON o.source_sha256=s.source_sha256"
     " WHERE s.row_id < ? AND s.row_id IN ({placeholders})"
 )
-
-
-def _assert_no_symlink_dir(path: Path, code: str) -> None:
-    text = os.fspath(path)
-    if "\x00" in text:
-        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
-    try:
-        info = path.lstat()
-    except FileNotFoundError as exc:
-        raise ValueError(f"INDEX_DIR_MISSING:{code}:{path}") from exc
-    except OSError as exc:
-        raise ValueError(f"INDEX_DIR_UNREADABLE:{code}:{path}") from exc
-    if stat.S_ISLNK(info.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
-    if not stat.S_ISDIR(info.st_mode):
-        raise ValueError(f"INDEX_NOT_DIRECTORY:{code}:{path}")
-
-
-def _assert_optional_no_symlink_dir(path: Path, code: str) -> None:
-    text = os.fspath(path)
-    if "\x00" in text:
-        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return
-    except OSError as exc:
-        raise ValueError(f"INDEX_DIR_UNREADABLE:{code}:{path}") from exc
-    if stat.S_ISLNK(info.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
-    if not stat.S_ISDIR(info.st_mode):
-        raise ValueError(f"INDEX_NOT_DIRECTORY:{code}:{path}")
-
-
-def _assert_regular_single_link(path: Path, code: str) -> os.stat_result:
-    text = os.fspath(path)
-    if "\x00" in text:
-        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
-    try:
-        info = path.lstat()
-    except FileNotFoundError as exc:
-        raise ValueError(f"INDEX_FILE_MISSING:{code}:{path}") from exc
-    except OSError as exc:
-        raise ValueError(f"INDEX_FILE_UNREADABLE:{code}:{path}") from exc
-    if stat.S_ISLNK(info.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
-    if not stat.S_ISREG(info.st_mode):
-        raise ValueError(f"INDEX_NOT_REGULAR:{code}:{path}")
-    if info.st_nlink != 1:
-        raise ValueError(f"INDEX_HARDLINK_REFUSED:{code}:{path}")
-    return info
-
-
-def _assert_optional_regular_single_link(path: Path, code: str) -> None:
-    text = os.fspath(path)
-    if "\x00" in text:
-        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return
-    except OSError as exc:
-        raise ValueError(f"INDEX_FILE_UNREADABLE:{code}:{path}") from exc
-    if stat.S_ISLNK(info.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
-    if not stat.S_ISREG(info.st_mode):
-        raise ValueError(f"INDEX_NOT_REGULAR:{code}:{path}")
-    if info.st_nlink != 1:
-        raise ValueError(f"INDEX_HARDLINK_REFUSED:{code}:{path}")
-
-
-def _open_readonly_binary_nofollow(path: Path, code: str):
-    expected_lstat = _assert_regular_single_link(path, code)
-    _assert_no_symlink_dir(path.parent, f"{code}_PARENT")
-    try:
-        resolved_parent = path.parent.resolve(strict=True)
-    except OSError as exc:
-        raise ValueError(f"INDEX_PARENT_UNREADABLE:{code}:{path}") from exc
-    parent_fd = os.open(
-        os.fspath(resolved_parent),
-        os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
-    )
-    try:
-        try:
-            fd = os.open(
-                path.name,
-                os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC,
-                dir_fd=parent_fd,
-            )
-        except OSError as exc:
-            if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)}:
-                raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}") from exc
-            raise ValueError(f"INDEX_FILE_UNREADABLE:{code}:{path}") from exc
-    finally:
-        os.close(parent_fd)
-    try:
-        finfo = os.fstat(fd)
-        if not stat.S_ISREG(finfo.st_mode):
-            raise ValueError(f"INDEX_NOT_REGULAR:{code}:{path}")
-        if finfo.st_nlink != 1:
-            raise ValueError(f"INDEX_HARDLINK_REFUSED:{code}:{path}")
-        if (finfo.st_dev, finfo.st_ino) != (expected_lstat.st_dev, expected_lstat.st_ino):
-            raise ValueError(f"INDEX_FILE_IDENTITY_CHANGED:{code}:{path}")
-        return os.fdopen(fd, "rb")
-    except BaseException:
-        os.close(fd)
-        raise
-
-
-def _generation_paths(index_root: Path, live_spec: GenerationSpec) -> GenerationPaths:
-    generation_root = index_root / "generations" / live_spec.generation_id
-    return GenerationPaths(
-        root=generation_root,
-        manifest=generation_root / "manifest.json",
-        database=generation_root / "index.sqlite",
-        vectors=generation_root / "vectors.f32",
-        thumbs=generation_root / "thumbs",
-        staging=generation_root / "staging",
-        lock=generation_root / "writer.lock",
-    )
-
-
-def _validate_generation_tree_links(index_root: Path, live_spec: GenerationSpec) -> GenerationPaths:
-    _assert_no_symlink_dir(index_root, "INDEX_ROOT")
-    generations_dir = index_root / "generations"
-    _assert_optional_no_symlink_dir(generations_dir, "GENERATIONS_DIR")
-    _assert_optional_regular_single_link(generations_dir / ".creation.lock", "CREATION_LOCK")
-    generation = _generation_paths(index_root, live_spec)
-    try:
-        gen_info = generation.root.lstat()
-    except FileNotFoundError:
-        return generation
-    except OSError as exc:
-        raise ValueError(f"INDEX_DIR_UNREADABLE:GENERATION_ROOT:{generation.root}") from exc
-    if stat.S_ISLNK(gen_info.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:GENERATION_ROOT:{generation.root}")
-    if not stat.S_ISDIR(gen_info.st_mode):
-        raise ValueError(f"INDEX_NOT_DIRECTORY:GENERATION_ROOT:{generation.root}")
-    _assert_optional_regular_single_link(generation.manifest, "MANIFEST")
-    _assert_optional_regular_single_link(generation.database, "DATABASE")
-    _assert_optional_regular_single_link(Path(f"{generation.database}-wal"), "DATABASE_WAL")
-    _assert_optional_regular_single_link(Path(f"{generation.database}-shm"), "DATABASE_SHM")
-    _assert_optional_regular_single_link(generation.vectors, "VECTORS")
-    _assert_optional_regular_single_link(generation.lock, "WRITER_LOCK")
-    _assert_optional_no_symlink_dir(generation.thumbs, "THUMBS_DIR")
-    return generation
-
-
-def _connect_db_ro_guarded(generation: GenerationPaths, *, immutable: bool = False) -> sqlite3.Connection:
-    _assert_no_symlink_dir(generation.root, "GENERATION_ROOT")
-    _assert_regular_single_link(generation.database, "DATABASE")
-    _assert_optional_regular_single_link(Path(f"{generation.database}-wal"), "DATABASE_WAL")
-    _assert_optional_regular_single_link(Path(f"{generation.database}-shm"), "DATABASE_SHM")
-    resolved_db = generation.database.resolve(strict=True)
-    uri = f"{resolved_db.as_uri()}?mode=ro" + ("&immutable=1" if immutable else "")
-    conn = sqlite3.connect(uri, uri=True, isolation_level=None)
-    try:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys=ON")
-        conn.execute("PRAGMA query_only=ON")
-        return conn
-    except BaseException:
-        conn.close()
-        raise
 
 
 def _validate_thumbnail_relpath(generation: GenerationPaths, relpath: object) -> tuple[str | None, str]:
@@ -1564,8 +1399,7 @@ def query_generation_with_locations(
     from persistent_local_index.generation_provenance import verify_generation_attestation
 
     creation_lock = Path(index_root) / "generations" / ".creation.lock"
-    _assert_optional_regular_single_link(creation_lock, "CREATION_LOCK")
-    _assert_optional_regular_single_link(paths.lock, "WRITER_LOCK")
+    _preflight_generation_locks(paths, include_creation_lock=True)
     root_context = (
         WriterLock.existing_shared(creation_lock)
         if live_spec.schema_version == 2

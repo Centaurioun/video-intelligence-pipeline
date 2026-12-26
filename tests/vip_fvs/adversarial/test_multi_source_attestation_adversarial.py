@@ -131,7 +131,9 @@ def _seed_row_for_binding(paths, spec, binding) -> None:
         conn.close()
 
 
-def _seal_attestation(paths, spec) -> str:
+def _seal_attestation(
+    paths, spec, *, version: int = 2, verdict: str | None = "APPROVED", finding: str = "approved-synthetic-adv"
+) -> str:
     conn = sqlite3.connect(paths.database)
     try:
         conn.execute("PRAGMA journal_mode=DELETE")
@@ -157,10 +159,12 @@ def _seal_attestation(paths, spec) -> str:
     }
     receipt_sha = _write_canonical_json(paths.root / "provenance" / "receipts", receipt)
     attestation = {
-        "attestation_contract_version": 1, "generation_id": spec.generation_id,
+        "attestation_contract_version": version, "generation_id": spec.generation_id,
         "artifact_revision": 1, "receipt_sha256": receipt_sha, "artifacts": artifacts,
-        "reviewer_identity": "adv-reviewer", "finding": "approved-synthetic-adv",
+        "reviewer_identity": "adv-reviewer", "finding": finding,
     }
+    if verdict is not None:
+        attestation["verdict"] = verdict
     return _write_canonical_json(paths.root / "provenance" / "attestations", attestation)
 
 
@@ -445,3 +449,76 @@ def test_missing_multi_location_capability_fails_closed_with_digest_and_allows_n
     )
     assert calls == ["query_multi"]
     assert len(res.candidates) == 1
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        (2, "REJECTED", "ATTESTATION_VERDICT_NOT_APPROVED"),
+        (2, "INCONCLUSIVE", "ATTESTATION_VERDICT_NOT_APPROVED"),
+        (1, None, "ATTESTATION_CONTRACT_V1_REFUSED"),
+    ],
+)
+def test_adverse_verdict_or_legacy_v1_attestation_refused_before_embedder(
+    tmp_path: Path, monkeypatch, case: tuple[int, str | None, str]
+) -> None:
+    version, verdict, expected_code = case
+    clip, binding, manifest = _make_manifest(tmp_path)
+    rt = _make_runtime()
+    spec = model_space.build_generation_spec(
+        rt.semantic_space, schema_version=2, provenance_contract_version=1
+    )
+    index_root = tmp_path / f"adv_v{version}_{verdict}"
+    paths = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    (index_root / "generations" / ".creation.lock").touch()
+    _seed_row_for_binding(paths, spec, binding)
+    digest = _seal_attestation(paths, spec, version=version, verdict=verdict)
+    _persist_manifest_binding(
+        index_root, _manifest_binding(manifest, spec.generation_id, spec.space_id)
+    )
+    rt, embed_calls, score_calls = _spy_embedder_and_scorer(monkeypatch)
+    engine = _PinnedSpecPersistentEngine(spec)
+
+    with pytest.raises(ValueError, match=expected_code):
+        multi_source_retrieval.retrieve_multi_source(
+            index_root, manifest, "red",
+            runtime=rt, semantic_space=rt.semantic_space, engine=engine,
+            top_k=1, expected_attestation_sha256=digest,
+        )
+    assert embed_calls == []
+    assert score_calls == []
+
+
+def test_symlinked_attestation_file_refused_before_embedder(
+    tmp_path: Path, monkeypatch
+) -> None:
+    clip, binding, manifest = _make_manifest(tmp_path)
+    rt = _make_runtime()
+    spec = model_space.build_generation_spec(
+        rt.semantic_space, schema_version=2, provenance_contract_version=1
+    )
+    index_root = tmp_path / "adv_symlink_att"
+    paths = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    (index_root / "generations" / ".creation.lock").touch()
+    _seed_row_for_binding(paths, spec, binding)
+    digest = _seal_attestation(paths, spec)
+    _persist_manifest_binding(
+        index_root, _manifest_binding(manifest, spec.generation_id, spec.space_id)
+    )
+
+    att_file = paths.root / "provenance" / "attestations" / f"{digest}.json"
+    relocated = tmp_path / "external_att.json"
+    att_file.rename(relocated)
+    att_file.symlink_to(relocated)
+
+    rt, embed_calls, score_calls = _spy_embedder_and_scorer(monkeypatch)
+    engine = _PinnedSpecPersistentEngine(spec)
+
+    with pytest.raises(ValueError, match="INDEX_SYMLINK_REFUSED"):
+        multi_source_retrieval.retrieve_multi_source(
+            index_root, manifest, "red",
+            runtime=rt, semantic_space=rt.semantic_space, engine=engine,
+            top_k=1, expected_attestation_sha256=digest,
+        )
+    assert embed_calls == []
+    assert score_calls == []

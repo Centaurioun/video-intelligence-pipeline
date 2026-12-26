@@ -173,12 +173,13 @@ def _write_valid_generation_attestation(paths, spec) -> str:
     receipt = _receipt_payload(paths, spec, artifact_info)
     receipt_sha = _write_json_artifact(paths.root / "provenance" / "receipts", receipt)
     attestation = {
-        "attestation_contract_version": 1,
+        "attestation_contract_version": 2,
         "generation_id": spec.generation_id,
         "artifact_revision": 1,
         "receipt_sha256": receipt_sha,
         "artifacts": artifact_info[0],
         "reviewer_identity": "test-reviewer",
+        "verdict": "APPROVED",
         "finding": "approved-for-synthetic-test",
     }
     return _write_json_artifact(paths.root / "provenance" / "attestations", attestation)
