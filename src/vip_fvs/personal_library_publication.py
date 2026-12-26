@@ -328,7 +328,7 @@ def validate_library_query(query, top_k):
 
 
 def compatibility_digest(identity) -> str:
-    """Compute canonical space/policy/runtime compatibility digest."""
+    """Compute canonical compatibility SHA-256 over space, policy, and runtime identity."""
     return hashlib.sha256(
         canonical_bytes({
             "video_space_id": identity.video_space_id,

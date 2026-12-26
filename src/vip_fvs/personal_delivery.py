@@ -1,11 +1,11 @@
 """Private Personal Local Desktop library operations."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 import errno
 import fcntl
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import socket
@@ -25,10 +25,20 @@ from .personal_library_indexing import (
 from .personal_library_publication import reopen, publish
 from .personal_model_client import PersonalModelExecutionError
 from .personal_production import prepare_library, production_release
+from .personal_search_receipts import (
+    _LiveReceiptContext,
+    _SearchHitReceiptStore,
+    _StagedSearchAttribution,
+    _match_sealed_window,
+    _resolve_personal_library_id,
+    _validate_hit_dict_fields,
+    _verify_search_receipt,
+)
 
 
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
+    _MAX_STAGED_SEARCH_HITS = 2048
 
     def __init__(self, state, registry, jobs, client, *, allowed, desktop=True):
         self.state = state
@@ -37,17 +47,28 @@ class DeliveryService(LibraryManagement):
         self.threads = []
         self._active_lock = threading.Lock()
         self._active_live: dict[str, object] = {}
+        self._search_receipts = _SearchHitReceiptStore(max_entries=self._MAX_STAGED_SEARCH_HITS)
         self.preview_service = None
         super().__init__(registry, jobs, state / "index", (), client=client,
                          enqueue=self.start if desktop else None)
         for item in registry.libraries():
             self.restore(item)
 
+    def _stage_search_result(self, query: str, result: dict) -> None:
+        self._search_receipts.stage_search_result(query, result)
+
+    def resolve_search_receipt(self, receipt_id: str) -> _StagedSearchAttribution | None:
+        return self._search_receipts.resolve_receipt(receipt_id)
+
+    def clear_staged_search_hits(self, library_id: str) -> None:
+        self._search_receipts.clear_library(library_id)
+
     def restore(self, item):
         path = Path(item.root_path)
         # Scope is checked before reading the persisted binding or touching
         # the root. Startup restoration also visits registry entries.
         if self.allowed is not None and path != self.allowed:
+            self.clear_staged_search_hits(item.library_id)
             return False
         try:
             from .source_adapter import _read_regular_file_bytes
@@ -67,6 +88,7 @@ class DeliveryService(LibraryManagement):
         except (OSError, ValueError):
             pass
         self._roots.pop(path, None)
+        self.clear_staged_search_hits(item.library_id)
         return False
 
     def desktop(self, operation, arguments):
@@ -155,22 +177,46 @@ class DeliveryService(LibraryManagement):
                             )
             raise ValueError("PLAYBACK_NOT_FOUND")
         result = super().desktop(operation, arguments)
-        if operation == "library_cancel" and "job_id" in arguments:
-            with self._active_lock:
-                live = self._active_live.get(arguments["job_id"])
-            if live is not None and getattr(live, "library_id", None) == arguments.get("library_id"):
-                active_req = getattr(getattr(live, "client", None), "active_request_id", None)
-                if active_req is not None:
-                    try:
-                        live.cancel_request(active_req)
-                    except PersonalModelExecutionError as exc:
-                        if exc.code != "CLIENT_CLOSED":
-                            raise
-        if operation == "library_status":
-            job = self.jobs.latest(arguments["library_id"])
-            if job and job.error_code:
-                result["error_code"] = job.error_code
+        return self._finalize_desktop_result(operation, arguments, result)
+
+    def _finalize_desktop_result(self, operation, arguments, result):
+        if operation == "library_search":
+            self._maybe_stage_search_result(arguments, result)
+        elif operation == "library_cancel":
+            self._cancel_active_live_request(arguments)
+        elif operation == "library_status":
+            self._attach_latest_job_error(arguments, result)
         return result
+
+    def _maybe_stage_search_result(self, arguments, result) -> None:
+        if isinstance(result, dict) and result.get("status") == "OK":
+            self._stage_search_result(arguments["query"], result)
+
+    def _find_active_live_for_cancel(self, arguments):
+        job_id = arguments.get("job_id")
+        if job_id is None:
+            return None
+        with self._active_lock:
+            live = self._active_live.get(job_id)
+        if live is None or getattr(live, "library_id", None) != arguments.get("library_id"):
+            return None
+        return live
+
+    def _cancel_active_live_request(self, arguments) -> None:
+        live = self._find_active_live_for_cancel(arguments)
+        active_req = getattr(getattr(live, "client", None), "active_request_id", None)
+        if active_req is None:
+            return
+        try:
+            live.cancel_request(active_req)
+        except PersonalModelExecutionError as exc:
+            if exc.code != "CLIENT_CLOSED":
+                raise
+
+    def _attach_latest_job_error(self, arguments, result) -> None:
+        job = self.jobs.latest(arguments["library_id"])
+        if job and job.error_code:
+            result["error_code"] = job.error_code
 
     def start(self, item):
         source = InventoryRoot.create(Path(item.root_path), item.library_id)
@@ -183,81 +229,129 @@ class DeliveryService(LibraryManagement):
         thread.start()
         return job
 
+    def _prepare_execution(self, source, jobs, job, tmp):
+        from .personal_library_publication import reuse_current
+
+        inventory = scan_inventory(source)
+        if reuse_current(self.index, source, inventory, jobs, job):
+            return None
+        preview_sink = self.preview_service.make_sink(job.library_id) if self.preview_service is not None else None
+        spec, units = prepare_library(
+            source, inventory, Path(tmp), lambda: jobs.get(job.job_id).state != "PREPARING",
+            preview_sink=preview_sink,
+        )
+        if scan_inventory(source, previous=inventory) != inventory:
+            raise ValueError("SOURCE_REVISION_CHANGED")
+        identity = build_video_identity(spec)
+        paths = video_revision_paths(self.index, identity.video_generation_id, identity.video_revision_id)
+        pointer = self.index / job.library_id / "current"
+        prior = reopen(self.index, job.library_id).sha256 if pointer.exists() else None
+        queued = jobs.finish_preparation(job.job_id, job.execution_id, tuple(u.fingerprint for u in units))
+        if queued.state != "QUEUED":
+            return None
+        return _PreparedExecution(source, inventory, identity, paths, units, prior)
+
+    def _run_live_execution(self, jobs, key, prepared) -> bool:
+        with live_index_execution(jobs, key, self.state / "owner.sock", production_release()) as live:
+            with self._active_lock:
+                self._active_live[key] = live
+            try:
+                completed = self._execute_live_store(jobs, key, prepared, live)
+            finally:
+                with self._active_lock:
+                    self._active_live.pop(key, None)
+            if not completed:
+                return False
+            finish_video_index_job(prepared.paths, prepared.identity, prepared.source, prepared.inventory, jobs, key, live)
+        return True
+
+    def _execute_live_store(self, jobs, key, prepared, live) -> bool:
+        try:
+            with open_video_revision(prepared.paths, prepared.identity, create=True) as store:
+                execute_video_index_job(
+                    inventory_root=prepared.source, inventory=prepared.inventory, job_store=jobs,
+                    job_id=key, execution_owner=live, video_store=store, units=prepared.units,
+                    client=live.client, batch_size=1, prior_generation=prepared.prior,
+                    cancellation_requested=lambda: jobs.get(key).state == "CANCELLING",
+                )
+            return True
+        except IndexingCancelled:
+            if live.client.active_request_id is not None:
+                raise
+            _complete_cancelled_job(jobs, key, live.execution_id)
+            return False
+        except Exception as exc:
+            if _is_cancelled_model_error(exc, jobs, key):
+                _complete_cancelled_job(jobs, key, live.execution_id)
+                return False
+            raise
+
     def process(self, source, job):
         jobs = JobStore(self.state / "jobs")
         key = job.job_id
         try:
             with WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp:
-                def cancelled():
-                    return jobs.get(key).state != "PREPARING"
-                inventory = scan_inventory(source)
-                from .personal_library_publication import reuse_current
-                if reuse_current(self.index, source, inventory, jobs, job):
+                prepared = self._prepare_execution(source, jobs, job, tmp)
+                if prepared is None or not self._run_live_execution(jobs, key, prepared):
                     return
-                spec, units = prepare_library(
-                    source, inventory, Path(tmp), cancelled,
-                    preview_sink=(self.preview_service.make_sink(job.library_id)
-                                  if self.preview_service is not None else None),
+                publish(
+                    self.index, prepared.source, prepared.inventory, jobs, key,
+                    prepared.identity, expected_current=prepared.prior,
                 )
-                if scan_inventory(source, previous=inventory) != inventory:
-                    raise ValueError("SOURCE_REVISION_CHANGED")
-                identity = build_video_identity(spec)
-                paths = video_revision_paths(self.index, identity.video_generation_id, identity.video_revision_id)
-                pointer = self.index / job.library_id / "current"
-                prior = reopen(self.index, job.library_id).sha256 if pointer.exists() else None
-                queued = jobs.finish_preparation(key, job.execution_id, tuple(u.fingerprint for u in units))
-                if queued.state != "QUEUED":
-                    return
-                with live_index_execution(jobs, key, self.state / "owner.sock", production_release()) as live:
-                    with self._active_lock:
-                        self._active_live[key] = live
-                    try:
-                        with open_video_revision(paths, identity, create=True) as store:
-                            execute_video_index_job(
-                                inventory_root=source, inventory=inventory, job_store=jobs,
-                                job_id=key, execution_owner=live, video_store=store, units=units,
-                                client=live.client, batch_size=1, prior_generation=prior,
-                                cancellation_requested=lambda: jobs.get(key).state == "CANCELLING")
-                    except IndexingCancelled:
-                        if live.client.active_request_id is not None:
-                            raise
-
-                        class Terminal:
-                            def inspect(self, job_id, execution_id):
-                                return ExecutionObservation((job_id, execution_id) == (key, live.execution_id),
-                                                            job_id, execution_id, running=False)
-                        jobs.complete_cancellation(key, Terminal())
-                        return
-                    except Exception as exc:
-                        from .personal_model_client import PersonalModelExecutionError
-                        if (isinstance(exc, PersonalModelExecutionError)
-                                and getattr(exc, "code", str(exc)) in {"CANCELED", "WORKER_REQUEST_CANCELED"}
-                                and jobs.get(key).state == "CANCELLING"):
-                            class Terminal:
-                                def inspect(self, job_id, execution_id):
-                                    return ExecutionObservation((job_id, execution_id) == (key, live.execution_id),
-                                                                job_id, execution_id, running=False)
-                            jobs.complete_cancellation(key, Terminal())
-                            return
-                        raise
-                    finally:
-                        with self._active_lock:
-                            self._active_live.pop(key, None)
-                    finish_video_index_job(paths, identity, source, inventory, jobs, key, live)
-                publish(self.index, source, inventory, jobs, key, identity, expected_current=prior)
+                self.clear_staged_search_hits(job.library_id)
         except Exception as exc:
-            if jobs.get(key).state == "PREPARING":
-                code = str(exc)
-                if code not in {"STAGING_EXHAUSTED", "SAMPLE_LIMIT_EXCEEDED", "UNSUPPORTED_STREAM_TIMING",
-                                "SOURCE_REVISION_CHANGED", "CONCURRENT_WRITER", "DECODE_FAILED",
-                                "DECODE_TIMEOUT", "INVALID_SOURCE_INVENTORY", "UNVERIFIED_NATIVE_TIMING"}:
-                    code = "PREPARATION_FAILED"
-                jobs.transition(key, "FAILED", error_code=code)
-            else:
-                import logging
-                logging.error("Library operation ended in %s (%s)", jobs.get(key).state, type(exc).__name__)
+            _record_process_failure(jobs, key, exc)
         finally:
             jobs.close()
+
+
+@dataclass(frozen=True)
+class _PreparedExecution:
+    source: object
+    inventory: object
+    identity: object
+    paths: object
+    units: object
+    prior: str | None
+
+
+_PREPARATION_ERROR_CODES = frozenset({
+    "STAGING_EXHAUSTED", "SAMPLE_LIMIT_EXCEEDED", "UNSUPPORTED_STREAM_TIMING",
+    "SOURCE_REVISION_CHANGED", "CONCURRENT_WRITER", "DECODE_FAILED",
+    "DECODE_TIMEOUT", "INVALID_SOURCE_INVENTORY", "UNVERIFIED_NATIVE_TIMING",
+})
+
+
+def _complete_cancelled_job(jobs, key: str, execution_id: str) -> None:
+    class Terminal:
+        def inspect(self, job_id, inspected_execution_id):
+            return ExecutionObservation(
+                (job_id, inspected_execution_id) == (key, execution_id),
+                job_id, inspected_execution_id, running=False,
+            )
+
+    jobs.complete_cancellation(key, Terminal())
+
+
+def _is_cancelled_model_error(exc: Exception, jobs, key: str) -> bool:
+    from .personal_model_client import PersonalModelExecutionError
+
+    return (
+        isinstance(exc, PersonalModelExecutionError)
+        and getattr(exc, "code", str(exc)) in {"CANCELED", "WORKER_REQUEST_CANCELED"}
+        and jobs.get(key).state == "CANCELLING"
+    )
+
+
+def _record_process_failure(jobs, key: str, exc: Exception) -> None:
+    if jobs.get(key).state == "PREPARING":
+        raw_code = str(exc)
+        code = raw_code if raw_code in _PREPARATION_ERROR_CODES else "PREPARATION_FAILED"
+        jobs.transition(key, "FAILED", error_code=code)
+        return
+    import logging
+
+    logging.error("Library operation ended in %s (%s)", jobs.get(key).state, type(exc).__name__)
 
 
 def resolve_playback(root, occurrence, revision, window, *, stage: Path | None = None):
@@ -435,69 +529,6 @@ def _open_owner_log(path: Path):
     return os.fdopen(fd, "ab")
 
 
-def _binding_matches_hit_key(binding: dict, hit_key: object) -> bool:
-    return (
-        binding.get("occurrence_id") == hit_key.occurrence_id
-        and binding.get("source_revision_id") == hit_key.source_revision_id
-    )
-
-
-def _coverage_matches_hit_key(expected_coverage: object, hit_key: object) -> bool:
-    for window in expected_coverage:
-        if window.get("window_fingerprint") != hit_key.window_fingerprint:
-            continue
-        if any(_binding_matches_hit_key(b, hit_key) for b in window.get("occurrence_bindings", ())):
-            return True
-    return False
-
-
-def _classify_library_match(service: DeliveryService, library_id: str, hit_key: object) -> str | None:
-    from .personal_library_publication import completed_generation
-
-    try:
-        manifest, identity = completed_generation(service.index, library_id, service.jobs)
-    except Exception:
-        return None
-    if manifest.sha256 == hit_key.snapshot_sha256 or identity.video_generation_id == hit_key.generation_id:
-        return "direct"
-    if _coverage_matches_hit_key(identity.expected_coverage, hit_key):
-        return "fallback"
-    return None
-
-
-def _resolve_registered_library_id(service: DeliveryService, hit_key: object) -> str | None:
-    list_fn = getattr(service.registry, "libraries", None) or getattr(service.registry, "list", None)
-    if not callable(list_fn):
-        return None
-    direct_matches: list[str] = []
-    fallback_matches: list[str] = []
-    for item in list_fn():
-        match_kind = _classify_library_match(service, item.library_id, hit_key)
-        if match_kind == "direct":
-            direct_matches.append(item.library_id)
-        elif match_kind == "fallback":
-            fallback_matches.append(item.library_id)
-    if direct_matches:
-        return direct_matches[0] if len(direct_matches) == 1 else None
-    return fallback_matches[0] if len(fallback_matches) == 1 else None
-
-
-def _resolve_personal_library_id(service: DeliveryService, hit_key: object) -> str | None:
-    """Resolve library_id from a canonical HitKey or legacy dict hit_key."""
-    from .media_presentation_contracts import HitKey
-
-    if isinstance(hit_key, dict):
-        library_id = hit_key.get("library_id")
-        return library_id if isinstance(library_id, str) and library_id else None
-    if not isinstance(hit_key, HitKey):
-        return None
-    if hit_key.query_id.startswith("personal:"):
-        lid = hit_key.query_id[len("personal:"):]
-        if lid:
-            return lid
-    return _resolve_registered_library_id(service, hit_key)
-
-
 class DeliveryWindowReferenceVerifier:
     """Verify window references against current sealed generations (UIR-R02)."""
 
@@ -663,82 +694,13 @@ class PersonalCollectionWorkspace:
         col = self.store.get(collection_id)
         return {"status": "OK", "collection": col.__dict__, "selections": []}
 
-    @staticmethod
-    def _validate_hit_base_fields(hit: dict) -> tuple[str, str, str, str]:
-        required = {
-            "library_id", "generation", "occurrence_id", "window_fingerprint",
-            "score", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
-        }
-        if not required.issubset(hit):
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        str_fields = ("library_id", "generation", "occurrence_id", "window_fingerprint")
-        if any(type(hit[k]) is not str or not hit[k] for k in str_fields):
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        int_fields = ("start_pts", "end_pts_exclusive", "timebase_num", "timebase_den")
-        if any(type(hit[k]) is not int for k in int_fields):
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        score_raw = hit["score"]
-        if type(score_raw) not in (int, float) or not math.isfinite(score_raw):
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        return hit["library_id"], hit["generation"], hit["occurrence_id"], hit["window_fingerprint"]
-
-    @staticmethod
-    def _find_window_binding(
-        expected_coverage: object, window_fingerprint: str, occurrence_id: str
-    ) -> tuple[int, dict, dict]:
-        for row_idx, window in enumerate(expected_coverage):
-            if window["window_fingerprint"] != window_fingerprint:
-                continue
-            binding = next(
-                (b for b in window["occurrence_bindings"] if b["occurrence_id"] == occurrence_id),
-                None,
-            )
-            if binding is not None:
-                return row_idx, window, binding
-        raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
-
-    @staticmethod
-    def _validate_hit_timing(hit: dict, window: dict) -> None:
-        timing_fields = ("start_pts", "end_pts_exclusive", "timebase_num", "timebase_den")
-        if any(int(hit[k]) != int(window[k]) for k in timing_fields):
-            raise ValueError("WINDOW_TIMING_MISMATCH")
-
-    @staticmethod
-    def _build_canonical_hit_provenance(hit: dict, identity: object) -> tuple[str, str, str, str, str]:
-        from .personal_library_publication import compatibility_digest
-
-        raw_query = hit.get("query")
-        if type(raw_query) is not str or not raw_query.strip():
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        original_query = raw_query.strip()
-        query_sha256 = hashlib.sha256(original_query.encode("utf-8")).hexdigest()
-        canonical_query_id = f"q-{query_sha256[:16]}"
-        canonical_generation_id = identity.video_generation_id
-        canonical_compatibility_sha256 = compatibility_digest(identity)
-        optional_fields = (
-            ("query_id", canonical_query_id),
-            ("generation_id", canonical_generation_id),
-            ("compatibility_sha256", canonical_compatibility_sha256),
-        )
-        for field_name, canonical_value in optional_fields:
-            supplied = hit.get(field_name)
-            if supplied is not None and (type(supplied) is not str or supplied != canonical_value):
-                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        return (
-            original_query,
-            query_sha256,
-            canonical_query_id,
-            canonical_generation_id,
-            canonical_compatibility_sha256,
-        )
-
-    def _candidate_from_hit_dict(self, hit: dict):
+    def _build_dict_window_candidate(self, hit: dict):
         from .collections import WindowReferenceCandidate
         from .media_presentation_contracts import HitKey
-        from .personal_library_publication import completed_generation_with_inventory
+        from .personal_library_publication import compatibility_digest, completed_generation_with_inventory
         from .personal_production import validate_identity
 
-        library_id, generation, occurrence_id, window_fingerprint = self._validate_hit_base_fields(hit)
+        library_id, generation, occurrence_id, window_fingerprint = _validate_hit_dict_fields(hit)
         try:
             item = self._service.registry.get(library_id)
         except KeyError as exc:
@@ -751,23 +713,23 @@ class PersonalCollectionWorkspace:
         validate_identity(identity)
         if manifest.sha256 != generation:
             raise ValueError("STALE_GENERATION")
-        row_idx, window, binding = self._find_window_binding(
-            identity.expected_coverage, window_fingerprint, occurrence_id
+        row_idx, window, binding, entry = _match_sealed_window(identity, snapshot, hit)
+        expected_compat = compatibility_digest(identity)
+        receipt_ctx = _LiveReceiptContext(
+            library_id=library_id,
+            generation=manifest.sha256,
+            generation_id=identity.video_generation_id,
+            compatibility_sha256=expected_compat,
+            window=window,
+            binding=binding,
         )
-        self._validate_hit_timing(hit, window)
-        entries_by_key = {(e.occurrence_id, e.source_revision_id): e for e in snapshot.entries}
-        entry = entries_by_key.get((binding["occurrence_id"], binding["source_revision_id"]))
-        if entry is None:
-            raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
-        original_query, query_sha256, query_id, generation_id, compatibility_sha256 = (
-            self._build_canonical_hit_provenance(hit, identity)
-        )
+        attribution = _verify_search_receipt(self._service, hit, receipt_ctx)
         hit_key = HitKey(
-            query_id=query_id,
-            query_sha256=query_sha256,
+            query_id=attribution.query_id,
+            query_sha256=attribution.query_sha256,
             snapshot_sha256=manifest.sha256,
-            compatibility_sha256=compatibility_sha256,
-            generation_id=generation_id,
+            compatibility_sha256=expected_compat,
+            generation_id=identity.video_generation_id,
             revision_id=identity.video_revision_id,
             row_id=int(row_idx),
             expected_ordinal=int(window.get("expected_ordinal", row_idx)),
@@ -781,13 +743,11 @@ class PersonalCollectionWorkspace:
             timebase_num=int(window["timebase_num"]),
             timebase_den=int(window["timebase_den"]),
         )
-        rank_raw = hit.get("rank", 1)
-        rank = max(1, int(rank_raw)) if isinstance(rank_raw, int) and not isinstance(rank_raw, bool) else 1
         return WindowReferenceCandidate(
             hit_key=hit_key,
-            original_query=original_query,
-            original_rank=rank,
-            score=float(hit["score"]),
+            original_query=attribution.original_query,
+            original_rank=attribution.rank,
+            score=attribution.score,
             evidence_class="VISUALLY_OBSERVED",
         )
 
@@ -797,7 +757,7 @@ class PersonalCollectionWorkspace:
         if isinstance(hit, WindowReferenceCandidate):
             candidate = hit
         elif isinstance(hit, dict):
-            candidate = self._candidate_from_hit_dict(hit)
+            candidate = self._build_dict_window_candidate(hit)
         else:
             raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
         saved = self.store.add_window_reference(collection_id, candidate)

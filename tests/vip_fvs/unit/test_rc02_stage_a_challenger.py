@@ -481,9 +481,9 @@ def test_a6_library_cancel_transitions_to_cancelling_before_aborting_in_flight_e
 def test_rc03_collection_add_window_rejects_missing_query_or_provenance_mismatch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, label: str, mutation
 ) -> None:
-    """collection_add_window must fail closed when query is missing/blank or optional provenance mismatches."""
+    """collection_add_window must fail closed when unstaged or when optional provenance mismatches."""
     error_code = _submit_invalid_collection_window(tmp_path, monkeypatch, f"prov-{label}", mutation)
-    assert error_code == "COLLECTION_WINDOW_REFERENCE_INVALID", (
+    assert error_code == "COLLECTION_WINDOW_REFERENCE_UNVERIFIED", (
         f"{label} returned unexpected error_code: {error_code!r}"
     )
 

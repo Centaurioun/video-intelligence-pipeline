@@ -407,4 +407,29 @@ extension PersonalLibraryManagementTests {
             XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.invalidArguments))
         }
     }
+
+    func testManagedLibraryHitDecodesAndSerializesExactSearchReceipt() throws {
+        let receipt = "sr-0123456789abcdef0123456789abcdef0123456789abcdef"
+        let withReceipt = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"fp-1","score":0.9,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30,"search_receipt":"\(receipt)"}
+        """.utf8))
+        XCTAssertEqual(withReceipt.search_receipt, receipt)
+
+        let argsWithReceipt = personalCollectionAddWindowArguments(
+            collectionID: "col-1", libraryID: "lib-1", generationID: "gen-1", hit: withReceipt
+        )
+        let hitPayload = try XCTUnwrap(argsWithReceipt["hit"] as? [String: Any])
+        XCTAssertEqual(hitPayload["search_receipt"] as? String, receipt)
+
+        let withoutReceipt = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"fp-1","score":0.9,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+        XCTAssertNil(withoutReceipt.search_receipt)
+
+        let argsWithoutReceipt = personalCollectionAddWindowArguments(
+            collectionID: "col-1", libraryID: "lib-1", generationID: "gen-1", hit: withoutReceipt
+        )
+        let omittedPayload = try XCTUnwrap(argsWithoutReceipt["hit"] as? [String: Any])
+        XCTAssertNil(omittedPayload["search_receipt"])
+    }
 }
