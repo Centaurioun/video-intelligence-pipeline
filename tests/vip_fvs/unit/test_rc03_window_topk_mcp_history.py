@@ -101,9 +101,11 @@ def test_record_session_history_multi_occurrence_window_hit_resolves_all_binding
 
     _record_session_retrieval_hits(session_history, query="ocean", response=response)
 
-    assert list(session_history.keys()) == [_WINDOW_FP]
-    assert session_history[_WINDOW_FP]["occurrence_id"] is None
-    assert session_history[_WINDOW_FP]["source_revision_id"] is None
+    assert set(session_history.keys()) == {(_WINDOW_FP, "occ-1"), (_WINDOW_FP, "occ-2")}
+    assert session_history[(_WINDOW_FP, "occ-1")]["occurrence_id"] == "occ-1"
+    assert session_history[(_WINDOW_FP, "occ-1")]["source_revision_id"] == "srev-1"
+    assert session_history[(_WINDOW_FP, "occ-2")]["occurrence_id"] == "occ-2"
+    assert session_history[(_WINDOW_FP, "occ-2")]["source_revision_id"] == "srev-2"
 
     block1, ok1 = _retrieval_evidence_block(_resolved_video("occ-1", "srev-1"), session_history)
     block2, ok2 = _retrieval_evidence_block(_resolved_video("occ-2", "srev-2"), session_history)

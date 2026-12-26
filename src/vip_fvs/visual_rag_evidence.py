@@ -256,29 +256,33 @@ def _verify_image_bytes(
         raise ValueError("VISUAL_EVIDENCE_IMAGE_MISMATCH")
 
 
-def _is_ambiguous_history(record: Mapping[str, Any] | None) -> bool:
-    return record is not None and record.get("retrieval_history_status") == "AMBIGUOUS"
+def _session_history_keys(resolved: ResolvedCandidate) -> tuple[str | tuple[str, str], ...]:
+    cand = resolved.identity
+    if isinstance(cand, PointCandidateIdentity):
+        return (cand.point_key,)
+    occ_id = resolved.authoritative_occurrence_id
+    if isinstance(occ_id, str) and occ_id.strip():
+        return ((cand.window_fingerprint, occ_id), cand.window_fingerprint)
+    return (cand.window_fingerprint,)
+
+
+def _matching_session_entries(
+    resolved: ResolvedCandidate,
+    session_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None,
+) -> tuple[Mapping[str, Any], ...]:
+    if session_history is None:
+        return ()
+    return tuple(session_history[k] for k in _session_history_keys(resolved) if k in session_history)
 
 
 def _lookup_session_history(
     resolved: ResolvedCandidate,
-    session_history: Mapping[Any, Mapping[str, Any]] | None,
+    session_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None,
 ) -> tuple[Mapping[str, Any] | None, bool]:
-    if session_history is None:
-        return None, False
-    cand = resolved.identity
-    if isinstance(cand, PointCandidateIdentity):
-        hist = session_history.get(cand.point_key)
-        return hist, _is_ambiguous_history(hist)
-    auth_occ = resolved.authoritative_occurrence_id
-    compound_hist = (
-        session_history.get((cand.window_fingerprint, auth_occ))
-        if isinstance(auth_occ, str) and auth_occ
-        else None
-    )
-    window_hist = session_history.get(cand.window_fingerprint)
-    is_ambiguous = _is_ambiguous_history(compound_hist) or _is_ambiguous_history(window_hist)
-    return (compound_hist if compound_hist is not None else window_hist), is_ambiguous
+    entries = _matching_session_entries(resolved, session_history)
+    if any(e.get("retrieval_history_status") == "AMBIGUOUS" for e in entries):
+        return None, True
+    return next(iter(entries), None), False
 
 
 def _video_occurrence_matches(resolved: ResolvedCandidate, hist: Mapping[str, Any]) -> bool:
@@ -345,7 +349,7 @@ def _empty_retrieval_evidence(status: str) -> dict[str, Any]:
 
 def _retrieval_evidence_block(
     resolved: ResolvedCandidate,
-    session_history: Mapping[Any, Mapping[str, Any]] | None,
+    session_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None,
 ) -> tuple[dict[str, Any], bool]:
     """Build retrieval provenance strictly from trusted session history matching full identity (R63-05)."""
     hist, is_ambiguous = _lookup_session_history(resolved, session_history)
@@ -416,7 +420,7 @@ def inspect_visual_evidence(
     binding_manifest: NativePtsFrameBindingManifest | Sequence[NativePtsFrameBindingManifest] | None,
     disclosure: ServerDisclosureContext,
     preview_cache_root: Path | None = None,
-    session_retrieval_history: Mapping[str, Mapping[str, Any]] | None = None,
+    session_retrieval_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None = None,
     budget: VisualRagBudget | None = None,
 ) -> tuple[dict[str, Any], tuple[bytes, ...]]:
     """Resolve authoritatively verified, disclosure-gated visual evidence (NT3-P2)."""
