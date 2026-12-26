@@ -1301,6 +1301,12 @@
       "rationale": "Pure-Python synthetic unit tests for hardened macOS source-authority Python adapter (merged in PR #421); no native binary or Keychain mutation."
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_source_authority_macos_wire_protocol.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for source-authority wire-frame byte bounds and UNSUPPORTED_VERSION refusals, plus 1 Darwin-only native_helper integration test skipped on Linux."
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_source_authority_verify.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

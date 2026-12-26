@@ -53,10 +53,10 @@ private func requireFields(_ object: [String: Any], _ fields: Set<String>) throw
 
 private func response(_ object: [String: Any], status: Int32 = 0) -> Never {
     do {
-        let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
-        guard data.count <= maximumOutputBytes else { exit(70) }
-        FileHandle.standardOutput.write(data)
-        FileHandle.standardOutput.write(Data([0x0A]))
+        var frame = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
+        frame.append(Data([0x0A]))
+        guard frame.count <= maximumOutputBytes else { exit(70) }
+        FileHandle.standardOutput.write(frame)
         exit(status)
     } catch {
         exit(70)

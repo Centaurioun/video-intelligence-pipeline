@@ -14,9 +14,9 @@ from typing import Callable, Mapping
 
 from .macos_deployment import root_protected_deployment_path
 from .macos_identity import HelperIdentity, check_code_identity
-from .macos_protocol import NativeAuthorityError, NativeErrorCode
+from .macos_protocol import MAX_RESPONSE_BYTES, NativeAuthorityError, NativeErrorCode
 
-_MAX_STREAM_BYTES = 4096
+_MAX_STREAM_BYTES = MAX_RESPONSE_BYTES
 
 
 def _require_request_bytes(value: object) -> bytes:
