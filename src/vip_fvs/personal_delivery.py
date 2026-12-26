@@ -500,6 +500,8 @@ class DeliveryWindowReferenceVerifier:
                     if binding["occurrence_id"] == target_occ:
                         if target_rev is not None and binding["source_revision_id"] != target_rev:
                             raise ValueError("SOURCE_REVISION_DRIFT")
+                        if type(candidate.evidence_class) is not str or candidate.evidence_class != "MATCHED":
+                            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
                         return VerifiedWindowReference(
                             hit_key=candidate.hit_key,
                             original_query=candidate.original_query,
@@ -602,6 +604,14 @@ class PersonalCollectionWorkspace:
 
     @staticmethod
     def _window_reference_record(reference: object) -> dict:
+        evidence_class = reference.evidence_class
+        query_id = getattr(reference.hit_key, "query_id", None)
+        if (
+            evidence_class == "VISUALLY_OBSERVED"
+            and isinstance(query_id, str)
+            and query_id.startswith("personal:")
+        ):
+            evidence_class = "MATCHED"
         return {
             "selection_id": reference.selection_id,
             "collection_id": reference.collection_id,
@@ -609,7 +619,7 @@ class PersonalCollectionWorkspace:
             "original_query": reference.original_query,
             "original_rank": reference.original_rank,
             "score": reference.score,
-            "evidence_class": reference.evidence_class,
+            "evidence_class": evidence_class,
             "created_at": reference.created_at,
         }
 
@@ -654,6 +664,9 @@ class PersonalCollectionWorkspace:
                     raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
             score_raw = hit["score"]
             if type(score_raw) not in (int, float) or not math.isfinite(score_raw):
+                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+            evidence_class = hit.get("evidence_class", "MATCHED")
+            if type(evidence_class) is not str or evidence_class != "MATCHED":
                 raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
             try:
                 item = self._service.registry.get(library_id)
@@ -726,7 +739,7 @@ class PersonalCollectionWorkspace:
                 original_query=original_query,
                 original_rank=rank,
                 score=float(hit["score"]),
-                evidence_class="VISUALLY_OBSERVED",
+                evidence_class=evidence_class,
             )
         else:
             raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
