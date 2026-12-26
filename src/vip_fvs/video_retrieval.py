@@ -77,8 +77,104 @@ class ProfileNeutralVideoSnapshot:
     vectors: tuple[bytes, ...]
 
 
+_REQUIRED_NORMALIZATION_TOLERANCE = 1e-6
+
+
+@dataclass(frozen=True)
+class VideoSpaceBinding:
+    """Profile-neutral space and runtime binding for retrieval compatibility checks."""
+
+    runtime_identity: str
+    video_space_id: str
+    model_identity: str
+    processor_identity: str
+    encoder_contract_id: str
+    dimension: int
+    dtype: str = "<f4"
+    normalization_tolerance: float = _REQUIRED_NORMALIZATION_TOLERANCE
+
+
+def _is_nonempty_str(value: object) -> bool:
+    return type(value) is str and bool(value)
+
+
+def _is_valid_tolerance(value: object) -> bool:
+    return type(value) in (int, float) and value == _REQUIRED_NORMALIZATION_TOLERANCE
+
+
+def _is_valid_space_binding(binding: object) -> bool:
+    if not isinstance(binding, VideoSpaceBinding):
+        return False
+    required_strings = (
+        binding.runtime_identity,
+        binding.video_space_id,
+        binding.model_identity,
+        binding.processor_identity,
+        binding.encoder_contract_id,
+    )
+    if not all(_is_nonempty_str(item) for item in required_strings):
+        return False
+    if type(binding.dimension) is not int or binding.dimension <= 0:
+        return False
+    return binding.dtype == "<f4" and _is_valid_tolerance(binding.normalization_tolerance)
+
+
+def _space_matches_binding(space: Mapping[str, object], binding: VideoSpaceBinding) -> bool:
+    actual = (
+        space.get("representation_kind"),
+        space.get("model_identity"),
+        space.get("processor_identity"),
+        space.get("encoder_contract_id"),
+        space.get("dimension"),
+        space.get("dtype"),
+    )
+    expected = (
+        "VIDEO_WINDOW",
+        binding.model_identity,
+        binding.processor_identity,
+        binding.encoder_contract_id,
+        binding.dimension,
+        binding.dtype,
+    )
+    if actual != expected or type(space.get("dimension")) is not int:
+        return False
+    return _is_valid_tolerance(space.get("normalization_tolerance"))
+
+
+def validate_video_space_compatibility(
+    runtime_identity: object,
+    video_space_id: object,
+    space: object,
+    binding: VideoSpaceBinding,
+) -> None:
+    """Validate persisted space and runtime identity against a caller space binding."""
+    if not _is_valid_space_binding(binding) or not isinstance(space, Mapping):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+    identities = (runtime_identity, video_space_id)
+    expected_identities = (binding.runtime_identity, binding.video_space_id)
+    if identities != expected_identities or not _space_matches_binding(space, binding):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+
+
+def _scoring_profile_spec(
+    profile: SyntheticEG2Profile | RealEG2Profile | VideoSpaceBinding,
+) -> tuple[int, float, tuple[np.dtype, ...]]:
+    if isinstance(profile, (SyntheticEG2Profile, RealEG2Profile)):
+        return profile.dimension, profile.normalization_tolerance, (np.dtype("float32"),)
+    if _is_valid_space_binding(profile):
+        return profile.dimension, profile.normalization_tolerance, (np.dtype("float32"), np.dtype("float64"))
+    raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+
+
+def _valid_unit_norm(vector64: np.ndarray, tolerance: float) -> bool:
+    norm = float(np.linalg.norm(vector64))
+    return math.isfinite(norm) and norm != 0.0 and abs(norm - 1.0) <= tolerance
+
+
 def score_video_window_vectors(
-    query_vector: np.ndarray, window_vectors: np.ndarray, profile: SyntheticEG2Profile | RealEG2Profile,
+    query_vector: np.ndarray,
+    window_vectors: np.ndarray,
+    profile: SyntheticEG2Profile | RealEG2Profile | VideoSpaceBinding,
 ) -> tuple[tuple[float, int], ...]:
     """Shared deterministic cosine-by-normalized-inner-product kernel.
 
@@ -86,25 +182,21 @@ def score_video_window_vectors(
     stable tie key appropriate to their result domain; this helper accepts no
     snapshot or admission evidence.
     """
-    if not isinstance(profile, (SyntheticEG2Profile, RealEG2Profile)):
-        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
-    dimension = profile.dimension
+    dimension, tolerance, query_dtypes = _scoring_profile_spec(profile)
     if (not isinstance(query_vector, np.ndarray) or query_vector.shape != (dimension,)
-            or query_vector.dtype != np.dtype("float32") or not np.isfinite(query_vector).all()):
+            or query_vector.dtype not in query_dtypes or not np.isfinite(query_vector).all()):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     if (not isinstance(window_vectors, np.ndarray) or window_vectors.ndim != 2
             or window_vectors.shape[1] != dimension or window_vectors.dtype != np.dtype("float32")
             or not np.isfinite(window_vectors).all() or len(window_vectors) == 0):
         raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
     query64 = query_vector.astype(np.float64, copy=False)
-    query_norm = float(np.linalg.norm(query64))
-    if not math.isfinite(query_norm) or query_norm == 0.0 or abs(query_norm - 1.0) > profile.normalization_tolerance:
+    if not _valid_unit_norm(query64, tolerance):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     scored: list[tuple[float, int]] = []
     for ordinal, vector in enumerate(window_vectors):
         vector64 = vector.astype(np.float64, copy=False)
-        norm = float(np.linalg.norm(vector64))
-        if not math.isfinite(norm) or norm == 0.0 or abs(norm - 1.0) > profile.normalization_tolerance:
+        if not _valid_unit_norm(vector64, tolerance):
             raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
         score = float(np.sum(query64 * vector64, dtype=np.float64))
         if not math.isfinite(score):
@@ -125,17 +217,21 @@ def _require_compatible_snapshot(
         "d01_fingerprint",
         "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
     )
+    binding = VideoSpaceBinding(
+        runtime_identity=profile.profile_fingerprint,
+        video_space_id=snapshot.video_space_id if _is_nonempty_str(snapshot.video_space_id) else "",
+        model_identity=profile.model_identity,
+        processor_identity=profile.processor_identity,
+        encoder_contract_id=profile.encoder_contract_id,
+        dimension=profile.dimension,
+        dtype="<f4",
+        normalization_tolerance=profile.normalization_tolerance,
+    )
+    validate_video_space_compatibility(
+        snapshot.runtime_identity, snapshot.video_space_id, snapshot.space, binding,
+    )
     if (snapshot.generation_id != generation_id or snapshot.revision_id != revision_id
-            or snapshot.runtime_identity != profile.profile_fingerprint
-            or snapshot.space.get("representation_kind") != "VIDEO_WINDOW"
-            or snapshot.space.get("model_identity") != profile.model_identity
-            or snapshot.space.get("processor_identity") != profile.processor_identity
-            or snapshot.space.get("encoder_contract_id") != profile.encoder_contract_id
             or snapshot.space.get("d01_fingerprint") != expected_d01
-            or snapshot.space.get("dimension") != profile.dimension
-            or snapshot.space.get("dtype") != "<f4"
-            or type(snapshot.space.get("normalization_tolerance")) not in (int, float)
-            or snapshot.space.get("normalization_tolerance") != profile.normalization_tolerance
             or snapshot.policy.get("window_construction_id") != profile.window_construction_id
             or snapshot.policy.get("sampling_policy_id") != profile.sampling_policy_id
             or snapshot.policy.get("sampling_policy_version") != profile.sampling_policy_version
