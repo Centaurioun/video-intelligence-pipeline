@@ -4326,72 +4326,58 @@ final class BridgeEnvelopeTests: XCTestCase {
         ))
     }
 
+    private func makePersonalLibraryHit(
+        index: Int,
+        windowFingerprint: String,
+        evidenceClass: String? = nil
+    ) -> ManagedLibraryReply.Hit {
+        let startPTS = Int64(index * 1000)
+        return ManagedLibraryReply.Hit(
+            occurrence_id: "occ-\(index)",
+            window_fingerprint: windowFingerprint,
+            score: index == 1 ? 0.9 : 0.8,
+            stream_index: 0,
+            start_pts: startPTS,
+            end_pts_exclusive: startPTS + 1000,
+            timebase_num: 1,
+            timebase_den: 1000,
+            source_revision_id: "rev-\(index)",
+            relative_path: "clip-\(index).mp4",
+            evidence_class: evidenceClass
+        )
+    }
+
     @MainActor
     func testSavePersonalHitToCollectionForwardsEvidenceClassOrDefaultsToMatched() async throws {
         let child = ControlledBridgeChild()
         let generationID = String(repeating: "b", count: 64)
-        let firstFingerprint = String(repeating: "a", count: 64)
-        let secondFingerprint = String(repeating: "c", count: 64)
-        child.setResponseSequence([
+        let fingerprints = [String(repeating: "a", count: 64), String(repeating: "c", count: 64)]
+        let responses = try fingerprints.map { fingerprint in
             [try collectionAddWindowFrame(
                 collectionID: "col-personal-1",
                 title: "Personal Saves",
                 reference: personalSavedWindowReference(
                     collectionID: "col-personal-1",
                     generationID: generationID,
-                    windowFingerprint: firstFingerprint
+                    windowFingerprint: fingerprint
                 )
-            )],
-            [try collectionAddWindowFrame(
-                collectionID: "col-personal-1",
-                title: "Personal Saves",
-                reference: personalSavedWindowReference(
-                    collectionID: "col-personal-1",
-                    generationID: generationID,
-                    windowFingerprint: secondFingerprint
-                )
-            )],
-        ])
+            )]
+        }
+        child.setResponseSequence(responses)
         let model = DiscoveryModel(bridge: PythonBridge(controller: child))
 
-        let matchedHit = ManagedLibraryReply.Hit(
-            occurrence_id: "occ-1",
-            window_fingerprint: firstFingerprint,
-            score: 0.9,
-            stream_index: 0,
-            start_pts: 1000,
-            end_pts_exclusive: 2000,
-            timebase_num: 1,
-            timebase_den: 1000,
-            source_revision_id: "rev-1",
-            relative_path: "clip.mp4",
-            evidence_class: "MATCHED"
-        )
-        _ = try await model.savePersonalHitToCollection(
-            collectionID: "col-personal-1",
-            libraryID: "lib-1",
-            generationID: generationID,
-            hit: matchedHit
-        )
-
-        let omittedEvidenceHit = ManagedLibraryReply.Hit(
-            occurrence_id: "occ-2",
-            window_fingerprint: secondFingerprint,
-            score: 0.8,
-            stream_index: 0,
-            start_pts: 2000,
-            end_pts_exclusive: 3000,
-            timebase_num: 1,
-            timebase_den: 1000,
-            source_revision_id: "rev-2",
-            relative_path: "clip2.mp4"
-        )
-        _ = try await model.savePersonalHitToCollection(
-            collectionID: "col-personal-1",
-            libraryID: "lib-1",
-            generationID: generationID,
-            hit: omittedEvidenceHit
-        )
+        let hits = [
+            makePersonalLibraryHit(index: 1, windowFingerprint: fingerprints[0], evidenceClass: "MATCHED"),
+            makePersonalLibraryHit(index: 2, windowFingerprint: fingerprints[1]),
+        ]
+        for hit in hits {
+            _ = try await model.savePersonalHitToCollection(
+                collectionID: "col-personal-1",
+                libraryID: "lib-1",
+                generationID: generationID,
+                hit: hit
+            )
+        }
 
         XCTAssertEqual(child.requests.count, 2)
         for request in child.requests {
