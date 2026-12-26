@@ -1,6 +1,7 @@
 """Generated CP05 publication. A single sealed revision can cover many sources."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, replace
 import hashlib
 import json
@@ -15,7 +16,8 @@ from typing import Any
 from persistent_local_index.storage import WriterLock
 from gate0.canonical_json import canonical_bytes
 from persistent_local_index.video_persistence import (
-    _identity_from_persisted, _validate_seal_payload, video_revision_paths,
+    _VIDEO_SPACE_DOMAIN, _domain_sha, _identity_from_persisted,
+    _validate_seal_payload, canonical_json_bytes, video_revision_paths,
 )
 from .personal_library_generation import (
     inventory_issue_occurrence_id, inventory_snapshot_sha256,
@@ -28,6 +30,7 @@ from .personal_library_registry import LibraryId
 
 _GENERATION_CACHE_LOCK = threading.RLock()
 _GENERATION_CACHE: dict[tuple[str, str, str], dict[str, Any]] = {}
+_UNIT_NORM_TOLERANCE = 1e-6
 
 
 def _fstat_tuple(path: Path) -> tuple[int, int, int, int, int]:
@@ -327,28 +330,109 @@ def validate_library_query(query, top_k):
         raise ValueError("LIBRARY_QUERY_TOO_LONG")
 
 
-def search(index, library_id, jobs, client, query, *, top_k):
-    """Rank profile-bound sealed windows using the shared CP04 text client."""
+def _non_empty_str(value) -> bool:
+    return type(value) is str and bool(value)
+
+
+def _has_unit_norm_tolerance(space, *, allow_none: bool = False) -> bool:
+    if space is None:
+        return allow_none
+    if not isinstance(space, Mapping):
+        return False
+    tol = space.get("normalization_tolerance")
+    return type(tol) in (int, float) and tol == _UNIT_NORM_TOLERANCE
+
+
+def _validate_personal_local_compatibility(identity, client) -> None:
+    from .personal_production import production_profile, production_release
+    from .personal_model_client import PersonalModelExecutionClient
+
+    if type(client) is not PersonalModelExecutionClient or client._release != production_release():
+        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+    expected_space, _expected_policy, expected_runtime = production_profile()
+    expected_space_id = _domain_sha(_VIDEO_SPACE_DOMAIN, canonical_json_bytes(expected_space))
+    index_checks = (
+        identity.runtime_identity,
+        identity.video_space_id,
+        _has_unit_norm_tolerance(getattr(identity, "space", None)),
+    )
+    if index_checks != (expected_runtime, expected_space_id, True):
+        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+
+
+def _validate_synthetic_compatibility(identity, client) -> None:
+    production_images = bool(getattr(getattr(client, "_release", None), "production_images", False))
+    runtime_id = getattr(identity, "runtime_identity", None)
+    space_id = getattr(identity, "video_space_id", None)
+    index_checks = (
+        production_images,
+        _non_empty_str(runtime_id),
+        _non_empty_str(space_id),
+        _has_unit_norm_tolerance(getattr(identity, "space", None), allow_none=True),
+    )
+    if index_checks != (False, True, True, True):
+        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+    client_ids = (getattr(client, "runtime_identity", None), getattr(client, "video_space_id", None))
+    if client_ids != (runtime_id, space_id):
+        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+
+
+def _validate_search_compatibility(identity, client) -> None:
+    generation = getattr(identity, "generation", None)
+    mode = generation.get("qualification_mode") if isinstance(generation, Mapping) else None
+    if mode == "PERSONAL_LOCAL":
+        _validate_personal_local_compatibility(identity, client)
+    elif mode == "SYNTHETIC":
+        _validate_synthetic_compatibility(identity, client)
+    else:
+        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+
+
+def _validated_matrix64(matrix, expected_rows: int):
     import numpy as np
 
+    if matrix.ndim != 2:
+        raise ValueError("LIBRARY_VECTOR_INVALID")
+    rows, cols = matrix.shape
+    if (rows, rows > 0, cols > 0, bool(np.isfinite(matrix).all())) != (expected_rows, True, True, True):
+        raise ValueError("LIBRARY_VECTOR_INVALID")
+    matrix64 = matrix.astype(np.float64)
+    lengths = np.linalg.norm(matrix64, axis=1)
+    if not bool(np.all(np.abs(lengths - 1.0) <= _UNIT_NORM_TOLERANCE)):
+        raise ValueError("LIBRARY_VECTOR_INVALID")
+    return matrix64
+
+
+def _validated_query64(raw_query, dimension: int):
+    import numpy as np
+
+    text = np.asarray(raw_query, dtype=np.float64)
+    if (text.shape, bool(np.isfinite(text).all())) != ((1, dimension), True):
+        raise ValueError("QUERY_VECTOR_INVALID")
+    query_norm = float(np.linalg.norm(text[0]))
+    if not (abs(query_norm - 1.0) <= _UNIT_NORM_TOLERANCE):
+        raise ValueError("QUERY_VECTOR_INVALID")
+    return text[0]
+
+
+def _score_search_vectors(matrix64, query64):
+    import numpy as np
+
+    raw_scores = matrix64 @ query64
+    if not np.isfinite(raw_scores).all():
+        raise ValueError("LIBRARY_VECTOR_INVALID")
+    return np.clip(raw_scores, -1.0, 1.0)
+
+
+def search(index, library_id, jobs, client, query, *, top_k):
+    """Rank profile-bound sealed windows using the shared CP04 text client."""
     validate_library_query(query, top_k)
     manifest, identity = completed_generation(index, library_id, jobs)
-    if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
-        from .personal_production import production_release
-        from .personal_model_client import PersonalModelExecutionClient
-        if type(client) is not PersonalModelExecutionClient or client._release != production_release():
-            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-    elif getattr(getattr(client, "_release", None), "production_images", False):
-        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+    _validate_search_compatibility(identity, client)
     matrix = _matrix(index, manifest, identity)
-    text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
-    if (text.shape != (1, matrix.shape[1]) or not np.isfinite(text).all()
-            or not np.isclose(np.linalg.norm(text), 1.0, atol=1e-6)):
-        raise ValueError("QUERY_VECTOR_INVALID")
-    lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
-    if not np.isfinite(lengths).all() or np.any(lengths == 0):
-        raise ValueError("LIBRARY_VECTOR_INVALID")
-    scores = np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
+    matrix64 = _validated_matrix64(matrix, len(identity.expected_coverage))
+    query64 = _validated_query64(client.embed_texts([query], timeout=10), matrix64.shape[1])
+    scores = _score_search_vectors(matrix64, query64)
     inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
     raw_hits = []
     for row in range(len(scores)):

@@ -19,7 +19,9 @@ if sys.flags.isolated:
     else:
         raise RuntimeError("Generated runtime binding required")
 
-from persistent_local_index.video_persistence import build_video_identity, open_video_revision, video_revision_paths
+from persistent_local_index.video_persistence import (
+    VideoBuildSpec, build_video_identity, open_video_revision, video_revision_paths,
+)
 from vip_fvs.personal_library_indexing import (
     VideoWindowUnit, IndexingCancelled, live_index_execution, execute_video_index_job, finish_video_index_job,
 )
@@ -185,6 +187,9 @@ def serve(root, mode, scope):
     registry = PersonalLibraryRegistry(root / "registry")
     jobs = JobStore(root / "jobs")
     client = PersonalModelExecutionClient(root / "owner.sock", RELEASE, client_id=mode + uuid.uuid4().hex)
+    fixture_identity = build_video_identity(VideoBuildSpec.synthetic_fixture())
+    client.runtime_identity = fixture_identity.runtime_identity
+    client.video_space_id = fixture_identity.video_space_id
     if (root / "cold").exists():
         cold_start(root, mode, client)
 

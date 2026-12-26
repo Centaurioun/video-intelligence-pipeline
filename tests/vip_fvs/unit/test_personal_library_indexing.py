@@ -321,6 +321,10 @@ def test_generated_search_checks_durable_completion_and_native_time(sealed_job, 
         with pytest.raises(ValueError, match="JOB_MISMATCH"):
             pub.search(index, root.library_id, lost, client, "clip", top_k=1)
         assert pub.reopen(index, root.library_id) == manifest
+        with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
+            pub.search(index, root.library_id, jobs, client, "clip", top_k=1)
+        client.runtime_identity = identity.runtime_identity
+        client.video_space_id = identity.video_space_id
         results = pub.search(index, root.library_id, jobs, client, "clip", top_k=1)
         assert results["generation"] == manifest.sha256
         assert results["coverage"] == "PARTIAL" and results["excluded"] == 1
