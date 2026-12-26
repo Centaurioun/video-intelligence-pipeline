@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Callable, Mapping, Sequence
+from typing import AbstractSet, Any, Callable, Mapping, Sequence
 
 from .multi_source_state_lock import CAS_UNSET as _CAS_UNSET
 
@@ -63,21 +63,21 @@ def _entries_by_locator(manifest: Any) -> dict[str, Any]:
     return by_locator
 
 
+def _classify_operation(before: Any | None, after: Any | None) -> str:
+    if before is None:
+        return "ADDED"
+    if after is None:
+        return "REMOVED"
+    return "UNCHANGED" if before.source_sha256 == after.source_sha256 else "CHANGED"
+
+
 def plan_multi_source_reconciliation(previous: Any, current: Any) -> MultiSourceReconciliationPlan:
     """Classify exact locator strings and order additions/changes before removals."""
     old, new = _entries_by_locator(previous), _entries_by_locator(current)
-    operations: list[ReconciliationOperation] = []
-    for locator in sorted(old.keys() | new.keys(), key=lambda value: value.encode("utf-8")):
-        before, after = old.get(locator), new.get(locator)
-        if before is None:
-            kind = "ADDED"
-        elif after is None:
-            kind = "REMOVED"
-        elif before.source_sha256 == after.source_sha256:
-            kind = "UNCHANGED"
-        else:
-            kind = "CHANGED"
-        operations.append(ReconciliationOperation(locator, kind, before, after))
+    operations = [
+        ReconciliationOperation(locator, _classify_operation(old.get(locator), new.get(locator)), old.get(locator), new.get(locator))
+        for locator in sorted(old.keys() | new.keys(), key=lambda value: value.encode("utf-8"))
+    ]
     order = {"ADDED": 0, "CHANGED": 0, "UNCHANGED": 1, "REMOVED": 2}
     operations.sort(key=lambda op: (order[op.kind], op.locator.encode("utf-8")))
     return MultiSourceReconciliationPlan(tuple(operations))
@@ -127,35 +127,34 @@ def _run_reconciliation_preflight(
 def _execute_index_operations(
     operations: Sequence[ReconciliationOperation],
     index_entry: Callable[[Any], Any],
-) -> tuple[dict[str, bool], dict[str, list[str]], list[OperationDisposition]]:
-    indexed: dict[str, bool] = {}
-    replacement_by_digest: dict[str, list[str]] = {}
+) -> tuple[frozenset[str], list[OperationDisposition]]:
+    attempted_digests: set[str | None] = set()
+    succeeded_digests: set[str | None] = set()
     outcomes: list[OperationDisposition] = []
     for op in operations:
-        if op.current_entry is not None:
-            replacement_by_digest.setdefault(op.current_entry.source_sha256, []).append(op.locator)
+        digest = getattr(op.current_entry, "source_sha256", None)
+        attempted_digests.add(digest)
         try:
             detail = index_entry(op.current_entry)
             disposition = getattr(detail, "disposition", detail if isinstance(detail, str) else "SUCCEEDED")
-            indexed[op.locator] = disposition not in {"FAILED", "REFUSED"}
+            if disposition not in {"FAILED", "REFUSED"}:
+                succeeded_digests.add(digest)
             outcomes.append(OperationDisposition(op.locator, op.kind, str(disposition)))
         except Exception as exc:  # isolate independent operations
-            indexed[op.locator] = False
             outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
-    return indexed, replacement_by_digest, outcomes
+    failed_digests = frozenset(attempted_digests - succeeded_digests - {None})
+    return failed_digests, outcomes
 
 
 def _execute_removal_operations(
     removals: Sequence[ReconciliationOperation],
-    indexed: Mapping[str, bool],
-    replacement_by_digest: Mapping[str, Sequence[str]],
+    failed_replacement_digests: AbstractSet[str],
     remove_location: Callable[[str], Any],
 ) -> tuple[list[str], list[OperationDisposition]]:
     deferred: list[str] = []
     outcomes: list[OperationDisposition] = []
     for op in removals:
-        replacements = replacement_by_digest.get(op.previous_entry.source_sha256, ())
-        if replacements and not any(indexed.get(loc, False) for loc in replacements):
+        if op.previous_entry.source_sha256 in failed_replacement_digests:
             deferred.append(op.locator)
             outcomes.append(OperationDisposition(op.locator, op.kind, "DEFERRED_REPLACEMENT_FAILED"))
             continue
@@ -195,10 +194,10 @@ def reconcile_multi_source_manifests(
     buckets = {"ADDED": added_or_changed, "CHANGED": added_or_changed, "UNCHANGED": unchanged, "REMOVED": removals}
     for op in plan.operations:
         buckets[op.kind].append(op)
-    indexed, replacement_by_digest, outcomes = _execute_index_operations(added_or_changed, index_entry)
+    failed_replacement_digests, outcomes = _execute_index_operations(added_or_changed, index_entry)
     outcomes.extend(OperationDisposition(op.locator, op.kind, "UNCHANGED") for op in unchanged)
     deferred, removal_outcomes = _execute_removal_operations(
-        removals, indexed, replacement_by_digest, remove_location
+        removals, failed_replacement_digests, remove_location
     )
     outcomes.extend(removal_outcomes)
     return MultiSourceReconciliationResult(
@@ -231,8 +230,9 @@ def reconcile_multi_source_index(
     from persistent_local_index.indexer import remove_source_location
     from .multi_source_binding import (
         BindingCasExpectation,
+        ManifestBindingTarget,
         ReconciliationBindingRequest,
-        _bind_completed_manifest,
+        _commit_manifest_binding,
         _locked_reconciliation_transaction,
     )
     from .multi_source_index import _preflight_source_bytes, index_multi_source_manifest
@@ -270,10 +270,9 @@ def reconcile_multi_source_index(
             generation_id=spec.generation_id, space_id=spec.space_id,
         )
         if not transition.already_bound and _is_reconciliation_bindable(result):
-            _bind_completed_manifest(
-                current, index_root, spec.generation_id, spec.space_id,
-                expected_binding_epoch=transition.expected_binding_epoch,
-                expected_manifest_digest=transition.expected_manifest_digest,
+            _commit_manifest_binding(
+                ManifestBindingTarget(current, index_root, spec.generation_id, spec.space_id),
+                transition.cas,
             )
         return result
 

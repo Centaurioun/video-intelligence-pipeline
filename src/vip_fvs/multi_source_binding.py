@@ -56,6 +56,23 @@ class BindingCasExpectation:
     expected_binding_epoch: Any = _UNSET
     expected_manifest_digest: Any = _UNSET
 
+    @property
+    def is_explicit(self) -> bool:
+        return self.expected_binding_epoch is not _UNSET or self.expected_manifest_digest is not _UNSET
+
+
+_DEFAULT_CAS = BindingCasExpectation()
+
+
+@dataclass(frozen=True)
+class ManifestBindingTarget:
+    """Immutable binding identity and destination for a completed manifest."""
+
+    manifest: MultiSourceManifest
+    index_root: str | Path
+    generation_id: str
+    space_id: str
+
 
 @dataclass(frozen=True)
 class ReconciliationBindingRequest:
@@ -74,8 +91,7 @@ class ReconciliationBindingRequest:
 class _BindingTransitionPlan:
     """Validated predecessor and CAS decision captured under MultiSourceStateLock."""
 
-    expected_binding_epoch: Any
-    expected_manifest_digest: Any
+    cas: BindingCasExpectation
     already_bound: bool = False
 
 
@@ -101,19 +117,20 @@ def _assert_optional_regular_nofollow(path: Path) -> None:
         return
     except OSError as exc:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
 
 
-def _assert_optional_dir_nofollow(path: Path) -> None:
+def _assert_optional_dir_nofollow(path: Path) -> bool:
     try:
         info = path.lstat()
     except FileNotFoundError:
-        return
+        return False
     except OSError as exc:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+    if not stat.S_ISDIR(info.st_mode):
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    return True
 
 
 def _step_dir_nofollow(parent_fd: int, part: str) -> int | None:
@@ -123,7 +140,7 @@ def _step_dir_nofollow(parent_fd: int, part: str) -> int | None:
         return None
     except OSError as exc:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+    if not stat.S_ISDIR(info.st_mode):
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
     try:
         return os.open(part, _DIR_OPEN_FLAGS, dir_fd=parent_fd)
@@ -150,7 +167,7 @@ def _validate_index_root_nofollow(index_root: str | Path) -> None:
     root = Path(raw_text)
     if "\x00" in raw_text or ".." in root.parts or root.name in {"", ".", ".."}:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-    abs_root = Path(os.path.normpath((Path.cwd() / root) if not root.is_absolute() else root))
+    abs_root = Path(os.path.normpath(Path.cwd() / root))
     _walk_existing_root_nofollow(abs_root)
     _assert_optional_dir_nofollow(root)
     _assert_optional_regular_nofollow(root / _MANIFEST_BINDING)
@@ -163,12 +180,7 @@ def _validate_index_root_nofollow(index_root: str | Path) -> None:
 def _validate_generation_tree_nofollow(index_root: str | Path, generation_id: str) -> None:
     _validate_index_root_nofollow(index_root)
     gen_root = Path(index_root) / "generations" / generation_id
-    _assert_optional_dir_nofollow(gen_root)
-    try:
-        gen_info = gen_root.lstat()
-    except FileNotFoundError:
-        return
-    if not stat.S_ISDIR(gen_info.st_mode):
+    if not _assert_optional_dir_nofollow(gen_root):
         return
     for name in _GENERATION_REGULAR_FILES:
         _assert_optional_regular_nofollow(gen_root / name)
@@ -179,7 +191,7 @@ def _validate_generation_tree_nofollow(index_root: str | Path, generation_id: st
 def _validate_manifest_digest(digest: Any) -> None:
     if not isinstance(digest, str) or len(digest) != 64:
         raise ValueError("MULTI_SOURCE_MANIFEST_DIGEST_INVALID")
-    if any(char not in _HEX_CHARS for char in digest):
+    if not _HEX_CHARS.issuperset(digest):
         raise ValueError("MULTI_SOURCE_MANIFEST_DIGEST_INVALID")
 
 
@@ -252,14 +264,8 @@ def _parse_binding_payload(raw: bytes) -> dict[str, Any]:
 
 def _read_manifest_binding(index_root: str | Path) -> dict[str, Any] | None:
     root = Path(index_root)
-    try:
-        root_info = root.lstat()
-    except FileNotFoundError:
+    if not _assert_optional_dir_nofollow(root):
         return None
-    except OSError as exc:
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
-    if stat.S_ISLNK(root_info.st_mode) or not stat.S_ISDIR(root_info.st_mode):
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
     try:
         raw = read_regular_file_bytes(
             root / _MANIFEST_BINDING, max_bytes=DEFAULT_MAX_BINDING_BYTES, code_prefix="BINDING"
@@ -326,10 +332,9 @@ def _verify_expected_epoch(current: dict[str, Any] | None, expected_binding_epoc
 def _verify_expected_digest(current: dict[str, Any] | None, expected_manifest_digest: Any) -> None:
     if expected_manifest_digest is _UNSET:
         return
-    if expected_manifest_digest is not None and (
-        not isinstance(expected_manifest_digest, str) or not expected_manifest_digest
-    ):
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    if expected_manifest_digest is not None:
+        if not isinstance(expected_manifest_digest, str) or not expected_manifest_digest:
+            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
     observed_digest = None if current is None else current["manifest_digest"]
     if observed_digest != expected_manifest_digest:
         raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
@@ -337,32 +342,24 @@ def _verify_expected_digest(current: dict[str, Any] | None, expected_manifest_di
 
 def _verify_binding_cas(
     current: dict[str, Any] | None,
-    *,
-    expected_binding_epoch: Any = _UNSET,
-    expected_manifest_digest: Any = _UNSET,
+    cas: BindingCasExpectation = _DEFAULT_CAS,
 ) -> None:
-    _verify_expected_epoch(current, expected_binding_epoch)
-    _verify_expected_digest(current, expected_manifest_digest)
+    _verify_expected_epoch(current, cas.expected_binding_epoch)
+    _verify_expected_digest(current, cas.expected_manifest_digest)
 
 
 def _snapshot_binding_cas(
     index_root: str | Path,
-    *,
-    expected_binding_epoch: Any = _UNSET,
-    expected_manifest_digest: Any = _UNSET,
-) -> tuple[Any, Any]:
+    cas: BindingCasExpectation = _DEFAULT_CAS,
+) -> BindingCasExpectation:
     """Verify explicit CAS expectations or snapshot current on-disk binding state under lock."""
     current = _read_manifest_binding(index_root)
-    if expected_binding_epoch is not _UNSET or expected_manifest_digest is not _UNSET:
-        _verify_binding_cas(
-            current,
-            expected_binding_epoch=expected_binding_epoch,
-            expected_manifest_digest=expected_manifest_digest,
-        )
-        return expected_binding_epoch, expected_manifest_digest
+    if cas.is_explicit:
+        _verify_binding_cas(current, cas)
+        return cas
     if current is None:
-        return None, None
-    return current["binding_epoch"], current["manifest_digest"]
+        return BindingCasExpectation(None, None)
+    return BindingCasExpectation(current["binding_epoch"], current["manifest_digest"])
 
 
 def _binding_matches_identity(
@@ -371,38 +368,33 @@ def _binding_matches_identity(
     generation_id: str,
     space_id: str,
 ) -> bool:
-    if binding is None or not isinstance(manifest_digest, str) or not manifest_digest:
+    if binding is None or not manifest_digest:
+        return False
+    if not isinstance(manifest_digest, str):
         return False
     return (
-        binding["manifest_digest"] == manifest_digest
-        and binding["generation_id"] == generation_id
-        and binding["space_id"] == space_id
-    )
+        binding["manifest_digest"],
+        binding["generation_id"],
+        binding["space_id"],
+    ) == (manifest_digest, generation_id, space_id)
 
 
 def _plan_reconciliation_transition(request: ReconciliationBindingRequest) -> _BindingTransitionPlan:
     """Validate explicit CAS and authoritative predecessor state under lock."""
     current_binding = _read_manifest_binding(request.index_root)
-    _verify_binding_cas(
-        current_binding,
-        expected_binding_epoch=request.cas.expected_binding_epoch,
-        expected_manifest_digest=request.cas.expected_manifest_digest,
-    )
+    _verify_binding_cas(current_binding, request.cas)
     if current_binding is None:
         if getattr(request.previous, "entries", ()):
             raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
-        return _BindingTransitionPlan(None, None, already_bound=False)
+        return _BindingTransitionPlan(BindingCasExpectation(None, None), already_bound=False)
+    observed_cas = BindingCasExpectation(current_binding["binding_epoch"], current_binding["manifest_digest"])
     curr_digest = getattr(request.current, "manifest_digest", None)
     if _binding_matches_identity(current_binding, curr_digest, request.generation_id, request.space_id):
-        return _BindingTransitionPlan(
-            current_binding["binding_epoch"], current_binding["manifest_digest"], already_bound=True
-        )
+        return _BindingTransitionPlan(observed_cas, already_bound=True)
     prev_digest = getattr(request.previous, "manifest_digest", None)
     if not _binding_matches_identity(current_binding, prev_digest, request.generation_id, request.space_id):
         raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
-    return _BindingTransitionPlan(
-        current_binding["binding_epoch"], current_binding["manifest_digest"], already_bound=False
-    )
+    return _BindingTransitionPlan(observed_cas, already_bound=False)
 
 
 @contextmanager
@@ -419,16 +411,11 @@ def _locked_binding_transaction(
     index_root: str | Path,
     *,
     journal_path: str | Path | None = None,
-    expected_binding_epoch: Any = _UNSET,
-    expected_manifest_digest: Any = _UNSET,
-) -> Iterator[tuple[Any, Any]]:
+    cas: BindingCasExpectation = _DEFAULT_CAS,
+) -> Iterator[BindingCasExpectation]:
     """Acquire canonical multi-source locks and snapshot or validate binding CAS state."""
     with MultiSourceStateLock(index_root=index_root, journal_path=journal_path):
-        yield _snapshot_binding_cas(
-            index_root,
-            expected_binding_epoch=expected_binding_epoch,
-            expected_manifest_digest=expected_manifest_digest,
-        )
+        yield _snapshot_binding_cas(index_root, cas)
 
 
 def _validate_v2_binding_for_write(binding: Any) -> None:
@@ -445,19 +432,14 @@ def _persist_manifest_binding(
     index_root: str | Path,
     binding: dict[str, Any],
     *,
-    expected_binding_epoch: Any = _UNSET,
-    expected_manifest_digest: Any = _UNSET,
+    cas: BindingCasExpectation = _DEFAULT_CAS,
 ) -> dict[str, Any]:
     _validate_index_root_nofollow(index_root)
     _validate_v2_binding_for_write(binding)
     with MultiSourceStateLock(index_root=index_root):
         _validate_index_root_nofollow(index_root)
         current = _read_manifest_binding(index_root)
-        _verify_binding_cas(
-            current,
-            expected_binding_epoch=expected_binding_epoch,
-            expected_manifest_digest=expected_manifest_digest,
-        )
+        _verify_binding_cas(current, cas)
         expected_next_epoch = 1 if current is None else current["binding_epoch"] + 1
         if binding["binding_epoch"] != expected_next_epoch:
             raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
@@ -474,58 +456,42 @@ def _persist_manifest_binding(
     return dict(binding)
 
 
+def _commit_manifest_binding(
+    target: ManifestBindingTarget,
+    cas: BindingCasExpectation = _DEFAULT_CAS,
+) -> dict[str, Any]:
+    _validate_index_root_nofollow(target.index_root)
+    with MultiSourceStateLock(index_root=target.index_root):
+        current = _read_manifest_binding(target.index_root)
+        _verify_binding_cas(current, cas)
+        next_epoch = 1 if current is None else current["binding_epoch"] + 1
+        binding = _manifest_binding(
+            target.manifest, target.generation_id, target.space_id, binding_epoch=next_epoch
+        )
+        assert binding is not None
+        return _persist_manifest_binding(target.index_root, binding, cas=cas)
+
+
 def _bind_completed_manifest(
     manifest: MultiSourceManifest,
     index_root: str | Path,
     generation_id: str,
     space_id: str,
-    *,
-    expected_binding_epoch: Any = _UNSET,
-    expected_manifest_digest: Any = _UNSET,
 ) -> dict[str, Any]:
-    _validate_index_root_nofollow(index_root)
-    with MultiSourceStateLock(index_root=index_root):
-        current = _read_manifest_binding(index_root)
-        _verify_binding_cas(
-            current,
-            expected_binding_epoch=expected_binding_epoch,
-            expected_manifest_digest=expected_manifest_digest,
-        )
-        next_epoch = 1 if current is None else current["binding_epoch"] + 1
-        binding = _manifest_binding(manifest, generation_id, space_id, binding_epoch=next_epoch)
-        assert binding is not None
-        return _persist_manifest_binding(
-            index_root,
-            binding,
-            expected_binding_epoch=expected_binding_epoch,
-            expected_manifest_digest=expected_manifest_digest,
-        )
+    return _commit_manifest_binding(ManifestBindingTarget(manifest, index_root, generation_id, space_id))
 
 
 def _maybe_bind_completed_manifest(
-    manifest: MultiSourceManifest,
-    index_root: str | Path,
-    generation_id: str,
-    space_id: str,
-    *,
-    expected_binding_epoch: Any,
-    expected_manifest_digest: Any,
+    target: ManifestBindingTarget,
+    cas: BindingCasExpectation,
 ) -> None:
-    current_binding = _read_manifest_binding(index_root)
-    if (
-        current_binding is not None
-        and current_binding["binding_epoch"] == expected_binding_epoch
-        and _binding_matches_identity(current_binding, manifest.manifest_digest, generation_id, space_id)
-    ):
-        return
-    _bind_completed_manifest(
-        manifest,
-        index_root,
-        generation_id,
-        space_id,
-        expected_binding_epoch=expected_binding_epoch,
-        expected_manifest_digest=expected_manifest_digest,
-    )
+    current_binding = _read_manifest_binding(target.index_root)
+    if current_binding is not None and current_binding["binding_epoch"] == cas.expected_binding_epoch:
+        if _binding_matches_identity(
+            current_binding, target.manifest.manifest_digest, target.generation_id, target.space_id
+        ):
+            return
+    _commit_manifest_binding(target, cas)
 
 
 def _make_single_entry_indexer(ctx: _ResumeReconciliationContext) -> Callable[[Any], Any]:
@@ -591,9 +557,8 @@ def _run_locked_resume_reconciliation(ctx: _ResumeReconciliationContext) -> Any:
         )
         journal.run(index_entry, lambda locator: remove_source_location(Path(ctx.index_root), spec, Path(locator)))
         if not transition.already_bound and all(item.state == "COMPLETE" for item in journal.operations):
-            _bind_completed_manifest(
-                ctx.current_manifest, ctx.index_root, spec.generation_id, spec.space_id,
-                expected_binding_epoch=transition.expected_binding_epoch,
-                expected_manifest_digest=transition.expected_manifest_digest,
+            _commit_manifest_binding(
+                ManifestBindingTarget(ctx.current_manifest, ctx.index_root, spec.generation_id, spec.space_id),
+                transition.cas,
             )
         return journal

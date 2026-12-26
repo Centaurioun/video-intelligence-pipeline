@@ -14,6 +14,7 @@ from typing import Callable, Mapping, Sequence, Any
 
 from .multi_source_binding import (
     BindingCasExpectation,
+    ManifestBindingTarget,
     ReconciliationBindingRequest,
     _BindingTransitionPlan,
     _MANIFEST_BINDING,
@@ -28,6 +29,7 @@ from .multi_source_binding import (
     _binding_identity_matches,
     _binding_matches_identity,
     _check_manifest_binding,
+    _commit_manifest_binding,
     _has_valid_binding_strings,
     _load_binding_dict,
     _locked_binding_transaction,
@@ -291,9 +293,8 @@ def index_multi_source_manifest(
 
     with _locked_binding_transaction(
         index_root,
-        expected_binding_epoch=expected_binding_epoch,
-        expected_manifest_digest=expected_manifest_digest,
-    ) as (tracked_epoch, tracked_digest):
+        cas=BindingCasExpectation(expected_binding_epoch, expected_manifest_digest),
+    ) as tracked_cas:
         results: list[MultiSourceEntryResult] = []
         for entry in manifest.entries:
             if opted_in:
@@ -379,9 +380,8 @@ def index_multi_source_manifest(
             for item in result.results
         ):
             _maybe_bind_completed_manifest(
-                manifest, index_root, generation_id, space_id,
-                expected_binding_epoch=tracked_epoch,
-                expected_manifest_digest=tracked_digest,
+                ManifestBindingTarget(manifest, index_root, generation_id, space_id),
+                tracked_cas,
             )
         return result
 

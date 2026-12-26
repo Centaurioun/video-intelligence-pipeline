@@ -221,13 +221,9 @@ def test_legacy_v1_binding_loads_as_epoch_zero_and_upgrades_to_v2_epoch_one(tmp_
     multi_source_index._check_manifest_binding(index_root, manifest_v1, "gen-1", "space-1")
 
     # Next valid commit upgrades cleanly to v2 epoch 1.
-    written = multi_source_index._bind_completed_manifest(
-        manifest_v2,
-        index_root,
-        "gen-1",
-        "space-1",
-        expected_binding_epoch=0,
-        expected_manifest_digest=manifest_v1.manifest_digest,
+    written = multi_source_index._commit_manifest_binding(
+        multi_source_index.ManifestBindingTarget(manifest_v2, index_root, "gen-1", "space-1"),
+        multi_source_index.BindingCasExpectation(0, manifest_v1.manifest_digest),
     )
     assert written["schema_version"] == multi_source_index._MANIFEST_BINDING_SCHEMA_V2
     assert written["binding_epoch"] == 1
@@ -295,26 +291,23 @@ def test_bind_completed_manifest_cas_increments_epoch_and_refuses_stale_writer(t
     b1 = multi_source_index._bind_completed_manifest(m1, index_root, "g1", "s1")
     assert b1["binding_epoch"] == 1
 
-    b2 = multi_source_index._bind_completed_manifest(
-        m2, index_root, "g1", "s1",
-        expected_binding_epoch=1,
-        expected_manifest_digest=m1.manifest_digest,
+    b2 = multi_source_index._commit_manifest_binding(
+        multi_source_index.ManifestBindingTarget(m2, index_root, "g1", "s1"),
+        multi_source_index.BindingCasExpectation(1, m1.manifest_digest),
     )
     assert b2["binding_epoch"] == 2
 
     # Stale epoch conflict leaves binding unchanged on disk.
     with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
-        multi_source_index._bind_completed_manifest(
-            m3, index_root, "g1", "s1",
-            expected_binding_epoch=1,
-            expected_manifest_digest=m1.manifest_digest,
+        multi_source_index._commit_manifest_binding(
+            multi_source_index.ManifestBindingTarget(m3, index_root, "g1", "s1"),
+            multi_source_index.BindingCasExpectation(1, m1.manifest_digest),
         )
     # Stale manifest digest conflict also fails closed.
     with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
-        multi_source_index._bind_completed_manifest(
-            m3, index_root, "g1", "s1",
-            expected_binding_epoch=2,
-            expected_manifest_digest=m1.manifest_digest,
+        multi_source_index._commit_manifest_binding(
+            multi_source_index.ManifestBindingTarget(m3, index_root, "g1", "s1"),
+            multi_source_index.BindingCasExpectation(2, m1.manifest_digest),
         )
     # Direct _persist_manifest_binding with stale epoch fails closed.
     stale_binding = multi_source_index._manifest_binding(m3, "g1", "s1", binding_epoch=2)
