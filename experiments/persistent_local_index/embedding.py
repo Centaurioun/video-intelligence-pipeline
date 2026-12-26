@@ -25,6 +25,11 @@ from persistent_local_index.model_space import (
     EMBEDDING_DIM,
     TEXT_PREPROCESSING_CONTRACT,
 )
+from persistent_local_index.v1_adapter_loader import (
+    HASH_CHUNK_BYTES as _HASH_CHUNK_BYTES,  # noqa: F401 - re-exported for callers/tests
+    digest_file_chunked as _digest_file,
+    load_v1_adapter,
+)
 
 _SUPPORTED_DEVICES = ("cpu", "mps")
 
@@ -80,27 +85,9 @@ def require_device(device: str) -> str:
     return device
 
 
-def _digest_file(path: Path) -> str:
-    hasher = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            hasher.update(chunk)
-    return hasher.hexdigest()
-
-
-def _load_adapter(model_root: Path, expected_weights_sha256: str):
-    """Load the real local adapter.  Kept as a seam so tests can intercept it."""
-    import sys
-
-    repository_root = Path(__file__).resolve().parents[2]
-    source_root = str(repository_root / "src")
-    if source_root not in sys.path:
-        sys.path.insert(0, source_root)
-    from gate0.adapters.siglip_local import LocalSiglipEmbeddingAdapter
-
-    return LocalSiglipEmbeddingAdapter.load_cpu(
-        Path(model_root), expected_weights_sha256=expected_weights_sha256
-    )
+def _load_adapter(model_root: Path, expected_weights_sha256: str, *, revision: str = ""):
+    """Load the real local V1 adapter.  Kept as a seam so tests can intercept it."""
+    return load_v1_adapter(model_root, expected_weights_sha256, revision=revision)
 
 
 def load_session(

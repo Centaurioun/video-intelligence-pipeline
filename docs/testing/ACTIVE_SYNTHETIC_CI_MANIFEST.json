@@ -1357,6 +1357,18 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_v1_chunked_weight_hashing.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for chunked V1 weight SHA-256 verification in persistent_local_index.embedding._load_adapter."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_v2_located_query_lazy_encoder.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests verifying deferred encoder resolution is skipped on empty texts and empty v2 generations."
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_vip_fvs_schema_conformance.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

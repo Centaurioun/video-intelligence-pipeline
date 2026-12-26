@@ -241,7 +241,8 @@ def test_prepare_real_cli_scopes_unbounded_probe_to_explicit_local_opt_in(
         capture=lambda *a, **k: store_calls.append("capture"),
         load_verified_snapshot=lambda snapshot_id: store_calls.append(("load", snapshot_id)) or snapshot,
     ))
-    monkeypatch.setattr(cli, "_real_runtime", lambda _args: runtime)
+    monkeypatch.setattr(cli, "_validate_real_model_space", lambda _args: (object(), runtime.semantic_space))
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args, **_k: runtime)
     monkeypatch.setattr("persistent_local_index.model_space.semantic_space_id", lambda _space: "space-test")
 
     class CapturedRequest(Exception):
@@ -405,3 +406,75 @@ def test_preview_real_cli_forwards_plan_bound_synthetic_context_before_adapter(
     assert seen["synthetic_opt_in"] is True
     assert seen["synthetic_preflight"] is context
     assert seen["synthetic_binding"] == bindings[0]
+
+
+def test_prepare_real_rejects_semantic_space_mismatch_before_real_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+    from persistent_local_index.model_space import V1_PROCESSOR_ASSETS
+    from vip_fvs import cli
+
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"authorized synthetic media")
+    source_sha = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    model_root = tmp_path / "model"
+    model_root.mkdir()
+    weights = b"synthetic-v1-weights-payload"
+    weights_sha = hashlib.sha256(weights).hexdigest()
+    (model_root / "model.safetensors").write_bytes(weights)
+    revision = "a" * 40
+    (model_root / "revision.txt").write_text(revision, encoding="utf-8")
+    for asset in V1_PROCESSOR_ASSETS:
+        (model_root / asset).write_text("{}", encoding="utf-8")
+
+    query = "target phrase"
+    index_root = tmp_path / "index"
+    output_root = tmp_path / "out"
+    authorization = SimpleNamespace(
+        authorization_id="auth-preflight-test",
+        source_path=source.resolve(),
+        source_sha256=source_sha,
+        source_revision_id="revision-test",
+        purpose="REAL_SOURCE_PREPARATION",
+        model_root=model_root.resolve(),
+        model_identity="google/siglip-base-patch16-224",
+        model_revision=revision,
+        weights_sha256=weights_sha,
+        runtime_root=(tmp_path / "runtime").resolve(),
+        index_root=index_root.resolve(),
+        index_digest=hashlib.sha256(json.dumps(str(index_root.resolve()), separators=(",", ":")).encode()).hexdigest(),
+        output_root=output_root.resolve(),
+        allowed_stages=("decode", "embed", "index", "probe", "retrieve", "refine"),
+        query_digest=hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest(),
+        semantic_space_id="mismatched-semantic-space-id",
+        local_only=True,
+        expires_at="2099-01-01T00:00:00+00:00",
+        revoked=False,
+        selected_stream_index=0,
+        policy_digest="b" * 64,
+        scope_digest="c" * 64,
+        record_digest="d" * 64,
+    )
+    monkeypatch.setattr("vip_fvs.pilot_authorization.load_pilot_authorization", lambda _path: authorization)
+    monkeypatch.setattr(
+        cli,
+        "_real_runtime",
+        lambda *_a, **_k: pytest.fail("_real_runtime must not be called when semantic_space_id preflight fails"),
+    )
+
+    args = cli._parser().parse_args([
+        "prepare-real", "--source", str(source), "--query", query,
+        "--index-root", str(index_root), "--output-root", str(output_root),
+        "--run-dir", str(tmp_path / "run"), "--source-revision-id", "revision-test",
+        "--attempt-id", "attempt-test", "--pilot-authorization", str(tmp_path / "auth.json"),
+        "--model-root", str(model_root), "--model-identity", "google/siglip-base-patch16-224",
+        "--model-revision", revision, "--weights-sha256", weights_sha,
+        "--selected-stream-index", "0", "--probe-executable", "/usr/bin/ffprobe",
+        "--source-snapshot-root", str(tmp_path / "snapshots"),
+        "--max-source-bytes", "1000000", "--max-store-bytes", "2000000",
+    ])
+    with pytest.raises(SystemExit, match="PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID"):
+        cli._prepare_real(args)
+

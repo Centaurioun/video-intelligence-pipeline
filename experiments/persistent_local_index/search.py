@@ -1419,7 +1419,7 @@ def _query_generation_with_locations_locked(
     index_root: Path,
     live_spec: GenerationSpec,
     texts: Sequence[str],
-    text_embedder: Callable[[Sequence[str]], np.ndarray],
+    text_embedder: Callable[[Sequence[str]], np.ndarray] | Callable[[], Callable[[Sequence[str]], np.ndarray]],
     *,
     top_k: int,
 ) -> dict[str, tuple[LocatedSearchHit, ...]]:
@@ -1541,7 +1541,7 @@ def query_generation_with_locations(
         raise ValueError(f"INVALID_TOP_K:{top_k}")
     if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
         return _query_generation_with_locations_locked(
-            index_root, live_spec, texts, text_embedder, top_k=top_k  # type: ignore[arg-type]
+            index_root, live_spec, texts, text_embedder, top_k=top_k
         )
     if expected_attestation_sha256 is None:
         raise ValueError("GENERATION_ATTESTATION_REQUIRED")
@@ -1559,7 +1559,6 @@ def query_generation_with_locations(
     with root_context:
         with WriterLock.existing_shared(paths.lock):
             verify_generation_attestation(paths, expected_attestation_sha256)
-            encoder = _resolve_verified_encoder(text_embedder)
             return _query_generation_with_locations_locked(
-                index_root, live_spec, texts, encoder, top_k=top_k
+                index_root, live_spec, texts, text_embedder, top_k=top_k
             )
