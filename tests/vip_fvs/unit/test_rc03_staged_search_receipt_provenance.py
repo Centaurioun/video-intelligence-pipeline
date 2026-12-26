@@ -518,3 +518,77 @@ def test_resolve_personal_library_id_canonical_legacy_and_cross_generation(
     }
     monkeypatch.setattr(pub, "completed_generation", lambda _idx, lid, _jobs: ambiguous[lid])
     assert _resolve_personal_library_id(service, cross_hk) is None
+
+
+def _harness_rpc(proc, req_id: str, operation: str, arguments: dict) -> dict:
+    payload = json.dumps(
+        {"protocol_version": 1, "request_id": req_id, "operation": operation, "arguments": arguments},
+        separators=(",", ":"),
+    )
+    proc.stdin.write(payload + "\n")
+    proc.stdin.flush()
+    return json.loads(proc.stdout.readline())
+
+
+def _harness_hit_dict(library_id: str, generation: str, hit: dict, receipt: str | None) -> dict:
+    body = {
+        "library_id": library_id,
+        "generation": generation,
+        "occurrence_id": hit["occurrence_id"],
+        "window_fingerprint": hit["window_fingerprint"],
+        "score": hit["score"],
+        "start_pts": hit["start_pts"],
+        "end_pts_exclusive": hit["end_pts_exclusive"],
+        "timebase_num": hit["timebase_num"],
+        "timebase_den": hit["timebase_den"],
+    }
+    if receipt is not None:
+        body["search_receipt"] = receipt
+    return body
+
+
+def test_rc03_receipt_bridge_harness_ndjson_roundtrip_and_negative_controls() -> None:
+    """Verify the cross-language NDJSON harness serves real BridgeServer positive & negative controls."""
+    import os
+    import subprocess
+    import sys
+
+    repo_root = Path(__file__).resolve().parents[3]
+    harness = repo_root / "tests" / "vip_fvs" / "integration" / "rc03_receipt_bridge_harness.py"
+    env = dict(os.environ, PYTHONPATH=f"{repo_root / 'src'}:{repo_root / 'experiments'}:{repo_root / 'scripts'}")
+    proc = subprocess.Popen(
+        [sys.executable, str(harness)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        env=env,
+    )
+    try:
+        meta = json.loads(proc.stdout.readline())
+        col_id = _harness_rpc(proc, "c1", "collection_create", {"title": "Harness"})["result"]["collection"]["collection_id"]
+        s1 = _harness_rpc(proc, "s1", "library_search", {"library_id": meta["library_a"], "query": "first", "top_k": 5})["result"]
+        s2 = _harness_rpc(proc, "s2", "library_search", {"library_id": meta["library_a"], "query": "second", "top_k": 5})["result"]
+        sb = _harness_rpc(proc, "sb", "library_search", {"library_id": meta["library_b"], "query": "other", "top_k": 5})["result"]
+        h0, h1 = s2["hits"][0], s2["hits"][1]
+
+        # Positive control with exact staged receipt
+        ok = _harness_rpc(
+            proc, "a0", "collection_add_window",
+            {"collection_id": col_id, "hit": _harness_hit_dict(meta["library_a"], meta["generation_a"], h0, h0["search_receipt"])},
+        )
+        assert ok["status"] == "OK", ok
+        assert ok["result"]["reference"]["original_query"] == "second"
+
+        # Negative controls: omitted, forged, stale, swapped, cross-library
+        bad_receipts = [None, "sr-" + "0" * 48, s1["hits"][0]["search_receipt"], h1["search_receipt"], sb["hits"][0]["search_receipt"]]
+        for idx, bad_receipt in enumerate(bad_receipts):
+            resp = _harness_rpc(
+                proc, f"n{idx}", "collection_add_window",
+                {"collection_id": col_id, "hit": _harness_hit_dict(meta["library_a"], meta["generation_a"], h0, bad_receipt)},
+            )
+            assert resp["status"] == "ERROR"
+            assert _error_code(resp) == "COLLECTION_WINDOW_REFERENCE_UNVERIFIED"
+    finally:
+        proc.stdin.close()
+        proc.wait(timeout=10)
+
