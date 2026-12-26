@@ -1,7 +1,7 @@
 """Read-only multi-source query with exact manifest provenance binding."""
 from __future__ import annotations
 
-from collections.abc import Sequence as AbcSequence
+from collections.abc import Mapping, Sequence as AbcSequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
 import math
@@ -18,6 +18,11 @@ from ._attestation_dispatch import (
     invoke_multi_location_query,
     validate_expected_attestation_sha256,
 )
+from ._occurrence_cache import (
+    QueryScopedSourceManifestCache,
+    build_manifest_locator_map,
+    build_manifest_sha256_map,
+)
 from .multi_source_index import _check_manifest_binding
 from .reels_contracts import (
     MULTI_SOURCE_HIT_STREAM_MISMATCH,
@@ -26,15 +31,7 @@ from .reels_contracts import (
     OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST,
 )
 from .semantic_index import SemanticIndexEngine, SemanticSpace
-from .source_adapter import (
-    MultiSourceManifest,
-    SourceManifestEntry,
-    _entry_matches_inventory_payload,
-    _entry_matches_source_manifest,
-    _validate_occurrence_id,
-    recover_occurrence_id_from_inventory_payload,
-    recover_occurrence_id_from_source_manifest,
-)
+from .source_adapter import MultiSourceManifest, SourceManifestEntry
 
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
@@ -83,7 +80,12 @@ class MultiSourceRetrievalResult:
     candidates: tuple[MultiSourceRetrievalCandidate, ...]
 
 
-def _bind_hit(hit: object, manifest: MultiSourceManifest) -> SourceManifestEntry:
+def _bind_hit(
+    hit: object,
+    manifest: MultiSourceManifest,
+    *,
+    entries_by_locator: Mapping[tuple[str, str], tuple[SourceManifestEntry, ...]] | None = None,
+) -> SourceManifestEntry:
     locator = getattr(hit, "source_path", None)
     digest = getattr(hit, "source_sha256", None)
     if not isinstance(locator, (str, Path)) or not isinstance(digest, str):
@@ -91,10 +93,12 @@ def _bind_hit(hit: object, manifest: MultiSourceManifest) -> SourceManifestEntry
 
     # Keep the locator spelling exact: resolving paths would collapse distinct
     # occurrence identities and could bind a hit to a different manifest row.
-    matches = tuple(
-        entry for entry in manifest.entries
-        if str(entry.source_path) == str(locator) and entry.source_sha256 == digest
+    lookup = (
+        entries_by_locator
+        if entries_by_locator is not None
+        else build_manifest_locator_map(manifest.entries)
     )
+    matches = lookup.get((str(locator), digest), ())
     if len(matches) != 1:
         raise ValueError("MULTI_SOURCE_HIT_MANIFEST_BINDING_FAILED")
     return matches[0]
@@ -147,31 +151,12 @@ def _resolve_entry_occurrence(
     source_manifest_paths: Sequence[str | Path],
     allowed_inventory_root: str | Path | None,
 ) -> tuple[str | None, Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"]]:
-    if entry.occurrence_id is not None:
-        occ_id = _validate_occurrence_id(
-            entry.occurrence_id,
-            revision_id=entry.revision_id,
-            source_sha256=entry.source_sha256,
-        )
-        return occ_id, "VERIFIED"
-
-    recovered: list[str] = []
-    for payload in inventory_payloads:
-        if type(payload) is InventoryPayload and _entry_matches_inventory_payload(entry, payload):
-            recovered.append(recover_occurrence_id_from_inventory_payload(entry, payload))
-    for sm_path in source_manifest_paths:
-        if _entry_matches_source_manifest(entry, sm_path, allowed_root=allowed_inventory_root):
-            recovered.append(
-                recover_occurrence_id_from_source_manifest(
-                    entry, sm_path, allowed_root=allowed_inventory_root
-                )
-            )
-    if not recovered:
-        return None, "NOT_RECORDED_IN_V1_MANIFEST"
-    unique = set(recovered)
-    if len(unique) != 1:
-        raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
-    return next(iter(unique)), "VERIFIED"
+    cache = QueryScopedSourceManifestCache(allowed_root=allowed_inventory_root)
+    return cache.resolve_entry_occurrence(
+        entry,
+        inventory_payloads=inventory_payloads,
+        source_manifest_paths=source_manifest_paths,
+    )
 
 
 def _candidate_sort_key(cand: MultiSourceRetrievalCandidate) -> tuple[Any, ...]:
@@ -266,6 +251,7 @@ def retrieve_multi_source(
     )
 
     if not allow_verified_multi_occurrence_attribution:
+        entries_by_locator = build_manifest_locator_map(manifest.entries)
         by_query = invoke_engine_query(engine.query, query_request)
         candidates: list[MultiSourceRetrievalCandidate] = []
         for text in texts:
@@ -273,7 +259,7 @@ def retrieve_multi_source(
                 raise ValueError("ENGINE_QUERY_RESULT_MISSING")
             hits = tuple(by_query[text])
             for hit in hits:
-                entry = _bind_hit(hit, manifest)
+                entry = _bind_hit(hit, manifest, entries_by_locator=entries_by_locator)
                 rank = getattr(hit, "rank", None)
                 score = getattr(hit, "score", None)
                 pts = getattr(hit, "pts", None)
@@ -328,6 +314,8 @@ def retrieve_multi_source(
         )
 
     # Opt-in 6-way provenance-verified attribution
+    entries_by_sha256 = build_manifest_sha256_map(manifest.entries)
+    occurrence_cache = QueryScopedSourceManifestCache(allowed_root=allowed_inventory_root)
     by_query = invoke_multi_location_query(engine, query_request)
 
     all_candidates: list[MultiSourceRetrievalCandidate] = []
@@ -358,9 +346,7 @@ def retrieve_multi_source(
                 raise ValueError("MULTI_SOURCE_HIT_LOCATOR_INVALID")
 
             locations = _extract_hit_locations(hit)
-            matched_entries = tuple(
-                entry for entry in manifest.entries if entry.source_sha256 == digest
-            )
+            matched_entries = entries_by_sha256.get(digest, ())
             if not matched_entries:
                 raise ValueError("MULTI_SOURCE_HIT_MANIFEST_BINDING_FAILED")
             if len(locations) != len(matched_entries) or set(locations) != {
@@ -375,11 +361,10 @@ def retrieve_multi_source(
             sel_stream, stream_state = _resolve_hit_stream_attribution(hit, manifest_stream)
 
             resolved_occurrences = [
-                _resolve_entry_occurrence(
+                occurrence_cache.resolve_entry_occurrence(
                     entry,
                     inventory_payloads=inventory_payloads,
                     source_manifest_paths=source_manifest_paths,
-                    allowed_inventory_root=allowed_inventory_root,
                 )
                 for entry in matched_entries
             ]
