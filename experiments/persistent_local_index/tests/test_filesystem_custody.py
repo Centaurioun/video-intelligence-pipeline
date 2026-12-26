@@ -17,6 +17,7 @@ from persistent_local_index.storage import (
     append_source_segment,
     connect_db,
     generation_paths,
+    _open_generation_staging_child,
     open_or_create_generation,
     reconcile_vector_tail,
     read_committed_counts,
@@ -121,6 +122,24 @@ def test_darwin_acl_bearing_intermediate_ancestor_refuses_before_creation(tmp_pa
     with pytest.raises(ValueError, match="INDEX_ACL_PRESENT"):
         open_or_create_generation(root, _spec())
     assert not root.exists()
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="native Darwin ACL fixture")
+def test_source_snapshot_staging_refuses_inherited_acl_before_child_creation(
+    tmp_path: Path,
+):
+    root = tmp_path / "idx"
+    generation = open_or_create_generation(root, _spec())
+    os.chmod(generation.staging, 0o700)
+    _darwin_acl(
+        generation.staging,
+        "everyone allow add_file,delete_child,search,directory_inherit,file_inherit",
+    )
+
+    with pytest.raises(ValueError, match="INDEX_ACL_PRESENT:staging"):
+        _open_generation_staging_child(generation, "source-synthetic", create=True)
+
+    assert not (generation.staging / "source-synthetic").exists()
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="native Darwin ACL fixture")

@@ -171,6 +171,29 @@ def generation_paths(generation_root: Path) -> GenerationPaths:
     )
 
 
+def _open_generation_staging_child(
+    paths: GenerationPaths, child_name: str, *, create: bool
+) -> int:
+    """Open a source-staging child through the validated generation custody chain."""
+    if not child_name or child_name in (".", "..") or Path(child_name).name != child_name:
+        raise ValueError("INDEX_STAGING_CHILD_NAME_INVALID")
+    generation_fd = _open_generation_directory(paths)
+    staging_fd = child_fd = None
+    try:
+        staging_fd = _open_directory_child(generation_fd, "staging", create=create)
+        _validate_directory_fd(staging_fd, "staging")
+        child_fd = _open_directory_child(staging_fd, child_name, create=create)
+        _validate_directory_fd(child_fd, child_name)
+        result, child_fd = child_fd, None
+        return result
+    finally:
+        if child_fd is not None:
+            os.close(child_fd)
+        if staging_fd is not None:
+            os.close(staging_fd)
+        os.close(generation_fd)
+
+
 _V2_WRITE_PERMIT = object()
 
 
