@@ -328,22 +328,24 @@ def _validate_optional_nonempty(value: str | None, error_code: str) -> str | Non
     return value
 
 
-def _validate_v1_profile_checks(
-    profile: Any,
-    *,
-    expected_weights_sha256: str,
-    processor_digest: str,
-    image_preprocessing_digest: str,
-) -> None:
+@dataclass(frozen=True)
+class _V1AssetDigests:
+    weights_sha256: str
+    processor_digest: str
+    image_preprocessing_digest: str
+    config_dimension: int | None
+
+
+def _validate_v1_profile_checks(profile: Any, assets: _V1AssetDigests) -> None:
     from .model_profile import validate_model_profile
 
     validate_model_profile(profile)
     checks = (
         (profile.family == "siglip", "MODEL_PROFILE_UNSUPPORTED:family"),
-        (profile.weights_sha256 == expected_weights_sha256, "MODEL_PROFILE_WEIGHTS_MISMATCH"),
-        (profile.processor_digest == processor_digest, "MODEL_PROFILE_PROCESSOR_DIGEST_MISMATCH"),
+        (profile.weights_sha256 == assets.weights_sha256, "MODEL_PROFILE_WEIGHTS_MISMATCH"),
+        (profile.processor_digest == assets.processor_digest, "MODEL_PROFILE_PROCESSOR_DIGEST_MISMATCH"),
         (
-            profile.image_preprocessing_digest == image_preprocessing_digest,
+            profile.image_preprocessing_digest == assets.image_preprocessing_digest,
             "MODEL_PROFILE_IMAGE_PREPROCESSING_DIGEST_MISMATCH",
         ),
         (
@@ -356,35 +358,40 @@ def _validate_v1_profile_checks(
             raise ValueError(error_code)
 
 
+def _check_optional_match(actual: object | None, expected: object, error_code: str) -> None:
+    if actual is not None and actual != expected:
+        raise ValueError(error_code)
+
+
 def _bind_v1_identity_and_profile(
+    assets: _V1AssetDigests,
     profile: Any,
     *,
-    expected_weights_sha256: str,
-    processor_digest: str,
-    image_preprocessing_digest: str,
-    model_identity: str | None,
-    frozen_revision: str | None,
-    config_dimension: int | None,
+    model_identity: str | None = None,
+    frozen_revision: str | None = None,
 ) -> tuple[str | None, str | None, str | None, int | None]:
     checked_identity = _validate_optional_nonempty(model_identity, "MODEL_IDENTITY_INVALID")
     checked_revision = _validate_optional_nonempty(frozen_revision, "MODEL_REVISION_INVALID")
     if profile is None:
         return checked_identity, checked_revision, None, None
-    _validate_v1_profile_checks(
-        profile,
-        expected_weights_sha256=expected_weights_sha256,
-        processor_digest=processor_digest,
-        image_preprocessing_digest=image_preprocessing_digest,
+    _validate_v1_profile_checks(profile, assets)
+    _check_optional_match(checked_identity, profile.model_id, "MODEL_IDENTITY_MISMATCH")
+    _check_optional_match(checked_revision, profile.frozen_revision, "MODEL_REVISION_MISMATCH")
+    _check_optional_match(
+        assets.config_dimension,
+        profile.embedding_dim,
+        f"MODEL_PROFILE_DIMENSION_MISMATCH:profile={profile.embedding_dim}:config={assets.config_dimension}",
     )
-    if checked_identity is not None and checked_identity != profile.model_id:
-        raise ValueError("MODEL_IDENTITY_MISMATCH")
-    if checked_revision is not None and checked_revision != profile.frozen_revision:
-        raise ValueError("MODEL_REVISION_MISMATCH")
-    if config_dimension is not None and config_dimension != profile.embedding_dim:
-        raise ValueError(
-            f"MODEL_PROFILE_DIMENSION_MISMATCH:profile={profile.embedding_dim}:config={config_dimension}"
-        )
     return profile.model_id, profile.frozen_revision, profile.profile_id, profile.embedding_dim
+
+
+def _read_v1_assets(model_root: Path, expected_weights_sha256: str) -> _V1AssetDigests:
+    return _V1AssetDigests(
+        weights_sha256=expected_weights_sha256,
+        processor_digest=digest_processor_assets(model_root),
+        image_preprocessing_digest=digest_image_preprocessing_assets(model_root),
+        config_dimension=resolve_config_file_dimension(model_root),
+    )
 
 
 def build_verified_siglip_space(
@@ -394,7 +401,6 @@ def build_verified_siglip_space(
     model_identity: str | None = None,
     frozen_revision: str | None = None,
     profile: Any = None,
-    embedding_dim: int | None = None,
 ) -> SemanticSpace:
     """Build an authoritative V1 ``SemanticSpace`` from independently supplied identity/profile.
 
@@ -407,29 +413,24 @@ def build_verified_siglip_space(
     if not root.is_absolute():
         raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
     _verify_session_weights(root, expected_weights_sha256)
-    processor_digest = digest_processor_assets(root)
-    image_preprocessing_digest = digest_image_preprocessing_assets(root)
-    config_dimension = resolve_config_file_dimension(root)
+    assets = _read_v1_assets(root, expected_weights_sha256)
     bound_identity, bound_revision, _, profile_dim = _bind_v1_identity_and_profile(
+        assets,
         profile,
-        expected_weights_sha256=expected_weights_sha256,
-        processor_digest=processor_digest,
-        image_preprocessing_digest=image_preprocessing_digest,
         model_identity=model_identity,
         frozen_revision=frozen_revision,
-        config_dimension=config_dimension,
     )
     if bound_identity is None:
         raise ValueError("MODEL_IDENTITY_REQUIRED")
     if bound_revision is None:
         raise ValueError("MODEL_REVISION_REQUIRED")
-    target_dim = _resolve_declared_space_dimension(profile_dim, embedding_dim, config_dimension)
+    target_dim = _resolve_declared_space_dimension(profile_dim, assets.config_dimension)
     return SemanticSpace(
         model_identity=bound_identity,
         frozen_revision=bound_revision,
         weights_sha256=expected_weights_sha256,
-        processor_digest=processor_digest,
-        image_preprocessing_digest=image_preprocessing_digest,
+        processor_digest=assets.processor_digest,
+        image_preprocessing_digest=assets.image_preprocessing_digest,
         text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64,
         embedding_dim=target_dim,
         dtype=EMBEDDING_DTYPE,
@@ -439,16 +440,9 @@ def build_verified_siglip_space(
 
 def _resolve_declared_space_dimension(
     profile_dim: int | None,
-    embedding_dim: int | None,
     config_dimension: int | None,
 ) -> int:
-    validated_dim = None if embedding_dim is None else _validate_positive_int(embedding_dim)
-    if profile_dim is not None and validated_dim is not None:
-        if validated_dim != profile_dim:
-            raise ValueError(
-                f"MODEL_PROFILE_DIMENSION_MISMATCH:profile={profile_dim}:requested={validated_dim}"
-            )
-    target_dim = _coalesce_dimension(profile_dim, validated_dim)
+    target_dim = EMBEDDING_DIM if profile_dim is None else profile_dim
     if config_dimension is not None and config_dimension != target_dim:
         raise ValueError(
             f"MODEL_CONFIG_DIMENSION_MISMATCH:expected={target_dim}:config={config_dimension}"
@@ -535,13 +529,12 @@ def load_session(
     *,
     device: str,
     profile: Any = None,
-    model_identity: str | None = None,
-    frozen_revision: str | None = None,
+    expected_space: SemanticSpace | None = None,
 ) -> LocalSiglipSession | Any:
     """Load the frozen local model for an explicitly requested device.
 
     The weights digest, required local processor/preprocessing assets, and any
-    independently supplied identity/revision/profile bindings are verified
+    independently supplied ``profile`` / ``expected_space`` bindings are verified
     *before* any model load is attempted, so a wrong, incomplete, or
     substituted checkpoint fails closed and cheaply.
 
@@ -564,29 +557,26 @@ def load_session(
             weights_stat=weights_stat,
         )
         return _open_siglip2_session(target, profile)
-    processor_digest = digest_processor_assets(model_root)
-    image_preprocessing_digest = digest_image_preprocessing_assets(model_root)
-    file_config_dim = resolve_config_file_dimension(model_root)
+    assets = _read_v1_assets(model_root, expected_weights_sha256)
+    space_identity = expected_space.model_identity if expected_space is not None else None
+    space_revision = expected_space.frozen_revision if expected_space is not None else None
     bound_identity, bound_revision, profile_id, profile_dim = _bind_v1_identity_and_profile(
+        assets,
         profile,
-        expected_weights_sha256=expected_weights_sha256,
-        processor_digest=processor_digest,
-        image_preprocessing_digest=image_preprocessing_digest,
-        model_identity=model_identity,
-        frozen_revision=frozen_revision,
-        config_dimension=file_config_dim,
+        model_identity=space_identity,
+        frozen_revision=space_revision,
     )
     adapter = _load_adapter(model_root, expected_weights_sha256)
     adapter_config_dim = _resolve_adapter_config_dimension(adapter)
     config_dimension, dimension = _resolve_session_dimension(
-        file_config_dim, adapter_config_dim, profile_dim
+        assets.config_dimension, adapter_config_dim, profile_dim
     )
     _move_adapter_to_mps(adapter, device)
     provenance = LocalSiglipProvenance(
         model_root=str(model_root),
         weights_sha256=expected_weights_sha256,
-        processor_digest=processor_digest,
-        image_preprocessing_digest=image_preprocessing_digest,
+        processor_digest=assets.processor_digest,
+        image_preprocessing_digest=assets.image_preprocessing_digest,
         dimension=dimension,
         config_dimension=config_dimension,
         model_identity=bound_identity,
@@ -594,12 +584,15 @@ def load_session(
         profile_id=profile_id,
         text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64,
     )
-    return LocalSiglipSession(
+    session = LocalSiglipSession(
         adapter=adapter,
         device=device,
         dimension=dimension,
         provenance=provenance,
     )
+    if expected_space is not None:
+        assert_session_matches_space(session, expected_space)
+    return session
 
 
 def _pooled_rows(output) -> np.ndarray:

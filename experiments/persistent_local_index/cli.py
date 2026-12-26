@@ -161,16 +161,13 @@ def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
         device=device,
         processor_assets=processor_assets,
     )
-    session_identity = expected_space.model_identity if expected_space is not None else None
-    session_revision = expected_space.frozen_revision if expected_space is not None else revision
     handle = open_local_model(
         spec,
         loader=lambda checked_root, checked_device: load_session(
             checked_root,
             weights_sha256,
             device=checked_device,
-            model_identity=session_identity,
-            frozen_revision=session_revision,
+            expected_space=expected_space,
         ),
     )
     _assert_opened_session_matches_space(handle.runtime, expected_space, is_siglip2=is_siglip2)

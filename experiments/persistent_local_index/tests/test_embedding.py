@@ -669,11 +669,14 @@ def _make_v1_bundle_and_profile(root: Path, *, text_contract: str = TEXT_PREPROC
     return profile
 
 
-def test_load_session_binds_and_validates_v1_profile_and_rejects_mismatches(
+def test_load_session_binds_and_validates_v1_profile(
     monkeypatch, tmp_path: Path
 ):
     model_root = tmp_path / "model"
     profile = _make_v1_bundle_and_profile(model_root)
+    expected_space = build_verified_siglip_space(
+        model_root, profile.weights_sha256, profile=profile
+    )
     cfg = SimpleNamespace(
         vision_config=SimpleNamespace(hidden_size=768),
         text_config=SimpleNamespace(hidden_size=768),
@@ -684,7 +687,13 @@ def test_load_session_binds_and_validates_v1_profile_and_rejects_mismatches(
         lambda *a, **k: _FakeAdapter(_FakeModel(columns=768, config=cfg), _RecordingProcessor()),
     )
 
-    session = load_session(model_root, profile.weights_sha256, device="cpu", profile=profile)
+    session = load_session(
+        model_root,
+        profile.weights_sha256,
+        device="cpu",
+        profile=profile,
+        expected_space=expected_space,
+    )
     assert session.provenance is not None
     assert session.provenance.model_identity == profile.model_id
     assert session.provenance.frozen_revision == profile.frozen_revision
@@ -693,40 +702,45 @@ def test_load_session_binds_and_validates_v1_profile_and_rejects_mismatches(
     assert session.provenance.config_dimension == 768
     assert session.observed_output_dimension is None
 
-    # Historical padding=max_length profile must not bind to truncated V1 session.
-    historical_profile = replace(profile, text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT)
-    with pytest.raises(ValueError, match="MODEL_PROFILE_TEXT_CONTRACT_MISMATCH"):
-        load_session(model_root, profile.weights_sha256, device="cpu", profile=historical_profile)
 
-    # Digest mismatches fail closed before loading.
-    with pytest.raises(ValueError, match="MODEL_PROFILE_WEIGHTS_MISMATCH"):
+@pytest.mark.parametrize(
+    ("overrides", "error_pattern"),
+    [
+        ({"text_preprocessing_contract": TEXT_PREPROCESSING_CONTRACT}, "MODEL_PROFILE_TEXT_CONTRACT_MISMATCH"),
+        ({"weights_sha256": "a" * 64}, "MODEL_PROFILE_WEIGHTS_MISMATCH"),
+        ({"processor_digest": "b" * 64}, "MODEL_PROFILE_PROCESSOR_DIGEST_MISMATCH"),
+        ({"image_preprocessing_digest": "c" * 64}, "MODEL_PROFILE_IMAGE_PREPROCESSING_DIGEST_MISMATCH"),
+    ],
+)
+def test_load_session_rejects_v1_profile_mismatches(
+    tmp_path: Path, overrides: dict[str, object], error_pattern: str
+):
+    model_root = tmp_path / "model"
+    profile = _make_v1_bundle_and_profile(model_root)
+    with pytest.raises(ValueError, match=error_pattern):
         load_session(
             model_root,
             profile.weights_sha256,
             device="cpu",
-            profile=replace(profile, weights_sha256="a" * 64),
+            profile=replace(profile, **overrides),
         )
-    with pytest.raises(ValueError, match="MODEL_PROFILE_PROCESSOR_DIGEST_MISMATCH"):
-        load_session(
-            model_root,
-            profile.weights_sha256,
-            device="cpu",
-            profile=replace(profile, processor_digest="b" * 64),
-        )
-    with pytest.raises(ValueError, match="MODEL_PROFILE_IMAGE_PREPROCESSING_DIGEST_MISMATCH"):
-        load_session(
-            model_root,
-            profile.weights_sha256,
-            device="cpu",
-            profile=replace(profile, image_preprocessing_digest="c" * 64),
-        )
+
+
+def test_load_session_rejects_space_identity_revision_and_config_dim_mismatches(
+    monkeypatch, tmp_path: Path
+):
+    model_root = tmp_path / "model"
+    profile = _make_v1_bundle_and_profile(model_root)
+    expected_space = build_verified_siglip_space(
+        model_root, profile.weights_sha256, profile=profile
+    )
     with pytest.raises(ValueError, match="MODEL_IDENTITY_MISMATCH"):
         load_session(
             model_root,
             profile.weights_sha256,
             device="cpu",
             profile=profile,
-            model_identity="other/model",
+            expected_space=replace(expected_space, model_identity="other/model"),
         )
     with pytest.raises(ValueError, match="MODEL_REVISION_MISMATCH"):
         load_session(
@@ -734,7 +748,7 @@ def test_load_session_binds_and_validates_v1_profile_and_rejects_mismatches(
             profile.weights_sha256,
             device="cpu",
             profile=profile,
-            frozen_revision="0" * 40,
+            expected_space=replace(expected_space, frozen_revision="0" * 40),
         )
 
     # Config dimension mismatch against profile fails closed.
