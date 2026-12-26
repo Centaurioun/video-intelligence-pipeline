@@ -165,6 +165,35 @@ extension PersonalDiscoveryStateTests {
         guard case .unavailable = cancelledResult else { return XCTFail("Cancelled preview request must be unavailable.") }
     }
 
+    func testSelectionChangesAndStaleAsyncResultsPreservePerHitReceipts() throws {
+        let hitA = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-a","window_fingerprint":"fp-a","score":0.9,"start_pts":0,"end_pts_exclusive":9000,"timebase_num":1,"timebase_den":9000,"search_receipt":"sr-aaaa"}
+        """.utf8))
+        let hitB = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-b","window_fingerprint":"fp-b","score":0.8,"start_pts":9000,"end_pts_exclusive":18000,"timebase_num":1,"timebase_den":9000,"search_receipt":"sr-bbbb"}
+        """.utf8))
+        let staleHitA = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-a","window_fingerprint":"fp-a","score":0.9,"start_pts":0,"end_pts_exclusive":9000,"timebase_num":1,"timebase_den":9000,"search_receipt":"sr-stale"}
+        """.utf8))
+
+        var state = PersonalDiscoveryState()
+        state.selectLibrary("lib-1")
+        state.setQuery("first")
+        let staleToken = state.beginSearch()
+        state.setQuery("second")
+        let currentToken = state.beginSearch()
+
+        XCTAssertTrue(state.accept(currentToken, generation: "gen-1", hits: [hitA, hitB]))
+        XCTAssertEqual(state.selectedHitValue?.search_receipt, "sr-aaaa")
+
+        state.selectHit(hitB.id)
+        XCTAssertEqual(state.selectedHitValue?.search_receipt, "sr-bbbb")
+
+        XCTAssertFalse(state.accept(staleToken, generation: "gen-1", hits: [staleHitA]))
+        XCTAssertEqual(state.selectedHitValue?.id, hitB.id)
+        XCTAssertEqual(state.selectedHitValue?.search_receipt, "sr-bbbb")
+    }
+
     func testMakePersonalPlaybackFailureCoversAllBackendLibraryPlaybackCodes() {
         let expected: [(code: String, retryable: Bool)] = [
             ("LIBRARY_OFFLINE", true),
