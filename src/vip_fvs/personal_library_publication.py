@@ -462,7 +462,6 @@ def search(index, library_id, jobs, client, query, *, top_k):
         window = identity.expected_coverage[row]
         score_val = float(scores[row])
         bindings = window["occurrence_bindings"]
-        binding_eligible = (len(bindings) == 1)
         for binding in bindings:
             occ_id = binding["occurrence_id"]
             src_rev_id = binding["source_revision_id"]
@@ -485,7 +484,7 @@ def search(index, library_id, jobs, client, query, *, top_k):
                 "relative_path": inv.get("relative_path", ""),
                 "source_sha256": inv.get("source_sha256", ""),
                 "evidence_class": "MATCHED",
-                "binding_eligible": binding_eligible,
+                "binding_eligible": False,
             })
     raw_hits.sort(key=lambda h: (
         -h["score"],
