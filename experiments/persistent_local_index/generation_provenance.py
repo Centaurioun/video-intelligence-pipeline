@@ -158,7 +158,8 @@ def finalize_generation_receipt(
         raise ValueError("PRODUCER_SOURCE_REVISION_UNAVAILABLE") from exc
     source_files = (
         "cli.py", "generation_provenance.py", "indexer.py", "model_profile.py",
-        "model_space.py", "search.py", "siglip2_native.py", "storage.py",
+        "model_space.py", "search.py", "siglip2_native.py",
+        "siglip2_profile_space.py", "storage.py",
     )
     source_hasher = hashlib.sha256()
     for name in source_files:

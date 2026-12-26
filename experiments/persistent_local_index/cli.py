@@ -34,13 +34,14 @@ from persistent_local_index.model_space import (
     generation_spec_from_manifest,
     load_manifest,
 )
-from persistent_local_index.model_profile import profile_semantic_space
 from persistent_local_index.search import query_generation
 from persistent_local_index.siglip2_native import (
     AUTHENTIC_TEXT_CONTRACT,
     PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
-    build_authentic_siglip2_base_profile,
-    siglip2_device_backend,
+)
+from persistent_local_index.siglip2_profile_space import (
+    Siglip2SpaceOptions,
+    siglip2_profile_semantic_space,
 )
 
 FIXED_SAMPLING_INTERVAL_SECONDS = 4.5
@@ -62,20 +63,20 @@ def _build_space(args) -> SemanticSpace:
     model_revision = args.model_revision
     is_siglip2 = _is_siglip2(model_root, weights_sha256, model_identity)
     if is_siglip2:
-        device_backend = siglip2_device_backend(getattr(args, "device", "cpu"))
         text_contract = (
             "vip-v2-siglip2-base-224:text-synthetic:v1"
             if args.fake_embedder
             else AUTHENTIC_TEXT_CONTRACT
         )
-        profile = build_authentic_siglip2_base_profile(
+        return siglip2_profile_semantic_space(
             model_root,
-            device_backend=device_backend,
-            expected_weights_sha256=weights_sha256,
-            frozen_revision=model_revision or None,
-            text_preprocessing_contract=text_contract,
+            device=getattr(args, "device", "cpu"),
+            options=Siglip2SpaceOptions(
+                expected_weights_sha256=weights_sha256,
+                frozen_revision=model_revision or None,
+                text_preprocessing_contract=text_contract,
+            ),
         )
-        return profile_semantic_space(profile)
     processor_digest = digest_processor_assets(model_root)
     preprocessing_asset = model_root / "preprocessor_config.json"
     if not preprocessing_asset.is_file():
@@ -119,13 +120,14 @@ def _expected_image_preprocessing_digest(
 ) -> str:
     if not is_siglip2:
         return digest_image_preprocessing_assets(root)
-    profile = build_authentic_siglip2_base_profile(
+    return siglip2_profile_semantic_space(
         root,
-        device_backend=siglip2_device_backend(device),
-        expected_weights_sha256=weights_sha256,
-        frozen_revision=revision,
-    )
-    return profile_semantic_space(profile).image_preprocessing_digest
+        device=device,
+        options=Siglip2SpaceOptions(
+            expected_weights_sha256=weights_sha256,
+            frozen_revision=revision,
+        ),
+    ).image_preprocessing_digest
 
 
 def _open_validated_session(model_root: Path, weights_sha256: str, device: str,

@@ -32,19 +32,6 @@ _PROFILE_DEVICE = {
     "pytorch-mps": "mps",
 }
 
-_DEVICE_BACKEND = {
-    "cpu": "pytorch-cpu",
-    "mps": "pytorch-mps",
-}
-
-
-def siglip2_device_backend(device: str) -> str:
-    """Map an explicit runtime device ('cpu' or 'mps') to a SigLIP2 device backend."""
-    backend = _DEVICE_BACKEND.get(device)
-    if backend is None:
-        raise ValueError(f"UNSUPPORTED_DEVICE:{device!r}")
-    return backend
-
 _SESSION_METHODS = ("encode_image_paths", "encode_texts")
 
 PINNED_SIGLIP2_BASE_ROOT = (
@@ -348,10 +335,7 @@ def _consume_session_verified_open_weights(
 
 
 def _resolve_authentic_weights_sha256(
-    root: Path,
-    verified_weights_sha256: str | None,
-    *,
-    expected_weights_sha256: str | None = None,
+    root: Path, verified_weights_sha256: str | None
 ) -> str:
     from .model_space import digest_file
 
@@ -363,12 +347,7 @@ def _resolve_authentic_weights_sha256(
         if verified_weights_sha256 is not None
         else digest_file(weights)
     )
-    expected = (
-        PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
-        if expected_weights_sha256 is None
-        else expected_weights_sha256
-    )
-    if weights_sha256 != expected:
+    if weights_sha256 != PINNED_SIGLIP2_BASE_WEIGHTS_SHA256:
         raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
     return weights_sha256
 
@@ -394,37 +373,25 @@ def _build_authentic_siglip2_base_profile_inner(
     device_backend: str = "pytorch-cpu",
     precision_policy: tuple[str, int] = ("siglip2-fp32-compute-fp32-output", 1),
     verified_weights_sha256: str | None = None,
-    expected_weights_sha256: str | None = None,
-    frozen_revision: str | None = None,
-    text_preprocessing_contract: str = AUTHENTIC_TEXT_CONTRACT,
 ) -> ModelProfile:
     precision_policy_id, precision_policy_version = precision_policy
     if precision_policy_id != "siglip2-fp32-compute-fp32-output":
         raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
-    weights_sha256 = _resolve_authentic_weights_sha256(
-        root,
-        verified_weights_sha256,
-        expected_weights_sha256=expected_weights_sha256,
-    )
+    weights_sha256 = _resolve_authentic_weights_sha256(root, verified_weights_sha256)
     asset_digests, processor_digest, image_preprocessing_digest = (
         _resolve_authentic_processor_digests(root)
     )
 
-    resolved_revision = (
-        frozen_revision
-        if frozen_revision is not None
-        else (root.name if len(root.name) == 40 else PINNED_SIGLIP2_BASE_REVISION)
-    )
     profile = ModelProfile(
         profile_id="vip-v2-siglip2-base-224",
         model_id="google/siglip2-base-patch16-224",
         family="siglip2",
-        frozen_revision=resolved_revision,
+        frozen_revision=root.name if len(root.name) == 40 else PINNED_SIGLIP2_BASE_REVISION,
         weights_sha256=weights_sha256,
         processor_asset_digests=asset_digests,
         processor_digest=processor_digest,
         image_preprocessing_digest=image_preprocessing_digest,
-        text_preprocessing_contract=text_preprocessing_contract,
+        text_preprocessing_contract=AUTHENTIC_TEXT_CONTRACT,
         image_size=224,
         patch_size=16,
         embedding_dim=768,
@@ -445,9 +412,6 @@ def build_authentic_siglip2_base_profile(
     device_backend: str = "pytorch-cpu",
     precision_policy_id: str = "siglip2-fp32-compute-fp32-output",
     precision_policy_version: int = 1,
-    expected_weights_sha256: str | None = None,
-    frozen_revision: str | None = None,
-    text_preprocessing_contract: str = AUTHENTIC_TEXT_CONTRACT,
 ) -> ModelProfile:
     """Build a validated ModelProfile bound to the authentic SigLIP2 Base local files."""
     from .local_model import _get_active_verified_open
@@ -458,9 +422,6 @@ def build_authentic_siglip2_base_profile(
         Path(model_root),
         device_backend=device_backend,
         precision_policy=(precision_policy_id, precision_policy_version),
-        expected_weights_sha256=expected_weights_sha256,
-        frozen_revision=frozen_revision,
-        text_preprocessing_contract=text_preprocessing_contract,
     )
 
 

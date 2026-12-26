@@ -1036,19 +1036,19 @@ def _siglip2_profile_space(
     root: Path, *, device: str, weights_sha256: str, model_revision: str
 ) -> Any:
     """Derive a canonical SigLIP2 SemanticSpace via ModelProfile and device backend."""
-    from persistent_local_index.model_profile import profile_semantic_space
-    from persistent_local_index.siglip2_native import (
-        build_authentic_siglip2_base_profile,
-        siglip2_device_backend,
+    from persistent_local_index.siglip2_profile_space import (
+        Siglip2SpaceOptions,
+        siglip2_profile_semantic_space,
     )
 
-    profile = build_authentic_siglip2_base_profile(
+    return siglip2_profile_semantic_space(
         root,
-        device_backend=siglip2_device_backend(device),
-        expected_weights_sha256=weights_sha256,
-        frozen_revision=model_revision,
+        device=device,
+        options=Siglip2SpaceOptions(
+            expected_weights_sha256=weights_sha256,
+            frozen_revision=model_revision,
+        ),
     )
-    return profile_semantic_space(profile)
 
 
 def _build_real_model_spec_and_space(args: Any) -> tuple[Any, Any]:

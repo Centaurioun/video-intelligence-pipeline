@@ -800,10 +800,7 @@ def _index_generation_lock(
             lock.__enter__()
             lock_acquired = True
             from persistent_local_index.generation_provenance import verify_generation_attestation
-            expected_device = getattr(session, "device", None) if session is not None else None
-            verified = verify_generation_attestation(
-                generation, base_attestation_sha256, expected_device=expected_device
-            )
+            verified = verify_generation_attestation(generation, base_attestation_sha256, expected_device=getattr(session, "device", None))
             opened = _open_generation_after_checks(index_root, spec)
             yield opened, verified
         finally:
@@ -841,10 +838,7 @@ def _index_generation_lock(
     try:
         if trusted_v2 and target.exists() and base_attestation_sha256:
             from persistent_local_index.generation_provenance import verify_generation_attestation
-            expected_device = getattr(session, "device", None) if session is not None else None
-            verified = verify_generation_attestation(
-                generation, base_attestation_sha256, expected_device=expected_device
-            )
+            verified = verify_generation_attestation(generation, base_attestation_sha256, expected_device=getattr(session, "device", None))
             generation = _open_generation_after_checks(index_root, spec)
         yield generation, verified
     finally:

@@ -156,9 +156,11 @@ def test_validate_real_model_space_siglip2_separates_cpu_and_mps_via_profile_spa
 ) -> None:
     from types import SimpleNamespace
 
-    from persistent_local_index.model_profile import profile_semantic_space
     from persistent_local_index.model_space import build_generation_spec, semantic_space_id
-    from persistent_local_index.siglip2_native import build_authentic_siglip2_base_profile
+    from persistent_local_index.siglip2_profile_space import (
+        Siglip2SpaceOptions,
+        siglip2_profile_semantic_space,
+    )
     from vip_fvs import cli
 
     model_root = tmp_path / "siglip2-model"
@@ -183,22 +185,12 @@ def test_validate_real_model_space_siglip2_separates_cpu_and_mps_via_profile_spa
     _, cpu_space = cli._validate_real_model_space(cpu_args)
     _, mps_space = cli._validate_real_model_space(mps_args)
 
-    expected_cpu = profile_semantic_space(
-        build_authentic_siglip2_base_profile(
-            model_root,
-            device_backend="pytorch-cpu",
-            expected_weights_sha256=weights_sha256,
-            frozen_revision=revision,
-        )
+    options = Siglip2SpaceOptions(
+        expected_weights_sha256=weights_sha256,
+        frozen_revision=revision,
     )
-    expected_mps = profile_semantic_space(
-        build_authentic_siglip2_base_profile(
-            model_root,
-            device_backend="pytorch-mps",
-            expected_weights_sha256=weights_sha256,
-            frozen_revision=revision,
-        )
-    )
+    expected_cpu = siglip2_profile_semantic_space(model_root, device="cpu", options=options)
+    expected_mps = siglip2_profile_semantic_space(model_root, device="mps", options=options)
 
     assert cpu_space == expected_cpu
     assert mps_space == expected_mps
