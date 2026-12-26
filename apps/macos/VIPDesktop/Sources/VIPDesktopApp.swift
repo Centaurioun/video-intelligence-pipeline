@@ -1793,9 +1793,10 @@ final class PythonBridge: @unchecked Sendable {
     }
 
     private func readResponse(generation: UUID) throws -> Data {
+        let deadline = DispatchTime.now() + operationTimeout
         while true {
             if let line = try operationOwnership.takeResponseLine(generation: generation) { return line }
-            let chunk = try controller.readChunk(generation: generation)
+            let chunk = try controller.readChunk(generation: generation, deadline: deadline)
             guard !chunk.isEmpty else { throw BridgeError.processExited }
             try operationOwnership.appendResponseChunk(chunk, generation: generation)
         }

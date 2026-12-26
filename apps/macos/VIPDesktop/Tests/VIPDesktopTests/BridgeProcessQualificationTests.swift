@@ -224,9 +224,21 @@ private final class ForwardingProcessController: BridgeChildController, @uncheck
     }
 
     func readChunk(generation: UUID) throws -> Data {
+        try recordRead(generation: generation) {
+            try physical.readChunk(generation: generation)
+        }
+    }
+
+    func readChunk(generation: UUID, deadline: DispatchTime) throws -> Data {
+        try recordRead(generation: generation) {
+            try physical.readChunk(generation: generation, deadline: deadline)
+        }
+    }
+
+    private func recordRead(generation: UUID, perform: () throws -> Data) throws -> Data {
         record(.readEntered(generation), evidenceKind: "read_entered")
         do {
-            let chunk = try physical.readChunk(generation: generation)
+            let chunk = try perform()
             record(.readReturned(generation), evidenceKind: "read_returned", result: chunk.isEmpty ? "empty" : "data")
             return chunk
         } catch {
@@ -508,7 +520,10 @@ final class BridgeProcessQualificationTests: XCTestCase {
         XCTAssertTrue(evidence.controllerEvidence().contains {
             $0["kind"] as? String == "read_entered" && $0["generation"] as? String == generation.uuidString
         })
-        XCTAssertEqual(bridge.stop(), .drainTimedOut)
+        // Bounded operationTimeout reads may time out and quarantine before beginStop's drain timer expires.
+        let stopDisposition = bridge.stop()
+        XCTAssertTrue([.drainTimedOut, .stopped].contains(stopDisposition),
+                      "Expected .drainTimedOut or .stopped, got \(stopDisposition)")
         wait(for: [finished], timeout: 5)
         XCTAssertTrue(controller.events.contains(.interruptRequested(generation)))
         XCTAssertFalse(controller.isRunning)
@@ -748,6 +763,88 @@ final class BridgeProcessQualificationTests: XCTestCase {
         XCTAssertEqual(shutdown, .stopped)
         retirementConfirmed = shutdown == .stopped
         XCTAssertTrue(controller.events.contains(.cleanupReportedRetired(generation, true)))
+        XCTAssertFalse(controller.isRunning)
+    }
+
+    func testStalledWorkerTimesOutWithPipeReadTimeoutAndQuarantines() throws {
+        guard acquireFixtureLease() else { return }
+        defer { Self.fixtureLease.signal() }
+
+        let stalledScript = #"""
+        import signal, sys, time
+        signal.alarm(10)
+        for _ in sys.stdin:
+            while True:
+                time.sleep(1)
+        """#
+        let controller = ProcessBridgeChildController()
+        let bridge = PythonBridge(controller: controller, operationTimeout: 0.25, childExitTimeout: 3)
+        defer { _ = bridge.stop() }
+
+        let config = BridgeLaunchConfiguration(
+            executable: "/usr/bin/python3",
+            arguments: ["-u", "-c", stalledScript],
+            environment: ["PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1"]
+        )
+        try bridge.start(configuration: config)
+
+        let started = DispatchTime.now().uptimeNanoseconds
+        XCTAssertThrowsError(try bridge.search(query: "stalled-worker", topK: 1)) { error in
+            guard case BridgeError.transportUncertain(let detail) = error else {
+                return XCTFail("Expected BridgeError.transportUncertain, got \(error)")
+            }
+            XCTAssertEqual(detail, "pipe_read_timeout")
+        }
+        let elapsedSeconds = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
+        XCTAssertLessThan(elapsedSeconds, 2.0, "Stalled worker read must unwind promptly after operationTimeout.")
+        XCTAssertFalse(controller.isRunning, "Quarantine must terminate and retire the stalled worker.")
+        XCTAssertEqual(bridge.stop(), .stopped)
+    }
+
+    func testInheritedGrandchildDescriptorsRetireWithinChildExitTimeout() throws {
+        guard acquireFixtureLease() else { return }
+        defer { Self.fixtureLease.signal() }
+
+        let pidFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vip-bridge-grandchild-\(UUID().uuidString).pid")
+        defer {
+            if let text = try? String(contentsOf: pidFile, encoding: .utf8),
+               let grandchildPID = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+               grandchildPID > 0 {
+                _ = Darwin.kill(grandchildPID, SIGKILL)
+            }
+            try? FileManager.default.removeItem(at: pidFile)
+        }
+
+        let inheritScript = #"""
+        import os, signal, subprocess, sys, time
+        signal.alarm(10)
+        grandchild = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(6)"],
+            close_fds=False
+        )
+        with open(sys.argv[1], "w", encoding="utf-8") as handle:
+            handle.write(str(grandchild.pid))
+        sys.stdout.write("ready\n")
+        sys.stdout.flush()
+        while True:
+            time.sleep(1)
+        """#
+        let controller = ProcessBridgeChildController()
+        let generation = UUID()
+        let config = BridgeLaunchConfiguration(
+            executable: "/usr/bin/python3",
+            arguments: ["-u", "-c", inheritScript, pidFile.path],
+            environment: ["PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1"]
+        )
+        let started = try controller.start(configuration: config, generation: generation)
+        defer { _ = controller.interruptAndWait(timeout: 2, generation: started) }
+
+        let readiness = try controller.readChunk(generation: started, deadline: .now() + 3)
+        XCTAssertEqual(String(data: readiness, encoding: .utf8), "ready\n")
+
+        let retired = controller.interruptAndWait(timeout: 2, generation: started)
+        XCTAssertTrue(retired, "interruptAndWait must cancel both DispatchSourceRead monitors and retire handles even with inherited grandchild FDs.")
         XCTAssertFalse(controller.isRunning)
     }
 }
