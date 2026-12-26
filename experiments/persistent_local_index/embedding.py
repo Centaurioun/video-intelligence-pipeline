@@ -103,40 +103,23 @@ def _load_adapter(model_root: Path, expected_weights_sha256: str):
     )
 
 
-def _require_valid_verified_open(
-    verified_open: Any,
-    model_root: Path,
-    expected_weights_sha256: str,
-    device: str,
-) -> Any:
-    from .local_model import _is_valid_verified_open_context
-
-    if not _is_valid_verified_open_context(
-        verified_open,
-        model_root=model_root,
-        weights_sha256=expected_weights_sha256,
-        device=device,
-    ):
-        raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
-    return verified_open
-
-
 def _verify_session_weights(
-    model_root: Path, expected_weights_sha256: str, device: str
-) -> Any:
-    from .local_model import _get_active_verified_open
+    model_root: Path, expected_weights_sha256: str
+) -> tuple[int, int, int, int, int]:
+    from .local_model import _get_active_verified_open, _weights_stat_identity
 
+    if _get_active_verified_open() is not None:
+        raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
     weights = model_root / "model.safetensors"
     if not weights.is_file():
         raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
-    verified_open = _get_active_verified_open()
-    if verified_open is not None:
-        return _require_valid_verified_open(
-            verified_open, model_root, expected_weights_sha256, device
-        )
+    stat_before = _weights_stat_identity(weights)
     if _digest_file(weights) != expected_weights_sha256:
         raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
-    return None
+    stat_after = _weights_stat_identity(weights)
+    if stat_after != stat_before:
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    return stat_after
 
 
 def _is_siglip2_session_target(
@@ -152,18 +135,30 @@ def _is_siglip2_session_target(
 
 
 def _open_siglip2_session(
-    model_root: Path, device: str, profile: Any, verified_open: Any
+    model_root: Path,
+    expected_weights_sha256: str,
+    device: str,
+    profile: Any,
+    weights_stat: tuple[int, int, int, int, int],
 ) -> Any:
-    from .local_model import _accepts_verified_open
+    from .local_model import _accepts_verified_open, _mint_verified_open_lease
     from .siglip2_native import open_authentic_siglip2_session
 
-    if verified_open is not None and _accepts_verified_open(open_authentic_siglip2_session):
-        return open_authentic_siglip2_session(
-            profile=profile,
-            model_root=model_root,
+    canonical_root = model_root.resolve(strict=False)
+    if model_root == canonical_root and _accepts_verified_open(open_authentic_siglip2_session):
+        with _mint_verified_open_lease(
+            model_root=canonical_root,
+            weights_sha256=expected_weights_sha256,
             device=device,
-            _verified_open=verified_open,
-        )
+            weights_stat=weights_stat,
+            operation="siglip2-authentic-session",
+        ) as verified_open:
+            return open_authentic_siglip2_session(
+                profile=profile,
+                model_root=model_root,
+                device=device,
+                _verified_open=verified_open,
+            )
     return open_authentic_siglip2_session(
         profile=profile,
         model_root=model_root,
@@ -203,9 +198,11 @@ def load_session(
     model_root = Path(model_root)
     if not model_root.is_absolute():
         raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
-    verified_open = _verify_session_weights(model_root, expected_weights_sha256, device)
+    weights_stat = _verify_session_weights(model_root, expected_weights_sha256)
     if _is_siglip2_session_target(model_root, expected_weights_sha256, profile):
-        return _open_siglip2_session(model_root, device, profile, verified_open)
+        return _open_siglip2_session(
+            model_root, expected_weights_sha256, device, profile, weights_stat
+        )
     adapter = _load_adapter(model_root, expected_weights_sha256)
     _move_adapter_to_mps(adapter, device)
     return LocalSiglipSession(adapter=adapter, device=device, dimension=EMBEDDING_DIM)

@@ -12,7 +12,9 @@ import contextvars
 import hashlib
 import inspect
 import json
+import os
 import re
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping
@@ -33,18 +35,37 @@ _ACTIVE_VERIFIED_OPEN: contextvars.ContextVar[Any] = contextvars.ContextVar(
 )
 
 
+class _VerifiedOpenLeaseState:
+    """Private mutable lifecycle state ensuring single-use, scope-bound revocation."""
+
+    __slots__ = ("active", "consumed")
+
+    def __init__(self) -> None:
+        self.active = True
+        self.consumed = False
+
+
 @dataclass(frozen=True)
 class _VerifiedOpenContext:
-    """Private immutable token minted only by ``open_local_model`` after pre-open verification."""
+    """Private single-use token minted only at a verified consumption handoff."""
 
     model_root: Path
     weights_sha256: str
-    processor_digest: str
-    frozen_revision: str
+    processor_digest: str | None
+    frozen_revision: str | None
     device: str
     weights_name: str
     processor_assets: tuple[str, ...] | None
+    weights_stat: tuple[int, int, int, int, int] | None = None
+    operation: str = "siglip2-authentic-session"
+    owner_thread_id: int = 0
     _capability: object = field(default=None, repr=False, compare=False)
+    _lease: _VerifiedOpenLeaseState | None = field(default=None, repr=False, compare=False)
+
+
+def _weights_stat_identity(path: Path) -> tuple[int, int, int, int, int]:
+    st = os.stat(path)
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
 
 
 def _get_active_verified_open() -> Any:
@@ -60,11 +81,54 @@ def _bind_verified_open_context(token: _VerifiedOpenContext) -> Iterator[None]:
         _ACTIVE_VERIFIED_OPEN.reset(reset_token)
 
 
+@contextlib.contextmanager
+def _mint_verified_open_lease(
+    *,
+    model_root: Path,
+    weights_sha256: str,
+    device: str,
+    weights_stat: tuple[int, int, int, int, int],
+    operation: str = "siglip2-authentic-session",
+    processor_digest: str | None = None,
+    frozen_revision: str | None = None,
+    weights_name: str = "model.safetensors",
+    processor_assets: tuple[str, ...] | None = None,
+) -> Iterator[_VerifiedOpenContext]:
+    lease = _VerifiedOpenLeaseState()
+    token = _VerifiedOpenContext(
+        model_root=Path(model_root),
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        frozen_revision=frozen_revision,
+        device=device,
+        weights_name=weights_name,
+        processor_assets=processor_assets,
+        weights_stat=weights_stat,
+        operation=operation,
+        owner_thread_id=threading.get_ident(),
+        _capability=_VERIFIED_OPEN_CAPABILITY,
+        _lease=lease,
+    )
+    try:
+        yield token
+    finally:
+        lease.active = False
+
+
 def _has_verified_open_capability(token: object) -> bool:
     return (
         type(token) is _VerifiedOpenContext
         and token._capability is _VERIFIED_OPEN_CAPABILITY
     )
+
+
+def _has_live_verified_open_lease(token: _VerifiedOpenContext) -> bool:
+    lease = token._lease
+    if type(lease) is not _VerifiedOpenLeaseState:
+        return False
+    if not lease.active or lease.consumed:
+        return False
+    return token.owner_thread_id == threading.get_ident()
 
 
 def _canonical_absolute_root(model_root: Path) -> Path | None:
@@ -84,10 +148,16 @@ def _matches_optional_bindings(
     token: _VerifiedOpenContext,
     weights_sha256: str | None,
     device: str | None,
+    operation: str | None,
+    weights_stat: tuple[int, int, int, int, int] | None,
 ) -> bool:
-    if not _optional_binding_matches(token.weights_sha256, weights_sha256):
-        return False
-    return _optional_binding_matches(token.device, device)
+    checks = (
+        (token.weights_sha256, weights_sha256),
+        (token.device, device),
+        (token.operation, operation),
+        (token.weights_stat, weights_stat),
+    )
+    return all(_optional_binding_matches(actual, expected) for actual, expected in checks)
 
 
 def _is_valid_verified_open_context(
@@ -96,16 +166,46 @@ def _is_valid_verified_open_context(
     model_root: Path,
     weights_sha256: str | None = None,
     device: str | None = None,
+    operation: str | None = None,
+    weights_stat: tuple[int, int, int, int, int] | None = None,
 ) -> bool:
-    """Return True only for an authentic, loader-minted token matching the exact target."""
+    """Return True only for a live, unconsumed, loader-minted token matching the exact target."""
     if not _has_verified_open_capability(token):
+        return False
+    assert isinstance(token, _VerifiedOpenContext)
+    if not _has_live_verified_open_lease(token):
         return False
     root = _canonical_absolute_root(model_root)
     if root is None or token.model_root != root:
         return False
     if token.weights_name != "model.safetensors":
         return False
-    return _matches_optional_bindings(token, weights_sha256, device)
+    return _matches_optional_bindings(token, weights_sha256, device, operation, weights_stat)
+
+
+def _consume_verified_open_context(
+    token: object,
+    *,
+    model_root: Path,
+    weights_sha256: str | None = None,
+    device: str | None = None,
+    operation: str | None = None,
+    weights_stat: tuple[int, int, int, int, int] | None = None,
+) -> _VerifiedOpenContext:
+    """Validate and atomically consume a live single-use verification token."""
+    if not _is_valid_verified_open_context(
+        token,
+        model_root=model_root,
+        weights_sha256=weights_sha256,
+        device=device,
+        operation=operation,
+        weights_stat=weights_stat,
+    ):
+        raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
+    assert isinstance(token, _VerifiedOpenContext)
+    assert token._lease is not None
+    token._lease.consumed = True
+    return token
 
 
 @dataclass(frozen=True)
@@ -248,17 +348,6 @@ def _accepts_verified_open(fn: Callable[..., Any]) -> bool:
     )
 
 
-def _invoke_loader(
-    loader: Callable[..., Any],
-    spec: LocalModelSpec,
-    verified_open: _VerifiedOpenContext,
-) -> Any:
-    with _bind_verified_open_context(verified_open):
-        if _accepts_verified_open(loader):
-            return loader(spec.model_root, spec.device, _verified_open=verified_open)
-        return loader(spec.model_root, spec.device)
-
-
 def open_local_model(
     spec: LocalModelSpec,
     loader: Callable[..., Any] | None = None,
@@ -270,17 +359,7 @@ def open_local_model(
     model.  A mutation during the injected open fails closed.
     """
     before = validate_local_model(spec)
-    verified_open = _VerifiedOpenContext(
-        model_root=Path(spec.model_root),
-        weights_sha256=before[0],
-        processor_digest=before[1],
-        frozen_revision=before[2],
-        device=spec.device,
-        weights_name=spec.weights_name,
-        processor_assets=spec.processor_assets,
-        _capability=_VERIFIED_OPEN_CAPABILITY,
-    )
-    runtime = _invoke_loader(loader, spec, verified_open) if loader is not None else None
+    runtime = loader(spec.model_root, spec.device) if loader is not None else None
     try:
         after = validate_local_model(spec)
     except (OSError, ValueError) as exc:

@@ -224,7 +224,7 @@ def test_revalidate_local_model_siglip2_base_uses_bound_processor_assets(tmp_pat
     assert local_model.revalidate_local_model(handle) is handle
 
 
-def test_open_local_model_with_verified_token_hashes_siglip2_weights_exactly_twice(
+def test_open_local_model_with_verified_token_deduplicates_inner_siglip2_weight_hashes(
     monkeypatch, tmp_path: Path
 ):
     import sys
@@ -303,7 +303,7 @@ def test_open_local_model_with_verified_token_hashes_siglip2_weights_exactly_twi
     )
     assert handle.runtime.authentic is True
     assert handle.runtime.is_loader_issued is True
-    assert weights_hashes == ["local_model", "local_model"]
+    assert weights_hashes == ["local_model", "embedding", "local_model"]
 
 
 def test_open_local_model_toctou_fails_closed_on_mid_open_weight_or_processor_mutation(
@@ -319,7 +319,8 @@ def test_open_local_model_toctou_fails_closed_on_mid_open_weight_or_processor_mu
     )
 
     def _mutate_weights(checked_root: Path, _device: str, *, _verified_open=None):
-        assert _verified_open is not None
+        assert _verified_open is None
+        assert local_model._get_active_verified_open() is None
         (checked_root / "model.safetensors").write_bytes(b"mutated-mid-open")
         return "leaked-runtime"
 
@@ -336,7 +337,8 @@ def test_open_local_model_toctou_fails_closed_on_mid_open_weight_or_processor_mu
     )
 
     def _mutate_processor(checked_root: Path, _device: str, *, _verified_open=None):
-        assert _verified_open is not None
+        assert _verified_open is None
+        assert local_model._get_active_verified_open() is None
         (checked_root / "config.json").write_bytes(b"mutated-config")
         return "leaked-runtime"
 
