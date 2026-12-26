@@ -102,17 +102,26 @@ private final class RC03ReceiptHarnessClient {
 
     private static func readLineData(from handle: FileHandle, buffer: inout Data, maxBytes: Int) throws -> Data {
         while true {
-            if let newline = buffer.firstIndex(of: 0x0a) {
-                let line = Data(buffer[..<newline])
-                buffer.removeSubrange(...newline)
-                if line.count > maxBytes { throw BridgeError.responseTooLarge }
+            if let line = try popLine(from: &buffer, maxBytes: maxBytes) {
                 return line
             }
-            if buffer.count > maxBytes { throw BridgeError.responseTooLarge }
-            let chunk = handle.availableData
-            if chunk.isEmpty { throw BridgeError.processExited }
-            buffer.append(chunk)
+            try appendChunk(from: handle, into: &buffer, maxBytes: maxBytes)
         }
+    }
+
+    private static func popLine(from buffer: inout Data, maxBytes: Int) throws -> Data? {
+        guard let newline = buffer.firstIndex(of: 0x0a) else { return nil }
+        let line = Data(buffer[..<newline])
+        buffer.removeSubrange(...newline)
+        guard line.count <= maxBytes else { throw BridgeError.responseTooLarge }
+        return line
+    }
+
+    private static func appendChunk(from handle: FileHandle, into buffer: inout Data, maxBytes: Int) throws {
+        guard buffer.count <= maxBytes else { throw BridgeError.responseTooLarge }
+        let chunk = handle.availableData
+        guard !chunk.isEmpty else { throw BridgeError.processExited }
+        buffer.append(chunk)
     }
 
     private static func resolvePython(repoRoot: URL) -> String {
