@@ -456,27 +456,24 @@ def test_a6_library_cancel_transitions_to_cancelling_before_aborting_in_flight_e
         env["registry"].close()
 
 
-def _build_in_memory_personal_collection_bridge(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> dict:
-    """Build a deterministic personal collection bridge without requiring ffmpeg."""
-    from vip_fvs.media_presentation_contracts import HitKey
-
+def _build_in_memory_publication_fixture(tmp_path: Path) -> dict:
+    """Create deterministic sealed-generation metadata and fake service for collection tests."""
     state = tmp_path / "state"
     state.mkdir(parents=True, mode=0o700)
     (state / "index").mkdir(mode=0o700)
 
-    library_id = "lib_" + "c" * 32
-    generation_sha = "a" * 64
-    video_gen_id = "b" * 64
-    video_rev_id = "11111111-1111-4111-8111-111111111111"
-    window_fp = "d" * 64
-    occurrence_id = "occ_0001"
-    source_rev_id = "rev_0001"
-    source_sha = "e" * 64
-
+    ids = {
+        "library_id": "lib_" + "c" * 32,
+        "generation_sha": "a" * 64,
+        "video_gen_id": "b" * 64,
+        "video_rev_id": "11111111-1111-4111-8111-111111111111",
+        "window_fp": "d" * 64,
+        "occurrence_id": "occ_0001",
+        "source_rev_id": "rev_0001",
+        "source_sha": "e" * 64,
+    }
     window = {
-        "window_fingerprint": window_fp,
+        "window_fingerprint": ids["window_fp"],
         "expected_ordinal": 0,
         "stream_index": 0,
         "start_pts": 0,
@@ -484,28 +481,23 @@ def _build_in_memory_personal_collection_bridge(
         "timebase_num": 1,
         "timebase_den": 1000,
         "occurrence_bindings": [
-            {
-                "occurrence_id": occurrence_id,
-                "source_revision_id": source_rev_id,
-            }
+            {"occurrence_id": ids["occurrence_id"], "source_revision_id": ids["source_rev_id"]}
         ],
     }
-    manifest = SimpleNamespace(sha256=generation_sha)
+    manifest = SimpleNamespace(sha256=ids["generation_sha"])
     identity = SimpleNamespace(
-        video_generation_id=video_gen_id,
-        video_revision_id=video_rev_id,
+        video_generation_id=ids["video_gen_id"],
+        video_revision_id=ids["video_rev_id"],
         expected_coverage=[window],
     )
     entry = SimpleNamespace(
-        occurrence_id=occurrence_id,
-        source_revision_id=source_rev_id,
-        sha256=source_sha,
+        occurrence_id=ids["occurrence_id"],
+        source_revision_id=ids["source_rev_id"],
+        sha256=ids["source_sha"],
     )
-    snapshot = SimpleNamespace(entries=(entry,))
-
-    item = SimpleNamespace(library_id=library_id, root_path=str(tmp_path / "library"))
+    item = SimpleNamespace(library_id=ids["library_id"], root_path=str(tmp_path / "library"))
     fake_registry = SimpleNamespace(
-        get=lambda lid: item if lid == library_id else (_ for _ in ()).throw(KeyError(lid)),
+        get=lambda lid: item if lid == ids["library_id"] else (_ for _ in ()).throw(KeyError(lid)),
         libraries=lambda: [item],
     )
     fake_service = SimpleNamespace(
@@ -516,6 +508,64 @@ def _build_in_memory_personal_collection_bridge(
         allowed=None,
         operations=frozenset(),
     )
+    return {
+        "state": state,
+        "ids": ids,
+        "manifest": manifest,
+        "identity": identity,
+        "snapshot": SimpleNamespace(entries=(entry,)),
+        "service": fake_service,
+    }
+
+
+def _build_in_memory_hit_fixtures(ids: dict) -> tuple[object, dict, str]:
+    """Build canonical HitKey and personal-library hit payload matching the in-memory fixture."""
+    from vip_fvs.media_presentation_contracts import HitKey
+
+    query = "blue square"
+    hit_key = HitKey(
+        query_id=f"personal:{ids['library_id']}",
+        query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest(),
+        snapshot_sha256=ids["generation_sha"],
+        compatibility_sha256=ids["video_gen_id"],
+        generation_id=ids["generation_sha"],
+        revision_id=ids["video_rev_id"],
+        row_id=0,
+        expected_ordinal=0,
+        window_fingerprint=ids["window_fp"],
+        occurrence_id=ids["occurrence_id"],
+        source_revision_id=ids["source_rev_id"],
+        source_sha256=ids["source_sha"],
+        stream_index=0,
+        start_pts=0,
+        end_pts_exclusive=2000,
+        timebase_num=1,
+        timebase_den=1000,
+    )
+    base_hit = {
+        "library_id": ids["library_id"],
+        "generation": ids["generation_sha"],
+        "occurrence_id": ids["occurrence_id"],
+        "window_fingerprint": ids["window_fp"],
+        "score": 0.91,
+        "start_pts": 0,
+        "end_pts_exclusive": 2000,
+        "timebase_num": 1,
+        "timebase_den": 1000,
+        "query": query,
+    }
+    return hit_key, base_hit, query
+
+
+def _build_in_memory_personal_collection_bridge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict:
+    """Build a deterministic personal collection bridge without requiring ffmpeg."""
+    fixture = _build_in_memory_publication_fixture(tmp_path)
+    manifest = fixture["manifest"]
+    identity = fixture["identity"]
+    snapshot = fixture["snapshot"]
+    fake_service = fixture["service"]
 
     monkeypatch.setattr(
         "vip_fvs.personal_library_publication.completed_generation",
@@ -531,45 +581,16 @@ def _build_in_memory_personal_collection_bridge(
     )
 
     verifier = DeliveryWindowReferenceVerifier(fake_service)
-    store = CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)
+    store = CollectionStore(
+        fixture["state"] / "collections.sqlite3", window_reference_verifier=verifier
+    )
     workspace = PersonalCollectionWorkspace(store, fake_service, verifier)
     server = BridgeServer(
         object(),
         library_management=fake_service,
         personal_workspace=workspace,
     )
-    query = "blue square"
-    hit_key = HitKey(
-        query_id=f"personal:{library_id}",
-        query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest(),
-        snapshot_sha256=generation_sha,
-        compatibility_sha256=video_gen_id,
-        generation_id=generation_sha,
-        revision_id=video_rev_id,
-        row_id=0,
-        expected_ordinal=0,
-        window_fingerprint=window_fp,
-        occurrence_id=occurrence_id,
-        source_revision_id=source_rev_id,
-        source_sha256=source_sha,
-        stream_index=0,
-        start_pts=0,
-        end_pts_exclusive=2000,
-        timebase_num=1,
-        timebase_den=1000,
-    )
-    base_hit = {
-        "library_id": library_id,
-        "generation": generation_sha,
-        "occurrence_id": occurrence_id,
-        "window_fingerprint": window_fp,
-        "score": 0.91,
-        "start_pts": 0,
-        "end_pts_exclusive": 2000,
-        "timebase_num": 1,
-        "timebase_den": 1000,
-        "query": query,
-    }
+    hit_key, base_hit, query = _build_in_memory_hit_fixtures(fixture["ids"])
     return {
         "server": server,
         "verifier": verifier,
