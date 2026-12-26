@@ -40,6 +40,13 @@ _LOGGER = logging.getLogger(__name__)
 _MAX_QUERY_BYTES = 1024
 _MAX_ID_BYTES = 256
 _ID_ARGUMENT_KEYS = frozenset({"library_id", "candidate_ref", "reference_id"})
+_PERSONAL_LIBRARY_TOOLS = frozenset({"library_list", "library_status", "library_search"})
+_IMAGE_REFERENCE_PERMISSION_CODES = frozenset({
+    "IMAGE_REFERENCE_DISABLED",
+    "REFERENCE_UNKNOWN_OR_EXPIRED",
+    "REFERENCE_MODALITY_MISMATCH",
+})
+_IMAGE_REFERENCE_EXTRA_VALUE_CODES = frozenset({"REFERENCE_ADMISSION_FAILED", "INVALID_TOP_K"})
 _TOOLS = (
     types.Tool(name="library_list", description="List authorized personal libraries.", inputSchema={
         "type": "object", "properties": {}, "required": [], "additionalProperties": False},
@@ -50,7 +57,7 @@ _TOOLS = (
     types.Tool(name="library_search", description="Search an authorized library by ID.", inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"},
         "query": {"type": "string"}, "top_k": _TOP_K},
-        "required": ["library_id", "query", "top_k"], "additionalProperties": False},
+        "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
     types.Tool(name="search", description="Search the trusted local VIP index.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K,
@@ -97,7 +104,7 @@ _TOOLS = (
         "properties": {
             "candidates": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 4},
             "include_images": {"type": "boolean"},
-            "request_source_context_preview": {"type": "string"},
+            "request_source_context_preview": {"type": ["string", "null"]},
         },
         "required": ["candidates"],
         "additionalProperties": False,
@@ -198,7 +205,7 @@ def _make_server(
             discard = getattr(handler, "discard_session_history", None)
             if callable(discard):
                 discard()
-            content, is_err = _invoke_handler(handler, args_dict)
+            content, is_err = _invoke_handler(handler, args_dict, tool_name=name)
             commit = getattr(handler, "commit_session_history", None)
             if not is_err and callable(commit):
                 try:
@@ -232,45 +239,133 @@ def _make_server(
 
 
 def _json_result(value: object, *, is_error: bool = False) -> list[types.TextContent]:
-    return [types.TextContent(type="text", text=json.dumps(value, ensure_ascii=False, separators=(",", ":")))]
+    return [types.TextContent(
+        type="text",
+        text=json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
+    )]
 
 
-def _invoke_handler(handler: Any, arguments: dict[str, Any]) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+def _unexpected_error_result() -> tuple[list[types.TextContent], bool]:
+    return _json_result(
+        {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []},
+    ), True
+
+
+def _personal_library_refusal_code(exc_type: type[BaseException], code: str) -> str | None:
+    from .personal_delivery import _PERSONAL_MCP_ERROR_CODES
+
+    if exc_type is KeyError:
+        return code if code == "LIBRARY_NOT_FOUND" else None
+    if exc_type is ValueError and code != "LIBRARY_NOT_FOUND":
+        return code if code in _PERSONAL_MCP_ERROR_CODES else None
+    return None
+
+
+def _image_reference_refusal_code(exc_type: type[BaseException], code: str) -> str | None:
+    if exc_type is PermissionError:
+        return code if code in _IMAGE_REFERENCE_PERMISSION_CODES else None
+    if exc_type is ValueError:
+        from .reference_admission import _ALLOWED_PUBLIC_ERROR_CODES
+
+        allowed = _ALLOWED_PUBLIC_ERROR_CODES | _IMAGE_REFERENCE_EXTRA_VALUE_CODES
+        return code if code in allowed else None
+    return None
+
+
+def _project_public_refusal_code(exc: Exception, *, tool_name: str | None) -> str | None:
+    """Project intentional public refusal exceptions using governed domain contracts."""
+    if len(exc.args) != 1 or type(exc.args[0]) is not str:
+        return None
+    code = exc.args[0]
+    if tool_name in _PERSONAL_LIBRARY_TOOLS:
+        return _personal_library_refusal_code(type(exc), code)
+    if tool_name == "search_by_image":
+        return _image_reference_refusal_code(type(exc), code)
+    return None
+
+
+def _extract_bundle_budget(bundle: object) -> int | None:
+    if not isinstance(bundle, dict):
+        return None
+    budget = bundle.get("budget")
+    max_resp = budget.get("max_serialized_response_bytes") if isinstance(budget, dict) else None
+    return max_resp if type(max_resp) is int and max_resp > 0 else None
+
+
+def _build_image_contents(images: object) -> list[types.ImageContent] | None:
+    if not isinstance(images, (list, tuple)):
+        return None
+    result: list[types.ImageContent] = []
+    for img in images:
+        if not isinstance(img, dict):
+            return None
+        data_b64 = img.get("data_base64")
+        mime_type = img.get("mime_type")
+        if type(data_b64) is not str or type(mime_type) is not str:
+            return None
+        result.append(types.ImageContent(type="image", data=data_b64, mimeType=mime_type))
+    return result
+
+
+def _format_visual_bundle(
+    payload: dict[str, Any],
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    max_resp = _extract_bundle_budget(payload["bundle"])
+    image_items = _build_image_contents(payload["images"])
+    if max_resp is None or image_items is None:
+        return _unexpected_error_result()
+    bundle_text = json.dumps(payload["bundle"], ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    content: list[types.TextContent | types.ImageContent] = [
+        types.TextContent(type="text", text=bundle_text),
+        *image_items,
+    ]
+    envelope_bytes = len(
+        json.dumps(
+            [item.model_dump(mode="json") for item in content],
+            ensure_ascii=False,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode("utf-8")
+    )
+    if envelope_bytes > max_resp:
+        return _json_result(
+            {"status": "ERROR", "error_code": "VISUAL_RAG_BUDGET_EXCEEDED", "candidates": []},
+        ), True
+    return content, False
+
+
+def _serialize_handler_payload(
+    payload: object,
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    if not isinstance(payload, dict):
+        return _unexpected_error_result()
+    if payload.get("status") == "ERROR":
+        error_code = payload.get("error_code")
+        if type(error_code) is not str or not error_code.strip():
+            return _unexpected_error_result()
+        return _json_result(payload), True
+    if "bundle" in payload and "images" in payload:
+        return _format_visual_bundle(payload)
+    return _json_result(payload), False
+
+
+def _invoke_handler(
+    handler: Any,
+    arguments: dict[str, Any],
+    *,
+    tool_name: str | None = None,
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
     try:
         payload = handler(**arguments)
-        is_err = isinstance(payload, dict) and payload.get("status") == "ERROR"
-        if not is_err and isinstance(payload, dict) and "bundle" in payload and "images" in payload:
-            bundle_text = json.dumps(payload["bundle"], ensure_ascii=False, separators=(",", ":"))
-            content: list[types.TextContent | types.ImageContent] = [
-                types.TextContent(type="text", text=bundle_text)
-            ]
-            for img in payload["images"]:
-                data_b64 = str(img["data_base64"])
-                content.append(
-                    types.ImageContent(
-                        type="image",
-                        data=data_b64,
-                        mimeType=str(img["mime_type"]),
-                    )
-                )
-            envelope_bytes = len(
-                json.dumps(
-                    [item.model_dump(mode="json") for item in content],
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                ).encode("utf-8")
-            )
-            max_resp = int(payload["bundle"]["budget"]["max_serialized_response_bytes"])
-            if envelope_bytes > max_resp:
-                return _json_result(
-                    {"status": "ERROR", "error_code": "VISUAL_RAG_BUDGET_EXCEEDED", "candidates": []},
-                ), True
-            return content, False
-        return _json_result(payload), is_err
+    except Exception as exc:
+        code = _project_public_refusal_code(exc, tool_name=tool_name)
+        if code is not None:
+            return _json_result({"status": "ERROR", "error_code": code}), True
+        return _unexpected_error_result()
+    try:
+        return _serialize_handler_payload(payload)
     except Exception:
-        return _json_result(
-            {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []},
-        ), True
+        return _unexpected_error_result()
 
 
 def _build_server(
