@@ -24,7 +24,7 @@ struct ManagedLibraryReply: Decodable {
         let relative_path: String?
         var id: String { occurrence_id + window_fingerprint }
     }
-    struct CatalogSource: Decodable, Identifiable {
+    struct CatalogSource: Decodable, Identifiable, Equatable {
         let occurrence_id, source_revision_id, relative_path, index_state: String
         var id: String { occurrence_id }
     }
@@ -174,6 +174,53 @@ func formatSavedCollectionReference(library: String, generation: String?, hit: M
     return "\(library):\(gen):\(hit.occurrence_id):\(hit.window_fingerprint):\(hit.start_pts)-\(hit.end_pts_exclusive)@\(hit.timebase_num)/\(hit.timebase_den)"
 }
 
+struct PersonalPlaybackFailureBanner: View {
+    let failure: PersonalPlaybackFailure
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("Playback unavailable")
+                            .font(.subheadline.weight(.semibold))
+                        Text(verbatim: failure.code)
+                            .font(.caption.monospaced().weight(.medium))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.red.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
+                    }
+                    Text(failure.summary)
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(failure.recoveryHint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(failure.accessibilityDescription)
+            Spacer(minLength: 8)
+            Button("Dismiss", action: onDismiss)
+                .buttonStyle(.borderless)
+                .font(.caption)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.red.opacity(0.3), lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+    }
+}
+
 struct PersonalLibraryManagementView: View {
     @ObservedObject var model: DiscoveryModel
     @State private var presentationState = PersonalDiscoveryState()
@@ -184,6 +231,7 @@ struct PersonalLibraryManagementView: View {
     @State private var player: AVPlayer?
     @State private var playbackTask: Task<Void, Never>?
     @State private var playbackTaskID = UUID()
+    @State private var playbackFailure: PersonalPlaybackFailure?
     @State private var message = ""
     @State private var statusObservation = PersonalStatusObservation()
     @State private var previewCache = PersonalPreviewCache()
@@ -352,6 +400,9 @@ struct PersonalLibraryManagementView: View {
                             }.frame(height: 300).disabled(busy || model.isWorking)
                         }
                         if let player { VideoPlayer(player: player).frame(height: 320) }
+                        if let failure = playbackFailure {
+                            PersonalPlaybackFailureBanner(failure: failure, onDismiss: { playbackFailure = nil })
+                        }
                     }
                     if destination == .index || destination == .library || destination == .discover {
                         Text(detail.summary).font(.callout)
@@ -676,6 +727,7 @@ struct PersonalLibraryManagementView: View {
         playbackTask?.cancel()
         playbackTask = nil
         disposeCurrentPlayer()
+        playbackFailure = nil
     }
 
     private func isCurrentPlaybackRequest(
@@ -690,19 +742,92 @@ struct PersonalLibraryManagementView: View {
             && presentationState.isCurrentPlayback(library: library, generation: generation, hit: hitID)
     }
 
+    private func personalPlaybackFailure(for outcome: PlaybackSeekOutcome) -> PersonalPlaybackFailure {
+        switch outcome {
+        case .editListRejected(let reason):
+            return personalPlaybackFailure(for: reason)
+        case .readinessFailed(let timedOut):
+            return timedOut
+                ? PersonalPlaybackFailure(
+                    code: "PLAYER_READINESS_TIMED_OUT",
+                    summary: "Timed out waiting for the media item to become ready for playback.",
+                    recoveryHint: "Retry playback or verify the source file is readable by macOS.",
+                    isRetryable: true
+                )
+                : makePersonalPlaybackFailure(PlaybackSeekFailureReason.itemFailed)
+        case .seekFailed:
+            return makePersonalPlaybackFailure(PlaybackSeekFailureReason.seekRejected)
+        case .seekTimedOut:
+            return PersonalPlaybackFailure(
+                code: "PLAYER_SEEK_TIMED_OUT",
+                summary: "Timed out waiting for an exact zero-tolerance seek to complete.",
+                recoveryHint: "Retry playback or inspect the source media timeline.",
+                isRetryable: true
+            )
+        case .abandonedWorkLimitReached:
+            return PersonalPlaybackFailure(
+                code: "PLAYBACK_UNWINDING",
+                summary: "Previous playback operations are still unwinding.",
+                recoveryHint: "Wait a moment and select Play again.",
+                isRetryable: true
+            )
+        case .cancelled, .completed:
+            return makePersonalPlaybackFailure(PlaybackSeekFailureReason.cancelled)
+        }
+    }
+
+    private func personalPlaybackFailure(for reason: PlaybackEditListRejectionReason) -> PersonalPlaybackFailure {
+        switch reason {
+        case .missingVideoTrack:
+            return makePersonalPlaybackFailure(PersonalPlaybackVerificationError.missingVideoTrack)
+        case .ambiguousVideoTrack:
+            return PersonalPlaybackFailure(
+                code: "AMBIGUOUS_VIDEO_TRACK",
+                summary: "Source container has multiple video tracks and fails closed.",
+                recoveryHint: "Source stream-to-track correspondence cannot be verified safely.",
+                isRetryable: false
+            )
+        case .segmentLoadFailed:
+            return PersonalPlaybackFailure(
+                code: "PLAYBACK_MEDIA_LOAD_FAILED",
+                summary: "Could not load video track segments for playback verification.",
+                recoveryHint: "Verify folder access and media readability, then try again.",
+                isRetryable: true
+            )
+        case .preparationTimedOut:
+            return PersonalPlaybackFailure(
+                code: "PLAYBACK_PREPARATION_TIMED_OUT",
+                summary: "Timed out inspecting source track segments for playback.",
+                recoveryHint: "Retry playback or verify storage responsiveness.",
+                isRetryable: true
+            )
+        case .unmappedOrUnsupportedEditList:
+            return makePersonalPlaybackFailure(PlaybackMappingRefusalReason.unmappedOrEmptyTarget)
+        case .assetPlayerMismatch:
+            return PersonalPlaybackFailure(
+                code: "PLAYBACK_ASSET_MISMATCH",
+                summary: "Player item did not match the validated source asset.",
+                recoveryHint: "Retry playback or refresh the library.",
+                isRetryable: true
+            )
+        }
+    }
+
     private func applyPlaybackOutcome(_ outcome: PlaybackSeekOutcome) {
         switch outcome {
         case .completed(let next, _):
             if let existing = player, existing !== next {
                 PlaybackController.disposePlayer(existing)
             }
+            playbackFailure = nil
             player = next
             next.play()
         case .cancelled:
             disposeCurrentPlayer()
+            playbackFailure = nil
         case .editListRejected, .readinessFailed, .seekFailed, .seekTimedOut, .abandonedWorkLimitReached:
             disposeCurrentPlayer()
-            message = "Could not verify or play this source. Refresh the library and search again."
+            playbackFailure = personalPlaybackFailure(for: outcome)
         }
     }
 
@@ -725,15 +850,20 @@ struct PersonalLibraryManagementView: View {
                     "library_id": library, "occurrence_id": hit.occurrence_id,
                     "window_fingerprint": hit.window_fingerprint, "generation": generation])
                 guard isCurrentPlaybackRequest(taskID: taskID, library: library, generation: generation, hitID: hit.id) else { return }
-                guard let path = reply.source_path,
-                      let mode = PlaybackController.discoverValidationMode(
-                          sourcePTS: reply.source_pts,
-                          streamStartPTS: reply.stream_start_pts,
-                          relativePTS: reply.relative_pts,
-                          timebaseNumerator: reply.timebase_num,
-                          timebaseDenominator: reply.timebase_den
-                      ) else {
-                    throw BridgeError.invalidPayload
+                guard let path = reply.source_path, !path.isEmpty else {
+                    throw PersonalPlaybackVerificationError.invalidPayload
+                }
+                guard let mode = PlaybackController.discoverValidationMode(
+                    sourcePTS: reply.source_pts,
+                    streamStartPTS: reply.stream_start_pts,
+                    relativePTS: reply.relative_pts,
+                    timebaseNumerator: reply.timebase_num,
+                    timebaseDenominator: reply.timebase_den
+                ) else {
+                    let hasSourceTiming = reply.source_pts != nil || reply.stream_start_pts != nil
+                    throw hasSourceTiming
+                        ? PersonalPlaybackVerificationError.coordinateMismatch
+                        : PersonalPlaybackVerificationError.invalidPayload
                 }
                 let outcome = await model.playbackSeekCoordinator.seek(url: URL(fileURLWithPath: path), mode: mode)
                 guard isCurrentPlaybackRequest(taskID: taskID, library: library, generation: generation, hitID: hit.id) else {
@@ -744,7 +874,7 @@ struct PersonalLibraryManagementView: View {
             } catch {
                 guard isCurrentPlaybackRequest(taskID: taskID, library: library, generation: generation, hitID: hit.id) else { return }
                 disposeCurrentPlayer()
-                message = "Could not verify or play this source. Refresh the library and search again."
+                playbackFailure = makePersonalPlaybackFailure(error)
             }
         }
     }
@@ -799,6 +929,7 @@ struct PersonalLibraryManagementView: View {
         presentationState.selectLibrary(selection)
         let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
         if operation == .library_search {
+            stopPlayback()
             args["query"] = presentationState.query
             args["top_k"] = 10
         }

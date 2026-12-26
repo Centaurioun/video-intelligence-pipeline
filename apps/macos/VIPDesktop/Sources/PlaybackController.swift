@@ -1,6 +1,22 @@
 import AVFoundation
 import Foundation
 
+enum PlaybackMappingRefusalReason: Error, Equatable, Hashable, Sendable {
+    case invalidTimestamp
+    case emptySegments
+    case invalidSegmentRange
+    case durationMismatch
+    case timelineGapOrOverlap
+    case unmappedOrEmptyTarget
+}
+
+enum PlaybackSeekFailureReason: Error, Equatable, Hashable, Sendable {
+    case cancelled
+    case missingPlayerItem
+    case itemFailed
+    case seekRejected
+}
+
 struct PlaybackSegmentMapping: Equatable, Sendable {
     let isEmpty: Bool
     let source: CMTimeRange
@@ -521,63 +537,111 @@ final class PlaybackController {
     }
 
     /// Maps a source-native offset into a player target time across one or more
-    /// eligible `AVAssetTrackSegment` mappings.
+    /// eligible `AVAssetTrackSegment` mappings, returning a typed refusal reason
+    /// when a fail-closed check rejects the mapping.
     ///
     /// Fails closed on empty lists, empty segments, invalid/non-positive ranges,
     /// unsupported gaps, ambiguous overlaps, duration-warped mappings, or
     /// unmapped source times. Never infers frame positions from nominal FPS.
-    nonisolated static func mapSourceOffsetToTarget(_ offset: CMTime, segments: [PlaybackSegmentMapping]) -> CMTime? {
-        guard isValidNonNegativeTime(offset), !segments.isEmpty else { return nil }
-        guard segments.allSatisfy(isValidNonEmptySegment) else { return nil }
+    nonisolated static func mapSourceOffsetToTargetResult(
+        _ offset: CMTime, segments: [PlaybackSegmentMapping]
+    ) -> Result<CMTime, PlaybackMappingRefusalReason> {
+        guard isValidNonNegativeTime(offset) else { return .failure(.invalidTimestamp) }
+        guard !segments.isEmpty else { return .failure(.emptySegments) }
+        for segment in segments {
+            if let reason = validateNonEmptySegment(segment) {
+                return .failure(reason)
+            }
+        }
 
         let ordered = segments.sorted { CMTimeCompare($0.source.start, $1.source.start) < 0 }
-        guard areContiguous(ordered.map(\.source)) else { return nil }
+        guard areContiguous(ordered.map(\.source)) else {
+            return .failure(.timelineGapOrOverlap)
+        }
 
         var matchedTarget: CMTime?
         for segment in ordered where CMTimeRangeContainsTime(segment.source, time: offset) {
-            if matchedTarget != nil { return nil }
+            if matchedTarget != nil { return .failure(.timelineGapOrOverlap) }
             let candidate = CMTimeAdd(segment.target.start, CMTimeSubtract(offset, segment.source.start))
             guard candidate.isValid, candidate.isNumeric,
                   CMTimeRangeContainsTime(segment.target, time: candidate) else {
-                return nil
+                return .failure(.unmappedOrEmptyTarget)
             }
             matchedTarget = candidate
         }
-        return matchedTarget
+        guard let matchedTarget else {
+            return .failure(.unmappedOrEmptyTarget)
+        }
+        return .success(matchedTarget)
+    }
+
+    nonisolated static func mapSourceOffsetToTargetResult(
+        _ offset: CMTime, trackSegments: [AVAssetTrackSegment]
+    ) -> Result<CMTime, PlaybackMappingRefusalReason> {
+        mapSourceOffsetToTargetResult(offset, segments: trackSegments.map(PlaybackSegmentMapping.init(segment:)))
+    }
+
+    nonisolated static func mapSourceOffsetToTarget(_ offset: CMTime, segments: [PlaybackSegmentMapping]) -> CMTime? {
+        try? mapSourceOffsetToTargetResult(offset, segments: segments).get()
     }
 
     nonisolated static func mapSourceOffsetToTarget(_ offset: CMTime, trackSegments: [AVAssetTrackSegment]) -> CMTime? {
-        mapSourceOffsetToTarget(offset, segments: trackSegments.map(PlaybackSegmentMapping.init(segment:)))
+        try? mapSourceOffsetToTargetResult(offset, trackSegments: trackSegments).get()
     }
 
     /// Resolves an FFmpeg stream-presentation timestamp against the AVFoundation
-    /// track presentation timeline. `AVAssetTrackSegment.timeMapping.source` is
-    /// a media-source coordinate and may begin after the FFmpeg stream origin
-    /// (for example, because an MP4 edit list omits encoder priming samples).
-    /// The FFmpeg presentation timestamp therefore must be checked in the
-    /// segment target domain; it must never be shifted by a guessed source start.
-    /// Unsupported discontinuities, overlaps, empty mappings, and duration
-    /// changes fail closed.
-    nonisolated static func mapPresentationTimeToTarget(
+    /// track presentation timeline, returning a typed refusal reason when a
+    /// fail-closed check rejects the mapping.
+    /// `AVAssetTrackSegment.timeMapping.source` is a media-source coordinate and
+    /// may begin after the FFmpeg stream origin (for example, because an MP4 edit
+    /// list omits encoder priming samples). The FFmpeg presentation timestamp
+    /// therefore must be checked in the segment target domain; it must never be
+    /// shifted by a guessed source start. Unsupported discontinuities, overlaps,
+    /// empty mappings, and duration changes fail closed.
+    nonisolated static func mapPresentationTimeToTargetResult(
         _ presentationTime: CMTime, segments: [PlaybackSegmentMapping]
-    ) -> CMTime? {
-        guard isValidNonNegativeTime(presentationTime), !segments.isEmpty else { return nil }
-        guard segments.allSatisfy(isValidPresentationSegment) else { return nil }
+    ) -> Result<CMTime, PlaybackMappingRefusalReason> {
+        guard isValidNonNegativeTime(presentationTime) else { return .failure(.invalidTimestamp) }
+        guard !segments.isEmpty else { return .failure(.emptySegments) }
+        for segment in segments {
+            if let reason = validatePresentationSegment(segment) {
+                return .failure(reason)
+            }
+        }
 
         let ordered = segments.sorted { CMTimeCompare($0.target.start, $1.target.start) < 0 }
-        guard areContiguous(ordered.map(\.target)) else { return nil }
+        guard areContiguous(ordered.map(\.target)) else {
+            return .failure(.timelineGapOrOverlap)
+        }
 
         let matches = ordered.filter {
             !$0.isEmpty && CMTimeRangeContainsTime($0.target, time: presentationTime)
         }
-        guard matches.count == 1 else { return nil }
-        return presentationTime
+        if matches.count > 1 {
+            return .failure(.timelineGapOrOverlap)
+        }
+        guard matches.count == 1 else {
+            return .failure(.unmappedOrEmptyTarget)
+        }
+        return .success(presentationTime)
+    }
+
+    nonisolated static func mapPresentationTimeToTargetResult(
+        _ presentationTime: CMTime, trackSegments: [AVAssetTrackSegment]
+    ) -> Result<CMTime, PlaybackMappingRefusalReason> {
+        mapPresentationTimeToTargetResult(presentationTime, segments: trackSegments.map(PlaybackSegmentMapping.init(segment:)))
+    }
+
+    nonisolated static func mapPresentationTimeToTarget(
+        _ presentationTime: CMTime, segments: [PlaybackSegmentMapping]
+    ) -> CMTime? {
+        try? mapPresentationTimeToTargetResult(presentationTime, segments: segments).get()
     }
 
     nonisolated static func mapPresentationTimeToTarget(
         _ presentationTime: CMTime, trackSegments: [AVAssetTrackSegment]
     ) -> CMTime? {
-        mapPresentationTimeToTarget(presentationTime, segments: trackSegments.map(PlaybackSegmentMapping.init(segment:)))
+        try? mapPresentationTimeToTargetResult(presentationTime, trackSegments: trackSegments).get()
     }
 
     /// Resolves the explicit 502-C validation mode for a Discover playback reply.
@@ -783,19 +847,45 @@ final class PlaybackController {
     }
 
     /// Awaits `AVPlayerItem.status == .readyToPlay` within `timeout`, then performs
+    /// a bounded zero-tolerance seek, returning a typed failure reason when readiness
+    /// or seeking fails.
+    static func seekWhenReadyResult(
+        player: AVPlayer,
+        to target: CMTime,
+        timeout: Duration = defaultReadinessTimeout
+    ) async -> Result<Void, PlaybackSeekFailureReason> {
+        if Task.isCancelled { return .failure(.cancelled) }
+        guard let item = player.currentItem else { return .failure(.missingPlayerItem) }
+        switch await awaitReadiness(item, timeout: timeout) {
+        case .ready:
+            break
+        case .cancelled:
+            return .failure(.cancelled)
+        case .failed, .timedOut:
+            return .failure(.itemFailed)
+        }
+        if Task.isCancelled { return .failure(.cancelled) }
+        switch await performBoundedSeek(player: player, to: target, timeout: timeout) {
+        case .completed:
+            return .success(())
+        case .cancelled:
+            return .failure(.cancelled)
+        case .failed, .timedOut, .abandonedWorkLimitReached:
+            return .failure(.seekRejected)
+        }
+    }
+
+    /// Awaits `AVPlayerItem.status == .readyToPlay` within `timeout`, then performs
     /// a bounded zero-tolerance seek.
     static func seekWhenReady(
         player: AVPlayer,
         to target: CMTime,
         timeout: Duration = defaultReadinessTimeout
     ) async -> Bool {
-        guard !Task.isCancelled,
-              let item = player.currentItem,
-              await awaitReadyToPlay(item, timeout: timeout),
-              !Task.isCancelled else {
-            return false
+        if case .success = await seekWhenReadyResult(player: player, to: target, timeout: timeout) {
+            return true
         }
-        return await performBoundedSeek(player: player, to: target, timeout: timeout) == .completed
+        return false
     }
 
     /// Shared 502-C seek coordinator for all native original-source playback surfaces
@@ -1102,18 +1192,29 @@ final class PlaybackController {
         range.isValid && !range.isEmpty && !range.isIndefinite && CMTimeCompare(range.duration, .zero) > 0
     }
 
-    nonisolated private static func isValidNonEmptySegment(_ segment: PlaybackSegmentMapping) -> Bool {
-        !segment.isEmpty
-            && isValidPositiveRange(segment.source)
-            && isValidPositiveRange(segment.target)
-            && CMTimeCompare(segment.source.duration, segment.target.duration) == 0
+    nonisolated private static func validateNonEmptySegment(
+        _ segment: PlaybackSegmentMapping
+    ) -> PlaybackMappingRefusalReason? {
+        guard !segment.isEmpty else { return .unmappedOrEmptyTarget }
+        guard isValidPositiveRange(segment.source), isValidPositiveRange(segment.target) else {
+            return .invalidSegmentRange
+        }
+        guard CMTimeCompare(segment.source.duration, segment.target.duration) == 0 else {
+            return .durationMismatch
+        }
+        return nil
     }
 
-    nonisolated private static func isValidPresentationSegment(_ segment: PlaybackSegmentMapping) -> Bool {
-        guard isValidPositiveRange(segment.target) else { return false }
-        if segment.isEmpty { return true }
-        return isValidPositiveRange(segment.source)
-            && CMTimeCompare(segment.source.duration, segment.target.duration) == 0
+    nonisolated private static func validatePresentationSegment(
+        _ segment: PlaybackSegmentMapping
+    ) -> PlaybackMappingRefusalReason? {
+        guard isValidPositiveRange(segment.target) else { return .invalidSegmentRange }
+        if segment.isEmpty { return nil }
+        guard isValidPositiveRange(segment.source) else { return .invalidSegmentRange }
+        guard CMTimeCompare(segment.source.duration, segment.target.duration) == 0 else {
+            return .durationMismatch
+        }
+        return nil
     }
 
     nonisolated private static func areContiguous(_ ranges: [CMTimeRange]) -> Bool {
