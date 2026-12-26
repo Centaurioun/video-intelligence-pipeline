@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
 
-enum PlaybackMappingRefusalReason: Error, Equatable, Sendable {
+enum PlaybackMappingRefusalReason: Error, Equatable, Hashable, Sendable {
     case invalidTimestamp
     case emptySegments
     case invalidSegmentRange
@@ -10,7 +10,7 @@ enum PlaybackMappingRefusalReason: Error, Equatable, Sendable {
     case unmappedOrEmptyTarget
 }
 
-enum PlaybackSeekFailureReason: Error, Equatable, Sendable {
+enum PlaybackSeekFailureReason: Error, Equatable, Hashable, Sendable {
     case cancelled
     case missingPlayerItem
     case itemFailed
