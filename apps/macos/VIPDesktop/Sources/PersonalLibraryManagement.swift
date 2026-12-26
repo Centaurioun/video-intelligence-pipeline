@@ -35,8 +35,8 @@ struct ManagedLibraryReply: Decodable {
             end_pts_exclusive: Int64,
             timebase_num: Int64,
             timebase_den: Int64,
-            source_revision_id: String? = nil,
-            relative_path: String? = nil,
+            source_revision_id: String?,
+            relative_path: String?,
             evidence_class: String? = nil,
             search_receipt: String? = nil
         ) {

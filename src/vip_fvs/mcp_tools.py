@@ -794,8 +794,15 @@ def build_visual_evidence_tool(
     return inspect_visual_evidence_tool
 
 
+from ._mcp_session_history import (
+    _record_video_hit,
+    _store_session_retrieval_history,
+    _video_hit_history_key,
+)
+
+
 def _record_session_retrieval_hits(
-    session_history: dict[str, dict[str, object]],
+    session_history: dict[str | tuple[str, str], dict[str, object]],
     *,
     query: str,
     response: Mapping[str, object],
@@ -839,46 +846,8 @@ def _record_session_retrieval_hits(
             "exact_term_provenance": cand.get("exact_term_provenance", ()),
         })
     for idx, hit in enumerate(response.get("hits", ()), start=1):
-        if not isinstance(hit, Mapping):
-            continue
-        key = hit.get("window_fingerprint")
-        if not isinstance(key, str) or not key:
-            continue
-        occ_bindings = hit.get("occurrence_bindings", ())
-        first_occ = occ_bindings[0] if isinstance(occ_bindings, (list, tuple)) and occ_bindings and isinstance(occ_bindings[0], Mapping) else {}
-        _store_session_retrieval_history(session_history, key, {
-            "generation_id": hit.get("generation_id"),
-            "index_revision_id": hit.get("revision_id"),
-            "video_space_id": hit.get("video_space_id"),
-            "profile_fingerprint": hit.get("profile_fingerprint"),
-            "window_fingerprint": key,
-            "source_revision_id": hit.get("source_revision_id") or first_occ.get("source_revision_id"),
-            "occurrence_id": hit.get("occurrence_id") or first_occ.get("occurrence_id"),
-            "occurrence_bindings": occ_bindings,
-            "original_query": query,
-            "rank": hit.get("rank", idx),
-            "rrf_score": None,
-            "dense_score": hit.get("score"),
-            "channel_ranks": (("VIDEO_DENSE", hit.get("rank", idx)),),
-            "exact_term_matches": (),
-            "exact_term_provenance": (),
-        })
-
-
-def _store_session_retrieval_history(
-    session_history: dict[str, dict[str, object]],
-    key: str,
-    record: dict[str, object],
-) -> None:
-    """Keep one unambiguous provenance row per identity; conflicts permanently abstain."""
-    current = session_history.get(key)
-    if current is None:
-        session_history[key] = record
-        return
-    if current.get("retrieval_history_status") == "AMBIGUOUS":
-        return
-    if current != record:
-        session_history[key] = {"retrieval_history_status": "AMBIGUOUS"}
+        if isinstance(hit, Mapping):
+            _record_video_hit(session_history, hit, query, idx)
 
 
 __all__ = [

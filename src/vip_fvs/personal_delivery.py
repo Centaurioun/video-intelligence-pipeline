@@ -29,6 +29,7 @@ from .personal_search_receipts import (
     _LiveReceiptContext,
     _SearchHitReceiptStore,
     _StagedSearchAttribution,
+    _find_window_binding,
     _match_sealed_window,
     _resolve_personal_library_id,
     _validate_hit_dict_fields,
@@ -530,9 +531,7 @@ def _open_owner_log(path: Path):
 
 
 def _require_matched_evidence_class(evidence_class: object) -> str:
-    if type(evidence_class) is not str:
-        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    if evidence_class != "MATCHED":
+    if type(evidence_class) is not str or evidence_class != "MATCHED":
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
     return evidence_class
 
@@ -545,6 +544,16 @@ def _projected_window_reference_evidence_class(reference: object) -> str:
     if isinstance(query_id, str) and query_id.startswith("personal:"):
         return "MATCHED"
     return evidence_class
+
+
+def _restore_registered_library(service: DeliveryService, library_id: str) -> object:
+    try:
+        item = service.registry.get(library_id)
+    except KeyError as exc:
+        raise ValueError("LIBRARY_NOT_FOUND") from exc
+    if not service.restore(item):
+        raise ValueError("LIBRARY_OFFLINE")
+    return item
 
 
 def _extract_hit_key_targets(hit_key: object) -> tuple[object, object, object]:
@@ -561,23 +570,6 @@ def _extract_hit_key_targets(hit_key: object) -> tuple[object, object, object]:
     raise ValueError("INVALID_HIT_KEY")
 
 
-def _matching_window_binding(window: dict, window_fingerprint: str, occurrence_id: str):
-    if window["window_fingerprint"] != window_fingerprint:
-        return None
-    return next(
-        (binding for binding in window["occurrence_bindings"] if binding["occurrence_id"] == occurrence_id),
-        None,
-    )
-
-
-def _find_expected_window_binding(expected_coverage, window_fingerprint: str, occurrence_id: str):
-    for row_idx, window in enumerate(expected_coverage):
-        binding = _matching_window_binding(window, window_fingerprint, occurrence_id)
-        if binding is not None:
-            return row_idx, window, binding
-    raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
-
-
 class DeliveryWindowReferenceVerifier:
     """Verify window references against current sealed generations (UIR-R02)."""
 
@@ -589,31 +581,24 @@ class DeliveryWindowReferenceVerifier:
         from .personal_library_publication import completed_generation
         from .personal_production import validate_identity
 
+        _require_matched_evidence_class(getattr(candidate, "evidence_class", None))
         hit_key = candidate.hit_key
         library_id = _resolve_personal_library_id(self._service, hit_key)
         if not isinstance(library_id, str) or not library_id:
             raise ValueError("INVALID_LIBRARY_ID")
-        try:
-            item = self._service.registry.get(library_id)
-        except KeyError as exc:
-            raise ValueError("LIBRARY_NOT_FOUND") from exc
-        if not self._service.restore(item):
-            raise ValueError("LIBRARY_OFFLINE")
+        _restore_registered_library(self._service, library_id)
         _manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
         validate_identity(identity)
         target_fp, target_occ, target_rev = _extract_hit_key_targets(hit_key)
-        _row_idx, _window, binding = _find_expected_window_binding(
-            identity.expected_coverage, target_fp, target_occ
-        )
+        _row_idx, _window, binding = _find_window_binding(identity, target_fp, target_occ)
         if target_rev is not None and binding["source_revision_id"] != target_rev:
             raise ValueError("SOURCE_REVISION_DRIFT")
-        evidence_class = _require_matched_evidence_class(candidate.evidence_class)
         return VerifiedWindowReference(
             hit_key=candidate.hit_key,
             original_query=candidate.original_query,
             original_rank=candidate.original_rank,
             score=candidate.score,
-            evidence_class=evidence_class,
+            evidence_class=candidate.evidence_class,
         )
 
 
@@ -738,14 +723,9 @@ class PersonalCollectionWorkspace:
         from .personal_library_publication import compatibility_digest, completed_generation_with_inventory
         from .personal_production import validate_identity
 
-        library_id, generation, occurrence_id, window_fingerprint = _validate_hit_dict_fields(hit)
+        library_id, generation, _occurrence_id, _window_fingerprint = _validate_hit_dict_fields(hit)
         evidence_class = _require_matched_evidence_class(hit.get("evidence_class", "MATCHED"))
-        try:
-            item = self._service.registry.get(library_id)
-        except KeyError as exc:
-            raise ValueError("LIBRARY_NOT_FOUND") from exc
-        if not self._service.restore(item):
-            raise ValueError("LIBRARY_OFFLINE")
+        _restore_registered_library(self._service, library_id)
         manifest, identity, snapshot = completed_generation_with_inventory(
             self._service.index, library_id, self._service.jobs
         )

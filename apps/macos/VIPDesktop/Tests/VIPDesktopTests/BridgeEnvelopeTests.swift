@@ -556,6 +556,18 @@ final class BridgeEnvelopeTests: XCTestCase {
         try wireFrame(["status": "OK", "collection": collectionRecord(collectionID: collectionID, title: title)])
     }
 
+    private func collectionAddWindowFrame(
+        collectionID: String,
+        title: String,
+        reference: [String: Any]
+    ) throws -> Data {
+        try wireFrame([
+            "status": "OK",
+            "collection": collectionRecord(collectionID: collectionID, title: title),
+            "reference": reference,
+        ])
+    }
+
     private func mediaStatusFrame(declaredCount: Int) throws -> Data {
         try wireFrame([
             "status": "OK", "declared_count": declaredCount,
@@ -4035,6 +4047,175 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(validatedShortTmpDir(from: ["TMPDIR": "/tmp"]), "/tmp")
     }
 
+    private func personalSavedWindowReference(
+        collectionID: String,
+        generationID: String,
+        windowFingerprint: String
+    ) -> [String: Any] {
+        var record = savedWindowReferenceRecord(selectionID: "selection-personal-1", collectionID: collectionID)
+        var hitKey = (record["hit_key"] as? [String: Any]) ?? [:]
+        hitKey["generation_id"] = generationID
+        hitKey["window_fingerprint"] = windowFingerprint
+        hitKey["occurrence_id"] = "occ-personal-1"
+        hitKey["source_revision_id"] = "rev-personal-1"
+        hitKey["stream_index"] = 0
+        hitKey["start_pts"] = 9001
+        hitKey["end_pts_exclusive"] = 18001
+        record["hit_key"] = hitKey
+        record["original_rank"] = 1
+        record["score"] = 0.91
+        return record
+    }
+
+    private func makePersonalMatchedHitJSON(windowFingerprint: String) -> Data {
+        Data("""
+        {
+            "occurrence_id": "occ-personal-1",
+            "window_fingerprint": "\(windowFingerprint)",
+            "score": 0.91,
+            "stream_index": 0,
+            "start_pts": 9001,
+            "end_pts_exclusive": 18001,
+            "timebase_num": 1001,
+            "timebase_den": 30000,
+            "source_revision_id": "rev-personal-1",
+            "relative_path": "clip.mp4",
+            "evidence_class": "MATCHED"
+        }
+        """.utf8)
+    }
+
+    private func assertPersonalMatchedReferenceAndSummary(
+        _ responseFrame: Data,
+        collectionID: String,
+        generationID: String,
+        windowFingerprint: String
+    ) throws {
+        let decodedEnvelope = try JSONDecoder().decode(BridgeEnvelope.self, from: responseFrame)
+        let savedReference = try XCTUnwrap(decodedEnvelope.result?.reference)
+        XCTAssertEqual(savedReference.collection_id, collectionID)
+        XCTAssertEqual(savedReference.evidence_class, "MATCHED")
+        XCTAssertEqual(savedReference.hit_key.occurrenceID, "occ-personal-1")
+        XCTAssertEqual(savedReference.hit_key.sourceRevisionID, "rev-personal-1")
+        XCTAssertEqual(savedReference.hit_key.windowFingerprint, windowFingerprint)
+        XCTAssertEqual(savedReference.hit_key.generationID, generationID)
+        let summary = SourceTimingFormatting.windowSummary(
+            startPTS: savedReference.hit_key.startPTS,
+            endPTSExclusive: savedReference.hit_key.endPTSExclusive,
+            timebaseNumerator: savedReference.hit_key.timebaseNum,
+            timebaseDenominator: savedReference.hit_key.timebaseDen,
+            evidenceClass: savedReference.evidence_class
+        )
+        XCTAssertTrue(summary.hasSuffix(" · MATCHED"))
+        XCTAssertFalse(summary.contains("VISUALLY_OBSERVED"))
+    }
+
+    @MainActor
+    func testPersonalHitDecodesAndPreservesMatchedEvidenceClassAcrossCollectionSaveAndSummary() async throws {
+        let generationID = String(repeating: "a", count: 64)
+        let windowFingerprint = String(repeating: "d", count: 64)
+        let decodedHit = try JSONDecoder().decode(
+            ManagedLibraryReply.Hit.self,
+            from: makePersonalMatchedHitJSON(windowFingerprint: windowFingerprint)
+        )
+        XCTAssertEqual(decodedHit.evidence_class, "MATCHED")
+        XCTAssertEqual(decodedHit.occurrence_id, "occ-personal-1")
+        XCTAssertEqual(decodedHit.source_revision_id, "rev-personal-1")
+        XCTAssertEqual(decodedHit.window_fingerprint, windowFingerprint)
+
+        let responseFrame = try collectionAddWindowFrame(
+            collectionID: "col-personal-1",
+            title: "Personal Saved",
+            reference: personalSavedWindowReference(
+                collectionID: "col-personal-1",
+                generationID: generationID,
+                windowFingerprint: windowFingerprint
+            )
+        )
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([responseFrame])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let savedCollection = try await model.savePersonalHitToCollection(
+            collectionID: "col-personal-1",
+            libraryID: "lib-personal-1",
+            generationID: generationID,
+            hit: decodedHit
+        )
+        XCTAssertEqual(savedCollection.collection_id, "col-personal-1")
+        XCTAssertEqual(savedCollection.title, "Personal Saved")
+
+        let request = try XCTUnwrap(child.requests.last)
+        XCTAssertEqual(request["operation"] as? String, BridgeOperation.collection_add_window.rawValue)
+        let arguments = try XCTUnwrap(request["arguments"] as? [String: Any])
+        XCTAssertEqual(arguments["collection_id"] as? String, "col-personal-1")
+        let forwardedHit = try XCTUnwrap(arguments["hit"] as? [String: Any])
+        XCTAssertEqual(forwardedHit["library_id"] as? String, "lib-personal-1")
+        XCTAssertEqual(forwardedHit["generation"] as? String, generationID)
+        XCTAssertEqual(forwardedHit["occurrence_id"] as? String, "occ-personal-1")
+        XCTAssertEqual(forwardedHit["window_fingerprint"] as? String, windowFingerprint)
+        XCTAssertEqual(forwardedHit["evidence_class"] as? String, "MATCHED")
+
+        try assertPersonalMatchedReferenceAndSummary(
+            responseFrame,
+            collectionID: "col-personal-1",
+            generationID: generationID,
+            windowFingerprint: windowFingerprint
+        )
+    }
+
+    @MainActor
+    func testCollectionAddWindowRejectsMissingOrMalformedReference() async throws {
+        let missingRefFrame = try collectionMutationFrame(collectionID: "col-personal-1", title: "Missing Ref")
+        let nonObjectRefFrame = try wireFrame(["status": "OK", "reference": "not-an-object"])
+        for (label, frame) in [("missing reference", missingRefFrame), ("non-object reference", nonObjectRefFrame)] {
+            let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: frame)
+            XCTAssertThrowsError(try BridgeResponseContract.validate(envelope, operation: .collection_add_window)) { error in
+                guard case BridgeError.invalidPayload = error else {
+                    return XCTFail("Expected BridgeError.invalidPayload for \(label), got \(error)")
+                }
+            }
+        }
+
+        let hit = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-personal-1",
+            window_fingerprint: String(repeating: "d", count: 64),
+            score: 0.91,
+            stream_index: 0,
+            start_pts: 9001,
+            end_pts_exclusive: 18001,
+            timebase_num: 1001,
+            timebase_den: 30000,
+            source_revision_id: "rev-personal-1",
+            relative_path: "clip.mp4",
+            evidence_class: "MATCHED"
+        )
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([missingRefFrame])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        do {
+            _ = try await model.savePersonalHitToCollection(
+                collectionID: "col-personal-1",
+                libraryID: "lib-personal-1",
+                generationID: String(repeating: "a", count: 64),
+                hit: hit
+            )
+            XCTFail("Expected collection_add_window without reference to fail closed")
+        } catch let error as BridgeError {
+            guard case .invalidPayload = error else {
+                return XCTFail("Expected BridgeError.invalidPayload, got \(error)")
+            }
+        }
+
+        var malformedReference = savedWindowReferenceRecord(collectionID: "col-personal-1")
+        malformedReference["evidence_class"] = "UNSUPPORTED"
+        let malformedFrame = try collectionAddWindowFrame(
+            collectionID: "col-personal-1",
+            title: "Malformed Ref",
+            reference: malformedReference
+        )
+        XCTAssertThrowsError(try JSONDecoder().decode(BridgeEnvelope.self, from: malformedFrame))
+    }
+
     func testBridgeResponseContractAcceptsCanonicalOperationAndRejectsUnnormalizedOperation() throws {
         let cases: [(BridgeOperation, String, String, String, String)] = [
             (.search_hybrid, "HYBRID", "candidates", "query-point-hybrid", "search"),
@@ -4148,21 +4329,34 @@ final class BridgeEnvelopeTests: XCTestCase {
     @MainActor
     func testSavePersonalHitToCollectionForwardsEvidenceClassOrDefaultsToMatched() async throws {
         let child = ControlledBridgeChild()
-        let collectionPayload: [String: Any] = [
-            "collection_id": "col-personal-1",
-            "title": "Personal Saves",
-            "created_at": "2026-12-14T00:00:00Z",
-            "updated_at": "2026-12-14T00:00:00Z",
-        ]
+        let generationID = String(repeating: "b", count: 64)
+        let firstFingerprint = String(repeating: "a", count: 64)
+        let secondFingerprint = String(repeating: "c", count: 64)
         child.setResponseSequence([
-            [try wireFrame(["status": "OK", "collection": collectionPayload])],
-            [try wireFrame(["status": "OK", "collection": collectionPayload])],
+            [try collectionAddWindowFrame(
+                collectionID: "col-personal-1",
+                title: "Personal Saves",
+                reference: personalSavedWindowReference(
+                    collectionID: "col-personal-1",
+                    generationID: generationID,
+                    windowFingerprint: firstFingerprint
+                )
+            )],
+            [try collectionAddWindowFrame(
+                collectionID: "col-personal-1",
+                title: "Personal Saves",
+                reference: personalSavedWindowReference(
+                    collectionID: "col-personal-1",
+                    generationID: generationID,
+                    windowFingerprint: secondFingerprint
+                )
+            )],
         ])
         let model = DiscoveryModel(bridge: PythonBridge(controller: child))
 
         let matchedHit = ManagedLibraryReply.Hit(
             occurrence_id: "occ-1",
-            window_fingerprint: String(repeating: "a", count: 64),
+            window_fingerprint: firstFingerprint,
             score: 0.9,
             stream_index: 0,
             start_pts: 1000,
@@ -4176,13 +4370,13 @@ final class BridgeEnvelopeTests: XCTestCase {
         _ = try await model.savePersonalHitToCollection(
             collectionID: "col-personal-1",
             libraryID: "lib-1",
-            generationID: String(repeating: "b", count: 64),
+            generationID: generationID,
             hit: matchedHit
         )
 
         let omittedEvidenceHit = ManagedLibraryReply.Hit(
             occurrence_id: "occ-2",
-            window_fingerprint: String(repeating: "c", count: 64),
+            window_fingerprint: secondFingerprint,
             score: 0.8,
             stream_index: 0,
             start_pts: 2000,
@@ -4195,7 +4389,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         _ = try await model.savePersonalHitToCollection(
             collectionID: "col-personal-1",
             libraryID: "lib-1",
-            generationID: String(repeating: "b", count: 64),
+            generationID: generationID,
             hit: omittedEvidenceHit
         )
 
