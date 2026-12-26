@@ -293,7 +293,9 @@ def _verify_optional_hit_provenance(hit: dict, attribution: _StagedSearchAttribu
     )
     for field_name, expected in checks:
         value = hit.get(field_name)
-        if value is not None and (type(value) is not str or value != expected):
+        if value is None:
+            continue
+        if (type(value), value) != (str, expected):
             raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
 
 
