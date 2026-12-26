@@ -2821,6 +2821,7 @@ final class DiscoveryModel: ObservableObject {
             "end_pts_exclusive": hit.end_pts_exclusive,
             "timebase_num": hit.timebase_num,
             "timebase_den": hit.timebase_den,
+            "evidence_class": hit.evidence_class ?? "MATCHED",
         ]
         let box = BridgeRequestArgumentsBox([
             "collection_id": collectionID,

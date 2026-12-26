@@ -4026,4 +4026,51 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(validatedShortTmpDir(from: ["TMPDIR": "/tmp"]), "/tmp")
     }
 
+    @MainActor
+    func testPersonalHitDecodesAndPreservesMatchedEvidenceClassAcrossCollectionSaveAndSummary() async throws {
+        let hitJSON = Data("""
+        {
+            "occurrence_id": "occ-personal-1",
+            "window_fingerprint": "wf-personal-1",
+            "score": 0.91,
+            "stream_index": 0,
+            "start_pts": 9001,
+            "end_pts_exclusive": 18001,
+            "timebase_num": 1001,
+            "timebase_den": 30000,
+            "source_revision_id": "rev-personal-1",
+            "relative_path": "clip.mp4",
+            "evidence_class": "MATCHED"
+        }
+        """.utf8)
+        let decodedHit = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: hitJSON)
+        XCTAssertEqual(decodedHit.evidence_class, "MATCHED")
+
+        let child = ControlledBridgeChild()
+        child.setNextResponseChunks([try collectionMutationFrame(collectionID: "col-personal-1", title: "Personal Saved")])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        _ = try await model.savePersonalHitToCollection(
+            collectionID: "col-personal-1",
+            libraryID: "lib-personal-1",
+            generationID: String(repeating: "a", count: 64),
+            hit: decodedHit
+        )
+        let arguments = try XCTUnwrap(child.requests.last?["arguments"] as? [String: Any])
+        let forwardedHit = try XCTUnwrap(arguments["hit"] as? [String: Any])
+        XCTAssertEqual(forwardedHit["evidence_class"] as? String, "MATCHED")
+
+        let referenceData = try JSONSerialization.data(withJSONObject: savedWindowReferenceRecord())
+        let savedReference = try JSONDecoder().decode(BridgeSavedWindowReference.self, from: referenceData)
+        XCTAssertEqual(savedReference.evidence_class, "MATCHED")
+        let summary = SourceTimingFormatting.windowSummary(
+            startPTS: savedReference.hit_key.startPTS,
+            endPTSExclusive: savedReference.hit_key.endPTSExclusive,
+            timebaseNumerator: savedReference.hit_key.timebaseNum,
+            timebaseDenominator: savedReference.hit_key.timebaseDen,
+            evidenceClass: savedReference.evidence_class
+        )
+        XCTAssertTrue(summary.hasSuffix(" · MATCHED"))
+        XCTAssertFalse(summary.contains("VISUALLY_OBSERVED"))
+    }
+
 }

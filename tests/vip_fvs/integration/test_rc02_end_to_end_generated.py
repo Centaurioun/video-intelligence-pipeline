@@ -520,7 +520,7 @@ def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> No
             original_query="blue square",
             original_rank=1,
             score=0.95,
-            evidence_class="VISUALLY_OBSERVED",
+            evidence_class="MATCHED",
         )
         # Verify DeliveryWindowReferenceVerifier fails closed on source revision drift
         drifted_window = {
@@ -941,6 +941,7 @@ def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
         ref = added["result"]["reference"]
         assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
         assert set(ref["hit_key"]) == _HIT_KEY_FIELDS
+        assert ref["evidence_class"] == "MATCHED"
         selection_id = ref["selection_id"]
 
         # 4. collection_list_references
@@ -952,6 +953,7 @@ def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
         assert refs["status"] == "OK", refs
         assert len(refs["result"]["references"]) == 1
         assert refs["result"]["references"][0]["selection_id"] == selection_id
+        assert refs["result"]["references"][0]["evidence_class"] == "MATCHED"
 
         # 5. collection_seek_request -> exact Swift wire shape, no source_locator
         seek = _bridge_call(

@@ -472,6 +472,8 @@ class DeliveryWindowReferenceVerifier:
         from .personal_library_publication import completed_generation
         from .personal_production import validate_identity
 
+        if type(getattr(candidate, "evidence_class", None)) is not str or candidate.evidence_class != "MATCHED":
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
         hit_key = candidate.hit_key
         library_id = _resolve_personal_library_id(self._service, hit_key)
         if not isinstance(library_id, str) or not library_id:
@@ -655,6 +657,9 @@ class PersonalCollectionWorkspace:
             score_raw = hit["score"]
             if type(score_raw) not in (int, float) or not math.isfinite(score_raw):
                 raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+            evidence_class = hit.get("evidence_class", "MATCHED")
+            if type(evidence_class) is not str or evidence_class != "MATCHED":
+                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
             try:
                 item = self._service.registry.get(library_id)
             except KeyError as exc:
@@ -726,7 +731,7 @@ class PersonalCollectionWorkspace:
                 original_query=original_query,
                 original_rank=rank,
                 score=float(hit["score"]),
-                evidence_class="VISUALLY_OBSERVED",
+                evidence_class=evidence_class,
             )
         else:
             raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
