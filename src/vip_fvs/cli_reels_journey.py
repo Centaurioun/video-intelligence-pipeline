@@ -31,7 +31,6 @@ from persistent_local_index import model_space, storage
 from vip_fvs.candidate_quality import (
     CandidateQualityConfig,
     diversify_candidates,
-    group_presentation_duplicates,
 )
 from vip_fvs.cli_multi_source import _synthetic_admission
 from vip_fvs.corpus_admission import CorpusAdmissionError
@@ -991,7 +990,7 @@ def run_generated_reels_journey(
             config=quality_cfg,
             query=query.strip(),
         )
-        dup_groups = group_presentation_duplicates(candidates)
+        dup_groups = quality_report.duplicate_groups
 
         ret_record = {
             "schema_version": "vip_fvs.reels_journey_retrieval.v1",

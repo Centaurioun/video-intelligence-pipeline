@@ -173,3 +173,127 @@ def test_compare_query_formulations_normalizes_cross_timebase_instants() -> None
 
     partial_cmp = candidate_quality.compare_query_formulations({"q1": (c_25,), "q2": (c_50, c_other)})
     assert partial_cmp.pairwise_jaccard["q1|q2"] == pytest.approx(0.5)
+
+
+def test_default_near_duplicate_window_matches_coarse_4_5s_sampling() -> None:
+    assert candidate_quality.DEFAULT_NEAR_DUPLICATE_WINDOW_SECONDS == Fraction(9, 2)
+    assert candidate_quality.CandidateQualityConfig().near_duplicate_window_seconds == Fraction(9, 2)
+
+    # Adjacent 4.5s samples on the same source (0s and 4.5s in 1/1000 timebase) group under defaults.
+    hit_0s = _cand(rank=1, score=0.95, pts=0, tb_num=1, tb_den=1000, row_id=1)
+    hit_4_5s = _cand(rank=2, score=0.90, pts=4500, tb_num=1, tb_den=1000, row_id=2)
+
+    groups = candidate_quality.group_presentation_duplicates((hit_0s, hit_4_5s))
+    assert len(groups) == 1
+    assert groups[0].group_kind == "TEMPORAL_PROXIMITY_SAME_SOURCE"
+    assert groups[0].presentation_only is True
+    assert groups[0].source_deletion_performed is False
+    assert tuple(m.row_id for m in groups[0].members) == (1, 2)
+
+
+def test_anchor_bounded_temporal_grouping_prevents_single_linkage_chaining() -> None:
+    # Three same-source hits at 0s, 4.5s, and 9.0s with 4.5s window:
+    # 0s and 4.5s group together; 9.0s is > 4.5s from anchor 0s and stays outside.
+    h0 = _cand(rank=1, score=0.95, pts=0, tb_num=1, tb_den=1000, row_id=1)
+    h1 = _cand(rank=2, score=0.90, pts=4500, tb_num=1, tb_den=1000, row_id=2)
+    h2 = _cand(rank=3, score=0.85, pts=9000, tb_num=1, tb_den=1000, row_id=3)
+
+    groups_three = candidate_quality.group_presentation_duplicates(
+        (h2, h0, h1),
+        near_duplicate_window_seconds=Fraction(9, 2),
+    )
+    assert len(groups_three) == 1
+    assert groups_three[0].group_kind == "TEMPORAL_PROXIMITY_SAME_SOURCE"
+    assert {m.row_id for m in groups_three[0].members} == {1, 2}
+
+    # Four steady 4.5s hits split into two anchor-bounded clusters: {0s, 4.5s} and {9.0s, 13.5s}.
+    h3 = _cand(rank=4, score=0.80, pts=13500, tb_num=1, tb_den=1000, row_id=4)
+    groups_four = candidate_quality.group_presentation_duplicates(
+        (h3, h1, h0, h2),
+        near_duplicate_window_seconds=Fraction(9, 2),
+    )
+    assert len(groups_four) == 2
+    assert [g.group_kind for g in groups_four] == [
+        "TEMPORAL_PROXIMITY_SAME_SOURCE",
+        "TEMPORAL_PROXIMITY_SAME_SOURCE",
+    ]
+    assert [{m.row_id for m in g.members} for g in groups_four] == [{1, 2}, {3, 4}]
+
+
+def test_diversify_candidates_preserves_all_duplicate_group_ids() -> None:
+    # dup_a participates in both IDENTICAL_CONTENT_OCCURRENCES (with dup_b at 0s)
+    # and TEMPORAL_PROXIMITY_SAME_SOURCE (with near_a at 4.5s).
+    dup_a = _cand(
+        rank=1,
+        score=0.95,
+        revision_id="rev_a",
+        occurrence_id="occ_a",
+        source_path="/tmp/a.mp4",
+        source_sha256="a" * 64,
+        pts=0,
+        tb_num=1,
+        tb_den=25,
+        row_id=1,
+    )
+    dup_b = _cand(
+        rank=2,
+        score=0.92,
+        revision_id="rev_b",
+        occurrence_id="occ_b",
+        source_path="/tmp/b.mp4",
+        source_sha256="a" * 64,
+        pts=0,
+        tb_num=1,
+        tb_den=1000,
+        row_id=2,
+    )
+    near_a = _cand(
+        rank=3,
+        score=0.88,
+        revision_id="rev_a",
+        occurrence_id="occ_a",
+        source_path="/tmp/a.mp4",
+        source_sha256="a" * 64,
+        pts=4500,
+        tb_num=1,
+        tb_den=1000,
+        row_id=3,
+    )
+    lone_c = _cand(
+        rank=4,
+        score=0.80,
+        revision_id="rev_c",
+        occurrence_id="occ_c",
+        source_path="/tmp/c.mp4",
+        source_sha256="c" * 64,
+        pts=0,
+        tb_num=1,
+        tb_den=25,
+        row_id=4,
+    )
+
+    report = candidate_quality.diversify_candidates((dup_a, dup_b, near_a, lone_c), query="multi-group")
+    groups_by_kind = {g.group_kind: g.group_id for g in report.duplicate_groups}
+    assert set(groups_by_kind) == {
+        "IDENTICAL_CONTENT_OCCURRENCES",
+        "TEMPORAL_PROXIMITY_SAME_SOURCE",
+    }
+    ident_id = groups_by_kind["IDENTICAL_CONTENT_OCCURRENCES"]
+    temporal_id = groups_by_kind["TEMPORAL_PROXIMITY_SAME_SOURCE"]
+
+    views_by_row = {v.candidate.row_id: v for v in report.selected_candidates}
+
+    assert views_by_row[1].duplicate_group_ids == (ident_id, temporal_id)
+    assert views_by_row[1].duplicate_group_id == ident_id
+    assert views_by_row[1].to_record()["duplicate_group_ids"] == [ident_id, temporal_id]
+    assert views_by_row[1].to_record()["duplicate_group_id"] == ident_id
+
+    assert views_by_row[2].duplicate_group_ids == (ident_id,)
+    assert views_by_row[2].duplicate_group_id == ident_id
+
+    assert views_by_row[3].duplicate_group_ids == (temporal_id,)
+    assert views_by_row[3].duplicate_group_id == temporal_id
+
+    assert views_by_row[4].duplicate_group_ids == ()
+    assert views_by_row[4].duplicate_group_id is None
+    assert views_by_row[4].to_record()["duplicate_group_ids"] == []
