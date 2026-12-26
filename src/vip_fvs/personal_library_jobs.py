@@ -64,11 +64,16 @@ class ExecutionOwner(Protocol):
 class JobStore:
     """Small SQLite job store. A record never proves a process is alive."""
 
-    def __init__(self, database: str | Path):
+    def __init__(self, database: str | Path, *, check_same_thread: bool = False):
         self.database = str(database)
         existed = Path(self.database).exists() and Path(self.database).stat().st_size > 0
         try:
-            self._db = sqlite3.connect(self.database, timeout=5, isolation_level=None)
+            self._db = sqlite3.connect(
+                self.database,
+                timeout=5,
+                isolation_level=None,
+                check_same_thread=check_same_thread,
+            )
             self._db.execute("PRAGMA foreign_keys=ON")
             self._db.execute("PRAGMA busy_timeout=5000")
             if existed:

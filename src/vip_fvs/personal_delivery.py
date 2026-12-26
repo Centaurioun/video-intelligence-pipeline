@@ -9,6 +9,7 @@ import math
 import os
 from pathlib import Path
 import socket
+import sqlite3
 import stat
 import tempfile
 import threading
@@ -30,7 +31,7 @@ from .personal_production import prepare_library, production_release
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
 
-    def __init__(self, state, registry, jobs, client, *, allowed, desktop=True):
+    def __init__(self, state, registry, jobs, client, *, allowed, desktop=True, restore_on_init=True):
         self.state = state
         self.allowed = allowed
         self._desktop = desktop
@@ -40,8 +41,9 @@ class DeliveryService(LibraryManagement):
         self.preview_service = None
         super().__init__(registry, jobs, state / "index", (), client=client,
                          enqueue=self.start if desktop else None)
-        for item in registry.libraries():
-            self.restore(item)
+        if restore_on_init:
+            for item in registry.libraries():
+                self.restore(item)
 
     def restore(self, item):
         path = Path(item.root_path)
@@ -949,15 +951,111 @@ def run_surface(mode, state, config, allowed):
             registry.close()
 
 
-def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
+def _file_identity(path: Path) -> tuple[int, int] | None:
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return None
+    return (info.st_dev, info.st_ino)
+
+
+def _needs_reopen(
+    store: object | None,
+    current_id: tuple[int, int] | None,
+    cached_id: tuple[int, int] | None,
+) -> bool:
+    if store is None or current_id is None:
+        return True
+    return current_id != cached_id
+
+
+class _PersonalMcpStoreCache:
+    """Reuse startup-validated MCP SQLite stores until the backing file is replaced."""
+
+    def __init__(self, state: Path, *, registry=None, jobs=None) -> None:
+        self._state = Path(state)
+        self.registry = registry
+        self.jobs = jobs
+        self._owns_registry = False
+        self._owns_jobs = False
+        self._registry_id = _file_identity(self._state / "registry") if registry is not None else None
+        self._jobs_id = _file_identity(self._state / "jobs") if jobs is not None else None
+
+    def _reopen_registry(self) -> None:
+        from .personal_library_registry import PersonalLibraryRegistry
+
+        old = self.registry
+        self.registry = None
+        self._registry_id = None
+        if old is not None:
+            old.close()
+        path = self._state / "registry"
+        self.registry = PersonalLibraryRegistry(path)
+        self._owns_registry = True
+        self._registry_id = _file_identity(path)
+
+    def _reopen_jobs(self) -> None:
+        old = self.jobs
+        self.jobs = None
+        self._jobs_id = None
+        if old is not None:
+            old.close()
+        path = self._state / "jobs"
+        self.jobs = JobStore(path)
+        self._owns_jobs = True
+        self._jobs_id = _file_identity(path)
+
+    def ensure_fresh(self) -> tuple[object, object]:
+        reg_id = _file_identity(self._state / "registry")
+        if _needs_reopen(self.registry, reg_id, self._registry_id):
+            self._reopen_registry()
+        jobs_id = _file_identity(self._state / "jobs")
+        if _needs_reopen(self.jobs, jobs_id, self._jobs_id):
+            self._reopen_jobs()
+        return self.registry, self.jobs
+
+    def reopen_all(self) -> tuple[object, object]:
+        self._reopen_registry()
+        self._reopen_jobs()
+        return self.registry, self.jobs
+
+    def close(self) -> None:
+        if self._owns_jobs and self.jobs is not None:
+            self.jobs.close()
+            self.jobs = None
+        if self._owns_registry and self.registry is not None:
+            self.registry.close()
+            self.registry = None
+
+
+def _execute_personal_mcp_view(state, db, store, client, allowed, operation, args):
+    view = DeliveryService(
+        state, db, store, client, allowed=allowed, desktop=False, restore_on_init=False,
+    )
+    ids = [item.library_id for item in db.libraries() if view.restore(item)]
+    return view.mcp_handlers(ids)[operation](**args)
+
+
+def _invoke_personal_mcp_operation(state, client, allowed, operation, args, *, stores=None):
+    if stores is not None:
+        db, store = stores.ensure_fresh()
+        try:
+            return _execute_personal_mcp_view(state, db, store, client, allowed, operation, args)
+        except sqlite3.DatabaseError:
+            db, store = stores.reopen_all()
+            try:
+                return _execute_personal_mcp_view(state, db, store, client, allowed, operation, args)
+            except (ValueError, KeyError) as exc:
+                return _personal_mcp_error_response(operation, exc)
+        except (ValueError, KeyError) as exc:
+            return _personal_mcp_error_response(operation, exc)
+
     from .personal_library_registry import PersonalLibraryRegistry
 
     db = PersonalLibraryRegistry(state / "registry")
     store = JobStore(state / "jobs")
     try:
-        view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
-        ids = [item.library_id for item in db.libraries() if view.restore(item)]
-        return view.mcp_handlers(ids)[operation](**args)
+        return _execute_personal_mcp_view(state, db, store, client, allowed, operation, args)
     except (ValueError, KeyError) as exc:
         return _personal_mcp_error_response(operation, exc)
     finally:
@@ -969,13 +1067,20 @@ def _run_personal_mcp_surface(state, client, allowed, service) -> None:
     import asyncio
     from .mcp_server import _make_server, _serve
 
+    stores = _PersonalMcpStoreCache(state, registry=service.registry, jobs=service.jobs)
+
     def dynamic(operation):
         def invoke(**args):
-            return _invoke_personal_mcp_operation(state, client, allowed, operation, args)
+            return _invoke_personal_mcp_operation(
+                state, client, allowed, operation, args, stores=stores,
+            )
         return invoke
 
     handlers = {op: dynamic(op) for op in service.mcp_handlers([])}
-    asyncio.run(_serve(_make_server(handlers)))
+    try:
+        asyncio.run(_serve(_make_server(handlers)))
+    finally:
+        stores.close()
 
 
 _PERSONAL_MCP_ERROR_CODES = frozenset({

@@ -53,7 +53,7 @@ class Library:
 class PersonalLibraryRegistry:
     """Schema-versioned registry using SQLite's transactional writer lock."""
 
-    def __init__(self, database: str | Path):
+    def __init__(self, database: str | Path, *, check_same_thread: bool = False):
         self.database = str(database)
         if self.database != ":memory:":
             try:
@@ -72,7 +72,12 @@ class PersonalLibraryRegistry:
                 raise RegistryError("REGISTRY_OWNER_MISMATCH")
             if stat.S_IMODE(st.st_mode) & 0o077 != 0:
                 raise RegistryError("REGISTRY_PERMISSIONS_TOO_OPEN")
-        self._db = sqlite3.connect(self.database, timeout=5, isolation_level=None)
+        self._db = sqlite3.connect(
+            self.database,
+            timeout=5,
+            isolation_level=None,
+            check_same_thread=check_same_thread,
+        )
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.execute("PRAGMA busy_timeout=5000")
         try:

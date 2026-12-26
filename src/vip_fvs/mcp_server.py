@@ -205,7 +205,9 @@ def _make_server(
             discard = getattr(handler, "discard_session_history", None)
             if callable(discard):
                 discard()
-            content, is_err = _invoke_handler(handler, args_dict, tool_name=name)
+            content, is_err = await asyncio.to_thread(
+                _invoke_handler, handler, args_dict, tool_name=name,
+            )
             commit = getattr(handler, "commit_session_history", None)
             if not is_err and callable(commit):
                 try:
