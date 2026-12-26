@@ -27,6 +27,7 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 from __future__ import annotations
 
 import os
+import stat
 import shutil
 import traceback
 import uuid
@@ -51,6 +52,8 @@ from persistent_local_index.storage import (
     PersistedSample,
     WriterLock,
     _V2_WRITE_PERMIT,
+    _open_generation_staging_child,
+    _reject_acl_fd,
     append_source_segment,
     connect_db,
     generation_paths,
@@ -67,6 +70,55 @@ from persistent_local_index.siglip2_native import AuthenticSiglip2Session
 
 #: Only these container extensions are discovered.  Never widen implicitly.
 ALLOWED_EXTENSIONS = (".mp4", ".mov", ".m4v", ".mkv")
+
+
+def _open_operator_custodied_directory(input_path: Path) -> tuple[Path, int]:
+    """Open a private operator-controlled destination directory.
+
+    System-owned sticky directories (such as Darwin's ``/private/tmp``) are
+    accepted as ancestors; other writable ancestors are refused. ACL policy is
+    not inferred from mode bits, so any platform-specific ACL behavior remains
+    outside this helper's claim.
+    """
+    selected = Path(input_path).absolute()
+    descriptor: int | None = None
+    handed_off = False
+    try:
+        selected_info = selected.lstat()
+    except OSError as exc:
+        raise ValueError(f"SOURCE_ROOT_NOT_CUSTODIED:{selected}") from exc
+    if stat.S_ISLNK(selected_info.st_mode) or not stat.S_ISDIR(selected_info.st_mode):
+        raise ValueError(f"SOURCE_ROOT_NOT_CUSTODIED:{selected}")
+    try:
+        root = selected.resolve(strict=True)
+        info = root.stat()
+        effective_uid = os.geteuid()
+        if info.st_uid != effective_uid or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            raise ValueError(f"SOURCE_ROOT_NOT_CUSTODIED:{root}")
+        for ancestor in root.parents:
+            ancestor_info = ancestor.stat()
+            writable = ancestor_info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+            allowed_sticky_system = (
+                ancestor_info.st_uid == 0
+                and ancestor_info.st_mode & stat.S_ISVTX
+            )
+            if writable and not allowed_sticky_system:
+                raise ValueError(f"SOURCE_ROOT_ANCESTOR_UNTRUSTED:{ancestor}")
+            if ancestor_info.st_uid not in (0, effective_uid):
+                raise ValueError(f"SOURCE_ROOT_ANCESTOR_UNTRUSTED:{ancestor}")
+        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        descriptor = os.open(root, flags)
+        opened = os.fstat(descriptor)
+        current = root.stat()
+        if (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino):
+            raise ValueError(f"SOURCE_ROOT_NOT_CUSTODIED:{root}")
+        handed_off = True
+        return root, descriptor
+    except OSError as exc:
+        raise ValueError(f"SOURCE_ROOT_NOT_CUSTODIED:{selected}") from exc
+    finally:
+        if descriptor is not None and not handed_off:
+            os.close(descriptor)
 
 
 def _row_width_bytes(spec: GenerationSpec) -> int:
@@ -116,6 +168,34 @@ class _LocatorObservation:
     last_observed_at: str
 
 
+@dataclass(frozen=True)
+class _DiscoveredSource:
+    path: Path
+    relative_path: Path
+    identity: tuple[int, int, int, int, int]
+    parent_fd: int
+    parent_identity: tuple[int, int]
+
+
+@dataclass
+class _InputDiscovery:
+    root: Path
+    root_fd: int
+    root_identity: tuple[int, int]
+    sources: tuple[_DiscoveredSource, ...]
+
+    def close(self) -> None:
+        for source in self.sources:
+            os.close(source.parent_fd)
+        os.close(self.root_fd)
+
+    def __enter__(self) -> "_InputDiscovery":
+        return self
+
+    def __exit__(self, *_args) -> None:
+        self.close()
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -128,29 +208,101 @@ def discover_inputs(input_path: Path) -> tuple[Path, ...]:
     bytes.  Symlinked directories are never followed and the search never leaves
     the supplied root.
     """
-    input_path = Path(input_path)
-    if input_path.is_file():
-        return (input_path,)
-    if not input_path.is_dir():
-        raise ValueError(f"INPUT_NOT_FOUND:{input_path}")
-    root = input_path.resolve()
-    found: list[Path] = []
-    for directory, subdirectories, filenames in os.walk(root, followlinks=False):
-        directory_path = Path(directory)
-        # Prune symlinked directories explicitly: never traverse outside root.
-        subdirectories[:] = sorted(
-            name
-            for name in subdirectories
-            if not (directory_path / name).is_symlink()
+    with _discover_inputs_with_identity(input_path) as discovery:
+        return tuple(source.path for source in discovery.sources)
+
+
+def _identity_from_stat(info: os.stat_result) -> tuple[int, int, int, int, int]:
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _discover_inputs_with_identity(
+    input_path: Path,
+) -> _InputDiscovery:
+    """Discover beneath one retained root descriptor and retain parent descriptors."""
+    input_path = Path(input_path).absolute()
+    try:
+        selected = input_path.lstat()
+    except OSError as exc:
+        raise ValueError(f"INPUT_NOT_FOUND:{input_path}") from exc
+    if stat.S_ISREG(selected.st_mode):
+        root, root_fd, root_identity = _open_selected_source_root(input_path.parent)
+        relative_path = Path(input_path.name)
+        try:
+            info = os.stat(relative_path.name, dir_fd=root_fd, follow_symlinks=False)
+        except OSError as exc:
+            os.close(root_fd)
+            raise ValueError(f"INPUT_NOT_FOUND:{input_path}") from exc
+        if not stat.S_ISREG(info.st_mode):
+            os.close(root_fd)
+            raise ValueError(f"SOURCE_NOT_CUSTODIED:{input_path}")
+        source = _DiscoveredSource(
+            root / relative_path, relative_path, _identity_from_stat(info),
+            os.dup(root_fd), (root_identity[0], root_identity[1]),
         )
-        for name in filenames:
-            candidate = directory_path / name
-            if candidate.is_symlink() or not candidate.is_file():
-                continue
-            if candidate.suffix.lower() in ALLOWED_EXTENSIONS:
-                found.append(candidate)
-    found.sort(key=lambda p: str(p).encode("utf-8"))
-    return tuple(found)
+        return _InputDiscovery(root, root_fd, root_identity, (source,))
+    if not stat.S_ISDIR(selected.st_mode) and not stat.S_ISLNK(selected.st_mode):
+        raise ValueError(f"INPUT_NOT_FOUND:{input_path}")
+    root, root_fd, root_identity = _open_selected_source_root(input_path)
+    found: list[_DiscoveredSource] = []
+    try:
+        for directory, subdirectories, filenames, directory_fd in os.fwalk(
+            ".", dir_fd=root_fd, follow_symlinks=False
+        ):
+            subdirectories[:] = sorted(
+                name for name in subdirectories
+                if stat.S_ISDIR(os.stat(name, dir_fd=directory_fd, follow_symlinks=False).st_mode)
+            )
+            for name in filenames:
+                if Path(name).suffix.lower() not in ALLOWED_EXTENSIONS:
+                    continue
+                try:
+                    info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                except OSError:
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    relative_path = Path(directory) / name
+                    parent_stat = os.fstat(directory_fd)
+                    found.append(_DiscoveredSource(
+                        root / relative_path, relative_path, _identity_from_stat(info),
+                        os.dup(directory_fd), (parent_stat.st_dev, parent_stat.st_ino),
+                    ))
+        found.sort(key=lambda source: str(source.path).encode("utf-8"))
+        return _InputDiscovery(root, root_fd, root_identity, tuple(found))
+    except BaseException:
+        for source in found:
+            os.close(source.parent_fd)
+        os.close(root_fd)
+        raise
+
+
+def _open_selected_source_root(input_path: Path) -> tuple[Path, int, tuple[int, int]]:
+    """Canonicalize only the user-selected root and bind it to one descriptor."""
+    selected = Path(input_path).absolute()
+    descriptor: int | None = None
+    handed_off = False
+    try:
+        root = selected.resolve(strict=True)
+        expected = root.stat()
+        if not stat.S_ISDIR(expected.st_mode):
+            raise ValueError(f"SOURCE_ROOT_NOT_CUSTODIED:{selected}")
+        descriptor = os.open(
+            root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+            | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
+        )
+        opened = os.fstat(descriptor)
+        current = root.stat()
+        identity = (expected.st_dev, expected.st_ino)
+        if ((opened.st_dev, opened.st_ino) != identity
+                or (current.st_dev, current.st_ino) != identity):
+            raise ValueError(f"SOURCE_ROOT_CHANGED_DURING_OPEN:{selected}")
+        handed_off = True
+        return root, descriptor, identity
+    except OSError as exc:
+        raise ValueError(f"SOURCE_ROOT_NOT_CUSTODIED:{selected}") from exc
+    finally:
+        if descriptor is not None and not handed_off:
+            os.close(descriptor)
 
 
 # --------------------------------------------------------------------------
@@ -190,20 +342,152 @@ def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
 
 
 def _copy_source_snapshot(
-    locator: Path, snapshot: Path
+    locator: Path, snapshot: Path,
+    expected_identity: tuple[int, int, int, int, int] | None = None,
+    *,
+    discovery: _InputDiscovery | None = None,
+    discovered_source: _DiscoveredSource | None = None,
+    generation: GenerationPaths | None = None,
 ) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
     """Capture bytes privately and record metadata observed around that copy."""
     locator = Path(locator)
     snapshot = Path(snapshot)
-    before = _source_stat_fingerprint(locator)
-    snapshot.parent.mkdir(parents=True, exist_ok=True)
-    with locator.open("rb") as source, snapshot.open("wb") as destination:
-        shutil.copyfileobj(source, destination, length=1024 * 1024)
-        destination.flush()
-        os.fsync(destination.fileno())
-    after = _source_stat_fingerprint(locator)
-    if after != before:
-        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    owned_source_parent_fd: int | None = None
+    if discovery is not None and discovered_source is not None:
+        source_parent_fd = discovered_source.parent_fd
+        source_parent = locator.parent
+        if (os.fstat(discovery.root_fd).st_dev, os.fstat(discovery.root_fd).st_ino) != discovery.root_identity:
+            raise ValueError("SOURCE_ROOT_DESCRIPTOR_CHANGED")
+        if (os.fstat(source_parent_fd).st_dev, os.fstat(source_parent_fd).st_ino) != discovered_source.parent_identity:
+            raise ValueError("SOURCE_PARENT_DESCRIPTOR_CHANGED")
+        relative_parent = discovered_source.relative_path.parent
+        if relative_parent != Path("."):
+            walk_fd = os.dup(discovery.root_fd)
+            try:
+                for component in relative_parent.parts:
+                    next_fd = os.open(
+                        component,
+                        os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                        | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
+                        dir_fd=walk_fd,
+                    )
+                    os.close(walk_fd)
+                    walk_fd = next_fd
+                if (os.fstat(walk_fd).st_dev, os.fstat(walk_fd).st_ino) != discovered_source.parent_identity:
+                    raise ValueError("SOURCE_PARENT_MOVED_OUTSIDE_ROOT")
+            finally:
+                os.close(walk_fd)
+    else:
+        source_parent, owned_source_parent_fd, _source_root_identity = _open_selected_source_root(locator.parent)
+        source_parent_fd = owned_source_parent_fd
+    try:
+        if generation is None:
+            destination_parent, destination_parent_fd = _open_operator_custodied_directory(snapshot.parent)
+            _reject_acl_fd(destination_parent_fd, "source-snapshot-parent", directory=True)
+        else:
+            destination_parent_fd = _open_generation_staging_child(
+                generation, snapshot.parent.name, create=True
+            )
+            destination_parent = generation.staging / snapshot.parent.name
+    except BaseException:
+        if owned_source_parent_fd is not None:
+            os.close(owned_source_parent_fd)
+        raise
+    source_fd = destination_fd = None
+    try:
+        destination_parent_identity = os.fstat(destination_parent_fd)
+        _reject_acl_fd(destination_parent_fd, "source-snapshot-parent", directory=True)
+        try:
+            source_fd = os.open(
+                locator.name,
+                os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+                | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
+                dir_fd=source_parent_fd,
+            )
+        except OSError as exc:
+            raise ValueError("SOURCE_NOT_CUSTODIED") from exc
+        before_stat = os.fstat(source_fd)
+        if not stat.S_ISREG(before_stat.st_mode) or before_stat.st_nlink != 1:
+            raise ValueError("SOURCE_HARDLINK_OR_TYPE_REFUSED")
+        before = _identity_from_stat(before_stat)
+        if expected_identity is not None and before != expected_identity:
+            raise ValueError("SOURCE_REPLACED_AFTER_DISCOVERY")
+        try:
+            destination_fd = os.open(
+                snapshot.name,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0),
+                0o600,
+                dir_fd=destination_parent_fd,
+            )
+        except OSError as exc:
+            raise ValueError("SNAPSHOT_DESTINATION_NOT_CUSTODIED") from exc
+        destination_stat = os.fstat(destination_fd)
+        if (not stat.S_ISREG(destination_stat.st_mode) or destination_stat.st_nlink != 1
+                or destination_stat.st_uid != os.geteuid()):
+            raise ValueError("SNAPSHOT_DESTINATION_NOT_CUSTODIED")
+        _reject_acl_fd(destination_fd, snapshot.name, directory=False)
+        while True:
+            chunk = os.read(source_fd, 1024 * 1024)
+            if not chunk:
+                break
+            remaining = memoryview(chunk)
+            while remaining:
+                written = os.write(destination_fd, remaining)
+                if written <= 0:
+                    raise OSError("SNAPSHOT_WRITE_ZERO")
+                remaining = remaining[written:]
+        os.fsync(destination_fd)
+        after_stat = os.fstat(source_fd)
+        after = _identity_from_stat(after_stat)
+        named = os.stat(locator.name, dir_fd=source_parent_fd, follow_symlinks=False)
+        current_parent = source_parent.stat()
+        current_destination_parent = destination_parent.stat()
+        if discovery is not None:
+            current_root = discovery.root.stat()
+            root_fd_stat = os.fstat(discovery.root_fd)
+            if (current_root.st_dev, current_root.st_ino) != discovery.root_identity or (
+                root_fd_stat.st_dev, root_fd_stat.st_ino
+            ) != discovery.root_identity:
+                raise ValueError("SOURCE_ROOT_CHANGED_DURING_SNAPSHOT")
+            if discovered_source is not None and discovered_source.relative_path.parent != Path("."):
+                verify_fd = os.dup(discovery.root_fd)
+                try:
+                    for component in discovered_source.relative_path.parent.parts:
+                        next_fd = os.open(
+                            component,
+                            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                            | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
+                            dir_fd=verify_fd,
+                        )
+                        os.close(verify_fd)
+                        verify_fd = next_fd
+                    if (os.fstat(verify_fd).st_dev, os.fstat(verify_fd).st_ino) != discovered_source.parent_identity:
+                        raise ValueError("SOURCE_PARENT_MOVED_DURING_SNAPSHOT")
+                finally:
+                    os.close(verify_fd)
+        if ((after != before) or after_stat.st_nlink != 1
+                or (named.st_dev, named.st_ino) != (before[0], before[1])
+                or (os.fstat(source_parent_fd).st_dev, os.fstat(source_parent_fd).st_ino)
+                != (current_parent.st_dev, current_parent.st_ino)
+                or (destination_parent_identity.st_dev, destination_parent_identity.st_ino)
+                != (current_destination_parent.st_dev, current_destination_parent.st_ino)):
+            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    except BaseException:
+        if destination_fd is not None:
+            try:
+                os.unlink(snapshot.name, dir_fd=destination_parent_fd)
+            except OSError:
+                pass
+        raise
+    finally:
+        if destination_fd is not None:
+            os.close(destination_fd)
+        if source_fd is not None:
+            os.close(source_fd)
+        os.close(destination_parent_fd)
+        if owned_source_parent_fd is not None:
+            os.close(owned_source_parent_fd)
 
     source_sha256 = sha256_file(snapshot)
     observation = _LocatorObservation(
@@ -256,6 +540,9 @@ def index_one_source(
     image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], Callable[[Sequence[Path]], np.ndarray]],
     *,
     _v2_write_permit: object | None = None,
+    _expected_source_identity: tuple[int, int, int, int, int] | None = None,
+    _discovery: _InputDiscovery | None = None,
+    _discovered_source: _DiscoveredSource | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
     lazy_factory = _is_zero_arg_factory(image_embedder)
@@ -279,9 +566,10 @@ def index_one_source(
     staging = generation.staging / f"source-{uuid.uuid4().hex[:12]}"
     try:
         row_width_bytes = _row_width_bytes(spec)
-        staging.mkdir(parents=True, exist_ok=True)
         observation, initial_fingerprint = _copy_source_snapshot(
-            video, staging / "source.snapshot"
+            video, staging / "source.snapshot", _expected_source_identity,
+            discovery=_discovery, discovered_source=_discovered_source,
+            generation=generation,
         )
         source_sha256 = observation.source_sha256
         snapshot = staging / "source.snapshot"
@@ -720,13 +1008,17 @@ def index_inputs(
         finally:
             conn.close()
 
-        results = tuple(
-            index_one_source(
-                video, generation, spec, source_embedder,
-                _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
+        with _discover_inputs_with_identity(Path(input_path)) as discovery:
+            results = tuple(
+                index_one_source(
+                    source.path, generation, spec, source_embedder,
+                    _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
+                    _expected_source_identity=source.identity,
+                    _discovery=discovery,
+                    _discovered_source=source,
+                )
+                for source in discovery.sources
             )
-            for video in discover_inputs(input_path)
-        )
         if authentic_v2 and not any(result.disposition == "FAILED" for result in results):
             conn = connect_db(
                 generation,
