@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -180,6 +181,36 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
     assert payload["generation"]["generation_id"] == "generated-generation-v5"
 
 
+def test_prepare_real_source_projects_zero_offset_bframe_display_seconds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "vip_fvs.source_adapter._synthetic_probe",
+        lambda *a, **k: pytest.fail("real preparation used synthetic probe"),
+    )
+    bundle, _, _ = _prepare_stubbed_source(
+        tmp_path,
+        monkeypatch,
+        {
+            "filename": "generated-bframe-source.mp4",
+            "sample_deltas": (40, 40, 40),
+            "frame_pts": (0, 120, 40, 80),
+            "hit_pts": 0,
+            "probe_digest": "d" * 64,
+            "attempt_id": "attempt-generated-bframe-1",
+        },
+    )
+    payload = bundle.payload
+    assert payload["refinement"]["source_pts_interval"]["start"] == 0
+    assert payload["refinement"]["source_pts_interval"]["end"] == 40
+    assert payload["refinement"]["timebase"] == {"num": 1, "den": 1000}
+    assert payload["presentation"] == {
+        "display_only": True,
+        "start_seconds": float(Fraction(0, 1000)),
+        "end_seconds": float(Fraction(40, 1000)),
+    }
+
+
 def test_prepare_real_source_projects_bframe_decode_order_pts_and_display_seconds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -205,14 +236,7 @@ def test_prepare_real_source_projects_bframe_decode_order_pts_and_display_second
     assert payload["presentation"] == {"display_only": True, "start_seconds": 0.25, "end_seconds": 0.5}
 
 
-@pytest.mark.skipif(
-    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
-    reason="synthetic stream fixture requires ffmpeg and ffprobe",
-)
-def test_prepare_real_source_carries_persisted_audio_first_video_stream(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Exercise persisted SQLite stream identity through default product query and prepare."""
+def _create_audio_first_video_fixture(tmp_path: Path) -> Path:
     ffmpeg = shutil.which("ffmpeg")
     assert ffmpeg is not None
     source = tmp_path / "audio-first.mp4"
@@ -235,146 +259,138 @@ def test_prepare_real_source_carries_persisted_audio_first_video_stream(
     assert [(row["index"], row["codec_type"]) for row in streams] == [
         (0, "audio"), (1, "video")
     ]
+    return source
 
+
+def _first_stream_pts(probe_binding: RealSourceProbeBinding) -> int:
+    from vip_fvs.ffprobe_frame_rows import normalized_frame_rows
+
+    return next(
+        int(row["best_effort_timestamp"])
+        for row in normalized_frame_rows(probe_binding.ffprobe_json)
+        if int(row["stream_index"]) == probe_binding.selected_stream_index
+        and row.get("best_effort_timestamp") is not None
+    )
+
+
+class _PersistedSyntheticEngine:
+    """Persist one measured-stream synthetic row, then use production SQL query."""
+
+    def __init__(self, tmp_path: Path) -> None:
+        self._tmp_path = tmp_path
+        self.probe_binding: RealSourceProbeBinding | None = None
+        self.persisted_sample: dict[str, int] = {}
+        self.product_hits: list = []
+
+    def build_generation_spec(self, space):
+        from persistent_local_index.model_space import build_generation_spec
+
+        return build_generation_spec(space)
+
+    def index_source(self, input_path, root, spec, image_embedder):
+        from persistent_local_index.storage import (
+            PersistedSample,
+            append_source_segment,
+            connect_db,
+            open_or_create_generation,
+        )
+
+        assert self.probe_binding is not None
+        generation = open_or_create_generation(root, spec)
+        source_path = Path(input_path)
+        digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
+        size_bytes = source_path.stat().st_size
+        pts = _first_stream_pts(self.probe_binding)
+        tb_num, tb_den = self.probe_binding.timebase_num, self.probe_binding.timebase_den
+        stream_idx = self.probe_binding.selected_stream_index
+        self.persisted_sample.update(
+            pts=pts, timebase_num=tb_num, timebase_den=tb_den, stream_index=stream_idx
+        )
+        vector = np.zeros((1, spec.space.embedding_dim), dtype=np.float32)
+        vector[0, 0] = 1.0
+        stage = self._tmp_path / "thumbnail.stage"
+        stage.write_bytes(b"synthetic thumbnail placeholder")
+        pts_time = pts * tb_num / tb_den
+        conn = connect_db(generation)
+        try:
+            append_source_segment(
+                generation, conn, source_sha256=digest,
+                source_metadata={
+                    "source_revision": "rev-generated-1", "size_bytes": size_bytes,
+                    "stream_index": stream_idx, "codec": "h264", "width": 64, "height": 48,
+                    "timebase_num": tb_num, "timebase_den": tb_den, "duration_seconds": 1.0,
+                },
+                samples=[PersistedSample(
+                    pts=pts, timebase_num=tb_num, timebase_den=tb_den, pts_time=pts_time,
+                    timestamp_human=f"00:00:{pts_time:06.3f}", thumbnail_stage_path=stage,
+                )],
+                normalized_vectors=vector, expected_dim=spec.space.embedding_dim,
+                stream_index=stream_idx,
+            )
+            with conn:
+                conn.execute(
+                    "INSERT INTO source_locations (path,source_sha256,last_observed_size,"
+                    "last_observed_mtime_ns,last_observed_at) VALUES (?,?,?,?,?)",
+                    (str(source_path.resolve()), digest, size_bytes, 0, "2026-11-06T00:00:00+00:00"),
+                )
+        finally:
+            conn.close()
+
+    def query(self, root, spec, texts, text_embedder, *, top_k):
+        from persistent_local_index.search import query_generation
+
+        return query_generation(root, spec, texts, text_embedder, top_k=top_k)
+
+    def retrieve_from_persisted_index(self, binding, query, root, **kwargs):
+        from vip_fvs.retrieval_adapter import retrieve as product_retrieve
+
+        self.probe_binding = binding
+        runtime = kwargs["runtime"]
+        retrieval = product_retrieve(
+            binding, query, root, top_k=kwargs["top_k"], fake_embedder=False,
+            image_embedder=runtime.image_embedder, text_embedder=runtime.text_embedder,
+            semantic_space=runtime.semantic_space, invocation_ref=kwargs["invocation_ref"],
+            engine=self,
+        )
+        self.product_hits.extend(retrieval.hits)
+        return retrieval
+
+
+@pytest.mark.skipif(
+    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+    reason="synthetic stream fixture requires ffmpeg and ffprobe",
+)
+def test_prepare_real_source_carries_persisted_audio_first_video_stream(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise persisted SQLite stream identity through default product query and prepare."""
+    source = _create_audio_first_video_fixture(tmp_path)
     runtime = _injected_stream_runtime()
     index_root = tmp_path / "index"
     output_root = tmp_path / "output"
-    from persistent_local_index.model_space import build_generation_spec
-    from persistent_local_index.search import query_generation
-    from persistent_local_index.storage import (
-        PersistedSample,
-        append_source_segment,
-        connect_db,
-        open_or_create_generation,
-    )
-    from vip_fvs.retrieval_adapter import retrieve as product_retrieve
-    from vip_fvs.ffprobe_frame_rows import normalized_frame_rows
-
-    class PersistedSyntheticEngine:
-        """Persist one measured-stream synthetic row, then use production SQL query."""
-
-        def build_generation_spec(self, space):
-            return build_generation_spec(space)
-
-        def index_source(self, input_path, root, spec, image_embedder):
-            generation = open_or_create_generation(root, spec)
-            digest = __import__("hashlib").sha256(Path(input_path).read_bytes()).hexdigest()
-            pts = next(
-                int(row["best_effort_timestamp"])
-                for row in normalized_frame_rows(probe_binding.ffprobe_json)
-                if int(row["stream_index"]) == probe_binding.selected_stream_index
-                and row.get("best_effort_timestamp") is not None
-            )
-            timebase_num = probe_binding.timebase_num
-            timebase_den = probe_binding.timebase_den
-            persisted_sample.update(
-                pts=pts,
-                timebase_num=timebase_num,
-                timebase_den=timebase_den,
-                stream_index=probe_binding.selected_stream_index,
-            )
-            vector = np.zeros((1, spec.space.embedding_dim), dtype=np.float32)
-            vector[0, 0] = 1.0
-            stage = tmp_path / "thumbnail.stage"
-            stage.write_bytes(b"synthetic thumbnail placeholder")
-            conn = connect_db(generation)
-            try:
-                append_source_segment(
-                    generation,
-                    conn,
-                    source_sha256=digest,
-                    source_metadata={
-                        "source_revision": "rev-generated-1",
-                        "size_bytes": Path(input_path).stat().st_size,
-                        "stream_index": probe_binding.selected_stream_index,
-                        "codec": "h264",
-                        "width": 64,
-                        "height": 48,
-                        "timebase_num": timebase_num,
-                        "timebase_den": timebase_den,
-                        "duration_seconds": 1.0,
-                    },
-                    samples=[PersistedSample(
-                        pts=pts,
-                        timebase_num=timebase_num,
-                        timebase_den=timebase_den,
-                        pts_time=pts * timebase_num / timebase_den,
-                        timestamp_human=f"00:00:{pts * timebase_num / timebase_den:06.3f}",
-                        thumbnail_stage_path=stage,
-                    )],
-                    normalized_vectors=vector,
-                    expected_dim=spec.space.embedding_dim,
-                    stream_index=probe_binding.selected_stream_index,
-                )
-                with conn:
-                    conn.execute(
-                        "INSERT INTO source_locations (path,source_sha256,last_observed_size,"
-                        "last_observed_mtime_ns,last_observed_at) VALUES (?,?,?,?,?)",
-                        (str(Path(input_path).resolve()), digest, Path(input_path).stat().st_size,
-                         0, "2026-11-06T00:00:00+00:00"),
-                    )
-            finally:
-                conn.close()
-
-        def query(self, root, spec, texts, text_embedder, *, top_k):
-            return query_generation(root, spec, texts, text_embedder, top_k=top_k)
-
-    engine = PersistedSyntheticEngine()
-    probe_binding = None
-    persisted_sample = {}
-    product_hits = []
-
-    def retrieve_from_persisted_index(binding, query, root, *, runtime, top_k, invocation_ref):
-        nonlocal probe_binding
-        probe_binding = binding
-        retrieval = product_retrieve(
-            binding,
-            query,
-            root,
-            top_k=top_k,
-            fake_embedder=False,
-            image_embedder=runtime.image_embedder,
-            text_embedder=runtime.text_embedder,
-            semantic_space=runtime.semantic_space,
-            invocation_ref=invocation_ref,
-            engine=engine,
-        )
-        product_hits.extend(retrieval.hits)
-        return retrieval
-
-    from vip_fvs import real_source_service
+    engine = _PersistedSyntheticEngine(tmp_path)
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
-        retrieve_from_persisted_index,
+        engine.retrieve_from_persisted_index,
     )
     result = prepare_real_source(
         RealSourceRequest(
-            source_path=source,
-            query="target phrase",
-            authorization=_auth(
-                source, index_root, output_root, runtime,
-                selected_stream_index=1,
-            ),
-            runtime=runtime,
-            index_root=index_root,
-            output_root=output_root,
-            run_dir=tmp_path / "run",
-            source_revision_id="rev-generated-1",
-            attempt_id="attempt-audio-first-1",
-            selected_stream_index=1,
+            source_path=source, query="target phrase",
+            authorization=_auth(source, index_root, output_root, runtime, selected_stream_index=1),
+            runtime=runtime, index_root=index_root, output_root=output_root,
+            run_dir=tmp_path / "run", source_revision_id="rev-generated-1",
+            attempt_id="attempt-audio-first-1", selected_stream_index=1,
             probe_executable=Path(shutil.which("ffprobe")),
-            model_root=tmp_path / "model",
-            source_snapshot_root=tmp_path / "snapshot-store",
-            max_source_bytes=1_000_000,
-            max_store_bytes=2_000_000,
+            model_root=tmp_path / "model", source_snapshot_root=tmp_path / "snapshot-store",
+            max_source_bytes=1_000_000, max_store_bytes=2_000_000,
         )
     )
     payload = result.bundle.payload
-    assert len(product_hits) == 1
-    assert product_hits[0].pts == persisted_sample["pts"]
-    assert product_hits[0].timebase_num == persisted_sample["timebase_num"]
-    assert product_hits[0].timebase_den == persisted_sample["timebase_den"]
-    assert product_hits[0].stream_index == persisted_sample["stream_index"] == 1
+    assert len(engine.product_hits) == 1
+    assert engine.product_hits[0].pts == engine.persisted_sample["pts"]
+    assert engine.product_hits[0].timebase_num == engine.persisted_sample["timebase_num"]
+    assert engine.product_hits[0].timebase_den == engine.persisted_sample["timebase_den"]
+    assert engine.product_hits[0].stream_index == engine.persisted_sample["stream_index"] == 1
     assert payload["source"]["selected_stream_index"] == 1
     assert payload["refinement"]["selected_stream_index"] == 1
     assert payload["refinement"]["timebase"]["num"] > 0
@@ -382,6 +398,13 @@ def test_prepare_real_source_carries_persisted_audio_first_video_stream(
     assert payload["refinement"]["source_pts_interval"]["start"] < payload[
         "refinement"
     ]["source_pts_interval"]["end"]
+    tb = payload["refinement"]["timebase"]
+    interval = payload["refinement"]["source_pts_interval"]
+    assert payload["presentation"] == {
+        "display_only": True,
+        "start_seconds": float(Fraction(interval["start"] * tb["num"], tb["den"])),
+        "end_seconds": float(Fraction(interval["end"] * tb["num"], tb["den"])),
+    }
 
 
 def test_prepare_real_source_fails_closed_on_retrieval_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
