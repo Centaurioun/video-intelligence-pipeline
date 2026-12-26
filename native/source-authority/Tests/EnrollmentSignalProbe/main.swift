@@ -15,10 +15,25 @@ private enum ProbeFailure: Error {
     case signalNotObserved
 }
 
+private struct SignalBaseline {
+    let mask: sigset_t
+    let priorTerm: sigaction
+    let priorInt: sigaction
+}
+
 private enum SignalInspection {
     static func handlerAddress(_ action: sigaction) -> UInt {
         guard let handler = action.__sigaction_u.__sa_handler else { return 0 }
         return unsafeBitCast(handler, to: UInt.self)
+    }
+
+    static func configureBaseline() -> SignalBaseline? {
+        guard let mask = unblockTerminationSignals(),
+              let priorTerm = installSentinel(signalNumber: SIGTERM, flags: SA_RESTART),
+              let priorInt = installSentinel(signalNumber: SIGINT, flags: 0) else {
+            return nil
+        }
+        return SignalBaseline(mask: mask, priorTerm: priorTerm, priorInt: priorInt)
     }
 
     static func unblockTerminationSignals() -> sigset_t? {
@@ -117,14 +132,9 @@ private final class ProbeState {
         return "synthetic-created-key"
     }
 
-    func receiptDictionary(
-        refusal: String,
-        priorTerm: sigaction,
-        priorInt: sigaction,
-        baselineMask: sigset_t
-    ) -> [String: String] {
-        let handlersRestored = SignalInspection.matchesInstalledAction(signalNumber: SIGTERM, expected: priorTerm)
-            && SignalInspection.matchesInstalledAction(signalNumber: SIGINT, expected: priorInt)
+    func receiptDictionary(refusal: String, baseline: SignalBaseline) -> [String: String] {
+        let handlersRestored = SignalInspection.matchesInstalledAction(signalNumber: SIGTERM, expected: baseline.priorTerm)
+            && SignalInspection.matchesInstalledAction(signalNumber: SIGINT, expected: baseline.priorInt)
         return [
             "refusal": refusal,
             "confirmed": String(confirmed),
@@ -134,7 +144,7 @@ private final class ProbeState {
             "computedFingerprint": String(computedFingerprint),
             "deletedKeys": deletedKeys.joined(separator: ","),
             "priorHandlersRestored": String(handlersRestored),
-            "signalMaskRestored": String(SignalInspection.currentMaskMatches(baselineMask)),
+            "signalMaskRestored": String(SignalInspection.currentMaskMatches(baseline.mask)),
             "liveFlagResetAfterExit": String(!EnrollmentSignalGuard.Hooks.live.hasReceivedSignal()),
             "priorSentinelInvoked": String(priorSentinelSignal != 0),
         ]
@@ -157,16 +167,14 @@ private func failProbe(_ message: String) -> Never {
 
 private func runProbe() {
     _ = alarm(5)
-    guard let baselineMask = SignalInspection.unblockTerminationSignals(),
-          let priorTerm = SignalInspection.installSentinel(signalNumber: SIGTERM, flags: SA_RESTART),
-          let priorInt = SignalInspection.installSentinel(signalNumber: SIGINT, flags: 0) else {
+    guard let baseline = SignalInspection.configureBaseline() else {
         failProbe("failed to configure isolated child signal mask or sentinel handlers")
     }
 
     let state = ProbeState()
     let refusal: String
     do {
-        _ = try AuthorityKeyStore.enroll(dependencies: state.makeDependencies(priorTerm: priorTerm))
+        _ = try AuthorityKeyStore.enroll(dependencies: state.makeDependencies(priorTerm: baseline.priorTerm))
         refusal = "UNEXPECTED_SUCCESS"
     } catch let error as AuthorityRefusal {
         refusal = error.rawValue
@@ -174,13 +182,7 @@ private func runProbe() {
         refusal = "UNEXPECTED_ERROR:\(error)"
     }
 
-    let payload = state.receiptDictionary(
-        refusal: refusal,
-        priorTerm: priorTerm,
-        priorInt: priorInt,
-        baselineMask: baselineMask
-    )
-    guard let encoded = try? JSONEncoder().encode(payload) else {
+    guard let encoded = try? JSONEncoder().encode(state.receiptDictionary(refusal: refusal, baseline: baseline)) else {
         failProbe("failed to encode probe receipt")
     }
     FileHandle.standardOutput.write(encoded + Data("\n".utf8))

@@ -12,10 +12,10 @@ import Testing
 struct AuthorityKeyStoreLiveSignalTests {
     @Test func liveDarwinSigtermInIsolatedChildRollsBackKeyAndRestoresHandlers() throws {
         let probeURL = try #require(
-            LiveSignalProbeRunner.locateExecutable(),
+            LiveSignalProbeSession.locateExecutable(),
             "EnrollmentSignalProbe helper executable not found beside test bundle"
         )
-        let run = try LiveSignalProbeRunner.runAndDeliverSigterm(executableURL: probeURL)
+        let run = try LiveSignalProbeSession.runAndDeliverSigterm(executableURL: probeURL)
         #expect(run.completedWithinWatchdog)
         #expect(run.terminationReason == .exit)
         #expect(run.terminationStatus == 0)
@@ -48,7 +48,7 @@ private struct LiveSignalProbeFailure: Error, CustomStringConvertible {
     let description: String
 }
 
-private enum LiveSignalProbeRunner {
+private final class LiveSignalProbeSession {
     private static let readyMarker = Data("READY_AFTER_KEY_CREATE\n".utf8)
     private static let watchdogNanoseconds: UInt64 = 5_000_000_000
 
@@ -56,6 +56,24 @@ private enum LiveSignalProbeRunner {
         case continueReading
         case reachedEOF
         case failed
+    }
+
+    private let process: Process
+    private let stdoutPipe = Pipe()
+    private let stderrPipe = Pipe()
+    private let deadlineNs: UInt64
+    private var stdoutData = Data()
+
+    private init(executableURL: URL) throws {
+        let process = Process()
+        process.executableURL = executableURL
+        process.standardOutput = stdoutPipe
+        process.standardError = stderrPipe
+        try process.run()
+        try? stdoutPipe.fileHandleForWriting.close()
+        try? stderrPipe.fileHandleForWriting.close()
+        self.process = process
+        self.deadlineNs = DispatchTime.now().uptimeNanoseconds + Self.watchdogNanoseconds
     }
 
     static func locateExecutable() -> URL? {
@@ -78,92 +96,50 @@ private enum LiveSignalProbeRunner {
     }
 
     static func runAndDeliverSigterm(executableURL: URL) throws -> LiveSignalProbeRun {
-        let stdoutPipe = Pipe()
-        let stderrPipe = Pipe()
-        let process = try launchProbe(executableURL: executableURL, stdout: stdoutPipe, stderr: stderrPipe)
-        defer { reapIfRunning(process) }
+        let session = try LiveSignalProbeSession(executableURL: executableURL)
+        return try session.execute()
+    }
 
-        let deadlineNs = DispatchTime.now().uptimeNanoseconds + watchdogNanoseconds
-        let stdoutFD = stdoutPipe.fileHandleForReading.fileDescriptor
-        var stdoutData = Data()
-
-        try expectPipeRead(
-            readPipe(fd: stdoutFD, into: &stdoutData, until: readyMarker, deadlineNs: deadlineNs),
-            phase: "post-create readiness",
-            process: process,
-            stdoutData: stdoutData,
-            stderrPipe: stderrPipe
-        )
+    private func execute() throws -> LiveSignalProbeRun {
+        defer { reapIfRunning() }
+        try expectPipeRead(readPipe(until: Self.readyMarker), phase: "post-create readiness")
         guard kill(process.processIdentifier, SIGTERM) == 0 else {
             throw LiveSignalProbeFailure(description: "kill(SIGTERM) failed with errno=\(errno)")
         }
-        try expectPipeRead(
-            readPipe(fd: stdoutFD, into: &stdoutData, until: nil, deadlineNs: deadlineNs),
-            phase: "receipt drain",
-            process: process,
-            stdoutData: stdoutData,
-            stderrPipe: stderrPipe
-        )
-
-        let completedWithinWatchdog = waitForExit(process, deadlineNs: deadlineNs)
-        let receipt = try decodeReceipt(from: stdoutData, stderrPipe: stderrPipe)
+        try expectPipeRead(readPipe(until: nil), phase: "receipt drain")
+        let completedWithinWatchdog = waitForExit()
         return LiveSignalProbeRun(
-            receipt: receipt,
+            receipt: try decodeReceipt(),
             terminationReason: process.terminationReason,
             terminationStatus: process.terminationStatus,
             completedWithinWatchdog: completedWithinWatchdog
         )
     }
 
-    private static func launchProbe(executableURL: URL, stdout: Pipe, stderr: Pipe) throws -> Process {
-        let process = Process()
-        process.executableURL = executableURL
-        process.standardOutput = stdout
-        process.standardError = stderr
-        try process.run()
-        try? stdout.fileHandleForWriting.close()
-        try? stderr.fileHandleForWriting.close()
-        return process
-    }
-
-    private static func expectPipeRead(
-        _ succeeded: Bool,
-        phase: String,
-        process: Process,
-        stdoutData: Data,
-        stderrPipe: Pipe
-    ) throws {
+    private func expectPipeRead(_ succeeded: Bool, phase: String) throws {
         guard !succeeded else { return }
-        reapIfRunning(process)
+        reapIfRunning()
         let stderrText = decodedText(stderrPipe.fileHandleForReading.readDataToEndOfFile())
         throw LiveSignalProbeFailure(
             description: "Probe timed out during \(phase). stdout=\(decodedText(stdoutData)) stderr=\(stderrText)"
         )
     }
 
-    private static func readPipe(
-        fd: Int32,
-        into buffer: inout Data,
-        until marker: Data?,
-        deadlineNs: UInt64
-    ) -> Bool {
+    private func readPipe(until marker: Data?) -> Bool {
         var chunk = [UInt8](repeating: 0, count: 4096)
         while DispatchTime.now().uptimeNanoseconds < deadlineNs {
-            if let marker, buffer.range(of: marker) != nil { return true }
-            switch pollAndReadChunk(fd: fd, chunk: &chunk, into: &buffer) {
+            if let marker, stdoutData.range(of: marker) != nil { return true }
+            switch pollAndReadChunk(chunk: &chunk) {
             case .continueReading: continue
             case .reachedEOF: return marker == nil
             case .failed: return false
             }
         }
-        return marker.map { buffer.range(of: $0) != nil } ?? false
+        return marker.map { stdoutData.range(of: $0) != nil } ?? false
     }
 
-    private static func pollAndReadChunk(
-        fd: Int32,
-        chunk: inout [UInt8],
-        into buffer: inout Data
-    ) -> ReadStep {
+    private func pollAndReadChunk(chunk: inout [UInt8]) -> ReadStep {
+        let fd = stdoutPipe.fileHandleForReading.fileDescriptor
         var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
         let ready = poll(&descriptor, 1, 25)
         if ready == 0 { return .continueReading }
@@ -171,44 +147,43 @@ private enum LiveSignalProbeRunner {
 
         let bytesRead = Darwin.read(fd, &chunk, chunk.count)
         if bytesRead > 0 {
-            buffer.append(contentsOf: chunk.prefix(bytesRead))
+            stdoutData.append(contentsOf: chunk.prefix(bytesRead))
             return .continueReading
         }
         if bytesRead == 0 { return .reachedEOF }
         return errno == EINTR ? .continueReading : .failed
     }
 
-    private static func waitForExit(_ process: Process, deadlineNs: UInt64) -> Bool {
+    private func waitForExit() -> Bool {
         while process.isRunning && DispatchTime.now().uptimeNanoseconds < deadlineNs {
             _ = usleep(5_000)
         }
         if process.isRunning {
-            reapIfRunning(process)
+            reapIfRunning()
             return false
         }
         process.waitUntilExit()
         return true
     }
 
-    private static func reapIfRunning(_ process: Process) {
+    private func reapIfRunning() {
         if process.isRunning {
             _ = kill(process.processIdentifier, SIGKILL)
             process.waitUntilExit()
         }
     }
 
-    private static func decodeReceipt(from stdoutData: Data, stderrPipe: Pipe) throws -> [String: String] {
-        guard let markerRange = stdoutData.range(of: readyMarker) else {
+    private func decodeReceipt() throws -> [String: String] {
+        guard let markerRange = stdoutData.range(of: Self.readyMarker) else {
             let stderrText = decodedText(stderrPipe.fileHandleForReading.readDataToEndOfFile())
             throw LiveSignalProbeFailure(
                 description: "Missing receipt payload. stdout=\(decodedText(stdoutData)) stderr=\(stderrText)"
             )
         }
-        let payload = Data(stdoutData[markerRange.upperBound...])
-        return try JSONDecoder().decode([String: String].self, from: payload)
+        return try JSONDecoder().decode([String: String].self, from: Data(stdoutData[markerRange.upperBound...]))
     }
 
-    private static func decodedText(_ data: Data) -> String {
+    private func decodedText(_ data: Data) -> String {
         String(decoding: data, as: UTF8.self)
     }
 }
