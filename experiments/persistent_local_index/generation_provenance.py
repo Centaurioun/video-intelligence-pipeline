@@ -237,9 +237,9 @@ def finalize_generation_receipt(
 
 
 def _expected_receipt_fields(
-    spec: GenerationSpec, expected_device: str, rows: int, vector_bytes: int,
+    spec: GenerationSpec, expected_device: str | None, rows: int, vector_bytes: int,
 ) -> dict[str, object]:
-    return {
+    fields: dict[str, object] = {
         "schema_version": spec.schema_version,
         "provenance_contract_version": 1,
         "space_id": spec.space_id,
@@ -253,13 +253,15 @@ def _expected_receipt_fields(
         "weights_sha256": spec.space.weights_sha256,
         "processor_digest": spec.space.processor_digest,
         "image_preprocessing_digest": spec.space.image_preprocessing_digest,
-        "device_backend": spec.space.device_backend,
-        "precision_policy_id": spec.space.precision_policy_id,
-        "precision_policy_version": spec.space.precision_policy_version,
-        "device": expected_device,
         "committed_rows": rows,
         "committed_vector_bytes": vector_bytes,
     }
+    if expected_device is not None:
+        fields["device_backend"] = spec.space.device_backend
+        fields["precision_policy_id"] = spec.space.precision_policy_id
+        fields["precision_policy_version"] = spec.space.precision_policy_version
+        fields["device"] = expected_device
+    return fields
 
 
 def _is_nonempty_str(value: object) -> bool:
@@ -272,7 +274,9 @@ def _is_positive_int(value: object) -> bool:
 
 def _validate_receipt_runtime_space(
     spec: GenerationSpec, receipt: Mapping[str, object],
-) -> str:
+) -> str | None:
+    if spec.schema_version == 1 and spec.space.device_backend is None:
+        return None
     expected_device = _PROFILE_DEVICE.get(spec.space.device_backend)
     checks = (
         expected_device is not None,
