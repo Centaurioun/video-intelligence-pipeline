@@ -921,9 +921,11 @@ def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
         assert detail["result"]["selections"] == []
 
         # 3. collection_add_window with exact VIPDesktopApp.swift personal-library hit payload
+        query_text = "ballet leap"
         swift_hit = {
             "library_id": env["library_id"],
             "generation": env["generation"],
+            "query": query_text,
             "occurrence_id": binding["occurrence_id"],
             "window_fingerprint": window["window_fingerprint"],
             "score": 0.91,
@@ -941,6 +943,15 @@ def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
         ref = added["result"]["reference"]
         assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
         assert set(ref["hit_key"]) == _HIT_KEY_FIELDS
+        expected_query_sha = hashlib.sha256(query_text.encode("utf-8")).hexdigest()
+        assert ref["original_query"] == query_text
+        assert ref["hit_key"]["query_sha256"] == expected_query_sha
+        assert ref["hit_key"]["query_id"] == f"q-{expected_query_sha[:16]}"
+        assert ref["hit_key"]["snapshot_sha256"] == env["generation"]
+        from vip_fvs.personal_library_publication import compatibility_digest, completed_generation
+        _m, loaded_identity = completed_generation(state / "index", env["library_id"], env["jobs"])
+        assert ref["hit_key"]["generation_id"] == loaded_identity.video_generation_id
+        assert ref["hit_key"]["compatibility_sha256"] == compatibility_digest(loaded_identity)
         selection_id = ref["selection_id"]
 
         # 4. collection_list_references
@@ -1279,3 +1290,116 @@ def test_personal_catalog_real_surface_isolated_read_only(tmp_path, monkeypatch)
     monkeypatch.setattr(bridge_mod, "run_stdio", inspect)
     delivery_mod.run_surface("desktop", state, config=None, allowed=folder)
     assert hashes() == before
+
+
+def test_rc03_collection_hitkey_search_parity_and_cross_generation_seek(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Saved personal collection HitKey matches search() provenance exactly and survives cross-generation seek."""
+    from vip_fvs import personal_library_publication as pub, personal_model_client
+    from vip_fvs.personal_production import production_release
+
+    env = _build_sealed_generated_library(tmp_path, monkeypatch)
+    state = env["state"]
+    service = env["service"]
+    library_id = env["library_id"]
+
+    # Determine actual vector dimension from sealed generation matrix.
+    manifest, loaded_identity = pub.completed_generation(state / "index", library_id, env["jobs"])
+    matrix = pub._matrix(state / "index", manifest, loaded_identity)
+    dim = int(matrix.shape[1])
+
+    class _DimUnitClient:
+        _release = production_release()
+
+        def embed_texts(self, texts, timeout=10):
+            vec = [0.0] * dim
+            vec[0] = 1.0
+            return [vec]
+
+    monkeypatch.setattr(personal_model_client, "PersonalModelExecutionClient", _DimUnitClient)
+    query_text = "ballet leap"
+    search_result = pub.search(
+        state / "index", library_id, env["jobs"], _DimUnitClient(), query_text, top_k=5
+    )
+    assert search_result["hits"]
+    top_hit = search_result["hits"][0]
+
+    verifier = DeliveryWindowReferenceVerifier(service)
+    store = CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)
+    ws = PersonalCollectionWorkspace(store, service, verifier)
+    server = BridgeServer(
+        object(),
+        library_management=service,
+        personal_workspace=ws,
+    )
+    try:
+        created = _bridge_call(server, "collection_create", {"title": "Parity Check"})
+        assert created["status"] == "OK", created
+        col_id = created["result"]["collection"]["collection_id"]
+
+        # Saving with matching optional provenance fields succeeds and achieves exact parity with search().
+        hit_payload = {
+            "library_id": library_id,
+            "generation": search_result["generation"],
+            "query": f"  {query_text}  ",
+            "query_id": search_result["query_id"],
+            "generation_id": search_result["generation_id"],
+            "compatibility_sha256": search_result["compatibility_sha256"],
+            "occurrence_id": top_hit["occurrence_id"],
+            "window_fingerprint": top_hit["window_fingerprint"],
+            "score": top_hit["score"],
+            "start_pts": top_hit["start_pts"],
+            "end_pts_exclusive": top_hit["end_pts_exclusive"],
+            "timebase_num": top_hit["timebase_num"],
+            "timebase_den": top_hit["timebase_den"],
+        }
+        added = _bridge_call(
+            server, "collection_add_window", {"collection_id": col_id, "hit": hit_payload}
+        )
+        assert added["status"] == "OK", added
+        ref = added["result"]["reference"]
+        hk = ref["hit_key"]
+        assert ref["original_query"] == query_text
+        assert hk["query_id"] == search_result["query_id"]
+        assert hk["query_sha256"] == search_result["query_sha256"]
+        assert hk["snapshot_sha256"] == search_result["snapshot_sha256"]
+        assert hk["compatibility_sha256"] == search_result["compatibility_sha256"]
+        assert hk["generation_id"] == search_result["generation_id"]
+        assert hk["revision_id"] == search_result["revision_id"]
+        selection_id = ref["selection_id"]
+
+        # Simulate cross-generation seek: newer sealed manifest & video_generation_id with unchanged clip revision.
+        orig_completed = pub.completed_generation
+
+        def _next_gen_completed(index, lid, jobs):
+            m, ident = orig_completed(index, lid, jobs)
+            from types import SimpleNamespace
+            next_manifest = SimpleNamespace(
+                sha256="f" * 64,
+                coverage_state=m.coverage_state,
+                excluded_occurrences=m.excluded_occurrences,
+                included_occurrence_ids=m.included_occurrence_ids,
+            )
+            next_identity = SimpleNamespace(
+                video_generation_id="gen-successor-002",
+                video_revision_id=ident.video_revision_id,
+                expected_coverage=ident.expected_coverage,
+            )
+            return next_manifest, next_identity
+
+        monkeypatch.setattr(pub, "completed_generation", _next_gen_completed)
+        seek = _bridge_call(
+            server,
+            "collection_seek_request",
+            {"collection_id": col_id, "selection_id": selection_id},
+        )
+        assert seek["status"] == "OK", seek
+        assert seek["result"]["resolution_state"] == "AUTHORIZED_AT_RESOLUTION_TIME"
+        assert seek["result"]["seek_request"]["occurrence_id"] == top_hit["occurrence_id"]
+        assert seek["result"]["seek_request"]["source_revision_id"] == top_hit["source_revision_id"]
+    finally:
+        server.close()
+        env["jobs"].close()
+        env["registry"].close()
+

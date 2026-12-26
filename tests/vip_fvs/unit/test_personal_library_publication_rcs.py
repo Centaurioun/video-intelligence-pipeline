@@ -170,8 +170,8 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         assert res["library_id"] == "lib-1"
         assert res["query_sha256"] == hashlib.sha256(b"hello").hexdigest()
         assert res["snapshot_sha256"] == "b" * 64
-        assert "compatibility_sha256" in res
-        assert "query_id" in res
+        assert res["compatibility_sha256"] == pub.compatibility_digest(identity)
+        assert res["query_id"] == f"q-{res['query_sha256'][:16]}"
         assert len(res["hits"]) == 2
         # Tie-break by window_fingerprint: wf-1 comes before wf-2
         assert res["hits"][0]["window_fingerprint"] == "wf-1"

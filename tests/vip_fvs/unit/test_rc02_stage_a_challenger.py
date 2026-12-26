@@ -190,6 +190,7 @@ def test_a2_collection_add_window_rejects_malformed_types_with_valid_error_code(
         hit = {
             "library_id": env["library_id"],
             "generation": env["manifest"].sha256,
+            "query": "ballet leap",
             "occurrence_id": binding["occurrence_id"],
             "window_fingerprint": window["window_fingerprint"],
             "score": 0.75,
@@ -454,3 +455,144 @@ def test_a6_library_cancel_transitions_to_cancelling_before_aborting_in_flight_e
         env["server"].close()
         jobs.close()
         env["registry"].close()
+
+
+@pytest.mark.parametrize(
+    "label,mutation",
+    [
+        ("missing_query", lambda h: h.pop("query", None)),
+        ("empty_query", lambda h: h.__setitem__("query", "")),
+        ("blank_query", lambda h: h.__setitem__("query", "   \t\n  ")),
+        ("non_string_query", lambda h: h.__setitem__("query", 123)),
+        ("mismatched_query_id", lambda h: h.__setitem__("query_id", "q-0000000000000000")),
+        ("mismatched_generation_id", lambda h: h.__setitem__("generation_id", "wrong-gen-id")),
+        ("mismatched_compatibility_sha256", lambda h: h.__setitem__("compatibility_sha256", "0" * 64)),
+    ],
+)
+def test_rc03_collection_add_window_rejects_missing_query_or_provenance_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, label: str, mutation
+) -> None:
+    """collection_add_window must fail closed when query is missing/blank or optional provenance mismatches."""
+    env = _build_sealed_env(tmp_path, monkeypatch)
+    server = env["server"]
+    try:
+        col = _bridge_call(server, "collection_create", {"title": f"prov-{label}"})
+        assert col["status"] == "OK"
+        col_id = col["result"]["collection"]["collection_id"]
+        window = env["window"]
+        binding = window["occurrence_bindings"][0]
+        hit = {
+            "library_id": env["library_id"],
+            "generation": env["manifest"].sha256,
+            "query": "ballet leap",
+            "occurrence_id": binding["occurrence_id"],
+            "window_fingerprint": window["window_fingerprint"],
+            "score": 0.75,
+            "start_pts": window["start_pts"],
+            "end_pts_exclusive": window["end_pts_exclusive"],
+            "timebase_num": window["timebase_num"],
+            "timebase_den": window["timebase_den"],
+        }
+        mutation(hit)
+        resp = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": hit})
+        assert resp["status"] == "ERROR", f"{label} should fail with ERROR, got {resp}"
+        error_code = resp.get("error_code") or (resp.get("result") or {}).get("error_code")
+        assert error_code == "COLLECTION_WINDOW_REFERENCE_INVALID", (
+            f"{label} returned unexpected error_code: {error_code!r}"
+        )
+    finally:
+        server.close()
+        env["jobs"].close()
+        env["registry"].close()
+
+
+def test_resolve_personal_library_id_canonical_legacy_and_fail_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """_resolve_personal_library_id resolves canonical direct, cross-gen fallback, legacy prefix, and fails closed on ambiguity."""
+    from types import SimpleNamespace
+    from vip_fvs.media_presentation_contracts import HitKey
+    from vip_fvs.personal_delivery import _resolve_personal_library_id
+    from vip_fvs import personal_library_publication as pub
+
+    def _make_hit_key(*, query_id: str, snapshot_sha256: str, generation_id: str) -> HitKey:
+        return HitKey(
+            query_id=query_id,
+            query_sha256="1" * 64,
+            snapshot_sha256=snapshot_sha256,
+            compatibility_sha256="2" * 64,
+            generation_id=generation_id,
+            revision_id="rev-1",
+            row_id=0,
+            expected_ordinal=0,
+            window_fingerprint="3" * 64,
+            occurrence_id="occ-1",
+            source_revision_id="srev-1",
+            source_sha256="4" * 64,
+            stream_index=0,
+            start_pts=0,
+            end_pts_exclusive=100,
+            timebase_num=1,
+            timebase_den=30,
+        )
+
+    def _make_service(libs: dict[str, tuple[object, object]]):
+        registry = SimpleNamespace(
+            libraries=lambda: [SimpleNamespace(library_id=lid) for lid in libs]
+        )
+        monkeypatch.setattr(
+            pub,
+            "completed_generation",
+            lambda _index, lid, _jobs: libs[lid],
+        )
+        return SimpleNamespace(registry=registry, index=Path("/unused"), jobs=None)
+
+    coverage_match = (
+        {
+            "window_fingerprint": "3" * 64,
+            "occurrence_bindings": (
+                {"occurrence_id": "occ-1", "source_revision_id": "srev-1"},
+            ),
+        },
+    )
+    coverage_drift = (
+        {
+            "window_fingerprint": "3" * 64,
+            "occurrence_bindings": (
+                {"occurrence_id": "occ-1", "source_revision_id": "srev-drifted"},
+            ),
+        },
+    )
+
+    # Legacy personal: prefix remains resolvable.
+    legacy_key = _make_hit_key(query_id="personal:lib-legacy", snapshot_sha256="a" * 64, generation_id="gen-old")
+    svc_empty = _make_service({})
+    assert _resolve_personal_library_id(svc_empty, legacy_key) == "lib-legacy"
+
+    # Canonical direct match by video_generation_id.
+    canonical_key = _make_hit_key(query_id="q-1111111111111111", snapshot_sha256="a" * 64, generation_id="gen-1")
+    svc_direct = _make_service({
+        "lib-1": (SimpleNamespace(sha256="b" * 64), SimpleNamespace(video_generation_id="gen-1", expected_coverage=())),
+    })
+    assert _resolve_personal_library_id(svc_direct, canonical_key) == "lib-1"
+
+    # Canonical cross-generation fallback when manifest and generation_id changed but source revision matches uniquely.
+    svc_cross_gen = _make_service({
+        "lib-1": (SimpleNamespace(sha256="c" * 64), SimpleNamespace(video_generation_id="gen-2", expected_coverage=coverage_match)),
+        "lib-2": (SimpleNamespace(sha256="d" * 64), SimpleNamespace(video_generation_id="gen-other", expected_coverage=coverage_drift)),
+    })
+    assert _resolve_personal_library_id(svc_cross_gen, canonical_key) == "lib-1"
+
+    # Fail closed on multi-library fallback ambiguity.
+    svc_ambiguous = _make_service({
+        "lib-1": (SimpleNamespace(sha256="c" * 64), SimpleNamespace(video_generation_id="gen-2", expected_coverage=coverage_match)),
+        "lib-2": (SimpleNamespace(sha256="d" * 64), SimpleNamespace(video_generation_id="gen-3", expected_coverage=coverage_match)),
+    })
+    assert _resolve_personal_library_id(svc_ambiguous, canonical_key) is None
+
+    # Fail closed when zero libraries match (e.g., source revision drifted).
+    svc_none = _make_service({
+        "lib-1": (SimpleNamespace(sha256="c" * 64), SimpleNamespace(video_generation_id="gen-2", expected_coverage=coverage_drift)),
+    })
+    assert _resolve_personal_library_id(svc_none, canonical_key) is None
+

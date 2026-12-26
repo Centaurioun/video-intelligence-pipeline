@@ -645,6 +645,7 @@ struct PersonalLibraryManagementView: View {
         }
         let targetCollectionID = selectedCollectionID
         let library = selection
+        let query = presentationState.query
         collectionMessage = ""
         busy = true
         Task { @MainActor in
@@ -654,6 +655,7 @@ struct PersonalLibraryManagementView: View {
                     collectionID: targetCollectionID,
                     libraryID: library,
                     generationID: generation,
+                    query: query,
                     hit: hit
                 )
                 collectionMessage = "Saved to \"\(saved.title)\"."

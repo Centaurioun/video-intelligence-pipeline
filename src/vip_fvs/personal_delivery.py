@@ -450,13 +450,36 @@ def _resolve_personal_library_id(service: DeliveryService, hit_key: object) -> s
         list_fn = getattr(service.registry, "libraries", None) or getattr(service.registry, "list", None)
         if callable(list_fn):
             from .personal_library_publication import completed_generation
+            direct_matches: list[str] = []
+            fallback_matches: list[str] = []
             for item in list_fn():
                 try:
-                    manifest, _identity = completed_generation(service.index, item.library_id, service.jobs)
+                    manifest, identity = completed_generation(service.index, item.library_id, service.jobs)
                 except Exception:
                     continue
-                if manifest.sha256 == hit_key.generation_id or manifest.sha256 == hit_key.snapshot_sha256:
-                    return item.library_id
+                if (manifest.sha256 == hit_key.snapshot_sha256
+                        or identity.video_generation_id == hit_key.generation_id):
+                    direct_matches.append(item.library_id)
+                    continue
+                matched_window = False
+                for window in identity.expected_coverage:
+                    if window.get("window_fingerprint") != hit_key.window_fingerprint:
+                        continue
+                    for binding in window.get("occurrence_bindings", ()):
+                        if (binding.get("occurrence_id") == hit_key.occurrence_id
+                                and binding.get("source_revision_id") == hit_key.source_revision_id):
+                            matched_window = True
+                            break
+                    if matched_window:
+                        break
+                if matched_window:
+                    fallback_matches.append(item.library_id)
+            if len(direct_matches) == 1:
+                return direct_matches[0]
+            if len(direct_matches) > 1:
+                return None
+            if len(fallback_matches) == 1:
+                return fallback_matches[0]
     return None
 
 
@@ -628,7 +651,7 @@ class PersonalCollectionWorkspace:
     def add_window_reference(self, collection_id: str, hit: object) -> dict:
         from .collections import WindowReferenceCandidate
         from .media_presentation_contracts import HitKey
-        from .personal_library_publication import completed_generation_with_inventory
+        from .personal_library_publication import compatibility_digest, completed_generation_with_inventory
         from .personal_production import validate_identity
 
         if isinstance(hit, WindowReferenceCandidate):
@@ -694,18 +717,27 @@ class PersonalCollectionWorkspace:
             if entry is None:
                 raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
             raw_query = hit.get("query")
-            original_query = (
-                raw_query.strip()
-                if isinstance(raw_query, str) and raw_query.strip()
-                else f"personal-library:{library_id}:{window_fingerprint[:12]}"
-            )
+            if type(raw_query) is not str or not raw_query.strip():
+                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+            original_query = raw_query.strip()
             query_sha256 = hashlib.sha256(original_query.encode("utf-8")).hexdigest()
+            canonical_query_id = f"q-{query_sha256[:16]}"
+            canonical_generation_id = identity.video_generation_id
+            canonical_compatibility_sha256 = compatibility_digest(identity)
+            for field_name, canonical_value in (
+                ("query_id", canonical_query_id),
+                ("generation_id", canonical_generation_id),
+                ("compatibility_sha256", canonical_compatibility_sha256),
+            ):
+                if field_name in hit and hit[field_name] is not None:
+                    if type(hit[field_name]) is not str or hit[field_name] != canonical_value:
+                        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
             hit_key = HitKey(
-                query_id=f"personal:{library_id}",
+                query_id=canonical_query_id,
                 query_sha256=query_sha256,
                 snapshot_sha256=manifest.sha256,
-                compatibility_sha256=identity.video_generation_id,
-                generation_id=manifest.sha256,
+                compatibility_sha256=canonical_compatibility_sha256,
+                generation_id=canonical_generation_id,
                 revision_id=identity.video_revision_id,
                 row_id=int(row_idx),
                 expected_ordinal=int(window.get("expected_ordinal", row_idx)),
