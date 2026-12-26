@@ -226,6 +226,13 @@ class JobStore:
             (library_id,)).fetchone()
         return self.get(row[0]) if row else None
 
+    @staticmethod
+    def _validate_job_total_units(total_units: object) -> None:
+        if type(total_units) is not int:
+            raise JobError("JOB_RECORD_INVALID")
+        if total_units <= 0:
+            raise JobError("JOB_RECORD_INVALID")
+
     def _load_job_row(self, job_id: str) -> tuple:
         row = self._db.execute(
             "SELECT job_id,library_id,state,total_units,execution_id,error_code FROM jobs WHERE job_id=?",
@@ -235,10 +242,7 @@ class JobStore:
             raise KeyError("JOB_NOT_FOUND")
         if row[2] not in _STATES:
             raise JobError("JOB_RECORD_INVALID")
-        if type(row[3]) is not int:
-            raise JobError("JOB_RECORD_INVALID")
-        if row[3] <= 0:
-            raise JobError("JOB_RECORD_INVALID")
+        self._validate_job_total_units(row[3])
         return row
 
     def get(self, job_id: str) -> JobRecord:
