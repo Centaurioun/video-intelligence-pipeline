@@ -26,6 +26,7 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import traceback
@@ -172,6 +173,16 @@ def _source_metadata(video: Path, stream) -> dict[str, object]:
     }
 
 
+def _stat_result_fingerprint(stat_result: os.stat_result) -> tuple[int, int, int, int, int]:
+    return (
+        stat_result.st_dev,
+        stat_result.st_ino,
+        stat_result.st_size,
+        stat_result.st_mtime_ns,
+        stat_result.st_ctime_ns,
+    )
+
+
 def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
     """Return metadata used to detect replacement and transient in-place writes.
 
@@ -179,33 +190,70 @@ def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
     miss multiple writes within one timestamp tick, so the digest check remains
     necessary and metadata is a supplementary mutation guard.
     """
-    stat = video.stat()
-    return (
-        stat.st_dev,
-        stat.st_ino,
-        stat.st_size,
-        stat.st_mtime_ns,
-        stat.st_ctime_ns,
-    )
+    return _stat_result_fingerprint(video.stat())
 
 
-def _copy_source_snapshot(
-    locator: Path, snapshot: Path
+def _observe_source_locator(
+    locator: Path,
 ) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
-    """Capture bytes privately and record metadata observed around that copy."""
+    """Compute a single-pass streaming SHA-256 of ``locator`` with stat guard."""
     locator = Path(locator)
-    snapshot = Path(snapshot)
     before = _source_stat_fingerprint(locator)
-    snapshot.parent.mkdir(parents=True, exist_ok=True)
-    with locator.open("rb") as source, snapshot.open("wb") as destination:
-        shutil.copyfileobj(source, destination, length=1024 * 1024)
-        destination.flush()
-        os.fsync(destination.fileno())
+    hasher = hashlib.sha256()
+    with locator.open("rb") as source:
+        if _stat_result_fingerprint(os.fstat(source.fileno())) != before:
+            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            hasher.update(chunk)
+        if _stat_result_fingerprint(os.fstat(source.fileno())) != before:
+            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
     after = _source_stat_fingerprint(locator)
     if after != before:
         raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    observation = _LocatorObservation(
+        source_path=locator,
+        source_sha256=hasher.hexdigest(),
+        last_observed_size=after[2],
+        last_observed_mtime_ns=after[3],
+        last_observed_at=_utc_now(),
+    )
+    return observation, before
 
-    source_sha256 = sha256_file(snapshot)
+
+def _check_fd_fingerprint(
+    fd: int, expected: tuple[int, int, int, int, int],
+) -> None:
+    if _stat_result_fingerprint(os.fstat(fd)) != expected:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+
+
+def _copy_source_snapshot(
+    locator: Path,
+    snapshot: Path,
+    *,
+    expected_sha256: str | None = None,
+    expected_fingerprint: tuple[int, int, int, int, int] | None = None,
+) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
+    """Capture bytes privately while computing SHA-256 in the same 1 MiB loop."""
+    locator = Path(locator)
+    snapshot = Path(snapshot)
+    before = _source_stat_fingerprint(locator)
+    if expected_fingerprint is not None and before != expected_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    snapshot.parent.mkdir(parents=True, exist_ok=True)
+    hasher = hashlib.sha256()
+    with locator.open("rb") as source, snapshot.open("wb") as destination:
+        _check_fd_fingerprint(source.fileno(), before)
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            hasher.update(chunk)
+            destination.write(chunk)
+        _check_fd_fingerprint(source.fileno(), before)
+        destination.flush()
+        os.fsync(destination.fileno())
+    after = _source_stat_fingerprint(locator)
+    source_sha256 = hasher.hexdigest()
+    if after != before or (expected_sha256 is not None and source_sha256 != expected_sha256):
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
     observation = _LocatorObservation(
         source_path=locator,
         source_sha256=source_sha256,
@@ -227,6 +275,56 @@ def _check_locator_for_change_detection(
         or sha256_file(locator) != observation.source_sha256
     ):
         raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+
+
+def _location_needs_upsert(
+    conn, spec: GenerationSpec, observation: _LocatorObservation,
+) -> bool:
+    if spec.schema_version != 2:
+        return True
+    # A v2 attestation binds the SQLite bytes. An identical location
+    # needs no write merely to advance its observation timestamp.
+    location = conn.execute(
+        "SELECT source_sha256, last_observed_size, last_observed_mtime_ns"
+        " FROM source_locations WHERE path=?",
+        (str(observation.source_path),),
+    ).fetchone()
+    return location is None or tuple(location) != (
+        observation.source_sha256,
+        observation.last_observed_size,
+        observation.last_observed_mtime_ns,
+    )
+
+
+def _try_reuse_complete_source(
+    conn,
+    spec: GenerationSpec,
+    observation: _LocatorObservation,
+    initial_fingerprint: tuple[int, int, int, int, int],
+    display_path: str,
+) -> SourceIndexResult | None:
+    """Reuse an already COMPLETE source_object without staging or copying bytes."""
+    source_sha256 = observation.source_sha256
+    existing = conn.execute(
+        "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
+        (source_sha256,),
+    ).fetchone()
+    if existing is None or existing["state"] != "COMPLETE":
+        return None
+    disposition = (
+        "REUSED_DUPLICATE"
+        if _is_new_location(conn, observation.source_path, source_sha256)
+        else "SKIPPED_UNCHANGED"
+    )
+    if _source_stat_fingerprint(observation.source_path) != initial_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+    if _location_needs_upsert(conn, spec, observation):
+        with conn:
+            _upsert_location(conn, observation)
+    return SourceIndexResult(
+        display_path, source_sha256, disposition,
+        int(existing["row_start"]), int(existing["row_end"]), None,
+    )
 
 
 def _is_zero_arg_factory(obj: object) -> bool:
@@ -279,12 +377,8 @@ def index_one_source(
     staging = generation.staging / f"source-{uuid.uuid4().hex[:12]}"
     try:
         row_width_bytes = _row_width_bytes(spec)
-        staging.mkdir(parents=True, exist_ok=True)
-        observation, initial_fingerprint = _copy_source_snapshot(
-            video, staging / "source.snapshot"
-        )
+        observation, initial_fingerprint = _observe_source_locator(video)
         source_sha256 = observation.source_sha256
-        snapshot = staging / "source.snapshot"
 
         conn = connect_db(
             generation,
@@ -295,41 +389,23 @@ def index_one_source(
                 generation, conn, row_width_bytes,
                 _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
             )
-            existing = conn.execute(
-                "SELECT state, row_start, row_end, active FROM source_objects WHERE source_sha256=?",
-                (source_sha256,),
-            ).fetchone()
-            if existing is not None and existing["state"] == "COMPLETE":
-                disposition = (
-                    "REUSED_DUPLICATE"
-                    if _is_new_location(conn, video, source_sha256)
-                    else "SKIPPED_UNCHANGED"
-                )
-                # A v2 attestation binds the SQLite bytes. An identical location
-                # needs no write merely to advance its observation timestamp.
-                location = conn.execute(
-                    "SELECT source_sha256, last_observed_size, last_observed_mtime_ns"
-                    " FROM source_locations WHERE path=?", (str(video),)
-                ).fetchone()
-                unchanged_location = location is not None and tuple(location) == (
-                    source_sha256, observation.last_observed_size, observation.last_observed_mtime_ns
-                )
-                if spec.schema_version == 2 and lazy_factory and not unchanged_location:
-                    # Validate before any location mutation. A failed factory
-                    # must leave the previously attested generation intact.
-                    _validate_v2_source_embedder(spec, image_embedder(), _v2_write_permit)
-                # This bounded recheck detects changes observed before association.
-                # A change after it and before SQLite commit remains possible.
-                _check_locator_for_change_detection(observation, initial_fingerprint)
-                if spec.schema_version != 2 or not unchanged_location:
-                    with conn:
-                        _upsert_location(conn, observation)
-                return SourceIndexResult(
-                    display_path, source_sha256, disposition,
-                    int(existing["row_start"]), int(existing["row_end"]), None,
-                )
+            reused = _try_reuse_complete_source(
+                conn, spec, observation, initial_fingerprint, display_path,
+            )
+            if reused is not None:
+                return reused
         finally:
             conn.close()
+
+        staging.mkdir(parents=True, exist_ok=True)
+        snapshot = staging / "source.snapshot"
+        observation, initial_fingerprint = _copy_source_snapshot(
+            video,
+            snapshot,
+            expected_sha256=source_sha256,
+            expected_fingerprint=initial_fingerprint,
+        )
+        source_sha256 = observation.source_sha256
 
         stream = probe_stream(snapshot)
         frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
