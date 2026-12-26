@@ -268,55 +268,73 @@ def _is_same_device(fd: int, stage: Path) -> bool:
         return False
 
 
+_CLONEFILE_FALLBACK_ERRNOS = frozenset({
+    "EXDEV",
+    "ENOTSUP",
+    "EOPNOTSUPP",
+    "EINVAL",
+    "ENOSYS",
+    "EPERM",
+    "EACCES",
+})
+
+
+def _validate_and_verify_clone(copy_path: Path, expected_sha256: str) -> None:
+    import os
+    import stat
+
+    clone_fd = os.open(copy_path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(clone_fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("INVALID_STAGING_FILE")
+        os.fchmod(clone_fd, 0o600)
+        _verify_fd_sha256(clone_fd, expected_sha256)
+    finally:
+        os.close(clone_fd)
+
+
+def _try_stage_fclonefileat(fd: int, stage: Path, expected_sha256: str):
+    import errno
+    import os
+    import tempfile
+
+    fallback_codes = {getattr(errno, name) for name in _CLONEFILE_FALLBACK_ERRNOS if hasattr(errno, name)}
+    copy_dir = tempfile.TemporaryDirectory(dir=stage)
+    try:
+        os.chmod(copy_dir.name, 0o700)
+        copy_path = Path(copy_dir.name) / "source"
+        dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        dst_dir_fd = os.open(copy_dir.name, dir_flags)
+        try:
+            _fclonefileat_darwin(fd, dst_dir_fd, b"source", 0)
+        finally:
+            os.close(dst_dir_fd)
+        _validate_and_verify_clone(copy_path, expected_sha256)
+        return copy_dir, copy_path
+    except OSError as exc:
+        copy_dir.cleanup()
+        if exc.errno in fallback_codes:
+            return None
+        raise
+    except Exception:
+        copy_dir.cleanup()
+        raise
+
+
 def _stage_verified_clone_or_copy(fd: int, stage: Path, expected_sha256: str):
     """Stage a private 0o600 SHA-256-verified file via APFS fclonefileat, falling back to byte copy.
 
     Returns ``(copy_dir, copy_path, method)`` where ``method`` is ``"fclonefileat"``
     or ``"byte_copy"``.
     """
-    import errno
-    import os
-    import stat
     import sys
-    import tempfile
 
-    fallback_errnos = {
-        errno.EXDEV,
-        errno.ENOTSUP,
-        errno.EOPNOTSUPP,
-        errno.EINVAL,
-        errno.ENOSYS,
-        errno.EPERM,
-        errno.EACCES,
-    }
     if sys.platform == "darwin" and _is_same_device(fd, stage):
-        copy_dir = tempfile.TemporaryDirectory(dir=stage)
-        try:
-            os.chmod(copy_dir.name, 0o700)
-            copy_path = Path(copy_dir.name) / "source"
-            dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-            dst_dir_fd = os.open(copy_dir.name, dir_flags)
-            try:
-                _fclonefileat_darwin(fd, dst_dir_fd, b"source", 0)
-            finally:
-                os.close(dst_dir_fd)
-            clone_fd = os.open(copy_path, os.O_RDONLY | os.O_NOFOLLOW)
-            try:
-                info = os.fstat(clone_fd)
-                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                    raise ValueError("INVALID_STAGING_FILE")
-                os.fchmod(clone_fd, 0o600)
-                _verify_fd_sha256(clone_fd, expected_sha256)
-            finally:
-                os.close(clone_fd)
+        cloned = _try_stage_fclonefileat(fd, stage, expected_sha256)
+        if cloned is not None:
+            copy_dir, copy_path = cloned
             return copy_dir, copy_path, "fclonefileat"
-        except OSError as exc:
-            copy_dir.cleanup()
-            if exc.errno not in fallback_errnos:
-                raise
-        except Exception:
-            copy_dir.cleanup()
-            raise
 
     copy_dir, copy_path = _stage_verified_copy(fd, stage, expected_sha256)
     return copy_dir, copy_path, "byte_copy"

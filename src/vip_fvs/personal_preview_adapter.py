@@ -18,6 +18,14 @@ import uuid
 
 from PIL import Image
 
+from .personal_preview_store import (
+    INSERT_DERIVATIVE_SQL,
+    UPDATE_ACCESS_NS_SQL,
+    chmod_db_files_0600,
+    migrate_legacy_manifest,
+    open_or_rebuild_db,
+)
+
 PREVIEW_CACHE_MAX_BYTES = 256 << 20  # 256 MiB
 PREVIEW_MAX_BYTES = 40_960
 PREVIEW_MAX_DECODED_PIXELS = 1_000_000
@@ -156,49 +164,6 @@ def _atomic_write_0600(target: Path, data: bytes) -> None:
     os.replace(tmp, target)
 
 
-_PREVIEW_DB_SCHEMA_VERSION = 1
-_PREVIEW_DB_COLUMNS = frozenset({
-    "derivative_id",
-    "library_id",
-    "generation_id",
-    "profile",
-    "render_sha256",
-    "size_bytes",
-    "rel_path",
-    "last_access_ns",
-    "width",
-    "height",
-    "pts",
-    "timebase_num",
-    "timebase_den",
-    "window_fingerprint",
-    "sample_id",
-})
-_PREVIEW_DB_SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS derivatives (
-    derivative_id TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL,
-    generation_id TEXT NOT NULL,
-    profile TEXT NOT NULL,
-    render_sha256 TEXT NOT NULL,
-    size_bytes INTEGER NOT NULL,
-    rel_path TEXT NOT NULL,
-    last_access_ns INTEGER NOT NULL,
-    width INTEGER NOT NULL DEFAULT 0,
-    height INTEGER NOT NULL DEFAULT 0,
-    pts INTEGER NOT NULL DEFAULT 0,
-    timebase_num INTEGER NOT NULL DEFAULT 1,
-    timebase_den INTEGER NOT NULL DEFAULT 1,
-    window_fingerprint TEXT NOT NULL DEFAULT '',
-    sample_id TEXT NOT NULL DEFAULT ''
-);
-CREATE INDEX IF NOT EXISTS idx_derivatives_gen_window
-    ON derivatives (generation_id, window_fingerprint);
-CREATE INDEX IF NOT EXISTS idx_derivatives_eviction
-    ON derivatives (generation_id, profile, last_access_ns);
-"""
-
-
 def _record_from_row(row: sqlite3.Row, *, last_access_override: int | None = None) -> PreviewRecord:
     return PreviewRecord(
         derivative_id=str(row["derivative_id"]),
@@ -216,6 +181,26 @@ def _record_from_row(row: sqlite3.Row, *, last_access_override: int | None = Non
         timebase_den=int(row["timebase_den"]),
         window_fingerprint=str(row["window_fingerprint"]),
         sample_id=str(row["sample_id"]),
+    )
+
+
+def _record_to_db_tuple(rec: PreviewRecord) -> tuple:
+    return (
+        rec.derivative_id,
+        rec.library_id,
+        rec.generation_id,
+        rec.profile,
+        rec.render_sha256,
+        rec.size_bytes,
+        rec.rel_path,
+        rec.last_access_ns,
+        rec.width,
+        rec.height,
+        rec.pts,
+        rec.timebase_num,
+        rec.timebase_den,
+        rec.window_fingerprint,
+        rec.sample_id,
     )
 
 
@@ -241,208 +226,19 @@ class PersonalPreviewCache:
             raise ValueError("PREVIEW_CACHE_INSIDE_INDEX")
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         self._db_path = self.root / "preview_manifest.sqlite3"
-        self._legacy_manifest_path = self.root / "manifest.json"
         self._pending_access_ns: dict[str, int] = {}
         self._generation_order: list[str] = []
         self._conn: sqlite3.Connection | None = None
         self._closed = False
+        limits = (frozenset(PREVIEW_PROFILE_MAX_DIM), PREVIEW_MAX_BYTES)
         with self._lock:
-            self._open_or_rebuild_locked()
-            self._migrate_legacy_manifest_locked()
-
-    def _chmod_db_files_0600(self) -> None:
-        for suffix in ("", "-wal", "-shm"):
-            candidate = Path(f"{self._db_path}{suffix}")
-            if os.path.lexists(candidate):
-                if candidate.is_symlink():
-                    raise ValueError("PREVIEW_CACHE_SYMLINK_REFUSED")
-                try:
-                    os.chmod(candidate, 0o600)
-                except OSError:
-                    pass
-
-    def _connect_locked(self) -> sqlite3.Connection:
-        if os.path.lexists(self._db_path):
-            if self._db_path.is_symlink():
-                raise ValueError("PREVIEW_CACHE_SYMLINK_REFUSED")
-            os.chmod(self._db_path, 0o600)
-        else:
-            fd = os.open(self._db_path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
-            os.close(fd)
-        conn = sqlite3.connect(str(self._db_path), check_same_thread=False)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA synchronous=NORMAL")
-        self._chmod_db_files_0600()
-        return conn
-
-    def _validate_schema_locked(self, conn: sqlite3.Connection) -> bool:
-        try:
-            check = conn.execute("PRAGMA quick_check").fetchall()
-            if check != [("ok",)]:
-                return False
-            tables = {
-                row[0]
-                for row in conn.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                ).fetchall()
-            }
-            if "derivatives" not in tables:
-                return False
-            cols = {
-                row[1]
-                for row in conn.execute("PRAGMA table_info(derivatives)").fetchall()
-            }
-            if not _PREVIEW_DB_COLUMNS.issubset(cols):
-                return False
-            indexes = {
-                row[0]
-                for row in conn.execute(
-                    "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='derivatives'"
-                ).fetchall()
-            }
-            if "idx_derivatives_gen_window" not in indexes or "idx_derivatives_eviction" not in indexes:
-                return False
-            return True
-        except sqlite3.DatabaseError:
-            return False
-
-    def _initialize_schema_locked(self, conn: sqlite3.Connection) -> None:
-        conn.executescript(_PREVIEW_DB_SCHEMA_SQL)
-        conn.execute(f"PRAGMA user_version = {_PREVIEW_DB_SCHEMA_VERSION}")
-        conn.commit()
-        self._chmod_db_files_0600()
-
-    def _rebuild_corrupt_cache_locked(self) -> None:
-        if self._conn is not None:
-            try:
-                self._conn.close()
-            except Exception:
-                pass
-            self._conn = None
-        self._pending_access_ns.clear()
-        for suffix in ("", "-wal", "-shm"):
-            candidate = Path(f"{self._db_path}{suffix}")
-            try:
-                if os.path.lexists(candidate) and not candidate.is_symlink():
-                    candidate.unlink(missing_ok=True)
-            except OSError:
-                pass
-        # Prune orphan .jpg files strictly inside self.root (never touching index/).
-        for item in self.root.iterdir():
-            if item.suffix == ".jpg" and not item.is_symlink() and item.is_file():
-                try:
-                    item.unlink(missing_ok=True)
-                except OSError:
-                    pass
-        conn = self._connect_locked()
-        self._initialize_schema_locked(conn)
-        self._conn = conn
-
-    def _open_or_rebuild_locked(self) -> None:
-        existed = os.path.lexists(self._db_path)
-        if existed and self._db_path.is_symlink():
-            raise ValueError("PREVIEW_CACHE_SYMLINK_REFUSED")
-        try:
-            conn = self._connect_locked()
-            if not existed:
-                self._initialize_schema_locked(conn)
-                self._conn = conn
-                return
-            # Check whether this is a newly-created empty DB or an existing DB.
-            user_ver = int(conn.execute("PRAGMA user_version").fetchone()[0])
-            table_count = int(
-                conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
-            )
-            if user_ver == 0 and table_count == 0 and self._db_path.stat().st_size == 0:
-                self._initialize_schema_locked(conn)
-                self._conn = conn
-                return
-            if not self._validate_schema_locked(conn):
-                conn.close()
-                self._rebuild_corrupt_cache_locked()
-                return
-            self._conn = conn
-        except sqlite3.DatabaseError:
-            self._rebuild_corrupt_cache_locked()
+            self._conn = open_or_rebuild_db(self.root, self._db_path)
+            migrate_legacy_manifest(self._conn, self.root, self._db_path, limits)
 
     def _ensure_conn_locked(self) -> sqlite3.Connection:
         if self._closed or self._conn is None:
             raise ValueError("PREVIEW_CACHE_CLOSED")
         return self._conn
-
-    def _migrate_legacy_manifest_locked(self) -> None:
-        legacy = self._legacy_manifest_path
-        if not os.path.lexists(legacy) or legacy.is_symlink():
-            return
-        rows_to_insert: list[tuple] = []
-        try:
-            raw = json.loads(legacy.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            raw = None
-        if isinstance(raw, dict):
-            for key, entry in raw.items():
-                if not isinstance(entry, dict):
-                    continue
-                try:
-                    derivative_id = str(entry["derivative_id"])
-                    library_id = str(entry["library_id"])
-                    generation_id = str(entry["generation_id"])
-                    profile = str(entry["profile"])
-                    render_sha256 = str(entry["render_sha256"])
-                    size_bytes = int(entry["size_bytes"])
-                    rel_path = str(entry["rel_path"])
-                except (KeyError, TypeError, ValueError):
-                    continue
-                if (
-                    not derivative_id
-                    or derivative_id != str(key)
-                    or profile not in PREVIEW_PROFILE_MAX_DIM
-                    or not (0 < size_bytes <= PREVIEW_MAX_BYTES)
-                    or "/" in rel_path
-                    or "\\" in rel_path
-                    or ".." in Path(rel_path).parts
-                ):
-                    continue
-                target = self.root / rel_path
-                if target.is_symlink() or not target.is_file():
-                    continue
-                rows_to_insert.append((
-                    derivative_id,
-                    library_id,
-                    generation_id,
-                    profile,
-                    render_sha256,
-                    size_bytes,
-                    rel_path,
-                    int(entry.get("last_access_ns", 0)),
-                    int(entry.get("width", 0)),
-                    int(entry.get("height", 0)),
-                    int(entry.get("pts", 0)),
-                    int(entry.get("timebase_num", 1)),
-                    int(entry.get("timebase_den", 1)),
-                    str(entry.get("window_fingerprint", "")),
-                    str(entry.get("sample_id", "")),
-                ))
-        conn = self._ensure_conn_locked()
-        if rows_to_insert:
-            with conn:
-                conn.executemany(
-                    """
-                    INSERT OR REPLACE INTO derivatives (
-                        derivative_id, library_id, generation_id, profile,
-                        render_sha256, size_bytes, rel_path, last_access_ns,
-                        width, height, pts, timebase_num, timebase_den,
-                        window_fingerprint, sample_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    rows_to_insert,
-                )
-            self._chmod_db_files_0600()
-        try:
-            legacy.unlink(missing_ok=True)
-        except OSError:
-            pass
 
     def _flush_pending_access_locked(self) -> None:
         if not self._pending_access_ns:
@@ -450,12 +246,9 @@ class PersonalPreviewCache:
         conn = self._ensure_conn_locked()
         updates = [(ts, dev_id) for dev_id, ts in self._pending_access_ns.items()]
         with conn:
-            conn.executemany(
-                "UPDATE derivatives SET last_access_ns = ? WHERE derivative_id = ?",
-                updates,
-            )
+            conn.executemany(UPDATE_ACCESS_NS_SQL, updates)
         self._pending_access_ns.clear()
-        self._chmod_db_files_0600()
+        chmod_db_files_0600(self._db_path)
 
     def flush(self) -> None:
         """Flush deferred read-hit last_access_ns updates in a single SQLite transaction."""
@@ -477,6 +270,21 @@ class PersonalPreviewCache:
                         self._conn = None
             finally:
                 self._closed = True
+
+    def _persist_derivative_locked(self, rec: PreviewRecord, encoded: bytes) -> None:
+        conn = self._ensure_conn_locked()
+        _atomic_write_0600(self.root / rec.rel_path, encoded)
+        self._pending_access_ns.pop(rec.derivative_id, None)
+        pending_updates = [(ts, dev_id) for dev_id, ts in self._pending_access_ns.items()]
+        with conn:
+            if pending_updates:
+                conn.executemany(UPDATE_ACCESS_NS_SQL, pending_updates)
+                self._pending_access_ns.clear()
+            conn.execute(INSERT_DERIVATIVE_SQL, _record_to_db_tuple(rec))
+            if rec.generation_id not in self._generation_order:
+                self._generation_order.append(rec.generation_id)
+            self._prune_locked(conn, current_generation=rec.generation_id)
+        chmod_db_files_0600(self._db_path)
 
     def put_derivative(
         self,
@@ -513,61 +321,15 @@ class PersonalPreviewCache:
                 profile=profile,
                 render_sha256=render_sha256,
             )
-            rel_path = f"{derivative_id}.jpg"
-            target = self.root / rel_path
-            with self._lock:
-                conn = self._ensure_conn_locked()
-                _atomic_write_0600(target, encoded)
-                now_ns = time.monotonic_ns()
-                self._pending_access_ns.pop(derivative_id, None)
-                pending_updates = [(ts, dev_id) for dev_id, ts in self._pending_access_ns.items()]
-                with conn:
-                    if pending_updates:
-                        conn.executemany(
-                            "UPDATE derivatives SET last_access_ns = ? WHERE derivative_id = ?",
-                            pending_updates,
-                        )
-                        self._pending_access_ns.clear()
-                    conn.execute(
-                        """
-                        INSERT OR REPLACE INTO derivatives (
-                            derivative_id, library_id, generation_id, profile,
-                            render_sha256, size_bytes, rel_path, last_access_ns,
-                            width, height, pts, timebase_num, timebase_den,
-                            window_fingerprint, sample_id
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            derivative_id,
-                            self.library_id,
-                            generation_id,
-                            profile,
-                            render_sha256,
-                            len(encoded),
-                            rel_path,
-                            now_ns,
-                            width,
-                            height,
-                            int(pts),
-                            int(timebase_num),
-                            int(timebase_den),
-                            str(window_fingerprint),
-                            str(sample_id),
-                        ),
-                    )
-                    if generation_id not in self._generation_order:
-                        self._generation_order.append(generation_id)
-                    self._prune_locked(conn, current_generation=generation_id)
-                self._chmod_db_files_0600()
-            return PreviewRecord(
+            rec = PreviewRecord(
                 derivative_id=derivative_id,
                 library_id=self.library_id,
                 generation_id=generation_id,
                 profile=profile,
                 render_sha256=render_sha256,
                 size_bytes=len(encoded),
-                rel_path=rel_path,
-                last_access_ns=now_ns,
+                rel_path=f"{derivative_id}.jpg",
+                last_access_ns=time.monotonic_ns(),
                 width=width,
                 height=height,
                 pts=int(pts),
@@ -576,6 +338,9 @@ class PersonalPreviewCache:
                 window_fingerprint=str(window_fingerprint),
                 sample_id=str(sample_id),
             )
+            with self._lock:
+                self._persist_derivative_locked(rec, encoded)
+            return rec
 
     def find_derivatives(self, *, generation_id: str, window_fingerprint: str) -> list[PreviewRecord]:
         with self._lock:
@@ -783,6 +548,130 @@ class PersonalPreviewService:
                     return root, manifest, identity, window, binding, entry
         raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
 
+    @staticmethod
+    def _resolve_extract_source(root, entry) -> tuple[Path, str] | None:
+        rel = entry.relative_path
+        if not isinstance(rel, str) or not rel:
+            return None
+        rel_path = Path(rel)
+        if rel_path.is_absolute() or ".." in rel_path.parts:
+            return None
+        ffmpeg = os.environ.get("VIP_FFMPEG") or shutil.which("ffmpeg")
+        if not ffmpeg:
+            return None
+        return root.path / rel_path, ffmpeg
+
+    @staticmethod
+    def _build_ffmpeg_frame_cmd(ffmpeg: str, window: dict, target: str) -> list[str]:
+        start_pts = int(window["start_pts"])
+        tb_num = int(window["timebase_num"])
+        tb_den = int(window["timebase_den"])
+        seek_sec = max(0.0, (start_pts * tb_num) / float(tb_den))
+        stream_idx = int(window["stream_index"])
+        return [
+            ffmpeg, "-v", "error",
+            "-protocol_whitelist", "file",
+            "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
+            "-ss", f"{seek_sec:.6f}",
+            "-i", target,
+            "-map", f"0:{stream_idx}",
+            "-frames:v", "1",
+            "-f", "image2pipe",
+            "-vcodec", "png",
+            "pipe:1",
+        ]
+
+    @staticmethod
+    def _extract_via_staged_fallback(
+        fd: int,
+        stage_dir: Path,
+        expected_sha256: str,
+        build_cmd,
+    ) -> bytes | None:
+        from .personal_production import (
+            _record_staging_metric,
+            _stage_verified_clone_or_copy,
+        )
+
+        copy_dir, copy_path, method = _stage_verified_clone_or_copy(fd, stage_dir, expected_sha256)
+        try:
+            staged_stat = os.lstat(copy_path)
+            if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
+                return None
+            metric = "fclonefileat_fallbacks" if method == "fclonefileat" else "byte_copy_fallbacks"
+            _record_staging_metric(metric)
+            proc = subprocess.run(build_cmd(str(copy_path)), capture_output=True, timeout=15)
+            return proc.stdout if proc.returncode == 0 and proc.stdout else None
+        finally:
+            copy_dir.cleanup()
+
+    def _extract_raw_png(
+        self,
+        path: Path,
+        ffmpeg: str,
+        window: dict,
+        expected_sha256: str,
+    ) -> bytes | None:
+        from .personal_production import (
+            _assert_source_stable,
+            _open_pinned_source,
+            _record_staging_metric,
+            _verify_fd_sha256,
+        )
+
+        stage_dir = self.state / "stage"
+        stage_dir.mkdir(exist_ok=True, mode=0o700)
+        build_cmd = lambda target: self._build_ffmpeg_frame_cmd(ffmpeg, window, target)
+        fd, before = _open_pinned_source(path)
+        try:
+            _verify_fd_sha256(fd, expected_sha256)
+            os.lseek(fd, 0, os.SEEK_SET)
+            proc = subprocess.run(
+                build_cmd(f"/dev/fd/{fd}"),
+                capture_output=True,
+                timeout=15,
+                pass_fds=(fd,),
+            )
+            if proc.returncode == 0 and proc.stdout:
+                raw_png = proc.stdout
+                _record_staging_metric("dev_fd_hits")
+            else:
+                raw_png = self._extract_via_staged_fallback(fd, stage_dir, expected_sha256, build_cmd)
+            _assert_source_stable(fd, before)
+            return raw_png
+        finally:
+            os.close(fd)
+
+    @staticmethod
+    def _store_extracted_profiles(
+        cache: PersonalPreviewCache,
+        spec: tuple,
+        raw_png: bytes,
+    ) -> list[PreviewRecord] | None:
+        manifest, window, entry = spec
+        sample_id = f"w-{window['window_fingerprint'][:16]}-p{int(window['start_pts'])}"
+        records: list[PreviewRecord] = []
+        try:
+            for profile in ("CARD", "SELECTED"):
+                records.append(
+                    cache.put_derivative(
+                        generation_id=manifest.sha256,
+                        source_revision_id=entry.source_revision_id,
+                        source_sha256=entry.sha256,
+                        stream_index=int(window["stream_index"]),
+                        window_fingerprint=window["window_fingerprint"],
+                        sample_id=sample_id,
+                        pts=int(window["start_pts"]),
+                        timebase_num=int(window["timebase_num"]),
+                        timebase_den=int(window["timebase_den"]),
+                        profile=profile,
+                        raw_frame_bytes=raw_png,
+                    )
+                )
+        except Exception:
+            return None
+        return records
+
     def _extract_on_demand(
         self,
         cache: PersonalPreviewCache,
@@ -791,118 +680,18 @@ class PersonalPreviewService:
         window: dict,
         entry,
     ) -> list[PreviewRecord] | None:
-        from .personal_production import (
-            _assert_source_stable,
-            _open_pinned_source,
-            _record_staging_metric,
-            _stage_verified_clone_or_copy,
-            _verify_fd_sha256,
-        )
-
-        rel = entry.relative_path
-        if not isinstance(rel, str) or not rel:
+        resolved = self._resolve_extract_source(root, entry)
+        if resolved is None:
             return None
-        rel_path = Path(rel)
-        if rel_path.is_absolute() or ".." in rel_path.parts:
-            return None
-        path = root.path / rel_path
-        ffmpeg = os.environ.get("VIP_FFMPEG") or shutil.which("ffmpeg")
-        if not ffmpeg:
-            return None
-        stage_dir = self.state / "stage"
-        stage_dir.mkdir(exist_ok=True, mode=0o700)
-
-        raw_png: bytes | None = None
+        path, ffmpeg = resolved
         try:
             with cache._semaphore:
-                fd, before = _open_pinned_source(path)
-                copy_dir = None
-                try:
-                    _verify_fd_sha256(fd, entry.sha256)
-                    start_pts = int(window["start_pts"])
-                    tb_num = int(window["timebase_num"])
-                    tb_den = int(window["timebase_den"])
-                    seek_sec = max(0.0, (start_pts * tb_num) / float(tb_den))
-                    stream_idx = int(window["stream_index"])
-                    base_opts = [
-                        ffmpeg, "-v", "error",
-                        "-protocol_whitelist", "file",
-                        "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
-                    ]
-
-                    def build_cmd(target: str) -> list[str]:
-                        return [
-                            *base_opts,
-                            "-ss", f"{seek_sec:.6f}",
-                            "-i", target,
-                            "-map", f"0:{stream_idx}",
-                            "-frames:v", "1",
-                            "-f", "image2pipe",
-                            "-vcodec", "png",
-                            "pipe:1",
-                        ]
-
-                    # Primary path: pinned-FD /dev/fd/{fd} with zero disk staging.
-                    os.lseek(fd, 0, os.SEEK_SET)
-                    proc = subprocess.run(
-                        build_cmd(f"/dev/fd/{fd}"),
-                        capture_output=True,
-                        timeout=15,
-                        pass_fds=(fd,),
-                    )
-                    if proc.returncode == 0 and proc.stdout:
-                        raw_png = proc.stdout
-                        _record_staging_metric("dev_fd_hits")
-                    else:
-                        # Fallback path: APFS fclonefileat (same-volume macOS) or _stage_verified_copy.
-                        copy_dir, copy_path, method = _stage_verified_clone_or_copy(
-                            fd, stage_dir, entry.sha256
-                        )
-                        staged_stat = os.lstat(copy_path)
-                        if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
-                            return None
-                        _record_staging_metric(
-                            "fclonefileat_fallbacks" if method == "fclonefileat" else "byte_copy_fallbacks"
-                        )
-                        proc = subprocess.run(
-                            build_cmd(str(copy_path)),
-                            capture_output=True,
-                            timeout=15,
-                        )
-                        if proc.returncode == 0 and proc.stdout:
-                            raw_png = proc.stdout
-                    _assert_source_stable(fd, before)
-                finally:
-                    if copy_dir is not None:
-                        copy_dir.cleanup()
-                    os.close(fd)
+                raw_png = self._extract_raw_png(path, ffmpeg, window, entry.sha256)
         except Exception:
             return None
-
         if not raw_png:
             return None
-
-        sample_id = f"w-{window['window_fingerprint'][:16]}-p{int(window['start_pts'])}"
-        records: list[PreviewRecord] = []
-        try:
-            for profile in ("CARD", "SELECTED"):
-                rec = cache.put_derivative(
-                    generation_id=manifest.sha256,
-                    source_revision_id=entry.source_revision_id,
-                    source_sha256=entry.sha256,
-                    stream_index=int(window["stream_index"]),
-                    window_fingerprint=window["window_fingerprint"],
-                    sample_id=sample_id,
-                    pts=int(window["start_pts"]),
-                    timebase_num=int(window["timebase_num"]),
-                    timebase_den=int(window["timebase_den"]),
-                    profile=profile,
-                    raw_frame_bytes=raw_png,
-                )
-                records.append(rec)
-        except Exception:
-            return None
-        return records
+        return self._store_extracted_profiles(cache, (manifest, window, entry), raw_png)
 
     @staticmethod
     def _commitment_sha256(payload: object) -> str:

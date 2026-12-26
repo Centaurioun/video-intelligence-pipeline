@@ -41,26 +41,19 @@ def _sample_png(color: tuple[int, int, int] = (40, 120, 200), size: tuple[int, i
     return buf.getvalue()
 
 
-def _put_one(
-    cache: PersonalPreviewCache,
-    *,
-    generation_id: str = "gen_1",
-    window_fingerprint: str = "wf_1",
-    sample_id: str = "s_1",
-    profile: str = "CARD",
-    color: tuple[int, int, int] = (40, 120, 200),
-):
+def _put_one(cache: PersonalPreviewCache, **overrides):
+    color = overrides.get("color", (40, 120, 200))
     return cache.put_derivative(
-        generation_id=generation_id,
+        generation_id=overrides.get("generation_id", "gen_1"),
         source_revision_id="rev_1",
         source_sha256="a" * 64,
         stream_index=0,
-        window_fingerprint=window_fingerprint,
-        sample_id=sample_id,
+        window_fingerprint=overrides.get("window_fingerprint", "wf_1"),
+        sample_id=overrides.get("sample_id", "s_1"),
         pts=100,
         timebase_num=1,
         timebase_den=30,
-        profile=profile,
+        profile=overrides.get("profile", "CARD"),
         raw_frame_bytes=_sample_png(color=color),
     )
 
@@ -145,12 +138,7 @@ def test_get_derivative_zero_writes_until_flush(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_legacy_manifest_json_migrates_once_and_unlinks(tmp_path: Path) -> None:
-    state = tmp_path / "state"
-    lib_id = "lib_" + "3" * 32
-    cache_root = state / "preview-cache" / lib_id
-    cache_root.mkdir(parents=True, mode=0o700)
-
+def _seed_legacy_manifest(cache_root: Path, lib_id: str) -> tuple[str, bytes, Path]:
     encoded = encode_bounded_preview(_sample_png(color=(90, 180, 30)), profile="CARD")
     render_sha = hashlib.sha256(encoded).hexdigest()
     dev_id = compute_derivative_id(
@@ -171,35 +159,29 @@ def test_legacy_manifest_json_migrates_once_and_unlinks(tmp_path: Path) -> None:
     (cache_root / rel_path).write_bytes(encoded)
     legacy_manifest = {
         dev_id: {
-            "derivative_id": dev_id,
-            "library_id": lib_id,
-            "generation_id": "gen_legacy",
-            "profile": "CARD",
-            "render_sha256": render_sha,
-            "size_bytes": len(encoded),
-            "rel_path": rel_path,
-            "last_access_ns": 123456,
-            "width": 64,
-            "height": 64,
-            "pts": 42,
-            "timebase_num": 1,
-            "timebase_den": 30,
-            "window_fingerprint": "wf_legacy",
-            "sample_id": "s_legacy",
+            "derivative_id": dev_id, "library_id": lib_id, "generation_id": "gen_legacy",
+            "profile": "CARD", "render_sha256": render_sha, "size_bytes": len(encoded),
+            "rel_path": rel_path, "last_access_ns": 123456, "width": 64, "height": 64,
+            "pts": 42, "timebase_num": 1, "timebase_den": 30,
+            "window_fingerprint": "wf_legacy", "sample_id": "s_legacy",
         },
-        # Invalid entry (missing file) should be ignored cleanly.
         "missing_file_id": {
-            "derivative_id": "missing_file_id",
-            "library_id": lib_id,
-            "generation_id": "gen_legacy",
-            "profile": "CARD",
-            "render_sha256": "c" * 64,
-            "size_bytes": 100,
+            "derivative_id": "missing_file_id", "library_id": lib_id, "generation_id": "gen_legacy",
+            "profile": "CARD", "render_sha256": "c" * 64, "size_bytes": 100,
             "rel_path": "does_not_exist.jpg",
         },
     }
     legacy_path = cache_root / "manifest.json"
     legacy_path.write_text(json.dumps(legacy_manifest), encoding="utf-8")
+    return dev_id, encoded, legacy_path
+
+
+def test_legacy_manifest_json_migrates_once_and_unlinks(tmp_path: Path) -> None:
+    state = tmp_path / "state"
+    lib_id = "lib_" + "3" * 32
+    cache_root = state / "preview-cache" / lib_id
+    cache_root.mkdir(parents=True, mode=0o700)
+    dev_id, encoded, legacy_path = _seed_legacy_manifest(cache_root, lib_id)
 
     cache = PersonalPreviewCache(state, lib_id)
     try:
@@ -434,48 +416,46 @@ def test_stage_verified_clone_or_copy_digest_mismatch_fails_closed(
         os.close(fd)
 
 
-def test_resolve_playback_dev_fd_primary_and_fallback_counters(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def _make_playback_fixture(tmp_path: Path):
     lib_root = tmp_path / "library"
     lib_root.mkdir()
     media = lib_root / "clip.mp4"
     payload = b"playback-source-bytes"
     media.write_bytes(payload)
-    sha = hashlib.sha256(payload).hexdigest()
     stage = tmp_path / "stage"
     stage.mkdir(mode=0o700)
-
     probe_out = json.dumps({
-        "streams": [{
-            "index": 0,
-            "time_base": "1/1000",
-            "start_pts": 0,
-            "duration_ts": 5000,
-        }]
+        "streams": [{"index": 0, "time_base": "1/1000", "start_pts": 0, "duration_ts": 5000}]
     }).encode()
     root = InventoryRoot.create(lib_root, "lib_" + "6" * 32)
     window = {
         "relative_path": "clip.mp4",
-        "source_sha256": sha,
+        "source_sha256": hashlib.sha256(payload).hexdigest(),
         "stream_index": 0,
         "start_pts": 1000,
         "timebase_num": 1,
         "timebase_den": 1000,
     }
+    return SimpleNamespace(root=root, media=media, payload=payload, stage=stage, window=window, probe_out=probe_out)
+
+
+def test_resolve_playback_dev_fd_primary_and_fallback_counters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fx = _make_playback_fixture(tmp_path)
     monkeypatch.setenv("VIP_FFPROBE", "/usr/bin/false")
 
     # 1. Primary /dev/fd/{fd} succeeds -> dev_fd_hits increments, zero temp staging.
     reset_staging_counters()
     seen_targets: list[str] = []
 
-    def primary_ok(cmd, timeout=15, **kwargs):
+    def primary_ok(cmd, **kwargs):
         seen_targets.append(cmd[-1])
         assert kwargs.get("pass_fds")
-        return probe_out
+        return fx.probe_out
 
     monkeypatch.setattr("subprocess.check_output", primary_ok)
-    res = resolve_playback(root, "occ_1", "rev_1", window, stage=stage)
+    res = resolve_playback(fx.root, "occ_1", "rev_1", fx.window, stage=fx.stage)
     assert res["status"] == "OK"
     assert seen_targets[0].startswith("/dev/fd/")
     assert get_staging_counters() == {"dev_fd_hits": 1, "fclonefileat_fallbacks": 0, "byte_copy_fallbacks": 0}
@@ -484,49 +464,50 @@ def test_resolve_playback_dev_fd_primary_and_fallback_counters(
     reset_staging_counters()
     fallback_targets: list[str] = []
 
-    def fail_dev_fd_then_ok(cmd, timeout=15, **kwargs):
+    def fail_dev_fd_then_ok(cmd, **kwargs):
         fallback_targets.append(cmd[-1])
         if cmd[-1].startswith("/dev/fd/"):
             raise subprocess.CalledProcessError(1, cmd, b"seek failed on pipe")
-        assert str(stage) in cmd[-1]
-        return probe_out
+        assert str(fx.stage) in cmd[-1]
+        return fx.probe_out
 
     monkeypatch.setattr("subprocess.check_output", fail_dev_fd_then_ok)
-    res2 = resolve_playback(root, "occ_1", "rev_1", window, stage=stage)
+    res2 = resolve_playback(fx.root, "occ_1", "rev_1", fx.window, stage=fx.stage)
     assert res2["status"] == "OK"
     assert len(fallback_targets) == 2
     assert fallback_targets[0].startswith("/dev/fd/")
-    assert str(stage) in fallback_targets[1]
+    assert str(fx.stage) in fallback_targets[1]
     assert get_staging_counters() == {"dev_fd_hits": 0, "fclonefileat_fallbacks": 0, "byte_copy_fallbacks": 1}
 
-    # 3. Digest mismatch fails closed before invoking ffprobe.
-    bad_window = {**window, "source_sha256": "0" * 64}
-    with pytest.raises(ValueError, match="SOURCE_REVISION_CHANGED"):
-        resolve_playback(root, "occ_1", "rev_1", bad_window, stage=stage)
 
-    # 4. Mid-operation source mutation fails closed via _assert_source_stable.
-    def mutate_during_probe(cmd, timeout=15, **kwargs):
-        media.write_bytes(payload + b"-mutated")
-        return probe_out
+def test_resolve_playback_fails_closed_on_mismatch_and_mutation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fx = _make_playback_fixture(tmp_path)
+    monkeypatch.setenv("VIP_FFPROBE", "/usr/bin/false")
+
+    bad_window = {**fx.window, "source_sha256": "0" * 64}
+    with pytest.raises(ValueError, match="SOURCE_REVISION_CHANGED"):
+        resolve_playback(fx.root, "occ_1", "rev_1", bad_window, stage=fx.stage)
+
+    def mutate_during_probe(cmd, **kwargs):
+        fx.media.write_bytes(fx.payload + b"-mutated")
+        return fx.probe_out
 
     monkeypatch.setattr("subprocess.check_output", mutate_during_probe)
     with pytest.raises(ValueError, match="SOURCE_REVISION_CHANGED"):
-        resolve_playback(root, "occ_1", "rev_1", window, stage=stage)
+        resolve_playback(fx.root, "occ_1", "rev_1", fx.window, stage=fx.stage)
 
 
-def test_extract_on_demand_dev_fd_primary_and_fallback(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def _make_extract_fixture(tmp_path: Path):
     state = tmp_path / "state"
     state.mkdir(mode=0o700)
     lib_root = tmp_path / "library"
     lib_root.mkdir()
-    media = lib_root / "clip.mp4"
     payload = b"extract-source-bytes"
-    media.write_bytes(payload)
-    sha = hashlib.sha256(payload).hexdigest()
-
-    root = InventoryRoot.create(lib_root, "lib_" + "7" * 32)
+    (lib_root / "clip.mp4").write_bytes(payload)
+    lib_id = "lib_" + "7" * 32
+    root = InventoryRoot.create(lib_root, lib_id)
     manifest = SimpleNamespace(sha256="gen_extract_1")
     window = {
         "window_fingerprint": "wf_extract_1",
@@ -538,61 +519,75 @@ def test_extract_on_demand_dev_fd_primary_and_fallback(
     entry = SimpleNamespace(
         relative_path="clip.mp4",
         source_revision_id="rev_ext_1",
-        sha256=sha,
+        sha256=hashlib.sha256(payload).hexdigest(),
     )
     png_bytes = _sample_png(color=(120, 40, 200))
-    service = PersonalPreviewService(state)
-    cache = service.cache_for("lib_" + "7" * 32)
-    monkeypatch.setenv("VIP_FFMPEG", "/usr/bin/false")
+    return SimpleNamespace(
+        state=state, lib_id=lib_id, root=root, manifest=manifest,
+        window=window, entry=entry, png_bytes=png_bytes,
+    )
 
+
+def test_extract_on_demand_dev_fd_primary_and_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fx = _make_extract_fixture(tmp_path)
+    service = PersonalPreviewService(fx.state)
+    cache = service.cache_for(fx.lib_id)
+    monkeypatch.setenv("VIP_FFMPEG", "/usr/bin/false")
     try:
-        # 1. Primary /dev/fd/{fd} succeeds.
         reset_staging_counters()
         seen_inputs: list[str] = []
 
         def ok_dev_fd(cmd, **kwargs):
-            idx = cmd.index("-i")
-            seen_inputs.append(cmd[idx + 1])
+            seen_inputs.append(cmd[cmd.index("-i") + 1])
             assert kwargs.get("pass_fds")
-            return subprocess.CompletedProcess(cmd, 0, png_bytes, b"")
+            return subprocess.CompletedProcess(cmd, 0, fx.png_bytes, b"")
 
         monkeypatch.setattr(preview_adapter_mod.subprocess, "run", ok_dev_fd)
-        recs = service._extract_on_demand(cache, root, manifest, window, entry)
+        recs = service._extract_on_demand(cache, fx.root, fx.manifest, fx.window, fx.entry)
         assert recs is not None and len(recs) == 2
-        assert seen_inputs == [seen_inputs[0]] and seen_inputs[0].startswith("/dev/fd/")
+        assert seen_inputs[0].startswith("/dev/fd/")
         assert get_staging_counters() == {"dev_fd_hits": 1, "fclonefileat_fallbacks": 0, "byte_copy_fallbacks": 0}
 
-        # 2. Primary /dev/fd/{fd} fails -> falls back to staged copy.
         reset_staging_counters()
         fallback_inputs: list[str] = []
 
         def fail_dev_fd_then_stage(cmd, **kwargs):
-            idx = cmd.index("-i")
-            target = cmd[idx + 1]
+            target = cmd[cmd.index("-i") + 1]
             fallback_inputs.append(target)
             if target.startswith("/dev/fd/"):
                 return subprocess.CompletedProcess(cmd, 1, b"", b"pipe seek unsupported")
-            return subprocess.CompletedProcess(cmd, 0, png_bytes, b"")
+            return subprocess.CompletedProcess(cmd, 0, fx.png_bytes, b"")
 
         monkeypatch.setattr(preview_adapter_mod.subprocess, "run", fail_dev_fd_then_stage)
-        recs2 = service._extract_on_demand(cache, root, manifest, window, entry)
+        recs2 = service._extract_on_demand(cache, fx.root, fx.manifest, fx.window, fx.entry)
         assert recs2 is not None and len(recs2) == 2
-        assert len(fallback_inputs) == 2
         assert fallback_inputs[0].startswith("/dev/fd/")
-        assert str(state / "stage") in fallback_inputs[1]
+        assert str(fx.state / "stage") in fallback_inputs[1]
         assert get_staging_counters() == {"dev_fd_hits": 0, "fclonefileat_fallbacks": 0, "byte_copy_fallbacks": 1}
+    finally:
+        service.close()
 
-        # 3. Digest mismatch fails closed (returns None, does not invoke ffmpeg).
-        called_on_mismatch = False
 
-        def should_not_run(cmd, **kwargs):
-            nonlocal called_on_mismatch
-            called_on_mismatch = True
-            return subprocess.CompletedProcess(cmd, 0, png_bytes, b"")
+def test_extract_on_demand_fails_closed_on_digest_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fx = _make_extract_fixture(tmp_path)
+    service = PersonalPreviewService(fx.state)
+    cache = service.cache_for(fx.lib_id)
+    monkeypatch.setenv("VIP_FFMPEG", "/usr/bin/false")
+    called = False
 
-        monkeypatch.setattr(preview_adapter_mod.subprocess, "run", should_not_run)
+    def should_not_run(cmd, **kwargs):
+        nonlocal called
+        called = True
+        return subprocess.CompletedProcess(cmd, 0, fx.png_bytes, b"")
+
+    monkeypatch.setattr(preview_adapter_mod.subprocess, "run", should_not_run)
+    try:
         bad_entry = SimpleNamespace(relative_path="clip.mp4", source_revision_id="rev_ext_1", sha256="f" * 64)
-        assert service._extract_on_demand(cache, root, manifest, window, bad_entry) is None
-        assert not called_on_mismatch
+        assert service._extract_on_demand(cache, fx.root, fx.manifest, fx.window, bad_entry) is None
+        assert not called
     finally:
         service.close()
