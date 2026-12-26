@@ -2,20 +2,21 @@
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
-import shutil
-import stat
 import subprocess
 import threading
 import time
 import uuid
 
 from PIL import Image
+
+from ._preview_manifest_store import ManifestMirror, PinnedFrameExtractor
 
 PREVIEW_CACHE_MAX_BYTES = 256 << 20  # 256 MiB
 PREVIEW_MAX_BYTES = 40_960
@@ -178,21 +179,30 @@ class PersonalPreviewCache:
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         self._manifest_path = self.root / "manifest.json"
         self._generation_order: list[str] = []
+        self._mirror = ManifestMirror(self._manifest_path, lambda p, d: _atomic_write_0600(p, d))
+        self._mirror.register_atexit(self)
 
     def _load_manifest(self) -> dict[str, dict]:
-        if not self._manifest_path.exists():
-            return {}
-        try:
-            raw = json.loads(self._manifest_path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                return raw
-        except (OSError, ValueError):
-            pass
-        return {}
+        return self._mirror.load()
 
     def _save_manifest(self, manifest: dict[str, dict]) -> None:
-        data = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        _atomic_write_0600(self._manifest_path, data)
+        self._mirror.save(manifest)
+
+    def flush(self) -> bool:
+        """Persist any deferred in-memory manifest updates atomically."""
+        with self._lock:
+            return self._mirror.flush_if_dirty()
+
+    @contextmanager
+    def batch_write(self):
+        """Coalesce manifest.json writes across multiple put_derivative calls."""
+        with self._lock:
+            self._mirror.enter_batch()
+        try:
+            yield self
+        finally:
+            with self._lock:
+                self._mirror.exit_batch()
 
     def put_derivative(
         self,
@@ -208,6 +218,7 @@ class PersonalPreviewCache:
         timebase_den: int,
         profile: str,
         raw_frame_bytes: bytes,
+        defer_manifest_flush: bool = False,
     ) -> PreviewRecord:
         """Encode, atomically publish (0o600), and prune deterministically."""
         with self._semaphore:
@@ -255,8 +266,10 @@ class PersonalPreviewCache:
                 manifest[derivative_id] = entry
                 if generation_id not in self._generation_order:
                     self._generation_order.append(generation_id)
-                self._prune_locked(manifest, current_generation=generation_id)
-                self._save_manifest(manifest)
+                evicted = self._prune_locked(manifest, current_generation=generation_id)
+                self._mirror.mark_dirty()
+                if self._mirror.should_flush(evicted=evicted, defer=defer_manifest_flush):
+                    self._save_manifest(manifest)
             return _record_from_entry(entry)
 
     def find_derivatives(self, *, generation_id: str, window_fingerprint: str) -> list[PreviewRecord]:
@@ -280,19 +293,21 @@ class PersonalPreviewCache:
             target = self.root / entry["rel_path"]
             if not target.is_file():
                 manifest.pop(derivative_id, None)
-                self._save_manifest(manifest)
+                self._mirror.mark_dirty()
+                if self._mirror.should_flush(evicted=False, defer=False):
+                    self._save_manifest(manifest)
                 return None
             data = target.read_bytes()
             if len(data) > PREVIEW_MAX_BYTES:
                 return None
             entry["last_access_ns"] = time.monotonic_ns()
-            self._save_manifest(manifest)
+            self._mirror.mark_dirty()
             return data
 
-    def _prune_locked(self, manifest: dict[str, dict], *, current_generation: str) -> None:
+    def _prune_locked(self, manifest: dict[str, dict], *, current_generation: str) -> bool:
         total = sum(int(e["size_bytes"]) for e in manifest.values())
         if total <= self.max_bytes:
-            return
+            return False
         # Deterministic eviction order:
         # 1. Older generations first (oldest generation first, then oldest access)
         # 2. Current generation SELECTED (LRU)
@@ -309,6 +324,7 @@ class PersonalPreviewCache:
                 tier = 2
             return (tier, int(e.get("last_access_ns", 0)), key)
 
+        evicted = False
         for key, entry in sorted(manifest.items(), key=sort_key):
             if total <= self.max_bytes:
                 break
@@ -319,6 +335,8 @@ class PersonalPreviewCache:
                 pass
             total -= int(entry["size_bytes"])
             manifest.pop(key, None)
+            evicted = True
+        return evicted
 
 
 class PersonalPreviewService:
@@ -348,6 +366,12 @@ class PersonalPreviewService:
                 self._caches[library_id] = cache
             return cache
 
+    def flush(self) -> None:
+        with self._lock:
+            caches = list(self._caches.values())
+        for cache in caches:
+            cache.flush()
+
     def make_sink(self, library_id: str, generation_id: str = "pending"):
         """Return an optional preview_sink callback for prepare_library."""
         cache = self.cache_for(library_id)
@@ -359,21 +383,23 @@ class PersonalPreviewService:
 
                 window_fp = ordered_video_window_fingerprint(window)
             sample_id = getattr(frame, "sample_id", None) or getattr(frame, "frame_id", None)
-            for profile in ("CARD", "SELECTED"):
-                cache.put_derivative(
-                    generation_id=generation_id,
-                    source_revision_id=entry.source_revision_id,
-                    source_sha256=entry.sha256,
-                    stream_index=window.stream_index,
-                    window_fingerprint=window_fp,
-                    sample_id=sample_id,
-                    pts=frame.pts,
-                    timebase_num=window.timebase_num,
-                    timebase_den=window.timebase_den,
-                    profile=profile,
-                    raw_frame_bytes=raw_bytes,
-                )
+            with cache.batch_write():
+                for profile in ("CARD", "SELECTED"):
+                    cache.put_derivative(
+                        generation_id=generation_id,
+                        source_revision_id=entry.source_revision_id,
+                        source_sha256=entry.sha256,
+                        stream_index=window.stream_index,
+                        window_fingerprint=window_fp,
+                        sample_id=sample_id,
+                        pts=frame.pts,
+                        timebase_num=window.timebase_num,
+                        timebase_den=window.timebase_den,
+                        profile=profile,
+                        raw_frame_bytes=raw_bytes,
+                    )
 
+        sink.batch_write = cache.batch_write
         return sink
 
     @staticmethod
@@ -438,87 +464,38 @@ class PersonalPreviewService:
         window: dict,
         entry,
     ) -> list[PreviewRecord] | None:
-        from .personal_production import (
-            _assert_source_stable,
-            _open_pinned_source,
-            _stage_verified_copy,
-        )
-
         rel = entry.relative_path
         if not isinstance(rel, str) or not rel:
             return None
         rel_path = Path(rel)
         if rel_path.is_absolute() or ".." in rel_path.parts:
             return None
-        path = root.path / rel_path
-        ffmpeg = os.environ.get("VIP_FFMPEG") or shutil.which("ffmpeg")
-        if not ffmpeg:
-            return None
-        stage_dir = self.state / "stage"
-        stage_dir.mkdir(exist_ok=True, mode=0o700)
-
-        raw_png: bytes | None = None
         try:
+            extractor = PinnedFrameExtractor(self.state / "stage", subprocess.run)
             with cache._semaphore:
-                fd, before = _open_pinned_source(path)
-                copy_dir = None
-                try:
-                    copy_dir, copy_path = _stage_verified_copy(fd, stage_dir, entry.sha256)
-                    staged_stat = os.lstat(copy_path)
-                    if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
-                        return None
-                    start_pts = int(window["start_pts"])
-                    tb_num = int(window["timebase_num"])
-                    tb_den = int(window["timebase_den"])
-                    seek_sec = max(0.0, (start_pts * tb_num) / float(tb_den))
-                    stream_idx = int(window["stream_index"])
-                    base_opts = [
-                        ffmpeg, "-v", "error",
-                        "-protocol_whitelist", "file",
-                        "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
-                    ]
-                    cmd = [
-                        *base_opts,
-                        "-ss", f"{seek_sec:.6f}",
-                        "-i", str(copy_path),
-                        "-map", f"0:{stream_idx}",
-                        "-frames:v", "1",
-                        "-f", "image2pipe",
-                        "-vcodec", "png",
-                        "pipe:1",
-                    ]
-                    proc = subprocess.run(cmd, capture_output=True, timeout=15)
-                    if proc.returncode == 0 and proc.stdout:
-                        raw_png = proc.stdout
-                    _assert_source_stable(fd, before)
-                finally:
-                    if copy_dir is not None:
-                        copy_dir.cleanup()
-                    os.close(fd)
+                raw_png = extractor.extract(root.path / rel_path, window, entry.sha256)
         except Exception:
             return None
-
         if not raw_png:
             return None
-
         sample_id = f"w-{window['window_fingerprint'][:16]}-p{int(window['start_pts'])}"
         records: list[PreviewRecord] = []
         try:
-            for profile in ("CARD", "SELECTED"):
-                rec = cache.put_derivative(
-                    generation_id=manifest.sha256,
-                    source_revision_id=entry.source_revision_id,
-                    source_sha256=entry.sha256,
-                    stream_index=int(window["stream_index"]),
-                    window_fingerprint=window["window_fingerprint"],
-                    sample_id=sample_id,
-                    pts=int(window["start_pts"]),
-                    timebase_num=int(window["timebase_num"]),
-                    timebase_den=int(window["timebase_den"]),
-                    profile=profile,
-                    raw_frame_bytes=raw_png,
-                )
-                records.append(rec)
+            with cache.batch_write():
+                for profile in ("CARD", "SELECTED"):
+                    records.append(cache.put_derivative(
+                        generation_id=manifest.sha256,
+                        source_revision_id=entry.source_revision_id,
+                        source_sha256=entry.sha256,
+                        stream_index=int(window["stream_index"]),
+                        window_fingerprint=window["window_fingerprint"],
+                        sample_id=sample_id,
+                        pts=int(window["start_pts"]),
+                        timebase_num=int(window["timebase_num"]),
+                        timebase_den=int(window["timebase_den"]),
+                        profile=profile,
+                        raw_frame_bytes=raw_png,
+                    ))
         except Exception:
             return None
         return records

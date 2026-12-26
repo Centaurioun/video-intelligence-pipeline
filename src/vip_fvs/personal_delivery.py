@@ -260,11 +260,58 @@ class DeliveryService(LibraryManagement):
             jobs.close()
 
 
-def resolve_playback(root, occurrence, revision, window, *, stage: Path | None = None):
+def _run_ffprobe(target: str, *, pass_fd: int | None = None) -> bytes:
     import subprocess
-    from .personal_production import (
-        _assert_source_stable, _open_pinned_source, _stage_verified_copy, stream_timing,
+    kwargs = {}
+    if pass_fd is not None:
+        os.lseek(pass_fd, 0, os.SEEK_SET)
+        kwargs["pass_fds"] = (pass_fd,)
+    return subprocess.check_output(
+        [
+            os.environ["VIP_FFPROBE"], "-v", "error",
+            "-protocol_whitelist", "file",
+            "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
+            "-select_streams", "V:0",
+            "-show_entries", "stream=index,time_base,start_pts,duration_ts",
+            "-of", "json", target,
+        ],
+        timeout=15,
+        **kwargs,
     )
+
+
+def _verify_playback_digest(fd: int, window: dict, stage: Path | None) -> str | None:
+    from .personal_production import _verify_fd_sha256
+    expected_sha256 = window.get("source_sha256")
+    has_digest = isinstance(expected_sha256, str) and bool(expected_sha256)
+    if stage is not None and not has_digest:
+        raise ValueError("STALE_PLAYBACK_SOURCE")
+    if has_digest:
+        _verify_fd_sha256(fd, expected_sha256)
+    return expected_sha256 if has_digest else None
+
+
+def _probe_pinned_playback(fd: int, path: Path, stage: Path | None, expected_sha256: str | None) -> bytes:
+    import subprocess
+    from .personal_production import _record_dev_fd_fallback, _stage_verified_copy
+    try:
+        return _run_ffprobe(f"/dev/fd/{fd}", pass_fd=fd)
+    except subprocess.CalledProcessError:
+        if stage is None:
+            return _run_ffprobe(str(path))
+        _record_dev_fd_fallback("resolve_playback")
+        copy_dir, copy_path = _stage_verified_copy(fd, stage, expected_sha256)
+        try:
+            staged_stat = os.lstat(copy_path)
+            if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
+                raise ValueError("INVALID_STAGING_FILE")
+            return _run_ffprobe(str(copy_path))
+        finally:
+            copy_dir.cleanup()
+
+
+def resolve_playback(root, occurrence, revision, window, *, stage: Path | None = None):
+    from .personal_production import _assert_source_stable, _open_pinned_source, stream_timing
     rel = window.get("relative_path")
     if not isinstance(rel, str) or not rel:
         raise ValueError("STALE_PLAYBACK_SOURCE")
@@ -273,22 +320,9 @@ def resolve_playback(root, occurrence, revision, window, *, stage: Path | None =
         raise ValueError("STALE_PLAYBACK_SOURCE")
     path = root.path / rel_path
     fd, before = _open_pinned_source(path)
-    copy_dir = None
     try:
-        probe_target = path
-        if stage is not None:
-            expected_sha256 = window.get("source_sha256")
-            if not isinstance(expected_sha256, str) or not expected_sha256:
-                raise ValueError("STALE_PLAYBACK_SOURCE")
-            copy_dir, copy_path = _stage_verified_copy(fd, stage, expected_sha256)
-            staged_stat = os.lstat(copy_path)
-            if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
-                raise ValueError("INVALID_STAGING_FILE")
-            probe_target = copy_path
-        raw = subprocess.check_output([os.environ["VIP_FFPROBE"], "-v", "error",
-            "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
-            "-select_streams", "V:0", "-show_entries", "stream=index,time_base,start_pts,duration_ts",
-            "-of", "json", str(probe_target)], timeout=15)
+        expected_sha256 = _verify_playback_digest(fd, window, stage)
+        raw = _probe_pinned_playback(fd, path, stage, expected_sha256)
         stream, = json.loads(raw)["streams"]
         tb, start, end = stream_timing(stream)
         if (stream["index"] != window["stream_index"] or not start <= window["start_pts"] < end
@@ -300,8 +334,6 @@ def resolve_playback(root, occurrence, revision, window, *, stage: Path | None =
                     relative_pts=window["start_pts"] - start,
                     timebase_num=tb.numerator, timebase_den=tb.denominator)
     finally:
-        if copy_dir is not None:
-            copy_dir.cleanup()
         os.close(fd)
 
 

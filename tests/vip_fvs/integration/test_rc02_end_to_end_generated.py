@@ -1166,7 +1166,7 @@ def test_personal_preview_does_not_substitute_untimed_first_frame_after_seek_fai
     )
 
     assert result is None
-    assert calls == ["timestamp-directed"]
+    assert calls == ["timestamp-directed", "timestamp-directed"]
 
 
 def test_9_a4_library_playback_enriches_relative_path_and_fails_closed_on_drift(
