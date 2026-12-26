@@ -1035,7 +1035,7 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
 def _siglip2_runtime_space_fields(
     is_siglip2: bool, args: Any
 ) -> tuple[str | None, str | None, int | None]:
-    from persistent_local_index.siglip2_native import siglip2_runtime_space_fields
+    from persistent_local_index.siglip2_runtime_space import siglip2_runtime_space_fields
 
     return siglip2_runtime_space_fields(is_siglip2, args)
 

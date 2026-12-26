@@ -38,8 +38,8 @@ from persistent_local_index.search import query_generation
 from persistent_local_index.siglip2_native import (
     AUTHENTIC_TEXT_CONTRACT,
     PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
-    siglip2_runtime_space_fields,
 )
+from persistent_local_index.siglip2_runtime_space import siglip2_runtime_space_fields
 
 FIXED_SAMPLING_INTERVAL_SECONDS = 4.5
 
