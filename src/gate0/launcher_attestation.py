@@ -1,7 +1,10 @@
 """Single-source launcher policy materialisation and sandbox attestation transport."""
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -182,22 +185,44 @@ def sentinel_ledger_events(*, run_id: str, attempt_id: str, policy_decision_id: 
       "decision": "DENY", "outcome": "BLOCKED", "destination": d, "protocol": p, "attempted_bytes": 1, "transmitted_bytes": 0, "payload": None}
       for p, d in (("DNS", "dns://sentinel.invalid"), ("HTTP_PROXY", "http://proxy.invalid"), ("PROVIDER", "https://provider.invalid"), ("LOOPBACK", "http://127.0.0.1")))
 
+_PROBE_TIMEOUT_SECONDS = 5.0
+
+
+def _read_binary_version(path: Path) -> str:
+    if not os.access(path, os.X_OK):
+        return "NOT_OBSERVED"
+    try:
+        completed = subprocess.run(
+            [str(path), "--version"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=_PROBE_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return "NOT_OBSERVED"
+    lines = completed.stdout.splitlines()
+    return lines[0] if lines else "NOT_OBSERVED"
+
+
+def probe_binary(path: Path) -> tuple[str, str]:
+    """Return observed version string and SHA-256 digest for a host binary."""
+    if not path.is_file():
+        raise OSError(str(path))
+    version = _read_binary_version(path)
+    return version.removeprefix("Python "), hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def main() -> None:
     """Materialise and immediately execute the validated final launcher."""
-    import os
-    import sys
     if len(sys.argv) != 7:
         raise SystemExit(20)
     repo, inp, out, run_id, stage, run_dir = sys.argv[1:]
     config_path = Path(repo) / "config/gate0/default.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
     context = {"repo_root": repo, "input_root": inp, "output_root": out, "run_id": run_id, "stage": stage, "run_dir": run_dir}
-    def probe(path: Path) -> tuple[str, str]:
-        import hashlib
-        if not path.is_file(): raise OSError(str(path))
-        version = os.popen(f"{path} --version 2>/dev/null").read().splitlines()[0] if os.access(path, os.X_OK) else "NOT_OBSERVED"
-        return version.removeprefix("Python "), hashlib.sha256(path.read_bytes()).hexdigest()
-    launch(context, config, binary_probe=probe, execv=os.execv)
+    launch(context, config, binary_probe=probe_binary, execv=os.execv)
 
 if __name__ == "__main__":
     try: main()

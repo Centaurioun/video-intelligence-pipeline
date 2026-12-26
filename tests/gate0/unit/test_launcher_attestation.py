@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
+import stat
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 
@@ -138,3 +141,87 @@ def test_launch_execs_exact_last_validated_final_argv(monkeypatch):
 
     assert len(validated) >= 2
     assert executed == [validated[-1]]
+
+
+def _write_probe_script(path: Path, body: str, *, executable: bool = True) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body, encoding="utf-8")
+    mode = stat.S_IRUSR | stat.S_IWUSR | (stat.S_IXUSR if executable else 0)
+    path.chmod(mode)
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_probe_binary_handles_spaces_and_shell_metacharacters_without_shell(tmp_path: Path):
+    marker = tmp_path / "injected.marker"
+    binary = tmp_path / "dir with space" / f"tool;touch {marker.name}"
+    expected_digest = _write_probe_script(binary, "#!/bin/sh\necho 'bubblewrap 0.9.0'\n")
+
+    version, digest = launcher.probe_binary(binary)
+
+    assert version == "bubblewrap 0.9.0"
+    assert digest == expected_digest
+    assert not marker.exists()
+
+
+def test_probe_binary_strips_python_prefix(tmp_path: Path):
+    binary = tmp_path / "fake-python"
+    expected_digest = _write_probe_script(binary, "#!/bin/sh\necho 'Python 3.11.9'\n")
+
+    version, digest = launcher.probe_binary(binary)
+
+    assert version == "3.11.9"
+    assert digest == expected_digest
+
+
+def test_probe_binary_returns_not_observed_on_empty_stdout_and_stderr_only(tmp_path: Path):
+    binary = tmp_path / "silent-tool"
+    expected_digest = _write_probe_script(binary, "#!/bin/sh\necho 'err only' >&2\nexit 1\n")
+
+    version, digest = launcher.probe_binary(binary)
+
+    assert version == "NOT_OBSERVED"
+    assert digest == expected_digest
+
+
+def test_probe_binary_returns_not_observed_for_non_executable_file(tmp_path: Path):
+    non_exec = tmp_path / "data-file"
+    expected_digest = _write_probe_script(non_exec, "not executable\n", executable=False)
+
+    version, digest = launcher.probe_binary(non_exec)
+
+    assert version == "NOT_OBSERVED"
+    assert digest == expected_digest
+
+
+def test_probe_binary_raises_oserror_for_missing_file(tmp_path: Path):
+    missing = tmp_path / "does-not-exist"
+    with pytest.raises(OSError):
+        launcher.probe_binary(missing)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        subprocess.TimeoutExpired(cmd=["/fake/bin", "--version"], timeout=5.0),
+        OSError("exec format error"),
+    ],
+)
+def test_probe_binary_returns_not_observed_on_subprocess_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: Exception
+):
+    binary = tmp_path / "hanging-tool"
+    expected_digest = _write_probe_script(binary, "#!/bin/sh\necho 'ok'\n")
+
+    def raising_run(*args, **kwargs):
+        assert kwargs.get("shell") is not True
+        assert kwargs.get("stdin") == subprocess.DEVNULL
+        assert kwargs.get("timeout") == 5.0
+        raise error
+
+    monkeypatch.setattr(launcher.subprocess, "run", raising_run)
+
+    version, digest = launcher.probe_binary(binary)
+
+    assert version == "NOT_OBSERVED"
+    assert digest == expected_digest
+
