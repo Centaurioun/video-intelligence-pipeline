@@ -42,6 +42,16 @@ private final class EnrollmentTestHarness {
         try AuthorityKeyStore.enroll(dependencies: makeDependencies())
     }
 
+    func expectRefusal(
+        _ expected: AuthorityRefusal,
+        deleted: [String] = [],
+        restored: [Int32] = [SIGINT, SIGTERM]
+    ) {
+        #expect(throws: expected) { try enroll() }
+        #expect(deletedKeys == deleted)
+        #expect(restoredSignals == restored)
+    }
+
     private func makeSignalHooks() -> EnrollmentSignalGuard.Hooks {
         let liveHooks = EnrollmentSignalGuard.Hooks.live
         return EnrollmentSignalGuard.Hooks(
@@ -142,104 +152,69 @@ struct AuthorityKeyStoreEnrollmentTests {
         #expect(confirmIndex < createIndex)
     }
 
-    @Test func cancellationDuringConfirmationCreatesNoKeyAndRestoresHandlers() {
-        let harness = EnrollmentTestHarness()
-        harness.onConfirm = { _ in throw AuthorityRefusal.cancelled }
+    @Test func preCreationCancellationAndSignalCreateNoKey() {
+        let cancelHarness = EnrollmentTestHarness()
+        cancelHarness.onConfirm = { _ in throw AuthorityRefusal.cancelled }
+        cancelHarness.expectRefusal(.cancelled)
+        #expect(!cancelHarness.createdKey)
 
-        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
-        #expect(!harness.createdKey)
-        #expect(harness.deletedKeys.isEmpty)
-        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
+        let signalHarness = EnrollmentTestHarness()
+        signalHarness.onConfirm = { $0.terminated = true }
+        signalHarness.expectRefusal(.cancelled)
+        #expect(!signalHarness.createdKey)
     }
 
-    @Test func signalBeforeCreationPreventsKeyCreationAndRestoresHandlers() {
-        let harness = EnrollmentTestHarness()
-        harness.onConfirm = { $0.terminated = true }
-
-        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
-        #expect(!harness.createdKey)
-        #expect(harness.deletedKeys.isEmpty)
-        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
-    }
-
-    @Test func signalDuringKeyCreationFailureThrowsCancelledWithoutDelete() {
-        let harness = EnrollmentTestHarness()
-        harness.onCreateKey = {
+    @Test func signalDuringKeyCreationHandlesFailureAndSuccessRollback() {
+        let failedCreate = EnrollmentTestHarness()
+        failedCreate.onCreateKey = {
             $0.terminated = true
             throw AuthorityRefusal.secureEnclaveUnavailable
         }
+        failedCreate.expectRefusal(.cancelled)
 
-        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
-        #expect(harness.deletedKeys.isEmpty)
-        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
-    }
-
-    @Test func signalDuringKeyCreationSuccessRollsBackAndThrowsCancelled() {
-        let harness = EnrollmentTestHarness()
-        harness.onCreateKey = {
+        let createdThenSignalled = EnrollmentTestHarness()
+        createdThenSignalled.onCreateKey = {
             $0.terminated = true
             return "created-key"
         }
-
-        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
-        #expect(!harness.extractedKey)
-        #expect(harness.deletedKeys == [EnrollmentTestHarness.sampleKeyReference])
-        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
+        createdThenSignalled.expectRefusal(.cancelled, deleted: [EnrollmentTestHarness.sampleKeyReference])
+        #expect(!createdThenSignalled.extractedKey)
     }
 
-    @Test func signalAfterCreationBeforePublicationRollsBackAndThrowsCancelled() {
-        let harness = EnrollmentTestHarness()
-        harness.onComputeFingerprint = {
+    @Test func signalAndErrorsAfterCreationRollBackKey() {
+        let expectedDeleted = [EnrollmentTestHarness.sampleKeyReference]
+
+        let signalBeforePublish = EnrollmentTestHarness()
+        signalBeforePublish.onComputeFingerprint = {
             $0.terminated = true
             return EnrollmentTestHarness.sampleFingerprint
         }
+        signalBeforePublish.expectRefusal(.cancelled, deleted: expectedDeleted)
 
-        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
-        #expect(harness.deletedKeys == [EnrollmentTestHarness.sampleKeyReference])
-        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
-    }
+        let extractError = EnrollmentTestHarness()
+        extractError.onExtractPublicKey = { _ in throw AuthorityRefusal.invalidPublicKey }
+        extractError.expectRefusal(.invalidPublicKey, deleted: expectedDeleted)
 
-    @Test func postCreationExtractionErrorRollsBackAndPreservesRefusal() {
-        let harness = EnrollmentTestHarness()
-        harness.onExtractPublicKey = { _ in throw AuthorityRefusal.invalidPublicKey }
-
-        #expect(throws: AuthorityRefusal.invalidPublicKey) { try harness.enroll() }
-        #expect(harness.deletedKeys == [EnrollmentTestHarness.sampleKeyReference])
-        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
-    }
-
-    @Test func deleteNewKeyFailureDuringRollbackThrowsKeychainFailure() {
-        let harness = EnrollmentTestHarness()
-        harness.deleteSucceeds = false
-        harness.onCreateKey = {
+        let deleteFailed = EnrollmentTestHarness()
+        deleteFailed.deleteSucceeds = false
+        deleteFailed.onCreateKey = {
             $0.terminated = true
             return "created-key"
         }
-
-        #expect(throws: AuthorityRefusal.keychainFailure) { try harness.enroll() }
-        #expect(harness.deletedKeys == [EnrollmentTestHarness.sampleKeyReference])
-        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
+        deleteFailed.expectRefusal(.keychainFailure, deleted: expectedDeleted)
     }
 
-    @Test func partialSigactionInstallFailureFailsClosedAndRestoresInstalledHandler() {
-        let harness = EnrollmentTestHarness()
-        harness.failInstallOnSignal = SIGINT
+    @Test func sigactionInstallFailureFailsClosedAndRestoresPartialHandlers() {
+        let firstFailed = EnrollmentTestHarness()
+        firstFailed.failInstallOnSignal = SIGTERM
+        firstFailed.expectRefusal(.nativeCryptoFailure, restored: [])
+        #expect(!firstFailed.confirmed && !firstFailed.createdKey)
 
-        #expect(throws: AuthorityRefusal.nativeCryptoFailure) { try harness.enroll() }
-        #expect(!harness.confirmed)
-        #expect(!harness.createdKey)
-        #expect(harness.restoredSignals == [SIGTERM])
-        #expect(harness.restoredFlags == [SIGTERM * 10])
-    }
-
-    @Test func firstSigactionInstallFailureFailsClosedWithoutSpuriousRestore() {
-        let harness = EnrollmentTestHarness()
-        harness.failInstallOnSignal = SIGTERM
-
-        #expect(throws: AuthorityRefusal.nativeCryptoFailure) { try harness.enroll() }
-        #expect(!harness.confirmed)
-        #expect(!harness.createdKey)
-        #expect(harness.restoredSignals.isEmpty)
+        let secondFailed = EnrollmentTestHarness()
+        secondFailed.failInstallOnSignal = SIGINT
+        secondFailed.expectRefusal(.nativeCryptoFailure, restored: [SIGTERM])
+        #expect(!secondFailed.confirmed && !secondFailed.createdKey)
+        #expect(secondFailed.restoredFlags == [SIGTERM * 10])
     }
 
     @Test func directCHandlerCallbackSetsAtomicFlagAndTriggersRollback() {
@@ -252,9 +227,7 @@ struct AuthorityKeyStoreEnrollmentTests {
             return "created-key"
         }
 
-        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
-        #expect(harness.deletedKeys == [EnrollmentTestHarness.sampleKeyReference])
-        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
+        harness.expectRefusal(.cancelled, deleted: [EnrollmentTestHarness.sampleKeyReference])
         #expect(!EnrollmentSignalGuard.Hooks.live.hasReceivedSignal())
     }
 }
