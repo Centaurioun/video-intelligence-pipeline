@@ -964,6 +964,12 @@ def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
                     {"library_id": env["library_id"], "query": "ballet leap", "top_k": 5},
                 )
                 assert searched["status"] == "OK", searched
+                matched_hit = next(
+                    h for h in searched["result"]["hits"]
+                    if h["occurrence_id"] == binding["occurrence_id"]
+                    and h["window_fingerprint"] == window["window_fingerprint"]
+                )
+                swift_hit["search_receipt"] = matched_hit["search_receipt"]
             finally:
                 service.client = None
                 search_client.close()
@@ -1438,7 +1444,7 @@ def test_10_rc03_bridge_staged_search_collection_hitkey_provenance_parity(
         rejected_code = rejected.get("error_code") or (rejected.get("result") or {}).get("error_code")
         assert rejected_code == "COLLECTION_WINDOW_REFERENCE_UNVERIFIED", rejected
 
-        # 2. Search stages authentic provenance; save without query binds canonical HitKey
+        # 2. Search mints server-owned receipt; save without query binds canonical HitKey
         searched = _bridge_call(
             server,
             "library_search",
@@ -1446,8 +1452,18 @@ def test_10_rc03_bridge_staged_search_collection_hitkey_provenance_parity(
         )
         assert searched["status"] == "OK", searched
         search_res = searched["result"]
+        hit_item = search_res["hits"][0]
+        assert isinstance(hit_item.get("search_receipt"), str) and hit_item["search_receipt"].startswith("sr-")
 
-        added = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": swift_hit})
+        # Without search_receipt, even after search, save fails closed (no unkeyed recovery)
+        no_receipt = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": swift_hit})
+        assert no_receipt["status"] == "ERROR", no_receipt
+        assert (no_receipt.get("error_code") or (no_receipt.get("result") or {}).get("error_code")) == (
+            "COLLECTION_WINDOW_REFERENCE_UNVERIFIED"
+        )
+
+        receipt_hit = dict(swift_hit, search_receipt=hit_item["search_receipt"])
+        added = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": receipt_hit})
         assert added["status"] == "OK", added
         ref = added["result"]["reference"]
         assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
