@@ -16,7 +16,6 @@ import errno
 from fractions import Fraction
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -30,6 +29,10 @@ from gate3.fixturegen import build_mp4, sample_deltas_from_pts
 from gate3.refinement import is_binding_eligible
 import numpy as np
 from persistent_local_index import model_space, storage
+from vip_fvs._reels_journey_inputs import (
+    JourneyInputSpec,
+    validate_journey_inputs,
+)
 from vip_fvs.candidate_quality import (
     CandidateQualityConfig,
     diversify_candidates,
@@ -738,81 +741,6 @@ def _mark_stage_completed(
     return _persist_journal(journal_path, journal, root=root)
 
 
-def _parse_window_string(text: str) -> Fraction:
-    stripped = text.strip()
-    if not stripped:
-        raise ReelsJourneyRefusal(
-            JOURNEY_INPUT_PIN_MISMATCH,
-            "near_duplicate_window_seconds must be a non-negative rational value",
-        )
-    try:
-        return Fraction(stripped)
-    except (ValueError, ZeroDivisionError) as exc:
-        raise ReelsJourneyRefusal(
-            JOURNEY_INPUT_PIN_MISMATCH,
-            f"near_duplicate_window_seconds is invalid: {text!r}",
-        ) from exc
-
-
-def _coerce_window_tuple(value: tuple[Any, Any]) -> Fraction:
-    num, den = value
-    if type(num) is not int or type(den) is not int or den <= 0:
-        raise ReelsJourneyRefusal(
-            JOURNEY_INPUT_PIN_MISMATCH,
-            "near_duplicate_window_seconds tuple must be (int, positive int)",
-        )
-    return Fraction(num, den)
-
-
-def _coerce_window_number(value: int | float) -> Fraction:
-    if isinstance(value, int):
-        return Fraction(value, 1)
-    if not math.isfinite(value):
-        raise ReelsJourneyRefusal(
-            JOURNEY_INPUT_PIN_MISMATCH,
-            "near_duplicate_window_seconds must be finite",
-        )
-    return Fraction(str(value))
-
-
-def _coerce_window_fraction(
-    value: Fraction | tuple[int, int] | str | int | float,
-) -> Fraction:
-    if isinstance(value, bool):
-        raise ReelsJourneyRefusal(
-            JOURNEY_INPUT_PIN_MISMATCH,
-            "near_duplicate_window_seconds must not be bool",
-        )
-    if isinstance(value, Fraction):
-        return value
-    if isinstance(value, tuple) and len(value) == 2:
-        return _coerce_window_tuple(value)
-    if isinstance(value, (int, float)):
-        return _coerce_window_number(value)
-    if isinstance(value, str):
-        return _parse_window_string(value)
-    raise ReelsJourneyRefusal(
-        JOURNEY_INPUT_PIN_MISMATCH,
-        "near_duplicate_window_seconds must be Fraction, (num, den), int, float, or str",
-    )
-
-
-def _resolve_near_duplicate_window_seconds(
-    value: Fraction | tuple[int, int] | str | int | float | None,
-) -> Fraction:
-    resolved = (
-        Fraction(str(model_space.SAMPLING_INTERVAL_SECONDS))
-        if value is None
-        else _coerce_window_fraction(value)
-    )
-    if resolved < 0:
-        raise ReelsJourneyRefusal(
-            JOURNEY_INPUT_PIN_MISMATCH,
-            "near_duplicate_window_seconds must be non-negative",
-        )
-    return resolved
-
-
 def run_generated_reels_journey(
     output_root: str | Path,
     *,
@@ -826,45 +754,22 @@ def run_generated_reels_journey(
     external_sources: Sequence[str | Path] | None = None,
 ) -> dict[str, Any]:
     """Execute or resume the cohesive generated-only 6-stage Reels rough-cut operator journey."""
-    if external_sources:
-        raise ReelsJourneyRefusal(
-            JOURNEY_UNATTESTED_SOURCE_REFUSED,
-            "arbitrary external source video files are refused; journey is generated/synthetic-only",
-        )
-    if not isinstance(query, str) or not query.strip():
-        raise ReelsJourneyRefusal(JOURNEY_INPUT_PIN_MISMATCH, "query must be a non-empty string")
-    if isinstance(seed, bool) or not isinstance(seed, int):
-        raise ReelsJourneyRefusal(JOURNEY_INPUT_PIN_MISMATCH, "seed must be an exact integer")
-    if isinstance(target_duration_seconds, bool) or not isinstance(target_duration_seconds, int) or target_duration_seconds <= 0:
-        raise ReelsJourneyRefusal(
-            JOURNEY_INPUT_PIN_MISMATCH, "target_duration_seconds must be a positive integer"
-        )
-    if isinstance(requested_variant_count, bool) or not isinstance(requested_variant_count, int) or requested_variant_count < 1:
-        raise ReelsJourneyRefusal(
-            JOURNEY_INPUT_PIN_MISMATCH, "requested_variant_count must be a positive integer"
-        )
-    if stop_after_stage is not None and stop_after_stage not in JOURNEY_STAGES:
-        raise ReelsJourneyRefusal(
-            JOURNEY_STAGE_INVALID, f"stop_after_stage must be one of {JOURNEY_STAGES}"
-        )
-
-    resolved_near_dup_window = _resolve_near_duplicate_window_seconds(
-        near_duplicate_window_seconds
+    resolved_near_dup_window, input_pins = validate_journey_inputs(
+        JourneyInputSpec(
+            query=query,
+            seed=seed,
+            target_duration_seconds=target_duration_seconds,
+            requested_variant_count=requested_variant_count,
+            near_duplicate_window_seconds=near_duplicate_window_seconds,
+            stop_after_stage=stop_after_stage,
+            external_sources=external_sources,
+        ),
+        valid_stages=JOURNEY_STAGES,
+        refusal_cls=ReelsJourneyRefusal,
     )
 
     root = _validate_and_prepare_output_root(output_root, resume=resume)
     journal_path = root / "journey_journal.json"
-    input_pins = {
-        "query": query.strip(),
-        "seed": seed,
-        "target_duration_seconds": target_duration_seconds,
-        "requested_variant_count": requested_variant_count,
-        "near_duplicate_window_seconds": {
-            "numerator": resolved_near_dup_window.numerator,
-            "denominator": resolved_near_dup_window.denominator,
-        },
-        "synthetic_only": True,
-    }
     journal = _load_or_init_journal(
         journal_path,
         root=root,
