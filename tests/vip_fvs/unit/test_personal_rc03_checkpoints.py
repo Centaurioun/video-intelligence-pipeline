@@ -42,7 +42,8 @@ class _ScaleOwner:
         return [[0.6, 0.8] for _ in videos]
 
 
-def _make_synthetic_unit_and_cov(entry, spec, base_window, bindings, idx: int):
+def _make_synthetic_unit_and_cov(template: tuple, idx: int):
+    entry, spec, base_window, bindings = template
     payload = f"frame-{idx}".encode()
     digest = hashlib.sha256(payload).hexdigest()
     frame = OrderedVideoFrame(f"f-{idx}", idx * 1000, digest, payload)
@@ -80,7 +81,8 @@ def _build_synthetic_dataset(tmp_path: Path, count: int):
     inventory = scan_inventory(root)
     entry = inventory.entries[0]
     spec, base_window, bindings = _generated_video_spec(entry, b"frame-0")
-    pairs = [_make_synthetic_unit_and_cov(entry, spec, base_window, bindings, i) for i in range(count)]
+    template = (entry, spec, base_window, bindings)
+    pairs = [_make_synthetic_unit_and_cov(template, i) for i in range(count)]
     units = tuple(u for u, _ in pairs)
     spec = replace(spec, expected_coverage=tuple(c for _, c in pairs))
     return lib_id, root, inventory, spec, units

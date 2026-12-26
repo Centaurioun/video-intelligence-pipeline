@@ -102,8 +102,9 @@ class JobRunOptions:
     metrics: dict[str, int] | None = None
 
 
-def _execute_in_live_session(env: JobEnv, job_id: str, sock: Path,
+def _execute_in_live_session(env: JobEnv, session: tuple[str, Path],
                              paths_identity_units: tuple, opts: JobRunOptions) -> None:
+    job_id, sock = session
     paths, identity, units = paths_identity_units
     with live_index_execution(env.jobs, job_id, sock, production_release()) as live:
         with open_video_revision(paths, identity, create=True) as store:
@@ -127,7 +128,7 @@ def run_production_job(env: JobEnv, spec_units: tuple, guardian,
         sock = Path(td) / "owner"
         controller = PersonalModelController(sock, guardian, production_release())
         try:
-            _execute_in_live_session(env, job.job_id, sock, (paths, identity, units), opts)
+            _execute_in_live_session(env, (job.job_id, sock), (paths, identity, units), opts)
             manifest = publish(
                 env.index, env.root, env.inventory, env.jobs, job.job_id, identity,
                 expected_current=opts.prior,

@@ -2,16 +2,26 @@
 from dataclasses import dataclass
 import io
 from pathlib import Path
-import struct
-import zlib
 
 from PIL import Image
 
+from ._personal_production_png import (
+    MAX_PRODUCTION_WINDOWS_PER_BATCH,
+    _decode_video_batch,
+    _validate_png_chunks,
+    parse_png,
+)
+from ._personal_production_staging import (
+    FRAME_LIMIT,
+    STAGING_BUDGET_BYTES,
+    WINDOW_LIMIT,
+    ReusedFrame,
+    StagedFrame,
+    _load_or_decode_group,
+    _staged_dir_bytes,
+)
+
 FRAME_PROFILE = "vip-rgb8-png-lanczos-fit512-no-upscale-level6-v1"
-FRAME_LIMIT = 1 << 20
-WINDOW_LIMIT = 4 * FRAME_LIMIT
-STAGING_BUDGET_BYTES = 1 << 30
-MAX_PRODUCTION_WINDOWS_PER_BATCH = 4
 
 
 @dataclass(frozen=True)
@@ -39,76 +49,6 @@ def prepare_png(data: bytes) -> bytes:
         return out.getvalue()
 
 
-def _validate_png_prefix(data: bytes) -> None:
-    if type(data) is not bytes or not 57 <= len(data) <= FRAME_LIMIT:
-        raise ValueError("INVALID_FRAME")
-    if data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
-        raise ValueError("INVALID_FRAME")
-
-
-def _validate_png_ihdr(data: bytes) -> tuple[int, int]:
-    _validate_png_prefix(data)
-    width, height = struct.unpack_from(">II", data, 16)
-    if not 1 <= width <= 512:
-        raise ValueError("INVALID_FRAME_PROFILE")
-    if not 1 <= height <= 512:
-        raise ValueError("INVALID_FRAME_PROFILE")
-    if data[24:29] != b"\x08\x02\0\0\0":
-        raise ValueError("INVALID_FRAME_PROFILE")
-    return width, height
-
-
-def _read_png_chunk(data: bytes, pos: int) -> tuple[bytes, int, int]:
-    length, kind = struct.unpack_from(">I4s", data, pos)
-    end = pos + 8 + length
-    if end + 4 > len(data):
-        raise ValueError("INVALID_CHUNK")
-    if zlib.crc32(data[pos + 4:end]) != struct.unpack_from(">I", data, end)[0]:
-        raise ValueError("INVALID_CHUNK")
-    return kind, length, end + 4
-
-
-def _finish_png_iend(length: int, next_pos: int, total_len: int, has_idat: bool) -> None:
-    if length != 0 or next_pos != total_len:
-        raise ValueError("UNSUPPORTED_CHUNK")
-    if not has_idat:
-        raise ValueError("INVALID_FRAME_LENGTH")
-
-
-def _validate_png_chunks(data: bytes) -> tuple[int, int]:
-    """Validate non-interlaced, metadata-free RGB8 PNG framing and chunk CRCs."""
-    width, height = _validate_png_ihdr(data)
-    pos = 8
-    has_idat = False
-    while pos + 12 <= len(data):
-        kind, length, next_pos = _read_png_chunk(data, pos)
-        if kind == b"IEND":
-            _finish_png_iend(length, next_pos, len(data), has_idat)
-            return width, height
-        if kind == b"IDAT":
-            has_idat = True
-            pos = next_pos
-            continue
-        if pos != 8:
-            raise ValueError("UNSUPPORTED_CHUNK")
-        pos = next_pos
-    raise ValueError("INCOMPLETE_FRAME")
-
-
-def parse_png(data: bytes) -> Image.Image:
-    """Accept only the non-interlaced, metadata-free RGB8 encoder profile in one decode pass."""
-    width, height = _validate_png_chunks(data)
-    try:
-        image = Image.open(io.BytesIO(data), formats=["PNG"])
-        image.load()
-    except (OSError, SyntaxError, ValueError, zlib.error) as error:
-        raise ValueError("INVALID_PIXELS") from error
-    if image.mode != "RGB" or image.size != (width, height):
-        image.close()
-        raise ValueError("INVALID_FRAME_LENGTH")
-    return image
-
-
 def validate_window(frames):
     if type(frames) not in (tuple, list) or not 1 <= len(frames) <= 4:
         raise ValueError("INVALID_FRAME_COUNT")
@@ -119,34 +59,6 @@ def validate_window(frames):
     for payload in frames:
         parse_png(payload).close()
     return tuple(frames)
-
-
-@dataclass(frozen=True)
-class ReusedFrame:
-    """Marker for a frame whose window vector is reused from a verified prior generation."""
-    digest: str
-
-
-@dataclass(frozen=True)
-class StagedFrame:
-    path: Path
-    digest: str
-    deferred: bool = False
-
-    def read(self) -> bytes:
-        import hashlib
-        import os
-        import stat
-
-        fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, "rb") as stream:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid():
-                raise ValueError("INVALID_STAGING_FILE")
-            data = stream.read(FRAME_LIMIT + 1)
-        if len(data) > FRAME_LIMIT or hashlib.sha256(data).hexdigest() != self.digest:
-            raise ValueError("STAGING_DIGEST_MISMATCH")
-        return data
 
 
 def sample_budget(stage, *, budget_bytes: int = STAGING_BUDGET_BYTES):
@@ -432,56 +344,6 @@ _DETERMINISTIC_INPUT_ERRORS = frozenset({
 })
 
 
-def _decode_single_video_frame(value, max_b64: int):
-    import base64
-
-    if type(value) is not str or len(value) > max_b64:
-        raise ValueError("INVALID_FRAME")
-    raw = base64.b64decode(value, validate=True)
-    return parse_png(raw), len(raw)
-
-
-def _decode_single_video(video, max_b64: int, opened: list) -> tuple[list, int]:
-    if type(video) is not list or not 1 <= len(video) <= 4:
-        raise ValueError("INVALID_VIDEO")
-    win_frames = []
-    win_bytes = 0
-    for value in video:
-        img, raw_len = _decode_single_video_frame(value, max_b64)
-        opened.append(img)
-        win_frames.append(img)
-        win_bytes += raw_len
-        if win_bytes > WINDOW_LIMIT:
-            raise ValueError("INVALID_VIDEO")
-    return win_frames, win_bytes
-
-
-def _close_images(images: list) -> None:
-    for img in images:
-        img.close()
-
-
-def _decode_video_batch(videos):
-    if type(videos) is not list or not 1 <= len(videos) <= MAX_PRODUCTION_WINDOWS_PER_BATCH:
-        raise ValueError("INVALID_VIDEO")
-    max_b64 = ((FRAME_LIMIT + 2) // 3) * 4
-    batch_limit = MAX_PRODUCTION_WINDOWS_PER_BATCH * WINDOW_LIMIT
-    decoded_videos = []
-    opened = []
-    total_bytes = 0
-    try:
-        for video in videos:
-            win_frames, win_bytes = _decode_single_video(video, max_b64, opened)
-            total_bytes += win_bytes
-            if total_bytes > batch_limit:
-                raise ValueError("INVALID_VIDEO")
-            decoded_videos.append(win_frames)
-        return decoded_videos, opened
-    except Exception:
-        _close_images(opened)
-        raise
-
-
 def infer(model, request):
     import numpy as np
     from .personal_model_ipc import MAX_TEXT_BYTES
@@ -597,151 +459,6 @@ def validate_identity(identity):
         raise ValueError("INVALID_PERSONAL_PROFILE")
 
 
-def _rebind_frame(frame, stage: Path, move_to_stage: bool, seen_targets: set[Path]):
-    from dataclasses import replace
-    import os
-
-    payload = frame.payload
-    if type(payload) is not StagedFrame:
-        return frame, 0
-    target = stage / payload.digest
-    moved = 0
-    if not move_to_stage:
-        return replace(frame, payload=StagedFrame(target, payload.digest, deferred=True)), 0
-    if not target.exists() and payload.path.exists():
-        os.replace(payload.path, target)
-        if target not in seen_targets:
-            moved = target.stat().st_size
-            seen_targets.add(target)
-    return replace(frame, payload=StagedFrame(target, payload.digest, deferred=False)), moved
-
-
-def _rebind_staged_windows(windows, stage: Path, *, move_to_stage: bool):
-    from dataclasses import replace
-
-    rebound = []
-    moved_bytes = 0
-    seen_targets: set[Path] = set()
-    for window in windows:
-        new_frames = []
-        for frame in window.frames:
-            rebound_frame, moved = _rebind_frame(frame, stage, move_to_stage, seen_targets)
-            moved_bytes += moved
-            new_frames.append(rebound_frame)
-        rebound.append(replace(window, frames=tuple(new_frames)))
-    return tuple(rebound), moved_bytes
-
-
-def _evict_frame(frame, protected: set[Path]):
-    from dataclasses import replace
-
-    payload = frame.payload
-    if type(payload) is not StagedFrame or payload.deferred:
-        return frame, 0
-    freed = 0
-    if payload.path not in protected and payload.path.exists():
-        freed = payload.path.stat().st_size
-        payload.path.unlink(missing_ok=True)
-    return replace(frame, payload=StagedFrame(payload.path, payload.digest, deferred=True)), freed
-
-
-def _evict_unit_group(units, indices, protected: set[Path]) -> int:
-    from dataclasses import replace
-
-    freed = 0
-    for idx in indices:
-        unit = units[idx]
-        new_frames = []
-        for frame in unit.window.frames:
-            evicted_frame, delta = _evict_frame(frame, protected)
-            freed += delta
-            new_frames.append(evicted_frame)
-        units[idx] = replace(unit, window=replace(unit.window, frames=tuple(new_frames)))
-    return freed
-
-
-def _staged_dir_bytes(directory: Path) -> int:
-    return sum(item.stat().st_size for item in directory.iterdir() if item.is_file())
-
-
-def _emit_preview(preview_sink, first, window) -> None:
-    if preview_sink is None or not window.frames:
-        return
-    frame = window.frames[0]
-    if type(frame.payload) is ReusedFrame:
-        return
-    raw = frame.payload.read() if hasattr(frame.payload, "read") else frame.payload
-    preview_sink(entry=first, window=window, frame=frame, raw_bytes=raw)
-
-
-def _decode_source_group(root, first, staging_state: dict):
-    import os
-    import tempfile
-
-    stage = staging_state["stage"]
-    with tempfile.TemporaryDirectory(dir=stage) as src_tmp_name:
-        src_tmp = Path(src_tmp_name)
-        os.chmod(src_tmp, 0o700)
-        windows = decode_windows(root, first, src_tmp, staging_state["cancelled"])
-        for window in windows:
-            _emit_preview(staging_state["preview_sink"], first, window)
-        src_bytes = _staged_dir_bytes(src_tmp)
-        keep_on_disk = staging_state["retained_bytes"] + src_bytes <= staging_state["budget_bytes"]
-        return _rebind_staged_windows(windows, stage, move_to_stage=keep_on_disk), keep_on_disk
-
-
-def _unit_staged_paths(unit) -> list[Path]:
-    return [frame.payload.path for frame in unit.window.frames if type(frame.payload) is StagedFrame]
-
-
-def _protected_staged_paths(units, retained_groups: list[list[int]]) -> set[Path]:
-    paths: set[Path] = set()
-    for grp in retained_groups:
-        for idx in grp:
-            paths.update(_unit_staged_paths(units[idx]))
-    return paths
-
-
-def _evict_for_budget(units, staging_state: dict) -> None:
-    retained_groups = staging_state["retained_groups"]
-    threshold = staging_state["budget_bytes"] // 2
-    while retained_groups and staging_state["retained_bytes"] > threshold:
-        evict_indices = retained_groups.pop(0)
-        protected = _protected_staged_paths(units, retained_groups)
-        freed = _evict_unit_group(units, evict_indices, protected)
-        staging_state["retained_bytes"] = max(0, staging_state["retained_bytes"] - freed)
-
-
-def _load_reused_group(root, members, windows, metrics):
-    from .personal_library_inventory import verify_source_revision
-
-    for member in members:
-        verify_source_revision(root, member)
-    if metrics is not None:
-        metrics["reused_windows"] = metrics.get("reused_windows", 0) + len(windows)
-    return windows
-
-
-def _load_or_decode_group(root, source_sha256, members, staging_state: dict):
-    from .personal_library_inventory import verify_source_revision
-
-    prior_map = staging_state["prior_map"]
-    metrics = staging_state["metrics"]
-    if source_sha256 in prior_map:
-        return _load_reused_group(root, members, prior_map[source_sha256], metrics)
-    for member in members[1:]:
-        verify_source_revision(root, member)
-    _evict_for_budget(staging_state["units"], staging_state)
-    (windows, moved_bytes), kept = _decode_source_group(root, members[0], staging_state)
-    staging_state["retained_bytes"] += moved_bytes
-    if metrics is not None:
-        metrics["fresh_windows"] = metrics.get("fresh_windows", 0) + len(windows)
-    if kept:
-        start = len(staging_state["units"])
-        staging_state["retained_groups"].append(list(range(start, start + len(windows))))
-    return windows
-
-
 def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_sink=None,
                     prior_source_windows=None, staging_budget_bytes: int = STAGING_BUDGET_BYTES,
                     metrics: dict[str, int] | None = None):
@@ -761,9 +478,9 @@ def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_
                               source_sha256=entry.sha256, authorization_ref=reference))
     staging_state = dict(
         stage=stage, cancelled=cancelled, preview_sink=preview_sink,
-        prior_map=prior_source_windows or {}, budget_bytes=staging_budget_bytes,
-        metrics=metrics, retained_bytes=_staged_dir_bytes(stage),
-        retained_groups=[], units=units,
+        decode_fn=decode_windows, prior_map=prior_source_windows or {},
+        budget_bytes=staging_budget_bytes, metrics=metrics,
+        retained_bytes=_staged_dir_bytes(stage), retained_groups=[], units=units,
     )
     for source_sha256, members in groups.items():
         first = members[0]
