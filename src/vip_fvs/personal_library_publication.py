@@ -327,12 +327,7 @@ def validate_library_query(query, top_k):
         raise ValueError("LIBRARY_QUERY_TOO_LONG")
 
 
-def search(index, library_id, jobs, client, query, *, top_k):
-    """Rank profile-bound sealed windows using the shared CP04 text client."""
-    import numpy as np
-
-    validate_library_query(query, top_k)
-    manifest, identity = completed_generation(index, library_id, jobs)
+def _validate_search_client(identity, client):
     if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
         from .personal_production import production_release
         from .personal_model_client import PersonalModelExecutionClient
@@ -340,7 +335,11 @@ def search(index, library_id, jobs, client, query, *, top_k):
             raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
     elif getattr(getattr(client, "_release", None), "production_images", False):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
-    matrix = _matrix(index, manifest, identity)
+
+
+def _score_query_vectors(matrix, client, query):
+    import numpy as np
+
     text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
     if (text.shape != (1, matrix.shape[1]) or not np.isfinite(text).all()
             or not np.isclose(np.linalg.norm(text), 1.0, atol=1e-6)):
@@ -348,47 +347,84 @@ def search(index, library_id, jobs, client, query, *, top_k):
     lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
     if not np.isfinite(lengths).all() or np.any(lengths == 0):
         raise ValueError("LIBRARY_VECTOR_INVALID")
-    scores = np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
+    return np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
+
+
+def _build_occurrence_bindings(window, inventory_by_occ):
+    sorted_bindings = []
+    for binding in sorted(
+        window["occurrence_bindings"],
+        key=lambda b: (b["occurrence_id"], b["source_revision_id"]),
+    ):
+        occ_id = binding["occurrence_id"]
+        inv = inventory_by_occ.get(occ_id, {})
+        sorted_bindings.append({
+            "occurrence_id": occ_id,
+            "source_revision_id": binding["source_revision_id"],
+            "relative_path": inv.get("relative_path", ""),
+            "source_sha256": inv.get("source_sha256", window.get("source_sha256", "")),
+        })
+    return sorted_bindings
+
+
+def _build_search_hit(rank, row, score, window, identity, inventory_by_occ):
+    sorted_bindings = _build_occurrence_bindings(window, inventory_by_occ)
+    binding_eligible = len(sorted_bindings) == 1
+    first_binding = sorted_bindings[0] if sorted_bindings else None
+    top_occ_id = first_binding["occurrence_id"] if binding_eligible else None
+    top_src_rev_id = first_binding["source_revision_id"] if binding_eligible else None
+    top_rel_path = first_binding["relative_path"] if binding_eligible else ""
+    top_src_sha = (
+        first_binding["source_sha256"]
+        if first_binding is not None
+        else window.get("source_sha256", "")
+    )
+    return {
+        "rank": rank,
+        "score": float(score),
+        "generation_id": identity.video_generation_id,
+        "revision_id": identity.video_revision_id,
+        "video_space_id": identity.video_space_id,
+        "window_fingerprint": window["window_fingerprint"],
+        "expected_ordinal": window.get("expected_ordinal", row),
+        "vector_row_id": row,
+        "stream_index": window["stream_index"],
+        "start_pts": window["start_pts"],
+        "end_pts_exclusive": window["end_pts_exclusive"],
+        "timebase_num": window["timebase_num"],
+        "timebase_den": window["timebase_den"],
+        "occurrence_id": top_occ_id,
+        "source_revision_id": top_src_rev_id,
+        "relative_path": top_rel_path,
+        "source_sha256": top_src_sha,
+        "occurrence_bindings": sorted_bindings,
+        "evidence_class": "MATCHED",
+        "binding_eligible": binding_eligible,
+    }
+
+
+def search(index, library_id, jobs, client, query, *, top_k):
+    """Rank profile-bound sealed windows using the shared CP04 text client."""
+    validate_library_query(query, top_k)
+    manifest, identity = completed_generation(index, library_id, jobs)
+    _validate_search_client(identity, client)
+    matrix = _matrix(index, manifest, identity)
+    scores = _score_query_vectors(matrix, client, query)
     inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
-    raw_hits = []
-    for row in range(len(scores)):
-        window = identity.expected_coverage[row]
-        score_val = float(scores[row])
-        bindings = window["occurrence_bindings"]
-        binding_eligible = (len(bindings) == 1)
-        for binding in bindings:
-            occ_id = binding["occurrence_id"]
-            src_rev_id = binding["source_revision_id"]
-            inv = inventory_by_occ.get(occ_id, {})
-            raw_hits.append({
-                "score": score_val,
-                "generation_id": identity.video_generation_id,
-                "revision_id": identity.video_revision_id,
-                "video_space_id": identity.video_space_id,
-                "window_fingerprint": window["window_fingerprint"],
-                "expected_ordinal": window.get("expected_ordinal", row),
-                "vector_row_id": row,
-                "stream_index": window["stream_index"],
-                "start_pts": window["start_pts"],
-                "end_pts_exclusive": window["end_pts_exclusive"],
-                "timebase_num": window["timebase_num"],
-                "timebase_den": window["timebase_den"],
-                "occurrence_id": occ_id,
-                "source_revision_id": src_rev_id,
-                "relative_path": inv.get("relative_path", ""),
-                "source_sha256": inv.get("source_sha256", ""),
-                "evidence_class": "MATCHED",
-                "binding_eligible": binding_eligible,
-            })
-    raw_hits.sort(key=lambda h: (
-        -h["score"],
-        h["window_fingerprint"],
-        h["occurrence_id"],
-        h["source_revision_id"],
-    ))
-    hits = raw_hits[:top_k]
-    for rank, h in enumerate(hits, start=1):
-        h["rank"] = rank
+    ranked_rows = sorted(
+        range(len(scores)),
+        key=lambda row: (
+            -float(scores[row]),
+            identity.expected_coverage[row]["window_fingerprint"],
+            identity.expected_coverage[row].get("expected_ordinal", row),
+        ),
+    )[:top_k]
+    hits = [
+        _build_search_hit(
+            rank, row, scores[row], identity.expected_coverage[row], identity, inventory_by_occ
+        )
+        for rank, row in enumerate(ranked_rows, start=1)
+    ]
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"
     compatibility_sha256 = hashlib.sha256(
