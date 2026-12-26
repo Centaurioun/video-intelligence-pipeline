@@ -42,9 +42,13 @@ def prepare_png(data: bytes) -> bytes:
         return out.getvalue()
 
 
+def _in_range(value: int, low: int, high: int) -> bool:
+    return low <= value <= high
+
+
 def _validate_png_ihdr_profile(data: bytes) -> tuple[int, int]:
     width, height = struct.unpack_from(">II", data, 16)
-    if not (1 <= width <= 512 and 1 <= height <= 512):
+    if not _in_range(width, 1, 512) or not _in_range(height, 1, 512):
         raise ValueError("INVALID_FRAME_PROFILE")
     if data[24:29] != b"\x08\x02\0\0\0":
         raise ValueError("INVALID_FRAME_PROFILE")
@@ -52,7 +56,7 @@ def _validate_png_ihdr_profile(data: bytes) -> tuple[int, int]:
 
 
 def _validate_png_header(data: bytes) -> tuple[int, int]:
-    if type(data) is not bytes or not 57 <= len(data) <= FRAME_LIMIT:
+    if type(data) is not bytes or not _in_range(len(data), 57, FRAME_LIMIT):
         raise ValueError("INVALID_FRAME")
     if data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
         raise ValueError("INVALID_FRAME")
@@ -119,13 +123,26 @@ def parse_png(data: bytes) -> Image.Image:
         raise ValueError("INVALID_PIXELS") from error
 
 
-def validate_window(frames):
-    if type(frames) not in (tuple, list) or not 1 <= len(frames) <= 4:
+def _validate_window_frame_count(frames) -> None:
+    if type(frames) not in (tuple, list) or not _in_range(len(frames), 1, 4):
         raise ValueError("INVALID_FRAME_COUNT")
-    if any(type(p) is not bytes or len(p) > FRAME_LIMIT for p in frames):
+
+
+def _assert_frame_bytes(payload: object) -> int:
+    if type(payload) is not bytes or len(payload) > FRAME_LIMIT:
         raise ValueError("INVALID_FRAME_BYTES")
-    if sum(map(len, frames)) > WINDOW_LIMIT:
+    return len(payload)
+
+
+def _validate_window_frame_bytes(frames) -> None:
+    total = sum(_assert_frame_bytes(payload) for payload in frames)
+    if total > WINDOW_LIMIT:
         raise ValueError("INVALID_WINDOW_BYTES")
+
+
+def validate_window(frames):
+    _validate_window_frame_count(frames)
+    _validate_window_frame_bytes(frames)
     for payload in frames:
         parse_png(payload).close()
     return tuple(frames)
@@ -142,14 +159,21 @@ def _validate_single_text(item: object, max_bytes: int) -> None:
         raise ValueError("PERSONAL_MODEL_TEXT_TOO_LONG")
 
 
+def _assert_text_list_shape(texts: object, request: dict) -> list[str]:
+    if type(texts) is not list or "video_payloads" in request:
+        raise ValueError("INVALID_TEXT")
+    if not _in_range(len(texts), 1, 128):
+        raise ValueError("INVALID_TEXT")
+    return texts
+
+
 def _validate_text_items(texts: object, request: dict) -> list[str]:
     from .personal_model_ipc import MAX_TEXT_BYTES
 
-    if type(texts) is not list or not 1 <= len(texts) <= 128 or "video_payloads" in request:
-        raise ValueError("INVALID_TEXT")
-    for item in texts:
+    validated = _assert_text_list_shape(texts, request)
+    for item in validated:
         _validate_single_text(item, MAX_TEXT_BYTES)
-    return texts
+    return validated
 
 
 def _decode_video_window_frames(video: list, all_frames: list) -> list:
@@ -165,14 +189,21 @@ def _decode_video_window_frames(video: list, all_frames: list) -> list:
 
 
 def _validate_video_entry(video: object) -> None:
-    if type(video) is not list or not 1 <= len(video) <= 4:
+    if type(video) is not list or not _in_range(len(video), 1, 4):
         raise ValueError("INVALID_VIDEO")
+
+
+def _assert_video_batch_shape(request: dict) -> list:
+    videos = request.get("video_payloads")
+    if request.get("texts") != [] or type(videos) is not list:
+        raise ValueError("INVALID_VIDEO")
+    if not _in_range(len(videos), 1, 4):
+        raise ValueError("INVALID_VIDEO")
+    return videos
 
 
 def _validate_video_batch(request: dict) -> list:
-    videos = request.get("video_payloads")
-    if request.get("texts") != [] or type(videos) is not list or not 1 <= len(videos) <= 4:
-        raise ValueError("INVALID_VIDEO")
+    videos = _assert_video_batch_shape(request)
     for video in videos:
         _validate_video_entry(video)
     return videos
