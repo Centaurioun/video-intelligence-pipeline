@@ -749,3 +749,57 @@ def test_index_one_source_cannot_bypass_v2_session_gate(tmp_path: Path):
             tmp_path / "not-opened.mp4", paths, v2, make_image_embedder()
         )
     assert not paths.root.exists()
+
+
+def test_v2_resume_link_refusal_and_adverse_finding_do_not_mutate_root(tmp_path: Path):
+    import os
+    from test_v2_resume_and_provenance_guards import (
+        _add_hardlink_alias,
+        _replace_with_symlink,
+        _seed_v2_generation,
+        _tree_snapshot,
+    )
+
+    index_root, generation, spec, _receipt_sha, att_sha = _seed_v2_generation(
+        tmp_path / "links"
+    )
+    external = tmp_path / "external"
+    external.mkdir()
+    media = tmp_path / "media"
+    media.mkdir()
+    _add_hardlink_alias(generation.lock, external)
+    before = _tree_snapshot(index_root)
+
+    with pytest.raises(ValueError, match="INDEX_HARDLINK_REFUSED"):
+        indexer_module._unchanged_inputs(media, index_root, spec, att_sha)
+    with pytest.raises(ValueError, match="INDEX_HARDLINK_REFUSED"):
+        with indexer_module._index_generation_lock(
+            index_root, spec, session=None, base_attestation_sha256=att_sha
+        ):
+            pass
+    assert _tree_snapshot(index_root) == before
+
+    adverse_root, _adverse_gen, adverse_spec, _rsha, adverse_att = _seed_v2_generation(
+        tmp_path / "adverse", finding="REJECTED"
+    )
+    adverse_before = _tree_snapshot(adverse_root)
+    with pytest.raises(ValueError, match="ATTESTATION_FINDING_NOT_APPROVED"):
+        indexer_module._unchanged_inputs(media, adverse_root, adverse_spec, adverse_att)
+    with pytest.raises(ValueError, match="ATTESTATION_FINDING_NOT_APPROVED"):
+        with indexer_module._index_generation_lock(
+            adverse_root, adverse_spec, session=None, base_attestation_sha256=adverse_att
+        ):
+            pass
+    assert _tree_snapshot(adverse_root) == adverse_before
+
+    sym_root, sym_gen, sym_spec, _sym_rsha, sym_att = _seed_v2_generation(tmp_path / "symlink")
+    _replace_with_symlink(sym_gen.root / "provenance", external)
+    sym_before = _tree_snapshot(sym_root)
+    with pytest.raises(ValueError, match="INDEX_SYMLINK_REFUSED"):
+        with indexer_module._index_generation_lock(
+            sym_root, sym_spec, session=None, base_attestation_sha256=sym_att
+        ):
+            pass
+    assert _tree_snapshot(sym_root) == sym_before
+    assert os.path.islink(sym_gen.root / "provenance")
+

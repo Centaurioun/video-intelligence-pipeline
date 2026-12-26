@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from pathlib import Path
 import sqlite3
 
@@ -10,7 +11,7 @@ import pytest
 
 from persistent_local_index import generation_provenance
 from persistent_local_index.model_space import build_generation_spec, canonical_json
-from persistent_local_index.search import query_generation
+from persistent_local_index.search import open_generation_for_query, query_generation
 from persistent_local_index.storage import (
     PersistedSample,
     _V2_WRITE_PERMIT,
@@ -205,3 +206,291 @@ def test_query_generation_rejects_tampered_attestation_before_embedder(
             expected_attestation_sha256=tampered_digest,
         )
     assert invocations == []
+
+
+def _write_test_receipt_and_attestation(paths, spec, *, finding: str) -> tuple[str, str]:
+    conn = sqlite3.connect(paths.database)
+    try:
+        conn.execute("PRAGMA journal_mode=DELETE")
+    finally:
+        conn.close()
+
+    artifact_info = generation_provenance.artifact_set(paths, spec)
+    receipt = _build_receipt_payload(paths, spec, artifact_info)
+    receipt_sha = _write_json_artifact(paths.root / "provenance" / "receipts", receipt)
+    attestation_sha = generation_provenance.write_generation_review_attestation(
+        paths,
+        receipt_sha,
+        reviewer_identity="test-reviewer",
+        finding=finding,
+    )
+    return receipt_sha, attestation_sha
+
+
+def _setup_v2_generation_with_finding(tmp_path: Path, *, finding: str = "approved-for-synthetic-test"):
+    base = make_spec()
+    spec = build_generation_spec(
+        base.space,
+        sampling_interval_seconds=base.sampling_interval_seconds,
+        schema_version=2,
+        provenance_contract_version=1,
+    )
+    index_root = tmp_path / "index_v2"
+    generation = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    (index_root / "generations" / ".creation.lock").touch()
+    _seed_synthetic_row(generation, spec, permit=_V2_WRITE_PERMIT)
+    receipt_sha, att_sha = _write_test_receipt_and_attestation(generation, spec, finding=finding)
+    return index_root, generation, spec, receipt_sha, att_sha
+
+
+def _replace_with_symlink(target: Path, backup_dir: Path) -> None:
+    moved = backup_dir / f"moved_{target.name}"
+    target.rename(moved)
+    target.symlink_to(moved, target_is_directory=moved.is_dir())
+
+
+def _add_hardlink_alias(target: Path, alias_dir: Path) -> None:
+    os.link(target, alias_dir / f"alias_{target.name}")
+
+
+@pytest.mark.parametrize(
+    "target_kind",
+    [
+        "index_root_symlink",
+        "generations_symlink",
+        "generation_root_symlink",
+        "creation_lock_symlink",
+        "creation_lock_hardlink",
+        "writer_lock_symlink",
+        "writer_lock_hardlink",
+        "manifest_symlink",
+        "manifest_hardlink",
+        "database_symlink",
+        "database_hardlink",
+        "vectors_symlink",
+        "vectors_hardlink",
+        "provenance_symlink",
+        "receipts_dir_symlink",
+        "attestations_dir_symlink",
+        "receipt_file_symlink",
+        "receipt_file_hardlink",
+        "attestation_file_symlink",
+        "attestation_file_hardlink",
+    ],
+)
+def test_query_generation_refuses_symlinks_and_hardlinks_before_embedder(
+    tmp_path: Path, target_kind: str
+):
+    index_root, generation, spec, receipt_sha, att_sha = _setup_v2_generation_with_finding(tmp_path)
+    external = tmp_path / "external"
+    external.mkdir()
+
+    query_root = index_root
+    if target_kind == "index_root_symlink":
+        query_root = tmp_path / "index_v2_symlink"
+        query_root.symlink_to(index_root, target_is_directory=True)
+    elif target_kind == "generations_symlink":
+        _replace_with_symlink(index_root / "generations", external)
+    elif target_kind == "generation_root_symlink":
+        _replace_with_symlink(generation.root, external)
+    elif target_kind == "creation_lock_symlink":
+        _replace_with_symlink(index_root / "generations" / ".creation.lock", external)
+    elif target_kind == "creation_lock_hardlink":
+        _add_hardlink_alias(index_root / "generations" / ".creation.lock", external)
+    elif target_kind == "writer_lock_symlink":
+        _replace_with_symlink(generation.lock, external)
+    elif target_kind == "writer_lock_hardlink":
+        _add_hardlink_alias(generation.lock, external)
+    elif target_kind == "manifest_symlink":
+        _replace_with_symlink(generation.manifest, external)
+    elif target_kind == "manifest_hardlink":
+        _add_hardlink_alias(generation.manifest, external)
+    elif target_kind == "database_symlink":
+        _replace_with_symlink(generation.database, external)
+    elif target_kind == "database_hardlink":
+        _add_hardlink_alias(generation.database, external)
+    elif target_kind == "vectors_symlink":
+        _replace_with_symlink(generation.vectors, external)
+    elif target_kind == "vectors_hardlink":
+        _add_hardlink_alias(generation.vectors, external)
+    elif target_kind == "provenance_symlink":
+        _replace_with_symlink(generation.root / "provenance", external)
+    elif target_kind == "receipts_dir_symlink":
+        _replace_with_symlink(generation.root / "provenance" / "receipts", external)
+    elif target_kind == "attestations_dir_symlink":
+        _replace_with_symlink(generation.root / "provenance" / "attestations", external)
+    elif target_kind == "receipt_file_symlink":
+        _replace_with_symlink(
+            generation.root / "provenance" / "receipts" / f"{receipt_sha}.json", external
+        )
+    elif target_kind == "receipt_file_hardlink":
+        _add_hardlink_alias(
+            generation.root / "provenance" / "receipts" / f"{receipt_sha}.json", external
+        )
+    elif target_kind == "attestation_file_symlink":
+        _replace_with_symlink(
+            generation.root / "provenance" / "attestations" / f"{att_sha}.json", external
+        )
+    elif target_kind == "attestation_file_hardlink":
+        _add_hardlink_alias(
+            generation.root / "provenance" / "attestations" / f"{att_sha}.json", external
+        )
+
+    invocations: list[str] = []
+
+    def factory():
+        invocations.append("factory")
+        return make_text_embedder()
+
+    expected_code = "INDEX_HARDLINK_REFUSED" if "hardlink" in target_kind else "INDEX_SYMLINK_REFUSED"
+    with pytest.raises(ValueError, match=expected_code):
+        query_generation(
+            query_root, spec, ["aliased"], factory, top_k=1,
+            expected_attestation_sha256=att_sha,
+        )
+    assert invocations == []
+
+
+@pytest.mark.parametrize(
+    "artifact_name,mode",
+    [
+        ("manifest", "symlink"),
+        ("manifest", "hardlink"),
+        ("database", "symlink"),
+        ("database", "hardlink"),
+        ("vectors", "symlink"),
+        ("vectors", "hardlink"),
+    ],
+)
+def test_open_generation_for_query_and_artifact_refuse_links(
+    tmp_path: Path, artifact_name: str, mode: str
+):
+    index_root, generation, spec, _receipt_sha, _att_sha = _setup_v2_generation_with_finding(tmp_path)
+    external = tmp_path / "external"
+    external.mkdir()
+    artifact_path = getattr(generation, artifact_name)
+    if mode == "symlink":
+        _replace_with_symlink(artifact_path, external)
+        expected_code = "INDEX_SYMLINK_REFUSED"
+    else:
+        _add_hardlink_alias(artifact_path, external)
+        expected_code = "INDEX_HARDLINK_REFUSED"
+
+    with pytest.raises(ValueError, match=expected_code):
+        open_generation_for_query(index_root, spec)
+    with pytest.raises(ValueError, match=expected_code):
+        generation_provenance._artifact(artifact_path)
+
+
+@pytest.mark.parametrize(
+    "approved_finding",
+    [
+        "approved",
+        "APPROVED",
+        "Approved",
+        "approved-for-synthetic-test",
+        "approved: owner verified",
+        "APPROVED by owner",
+        "  approved - ok  ",
+    ],
+)
+def test_verify_and_query_accept_canonical_approved_findings(
+    tmp_path: Path, approved_finding: str
+):
+    index_root, generation, spec, _receipt_sha, att_sha = _setup_v2_generation_with_finding(
+        tmp_path, finding=approved_finding
+    )
+    verified = generation_provenance.verify_generation_attestation(generation, att_sha)
+    assert verified.attestation_sha256 == att_sha
+
+    res = query_generation(
+        index_root, spec, ["approved-query"], make_text_embedder(), top_k=1,
+        expected_attestation_sha256=att_sha,
+    )
+    assert len(res["approved-query"]) == 1
+
+
+@pytest.mark.parametrize(
+    "adverse_finding",
+    [
+        "REJECTED",
+        "CORRUPTED",
+        "FAILED",
+        "rejected-artifact-mismatch",
+        "not approved",
+        "unapproved",
+        "approved_not",
+        "approvedly",
+        "pending review",
+    ],
+)
+def test_write_persists_adverse_finding_but_verify_and_query_reject_before_embedder(
+    tmp_path: Path, adverse_finding: str
+):
+    index_root, generation, spec, _receipt_sha, att_sha = _setup_v2_generation_with_finding(
+        tmp_path, finding=adverse_finding
+    )
+    assert (generation.root / "provenance" / "attestations" / f"{att_sha}.json").is_file()
+
+    with pytest.raises(ValueError, match="ATTESTATION_FINDING_NOT_APPROVED"):
+        generation_provenance.verify_generation_attestation(generation, att_sha)
+
+    invocations: list[str] = []
+
+    def factory():
+        invocations.append("factory")
+        return make_text_embedder()
+
+    with pytest.raises(ValueError, match="ATTESTATION_FINDING_NOT_APPROVED"):
+        query_generation(
+            index_root, spec, ["adverse-query"], factory, top_k=1,
+            expected_attestation_sha256=att_sha,
+        )
+    assert invocations == []
+
+
+@pytest.mark.parametrize(
+    "target_kind",
+    [
+        "creation_lock_symlink",
+        "creation_lock_hardlink",
+        "writer_lock_symlink",
+        "writer_lock_hardlink",
+        "provenance_symlink",
+        "receipts_dir_symlink",
+        "attestations_dir_symlink",
+    ],
+)
+def test_write_generation_review_attestation_validates_lock_and_provenance_links(
+    tmp_path: Path, target_kind: str
+):
+    index_root, generation, _spec, receipt_sha, _att_sha = _setup_v2_generation_with_finding(
+        tmp_path
+    )
+    external = tmp_path / "external"
+    external.mkdir()
+
+    if target_kind == "creation_lock_symlink":
+        _replace_with_symlink(index_root / "generations" / ".creation.lock", external)
+    elif target_kind == "creation_lock_hardlink":
+        _add_hardlink_alias(index_root / "generations" / ".creation.lock", external)
+    elif target_kind == "writer_lock_symlink":
+        _replace_with_symlink(generation.lock, external)
+    elif target_kind == "writer_lock_hardlink":
+        _add_hardlink_alias(generation.lock, external)
+    elif target_kind == "provenance_symlink":
+        _replace_with_symlink(generation.root / "provenance", external)
+    elif target_kind == "receipts_dir_symlink":
+        _replace_with_symlink(generation.root / "provenance" / "receipts", external)
+    elif target_kind == "attestations_dir_symlink":
+        _replace_with_symlink(generation.root / "provenance" / "attestations", external)
+
+    expected_code = "INDEX_HARDLINK_REFUSED" if "hardlink" in target_kind else "INDEX_SYMLINK_REFUSED"
+    with pytest.raises(ValueError, match=expected_code):
+        generation_provenance.write_generation_review_attestation(
+            generation,
+            receipt_sha,
+            reviewer_identity="second-reviewer",
+            finding="approved-second",
+        )
+
