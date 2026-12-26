@@ -394,6 +394,15 @@ def _thaw_json_value(value: object) -> object:
     return value
 
 
+_APPROVED_EVIDENCE_CLASSES = frozenset({
+    "MEASURED",
+    "MATCHED",
+    "VISUALLY_OBSERVED",
+    "AUDIO_OBSERVED",
+    "EDITORIAL_INFERENCE",
+})
+
+
 def serialize_personal_local_library_search_b22(result: object) -> dict[str, object]:
     """Serialize the exact B22 VIDEO_WINDOW result payload.
 
@@ -404,6 +413,9 @@ def serialize_personal_local_library_search_b22(result: object) -> dict[str, obj
 
     if type(result) is not PersonalLocalLibrarySearchResult:
         raise TypeError("LIBRARY_SEARCH_RESULT_INVALID")
+    for hit in result.hits:
+        if type(hit.evidence_class) is not str or hit.evidence_class not in _APPROVED_EVIDENCE_CLASSES:
+            raise ValueError("INVALID_EVIDENCE_CLASS")
     hits = [
         {
             "rank": hit.rank,

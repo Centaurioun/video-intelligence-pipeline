@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import io
 from pathlib import Path
+import re
 import struct
 import zlib
 
@@ -122,14 +123,36 @@ def check_sample_count(count, limit):
         raise ValueError("SAMPLE_LIMIT_EXCEEDED" if limit == 512 else "STAGING_EXHAUSTED")
 
 
-def stream_timing(stream):
+def _parse_stream_int(value) -> int:
+    if type(value) is int:
+        return value
+    if type(value) is str and re.fullmatch(r"[+-]?[0-9]+", value):
+        return int(value, 10)
+    raise ValueError("UNSUPPORTED_STREAM_TIMING")
+
+
+def _parse_stream_timebase(value):
     from fractions import Fraction
+
+    if type(value) is not str:
+        raise ValueError("UNSUPPORTED_STREAM_TIMING")
+    match = re.fullmatch(r"([0-9]+)/([0-9]+)", value)
+    if not match:
+        raise ValueError("UNSUPPORTED_STREAM_TIMING")
+    num = int(match.group(1), 10)
+    den = int(match.group(2), 10)
+    if num <= 0 or den <= 0:
+        raise ValueError("UNSUPPORTED_STREAM_TIMING")
+    return Fraction(num, den)
+
+
+def stream_timing(stream):
     try:
-        tb = Fraction(stream["time_base"])
-        duration = int(stream["duration_ts"])
-        start = int(stream["start_pts"])
-        if tb <= 0 or duration <= 0:
-            raise ValueError
+        tb = _parse_stream_timebase(stream["time_base"])
+        duration = _parse_stream_int(stream["duration_ts"])
+        start = _parse_stream_int(stream["start_pts"])
+        if duration <= 0:
+            raise ValueError("UNSUPPORTED_STREAM_TIMING")
         return tb, start, start + duration
     except (KeyError, ValueError, TypeError, ZeroDivisionError) as error:
         raise ValueError("UNSUPPORTED_STREAM_TIMING") from error

@@ -534,3 +534,38 @@ def test_descriptor_pinned_decode_faststart_tail_moov_and_fallback_cleanup(tmp_p
     assert failed_once["done"] is True
     assert len(windows) == 1
     assert not [p for p in stage.iterdir() if p.is_dir()]
+
+
+def test_stream_timing_rejects_bool_float_and_non_integer_values():
+    from fractions import Fraction
+    from vip_fvs import personal_production as prod
+
+    assert prod.stream_timing({"time_base": "1/9000", "start_pts": 18000, "duration_ts": 45000}) == (
+        Fraction(1, 9000), 18000, 63000,
+    )
+    assert prod.stream_timing({"time_base": "1/9000", "start_pts": "18000", "duration_ts": "45000"}) == (
+        Fraction(1, 9000), 18000, 63000,
+    )
+
+    invalid_streams = [
+        {"time_base": "1/30", "start_pts": True, "duration_ts": 100},
+        {"time_base": "1/30", "start_pts": False, "duration_ts": 100},
+        {"time_base": "1/30", "start_pts": 0, "duration_ts": True},
+        {"time_base": "1/30", "start_pts": 0, "duration_ts": False},
+        {"time_base": "1/30", "start_pts": 0, "duration_ts": 81920.5},
+        {"time_base": "1/30", "start_pts": 1.5, "duration_ts": 100},
+        {"time_base": "1/30", "start_pts": 0.0, "duration_ts": 100},
+        {"time_base": "1/30", "start_pts": 0, "duration_ts": "1.5"},
+        {"time_base": "1/30", "start_pts": "True", "duration_ts": 100},
+        {"time_base": "1/30", "start_pts": 0, "duration_ts": "1_000"},
+        {"time_base": "1/30", "start_pts": "", "duration_ts": 100},
+        {"time_base": 0.5, "start_pts": 0, "duration_ts": 100},
+        {"time_base": True, "start_pts": 0, "duration_ts": 100},
+        {"time_base": "0.5", "start_pts": 0, "duration_ts": 100},
+        {"time_base": "0/30", "start_pts": 0, "duration_ts": 100},
+        {"time_base": "1/0", "start_pts": 0, "duration_ts": 100},
+        {"time_base": "-1/30", "start_pts": 0, "duration_ts": 100},
+    ]
+    for bad in invalid_streams:
+        with pytest.raises(ValueError, match="^UNSUPPORTED_STREAM_TIMING$"):
+            prod.stream_timing(bad)

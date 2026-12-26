@@ -373,3 +373,34 @@ def test_serialize_b22_thaws_frozen_mapping_proxy_and_tuples_for_json_roundtrip(
         "sampling_policy_id": "policy-1",
         "tags": ["a", "b"],
     }
+
+
+def test_serialize_b22_rejects_invalid_and_not_observed_evidence_classes():
+    from dataclasses import replace
+
+    query = "find leap"
+    query_sha = hashlib.sha256(query.encode("utf-8")).hexdigest()
+
+    for approved in ("MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"):
+        hit = replace(_hit(1, 0.5, "ok"), evidence_class=approved)
+        result = PersonalLocalLibrarySearchResult(
+            query_id="q-1",
+            snapshot_sha256="a" * 64,
+            query_sha256=query_sha,
+            compatibility_sha256="b" * 64,
+            hits=(hit,),
+        )
+        payload = serialize_personal_local_library_search_b22(result)
+        assert payload["hits"][0]["evidence_class"] == approved
+
+    for invalid in ("NOT_OBSERVED", "", "OBSERVED", "UNKNOWN", None, 123):
+        hit = replace(_hit(1, 0.5, "bad"), evidence_class=invalid)
+        result = PersonalLocalLibrarySearchResult(
+            query_id="q-1",
+            snapshot_sha256="a" * 64,
+            query_sha256=query_sha,
+            compatibility_sha256="b" * 64,
+            hits=(hit,),
+        )
+        with pytest.raises(ValueError, match="^INVALID_EVIDENCE_CLASS$"):
+            serialize_personal_local_library_search_b22(result)
