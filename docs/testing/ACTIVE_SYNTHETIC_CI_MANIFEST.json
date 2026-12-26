@@ -1,0 +1,1359 @@
+{
+  "schema_version": 1,
+  "lane_id": "active-synthetic-regressions",
+  "owner_repository": "Centaurioun/video-intelligence-pipeline",
+  "python_versions": [
+    "3.11",
+    "3.14"
+  ],
+  "dependency_policy": {
+    "python_lockfile": "requirements/ci-synthetic.lock",
+    "python_lockfile_mode": "exact-sha256-pinned",
+    "media_tools": "runner-provided ffmpeg and ffprobe (OS/apt-get, resolved versions logged at runtime; not pip-pinned)"
+  },
+  "excluded_prefixes": [
+    "tests/gate3/"
+  ],
+  "out_of_scope_roots": {
+    "experiments/persistent_local_index/tests/": "Separate experimental test root with optional torch/mps/ffmpeg dependencies outside requirements/ci-synthetic.lock and conftest.py isolation from tests/vip_fvs/."
+  },
+  "tiers": {
+    "linux-synthetic-fast": {
+      "description": "Fast synthetic Linux tests executed in active-synthetic-regressions.yml with pinned requirements/ci-synthetic.lock (no FFmpeg, models, or native binaries)."
+    },
+    "linux-synthetic-media": {
+      "description": "Generated-media synthetic Linux tests executed in active-synthetic-regressions.yml with pinned requirements/ci-synthetic.lock plus runner-provided ffmpeg/ffprobe."
+    },
+    "linux-dedicated-workflow": {
+      "description": "Active Linux modules already executed at directory level by a dedicated PR workflow (verified fail-closed by manifest audit to avoid redundant CI cost)."
+    },
+    "macos-native": {
+      "description": "Modules that cannot execute on Linux and require a separately authorized macOS native environment; excluded from hosted CI."
+    },
+    "manual-qualification": {
+      "description": "Modules with documented pre-existing environment, credential, or historical contract blockers that cannot run unmodified on Linux CI; preserved without masking or weakening assertions."
+    }
+  },
+  "shards": {
+    "adversarial-and-scripts": {
+      "tier": "linux-synthetic-fast",
+      "description": "tests/adversarial, tests/contracts, tests/retrieval_quality, tests/scripts, and tests/vip_fvs/adversarial (fast synthetic)."
+    },
+    "vip-controller-and-gate1": {
+      "tier": "linux-synthetic-fast",
+      "description": "tests/vip_controller and tests/gate1 (fast synthetic)."
+    },
+    "vip-fvs-unit": {
+      "tier": "linux-synthetic-fast",
+      "description": "tests/vip_fvs/unit (fast synthetic; preserves 4 meaningful Darwin-only skips in test_source_authority_macos_adapter.py)."
+    },
+    "vip-fvs-integration-fast": {
+      "tier": "linux-synthetic-fast",
+      "description": "tests/vip_fvs/integration modules not requiring ffmpeg/ffprobe."
+    },
+    "linux-synthetic-media": {
+      "tier": "linux-synthetic-media",
+      "description": "Generated-media tests across tests/gate0 and tests/vip_fvs requiring runner-provided ffmpeg/ffprobe (including 3 modules made portable in PR #445)."
+    }
+  },
+  "dedicated_workflows": {
+    ".github/workflows/gate0-broad-synthetic-regressions.yml": {
+      "covered_prefix": "tests/gate0/",
+      "expected_command": "python -m pytest -q tests/gate0"
+    },
+    ".github/workflows/gate2-receipt-report-regressions.yml": {
+      "covered_prefix": "tests/gate2/",
+      "expected_command": "python -m pytest -q tests/gate2"
+    }
+  },
+  "modules": [
+    {
+      "test_path": "tests/contracts/test_mega_goal_historical_compatibility.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/contracts/test_reels_shared_contracts.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/gate0/integration/test_cli_repeatability.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/integration/test_inventory_policy.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/integration/test_media_end_to_end.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/gate0/integration/test_preflight_egress.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/integration/test_synthetic_acceptance.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/integration/test_synthetic_end_to_end.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/integration/test_verifier.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/integration/test_verifier_dispatch.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/integration/test_verifier_payload_schema.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/integration/test_verifier_semantic_closure.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/integration/test_verifier_window_arm_integrity.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/media/test_authorized_local_d1_declaration.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/media/test_bounded_process.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/gate0/media/test_ffprobe_adapter.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/media/test_pts.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/media/test_real_decode.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/gate0/media/test_real_probe.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/gate0/media/test_sampler.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/media/test_source_integrity.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/gate0/media/test_windows.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/media/test_wire_status_vocabulary.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_arms.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_authorized_local_d1_label_seams.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_authorized_local_d1_model_seam.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_authorized_local_d1_refusal.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_canonical_json.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_config.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_config_freeze_d1.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_editor_and_gold_loader_conformance_d1.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_evidence_boundary.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_evidence_constants.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_evidence_projection.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_evidence_s8.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_evidence_seal.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_failure_retention.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_h3_a04_governing_core_v101.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_h3_adopted_core_atlas_index.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_h3_c05_governing_core_v102.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_identity.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_launcher_attestation.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_metrics_decision.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_ranking.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_review_isolation.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_reviewer_envelope_d1.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_reviewer_input_binding_d1.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_reviewer_query_window_membership.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_rollback.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_run_state.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_schema_failure_ledger.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_schema_gold_events.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_schema_manifest_documents.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_schema_metrics_ids.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_schema_ranked_candidates.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_schema_run_manifest.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_schema_window_samples.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_schemas.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_split_labels.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_verify_gate0_d2_inputs.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate0/unit/test_window_identity.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate1/compat/integration/test_generated_three_arm_compat.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/compat/integration/test_three_arm_harness_cli.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/compat/integration/test_three_arm_negative_paths.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/compat/integration/test_three_arm_verifier.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/compat/test_import_boundary.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/compat/test_three_arm_compat.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/compat/test_three_arm_compat_schema.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/compat/test_three_arm_contract_schema.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/compat/test_three_arm_report_contract.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/integration/test_generated_cli.py",
+      "tier": "manual-qualification",
+      "shard": null,
+      "rationale": "Hardcodes workstation-local interpreter /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python (line 15); cannot run on ubuntu-latest until parameterized to sys.executable."
+    },
+    {
+      "test_path": "tests/gate1/integration/test_generated_determinism.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/integration/test_generated_invalid_cases.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/integration/test_generated_valid_cases.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/unit/test_artifacts_verifier.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/unit/test_canonical_json.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/unit/test_contract_validator.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/unit/test_evaluation.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/unit/test_ranking.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate1/unit/test_schemas.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/gate2/integration/test_cli.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/integration/test_fault_refusal_cases.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/integration/test_preregistration_contract.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/integration/test_recovery_apparatus.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/integration/test_report_receipt_reconciliation.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/integration/test_scale_restart_decision.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/integration/test_synthetic_run_evidence_bundle.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/integration/test_synthetic_run_execution.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/unit/test_artifact_writer_confinement.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/unit/test_decision.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/unit/test_faults.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/unit/test_measure.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/unit/test_preregistration.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/unit/test_verify.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/gate2/unit/test_workload.py",
+      "tier": "linux-dedicated-workflow",
+      "shard": null,
+      "workflow": ".github/workflows/gate2-receipt-report-regressions.yml",
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate2-receipt-report-regressions.yml (python -m pytest -q tests/gate2); audited here without duplicate execution."
+    },
+    {
+      "test_path": "tests/retrieval_quality/test_ai_panel_review.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/retrieval_quality/test_metrics.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/retrieval_quality/test_review_input.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/scripts/test_active_synthetic_ci_manifest.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/scripts/test_bounded_admission_receipt.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/scripts/test_bounded_admission_workflow_contract.py",
+      "tier": "manual-qualification",
+      "shard": null,
+      "rationale": "Historical PR #258 contract test with pre-existing failure on main@4dda87bdc: commit 26676b9b1 changed the smoke block SHA-256 in python-synthetic-smoke.yml from 65d561498cfe... to cb8e33f49382.... Kept unmodified per VIP-EQ-001 guardrails pending Owner disposition."
+    },
+    {
+      "test_path": "tests/scripts/test_bounded_helper_synthetic.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts",
+      "rationale": "Pure-Python synthetic bounds/cleanup tests for macOS helper runtime; no native binary or Keychain access."
+    },
+    {
+      "test_path": "tests/scripts/test_contract_transition_ledger_schema.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/scripts/test_preflight_remaining_work_launch.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/scripts/test_remaining_work_contracts.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/scripts/test_render_remaining_work_launch_pack.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/scripts/test_repository_visibility_policy.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts",
+      "rationale": "Pure-Python synthetic verification of repository publication visibility policy JSON/script."
+    },
+    {
+      "test_path": "tests/scripts/test_validate_canonical_history_manifest.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/scripts/test_verify_remaining_work_atlas.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/scripts/test_verify_workspace.py",
+      "tier": "manual-qualification",
+      "shard": null,
+      "rationale": "4 of 20 tests (test_02, test_04, test_05, test_08) invoke live scripts/verify-workspace.sh without mock_github_env and require authenticated gh CLI access to private repository metadata."
+    },
+    {
+      "test_path": "tests/scripts/test_verify_workspace_source_authorization.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_controller/test_code_health_portfolio.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/vip_controller/test_codex_registry_hook.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/vip_controller/test_local_registry.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/vip_controller/test_protocol.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/vip_controller/test_registry_cli.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/vip_controller/test_scheduling_state.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/vip_controller/test_worktree_lifecycle.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_closure_blockers.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_editorial_authority.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_local_preview_authority.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_local_semantic_identity.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_multi_source_attestation_adversarial.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts",
+      "rationale": "Pure-Python synthetic adversarial tests for multi-source attestation forwarding (merged in PR #420)."
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_provenance_authority.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_real_cli_isolation.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_real_plan_authority.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_reels_portfolio_safety_and_invariants.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_source_snapshot_temporal_safety.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_temporal_evidence_v1_matrix.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_temporal_vfr_basis_divergence.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_cli_acceptance.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_core_analyze_local_cli.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_editorial_resume.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_exact_interval_generated_media.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media",
+      "rationale": "Made portable on Linux via tests/vip_fvs/tool_paths.py in PR #445; requires runner-provided ffmpeg/ffprobe."
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_fixture_editorial_cli.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_fixture_editorial_handoff.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_generated_full_editorial_qc.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media",
+      "rationale": "Imports portable FFMPEG/FFPROBE from test_local_preview_real_tools_generated.py (PR #445); requires runner-provided ffmpeg/ffprobe."
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_generated_reels_operator_journey.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media",
+      "rationale": "Made portable on Linux via tests/vip_fvs/tool_paths.py in PR #445; requires runner-provided ffmpeg/ffprobe."
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_multi_source_cli.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_multi_source_cli_commands.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_multi_source_indexing.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_multi_source_operator.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_multi_source_recovery.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_multi_source_retrieval.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_multi_variant_reels_proposals.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_preview_fixture_cli.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_preview_scope_refusals.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_product_index_query.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_proposal_interchange_roundtrip.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_real_preview_cli.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_real_source_prepare.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_siglip2_product_query.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_siglip2_pts_candidate_contract.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_source_selection_cli.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_source_snapshot_temporal_authority_successor.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_synthetic_entrypoint_refusals.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_verified_multi_occurrence_attribution.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_vertical_slice.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
+      "test_path": "tests/vip_fvs/integration/test_vfr_context_refinement.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/test_stream_identity_bind.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/test_stream_identity_gate.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_bounded_admission.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_candidate_quality.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_coordinator.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_core_analysis.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_core_generation_evidence.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_core_report.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_corpus_admission.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_corpus_separation.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_editorial_plan.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_fake_runtime_provenance.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for declared fake embedding runtime provenance."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_ffprobe_frame_rows.py",
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_fixture_preview_plan.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_fixture_preview_receipt.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_human_decision.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_local_preview.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_local_semantic.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_model_startup_boundaries.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for deferred model startup validation boundaries."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_multi_source_attestation.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for multi-source attestation dispatch (merged in PR #420)."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_multi_source_attribution.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_pilot_authorization.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_pilot_report.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_query_analysis_authorization.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_query_modality.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_real_plan.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_real_preview_qc.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_real_receipt.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_real_source_probe.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_real_source_service.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_reels_proposal.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_refinement_adapter.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_retrieval_adapter.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_review_bundle.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_semantic_index.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_adapter.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_authority_contracts.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_authority_macos_adapter.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Executes 18 pure-Python synthetic adapter unit tests on Linux while preserving 4 meaningful Darwin-only skips (sys.platform != darwin); no live signing, enrollment, Keychain, or installed-trust mutation."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_authority_macos_hardening.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for hardened macOS source-authority Python adapter (merged in PR #421); no native binary or Keychain mutation."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_authority_verify.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_selection.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_snapshot.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_snapshot_provenance_hardening.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_snapshot_temporal_origin_refusal.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_snapshot_temporal_refusals.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_snapshot_temporal_single_read.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_source_snapshot_temporal_v2.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_synthetic_recipe.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_temporal_handles.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_timeline_interchange.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_tool_paths.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python synthetic unit tests for portable FFmpeg/FFprobe path resolution helper (PR #445)."
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_trusted_fixture_manifest.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_vip_fvs_schema_conformance.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    }
+  ]
+}
