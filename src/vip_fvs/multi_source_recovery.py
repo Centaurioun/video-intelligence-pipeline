@@ -1,23 +1,39 @@
 """Atomic, manifest-bound restart journal for multi-source reconciliation."""
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 import hashlib
 import json
-import os
 from pathlib import Path
-import tempfile
 from typing import Any, Callable, Mapping, Sequence
 
+from ._multi_source_io import atomic_write_regular_file, exclusive_file_lock
 from .multi_source_lifecycle import plan_multi_source_reconciliation
+from .source_adapter import _DEFAULT_MAX_MANIFEST_BYTES, _read_regular_file_bytes
 
 SCHEMA = "vip_fvs.multi_source_run_journal.v1"
+_MAX_JOURNAL_BYTES = _DEFAULT_MAX_MANIFEST_BYTES
 _TOP_KEYS = {"schema", "previous_manifest_digest", "current_manifest_digest", "generation_id", "space_id", "operations"}
 _OP_KEYS = {"operation_id", "action", "locator", "old_digest", "old_revision", "new_digest", "new_revision", "state", "error"}
 
 
 class JournalRefusal(RuntimeError):
     """Journal is corrupt, incompatible, or bound to different inputs."""
+
+
+def _journal_lock_path(path: Path) -> Path:
+    if path.name in {"", ".", ".."}:
+        raise JournalRefusal("invalid journal path")
+    return path.parent / f".{path.name}.lock"
+
+
+def _journal_write_lock(path: Path) -> AbstractContextManager[None]:
+    return exclusive_file_lock(
+        _journal_lock_path(path),
+        error_type=JournalRefusal,
+        code="journal lock unavailable",
+    )
 
 
 def _canonical(value: Any) -> bytes:
@@ -102,26 +118,14 @@ class MultiSourceRunJournal:
         }
 
     def _persist(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
         payload = _canonical(self.to_dict())
-        fd, temp_name = tempfile.mkstemp(prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent)
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(payload)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temp_name, self.path)
-            try:
-                dir_fd = os.open(self.path.parent, os.O_RDONLY)
-                try:
-                    os.fsync(dir_fd)
-                finally:
-                    os.close(dir_fd)
-            except OSError:
-                pass
-        finally:
-            if os.path.exists(temp_name):
-                os.unlink(temp_name)
+        with _journal_write_lock(self.path):
+            atomic_write_regular_file(
+                self.path,
+                payload,
+                error_type=JournalRefusal,
+                code="journal persistence failed",
+            )
 
     @staticmethod
     def _planned_operation_id(planned: Any) -> str:
@@ -241,16 +245,88 @@ class MultiSourceRunJournal:
     def run(self, index_entry: Callable[[Any], Any], remove_location: Callable[[str], Any]) -> "MultiSourceRunJournal":
         if not callable(index_entry) or not callable(remove_location):
             raise ValueError("index_entry and remove_location callbacks are required")
-        self._require_fresh_preflight()
-        records = {item.operation_id: item for item in self.operations}
-        # Existing deterministic plan orders additions/changes before removals.
-        plan = plan_multi_source_reconciliation(self._previous, self._current)
-        self._complete_unchanged(plan.operations, records)
-        errors = self._run_index_operations(plan.operations, records, index_entry)
-        errors.extend(self._run_removal_operations(plan.operations, records, remove_location))
-        if errors:
-            raise errors[0]
-        return self
+        with _journal_write_lock(self.path):
+            self._require_fresh_preflight()
+            records = {item.operation_id: item for item in self.operations}
+            # Existing deterministic plan orders additions/changes before removals.
+            plan = plan_multi_source_reconciliation(self._previous, self._current)
+            self._complete_unchanged(plan.operations, records)
+            errors = self._run_index_operations(plan.operations, records, index_entry)
+            errors.extend(self._run_removal_operations(plan.operations, records, remove_location))
+            if errors:
+                raise errors[0]
+            return self
+
+
+def _assert_saved_operation_identity(saved: dict[str, Any], derived: OperationRecord) -> None:
+    expected_dict = derived.to_dict()
+    if any(saved[key] != expected_dict[key] for key in _OP_KEYS - {"state", "error"}):
+        raise ValueError("operation identity mismatch")
+    if saved["state"] not in {"PENDING", "COMPLETE", "FAILED", "DEFERRED"}:
+        raise ValueError("invalid operation state")
+
+
+def _validate_saved_operation(saved: Any, derived: OperationRecord) -> OperationRecord:
+    if not isinstance(saved, dict):
+        raise ValueError("operation closed schema mismatch")
+    if set(saved) != _OP_KEYS:
+        raise ValueError("operation closed schema mismatch")
+    _assert_saved_operation_identity(saved, derived)
+    return OperationRecord(**saved)
+
+
+def _assert_journal_envelope(raw: Any, identity: tuple[str, str, str, str]) -> Any:
+    if not isinstance(raw, dict):
+        raise ValueError("closed schema mismatch")
+    if set(raw) != _TOP_KEYS or raw.get("schema") != SCHEMA:
+        raise ValueError("closed schema mismatch")
+    saved_id = (
+        raw["previous_manifest_digest"], raw["current_manifest_digest"],
+        raw["generation_id"], raw["space_id"],
+    )
+    if saved_id != identity:
+        raise JournalRefusal("journal identity mismatch")
+    return raw["operations"]
+
+
+def _decode_journal_operations(
+    raw_bytes: bytes,
+    expected: Sequence[OperationRecord],
+    identity: tuple[str, str, str, str],
+) -> list[OperationRecord]:
+    raw_ops = _assert_journal_envelope(json.loads(raw_bytes.decode("utf-8")), identity)
+    if not isinstance(raw_ops, list) or len(raw_ops) != len(expected):
+        raise ValueError("operation set mismatch")
+    return [_validate_saved_operation(saved, derived) for saved, derived in zip(raw_ops, expected)]
+
+
+def _parse_journal_operations(
+    raw_bytes: bytes,
+    expected: Sequence[OperationRecord],
+    identity: tuple[str, str, str, str],
+) -> list[OperationRecord]:
+    try:
+        return _decode_journal_operations(raw_bytes, expected, identity)
+    except JournalRefusal:
+        raise
+    except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
+        raise JournalRefusal(f"invalid journal: {exc}") from exc
+
+
+def _load_or_init_operations(
+    target: Path,
+    expected: list[OperationRecord],
+    identity: tuple[str, str, str, str],
+) -> tuple[list[OperationRecord], bool]:
+    try:
+        raw_bytes = _read_regular_file_bytes(
+            target, max_bytes=_MAX_JOURNAL_BYTES, code_prefix="JOURNAL"
+        )
+    except FileNotFoundError:
+        return expected, True
+    except (OSError, ValueError) as exc:
+        raise JournalRefusal(f"invalid journal: {exc}") from exc
+    return _parse_journal_operations(raw_bytes, expected, identity), False
 
 
 def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation_id: str, space_id: str,
@@ -261,7 +337,8 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
     """Load only a closed, exact-input journal or atomically create one."""
     target = Path(path)
     old_digest, new_digest = previous.manifest_digest, current.manifest_digest
-    if not all(isinstance(value, str) and value for value in (old_digest, new_digest, generation_id, space_id)):
+    identity = (old_digest, new_digest, generation_id, space_id)
+    if not all(isinstance(value, str) and value for value in identity):
         raise JournalRefusal("manifest, generation, and space identities are required")
     plan = plan_multi_source_reconciliation(previous, current)
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
@@ -285,42 +362,21 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
             schema_version=getattr(current, "schema_version", None),
         )
         _preflight_source_bytes(current.entries, authorize_source)
-    expected = []
-    for item in plan.operations:
-        payload = _operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)
-        expected.append(OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload))
-    if target.exists():
-        try:
-            raw = json.loads(target.read_text(encoding="utf-8"))
-            if not isinstance(raw, dict) or set(raw) != _TOP_KEYS or raw.get("schema") != SCHEMA:
-                raise ValueError("closed schema mismatch")
-            if (raw["previous_manifest_digest"], raw["current_manifest_digest"], raw["generation_id"], raw["space_id"]) != (old_digest, new_digest, generation_id, space_id):
-                raise JournalRefusal("journal identity mismatch")
-            if not isinstance(raw["operations"], list) or len(raw["operations"]) != len(expected):
-                raise ValueError("operation set mismatch")
-            operations = []
-            for saved, derived in zip(raw["operations"], expected):
-                if not isinstance(saved, dict) or set(saved) != _OP_KEYS:
-                    raise ValueError("operation closed schema mismatch")
-                if any(saved[key] != derived.to_dict()[key] for key in _OP_KEYS - {"state", "error"}):
-                    raise ValueError("operation identity mismatch")
-                if saved["state"] not in {"PENDING", "COMPLETE", "FAILED", "DEFERRED"}:
-                    raise ValueError("invalid operation state")
-                operations.append(OperationRecord(**saved))
-        except JournalRefusal:
-            raise
-        except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
-            raise JournalRefusal(f"invalid journal: {exc}") from exc
-    else:
-        operations = expected
-    journal = MultiSourceRunJournal(
-        target, old_digest, new_digest, generation_id, space_id, operations, previous, current,
-        synthetic_attestations, synthetic_authorizations, authorize_source,
-        Path(preflight_output_root) if preflight_output_root is not None else None,
-    )
-    if not target.exists():
-        journal._persist()
-    return journal
+    expected = [
+        OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload)
+        for item in plan.operations
+        for payload in [_operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)]
+    ]
+    with _journal_write_lock(target):
+        operations, created = _load_or_init_operations(target, expected, identity)
+        journal = MultiSourceRunJournal(
+            target, old_digest, new_digest, generation_id, space_id, operations, previous, current,
+            synthetic_attestations, synthetic_authorizations, authorize_source,
+            Path(preflight_output_root) if preflight_output_root is not None else None,
+        )
+        if created:
+            journal._persist()
+        return journal
 
 
 __all__ = ["JournalRefusal", "MultiSourceRunJournal", "OperationRecord", "start_or_resume"]

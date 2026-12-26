@@ -991,6 +991,11 @@
       "shard": "vip-fvs-integration-fast"
     },
     {
+      "test_path": "tests/vip_fvs/integration/test_multi_source_recovery_hardening.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
       "test_path": "tests/vip_fvs/integration/test_multi_source_retrieval.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-integration-fast"
