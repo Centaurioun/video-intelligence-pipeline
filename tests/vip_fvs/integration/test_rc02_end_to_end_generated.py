@@ -1342,32 +1342,8 @@ def test_personal_catalog_real_surface_isolated_read_only(tmp_path, monkeypatch)
     assert hashes() == before
 
 
-def test_10_rc03_bridge_staged_search_collection_hitkey_provenance_parity(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """End-to-end BridgeServer flow (zero ffmpeg): unstaged save fails closed,
-    library_search stages provenance, collection_add_window without 'query' writes
-    canonical HitKey matching search(), and reload preserves exact provenance."""
+def _make_rc03_synthetic_generation() -> dict:
     import numpy as np
-    from vip_fvs import personal_library_publication as pub
-    from vip_fvs import personal_production as prod
-    from vip_fvs.personal_delivery import DeliveryService
-    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
-
-    state = tmp_path / "state"
-    state.mkdir(mode=0o700)
-    (state / "index").mkdir(mode=0o700)
-    lib_dir = (tmp_path / "library").resolve()
-    lib_dir.mkdir(mode=0o700)
-
-    class _StubTextClient:
-        def embed_texts(self, texts, timeout=10):
-            return [[1.0, 0.0]]
-
-    registry = PersonalLibraryRegistry(state / "registry")
-    jobs = JobStore(state / "jobs")
-    service = DeliveryService(state, registry, jobs, client=_StubTextClient(), allowed=None, desktop=True)
-    library_id = service.desktop("library_create", {"path": str(lib_dir)})["library_id"]
 
     source_sha = "4" * 64
     manifest = SimpleNamespace(
@@ -1384,9 +1360,7 @@ def test_10_rc03_bridge_staged_search_collection_hitkey_provenance_parity(
         "end_pts_exclusive": 9000,
         "timebase_num": 1,
         "timebase_den": 9000,
-        "occurrence_bindings": (
-            {"occurrence_id": "occ_e2e_1", "source_revision_id": "srev_e2e_1"},
-        ),
+        "occurrence_bindings": ({"occurrence_id": "occ_e2e_1", "source_revision_id": "srev_e2e_1"},),
     }
     identity = SimpleNamespace(
         generation={"qualification_mode": "SYNTHETIC"},
@@ -1417,88 +1391,109 @@ def test_10_rc03_bridge_staged_search_collection_hitkey_provenance_parity(
     )
     matrix = np.array([[1.0, 0.0]], dtype="<f4")
     matrix.setflags(write=False)
+    return {
+        "manifest": manifest,
+        "window": window,
+        "identity": identity,
+        "snapshot": snapshot,
+        "matrix": matrix,
+    }
 
-    monkeypatch.setattr(pub, "completed_generation", lambda _idx, _lid, _jobs: (manifest, identity))
+
+def _open_rc03_synthetic_bridge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    from vip_fvs import personal_library_publication as pub
+    from vip_fvs import personal_production as prod
+    from vip_fvs.personal_delivery import DeliveryService
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+    lib_dir = (tmp_path / "library").resolve()
+    lib_dir.mkdir(mode=0o700)
+
+    class _StubTextClient:
+        def embed_texts(self, texts, timeout=10):
+            return [[1.0, 0.0]]
+
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    service = DeliveryService(state, registry, jobs, client=_StubTextClient(), allowed=None, desktop=True)
+    library_id = service.desktop("library_create", {"path": str(lib_dir)})["library_id"]
+    gen = _make_rc03_synthetic_generation()
+    monkeypatch.setattr(pub, "completed_generation", lambda _i, _l, _j: (gen["manifest"], gen["identity"]))
     monkeypatch.setattr(
-        pub,
-        "completed_generation_with_inventory",
-        lambda _idx, _lid, _jobs: (manifest, identity, snapshot),
+        pub, "completed_generation_with_inventory",
+        lambda _i, _l, _j: (gen["manifest"], gen["identity"], gen["snapshot"]),
     )
-    monkeypatch.setattr(pub, "_matrix", lambda _idx, _manifest, _identity: matrix)
-    monkeypatch.setattr(prod, "validate_identity", lambda _identity: None)
-
-    col_db = state / "collections.sqlite3"
+    monkeypatch.setattr(pub, "_matrix", lambda _i, _m, _id: gen["matrix"])
+    monkeypatch.setattr(prod, "validate_identity", lambda _id: None)
     verifier = DeliveryWindowReferenceVerifier(service)
-    store = CollectionStore(col_db, window_reference_verifier=verifier)
-    ws = PersonalCollectionWorkspace(store, service, verifier)
-    server = BridgeServer(object(), library_management=service, personal_workspace=ws)
+    store = CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)
+    server = BridgeServer(object(), library_management=service, personal_workspace=PersonalCollectionWorkspace(store, service, verifier))
+    swift_hit = {
+        "library_id": library_id,
+        "generation": gen["manifest"].sha256,
+        "occurrence_id": "occ_e2e_1",
+        "window_fingerprint": gen["window"]["window_fingerprint"],
+        "score": 0.95,
+        "start_pts": 0,
+        "end_pts_exclusive": 9000,
+        "timebase_num": 1,
+        "timebase_den": 9000,
+    }
+    return {**gen, "server": server, "jobs": jobs, "registry": registry, "library_id": library_id, "swift_hit": swift_hit}
+
+
+def _assert_rc03_receipt_parity(ref: dict, search_res: dict, env: dict, query: str) -> None:
+    from vip_fvs import personal_library_publication as pub
+
+    assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
+    assert set(ref["hit_key"]) == _HIT_KEY_FIELDS
+    assert ref["original_query"] == query
+    assert ref["hit_key"]["query_id"] == search_res["query_id"]
+    assert ref["hit_key"]["query_sha256"] == search_res["query_sha256"]
+    assert ref["hit_key"]["snapshot_sha256"] == search_res["snapshot_sha256"] == env["manifest"].sha256
+    assert ref["hit_key"]["generation_id"] == search_res["generation_id"] == env["identity"].video_generation_id
+    assert (
+        ref["hit_key"]["compatibility_sha256"]
+        == search_res["compatibility_sha256"]
+        == pub.compatibility_digest(env["identity"])
+    )
+
+
+def test_10_rc03_bridge_staged_search_collection_hitkey_provenance_parity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """End-to-end BridgeServer flow (zero ffmpeg): unstaged save fails closed,
+    library_search stages provenance, collection_add_window without 'query' writes
+    canonical HitKey matching search(), and reload preserves exact provenance."""
+    env = _open_rc03_synthetic_bridge(tmp_path, monkeypatch)
+    server = env["server"]
     try:
-        col_id = _bridge_call(server, "collection_create", {"title": "RC03 Staged E2E"})["result"]["collection"][
-            "collection_id"
-        ]
-        swift_hit = {
-            "library_id": library_id,
-            "generation": manifest.sha256,
-            "occurrence_id": "occ_e2e_1",
-            "window_fingerprint": window["window_fingerprint"],
-            "score": 0.95,
-            "start_pts": 0,
-            "end_pts_exclusive": 9000,
-            "timebase_num": 1,
-            "timebase_den": 9000,
-        }
+        col_id = _bridge_call(server, "collection_create", {"title": "RC03 Staged E2E"})["result"]["collection"]["collection_id"]
+        _assert_unverified_window_add(server, col_id, env["swift_hit"])
 
-        # 1. Unstaged save without query fails closed
-        rejected = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": swift_hit})
-        assert rejected["status"] == "ERROR", rejected
-        rejected_code = rejected.get("error_code") or (rejected.get("result") or {}).get("error_code")
-        assert rejected_code == "COLLECTION_WINDOW_REFERENCE_UNVERIFIED", rejected
-
-        # 2. Search mints server-owned receipt; save without query binds canonical HitKey
-        searched = _bridge_call(
-            server,
-            "library_search",
-            {"library_id": library_id, "query": "sunset over mountains", "top_k": 5},
-        )
+        query = "sunset over mountains"
+        searched = _bridge_call(server, "library_search", {"library_id": env["library_id"], "query": query, "top_k": 5})
         assert searched["status"] == "OK", searched
         search_res = searched["result"]
-        hit_item = search_res["hits"][0]
-        assert isinstance(hit_item.get("search_receipt"), str) and hit_item["search_receipt"].startswith("sr-")
+        receipt = search_res["hits"][0].get("search_receipt")
+        assert isinstance(receipt, str) and receipt.startswith("sr-")
 
         # Without search_receipt, even after search, save fails closed (no unkeyed recovery)
-        no_receipt = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": swift_hit})
-        assert no_receipt["status"] == "ERROR", no_receipt
-        assert (no_receipt.get("error_code") or (no_receipt.get("result") or {}).get("error_code")) == (
-            "COLLECTION_WINDOW_REFERENCE_UNVERIFIED"
-        )
+        _assert_unverified_window_add(server, col_id, env["swift_hit"])
 
-        receipt_hit = dict(swift_hit, search_receipt=hit_item["search_receipt"])
-        added = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": receipt_hit})
+        added = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": dict(env["swift_hit"], search_receipt=receipt)})
         assert added["status"] == "OK", added
         ref = added["result"]["reference"]
-        assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
-        assert set(ref["hit_key"]) == _HIT_KEY_FIELDS
-        assert ref["original_query"] == "sunset over mountains"
-        assert ref["hit_key"]["query_id"] == search_res["query_id"]
-        assert ref["hit_key"]["query_sha256"] == search_res["query_sha256"]
-        assert ref["hit_key"]["snapshot_sha256"] == search_res["snapshot_sha256"] == manifest.sha256
-        assert ref["hit_key"]["generation_id"] == search_res["generation_id"] == identity.video_generation_id
-        assert (
-            ref["hit_key"]["compatibility_sha256"]
-            == search_res["compatibility_sha256"]
-            == pub.compatibility_digest(identity)
-        )
+        _assert_rc03_receipt_parity(ref, search_res, env, query)
 
-        # 3. Reloading CollectionStore preserves exact canonical HitKey
-        listed = _bridge_call(
-            server,
-            "collection_list_references",
-            {"collection_id": col_id, "limit": 10, "offset": 0},
-        )
+        listed = _bridge_call(server, "collection_list_references", {"collection_id": col_id, "limit": 10, "offset": 0})
         assert listed["status"] == "OK", listed
         assert listed["result"]["references"][0]["hit_key"] == ref["hit_key"]
-        assert listed["result"]["references"][0]["original_query"] == "sunset over mountains"
+        assert listed["result"]["references"][0]["original_query"] == query
     finally:
         server.close()
-        jobs.close()
-        registry.close()
+        env["jobs"].close()
+        env["registry"].close()

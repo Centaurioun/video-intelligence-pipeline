@@ -57,6 +57,10 @@ def _nonempty_str(value: object) -> bool:
     return type(value) is str and bool(value)
 
 
+def _valid_finite_score(value: object) -> bool:
+    return type(value) in (int, float) and math.isfinite(value)
+
+
 def _valid_hit_timing(hit: dict) -> bool:
     return all(
         type(hit.get(key)) is int
@@ -64,46 +68,76 @@ def _valid_hit_timing(hit: dict) -> bool:
     )
 
 
-def _build_hit_attribution(
-    hit: dict,
-    *,
-    library_id: str,
-    generation: str,
-    generation_id: str,
-    compatibility_sha256: str,
-    original_query: str,
-    query_id: str,
-    query_sha256: str,
-) -> _StagedSearchAttribution | None:
-    if not isinstance(hit, dict):
+@dataclass(frozen=True)
+class _SearchResultHeader:
+    library_id: str
+    generation: str
+    generation_id: str
+    compatibility_sha256: str
+    original_query: str
+    query_id: str
+    query_sha256: str
+
+
+def _parse_search_result_header(query: str, result: dict) -> _SearchResultHeader | None:
+    if type(query) is not str or not query.strip():
         return None
-    occ_id = hit.get("occurrence_id")
-    src_rev_id = hit.get("source_revision_id")
-    window_fp = hit.get("window_fingerprint")
-    rank = hit.get("rank")
-    score = hit.get("score")
-    if (not _nonempty_str(occ_id) or not _nonempty_str(src_rev_id) or not _nonempty_str(window_fp)
-            or not _valid_hit_timing(hit) or type(rank) is not int or rank < 1
-            or type(score) not in (int, float) or not math.isfinite(score)):
+    fields = tuple(
+        result.get(k)
+        for k in ("library_id", "generation", "query_id", "query_sha256", "generation_id", "compatibility_sha256")
+    )
+    if not all(_nonempty_str(v) for v in fields) or not isinstance(result.get("hits"), list):
         return None
-    return _StagedSearchAttribution(
-        receipt_id=f"sr-{secrets.token_hex(24)}",
+    library_id, generation, query_id, query_sha256, generation_id, compatibility_sha256 = fields
+    expected_q_sha = hashlib.sha256(query.encode("utf-8")).hexdigest()
+    if (query_sha256, query_id) != (expected_q_sha, f"q-{expected_q_sha[:16]}"):
+        return None
+    return _SearchResultHeader(
         library_id=library_id,
         generation=generation,
         generation_id=generation_id,
         compatibility_sha256=compatibility_sha256,
-        original_query=original_query,
+        original_query=query,
         query_id=query_id,
         query_sha256=query_sha256,
-        occurrence_id=occ_id,
-        source_revision_id=src_rev_id,
-        window_fingerprint=window_fp,
+    )
+
+
+def _valid_staged_hit(hit: object) -> bool:
+    if not isinstance(hit, dict):
+        return False
+    id_fields = (hit.get("occurrence_id"), hit.get("source_revision_id"), hit.get("window_fingerprint"))
+    rank = hit.get("rank")
+    return (
+        all(_nonempty_str(v) for v in id_fields)
+        and _valid_hit_timing(hit)
+        and type(rank) is int
+        and rank >= 1
+        and _valid_finite_score(hit.get("score"))
+    )
+
+
+def _build_hit_attribution(hit: dict, header: _SearchResultHeader) -> _StagedSearchAttribution | None:
+    if not _valid_staged_hit(hit):
+        return None
+    return _StagedSearchAttribution(
+        receipt_id=f"sr-{secrets.token_hex(24)}",
+        library_id=header.library_id,
+        generation=header.generation,
+        generation_id=header.generation_id,
+        compatibility_sha256=header.compatibility_sha256,
+        original_query=header.original_query,
+        query_id=header.query_id,
+        query_sha256=header.query_sha256,
+        occurrence_id=hit["occurrence_id"],
+        source_revision_id=hit["source_revision_id"],
+        window_fingerprint=hit["window_fingerprint"],
         start_pts=hit["start_pts"],
         end_pts_exclusive=hit["end_pts_exclusive"],
         timebase_num=hit["timebase_num"],
         timebase_den=hit["timebase_den"],
-        rank=rank,
-        score=float(score),
+        rank=hit["rank"],
+        score=float(hit["score"]),
     )
 
 
@@ -116,43 +150,23 @@ class _SearchHitReceiptStore:
         self._receipts: OrderedDict[str, _StagedSearchAttribution] = OrderedDict()
 
     def stage_search_result(self, query: str, result: dict) -> None:
-        if type(query) is not str or not query.strip():
-            return
-        fields = (
-            result.get("library_id"),
-            result.get("generation"),
-            result.get("query_id"),
-            result.get("query_sha256"),
-            result.get("generation_id"),
-            result.get("compatibility_sha256"),
-        )
-        hits = result.get("hits")
-        if not all(_nonempty_str(v) for v in fields) or not isinstance(hits, list):
-            return
-        library_id, generation, query_id, query_sha256, generation_id, compatibility_sha256 = fields
-        expected_q_sha = hashlib.sha256(query.encode("utf-8")).hexdigest()
-        if query_sha256 != expected_q_sha or query_id != f"q-{expected_q_sha[:16]}":
+        header = _parse_search_result_header(query, result)
+        if header is None:
             return
         with self._lock:
-            self._evict_library_locked(library_id)
-            for hit in hits:
-                attribution = _build_hit_attribution(
-                    hit,
-                    library_id=library_id,
-                    generation=generation,
-                    generation_id=generation_id,
-                    compatibility_sha256=compatibility_sha256,
-                    original_query=query,
-                    query_id=query_id,
-                    query_sha256=query_sha256,
-                )
-                if attribution is None:
-                    continue
-                self._receipts[attribution.receipt_id] = attribution
-                self._receipts.move_to_end(attribution.receipt_id)
-                hit["search_receipt"] = attribution.receipt_id
-                while len(self._receipts) > self._max_entries:
-                    self._receipts.popitem(last=False)
+            self._evict_library_locked(header.library_id)
+            for hit in result["hits"]:
+                self._record_hit_locked(hit, header)
+
+    def _record_hit_locked(self, hit: dict, header: _SearchResultHeader) -> None:
+        attribution = _build_hit_attribution(hit, header)
+        if attribution is None:
+            return
+        self._receipts[attribution.receipt_id] = attribution
+        self._receipts.move_to_end(attribution.receipt_id)
+        hit["search_receipt"] = attribution.receipt_id
+        while len(self._receipts) > self._max_entries:
+            self._receipts.popitem(last=False)
 
     def resolve_receipt(self, receipt_id: str) -> _StagedSearchAttribution | None:
         if not _nonempty_str(receipt_id):
@@ -363,82 +377,129 @@ class DeliveryService(LibraryManagement):
         thread.start()
         return job
 
+    def _prepare_execution(self, source, jobs, job, tmp):
+        from .personal_library_publication import reuse_current
+
+        inventory = scan_inventory(source)
+        if reuse_current(self.index, source, inventory, jobs, job):
+            return None
+        preview_sink = self.preview_service.make_sink(job.library_id) if self.preview_service is not None else None
+        spec, units = prepare_library(
+            source, inventory, Path(tmp), lambda: jobs.get(job.job_id).state != "PREPARING",
+            preview_sink=preview_sink,
+        )
+        if scan_inventory(source, previous=inventory) != inventory:
+            raise ValueError("SOURCE_REVISION_CHANGED")
+        identity = build_video_identity(spec)
+        paths = video_revision_paths(self.index, identity.video_generation_id, identity.video_revision_id)
+        pointer = self.index / job.library_id / "current"
+        prior = reopen(self.index, job.library_id).sha256 if pointer.exists() else None
+        queued = jobs.finish_preparation(job.job_id, job.execution_id, tuple(u.fingerprint for u in units))
+        if queued.state != "QUEUED":
+            return None
+        return _PreparedExecution(source, inventory, identity, paths, units, prior)
+
+    def _run_live_execution(self, jobs, key, prepared) -> bool:
+        with live_index_execution(jobs, key, self.state / "owner.sock", production_release()) as live:
+            with self._active_lock:
+                self._active_live[key] = live
+            try:
+                completed = self._execute_live_store(jobs, key, prepared, live)
+            finally:
+                with self._active_lock:
+                    self._active_live.pop(key, None)
+            if not completed:
+                return False
+            finish_video_index_job(prepared.paths, prepared.identity, prepared.source, prepared.inventory, jobs, key, live)
+        return True
+
+    def _execute_live_store(self, jobs, key, prepared, live) -> bool:
+        try:
+            with open_video_revision(prepared.paths, prepared.identity, create=True) as store:
+                execute_video_index_job(
+                    inventory_root=prepared.source, inventory=prepared.inventory, job_store=jobs,
+                    job_id=key, execution_owner=live, video_store=store, units=prepared.units,
+                    client=live.client, batch_size=1, prior_generation=prepared.prior,
+                    cancellation_requested=lambda: jobs.get(key).state == "CANCELLING",
+                )
+            return True
+        except IndexingCancelled:
+            if live.client.active_request_id is not None:
+                raise
+            _complete_cancelled_job(jobs, key, live.execution_id)
+            return False
+        except Exception as exc:
+            if _is_cancelled_model_error(exc, jobs, key):
+                _complete_cancelled_job(jobs, key, live.execution_id)
+                return False
+            raise
+
     def process(self, source, job):
         jobs = JobStore(self.state / "jobs")
         key = job.job_id
         try:
             with WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp:
-                def cancelled():
-                    return jobs.get(key).state != "PREPARING"
-                inventory = scan_inventory(source)
-                from .personal_library_publication import reuse_current
-                if reuse_current(self.index, source, inventory, jobs, job):
+                prepared = self._prepare_execution(source, jobs, job, tmp)
+                if prepared is None or not self._run_live_execution(jobs, key, prepared):
                     return
-                spec, units = prepare_library(
-                    source, inventory, Path(tmp), cancelled,
-                    preview_sink=(self.preview_service.make_sink(job.library_id)
-                                  if self.preview_service is not None else None),
+                publish(
+                    self.index, prepared.source, prepared.inventory, jobs, key,
+                    prepared.identity, expected_current=prepared.prior,
                 )
-                if scan_inventory(source, previous=inventory) != inventory:
-                    raise ValueError("SOURCE_REVISION_CHANGED")
-                identity = build_video_identity(spec)
-                paths = video_revision_paths(self.index, identity.video_generation_id, identity.video_revision_id)
-                pointer = self.index / job.library_id / "current"
-                prior = reopen(self.index, job.library_id).sha256 if pointer.exists() else None
-                queued = jobs.finish_preparation(key, job.execution_id, tuple(u.fingerprint for u in units))
-                if queued.state != "QUEUED":
-                    return
-                with live_index_execution(jobs, key, self.state / "owner.sock", production_release()) as live:
-                    with self._active_lock:
-                        self._active_live[key] = live
-                    try:
-                        with open_video_revision(paths, identity, create=True) as store:
-                            execute_video_index_job(
-                                inventory_root=source, inventory=inventory, job_store=jobs,
-                                job_id=key, execution_owner=live, video_store=store, units=units,
-                                client=live.client, batch_size=1, prior_generation=prior,
-                                cancellation_requested=lambda: jobs.get(key).state == "CANCELLING")
-                    except IndexingCancelled:
-                        if live.client.active_request_id is not None:
-                            raise
-
-                        class Terminal:
-                            def inspect(self, job_id, execution_id):
-                                return ExecutionObservation((job_id, execution_id) == (key, live.execution_id),
-                                                            job_id, execution_id, running=False)
-                        jobs.complete_cancellation(key, Terminal())
-                        return
-                    except Exception as exc:
-                        from .personal_model_client import PersonalModelExecutionError
-                        if (isinstance(exc, PersonalModelExecutionError)
-                                and getattr(exc, "code", str(exc)) in {"CANCELED", "WORKER_REQUEST_CANCELED"}
-                                and jobs.get(key).state == "CANCELLING"):
-                            class Terminal:
-                                def inspect(self, job_id, execution_id):
-                                    return ExecutionObservation((job_id, execution_id) == (key, live.execution_id),
-                                                                job_id, execution_id, running=False)
-                            jobs.complete_cancellation(key, Terminal())
-                            return
-                        raise
-                    finally:
-                        with self._active_lock:
-                            self._active_live.pop(key, None)
-                    finish_video_index_job(paths, identity, source, inventory, jobs, key, live)
-                publish(self.index, source, inventory, jobs, key, identity, expected_current=prior)
                 self.clear_staged_search_hits(job.library_id)
         except Exception as exc:
-            if jobs.get(key).state == "PREPARING":
-                code = str(exc)
-                if code not in {"STAGING_EXHAUSTED", "SAMPLE_LIMIT_EXCEEDED", "UNSUPPORTED_STREAM_TIMING",
-                                "SOURCE_REVISION_CHANGED", "CONCURRENT_WRITER", "DECODE_FAILED",
-                                "DECODE_TIMEOUT", "INVALID_SOURCE_INVENTORY", "UNVERIFIED_NATIVE_TIMING"}:
-                    code = "PREPARATION_FAILED"
-                jobs.transition(key, "FAILED", error_code=code)
-            else:
-                import logging
-                logging.error("Library operation ended in %s (%s)", jobs.get(key).state, type(exc).__name__)
+            _record_process_failure(jobs, key, exc)
         finally:
             jobs.close()
+
+
+@dataclass(frozen=True)
+class _PreparedExecution:
+    source: object
+    inventory: object
+    identity: object
+    paths: object
+    units: object
+    prior: str | None
+
+
+_PREPARATION_ERROR_CODES = frozenset({
+    "STAGING_EXHAUSTED", "SAMPLE_LIMIT_EXCEEDED", "UNSUPPORTED_STREAM_TIMING",
+    "SOURCE_REVISION_CHANGED", "CONCURRENT_WRITER", "DECODE_FAILED",
+    "DECODE_TIMEOUT", "INVALID_SOURCE_INVENTORY", "UNVERIFIED_NATIVE_TIMING",
+})
+
+
+def _complete_cancelled_job(jobs, key: str, execution_id: str) -> None:
+    class Terminal:
+        def inspect(self, job_id, inspected_execution_id):
+            return ExecutionObservation(
+                (job_id, inspected_execution_id) == (key, execution_id),
+                job_id, inspected_execution_id, running=False,
+            )
+
+    jobs.complete_cancellation(key, Terminal())
+
+
+def _is_cancelled_model_error(exc: Exception, jobs, key: str) -> bool:
+    from .personal_model_client import PersonalModelExecutionError
+
+    return (
+        isinstance(exc, PersonalModelExecutionError)
+        and getattr(exc, "code", str(exc)) in {"CANCELED", "WORKER_REQUEST_CANCELED"}
+        and jobs.get(key).state == "CANCELLING"
+    )
+
+
+def _record_process_failure(jobs, key: str, exc: Exception) -> None:
+    if jobs.get(key).state == "PREPARING":
+        raw_code = str(exc)
+        code = raw_code if raw_code in _PREPARATION_ERROR_CODES else "PREPARATION_FAILED"
+        jobs.transition(key, "FAILED", error_code=code)
+        return
+    import logging
+
+    logging.error("Library operation ended in %s (%s)", jobs.get(key).state, type(exc).__name__)
 
 
 def resolve_playback(root, occurrence, revision, window, *, stage: Path | None = None):
@@ -634,38 +695,57 @@ def _identity_has_window_binding(identity: object, hit_key: object) -> bool:
     return any(_window_has_hit_binding(window, hit_key) for window in coverage)
 
 
+def _single_match(matches: list[str]) -> str | None:
+    return matches[0] if len(matches) == 1 else None
+
+
+def _legacy_personal_library_id(hit_key: object) -> str | None:
+    if isinstance(hit_key, dict):
+        library_id = hit_key.get("library_id")
+        return library_id if _nonempty_str(library_id) else None
+    query_id = getattr(hit_key, "query_id", "")
+    if isinstance(query_id, str) and query_id.startswith("personal:"):
+        return query_id[len("personal:"):] or None
+    return None
+
+
+def _classify_library_for_hit_key(service: DeliveryService, library_id: str, hit_key: object) -> str | None:
+    from .personal_library_publication import completed_generation
+
+    try:
+        manifest, identity = completed_generation(service.index, library_id, service.jobs)
+    except Exception:
+        return None
+    if manifest.sha256 == hit_key.snapshot_sha256 or getattr(identity, "video_generation_id", None) == hit_key.generation_id:
+        return "direct"
+    return "fallback" if _identity_has_window_binding(identity, hit_key) else None
+
+
+def _scan_registry_matches(service: DeliveryService, list_fn, hit_key: object) -> str | None:
+    direct_matches: list[str] = []
+    fallback_matches: list[str] = []
+    for item in list_fn():
+        kind = _classify_library_for_hit_key(service, item.library_id, hit_key)
+        if kind == "direct":
+            direct_matches.append(item.library_id)
+        elif kind == "fallback":
+            fallback_matches.append(item.library_id)
+    return _single_match(direct_matches) if direct_matches else _single_match(fallback_matches)
+
+
 def _resolve_personal_library_id(service: DeliveryService, hit_key: object) -> str | None:
     """Resolve library_id from a canonical HitKey or legacy dict hit_key."""
     from .media_presentation_contracts import HitKey
 
     if isinstance(hit_key, dict):
-        library_id = hit_key.get("library_id")
-        return library_id if isinstance(library_id, str) and library_id else None
+        return _legacy_personal_library_id(hit_key)
     if not isinstance(hit_key, HitKey):
         return None
-    if hit_key.query_id.startswith("personal:"):
-        lid = hit_key.query_id[len("personal:"):]
-        if lid:
-            return lid
+    legacy = _legacy_personal_library_id(hit_key)
+    if legacy is not None:
+        return legacy
     list_fn = getattr(service.registry, "libraries", None) or getattr(service.registry, "list", None)
-    if not callable(list_fn):
-        return None
-    from .personal_library_publication import completed_generation
-    direct_matches: list[str] = []
-    fallback_matches: list[str] = []
-    for item in list_fn():
-        try:
-            manifest, identity = completed_generation(service.index, item.library_id, service.jobs)
-        except Exception:
-            continue
-        if (manifest.sha256 == hit_key.snapshot_sha256
-                or getattr(identity, "video_generation_id", None) == hit_key.generation_id):
-            direct_matches.append(item.library_id)
-        elif _identity_has_window_binding(identity, hit_key):
-            fallback_matches.append(item.library_id)
-    if direct_matches:
-        return direct_matches[0] if len(direct_matches) == 1 else None
-    return fallback_matches[0] if len(fallback_matches) == 1 else None
+    return _scan_registry_matches(service, list_fn, hit_key) if callable(list_fn) else None
 
 
 _REQUIRED_HIT_FIELDS = frozenset({
@@ -677,40 +757,40 @@ _REQUIRED_HIT_FIELDS = frozenset({
 def _validate_hit_dict_fields(hit: dict) -> tuple[str, str, str, str]:
     if not _REQUIRED_HIT_FIELDS.issubset(hit):
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    library_id = hit["library_id"]
-    generation = hit["generation"]
-    occurrence_id = hit["occurrence_id"]
-    window_fingerprint = hit["window_fingerprint"]
-    if not all(_nonempty_str(v) for v in (library_id, generation, occurrence_id, window_fingerprint)):
+    ids = (hit["library_id"], hit["generation"], hit["occurrence_id"], hit["window_fingerprint"])
+    valid = all(_nonempty_str(v) for v in ids) and _valid_hit_timing(hit) and _valid_finite_score(hit["score"])
+    if not valid:
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    if not _valid_hit_timing(hit):
-        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    score_raw = hit["score"]
-    if type(score_raw) not in (int, float) or not math.isfinite(score_raw):
-        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    return library_id, generation, occurrence_id, window_fingerprint
+    return ids
 
 
-def _match_sealed_window(identity: object, snapshot: object, hit: dict, occurrence_id: str, window_fingerprint: str):
-    entries_by_key = {(e.occurrence_id, e.source_revision_id): e for e in snapshot.entries}
-    matched = None
+def _window_timing_tuple(mapping: dict) -> tuple[int, int, int, int]:
+    return (
+        int(mapping["start_pts"]),
+        int(mapping["end_pts_exclusive"]),
+        int(mapping["timebase_num"]),
+        int(mapping["timebase_den"]),
+    )
+
+
+def _find_window_binding(identity: object, window_fingerprint: str, occurrence_id: str):
     for row_idx, window in enumerate(identity.expected_coverage):
         if window["window_fingerprint"] != window_fingerprint:
             continue
-        for binding in window["occurrence_bindings"]:
-            if binding["occurrence_id"] == occurrence_id:
-                matched = (row_idx, window, binding)
-                break
-        if matched is not None:
-            break
-    if matched is None:
-        raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
-    row_idx, window, binding = matched
-    if (int(hit["start_pts"]) != int(window["start_pts"])
-            or int(hit["end_pts_exclusive"]) != int(window["end_pts_exclusive"])
-            or int(hit["timebase_num"]) != int(window["timebase_num"])
-            or int(hit["timebase_den"]) != int(window["timebase_den"])):
+        binding = next(
+            (b for b in window["occurrence_bindings"] if b["occurrence_id"] == occurrence_id),
+            None,
+        )
+        if binding is not None:
+            return row_idx, window, binding
+    raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+
+
+def _match_sealed_window(identity: object, snapshot: object, hit: dict):
+    row_idx, window, binding = _find_window_binding(identity, hit["window_fingerprint"], hit["occurrence_id"])
+    if _window_timing_tuple(hit) != _window_timing_tuple(window):
         raise ValueError("WINDOW_TIMING_MISMATCH")
+    entries_by_key = {(e.occurrence_id, e.source_revision_id): e for e in snapshot.entries}
     entry = entries_by_key.get((binding["occurrence_id"], binding["source_revision_id"]))
     if entry is None:
         raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
@@ -726,43 +806,58 @@ def _verify_optional_hit_provenance(hit: dict, attribution: _StagedSearchAttribu
         ("compatibility_sha256", attribution.compatibility_sha256),
     )
     for field_name, expected in checks:
-        if field_name in hit and hit[field_name] is not None:
-            if type(hit[field_name]) is not str or hit[field_name] != expected:
-                raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+        value = hit.get(field_name)
+        if value is not None and (type(value) is not str or value != expected):
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
 
 
-def _verify_search_receipt(
-    service: object,
-    hit: dict,
-    library_id: str,
-    manifest: object,
-    identity: object,
-    window: dict,
-    binding: dict,
-    expected_compatibility_sha256: str,
-) -> _StagedSearchAttribution:
+@dataclass(frozen=True)
+class _LiveReceiptContext:
+    library_id: str
+    generation: str
+    generation_id: str
+    compatibility_sha256: str
+    window: dict
+    binding: dict
+
+
+def _attribution_matches_context(attribution: _StagedSearchAttribution, ctx: _LiveReceiptContext) -> bool:
+    expected_q_sha = hashlib.sha256(attribution.original_query.encode("utf-8")).hexdigest()
+    actual = (
+        attribution.library_id,
+        attribution.generation,
+        attribution.generation_id,
+        attribution.compatibility_sha256,
+        attribution.occurrence_id,
+        attribution.source_revision_id,
+        attribution.window_fingerprint,
+        attribution.start_pts,
+        attribution.end_pts_exclusive,
+        attribution.timebase_num,
+        attribution.timebase_den,
+        attribution.query_sha256,
+        attribution.query_id,
+    )
+    expected = (
+        ctx.library_id,
+        ctx.generation,
+        ctx.generation_id,
+        ctx.compatibility_sha256,
+        ctx.binding["occurrence_id"],
+        ctx.binding["source_revision_id"],
+        ctx.window["window_fingerprint"],
+        *_window_timing_tuple(ctx.window),
+        expected_q_sha,
+        f"q-{expected_q_sha[:16]}",
+    )
+    return actual == expected
+
+
+def _verify_search_receipt(service: object, hit: dict, ctx: _LiveReceiptContext) -> _StagedSearchAttribution:
     receipt_id = hit.get("search_receipt")
     resolver = getattr(service, "resolve_search_receipt", None)
     attribution = resolver(receipt_id) if callable(resolver) and _nonempty_str(receipt_id) else None
-    if type(attribution) is not _StagedSearchAttribution:
-        raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
-    expected_q_sha = hashlib.sha256(attribution.original_query.encode("utf-8")).hexdigest()
-    matches_live = (
-        attribution.library_id == library_id
-        and attribution.generation == manifest.sha256
-        and attribution.generation_id == identity.video_generation_id
-        and attribution.compatibility_sha256 == expected_compatibility_sha256
-        and attribution.occurrence_id == binding["occurrence_id"]
-        and attribution.source_revision_id == binding["source_revision_id"]
-        and attribution.window_fingerprint == window["window_fingerprint"]
-        and attribution.start_pts == int(window["start_pts"])
-        and attribution.end_pts_exclusive == int(window["end_pts_exclusive"])
-        and attribution.timebase_num == int(window["timebase_num"])
-        and attribution.timebase_den == int(window["timebase_den"])
-        and attribution.query_sha256 == expected_q_sha
-        and attribution.query_id == f"q-{expected_q_sha[:16]}"
-    )
-    if not matches_live:
+    if type(attribution) is not _StagedSearchAttribution or not _attribution_matches_context(attribution, ctx):
         raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
     _verify_optional_hit_provenance(hit, attribution)
     return attribution
@@ -952,13 +1047,17 @@ class PersonalCollectionWorkspace:
         validate_identity(identity)
         if manifest.sha256 != generation:
             raise ValueError("STALE_GENERATION")
-        row_idx, window, binding, entry = _match_sealed_window(
-            identity, snapshot, hit, occurrence_id, window_fingerprint
-        )
+        row_idx, window, binding, entry = _match_sealed_window(identity, snapshot, hit)
         expected_compat = compatibility_digest(identity)
-        attribution = _verify_search_receipt(
-            self._service, hit, library_id, manifest, identity, window, binding, expected_compat
+        receipt_ctx = _LiveReceiptContext(
+            library_id=library_id,
+            generation=manifest.sha256,
+            generation_id=identity.video_generation_id,
+            compatibility_sha256=expected_compat,
+            window=window,
+            binding=binding,
         )
+        attribution = _verify_search_receipt(self._service, hit, receipt_ctx)
         hit_key = HitKey(
             query_id=attribution.query_id,
             query_sha256=attribution.query_sha256,
