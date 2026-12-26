@@ -306,4 +306,4 @@ def test_real_ffprobe_merged_payload_exposes_all_presentation_rows(tmp_path):
 
     service_rows = _frame_presentation_pts(_probe(tmp_path, payload))
     assert len(service_rows) == 60
-    assert service_rows == tuple(row["best_effort_timestamp"] for row in frame_rows)
+    assert service_rows == tuple(sorted(row["best_effort_timestamp"] for row in frame_rows))
