@@ -164,4 +164,100 @@ extension PersonalDiscoveryStateTests {
         let cancelledResult = await cancelledTask.value
         guard case .unavailable = cancelledResult else { return XCTFail("Cancelled preview request must be unavailable.") }
     }
+
+    func testMakePersonalPlaybackFailureCoversAllBackendLibraryPlaybackCodes() {
+        let expected: [(code: String, retryable: Bool)] = [
+            ("LIBRARY_OFFLINE", true),
+            ("STALE_PLAYBACK_GENERATION", true),
+            ("STALE_PLAYBACK_SOURCE", false),
+            ("PLAYBACK_NOT_FOUND", true),
+            ("INVALID_PLAYBACK_ARGUMENTS", true),
+            ("PLAYBACK_TIMING_MISMATCH", false),
+            ("INVALID_STAGING_FILE", true),
+        ]
+        var summaries: Set<String> = []
+        for entry in expected {
+            let failure = makePersonalPlaybackFailure(BridgeError.operationFailure(entry.code))
+            XCTAssertEqual(failure.code, entry.code)
+            XCTAssertEqual(failure.isRetryable, entry.retryable)
+            XCTAssertFalse(failure.summary.isEmpty)
+            XCTAssertFalse(failure.recoveryHint.isEmpty)
+            XCTAssertTrue(failure.accessibilityDescription.contains(entry.code))
+            XCTAssertTrue(failure.accessibilityDescription.contains(failure.recoveryHint))
+            summaries.insert(failure.summary)
+        }
+        XCTAssertEqual(summaries.count, expected.count)
+
+        let unsanitized = makePersonalPlaybackFailure(BridgeError.operationFailure("/Users/private/secret.mov"))
+        XCTAssertEqual(unsanitized.code, "PLAYBACK_OPERATION_FAILED")
+        XCTAssertFalse(unsanitized.accessibilityDescription.contains("/Users/private"))
+        XCTAssertFalse(unsanitized.accessibilityDescription.contains("secret.mov"))
+    }
+
+    func testMakePersonalPlaybackFailureCoversBridgeAndVerificationErrors() {
+        XCTAssertEqual(makePersonalPlaybackFailure(BridgeError.processExited).code, "BRIDGE_NOT_RUNNING")
+        XCTAssertEqual(makePersonalPlaybackFailure(BridgeError.notRunning).code, "BRIDGE_NOT_RUNNING")
+        XCTAssertEqual(makePersonalPlaybackFailure(BridgeError.invalidPayload).code, "BRIDGE_INVALID_RESPONSE")
+        XCTAssertEqual(makePersonalPlaybackFailure(BridgeError.invalidEnvelope).code, "BRIDGE_INVALID_RESPONSE")
+        XCTAssertEqual(makePersonalPlaybackFailure(BridgeError.responseMismatch).code, "BRIDGE_INVALID_RESPONSE")
+
+        let uncertain = makePersonalPlaybackFailure(BridgeError.transportUncertain("eof"))
+        XCTAssertEqual(uncertain.code, "BRIDGE_STATE_UNCERTAIN")
+        XCTAssertFalse(uncertain.isRetryable)
+        XCTAssertEqual(makePersonalPlaybackFailure(BridgeError.transportFailure("broken_pipe")).code, "BRIDGE_TRANSPORT_FAILURE")
+
+        XCTAssertEqual(makePersonalPlaybackFailure(PersonalPlaybackVerificationError.invalidPayload).code, "PLAYBACK_INVALID_PAYLOAD")
+        let missingTrack = makePersonalPlaybackFailure(PersonalPlaybackVerificationError.missingVideoTrack)
+        XCTAssertEqual(missingTrack.code, "MISSING_VIDEO_TRACK")
+        XCTAssertFalse(missingTrack.isRetryable)
+        let coordMismatch = makePersonalPlaybackFailure(PersonalPlaybackVerificationError.coordinateMismatch)
+        XCTAssertEqual(coordMismatch.code, "PLAYBACK_COORDINATE_MISMATCH")
+        XCTAssertFalse(coordMismatch.isRetryable)
+    }
+
+    func testMakePersonalPlaybackFailureCoversAllEditListRefusalAndSeekReasons() {
+        let mappingExpectations: [(PlaybackMappingRefusalReason, String)] = [
+            (.invalidTimestamp, "EDIT_LIST_INVALID_TIMESTAMP"),
+            (.emptySegments, "EDIT_LIST_EMPTY_SEGMENTS"),
+            (.invalidSegmentRange, "EDIT_LIST_INVALID_SEGMENT_RANGE"),
+            (.durationMismatch, "EDIT_LIST_DURATION_MISMATCH"),
+            (.timelineGapOrOverlap, "EDIT_LIST_GAP_OR_OVERLAP"),
+            (.unmappedOrEmptyTarget, "EDIT_LIST_EMPTY_TARGET"),
+        ]
+        for (reason, expectedCode) in mappingExpectations {
+            let failure = makePersonalPlaybackFailure(reason)
+            XCTAssertEqual(failure.code, expectedCode)
+            XCTAssertFalse(failure.isRetryable)
+            XCTAssertTrue(failure.accessibilityDescription.contains(expectedCode))
+        }
+
+        let seekExpectations: [(PlaybackSeekFailureReason, String, Bool)] = [
+            (.cancelled, "PLAYER_SEEK_CANCELLED", true),
+            (.missingPlayerItem, "PLAYER_ITEM_MISSING", true),
+            (.itemFailed, "PLAYER_ITEM_FAILED", false),
+            (.seekRejected, "PLAYER_SEEK_REJECTED", true),
+        ]
+        for (reason, expectedCode, retryable) in seekExpectations {
+            let failure = makePersonalPlaybackFailure(reason)
+            XCTAssertEqual(failure.code, expectedCode)
+            XCTAssertEqual(failure.isRetryable, retryable)
+            XCTAssertTrue(failure.accessibilityDescription.contains(expectedCode))
+        }
+    }
+
+    func testMakePersonalPlaybackFailureRedactsRawPathsInUnexpectedErrors() {
+        let rawError = NSError(
+            domain: "AVFoundationErrorDomain",
+            code: -11800,
+            userInfo: [NSLocalizedDescriptionKey: "Failed to open /Users/alice/Private/secret_clip.mov"]
+        )
+        let failure = makePersonalPlaybackFailure(rawError)
+        XCTAssertEqual(failure.code, "PLAYBACK_MEDIA_LOAD_FAILED")
+        XCTAssertFalse(failure.code.contains("/Users/alice"))
+        XCTAssertFalse(failure.summary.contains("/Users/alice"))
+        XCTAssertFalse(failure.recoveryHint.contains("secret_clip.mov"))
+        XCTAssertFalse(failure.accessibilityDescription.contains("secret_clip.mov"))
+
+        XCTAssertEqual(makePersonalPlaybackFailure(CancellationError()).code, "PLAYER_SEEK_CANCELLED")
+    }
 }
