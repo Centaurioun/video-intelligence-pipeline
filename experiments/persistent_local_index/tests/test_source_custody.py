@@ -294,10 +294,11 @@ def test_direct_index_one_source_refuses_acl_bearing_generation_staging(
     tmp_path: Path, monkeypatch,
 ):
     from persistent_local_index import indexer as indexer_module
+    from persistent_local_index import _filesystem_custody as custody_module
     from persistent_local_index import storage as storage_module
 
     source, spec, generation = _synthetic_source_and_generation(tmp_path)
-    original_reject = storage_module._reject_acl_fd
+    original_reject = custody_module._reject_acl_fd
     observed: list[str] = []
 
     def reject_inherited_acl(fd: int, label: str, *, directory: bool) -> None:
@@ -306,7 +307,7 @@ def test_direct_index_one_source_refuses_acl_bearing_generation_staging(
             raise ValueError("INDEX_ACL_PRESENT:inherited-staging-acl")
         original_reject(fd, label, directory=directory)
 
-    monkeypatch.setattr(storage_module, "_reject_acl_fd", reject_inherited_acl)
+    monkeypatch.setattr(custody_module, "_reject_acl_fd", reject_inherited_acl)
 
     result = indexer_module.index_one_source(
         source, generation, spec, lambda _paths: (_ for _ in ()).throw(
