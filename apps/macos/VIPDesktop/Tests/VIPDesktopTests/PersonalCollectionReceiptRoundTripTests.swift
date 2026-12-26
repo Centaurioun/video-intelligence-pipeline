@@ -11,14 +11,28 @@ private struct HarnessMetadata: Decodable {
     let compatibility_sha256_a: String
 }
 
+private struct HarnessFailure: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
 private final class RC03ReceiptHarnessClient {
-    private let process = Process()
-    private let stdinPipe = Pipe()
-    private let stdoutPipe = Pipe()
-    private var readBuffer = Data()
+    private static let maxLineBytes = 262_144
+
+    private let process: Process
+    private let stdinPipe: Pipe
+    private let stdoutPipe: Pipe
+    private let stderrPipe: Pipe
+    private var readBuffer: Data
     let metadata: HarnessMetadata
 
     init(repoRoot: URL) throws {
+        let process = Process()
+        let stdinPipe = Pipe()
+        let stdoutPipe = Pipe()
+        let stderrPipe = Pipe()
+        var buffer = Data()
+
         let harness = repoRoot
             .appendingPathComponent("tests/vip_fvs/integration/rc03_receipt_bridge_harness.py")
         process.executableURL = URL(fileURLWithPath: Self.resolvePython(repoRoot: repoRoot))
@@ -29,8 +43,29 @@ private final class RC03ReceiptHarnessClient {
         process.environment = env
         process.standardInput = stdinPipe
         process.standardOutput = stdoutPipe
+        process.standardError = stderrPipe
         try process.run()
-        metadata = try JSONDecoder().decode(HarnessMetadata.self, from: try readLineData())
+
+        let decodedMetadata: HarnessMetadata
+        do {
+            let initialLine = try Self.readLineData(
+                from: stdoutPipe.fileHandleForReading,
+                buffer: &buffer,
+                maxBytes: Self.maxLineBytes
+            )
+            decodedMetadata = try JSONDecoder().decode(HarnessMetadata.self, from: initialLine)
+        } catch {
+            Self.terminate(process: process, stdinPipe: stdinPipe)
+            let stderrSummary = Self.readStderrSummary(from: stderrPipe)
+            throw HarnessFailure(message: "RC03 receipt harness init failed: \(error)\(stderrSummary)")
+        }
+
+        self.process = process
+        self.stdinPipe = stdinPipe
+        self.stdoutPipe = stdoutPipe
+        self.stderrPipe = stderrPipe
+        self.readBuffer = buffer
+        self.metadata = decodedMetadata
     }
 
     deinit {
@@ -38,6 +73,19 @@ private final class RC03ReceiptHarnessClient {
     }
 
     func close() {
+        Self.terminate(process: process, stdinPipe: stdinPipe)
+    }
+
+    func sendEncodedRequest(_ payload: Data) throws -> Data {
+        try stdinPipe.fileHandleForWriting.write(contentsOf: payload)
+        return try Self.readLineData(
+            from: stdoutPipe.fileHandleForReading,
+            buffer: &readBuffer,
+            maxBytes: Self.maxLineBytes
+        )
+    }
+
+    private static func terminate(process: Process, stdinPipe: Pipe) {
         try? stdinPipe.fileHandleForWriting.close()
         if process.isRunning {
             process.terminate()
@@ -45,22 +93,25 @@ private final class RC03ReceiptHarnessClient {
         }
     }
 
-    func sendEncodedRequest(_ payload: Data) throws -> Data {
-        try stdinPipe.fileHandleForWriting.write(contentsOf: payload)
-        return try readLineData()
+    private static func readStderrSummary(from stderrPipe: Pipe) -> String {
+        let data = stderrPipe.fileHandleForReading.availableData
+        guard !data.isEmpty, let text = String(data: data.prefix(2048), encoding: .utf8) else { return "" }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "" : " | stderr: \(trimmed)"
     }
 
-    private func readLineData() throws -> Data {
-        let handle = stdoutPipe.fileHandleForReading
+    private static func readLineData(from handle: FileHandle, buffer: inout Data, maxBytes: Int) throws -> Data {
         while true {
-            if let newline = readBuffer.firstIndex(of: 0x0a) {
-                let line = Data(readBuffer[..<newline])
-                readBuffer.removeSubrange(...newline)
+            if let newline = buffer.firstIndex(of: 0x0a) {
+                let line = Data(buffer[..<newline])
+                buffer.removeSubrange(...newline)
+                if line.count > maxBytes { throw BridgeError.responseTooLarge }
                 return line
             }
+            if buffer.count > maxBytes { throw BridgeError.responseTooLarge }
             let chunk = handle.availableData
             if chunk.isEmpty { throw BridgeError.processExited }
-            readBuffer.append(chunk)
+            buffer.append(chunk)
         }
     }
 
@@ -147,12 +198,21 @@ final class PersonalCollectionReceiptRoundTripTests: XCTestCase {
         return try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: JSONSerialization.data(withJSONObject: dict))
     }
 
-    private func assertUnverified(_ responseData: Data, file: StaticString = #filePath, line: UInt = #line) throws {
+    private func assertErrorCode(
+        _ responseData: Data,
+        expectedCode: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
         let json = try parseJSON(responseData)
         let result = json["result"] as? [String: Any]
         let code = (json["error_code"] as? String) ?? (result?["error_code"] as? String)
         XCTAssertEqual(json["status"] as? String, "ERROR", file: file, line: line)
-        XCTAssertEqual(code, "COLLECTION_WINDOW_REFERENCE_UNVERIFIED", file: file, line: line)
+        XCTAssertEqual(code, expectedCode, file: file, line: line)
+    }
+
+    private func assertUnverified(_ responseData: Data, file: StaticString = #filePath, line: UInt = #line) throws {
+        try assertErrorCode(responseData, expectedCode: "COLLECTION_WINDOW_REFERENCE_UNVERIFIED", file: file, line: line)
     }
 
     private func assertPersistedReference(
@@ -272,5 +332,35 @@ final class PersonalCollectionReceiptRoundTripTests: XCTestCase {
         XCTAssertEqual(state.selectedHitValue?.search_receipt, hits2[0].search_receipt)
         XCTAssertFalse(state.accept(token1, generation: meta.generation_a, hits: hits1))
         XCTAssertEqual(state.selectedHitValue?.search_receipt, hits2[0].search_receipt)
+    }
+
+    func testCrossLanguageLegitimateRepeatedUseAcrossCollectionsAndDuplicateRejection() throws {
+        let client = try RC03ReceiptHarnessClient(repoRoot: repoRoot())
+        defer { client.close() }
+        let meta = client.metadata
+        let collectionA = try createCollection(client: client, title: "Swift Repeat A")
+        let collectionB = try createCollection(client: client, title: "Swift Repeat B")
+        let query = "repeated receipt semantics"
+        let (reply, _) = try searchLibrary(client: client, libraryID: meta.library_a, query: query)
+        let hits = try XCTUnwrap(reply.hits)
+
+        var state = PersonalDiscoveryState()
+        state.selectLibrary(meta.library_a)
+        state.setQuery(query)
+        let token = state.beginSearch()
+        XCTAssertTrue(state.accept(token, generation: try XCTUnwrap(reply.generation), hits: hits))
+        let selected = try XCTUnwrap(state.selectedHitValue)
+        let generation = try XCTUnwrap(state.generation)
+
+        let saveA1 = try encodeAddWindow(collectionID: collectionA, libraryID: meta.library_a, generationID: generation, hit: selected)
+        XCTAssertEqual(try parseJSON(client.sendEncodedRequest(saveA1))["status"] as? String, "OK")
+
+        let saveA2 = try encodeAddWindow(collectionID: collectionA, libraryID: meta.library_a, generationID: generation, hit: selected)
+        try assertErrorCode(client.sendEncodedRequest(saveA2), expectedCode: "COLLECTION_WINDOW_REFERENCE_DUPLICATE")
+
+        let saveB = try encodeAddWindow(collectionID: collectionB, libraryID: meta.library_a, generationID: generation, hit: selected)
+        XCTAssertEqual(try parseJSON(client.sendEncodedRequest(saveB))["status"] as? String, "OK")
+        try assertPersistedReference(client: client, collectionID: collectionA, query: query)
+        try assertPersistedReference(client: client, collectionID: collectionB, query: query)
     }
 }
