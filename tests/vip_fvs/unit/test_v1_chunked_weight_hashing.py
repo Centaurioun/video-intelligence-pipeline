@@ -1,4 +1,4 @@
-"""Unit tests for chunked SHA-256 weight verification in LocalSiglipEmbeddingAdapter."""
+"""Unit tests for chunked SHA-256 weight verification in V1 adapter loading."""
 from __future__ import annotations
 
 import hashlib
@@ -10,7 +10,8 @@ from typing import Any
 
 import pytest
 
-from gate0.adapters.siglip_local import _HASH_CHUNK_BYTES, LocalSiglipEmbeddingAdapter
+from gate0.adapters.siglip_local import LocalSiglipEmbeddingAdapter
+from persistent_local_index.embedding import _HASH_CHUNK_BYTES, _load_adapter
 
 
 class _SpyBinaryReader:
@@ -64,19 +65,11 @@ def _fake_transformers_module(load_kwargs: list[dict[str, Any]]) -> ModuleType:
     return module
 
 
-def test_load_cpu_streams_weights_in_1mib_chunks_without_read_bytes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+def _install_weight_io_spies(
+    monkeypatch: pytest.MonkeyPatch, weights: Path, read_sizes: list[int],
 ) -> None:
-    model_root = tmp_path / "siglip-v1"
-    model_root.mkdir()
-    weights = model_root / "model.safetensors"
-    payload = (b"v1-weight-chunk-" * ((_HASH_CHUNK_BYTES // 16) * 2)) + b"tail-bytes"
-    weights.write_bytes(payload)
-    expected_sha = hashlib.sha256(payload).hexdigest()
-
     original_read_bytes = Path.read_bytes
     original_open = Path.open
-    read_sizes: list[int] = []
 
     def guarded_read_bytes(self: Path) -> bytes:
         if self == weights:
@@ -92,8 +85,40 @@ def test_load_cpu_streams_weights_in_1mib_chunks_without_read_bytes(
     monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
     monkeypatch.setattr(Path, "open", spy_open)
 
+
+def test_load_adapter_rejects_invalid_paths_before_hashing(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="MODEL_PATH_MUST_BE_ABSOLUTE"):
+        _load_adapter(Path("relative/siglip-v1"), "0" * 64)
+
+    with pytest.raises(ValueError, match="MODEL_ROOT_NOT_FOUND"):
+        _load_adapter(tmp_path / "missing-dir", "0" * 64)
+
+    empty_root = tmp_path / "empty-siglip-v1"
+    empty_root.mkdir()
+    with pytest.raises(ValueError, match="MODEL_WEIGHTS_NOT_FOUND"):
+        _load_adapter(empty_root, "0" * 64)
+
+
+def test_load_adapter_streams_weights_in_1mib_chunks_without_read_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model_root = tmp_path / "siglip-v1"
+    model_root.mkdir()
+    weights = model_root / "model.safetensors"
+    payload = (b"v1-weight-chunk-" * ((_HASH_CHUNK_BYTES // 16) * 2)) + b"tail-bytes"
+    weights.write_bytes(payload)
+    expected_sha = hashlib.sha256(payload).hexdigest()
+
+    read_sizes: list[int] = []
+    _install_weight_io_spies(monkeypatch, weights, read_sizes)
+    monkeypatch.setattr(
+        LocalSiglipEmbeddingAdapter,
+        "load_cpu",
+        classmethod(lambda cls, *a, **kw: pytest.fail("frozen gate0 load_cpu must not be called")),
+    )
+
     with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
-        LocalSiglipEmbeddingAdapter.load_cpu(model_root, expected_weights_sha256="0" * 64)
+        _load_adapter(model_root, "0" * 64)
 
     assert len(read_sizes) >= 3
     assert all(size == _HASH_CHUNK_BYTES for size in read_sizes)
@@ -102,9 +127,8 @@ def test_load_cpu_streams_weights_in_1mib_chunks_without_read_bytes(
     load_kwargs: list[dict[str, Any]] = []
     monkeypatch.setitem(sys.modules, "transformers", _fake_transformers_module(load_kwargs))
 
-    adapter = LocalSiglipEmbeddingAdapter.load_cpu(
-        model_root, expected_weights_sha256=expected_sha, revision="rev-v1",
-    )
+    adapter = _load_adapter(model_root, expected_sha, revision="rev-v1")
+    assert isinstance(adapter, LocalSiglipEmbeddingAdapter)
     assert adapter.device == "cpu"
     assert adapter.asset_identity is not None
     assert adapter.asset_identity.weights_sha256 == expected_sha

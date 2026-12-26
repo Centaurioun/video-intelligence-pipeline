@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import inspect
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Sequence
@@ -80,26 +81,69 @@ def require_device(device: str) -> str:
     return device
 
 
+_HASH_CHUNK_BYTES = 1 << 20
+
+
 def _digest_file(path: Path) -> str:
     hasher = hashlib.sha256()
     with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
+        for chunk in iter(lambda: handle.read(_HASH_CHUNK_BYTES), b""):
             hasher.update(chunk)
     return hasher.hexdigest()
 
 
-def _load_adapter(model_root: Path, expected_weights_sha256: str):
-    """Load the real local adapter.  Kept as a seam so tests can intercept it."""
+def _verify_v1_model_weights(model_root: Path, expected_weights_sha256: str) -> tuple[Path, str]:
+    root = Path(model_root)
+    if not root.is_absolute():
+        raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
+    if not root.is_dir():
+        raise ValueError("MODEL_ROOT_NOT_FOUND")
+    weights = root / "model.safetensors"
+    if not weights.is_file():
+        raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
+    digest = _digest_file(weights)
+    if digest != expected_weights_sha256:
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    return root, digest
+
+
+def _load_adapter(model_root: Path, expected_weights_sha256: str, *, revision: str = ""):
+    """Load the real local V1 adapter using chunked SHA-256 verification.
+
+    Kept as a seam so tests can intercept it, and implemented outside frozen
+    ``src/gate0/`` so V1 weight verification streams in 1 MiB chunks without
+    modifying the hash-frozen Gate-0 tree.
+    """
     import sys
 
+    root, digest = _verify_v1_model_weights(model_root, expected_weights_sha256)
     repository_root = Path(__file__).resolve().parents[2]
     source_root = str(repository_root / "src")
     if source_root not in sys.path:
         sys.path.insert(0, source_root)
-    from gate0.adapters.siglip_local import LocalSiglipEmbeddingAdapter
+    from gate0.adapters.siglip_local import LocalSiglipEmbeddingAdapter, SiglipAssetIdentity
 
-    return LocalSiglipEmbeddingAdapter.load_cpu(
-        Path(model_root), expected_weights_sha256=expected_weights_sha256
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    try:
+        from transformers import SiglipModel, SiglipProcessor
+    except ImportError as exc:  # pragma: no cover - exercised by environment
+        raise RuntimeError("TRANSFORMERS_REQUIRED") from exc
+    model = SiglipModel.from_pretrained(
+        str(root), local_files_only=True, trust_remote_code=False, use_safetensors=True
+    )
+    processor = SiglipProcessor.from_pretrained(
+        str(root), local_files_only=True, trust_remote_code=False
+    )
+    model = model.to("cpu")
+    model.eval()
+    return LocalSiglipEmbeddingAdapter(
+        model,
+        processor,
+        device="cpu",
+        asset_identity=SiglipAssetIdentity(
+            str(root), revision, digest, "NOT_OBSERVED", "NOT_OBSERVED", EMBEDDING_DIM
+        ),
     )
 
 
