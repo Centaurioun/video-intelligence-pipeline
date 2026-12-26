@@ -256,27 +256,33 @@ def _verify_image_bytes(
         raise ValueError("VISUAL_EVIDENCE_IMAGE_MISMATCH")
 
 
+def _session_history_keys(resolved: ResolvedCandidate) -> tuple[str | tuple[str, str], ...]:
+    cand = resolved.identity
+    if isinstance(cand, PointCandidateIdentity):
+        return (cand.point_key,)
+    occ_id = resolved.authoritative_occurrence_id
+    if isinstance(occ_id, str) and occ_id:
+        return ((cand.window_fingerprint, occ_id), cand.window_fingerprint)
+    return (cand.window_fingerprint,)
+
+
+def _matching_session_entries(
+    resolved: ResolvedCandidate,
+    session_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None,
+) -> tuple[Mapping[str, Any], ...]:
+    if session_history is None:
+        return ()
+    return tuple(session_history[k] for k in _session_history_keys(resolved) if k in session_history)
+
+
 def _lookup_session_history(
     resolved: ResolvedCandidate,
     session_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None,
 ) -> tuple[Mapping[str, Any] | None, bool]:
-    if session_history is None:
-        return None, False
-    cand = resolved.identity
-    if isinstance(cand, PointCandidateIdentity):
-        hist = session_history.get(cand.point_key)
-        is_amb = hist is not None and hist.get("retrieval_history_status") == "AMBIGUOUS"
-        return hist, is_amb
-    wf = cand.window_fingerprint
-    occ_id = resolved.authoritative_occurrence_id
-    keys: list[str | tuple[str, str]] = []
-    if isinstance(occ_id, str) and occ_id:
-        keys.append((wf, occ_id))
-    keys.append(wf)
-    entries = [session_history[k] for k in keys if k in session_history]
+    entries = _matching_session_entries(resolved, session_history)
     if any(e.get("retrieval_history_status") == "AMBIGUOUS" for e in entries):
         return None, True
-    return (entries[0] if entries else None), False
+    return next(iter(entries), None), False
 
 
 def _retrieval_evidence_block(
