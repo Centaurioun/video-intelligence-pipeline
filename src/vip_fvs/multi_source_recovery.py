@@ -123,68 +123,131 @@ class MultiSourceRunJournal:
             if os.path.exists(temp_name):
                 os.unlink(temp_name)
 
-    def run(self, index_entry: Callable[[Any], Any], remove_location: Callable[[str], Any]) -> "MultiSourceRunJournal":
-        if not callable(index_entry) or not callable(remove_location):
-            raise ValueError("index_entry and remove_location callbacks are required")
-        self._require_fresh_preflight()
-        prior = {str(item.source_path): item for item in self._previous.entries}
-        current = {str(item.source_path): item for item in self._current.entries}
-        errors: list[Exception] = []
-        records = {item.operation_id: item for item in self.operations}
+    @staticmethod
+    def _planned_operation_id(planned: Any) -> str:
+        payload = _operation_payload(planned.kind, planned.locator, planned.previous_entry, planned.current_entry)
+        return hashlib.sha256(_canonical(payload)).hexdigest()
 
-        def mark(record: OperationRecord, state: str, error: str | None = None) -> None:
-            record.state, record.error = state, error
+    def _mark(self, record: OperationRecord, state: str, error: str | None = None) -> None:
+        if record.state == state and record.error == error:
+            return
+        record.state, record.error = state, error
+        self._persist()
+
+    def _complete_unchanged(self, plan_operations: Sequence[Any], records: Mapping[str, OperationRecord]) -> None:
+        unchanged_updated = False
+        for planned in plan_operations:
+            if planned.kind != "UNCHANGED":
+                continue
+            record = records[self._planned_operation_id(planned)]
+            if record.state != "COMPLETE" or record.error is not None:
+                record.state, record.error = "COMPLETE", None
+                unchanged_updated = True
+        if unchanged_updated:
             self._persist()
 
-        # Existing deterministic plan orders additions/changes before removals.
-        plan = plan_multi_source_reconciliation(self._previous, self._current)
-        for planned in plan.operations:
-            payload = _operation_payload(planned.kind, planned.locator, planned.previous_entry, planned.current_entry)
-            operation_id = hashlib.sha256(_canonical(payload)).hexdigest()
-            record = records[operation_id]
+    def _run_index_operation(
+        self,
+        record: OperationRecord,
+        entry: Any,
+        index_entry: Callable[[Any], Any],
+    ) -> Exception | None:
+        self._mark(record, "PENDING")
+        try:
+            outcome = index_entry(entry)
+            disposition = getattr(outcome, "disposition", outcome)
+            if disposition in {"FAILED", "REFUSED"}:
+                detail = getattr(outcome, "error", None)
+                reason = f"{disposition}:{detail}" if detail else str(disposition)
+                self._mark(record, "FAILED", reason)
+                return RuntimeError(reason)
+            self._mark(record, "COMPLETE")
+            return None
+        except Exception as exc:
+            self._mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
+            return exc
+
+    def _run_index_operations(
+        self,
+        plan_operations: Sequence[Any],
+        records: Mapping[str, OperationRecord],
+        index_entry: Callable[[Any], Any],
+    ) -> list[Exception]:
+        current = {str(item.source_path): item for item in self._current.entries}
+        errors: list[Exception] = []
+        for planned in plan_operations:
+            if planned.kind not in {"ADDED", "CHANGED"}:
+                continue
+            record = records[self._planned_operation_id(planned)]
             if record.state == "COMPLETE":
                 continue
             # FAILED/DEFERRED are visible durable outcomes but are eligible for replay.
-            if planned.kind == "UNCHANGED":
-                mark(record, "COMPLETE")
-                continue
-            if planned.kind in {"ADDED", "CHANGED"}:
-                mark(record, "PENDING")
-                try:
-                    outcome = index_entry(current[planned.locator])
-                    disposition = getattr(outcome, "disposition", outcome)
-                    if disposition in {"FAILED", "REFUSED"}:
-                        detail = getattr(outcome, "error", None)
-                        reason = f"{disposition}:{detail}" if detail else str(disposition)
-                        mark(record, "FAILED", reason)
-                        errors.append(RuntimeError(reason))
-                    else:
-                        mark(record, "COMPLETE")
-                except Exception as exc:
-                    mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
-                    errors.append(exc)
+            err = self._run_index_operation(record, current[planned.locator], index_entry)
+            if err is not None:
+                errors.append(err)
+        return errors
+
+    def _build_replacements(
+        self,
+        plan_operations: Sequence[Any],
+        records: Mapping[str, OperationRecord],
+    ) -> dict[str, list[OperationRecord]]:
         replacements: dict[str, list[OperationRecord]] = {}
-        for planned in plan.operations:
+        for planned in plan_operations:
             if planned.kind in {"ADDED", "CHANGED"} and planned.current_entry is not None:
-                replacements.setdefault(planned.current_entry.source_sha256, []).append(records[hashlib.sha256(_canonical(_operation_payload(planned.kind, planned.locator, planned.previous_entry, planned.current_entry))).hexdigest()])
-        for planned in plan.operations:
+                replacements.setdefault(planned.current_entry.source_sha256, []).append(
+                    records[self._planned_operation_id(planned)]
+                )
+        return replacements
+
+    def _run_removal_operation(
+        self,
+        record: OperationRecord,
+        locator: str,
+        remove_location: Callable[[str], Any],
+    ) -> Exception | None:
+        try:
+            self._mark(record, "PENDING")
+            remove_location(locator)
+            self._mark(record, "COMPLETE")
+            return None
+        except Exception as exc:
+            self._mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
+            return exc
+
+    def _run_removal_operations(
+        self,
+        plan_operations: Sequence[Any],
+        records: Mapping[str, OperationRecord],
+        remove_location: Callable[[str], Any],
+    ) -> list[Exception]:
+        replacements = self._build_replacements(plan_operations, records)
+        errors: list[Exception] = []
+        for planned in plan_operations:
             if planned.kind != "REMOVED":
                 continue
-            payload = _operation_payload(planned.kind, planned.locator, planned.previous_entry, planned.current_entry)
-            record = records[hashlib.sha256(_canonical(payload)).hexdigest()]
+            record = records[self._planned_operation_id(planned)]
             if record.state == "COMPLETE":
                 continue
             alternatives = replacements.get(planned.previous_entry.source_sha256, [])
             if alternatives and not any(item.state == "COMPLETE" for item in alternatives):
-                mark(record, "DEFERRED", "DEFERRED_REPLACEMENT_FAILED")
+                self._mark(record, "DEFERRED", "DEFERRED_REPLACEMENT_FAILED")
                 continue
-            try:
-                mark(record, "PENDING")
-                remove_location(planned.locator)
-                mark(record, "COMPLETE")
-            except Exception as exc:
-                mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
-                errors.append(exc)
+            err = self._run_removal_operation(record, planned.locator, remove_location)
+            if err is not None:
+                errors.append(err)
+        return errors
+
+    def run(self, index_entry: Callable[[Any], Any], remove_location: Callable[[str], Any]) -> "MultiSourceRunJournal":
+        if not callable(index_entry) or not callable(remove_location):
+            raise ValueError("index_entry and remove_location callbacks are required")
+        self._require_fresh_preflight()
+        records = {item.operation_id: item for item in self.operations}
+        # Existing deterministic plan orders additions/changes before removals.
+        plan = plan_multi_source_reconciliation(self._previous, self._current)
+        self._complete_unchanged(plan.operations, records)
+        errors = self._run_index_operations(plan.operations, records, index_entry)
+        errors.extend(self._run_removal_operations(plan.operations, records, remove_location))
         if errors:
             raise errors[0]
         return self
