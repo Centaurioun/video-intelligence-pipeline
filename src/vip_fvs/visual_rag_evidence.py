@@ -258,13 +258,36 @@ def _verify_image_bytes(
 
 def _retrieval_evidence_block(
     resolved: ResolvedCandidate,
-    session_history: Mapping[str, Mapping[str, Any]] | None,
+    session_history: Mapping[Any, Mapping[str, Any]] | None,
 ) -> tuple[dict[str, Any], bool]:
     """Build retrieval provenance strictly from trusted session history matching full identity (R63-05)."""
     cand = resolved.identity
-    key = cand.point_key if isinstance(cand, PointCandidateIdentity) else cand.window_fingerprint
-    hist = session_history.get(key) if session_history is not None else None
-    if hist is not None and hist.get("retrieval_history_status") == "AMBIGUOUS":
+    if isinstance(cand, PointCandidateIdentity):
+        hist = session_history.get(cand.point_key) if session_history is not None else None
+        is_ambiguous = hist is not None and hist.get("retrieval_history_status") == "AMBIGUOUS"
+    else:
+        auth_occ = resolved.authoritative_occurrence_id
+        compound_key = (
+            (cand.window_fingerprint, auth_occ)
+            if isinstance(auth_occ, str) and auth_occ
+            else None
+        )
+        compound_hist = (
+            session_history.get(compound_key)
+            if session_history is not None and compound_key is not None
+            else None
+        )
+        window_hist = (
+            session_history.get(cand.window_fingerprint)
+            if session_history is not None
+            else None
+        )
+        is_ambiguous = (
+            (compound_hist is not None and compound_hist.get("retrieval_history_status") == "AMBIGUOUS")
+            or (window_hist is not None and window_hist.get("retrieval_history_status") == "AMBIGUOUS")
+        )
+        hist = compound_hist if compound_hist is not None else window_hist
+    if is_ambiguous:
         return (
             {
                 "evidence_class": None,

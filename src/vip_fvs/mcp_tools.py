@@ -795,7 +795,7 @@ def build_visual_evidence_tool(
 
 
 def _record_session_retrieval_hits(
-    session_history: dict[str, dict[str, object]],
+    session_history: dict[str | tuple[str, str], dict[str, object]],
     *,
     query: str,
     response: Mapping[str, object],
@@ -841,19 +841,44 @@ def _record_session_retrieval_hits(
     for idx, hit in enumerate(response.get("hits", ()), start=1):
         if not isinstance(hit, Mapping):
             continue
-        key = hit.get("window_fingerprint")
-        if not isinstance(key, str) or not key:
+        window_fingerprint = hit.get("window_fingerprint")
+        if not isinstance(window_fingerprint, str) or not window_fingerprint:
             continue
         occ_bindings = hit.get("occurrence_bindings", ())
-        first_occ = occ_bindings[0] if isinstance(occ_bindings, (list, tuple)) and occ_bindings and isinstance(occ_bindings[0], Mapping) else {}
-        _store_session_retrieval_history(session_history, key, {
+        single_binding = (
+            occ_bindings[0]
+            if isinstance(occ_bindings, (list, tuple))
+            and len(occ_bindings) == 1
+            and isinstance(occ_bindings[0], Mapping)
+            else None
+        )
+        direct_occ_id = hit.get("occurrence_id")
+        if isinstance(direct_occ_id, str) and direct_occ_id:
+            occ_id: str | None = direct_occ_id
+            src_rev_id = hit.get("source_revision_id") or (
+                single_binding.get("source_revision_id") if single_binding is not None else None
+            )
+            history_key: str | tuple[str, str] = (window_fingerprint, occ_id)
+        elif (
+            single_binding is not None
+            and isinstance(single_binding.get("occurrence_id"), str)
+            and single_binding["occurrence_id"]
+        ):
+            occ_id = single_binding["occurrence_id"]
+            src_rev_id = hit.get("source_revision_id") or single_binding.get("source_revision_id")
+            history_key = (window_fingerprint, occ_id)
+        else:
+            occ_id = None
+            src_rev_id = None
+            history_key = window_fingerprint
+        _store_session_retrieval_history(session_history, history_key, {
             "generation_id": hit.get("generation_id"),
             "index_revision_id": hit.get("revision_id"),
             "video_space_id": hit.get("video_space_id"),
             "profile_fingerprint": hit.get("profile_fingerprint"),
-            "window_fingerprint": key,
-            "source_revision_id": hit.get("source_revision_id") or first_occ.get("source_revision_id"),
-            "occurrence_id": hit.get("occurrence_id") or first_occ.get("occurrence_id"),
+            "window_fingerprint": window_fingerprint,
+            "source_revision_id": src_rev_id,
+            "occurrence_id": occ_id,
             "occurrence_bindings": occ_bindings,
             "original_query": query,
             "rank": hit.get("rank", idx),
@@ -866,8 +891,8 @@ def _record_session_retrieval_hits(
 
 
 def _store_session_retrieval_history(
-    session_history: dict[str, dict[str, object]],
-    key: str,
+    session_history: dict[str | tuple[str, str], dict[str, object]],
+    key: str | tuple[str, str],
     record: dict[str, object],
 ) -> None:
     """Keep one unambiguous provenance row per identity; conflicts permanently abstain."""

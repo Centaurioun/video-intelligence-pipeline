@@ -350,45 +350,68 @@ def search(index, library_id, jobs, client, query, *, top_k):
         raise ValueError("LIBRARY_VECTOR_INVALID")
     scores = np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
     inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
-    raw_hits = []
-    for row in range(len(scores)):
+    ranked_rows = sorted(
+        range(len(scores)),
+        key=lambda row: (
+            -float(scores[row]),
+            identity.expected_coverage[row]["window_fingerprint"],
+            identity.expected_coverage[row].get("expected_ordinal", row),
+        ),
+    )[:top_k]
+    hits = []
+    for rank, row in enumerate(ranked_rows, start=1):
         window = identity.expected_coverage[row]
-        score_val = float(scores[row])
-        bindings = window["occurrence_bindings"]
-        binding_eligible = (len(bindings) == 1)
-        for binding in bindings:
+        sorted_bindings = []
+        for binding in sorted(
+            window["occurrence_bindings"],
+            key=lambda b: (b["occurrence_id"], b["source_revision_id"]),
+        ):
             occ_id = binding["occurrence_id"]
             src_rev_id = binding["source_revision_id"]
             inv = inventory_by_occ.get(occ_id, {})
-            raw_hits.append({
-                "score": score_val,
-                "generation_id": identity.video_generation_id,
-                "revision_id": identity.video_revision_id,
-                "video_space_id": identity.video_space_id,
-                "window_fingerprint": window["window_fingerprint"],
-                "expected_ordinal": window.get("expected_ordinal", row),
-                "vector_row_id": row,
-                "stream_index": window["stream_index"],
-                "start_pts": window["start_pts"],
-                "end_pts_exclusive": window["end_pts_exclusive"],
-                "timebase_num": window["timebase_num"],
-                "timebase_den": window["timebase_den"],
+            sorted_bindings.append({
                 "occurrence_id": occ_id,
                 "source_revision_id": src_rev_id,
                 "relative_path": inv.get("relative_path", ""),
-                "source_sha256": inv.get("source_sha256", ""),
-                "evidence_class": "MATCHED",
-                "binding_eligible": binding_eligible,
+                "source_sha256": inv.get("source_sha256", window.get("source_sha256", "")),
             })
-    raw_hits.sort(key=lambda h: (
-        -h["score"],
-        h["window_fingerprint"],
-        h["occurrence_id"],
-        h["source_revision_id"],
-    ))
-    hits = raw_hits[:top_k]
-    for rank, h in enumerate(hits, start=1):
-        h["rank"] = rank
+        binding_eligible = len(sorted_bindings) == 1
+        if binding_eligible:
+            top_occ_id = sorted_bindings[0]["occurrence_id"]
+            top_src_rev_id = sorted_bindings[0]["source_revision_id"]
+            top_rel_path = sorted_bindings[0]["relative_path"]
+            top_src_sha = sorted_bindings[0]["source_sha256"]
+        else:
+            top_occ_id = None
+            top_src_rev_id = None
+            top_rel_path = ""
+            top_src_sha = (
+                sorted_bindings[0]["source_sha256"]
+                if sorted_bindings
+                else window.get("source_sha256", "")
+            )
+        hits.append({
+            "rank": rank,
+            "score": float(scores[row]),
+            "generation_id": identity.video_generation_id,
+            "revision_id": identity.video_revision_id,
+            "video_space_id": identity.video_space_id,
+            "window_fingerprint": window["window_fingerprint"],
+            "expected_ordinal": window.get("expected_ordinal", row),
+            "vector_row_id": row,
+            "stream_index": window["stream_index"],
+            "start_pts": window["start_pts"],
+            "end_pts_exclusive": window["end_pts_exclusive"],
+            "timebase_num": window["timebase_num"],
+            "timebase_den": window["timebase_den"],
+            "occurrence_id": top_occ_id,
+            "source_revision_id": top_src_rev_id,
+            "relative_path": top_rel_path,
+            "source_sha256": top_src_sha,
+            "occurrence_bindings": sorted_bindings,
+            "evidence_class": "MATCHED",
+            "binding_eligible": binding_eligible,
+        })
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"
     compatibility_sha256 = hashlib.sha256(
