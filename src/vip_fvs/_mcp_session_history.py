@@ -43,14 +43,21 @@ def _mark_occurrences_ambiguous(
         session_history[(wf, occ_id)] = {"retrieval_history_status": "AMBIGUOUS"}
 
 
+def _validated_binding_pair(mapping: Mapping[str, object]) -> tuple[str, str] | None:
+    occ_id = _nonempty_str(mapping.get("occurrence_id"))
+    src_rev = _nonempty_str(mapping.get("source_revision_id"))
+    if occ_id is None or src_rev is None:
+        return None
+    return occ_id, src_rev
+
+
 def _validated_nested_binding(item: object) -> dict[str, object] | None:
     if not isinstance(item, Mapping):
         return None
-    occ_id = _nonempty_str(item.get("occurrence_id"))
-    src_rev = _nonempty_str(item.get("source_revision_id"))
-    if occ_id is None or src_rev is None:
+    pair = _validated_binding_pair(item)
+    if pair is None:
         return None
-    return {**item, "occurrence_id": occ_id, "source_revision_id": src_rev}
+    return {**item, "occurrence_id": pair[0], "source_revision_id": pair[1]}
 
 
 def _validated_nested_bindings(
@@ -74,11 +81,10 @@ def _validated_top_level_binding(
 ) -> tuple[dict[str, object] | None, bool]:
     if hit.get("occurrence_id") is None:
         return None, True
-    occ_id = _nonempty_str(hit.get("occurrence_id"))
-    src_rev = _nonempty_str(hit.get("source_revision_id"))
-    if occ_id is None or src_rev is None:
+    pair = _validated_binding_pair(hit)
+    if pair is None:
         return None, False
-    return {"occurrence_id": occ_id, "source_revision_id": src_rev}, True
+    return {"occurrence_id": pair[0], "source_revision_id": pair[1]}, True
 
 
 def _extract_validated_hit_bindings(
