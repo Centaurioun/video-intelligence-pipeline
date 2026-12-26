@@ -8,8 +8,6 @@ personal-local persistence contract and generated tests use temporary roots.
 from __future__ import annotations
 
 import hashlib
-import queue
-import threading
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -18,15 +16,12 @@ from .personal_model_ipc import MAX_VIDEO_PAYLOAD_BYTES, ReleaseIdentity
 from dataclasses import dataclass
 from collections.abc import Callable, Mapping, Sequence
 
-import numpy as np
-
 from persistent_local_index.video_persistence import (
     VideoStore, VideoIdentity, VideoRevisionPaths,
-    append_video_window,
     begin_video_finalization,
     recover_video_revision, video_revision_paths,
 )
-from vip_fvs.eg2_runtime import OrderedVideoWindow, ProcessorReceipt, ordered_video_window_fingerprint
+from vip_fvs.eg2_runtime import OrderedVideoWindow, ordered_video_window_fingerprint
 
 from .personal_library_inventory import (
     InventoryEntry,
@@ -36,22 +31,17 @@ from .personal_library_inventory import (
     verify_source_stat,
 )
 from .personal_library_jobs import ExecutionObservation, ExecutionOwner, JobHeader, JobRecord, JobStore
-from .personal_model_client import PersonalModelExecutionClient, PersonalModelExecutionError
+from .personal_library_pipeline import (
+    _IndexContext,
+    _build_pipeline_state,
+    _embed_and_commit_items,
+    _run_pipelined_execution,
+)
+from .personal_model_client import PersonalModelExecutionClient
 
 MAX_INDEX_WINDOWS_PER_BATCH = 4
 DEFAULT_MAX_IN_FLIGHT_GROUPS = 2
 DEFAULT_MAX_IN_FLIGHT_WINDOWS = 16
-_PRODUCER_FAILURE_CODES = frozenset({
-    "STAGING_EXHAUSTED",
-    "SAMPLE_LIMIT_EXCEEDED",
-    "UNSUPPORTED_STREAM_TIMING",
-    "SOURCE_REVISION_CHANGED",
-    "DECODE_FAILED",
-    "DECODE_TIMEOUT",
-    "UNVERIFIED_NATIVE_TIMING",
-    "INVALID_STAGING_FILE",
-    "STAGING_DIGEST_MISMATCH",
-})
 
 
 class IndexingError(RuntimeError):
@@ -71,37 +61,6 @@ class VideoWindowUnit:
     @property
     def fingerprint(self) -> str:
         return ordered_video_window_fingerprint(self.window)
-
-
-@dataclass
-class _IndexContext:
-    inventory_root: InventoryRoot
-    inventory: InventorySnapshot
-    job_store: JobStore
-    job_id: str
-    execution_owner: ExecutionOwner
-    video_store: VideoStore
-    client: PersonalModelExecutionClient
-    stat_by_path: dict
-    references: dict[str, str]
-    committed: set[str]
-    reusable: dict
-    cancellation_requested: Callable[[], bool]
-    diagnostics: dict[str, int] | None
-    max_decoded_batch_bytes: int
-    effective_batch_size: int
-
-
-@dataclass
-class _PipelineState:
-    frame_cache: object
-    decode_fn: Callable
-    group_queue: queue.Queue
-    window_budget: threading.Semaphore
-    stop_event: threading.Event
-    max_in_flight_windows: int
-    sampling_policy_id: str
-    frame_profile: str
 
 
 def _confirmed_job(job_store: JobStore, job_id: str, owner: ExecutionOwner) -> JobHeader:
@@ -135,49 +94,16 @@ def frame_bytes(frame) -> bytes:
     return payload
 
 
-def _unit_receipt(unit: VideoWindowUnit) -> ProcessorReceipt:
-    return ProcessorReceipt(
-        window_fingerprint=unit.fingerprint,
-        frame_ids=tuple(frame.frame_id for frame in unit.window.frames),
-        decoded_input_sha256s=tuple(frame.decoded_input_sha256 for frame in unit.window.frames),
-        retained_frame_count=len(unit.window.frames),
-        output_frame_ids=None,
-        evidence_scope="preflight",
-        processor_tensor_sha256=None,
-        model_consumed_tensor_sha256=None,
-    )
+def _validate_inventory_pair(inventory_root: InventoryRoot, inventory: InventorySnapshot) -> None:
+    if type(inventory_root) is not InventoryRoot or type(inventory) is not InventorySnapshot:
+        raise IndexingError("INVENTORY_ROOT_OR_SNAPSHOT_INVALID")
+    if inventory_root.library_id != inventory.library_id:
+        raise IndexingError("INVENTORY_ROOT_OR_SNAPSHOT_INVALID")
 
 
-def _group_contiguous_by_source(units: Sequence[VideoWindowUnit]) -> list[tuple[str, list[VideoWindowUnit]]]:
-    groups: list[tuple[str, list[VideoWindowUnit]]] = []
-    for unit in units:
-        sha = unit.entry.sha256
-        if groups and groups[-1][0] == sha:
-            groups[-1][1].append(unit)
-        else:
-            groups.append((sha, [unit]))
-    return groups
-
-
-def _pack_next_batch(
-    items: Sequence[tuple[VideoWindowUnit, tuple[bytes, ...] | None]],
-    start: int,
-    max_windows: int,
-    max_decoded_bytes: int,
-) -> tuple[list[tuple[VideoWindowUnit, tuple[bytes, ...] | None]], int]:
-    """Pack up to max_windows consecutive items without exceeding max_decoded_bytes."""
-    batch: list[tuple[VideoWindowUnit, tuple[bytes, ...] | None]] = []
-    total_bytes = 0
-    idx = start
-    while idx < len(items) and len(batch) < max_windows:
-        unit, payloads = items[idx]
-        item_bytes = sum(len(p) for p in payloads) if payloads is not None else 0
-        if batch and total_bytes + item_bytes > max_decoded_bytes:
-            break
-        batch.append((unit, payloads))
-        total_bytes += item_bytes
-        idx += 1
-    return batch, idx
+def _validate_unit_sequence(units: Sequence[VideoWindowUnit]) -> None:
+    if not units or any(type(unit) is not VideoWindowUnit for unit in units):
+        raise IndexingError("INDEX_WINDOW_UNITS_REQUIRED")
 
 
 def _validate_job_preconditions(
@@ -186,14 +112,35 @@ def _validate_job_preconditions(
     batch_size: int,
     units: Sequence[VideoWindowUnit],
 ) -> None:
-    if type(inventory_root) is not InventoryRoot or type(inventory) is not InventorySnapshot:
-        raise IndexingError("INVENTORY_ROOT_OR_SNAPSHOT_INVALID")
-    if inventory_root.library_id != inventory.library_id:
-        raise IndexingError("INVENTORY_ROOT_OR_SNAPSHOT_INVALID")
+    _validate_inventory_pair(inventory_root, inventory)
     if type(batch_size) is not int or not 1 <= batch_size <= MAX_INDEX_WINDOWS_PER_BATCH:
         raise IndexingError("INDEX_BATCH_SIZE_INVALID")
-    if not units or any(type(unit) is not VideoWindowUnit for unit in units):
-        raise IndexingError("INDEX_WINDOW_UNITS_REQUIRED")
+    _validate_unit_sequence(units)
+
+
+def _validate_production_owner(
+    video_store: VideoStore,
+    execution_owner: ExecutionOwner,
+    client: PersonalModelExecutionClient,
+) -> None:
+    from .personal_production import production_release, validate_identity
+
+    validate_identity(video_store.identity)
+    if type(execution_owner) is not LiveIndexExecution or type(client) is not PersonalModelExecutionClient:
+        raise IndexingError("INDEX_PRODUCTION_OWNER_REQUIRED")
+    if client._release != production_release():
+        raise IndexingError("INDEX_PRODUCTION_OWNER_REQUIRED")
+
+
+def _validate_live_owner_binding(
+    execution_owner: ExecutionOwner,
+    client: PersonalModelExecutionClient,
+    library_id: str,
+) -> None:
+    if not isinstance(execution_owner, LiveIndexExecution):
+        return
+    if execution_owner.client is not client or execution_owner.library_id != library_id:
+        raise IndexingError("JOB_CLIENT_BINDING_MISMATCH")
 
 
 def _validate_owner_binding(
@@ -204,17 +151,10 @@ def _validate_owner_binding(
 ) -> bool:
     is_production = video_store.identity.generation["qualification_mode"] != "SYNTHETIC"
     if is_production:
-        from .personal_production import production_release, validate_identity
-        validate_identity(video_store.identity)
-        if type(execution_owner) is not LiveIndexExecution or type(client) is not PersonalModelExecutionClient:
-            raise IndexingError("INDEX_PRODUCTION_OWNER_REQUIRED")
-        if client._release != production_release():
-            raise IndexingError("INDEX_PRODUCTION_OWNER_REQUIRED")
+        _validate_production_owner(video_store, execution_owner, client)
     elif getattr(getattr(client, "_release", None), "production_images", False):
         raise IndexingError("INDEX_PROFILE_MISMATCH")
-    if isinstance(execution_owner, LiveIndexExecution):
-        if execution_owner.client is not client or execution_owner.library_id != library_id:
-            raise IndexingError("JOB_CLIENT_BINDING_MISMATCH")
+    _validate_live_owner_binding(execution_owner, client, library_id)
     return is_production
 
 
@@ -248,34 +188,61 @@ def _verify_member_binding(
         verify_source_stat(inventory_root, member, expected_stat=stat_by_path.get(member.relative_path))
 
 
+def _bindings_as_dicts(bindings: Sequence[Mapping[str, object]]) -> tuple[dict, ...]:
+    return tuple(dict(b) for b in bindings)
+
+
+def _assert_unit_source_match(
+    unit: VideoWindowUnit,
+    expected: Mapping[str, object],
+    inventory_by_occurrence: dict,
+) -> InventoryEntry:
+    entry = inventory_by_occurrence.get(unit.entry.occurrence_id)
+    if entry != unit.entry or unit.window.source_sha256 != entry.sha256:
+        raise IndexingError("INDEX_WINDOW_SOURCE_BINDING_MISMATCH")
+    if _bindings_as_dicts(unit.occurrence_bindings) != _bindings_as_dicts(expected["occurrence_bindings"]):
+        raise IndexingError("INDEX_WINDOW_SOURCE_BINDING_MISMATCH")
+    return entry
+
+
+def _has_primary_binding(unit: VideoWindowUnit, entry: InventoryEntry) -> bool:
+    for binding in unit.occurrence_bindings:
+        if binding["occurrence_id"] == entry.occurrence_id and binding["source_revision_id"] == entry.source_revision_id:
+            return True
+    return False
+
+
 def _validate_single_unit(
     unit: VideoWindowUnit,
     inventory_root: InventoryRoot,
     expected_by_fp: dict,
     state: tuple[dict, dict, set[str]],
 ) -> str:
-    inventory_by_occurrence = state[0]
     _validate_unit_frames(unit)
     fingerprint = unit.fingerprint
     if fingerprint not in expected_by_fp:
         raise IndexingError("INDEX_WINDOW_IDENTITY_INVALID")
-    entry = inventory_by_occurrence.get(unit.entry.occurrence_id)
-    expected = expected_by_fp[fingerprint]
-    if entry != unit.entry or unit.window.source_sha256 != entry.sha256:
-        raise IndexingError("INDEX_WINDOW_SOURCE_BINDING_MISMATCH")
-    actual_bindings = tuple(dict(b) for b in unit.occurrence_bindings)
-    expected_bindings = tuple(dict(b) for b in expected["occurrence_bindings"])
-    if actual_bindings != expected_bindings:
-        raise IndexingError("INDEX_WINDOW_SOURCE_BINDING_MISMATCH")
-    has_primary = any(
-        b["occurrence_id"] == entry.occurrence_id and b["source_revision_id"] == entry.source_revision_id
-        for b in unit.occurrence_bindings
-    )
-    if not has_primary:
+    entry = _assert_unit_source_match(unit, expected_by_fp[fingerprint], state[0])
+    if not _has_primary_binding(unit, entry):
         raise IndexingError("INDEX_WINDOW_REVISION_BINDING_MISMATCH")
     for binding in unit.occurrence_bindings:
         _verify_member_binding(binding, entry, inventory_root, state)
     return fingerprint
+
+
+def _collect_validated_units(
+    units: Sequence[VideoWindowUnit],
+    inventory_root: InventoryRoot,
+    expected_by_fp: dict,
+    state: tuple[dict, dict, set[str]],
+) -> dict[str, VideoWindowUnit]:
+    units_by_fp: dict[str, VideoWindowUnit] = {}
+    for unit in units:
+        fingerprint = _validate_single_unit(unit, inventory_root, expected_by_fp, state)
+        if fingerprint in units_by_fp:
+            raise IndexingError("INDEX_WINDOW_IDENTITY_INVALID")
+        units_by_fp[fingerprint] = unit
+    return units_by_fp
 
 
 def _validate_and_index_units(
@@ -285,16 +252,10 @@ def _validate_and_index_units(
     video_store: VideoStore,
 ) -> tuple[dict[str, VideoWindowUnit], tuple[str, ...]]:
     inventory_by_occurrence = {entry.occurrence_id: entry for entry in inventory.entries}
-    stat_by_path = getattr(inventory, "_stat_by_path", {})
-    state = (inventory_by_occurrence, stat_by_path, set())
+    state = (inventory_by_occurrence, getattr(inventory, "_stat_by_path", {}), set())
     expected_by_fp = {item["window_fingerprint"]: item for item in video_store.identity.expected_coverage}
-    units_by_fp: dict[str, VideoWindowUnit] = {}
-    for unit in units:
-        fingerprint = _validate_single_unit(unit, inventory_root, expected_by_fp, state)
-        if fingerprint in units_by_fp:
-            raise IndexingError("INDEX_WINDOW_IDENTITY_INVALID")
-        units_by_fp[fingerprint] = unit
-    ordered_fps = tuple(item["window_fingerprint"] for item in video_store.identity.expected_coverage)
+    units_by_fp = _collect_validated_units(units, inventory_root, expected_by_fp, state)
+    ordered_fps = tuple(expected_by_fp)
     if set(units_by_fp) != set(ordered_fps):
         raise IndexingError("INDEX_WINDOW_COVERAGE_MISMATCH")
     return units_by_fp, ordered_fps
@@ -331,375 +292,6 @@ def _reconcile_remaining_units(
     ]
 
 
-def _prepare_batch_payloads(
-    batch_items: Sequence[tuple[VideoWindowUnit, tuple[bytes, ...] | None]],
-    reusable: dict,
-) -> tuple[tuple[tuple[bytes, ...], ...], bool]:
-    from .personal_production import StagedFrame
-
-    fresh_payloads: list[tuple[bytes, ...]] = []
-    all_staged = True
-    for unit, pre_bytes in batch_items:
-        if unit.fingerprint in reusable:
-            continue
-        if pre_bytes is not None:
-            fresh_payloads.append(pre_bytes)
-            continue
-        if not all(type(f.payload) is StagedFrame for f in unit.window.frames):
-            all_staged = False
-        fresh_payloads.append(tuple(frame_bytes(frame) for frame in unit.window.frames))
-    return tuple(fresh_payloads), all_staged
-
-
-def _submit_embed_batch(
-    ctx: _IndexContext,
-    video_payloads: tuple[tuple[bytes, ...], ...],
-    *,
-    all_staged: bool,
-) -> list[list[float]]:
-    if ctx.diagnostics is not None:
-        ctx.diagnostics["batches_submitted"] = ctx.diagnostics.get("batches_submitted", 0) + 1
-    if isinstance(ctx.client, PersonalModelExecutionClient):
-        return ctx.client.embed_videos(video_payloads, timeout=120.0, prevalidated=all_staged)
-    return ctx.client.embed_videos(video_payloads, timeout=120.0)
-
-
-def _handle_embed_error(
-    ctx: _IndexContext,
-    exc: PersonalModelExecutionError,
-    payload_count: int,
-) -> bool:
-    if exc.code == "MPS_BUDGET_EXCEEDED" and (payload_count > 1 or ctx.effective_batch_size > 1):
-        ctx.effective_batch_size = 1
-        if ctx.diagnostics is not None:
-            ctx.diagnostics["mps_budget_retries"] = ctx.diagnostics.get("mps_budget_retries", 0) + 1
-        return True
-    if ctx.job_store.get_header(ctx.job_id).state == "RUNNING":
-        if exc.code in {"QUEUE_FULL", "RELEASE_MISMATCH", "MPS_BUDGET_EXCEEDED"}:
-            ctx.job_store.transition(ctx.job_id, "FAILED", error_code=exc.code)
-        else:
-            ctx.job_store.transition(ctx.job_id, "INTERRUPTED_UNCERTAIN")
-    return False
-
-
-def _commit_batch_vectors(
-    ctx: _IndexContext,
-    batch_units: Sequence[VideoWindowUnit],
-    vectors: Sequence,
-) -> None:
-    if len(vectors) != len(batch_units):
-        raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
-    for unit, vector in zip(batch_units, vectors, strict=True):
-        if ctx.cancellation_requested():
-            raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_WINDOW_COMMIT")
-        verify_source_stat(
-            ctx.inventory_root,
-            unit.entry,
-            expected_stat=ctx.stat_by_path.get(unit.entry.relative_path),
-        )
-        _confirmed_job(ctx.job_store, ctx.job_id, ctx.execution_owner)
-        append_video_window(
-            ctx.video_store,
-            unit.window,
-            _unit_receipt(unit),
-            unit.occurrence_bindings,
-            np.asarray(vector, dtype=np.float32),
-        )
-        ctx.job_store.checkpoint_unit(ctx.job_id, unit.fingerprint, artifact_ref=ctx.references[unit.fingerprint])
-        ctx.committed.add(unit.fingerprint)
-
-
-def _embed_single_batch(
-    ctx: _IndexContext,
-    batch_items: Sequence[tuple[VideoWindowUnit, tuple[bytes, ...] | None]],
-) -> list | None:
-    batch_units = [u for u, _ in batch_items]
-    for unit in batch_units:
-        verify_source_stat(
-            ctx.inventory_root,
-            unit.entry,
-            expected_stat=ctx.stat_by_path.get(unit.entry.relative_path),
-        )
-    video_payloads, all_staged = _prepare_batch_payloads(batch_items, ctx.reusable)
-    _confirmed_job(ctx.job_store, ctx.job_id, ctx.execution_owner)
-    try:
-        fresh = _submit_embed_batch(ctx, video_payloads, all_staged=all_staged) if video_payloads else []
-    except PersonalModelExecutionError as exc:
-        if _handle_embed_error(ctx, exc, len(video_payloads)):
-            return None
-        raise
-    if len(fresh) != len(video_payloads):
-        raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
-    pending_vecs = iter(fresh)
-    return [ctx.reusable[u.fingerprint] if u.fingerprint in ctx.reusable else next(pending_vecs) for u in batch_units]
-
-
-def _embed_and_commit_items(
-    ctx: _IndexContext,
-    items: Sequence[tuple[VideoWindowUnit, tuple[bytes, ...] | None]],
-) -> None:
-    pos = 0
-    while pos < len(items):
-        if ctx.cancellation_requested():
-            raise IndexingCancelled("INDEX_JOB_CANCELLED_AT_BATCH_BOUNDARY")
-        batch_items, next_pos = _pack_next_batch(
-            items, pos, ctx.effective_batch_size, ctx.max_decoded_batch_bytes,
-        )
-        vectors = _embed_single_batch(ctx, batch_items)
-        if vectors is None:
-            continue
-        if ctx.cancellation_requested():
-            raise IndexingCancelled("INDEX_JOB_CANCELLED_AFTER_OWNER_RESPONSE")
-        _commit_batch_vectors(ctx, [u for u, _ in batch_items], vectors)
-        pos = next_pos
-
-
-def _producer_cancelled(ctx: _IndexContext, state: _PipelineState) -> bool:
-    return state.stop_event.is_set() or ctx.cancellation_requested()
-
-
-def _try_put_once(ctx: _IndexContext, state: _PipelineState, item: object) -> bool | None:
-    try:
-        state.group_queue.put(item, timeout=0.05)
-        return True
-    except queue.Full:
-        if ctx.cancellation_requested():
-            state.stop_event.set()
-            return False
-        return None
-
-
-def _put_pipeline_item(ctx: _IndexContext, state: _PipelineState, item: object) -> bool:
-    while not state.stop_event.is_set():
-        result = _try_put_once(ctx, state, item)
-        if result is not None:
-            return result
-    return False
-
-
-def _acquire_window_slots(ctx: _IndexContext, state: _PipelineState, count: int) -> int:
-    acquired = 0
-    while acquired < count:
-        if _producer_cancelled(ctx, state):
-            return acquired
-        if state.window_budget.acquire(timeout=0.05):
-            acquired += 1
-    return acquired
-
-
-def _release_window_slots(state: _PipelineState, count: int) -> None:
-    for _ in range(count):
-        state.window_budget.release()
-
-
-def _unpin_group_resources(state: _PipelineState, source_sha: str, pinned: bool, acquired: int) -> None:
-    if pinned:
-        state.frame_cache.unpin_bundle(source_sha, state.sampling_policy_id, state.frame_profile, committed=False)
-    _release_window_slots(state, acquired)
-
-
-def _load_or_decode_group(
-    ctx: _IndexContext,
-    state: _PipelineState,
-    source_sha: str,
-    first_entry: InventoryEntry,
-):
-    cancel_fn = lambda: _producer_cancelled(ctx, state)
-    cached = None
-    try:
-        cached = state.frame_cache.load_bundle(
-            source_sha, state.sampling_policy_id, state.frame_profile, pin=True, verify_frames=True,
-        )
-    except ValueError as exc:
-        if str(exc) != "STAGING_DIGEST_MISMATCH":
-            raise
-        state.frame_cache.invalidate_corrupt_bundle(source_sha, state.sampling_policy_id, state.frame_profile)
-    if cached is not None:
-        return cached
-    decoded = state.decode_fn(
-        ctx.inventory_root, first_entry, state.frame_cache.root, cancel_fn, frame_cache=state.frame_cache,
-    )
-    state.frame_cache.store_bundle(
-        source_sha, state.sampling_policy_id, state.frame_profile, decoded, pin=True, cancelled=cancel_fn,
-    )
-    return decoded
-
-
-def _prepare_group_items(
-    ctx: _IndexContext,
-    state: _PipelineState,
-    group_units: Sequence[VideoWindowUnit],
-    cached_windows,
-) -> tuple[tuple[VideoWindowUnit, tuple[bytes, ...] | None], ...]:
-    by_fp = {ordered_video_window_fingerprint(w): w for w in cached_windows}
-    prepared: list[tuple[VideoWindowUnit, tuple[bytes, ...] | None]] = []
-    for unit in group_units:
-        if _producer_cancelled(ctx, state):
-            raise InterruptedError
-        if unit.fingerprint in ctx.reusable:
-            prepared.append((unit, None))
-            continue
-        resolved_win = by_fp.get(unit.fingerprint)
-        if resolved_win is None:
-            raise ValueError("SOURCE_REVISION_CHANGED")
-        prepared.append((unit, tuple(frame_bytes(f) for f in resolved_win.frames)))
-    return tuple(prepared)
-
-
-def _produce_one_group(
-    ctx: _IndexContext,
-    state: _PipelineState,
-    source_sha: str,
-    group_units: Sequence[VideoWindowUnit],
-) -> bool:
-    if all(u.fingerprint in ctx.reusable for u in group_units):
-        return _put_pipeline_item(ctx, state, ("group", source_sha, False, 0, tuple((u, None) for u in group_units)))
-    slots_needed = min(len(group_units), state.max_in_flight_windows)
-    acquired = _acquire_window_slots(ctx, state, slots_needed)
-    if acquired < slots_needed:
-        _release_window_slots(state, acquired)
-        return False
-    pinned = False
-    try:
-        cached_windows = _load_or_decode_group(ctx, state, source_sha, group_units[0].entry)
-        pinned = True
-        prepared = _prepare_group_items(ctx, state, group_units, cached_windows)
-        if not _put_pipeline_item(ctx, state, ("group", source_sha, pinned, acquired, prepared)):
-            _unpin_group_resources(state, source_sha, pinned, acquired)
-            return False
-        return True
-    except Exception:
-        _unpin_group_resources(state, source_sha, pinned, acquired)
-        raise
-
-
-def _run_producer_groups(
-    ctx: _IndexContext,
-    state: _PipelineState,
-    groups: Sequence[tuple[str, list[VideoWindowUnit]]],
-) -> None:
-    for source_sha, group_units in groups:
-        if _producer_cancelled(ctx, state):
-            return
-        if not _produce_one_group(ctx, state, source_sha, group_units):
-            return
-
-
-def _run_producer(
-    ctx: _IndexContext,
-    state: _PipelineState,
-    groups: Sequence[tuple[str, list[VideoWindowUnit]]],
-) -> None:
-    try:
-        _run_producer_groups(ctx, state, groups)
-    except InterruptedError:
-        return
-    except Exception as exc:
-        _put_pipeline_item(ctx, state, ("error", exc))
-    finally:
-        if not state.stop_event.is_set():
-            _put_pipeline_item(ctx, state, ("done",))
-
-
-def _handle_producer_error(ctx: _IndexContext, exc: Exception) -> None:
-    code = str(exc)
-    if isinstance(exc, TimeoutError) and not code:
-        code = "DECODE_TIMEOUT"
-    if code in _PRODUCER_FAILURE_CODES and ctx.job_store.get_header(ctx.job_id).state == "RUNNING":
-        ctx.job_store.transition(ctx.job_id, "FAILED", error_code=code)
-    raise exc
-
-
-def _consume_group_msg(ctx: _IndexContext, state: _PipelineState, msg: tuple) -> None:
-    _, source_sha, pinned, acquired, items = msg
-    group_committed = False
-    try:
-        _embed_and_commit_items(ctx, items)
-        group_committed = True
-    finally:
-        if pinned:
-            state.frame_cache.unpin_bundle(
-                source_sha, state.sampling_policy_id, state.frame_profile, committed=group_committed,
-            )
-        _release_window_slots(state, acquired)
-
-
-def _drain_pipeline_queue(state: _PipelineState) -> None:
-    while True:
-        try:
-            leftover = state.group_queue.get_nowait()
-        except queue.Empty:
-            return
-        if leftover and leftover[0] == "group":
-            _, l_sha, l_pinned, l_acquired, _ = leftover
-            _unpin_group_resources(state, l_sha, l_pinned, l_acquired)
-
-
-def _poll_pipeline_msg(state: _PipelineState, producer_thread: threading.Thread) -> tuple | None:
-    try:
-        return state.group_queue.get(timeout=0.05)
-    except queue.Empty:
-        return ("done",) if not producer_thread.is_alive() else None
-
-
-def _consume_pipeline_loop(ctx: _IndexContext, state: _PipelineState, producer_thread: threading.Thread) -> None:
-    while True:
-        if ctx.cancellation_requested():
-            raise IndexingCancelled("INDEX_JOB_CANCELLED_AT_BATCH_BOUNDARY")
-        msg = _poll_pipeline_msg(state, producer_thread)
-        if msg is None:
-            continue
-        if msg[0] == "done":
-            return
-        if msg[0] == "error":
-            _handle_producer_error(ctx, msg[1])
-        _consume_group_msg(ctx, state, msg)
-
-
-def _run_pipelined_execution(
-    ctx: _IndexContext,
-    remaining: Sequence[VideoWindowUnit],
-    state: _PipelineState,
-) -> None:
-    groups = _group_contiguous_by_source(remaining)
-    producer_thread = threading.Thread(
-        target=_run_producer,
-        args=(ctx, state, groups),
-        name=f"vip-decode-producer-{ctx.job_id[:8]}",
-        daemon=True,
-    )
-    producer_thread.start()
-    try:
-        _consume_pipeline_loop(ctx, state, producer_thread)
-    finally:
-        state.stop_event.set()
-        if hasattr(state.frame_cache, "notify_cancelled"):
-            state.frame_cache.notify_cancelled()
-        _drain_pipeline_queue(state)
-        producer_thread.join(timeout=30.0)
-
-
-def _build_pipeline_state(
-    frame_cache: object,
-    decode_fn: Callable | None,
-    max_in_flight_groups: int,
-    max_in_flight_windows: int,
-) -> _PipelineState:
-    from .personal_production import FRAME_PROFILE, SAMPLING, decode_windows as _default_decode
-
-    bounded_windows = max(1, max_in_flight_windows)
-    return _PipelineState(
-        frame_cache=frame_cache,
-        decode_fn=decode_fn if decode_fn is not None else _default_decode,
-        group_queue=queue.Queue(maxsize=max(1, max_in_flight_groups)),
-        window_budget=threading.Semaphore(bounded_windows),
-        stop_event=threading.Event(),
-        max_in_flight_windows=bounded_windows,
-        sampling_policy_id=SAMPLING,
-        frame_profile=FRAME_PROFILE,
-    )
-
-
 def _verify_preseal_sources(ctx: _IndexContext, units: Sequence[VideoWindowUnit]) -> None:
     preseal_verified: set[str] = set()
     for unit in units:
@@ -729,6 +321,20 @@ def _load_reusable_windows(
     )
 
 
+def _assert_checkpoints_valid(
+    job: JobRecord,
+    committed: set[str],
+    units_by_fp: dict[str, VideoWindowUnit],
+    ref_check: tuple[dict[str, str], dict[str, str]],
+) -> None:
+    completed = set(job.completed_unit_ids)
+    if not completed.issubset(committed) or not completed.issubset(units_by_fp):
+        raise IndexingError("JOB_CHECKPOINT_WITHOUT_COMMITTED_WINDOW")
+    references, checkpoint_refs = ref_check
+    if any(references.get(key) != value for key, value in checkpoint_refs.items()):
+        raise IndexingError("JOB_CHECKPOINT_REVISION_MISMATCH")
+
+
 def _recover_job_state(
     video_store: VideoStore,
     job_store: JobStore,
@@ -741,11 +347,8 @@ def _recover_job_state(
     connection = video_store.require_writer()
     committed = {row[0] for row in connection.execute("SELECT window_fingerprint FROM video_windows")}
     job = job_store.get(job_id)
-    if not set(job.completed_unit_ids).issubset(committed) or not set(job.completed_unit_ids).issubset(units_by_fp):
-        raise IndexingError("JOB_CHECKPOINT_WITHOUT_COMMITTED_WINDOW")
     references = _references(video_store.identity)
-    if any(references.get(key) != value for key, value in job_store.checkpoint_refs(job_id).items()):
-        raise IndexingError("JOB_CHECKPOINT_REVISION_MISMATCH")
+    _assert_checkpoints_valid(job, committed, units_by_fp, (references, job_store.checkpoint_refs(job_id)))
     return job, committed, references
 
 

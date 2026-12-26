@@ -308,30 +308,41 @@ class JobStore:
                              (state, execution_id, error_code, job_id))
         return self.get(job_id)
 
+    def _require_running_job_locked(self, job_id: str) -> None:
+        row = self._db.execute("SELECT state,total_units FROM jobs WHERE job_id=?", (job_id,)).fetchone()
+        if row is None:
+            raise KeyError("JOB_NOT_FOUND")
+        if row[0] != "RUNNING":
+            raise JobError("JOB_CHECKPOINT_STATE_INVALID")
+
+    def _has_matching_checkpoint_locked(self, job_id: str, unit_id: str, artifact_ref: str) -> bool:
+        existing = self._db.execute(
+            "SELECT artifact_ref FROM job_checkpoints WHERE job_id=? AND unit_id=?",
+            (job_id, unit_id),
+        ).fetchone()
+        if existing is None:
+            return False
+        if existing[0] != artifact_ref:
+            raise JobError("JOB_CHECKPOINT_CONFLICT")
+        return True
+
+    def _require_declared_unit_locked(self, job_id: str, unit_id: str) -> None:
+        declared = self._db.execute(
+            "SELECT 1 FROM job_units WHERE job_id=? AND unit_id=?",
+            (job_id, unit_id),
+        ).fetchone()
+        if declared is None:
+            raise JobError("JOB_CHECKPOINT_UNDECLARED_UNIT")
+
     def checkpoint_unit(self, job_id: str, unit_id: str, *, artifact_ref: str) -> bool:
         """Record one unit checkpoint in O(1) without scanning all job_checkpoints."""
         if not self._is_nonempty_str(unit_id) or not self._is_nonempty_str(artifact_ref):
             raise JobError("JOB_CHECKPOINT_INVALID")
         with self._transaction():
-            row = self._db.execute("SELECT state,total_units FROM jobs WHERE job_id=?", (job_id,)).fetchone()
-            if row is None:
-                raise KeyError("JOB_NOT_FOUND")
-            if row[0] != "RUNNING":
-                raise JobError("JOB_CHECKPOINT_STATE_INVALID")
-            existing = self._db.execute(
-                "SELECT artifact_ref FROM job_checkpoints WHERE job_id=? AND unit_id=?",
-                (job_id, unit_id),
-            ).fetchone()
-            if existing is not None:
-                if existing[0] != artifact_ref:
-                    raise JobError("JOB_CHECKPOINT_CONFLICT")
+            self._require_running_job_locked(job_id)
+            if self._has_matching_checkpoint_locked(job_id, unit_id, artifact_ref):
                 return False
-            declared = self._db.execute(
-                "SELECT 1 FROM job_units WHERE job_id=? AND unit_id=?",
-                (job_id, unit_id),
-            ).fetchone()
-            if declared is None:
-                raise JobError("JOB_CHECKPOINT_UNDECLARED_UNIT")
+            self._require_declared_unit_locked(job_id, unit_id)
             self._db.execute(
                 "INSERT INTO job_checkpoints(job_id,unit_id,artifact_ref) VALUES(?,?,?)",
                 (job_id, unit_id, artifact_ref),

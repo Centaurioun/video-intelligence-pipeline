@@ -37,15 +37,21 @@ def prepare_png(data: bytes) -> bytes:
         return out.getvalue()
 
 
+def _validate_png_ihdr_profile(data: bytes) -> tuple[int, int]:
+    width, height = struct.unpack_from(">II", data, 16)
+    if not (1 <= width <= 512 and 1 <= height <= 512):
+        raise ValueError("INVALID_FRAME_PROFILE")
+    if data[24:29] != b"\x08\x02\0\0\0":
+        raise ValueError("INVALID_FRAME_PROFILE")
+    return width, height
+
+
 def _validate_png_header(data: bytes) -> tuple[int, int]:
     if type(data) is not bytes or not 57 <= len(data) <= FRAME_LIMIT:
         raise ValueError("INVALID_FRAME")
     if data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
         raise ValueError("INVALID_FRAME")
-    width, height = struct.unpack_from(">II", data, 16)
-    if not (1 <= width <= 512 and 1 <= height <= 512) or data[24:29] != b"\x08\x02\0\0\0":
-        raise ValueError("INVALID_FRAME_PROFILE")
-    return width, height
+    return _validate_png_ihdr_profile(data)
 
 
 def _validate_png_chunk(data: bytes, pos: int) -> tuple[bytes, int, int]:
@@ -58,20 +64,33 @@ def _validate_png_chunk(data: bytes, pos: int) -> tuple[bytes, int, int]:
     return kind, length, end + 4
 
 
+def _assert_valid_iend(length: int, next_pos: int, total: int) -> None:
+    if length != 0 or next_pos != total:
+        raise ValueError("UNSUPPORTED_CHUNK")
+
+
+def _step_png_chunk(data: bytes, pos: int) -> tuple[bool, bool, int]:
+    kind, length, next_pos = _validate_png_chunk(data, pos)
+    if kind == b"IEND":
+        _assert_valid_iend(length, next_pos, len(data))
+        return True, False, next_pos
+    if kind == b"IDAT":
+        return False, True, next_pos
+    if pos != 8:
+        raise ValueError("UNSUPPORTED_CHUNK")
+    return False, False, next_pos
+
+
 def validate_png_structure(data: bytes) -> tuple[int, int]:
     """Validate non-interlaced, metadata-free RGB8 PNG chunks without pixel decompression."""
     width, height = _validate_png_header(data)
     pos = 8
     has_idat = False
     while pos + 12 <= len(data):
-        kind, length, next_pos = _validate_png_chunk(data, pos)
-        if kind == b"IEND" and length == 0 and next_pos == len(data):
+        done, is_idat, pos = _step_png_chunk(data, pos)
+        has_idat = has_idat or is_idat
+        if done:
             break
-        if kind == b"IDAT":
-            has_idat = True
-        elif pos != 8:
-            raise ValueError("UNSUPPORTED_CHUNK")
-        pos = next_pos
     else:
         raise ValueError("INCOMPLETE_FRAME")
     if not has_idat:
@@ -462,20 +481,24 @@ _DETERMINISTIC_INPUT_ERRORS = frozenset({
 })
 
 
+def _validate_single_text(item: object, max_bytes: int) -> None:
+    if type(item) is not str or not item:
+        raise ValueError("INVALID_TEXT")
+    try:
+        encoded_len = len(item.encode("utf-8", "strict"))
+    except UnicodeError as error:
+        raise ValueError("INVALID_TEXT") from error
+    if encoded_len > max_bytes:
+        raise ValueError("PERSONAL_MODEL_TEXT_TOO_LONG")
+
+
 def _validate_text_items(texts: object, request: dict) -> list[str]:
     from .personal_model_ipc import MAX_TEXT_BYTES
 
     if type(texts) is not list or not 1 <= len(texts) <= 128 or "video_payloads" in request:
         raise ValueError("INVALID_TEXT")
     for item in texts:
-        if type(item) is not str or not item:
-            raise ValueError("INVALID_TEXT")
-        try:
-            encoded_len = len(item.encode("utf-8", "strict"))
-        except UnicodeError as error:
-            raise ValueError("INVALID_TEXT") from error
-        if encoded_len > MAX_TEXT_BYTES:
-            raise ValueError("PERSONAL_MODEL_TEXT_TOO_LONG")
+        _validate_single_text(item, MAX_TEXT_BYTES)
     return texts
 
 
@@ -493,12 +516,21 @@ def _decode_video_window_frames(video: list, all_frames: list) -> list:
     return window_frames
 
 
-def _infer_videos(model, request: dict, opts: dict):
+def _validate_video_entry(video: object) -> None:
+    if type(video) is not list or not 1 <= len(video) <= 4:
+        raise ValueError("INVALID_VIDEO")
+
+
+def _validate_video_batch(request: dict) -> list:
     videos = request.get("video_payloads")
     if request.get("texts") != [] or type(videos) is not list or not 1 <= len(videos) <= 4:
         raise ValueError("INVALID_VIDEO")
-    if any(type(video) is not list or not 1 <= len(video) <= 4 for video in videos):
-        raise ValueError("INVALID_VIDEO")
+    for video in videos:
+        _validate_video_entry(video)
+    return videos
+
+
+def _encode_video_batch(model, videos: list, opts: dict):
     all_frames = []
     batch_inputs = []
     try:
@@ -509,12 +541,16 @@ def _infer_videos(model, request: dict, opts: dict):
             batch_inputs.append({"video": window_frames})
         options = dict(do_sample_frames=False, max_frames=max_frames,
                        max_soft_tokens=140, add_timestamps=False)
-        result = model.encode(batch_inputs, processing_kwargs={"video": options},
-                              prompt_name=None, **opts)
+        return model.encode(batch_inputs, processing_kwargs={"video": options},
+                            prompt_name=None, **opts)
     finally:
         for frame in all_frames:
             frame.close()
-    return len(videos), result
+
+
+def _infer_videos(model, request: dict, opts: dict):
+    videos = _validate_video_batch(request)
+    return len(videos), _encode_video_batch(model, videos, opts)
 
 
 def infer(model, request):
@@ -621,8 +657,11 @@ def validate_identity(identity):
 def _try_load_cached_bundle(frame_cache, source_sha256: str):
     if frame_cache is None:
         return None
+    from .personal_frame_cache import FrameBundleSpec
+
+    spec = FrameBundleSpec(source_sha256, SAMPLING, FRAME_PROFILE)
     try:
-        return frame_cache.load_bundle(source_sha256, SAMPLING, FRAME_PROFILE, verify_frames=True)
+        return frame_cache.load_bundle(spec, verify_frames=True)
     except ValueError as error:
         if str(error) != "STAGING_DIGEST_MISMATCH":
             raise
@@ -637,58 +676,90 @@ def _load_or_decode_cached_windows(root, first, stage, cache_ctx: tuple):
         return decoded
     decoded = decode_windows(root, first, stage, cancelled, frame_cache=frame_cache)
     if frame_cache is not None:
-        frame_cache.store_bundle(first.sha256, SAMPLING, FRAME_PROFILE, decoded, cancelled=cancelled)
+        from .personal_frame_cache import BundleStoreOptions, FrameBundleSpec
+
+        spec = FrameBundleSpec(first.sha256, SAMPLING, FRAME_PROFILE)
+        frame_cache.store_bundle(spec, decoded, BundleStoreOptions(cancelled=cancelled))
     return decoded
 
 
-def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_sink=None, frame_cache=None):
-    from persistent_local_index.video_persistence import VideoBuildSpec, temporal_binding_sha256
-    from .personal_library_indexing import VideoWindowUnit
-    from .eg2_runtime import ordered_video_window_fingerprint
-    from .personal_library_inventory import verify_source_revision, InventoryError
-
-    if not inventory.entries or inventory.library_id != root.library_id:
-        raise ValueError("INVALID_SOURCE_INVENTORY")
-    declared, expected, units = [], [], []
+def _group_inventory_entries(inventory, reference: str) -> tuple[list[dict], dict]:
+    declared = []
     groups = {}
-    reference = "personal-selected-root-" + root.library_id
     for ordinal, entry in enumerate(inventory.entries):
         groups.setdefault(entry.sha256, []).append(entry)
         declared.append(dict(inventory_ordinal=ordinal, occurrence_id=entry.occurrence_id,
-                              source_revision_id=entry.source_revision_id,
-                              source_sha256=entry.sha256, authorization_ref=reference))
+                             source_revision_id=entry.source_revision_id,
+                             source_sha256=entry.sha256, authorization_ref=reference))
+    return declared, groups
+
+
+def _verify_group_revisions(root, members) -> None:
+    from .personal_library_inventory import InventoryError, verify_source_revision
+
+    try:
+        for member in members:
+            verify_source_revision(root, member)
+    except InventoryError as error:
+        raise ValueError("SOURCE_REVISION_CHANGED") from error
+
+
+def _build_window_bindings(members, fingerprint: str, reference: str, temporal: dict) -> tuple[dict, ...]:
+    from persistent_local_index.video_persistence import temporal_binding_sha256
+
+    bindings = []
+    for member in members:
+        binding = dict(occurrence_id=member.occurrence_id,
+                       source_revision_id=member.source_revision_id,
+                       authorization_ref=reference)
+        binding["temporal_binding_sha256"] = temporal_binding_sha256(
+            window_fingerprint=fingerprint, source_sha256=member.sha256,
+            **binding, **temporal)
+        bindings.append(binding)
+    return tuple(bindings)
+
+
+def _emit_window_preview(preview_sink, first, window) -> None:
+    if preview_sink is None or not window.frames:
+        return
+    frame = window.frames[0]
+    raw = frame.payload.read() if hasattr(frame.payload, "read") else frame.payload
+    preview_sink(entry=first, window=window, frame=frame, raw_bytes=raw)
+
+
+def _append_group_windows(members, decoded, reference: str, sinks: tuple) -> None:
+    from .eg2_runtime import ordered_video_window_fingerprint
+    from .personal_library_indexing import VideoWindowUnit
+
+    expected, units, preview_sink = sinks
+    first = members[0]
+    for window in decoded:
+        temporal = {k: getattr(window, k) for k in ("stream_index", "start_pts",
+                    "end_pts_exclusive", "timebase_num", "timebase_den")}
+        fingerprint = ordered_video_window_fingerprint(window)
+        bindings = _build_window_bindings(members, fingerprint, reference, temporal)
+        expected.append(dict(expected_ordinal=len(expected), window_fingerprint=fingerprint,
+                             source_sha256=first.sha256, construction_id=CONSTRUCTION,
+                             sampling_policy_id=SAMPLING, sampling_policy_version=1,
+                             occurrence_bindings=bindings, **temporal))
+        units.append(VideoWindowUnit(first, window, bindings))
+        _emit_window_preview(preview_sink, first, window)
+
+
+def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_sink=None, frame_cache=None):
+    from persistent_local_index.video_persistence import VideoBuildSpec
+
+    if not inventory.entries or inventory.library_id != root.library_id:
+        raise ValueError("INVALID_SOURCE_INVENTORY")
+    reference = "personal-selected-root-" + root.library_id
+    declared, groups = _group_inventory_entries(inventory, reference)
+    expected, units = [], []
+    sinks = (expected, units, preview_sink)
     for members in groups.values():
         if cancelled():
             raise InterruptedError
-        first = members[0]
-        try:
-            verify_source_revision(root, first)
-            for member in members[1:]:
-                verify_source_revision(root, member)
-        except InventoryError as error:
-            raise ValueError("SOURCE_REVISION_CHANGED") from error
-        decoded = _load_or_decode_cached_windows(root, first, stage, (cancelled, frame_cache))
-        for window in decoded:
-            temporal = {k: getattr(window, k) for k in ("stream_index", "start_pts",
-                        "end_pts_exclusive", "timebase_num", "timebase_den")}
-            fingerprint = ordered_video_window_fingerprint(window)
-            bindings = []
-            for member in members:
-                binding = dict(occurrence_id=member.occurrence_id,
-                               source_revision_id=member.source_revision_id,
-                               authorization_ref=reference)
-                binding["temporal_binding_sha256"] = temporal_binding_sha256(
-                    window_fingerprint=fingerprint, source_sha256=member.sha256,
-                    **binding, **temporal)
-                bindings.append(binding)
-            expected.append(dict(expected_ordinal=len(expected), window_fingerprint=fingerprint,
-                                 source_sha256=first.sha256, construction_id=CONSTRUCTION,
-                                 sampling_policy_id=SAMPLING, sampling_policy_version=1,
-                                 occurrence_bindings=tuple(bindings), **temporal))
-            units.append(VideoWindowUnit(first, window, tuple(bindings)))
-            if preview_sink is not None and window.frames:
-                frame = window.frames[0]
-                raw = frame.payload.read() if hasattr(frame.payload, "read") else frame.payload
-                preview_sink(entry=first, window=window, frame=frame, raw_bytes=raw)
+        _verify_group_revisions(root, members)
+        decoded = _load_or_decode_cached_windows(root, members[0], stage, (cancelled, frame_cache))
+        _append_group_windows(members, decoded, reference, sinks)
     return VideoBuildSpec(*production_profile(), tuple(declared), tuple(expected),
                           qualification_mode="PERSONAL_LOCAL"), tuple(units)

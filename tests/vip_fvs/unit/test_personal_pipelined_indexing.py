@@ -30,7 +30,7 @@ from persistent_local_index.video_persistence import (
 )
 from vip_fvs import personal_production as prod
 from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
-from vip_fvs.personal_frame_cache import FrameStagingCache
+from vip_fvs.personal_frame_cache import BundleStoreOptions, FrameBundleSpec, FrameStagingCache
 from vip_fvs.personal_library_indexing import (
     IndexingCancelled,
     MAX_INDEX_WINDOWS_PER_BATCH,
@@ -39,7 +39,7 @@ from vip_fvs.personal_library_indexing import (
     live_index_execution,
 )
 from vip_fvs.personal_library_inventory import InventoryRoot, scan_inventory
-from vip_fvs.personal_library_jobs import ExecutionObservation, JobHeader, JobStore
+from vip_fvs.personal_library_jobs import JobHeader, JobStore
 from vip_fvs.personal_library_publication import publish, reopen
 from vip_fvs.personal_model_controller import PersonalModelController
 from vip_fvs.personal_model_ipc import Operation, Request
@@ -177,7 +177,11 @@ def _put_single_frame_bundle(cache: FrameStagingCache, src_sha: str, data: bytes
             src_sha, 0, 0, 2000, 1, 1000, prod.CONSTRUCTION, prod.SAMPLING, 1,
             (OrderedVideoFrame("0-0", 0, digest, staged),),
         )
-        cache.store_bundle(src_sha, prod.SAMPLING, prod.FRAME_PROFILE, (win,), committed=True)
+        cache.store_bundle(
+            FrameBundleSpec(src_sha, prod.SAMPLING, prod.FRAME_PROFILE),
+            (win,),
+            BundleStoreOptions(committed=True),
+        )
     finally:
         cache.unpin_frames((digest,))
 
@@ -186,11 +190,11 @@ def _run_controller_job(
     tmp_path: Path,
     guardian: _StubGuardian,
     job_bundle: tuple,
-    *,
     exec_kwargs: dict,
-    finish: bool = True,
 ):
     root, inventory, identity, units = job_bundle
+    kwargs = dict(exec_kwargs)
+    finish = kwargs.pop("finish", True)
     release = prod.production_release()
     jobs = JobStore(tmp_path / "jobs.sqlite3")
     index_dir = tmp_path / "index"
@@ -206,7 +210,7 @@ def _run_controller_job(
             execute_video_index_job(
                 inventory_root=root, inventory=inventory, job_store=jobs,
                 job_id=job.job_id, execution_owner=live, video_store=store,
-                units=units, client=live.client, **exec_kwargs,
+                units=units, client=live.client, **kwargs,
             )
         if finish:
             finish_video_index_job(paths, identity, root, inventory, jobs, job.job_id, live)
@@ -250,17 +254,20 @@ def test_frame_cache_lru_eviction_and_persistence_across_restart(tmp_path: Path)
     _put_single_frame_bundle(cache, sha_a, frame_a)
     _put_single_frame_bundle(cache, sha_b, frame_b)
     assert cache.total_bytes() <= quota
-    assert cache.load_bundle(sha_a, prod.SAMPLING, prod.FRAME_PROFILE) is not None
+    spec_a = FrameBundleSpec(sha_a, prod.SAMPLING, prod.FRAME_PROFILE)
+    spec_b = FrameBundleSpec(sha_b, prod.SAMPLING, prod.FRAME_PROFILE)
+    spec_c = FrameBundleSpec(sha_c, prod.SAMPLING, prod.FRAME_PROFILE)
+    assert cache.load_bundle(spec_a) is not None
     _put_single_frame_bundle(cache, sha_c, frame_c)
     assert cache.total_bytes() <= quota
     assert cache.evictions >= 1
-    assert cache.load_bundle(sha_b, prod.SAMPLING, prod.FRAME_PROFILE) is None
-    assert cache.load_bundle(sha_a, prod.SAMPLING, prod.FRAME_PROFILE) is not None
-    assert cache.load_bundle(sha_c, prod.SAMPLING, prod.FRAME_PROFILE) is not None
+    assert cache.load_bundle(spec_b) is None
+    assert cache.load_bundle(spec_a) is not None
+    assert cache.load_bundle(spec_c) is not None
 
     reopened = FrameStagingCache(cache_dir, max_bytes=quota)
-    assert reopened.load_bundle(sha_a, prod.SAMPLING, prod.FRAME_PROFILE) is not None
-    assert reopened.load_bundle(sha_c, prod.SAMPLING, prod.FRAME_PROFILE) is not None
+    assert reopened.load_bundle(spec_a) is not None
+    assert reopened.load_bundle(spec_c) is not None
 
 
 def _prepare_single_clip_cache(tmp_path: Path, monkeypatch):
@@ -291,7 +298,7 @@ def test_frame_cache_reuses_hits_and_recovers_corrupt_frames(tmp_path: Path, mon
     with pytest.raises(ValueError, match="STAGING_DIGEST_MISMATCH"):
         units1[0].window.frames[0].payload.read()
     with pytest.raises(ValueError, match="STAGING_DIGEST_MISMATCH"):
-        cache.load_bundle(entry.sha256, prod.SAMPLING, prod.FRAME_PROFILE)
+        cache.load_bundle(FrameBundleSpec(entry.sha256, prod.SAMPLING, prod.FRAME_PROFILE))
     spec3, _ = prod.prepare_library(root, inventory, cache.root, frame_cache=cache)
     assert len(calls) == 2
     assert sha1 == build_video_identity(replace(spec3, revision_id=fixed_rev)).immutable_manifest_sha256
@@ -489,7 +496,7 @@ def test_pipelined_exceeding_cache_quota_matches_sequential_manifest_byte_for_by
     guardian = _StubGuardian()
     jobs, job_id, index_dir = _run_controller_job(
         tmp_path, guardian, (root, inventory, pipe_identity, pipe_units),
-        exec_kwargs={"batch_size": MAX_INDEX_WINDOWS_PER_BATCH, "frame_cache": cache, "decode_fn": decode_double},
+        {"batch_size": MAX_INDEX_WINDOWS_PER_BATCH, "frame_cache": cache, "decode_fn": decode_double},
     )
     try:
         manifest = publish(index_dir, root, inventory, jobs, job_id, pipe_identity, expected_current=None)
@@ -521,7 +528,7 @@ def test_pipelined_mps_budget_fallback_retries_at_batch_size_one_and_records_dia
     diagnostics: dict[str, int] = {}
     jobs, job_id, _ = _run_controller_job(
         tmp_path, guardian, (root, inventory, identity, units),
-        exec_kwargs={
+        {
             "batch_size": MAX_INDEX_WINDOWS_PER_BATCH, "frame_cache": cache,
             "decode_fn": decode_double, "diagnostics": diagnostics,
         },
@@ -583,7 +590,7 @@ def test_producer_and_consumer_overlap_concurrently(tmp_path: Path, monkeypatch)
 
     jobs, _, _ = _run_controller_job(
         tmp_path, _StubGuardian(_slow_embed), (root, inventory, identity, units),
-        exec_kwargs={"frame_cache": cache, "decode_fn": _overlapping_decode},
+        {"frame_cache": cache, "decode_fn": _overlapping_decode},
     )
     jobs.close()
     assert overlap_observed.is_set(), "producer decode did not overlap with consumer embed"
@@ -610,8 +617,7 @@ def test_producer_errors_propagate_and_transition_job_to_failed(tmp_path: Path, 
     with pytest.raises((ValueError, TimeoutError), match=error_code):
         _run_controller_job(
             tmp_path, _StubGuardian(), (root, inventory, identity, units),
-            exec_kwargs={"frame_cache": cache, "decode_fn": decode_fail},
-            finish=False,
+            {"frame_cache": cache, "decode_fn": decode_fail, "finish": False},
         )
     jobs = JobStore(tmp_path / "jobs.sqlite3")
     try:
@@ -638,11 +644,10 @@ def test_producer_consumer_cancellation_stops_both_cleanly(tmp_path: Path, monke
     with pytest.raises(IndexingCancelled):
         _run_controller_job(
             tmp_path, guardian, (root, inventory, identity, units),
-            exec_kwargs={
+            {
                 "cancellation_requested": lambda: cancel_flag["cancelled"],
-                "frame_cache": cache, "decode_fn": decode_slow,
+                "frame_cache": cache, "decode_fn": decode_slow, "finish": False,
             },
-            finish=False,
         )
     assert [t for t in threading.enumerate() if t.name.startswith("vip-decode-producer-")] == []
     jobs = JobStore(tmp_path / "jobs.sqlite3")

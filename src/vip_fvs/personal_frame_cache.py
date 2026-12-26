@@ -23,6 +23,28 @@ _BUNDLE_SCHEMA = "vip.personal-frame-cache-bundle.v1"
 _MAX_BUNDLE_META_BYTES = 4 << 20
 
 
+def _never_cancelled() -> bool:
+    return False
+
+
+@dataclass(frozen=True)
+class FrameBundleSpec:
+    """Content-addressed cache identity for a decoded source bundle."""
+
+    source_sha256: str
+    sampling_policy_id: str
+    frame_profile: str
+
+
+@dataclass(frozen=True)
+class BundleStoreOptions:
+    """Optional pin/commit/cancellation controls for storing a bundle."""
+
+    pin: bool = False
+    committed: bool = False
+    cancelled: Callable[[], bool] = _never_cancelled
+
+
 def _is_hex64(value: object) -> bool:
     return type(value) is str and len(value) == 64 and all(ch in _HEX64_CHARS for ch in value)
 
@@ -130,14 +152,19 @@ def _assert_not_forbidden(root: Path, forbidden_roots: Sequence[Path]) -> None:
             raise ValueError("INVALID_STAGING_LOCATION")
 
 
+def _assert_existing_dir(path: Path) -> None:
+    if not os.path.lexists(path):
+        return
+    info = os.lstat(path)
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        raise ValueError("INVALID_STAGING_FILE")
+
+
 def _validate_cache_root(root: Path, forbidden_roots: Sequence[Path]) -> Path:
     root = Path(root)
     if not root.is_absolute():
         raise ValueError("PRIVATE_STAGE_REQUIRED")
-    if os.path.lexists(root):
-        info = os.lstat(root)
-        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
-            raise ValueError("INVALID_STAGING_FILE")
+    _assert_existing_dir(root)
     if root.parent.resolve() != root.parent:
         raise ValueError("PRIVATE_STAGE_REQUIRED")
     _assert_not_forbidden(root, forbidden_roots)
@@ -191,16 +218,20 @@ def _serialize_bundle_doc(
     return raw, tuple(frame_digests)
 
 
-def _parse_bundle_doc(raw: bytes, expected: tuple[str, str, str]) -> list[dict]:
-    source_sha256, sampling_policy_id, frame_profile = expected
+def _decode_bundle_json(raw: bytes) -> dict:
     try:
         doc = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("STAGING_DIGEST_MISMATCH") from exc
     if type(doc) is not dict or doc.get("schema") != _BUNDLE_SCHEMA:
         raise ValueError("STAGING_DIGEST_MISMATCH")
+    return doc
+
+
+def _parse_bundle_doc(raw: bytes, expected: tuple[str, str, str]) -> list[dict]:
+    doc = _decode_bundle_json(raw)
     actual = (doc.get("source_sha256"), doc.get("sampling_policy_id"), doc.get("frame_profile"))
-    if actual != (source_sha256, sampling_policy_id, frame_profile):
+    if actual != expected:
         raise ValueError("STAGING_DIGEST_MISMATCH")
     windows = doc.get("windows")
     if type(windows) is not list or not windows:
@@ -389,14 +420,17 @@ class FrameStagingCache:
         self._evict_bundle_locked(candidates[0].key)
         return True
 
+    def _has_room_for_locked(self, needed_bytes: int) -> bool:
+        if self.total_bytes() + needed_bytes <= self.max_bytes:
+            return True
+        self._evict_orphan_frames_locked()
+        return self.total_bytes() + needed_bytes <= self.max_bytes
+
     def _try_make_room_locked(self, needed_bytes: int, cancelled: Callable[[], bool]) -> bool:
         while True:
             if cancelled():
                 raise InterruptedError
-            if self.total_bytes() + needed_bytes <= self.max_bytes:
-                return True
-            self._evict_orphan_frames_locked()
-            if self.total_bytes() + needed_bytes <= self.max_bytes:
+            if self._has_room_for_locked(needed_bytes):
                 return True
             if not self._evict_one_unpinned_locked():
                 return False
@@ -483,48 +517,54 @@ class FrameStagingCache:
                 self._dec_frame_ref_locked(digest, unlink_if_unused=False)
         self._inc_frame_refs_locked(digests)
 
+    def _build_bundle_entry(
+        self,
+        key: str,
+        digests: tuple[str, ...],
+        meta_bytes: int,
+        opts: BundleStoreOptions,
+    ) -> _BundleEntry:
+        old = self._bundles.get(key)
+        base_pins = 0 if old is None else old.pin_count
+        was_committed = False if old is None else old.committed
+        return _BundleEntry(
+            key=key,
+            frame_digests=digests,
+            meta_bytes=meta_bytes,
+            last_access_ns=time.monotonic_ns(),
+            committed=opts.committed or was_committed,
+            pin_count=base_pins + int(opts.pin),
+        )
+
     def _commit_bundle_locked(
         self,
         key: str,
         raw: bytes,
         digests: tuple[str, ...],
-        flags: tuple[bool, bool, Callable[[], bool]],
+        opts: BundleStoreOptions,
     ) -> None:
-        pin, committed, cancelled = flags
         old = self._bundles.get(key)
-        old_meta_bytes = old.meta_bytes if old is not None else 0
-        extra = max(0, len(raw) - old_meta_bytes)
+        extra = max(0, len(raw) - (0 if old is None else old.meta_bytes))
         if extra > 0:
-            self.evict_to_fit(extra, cancelled=cancelled)
+            self.evict_to_fit(extra, cancelled=opts.cancelled)
         _write_private_file_atomic(self.bundles_dir, self.bundle_path(key), raw)
         self._replace_bundle_refs_locked(old, digests)
-        pin_count = (old.pin_count if old is not None else 0) + (1 if pin else 0)
-        was_committed = old.committed if old is not None else False
-        self._bundles[key] = _BundleEntry(
-            key=key,
-            frame_digests=digests,
-            meta_bytes=len(raw),
-            last_access_ns=time.monotonic_ns(),
-            committed=committed or was_committed,
-            pin_count=pin_count,
-        )
+        self._bundles[key] = self._build_bundle_entry(key, digests, len(raw), opts)
         self._cond.notify_all()
 
     def store_bundle(
         self,
-        source_sha256: str,
-        sampling_policy_id: str,
-        frame_profile: str,
+        spec: FrameBundleSpec,
         windows: Sequence[OrderedVideoWindow],
-        *,
-        pin: bool = False,
-        committed: bool = False,
-        cancelled: Callable[[], bool] = lambda: False,
+        options: BundleStoreOptions | None = None,
     ) -> tuple[OrderedVideoWindow, ...]:
-        key = self.bundle_key(source_sha256, sampling_policy_id, frame_profile)
-        raw, digests = _serialize_bundle_doc((source_sha256, sampling_policy_id, frame_profile), windows)
+        opts = BundleStoreOptions() if options is None else options
+        key = self.bundle_key(spec.source_sha256, spec.sampling_policy_id, spec.frame_profile)
+        raw, digests = _serialize_bundle_doc(
+            (spec.source_sha256, spec.sampling_policy_id, spec.frame_profile), windows,
+        )
         with self._cond:
-            self._commit_bundle_locked(key, raw, digests, (pin, committed, cancelled))
+            self._commit_bundle_locked(key, raw, digests, opts)
         return tuple(windows)
 
     def _load_frame_doc(self, f_doc: dict, *, verify_frames: bool) -> OrderedVideoFrame | None:
@@ -611,9 +651,7 @@ class FrameStagingCache:
 
     def load_bundle(
         self,
-        source_sha256: str,
-        sampling_policy_id: str,
-        frame_profile: str,
+        spec: FrameBundleSpec,
         *,
         pin: bool = False,
         verify_frames: bool = True,
@@ -626,14 +664,14 @@ class FrameStagingCache:
         Raises ``ValueError('STAGING_DIGEST_MISMATCH')`` on corrupt metadata or
         frame digest mismatch.
         """
-        key = self.bundle_key(source_sha256, sampling_policy_id, frame_profile)
+        key = self.bundle_key(spec.source_sha256, spec.sampling_policy_id, spec.frame_profile)
         meta_path = self.bundle_path(key)
         with self._lock:
             if not os.path.lexists(meta_path):
                 self.misses += 1
                 return None
             raw = _read_private_regular_file(meta_path, max_bytes=_MAX_BUNDLE_META_BYTES)
-            win_docs = _parse_bundle_doc(raw, (source_sha256, sampling_policy_id, frame_profile))
+            win_docs = _parse_bundle_doc(raw, (spec.source_sha256, spec.sampling_policy_id, spec.frame_profile))
             windows, digests = self._load_all_windows(win_docs, verify_frames=verify_frames)
             if windows is None:
                 self.misses += 1
