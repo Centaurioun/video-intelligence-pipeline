@@ -26,6 +26,7 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import traceback
@@ -189,23 +190,75 @@ def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
     )
 
 
+def _observe_source_locator(
+    locator: Path,
+) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
+    """Stream full SHA-256 of ``locator`` once without copying payload bytes."""
+    locator = Path(locator)
+    before = _source_stat_fingerprint(locator)
+    source_sha256 = sha256_file(locator)
+    after = _source_stat_fingerprint(locator)
+    if after != before:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    observation = _LocatorObservation(
+        source_path=locator,
+        source_sha256=source_sha256,
+        last_observed_size=after[2],
+        last_observed_mtime_ns=after[3],
+        last_observed_at=_utc_now(),
+    )
+    return observation, before
+
+
+def _check_unchanged_fingerprint(
+    video: Path,
+    initial_fingerprint: tuple[int, int, int, int, int],
+) -> None:
+    """Fail closed if locator stat fingerprint changed since initial observation."""
+    if _source_stat_fingerprint(video) != initial_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+
+
+def _stage_verified_snapshot(
+    video: Path,
+    staging: Path,
+    expected_sha256: str,
+    initial_fingerprint: tuple[int, int, int, int, int],
+) -> tuple[_LocatorObservation, Path]:
+    """Create staging dir, copy snapshot, and verify it matches initial observation."""
+    staging.mkdir(parents=True, exist_ok=True)
+    snapshot = staging / "source.snapshot"
+    copied_observation, copied_fingerprint = _copy_source_snapshot(video, snapshot)
+    if copied_observation.source_sha256 != expected_sha256:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    if copied_fingerprint != initial_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    return copied_observation, snapshot
+
+
 def _copy_source_snapshot(
     locator: Path, snapshot: Path
 ) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
-    """Capture bytes privately and record metadata observed around that copy."""
+    """Capture bytes privately in a single copy-and-hash pass."""
     locator = Path(locator)
     snapshot = Path(snapshot)
     before = _source_stat_fingerprint(locator)
     snapshot.parent.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256()
     with locator.open("rb") as source, snapshot.open("wb") as destination:
-        shutil.copyfileobj(source, destination, length=1024 * 1024)
+        while True:
+            chunk = source.read(1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+            destination.write(chunk)
         destination.flush()
         os.fsync(destination.fileno())
     after = _source_stat_fingerprint(locator)
     if after != before:
         raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
 
-    source_sha256 = sha256_file(snapshot)
+    source_sha256 = digest.hexdigest()
     observation = _LocatorObservation(
         source_path=locator,
         source_sha256=source_sha256,
@@ -279,12 +332,11 @@ def index_one_source(
     staging = generation.staging / f"source-{uuid.uuid4().hex[:12]}"
     try:
         row_width_bytes = _row_width_bytes(spec)
-        staging.mkdir(parents=True, exist_ok=True)
-        observation, initial_fingerprint = _copy_source_snapshot(
-            video, staging / "source.snapshot"
-        )
+        # Stream full SHA-256 of the source locator before creating staging or
+        # copying payload bytes so unchanged/duplicate sources perform one
+        # streaming SHA-256 pass and zero payload writes.
+        observation, initial_fingerprint = _observe_source_locator(video)
         source_sha256 = observation.source_sha256
-        snapshot = staging / "source.snapshot"
 
         conn = connect_db(
             generation,
@@ -318,9 +370,9 @@ def index_one_source(
                     # Validate before any location mutation. A failed factory
                     # must leave the previously attested generation intact.
                     _validate_v2_source_embedder(spec, image_embedder(), _v2_write_permit)
-                # This bounded recheck detects changes observed before association.
-                # A change after it and before SQLite commit remains possible.
-                _check_locator_for_change_detection(observation, initial_fingerprint)
+                # Verify locator stat fingerprint did not mutate since the
+                # streaming SHA-256 pass before recording the location.
+                _check_unchanged_fingerprint(video, initial_fingerprint)
                 if spec.schema_version != 2 or not unchanged_location:
                     with conn:
                         _upsert_location(conn, observation)
@@ -330,6 +382,10 @@ def index_one_source(
                 )
         finally:
             conn.close()
+
+        observation, snapshot = _stage_verified_snapshot(
+            video, staging, source_sha256, initial_fingerprint,
+        )
 
         stream = probe_stream(snapshot)
         frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")

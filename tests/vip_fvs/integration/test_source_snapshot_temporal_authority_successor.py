@@ -110,7 +110,7 @@ def test_temporal_binding_remeasures_snapshot_identity_and_declared_constraints(
     assert binding.source_revision_id == "revision:synthetic-a"
     assert binding.source_sha256 == hashlib.sha256(source.read_bytes()).hexdigest()
     assert binding.source_byte_count == len(source.read_bytes())
-    assert binding.snapshot_id == snapshot.snapshot_path.parent.name
+    assert binding.snapshot_id == snapshot.manifest_path.parent.name
     assert binding.snapshot_manifest_sha256 == snapshot.manifest_sha256
     assert binding.selected_stream_index == 0
     assert binding.timebase_num == 1 and binding.timebase_den == 1000
