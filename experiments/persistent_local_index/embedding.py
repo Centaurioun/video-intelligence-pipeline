@@ -24,6 +24,8 @@ import numpy as np
 from persistent_local_index.model_space import (
     EMBEDDING_DIM,
     TEXT_PREPROCESSING_CONTRACT,
+    digest_image_preprocessing_assets,
+    digest_processor_assets,
 )
 
 _SUPPORTED_DEVICES = ("cpu", "mps")
@@ -55,12 +57,31 @@ def is_deferred_encoder(value: object) -> bool:
 #: The preserved spike showed that omitting it produced 7/7 MISS on a real source.
 TEXT_PADDING = "max_length"
 
+#: SigLIP's trained text token window; explicit truncation prevents >64-token
+#: queries from silently overflowing or raising positional-embedding errors.
+TEXT_MAX_LENGTH = 64
+
+
+@dataclass(frozen=True)
+class LocalSiglipProvenance:
+    """Verified local asset provenance captured outside frozen ``src/gate0``."""
+
+    model_root: str
+    weights_sha256: str
+    processor_digest: str
+    image_preprocessing_digest: str
+    dimension: int
+    text_padding: str = TEXT_PADDING
+    text_max_length: int = TEXT_MAX_LENGTH
+    text_truncation: bool = True
+
 
 @dataclass
 class LocalSiglipSession:
     adapter: object
     device: str
     dimension: int
+    provenance: LocalSiglipProvenance | None = None
 
 
 def _mps_available() -> bool:
@@ -168,6 +189,70 @@ def _move_adapter_to_mps(adapter: Any, device: str) -> None:
     adapter.device = "mps"
 
 
+_SUBCONFIG_DIM_ATTRS = ("projection_size", "projection_dim", "hidden_size")
+_TOPLEVEL_DIM_ATTRS = ("projection_dim", "projection_size", "hidden_size")
+
+
+def _validate_positive_int(value: Any) -> int:
+    if isinstance(value, bool):
+        raise ValueError(f"INVALID_MODEL_CONFIG_DIMENSION:{value!r}")
+    if not isinstance(value, int):
+        raise ValueError(f"INVALID_MODEL_CONFIG_DIMENSION:{value!r}")
+    if value <= 0:
+        raise ValueError(f"INVALID_MODEL_CONFIG_DIMENSION:{value!r}")
+    return value
+
+
+def _extract_config_dim(config: Any, attrs: tuple[str, ...]) -> int | None:
+    if config is None:
+        return None
+    for attr in attrs:
+        value = getattr(config, attr, None)
+        if value is not None:
+            return _validate_positive_int(value)
+    return None
+
+
+def _merge_modality_dims(vision_dim: int | None, text_dim: int | None) -> int | None:
+    if vision_dim is None:
+        return text_dim
+    if text_dim is None:
+        return vision_dim
+    if vision_dim != text_dim:
+        raise ValueError(
+            f"MODEL_CONFIG_DIMENSION_MISMATCH:vision={vision_dim}:text={text_dim}"
+        )
+    return vision_dim
+
+
+def _resolve_embedding_dimension(adapter: Any) -> int:
+    """Derive embedding dimension from ``adapter.model.config`` when present.
+
+    Falls back to ``EMBEDDING_DIM`` only for synthetic doubles without config
+    dimension metadata. Fails closed on invalid or mismatched vision/text
+    dimensions.
+    """
+    model = getattr(adapter, "model", None)
+    config = getattr(model, "config", None)
+    if config is None:
+        return EMBEDDING_DIM
+
+    vision_dim = _extract_config_dim(
+        getattr(config, "vision_config", None), _SUBCONFIG_DIM_ATTRS
+    )
+    text_dim = _extract_config_dim(
+        getattr(config, "text_config", None), _SUBCONFIG_DIM_ATTRS
+    )
+    modality_dim = _merge_modality_dims(vision_dim, text_dim)
+    if modality_dim is not None:
+        return modality_dim
+
+    top_level_dim = _extract_config_dim(config, _TOPLEVEL_DIM_ATTRS)
+    if top_level_dim is not None:
+        return top_level_dim
+    return EMBEDDING_DIM
+
+
 def load_session(
     model_root: Path,
     expected_weights_sha256: str,
@@ -177,8 +262,9 @@ def load_session(
 ) -> LocalSiglipSession | Any:
     """Load the frozen local model for an explicitly requested device.
 
-    The weights digest is verified *before* any model load is attempted, so a
-    wrong or substituted checkpoint fails closed and cheaply.
+    The weights digest and required local processor/preprocessing assets are
+    verified *before* any model load is attempted, so a wrong, incomplete, or
+    substituted checkpoint fails closed and cheaply.
 
     Supports loading via authentic SigLIP2 session when requested or when
     model_root / profile / weights indicate SigLIP2 Base, while preserving
@@ -199,9 +285,24 @@ def load_session(
             weights_stat=weights_stat,
         )
         return _open_siglip2_session(target, profile)
+    processor_digest = digest_processor_assets(model_root)
+    image_preprocessing_digest = digest_image_preprocessing_assets(model_root)
     adapter = _load_adapter(model_root, expected_weights_sha256)
+    dimension = _resolve_embedding_dimension(adapter)
     _move_adapter_to_mps(adapter, device)
-    return LocalSiglipSession(adapter=adapter, device=device, dimension=EMBEDDING_DIM)
+    provenance = LocalSiglipProvenance(
+        model_root=str(model_root),
+        weights_sha256=expected_weights_sha256,
+        processor_digest=processor_digest,
+        image_preprocessing_digest=image_preprocessing_digest,
+        dimension=dimension,
+    )
+    return LocalSiglipSession(
+        adapter=adapter,
+        device=device,
+        dimension=dimension,
+        provenance=provenance,
+    )
 
 
 def _pooled_rows(output) -> np.ndarray:
@@ -350,7 +451,11 @@ def embed_texts(session: Any, texts: Sequence[str]) -> np.ndarray:
 
     with torch.inference_mode():
         inputs = session.adapter.processor(
-            text=values, padding=TEXT_PADDING, return_tensors="pt"
+            text=values,
+            padding=TEXT_PADDING,
+            max_length=TEXT_MAX_LENGTH,
+            truncation=True,
+            return_tensors="pt",
         )
         output = session.adapter.model.get_text_features(
             **_to_device(inputs, session.device)
@@ -367,7 +472,9 @@ def embed_texts(session: Any, texts: Sequence[str]) -> np.ndarray:
 
 #: Re-exported so callers can assert the pinned contract without importing internals.
 __all__ = [
+    "LocalSiglipProvenance",
     "LocalSiglipSession",
+    "TEXT_MAX_LENGTH",
     "TEXT_PREPROCESSING_CONTRACT",
     "embed_images",
     "embed_texts",

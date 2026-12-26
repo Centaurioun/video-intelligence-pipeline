@@ -11,18 +11,26 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 import persistent_local_index.embedding as embedding
 from persistent_local_index.embedding import (
+    LocalSiglipProvenance,
     LocalSiglipSession,
+    TEXT_MAX_LENGTH,
     embed_images,
     embed_texts,
     l2_normalize,
     load_session,
 )
+from persistent_local_index.model_space import (
+    digest_image_preprocessing_assets,
+    digest_processor_assets,
+)
+from conftest import make_model_root
 
 
 # --- fakes -----------------------------------------------------------------
@@ -94,8 +102,11 @@ def _requested_rows(kwargs: dict) -> int:
 
 
 class _FakeModel:
-    def __init__(self, value: float = 1.0):
+    def __init__(self, value: float = 1.0, *, columns: int = 768, config: object | None = None):
         self.value = value
+        self.columns = columns
+        if config is not None:
+            self.config = config
         self.image_calls = []
         self.text_calls = []
 
@@ -107,11 +118,11 @@ class _FakeModel:
 
     def get_image_features(self, **kwargs):
         self.image_calls.append(kwargs)
-        return _Output(self.value, _requested_rows(kwargs))
+        return _Output(self.value, _requested_rows(kwargs), self.columns)
 
     def get_text_features(self, **kwargs):
         self.text_calls.append(kwargs)
-        return _Output(self.value, _requested_rows(kwargs))
+        return _Output(self.value, _requested_rows(kwargs), self.columns)
 
 
 @dataclass
@@ -175,6 +186,42 @@ def test_text_embedding_requests_max_length_padding():
         "TEXT_PREPROCESSING_MISSING_MAX_LENGTH_PADDING: got "
         f"padding={calls[0].get('padding')!r}"
     )
+
+
+def test_text_embedding_enforces_explicit_truncation_and_max_length():
+    session = _session()
+    long_query = " ".join(f"token{i}" for i in range(100))
+    out = embed_texts(session, [long_query])
+    calls = session.adapter.processor.calls
+    assert len(calls) == 1
+    assert calls[0].get("padding") == "max_length"
+    assert calls[0].get("max_length") == TEXT_MAX_LENGTH == 64
+    assert calls[0].get("truncation") is True
+    assert out.shape == (1, 768)
+    np.testing.assert_allclose(np.linalg.norm(out, axis=1), [1.0], rtol=1e-6)
+
+
+def test_text_embedding_preserves_row_and_dim_mismatch_guards():
+    bad_dim_session = LocalSiglipSession(
+        adapter=_FakeAdapter(_FakeModel(columns=512), _RecordingProcessor()),
+        device="cpu",
+        dimension=768,
+    )
+    with pytest.raises(ValueError, match="EMBEDDING_DIM_MISMATCH"):
+        embed_texts(bad_dim_session, ["query"])
+
+    class _WrongRowModel(_FakeModel):
+        def get_text_features(self, **kwargs):
+            self.text_calls.append(kwargs)
+            return _Output(self.value, 1, self.columns)
+
+    bad_row_session = LocalSiglipSession(
+        adapter=_FakeAdapter(_WrongRowModel(), _RecordingProcessor()),
+        device="cpu",
+        dimension=768,
+    )
+    with pytest.raises(ValueError, match="TEXT_EMBED_ROW_MISMATCH"):
+        embed_texts(bad_row_session, ["first", "second"])
 
 
 def test_text_embedding_returns_normalized_float32_matrix():
@@ -274,6 +321,7 @@ def test_load_session_moves_model_to_requested_device(monkeypatch, tmp_path: Pat
     """A valid digest + available MPS must produce an mps session, not a CPU one."""
     import hashlib
 
+    make_model_root(tmp_path)
     payload = b"pretend weights"
     (tmp_path / "model.safetensors").write_bytes(payload)
     digest = hashlib.sha256(payload).hexdigest()
@@ -297,7 +345,131 @@ def test_load_session_moves_model_to_requested_device(monkeypatch, tmp_path: Pat
     session = load_session(tmp_path, digest, device="mps")
     assert session.device == "mps"
     assert session.dimension == 768
+    assert isinstance(session.provenance, LocalSiglipProvenance)
+    assert session.provenance.processor_digest == digest_processor_assets(tmp_path)
+    assert (
+        session.provenance.image_preprocessing_digest
+        == digest_image_preprocessing_assets(tmp_path)
+    )
     assert any("mps" in value for value in moved)
+
+
+def test_load_session_records_verified_provenance_and_never_not_observed(
+    monkeypatch, tmp_path: Path
+):
+    """load_session computes SHA-256 processor/preprocessing digests outside frozen src/gate0."""
+    import hashlib
+
+    make_model_root(tmp_path)
+    payload = b"verified weights payload"
+    (tmp_path / "model.safetensors").write_bytes(payload)
+    weights_digest = hashlib.sha256(payload).hexdigest()
+
+    fake_config = SimpleNamespace(
+        vision_config=SimpleNamespace(hidden_size=1152),
+        text_config=SimpleNamespace(hidden_size=1152),
+    )
+    fake_adapter = _FakeAdapter(
+        _FakeModel(columns=1152, config=fake_config), _RecordingProcessor()
+    )
+    monkeypatch.setattr(embedding, "_load_adapter", lambda *a, **k: fake_adapter)
+
+    session = load_session(tmp_path, weights_digest, device="cpu")
+    assert session.dimension == 1152
+    assert isinstance(session.provenance, LocalSiglipProvenance)
+    assert session.provenance.model_root == str(tmp_path)
+    assert session.provenance.weights_sha256 == weights_digest
+    assert session.provenance.processor_digest == digest_processor_assets(tmp_path)
+    assert (
+        session.provenance.image_preprocessing_digest
+        == digest_image_preprocessing_assets(tmp_path)
+    )
+    assert session.provenance.processor_digest != "NOT_OBSERVED"
+    assert session.provenance.image_preprocessing_digest != "NOT_OBSERVED"
+    assert session.provenance.dimension == 1152
+    assert session.provenance.text_padding == "max_length"
+    assert session.provenance.text_max_length == 64
+    assert session.provenance.text_truncation is True
+
+    # Embedding output matches the config-derived dimension end to end.
+    out = embed_texts(session, ["a query matching config dimension"])
+    assert out.shape == (1, 1152)
+
+
+def test_load_session_missing_processor_asset_fails_closed_before_loading(
+    monkeypatch, tmp_path: Path
+):
+    """Missing required processor assets must fail closed before _load_adapter is called."""
+    import hashlib
+
+    make_model_root(tmp_path)
+    (tmp_path / "preprocessor_config.json").unlink()
+    payload = b"valid weights with missing processor asset"
+    (tmp_path / "model.safetensors").write_bytes(payload)
+    weights_digest = hashlib.sha256(payload).hexdigest()
+
+    load_calls = []
+    monkeypatch.setattr(
+        embedding, "_load_adapter", lambda *a, **k: load_calls.append("loaded")
+    )
+
+    with pytest.raises(
+        ValueError, match="PROCESSOR_ASSET_MISSING:preprocessor_config.json"
+    ):
+        load_session(tmp_path, weights_digest, device="cpu")
+    assert load_calls == [], "adapter was loaded despite missing processor asset"
+
+
+def test_load_session_config_dimension_binding_and_validation(
+    monkeypatch, tmp_path: Path
+):
+    """Dimension binds from model.config, rejects mismatches/invalids, falls back only when absent."""
+    import hashlib
+
+    make_model_root(tmp_path)
+    payload = b"dimension config test weights"
+    (tmp_path / "model.safetensors").write_bytes(payload)
+    weights_digest = hashlib.sha256(payload).hexdigest()
+
+    # Top-level projection_dim when vision/text subconfigs are absent.
+    proj_adapter = _FakeAdapter(
+        _FakeModel(columns=1024, config=SimpleNamespace(projection_dim=1024)),
+        _RecordingProcessor(),
+    )
+    monkeypatch.setattr(embedding, "_load_adapter", lambda *a, **k: proj_adapter)
+    proj_session = load_session(tmp_path, weights_digest, device="cpu")
+    assert proj_session.dimension == 1024
+    assert proj_session.provenance.dimension == 1024
+
+    # Synthetic double without model.config falls back to EMBEDDING_DIM (768).
+    no_config_adapter = _FakeAdapter(_FakeModel(), _RecordingProcessor())
+    monkeypatch.setattr(embedding, "_load_adapter", lambda *a, **k: no_config_adapter)
+    fallback_session = load_session(tmp_path, weights_digest, device="cpu")
+    assert fallback_session.dimension == 768
+    assert fallback_session.provenance.dimension == 768
+
+    # Vision/text dimension mismatch fails closed.
+    mismatched_adapter = _FakeAdapter(
+        _FakeModel(
+            config=SimpleNamespace(
+                vision_config=SimpleNamespace(hidden_size=1152),
+                text_config=SimpleNamespace(hidden_size=768),
+            )
+        ),
+        _RecordingProcessor(),
+    )
+    monkeypatch.setattr(embedding, "_load_adapter", lambda *a, **k: mismatched_adapter)
+    with pytest.raises(ValueError, match="MODEL_CONFIG_DIMENSION_MISMATCH"):
+        load_session(tmp_path, weights_digest, device="cpu")
+
+    # Non-positive or non-int config dimension fails closed.
+    invalid_adapter = _FakeAdapter(
+        _FakeModel(config=SimpleNamespace(projection_dim=0)),
+        _RecordingProcessor(),
+    )
+    monkeypatch.setattr(embedding, "_load_adapter", lambda *a, **k: invalid_adapter)
+    with pytest.raises(ValueError, match="INVALID_MODEL_CONFIG_DIMENSION"):
+        load_session(tmp_path, weights_digest, device="cpu")
 
 
 def test_load_session_rejects_relative_model_root():
