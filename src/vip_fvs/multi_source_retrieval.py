@@ -7,7 +7,6 @@ from fractions import Fraction
 import math
 from pathlib import Path
 import re
-import stat
 from typing import Any, Literal, Sequence
 
 from gate0.inventory import InventoryPayload
@@ -19,6 +18,7 @@ from ._attestation_dispatch import (
     validate_expected_attestation_sha256,
 )
 from ._manifest_binding import CallScopedOccurrenceCache, resolve_manifest_lookup
+from ._retrieval_preflight import resolve_generation_spec, resolve_index_root_path
 from .multi_source_index import _check_manifest_binding
 from .pilot_authorization import (
     PilotAuthorization,
@@ -153,41 +153,6 @@ def _candidate_sort_key(cand: MultiSourceRetrievalCandidate) -> tuple[Any, ...]:
     )
 
 
-def _resolve_index_root_path(index_root: str | Path) -> Path:
-    root_path = Path(index_root)
-    try:
-        root_lstat = root_path.lstat()
-    except FileNotFoundError:
-        return root_path
-    if stat.S_ISLNK(root_lstat.st_mode):
-        raise ValueError("INDEX_ROOT_SYMLINK_REFUSED")
-    if not stat.S_ISDIR(root_lstat.st_mode):
-        raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
-    return root_path
-
-
-def _require_nonempty_engine_id(value: object, error_code: str) -> str:
-    if not isinstance(value, str) or not value:
-        raise ValueError(error_code)
-    return value
-
-
-def _resolve_generation_spec(
-    engine: SemanticIndexEngine,
-    semantic_space: SemanticSpace,
-) -> tuple[object, str, str]:
-    spec = engine.build_generation_spec(semantic_space)
-    if getattr(spec, "space", None) != semantic_space:
-        raise ValueError("GENERATION_SEMANTIC_SPACE_MISMATCH")
-    generation_id = _require_nonempty_engine_id(
-        getattr(spec, "generation_id", None), "ENGINE_GENERATION_ID_MISSING"
-    )
-    space_id = _require_nonempty_engine_id(
-        getattr(spec, "space_id", None), "ENGINE_SPACE_ID_MISSING"
-    )
-    return spec, generation_id, space_id
-
-
 def retrieve_multi_source(
     index_root: str | Path,
     manifest: MultiSourceManifest | IndexedMultiSourceManifest,
@@ -244,8 +209,8 @@ def retrieve_multi_source(
     ):
         raise ValueError("ENGINE_QUERY_REQUIRED")
 
-    root_path = _resolve_index_root_path(index_root)
-    spec, generation_id, space_id = _resolve_generation_spec(engine, semantic_space)
+    root_path = resolve_index_root_path(index_root)
+    spec, generation_id, space_id = resolve_generation_spec(engine, semantic_space)
     require_runtime_retrieval_authorization(runtime, authorization, root_path, space_id)
     _check_manifest_binding(root_path, resolved_manifest, generation_id, space_id)
     query_request = EngineQueryRequest(
