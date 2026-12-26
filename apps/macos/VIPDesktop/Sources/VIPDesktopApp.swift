@@ -2005,6 +2005,7 @@ final class DiscoveryModel: ObservableObject {
     private var personalLocalInputGeneration: UInt64 = 0
     private let makePlaybackPlayer: (URL) -> AVPlayer
     private let seekPlaybackPlayer: (AVPlayer, CMTime, @escaping (Bool) -> Void) -> Void
+    private let loadPlaybackTrackSegments: ((URL) async throws -> [PlaybackSegmentMapping])?
     private let mediaImageCache = MediaImageCache()
     private var mediaRequestGeneration: UInt64 = 0
     private var livePersonalLocalMediaAcceptance: PersonalLocalSearchAcceptance?
@@ -2187,6 +2188,7 @@ final class DiscoveryModel: ObservableObject {
                 completionBox.finish(completed)
             }
         },
+        loadPlaybackTrackSegments: ((URL) async throws -> [PlaybackSegmentMapping])? = nil,
         workspacePreferenceDefaults: UserDefaults? = nil
     ) {
         self.bridge = bridge
@@ -2195,6 +2197,7 @@ final class DiscoveryModel: ObservableObject {
         self.workspacePresentation = preferenceStore.load()
         self.makePlaybackPlayer = makePlaybackPlayer
         self.seekPlaybackPlayer = seekPlaybackPlayer
+        self.loadPlaybackTrackSegments = loadPlaybackTrackSegments
         personalLocalLibrarySearchCapability = PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: launcherArguments)
         personalLocalLibrarySearchStartupConfiguration = personalLocalLibrarySearchCapability.startupConfiguration
         mediaPresentationStartupConfiguration = MediaPresentationStartupConfiguration.parse(arguments: launcherArguments)
@@ -4718,8 +4721,8 @@ final class DiscoveryModel: ObservableObject {
         pts: Int, timebaseNumerator: Int, timebaseDenominator: Int,
         operationID: UUID, contextID: UUID, settings: BridgeStartupSettings
     ) async throws {
-        guard let target = sourcePTSAsCMTime(pts: pts, timebaseNumerator: timebaseNumerator,
-                                            timebaseDenominator: timebaseDenominator) else {
+        guard let presentationTime = sourcePTSAsCMTime(pts: pts, timebaseNumerator: timebaseNumerator,
+                                                      timebaseDenominator: timebaseDenominator) else {
             throw BridgeError.invalidPayload
         }
         collectionSeekStatus[selectionID] = "Source timing validated · requesting fresh playback authorization…"
@@ -4740,7 +4743,36 @@ final class DiscoveryModel: ObservableObject {
                 || savedWindowReferences.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID }),
               let locator = playback.source_locator else { throw BridgeError.operationFailure("PLAYBACK_REFUSED") }
 
-        let player = makePlaybackPlayer(URL(fileURLWithPath: locator))
+        collectionSeekStatus[selectionID] = "Playback authorized · validating source track segments…"
+        let assetURL = URL(fileURLWithPath: locator)
+        let target: CMTime
+        if let loadPlaybackTrackSegments {
+            let segments = try await loadPlaybackTrackSegments(assetURL)
+            guard let mapped = PlaybackController.mapPresentationTimeToTarget(
+                presentationTime, segments: segments
+            ) else {
+                throw BridgeError.invalidPayload
+            }
+            target = mapped
+        } else {
+            let asset = AVURLAsset(url: assetURL)
+            guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+                throw BridgeError.invalidPayload
+            }
+            let segments = try await track.load(.segments)
+            guard let mapped = PlaybackController.mapPresentationTimeToTarget(
+                presentationTime, trackSegments: segments
+            ) else {
+                throw BridgeError.invalidPayload
+            }
+            target = mapped
+        }
+        guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
+              selectedCollection?.collection_id == collectionID,
+              savedSelections.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID })
+                || savedWindowReferences.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID }) else { return }
+
+        let player = makePlaybackPlayer(assetURL)
         let owner = PlaybackPresentationOwner.candidate("collection:\(collectionID):\(selectionID)")
         bindPlayer(player, to: owner)
         collectionSeekStatus[selectionID] = SourceTimingFormatting.seekInProgress(

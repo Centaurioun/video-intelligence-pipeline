@@ -60,6 +60,11 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         var collectionSeekUnavailable = false
         var collectionSeekUnavailableErrorCode: String?
         var playbackUnavailable = false
+        var playbackSourceLocator = "/synthetic/source.mov"
+        var collectionSeekTargetPTS = 9001
+        var collectionSeekEndPTSExclusive = 18001
+        var collectionSeekTimebaseNum = 1001
+        var collectionSeekTimebaseDen = 30000
         var observedCollectionSeekArguments: [String: Any]? { lock.lock(); defer { lock.unlock() }; return lastCollectionSeekArguments }
 
         init(imageData: Data) { self.imageData = imageData }
@@ -200,8 +205,9 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                 } else {
                     var request: [String: Any] = ["selection_kind": collectionSeekKind, "occurrence_id": "occ-1",
                         "source_revision_id": "rev-1", "source_sha256": String(repeating: "a", count: 64),
-                        "stream_index": 2, "target_pts": 9001, "timebase_num": 1001, "timebase_den": 30000]
-                    if collectionSeekKind == "WINDOW" { request["end_pts_exclusive"] = 18001 }
+                        "stream_index": 2, "target_pts": collectionSeekTargetPTS,
+                        "timebase_num": collectionSeekTimebaseNum, "timebase_den": collectionSeekTimebaseDen]
+                    if collectionSeekKind == "WINDOW" { request["end_pts_exclusive"] = collectionSeekEndPTSExclusive }
                     result = ["status": "OK", "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME", "seek_request": request]
                 }
             case "collection_add_window":
@@ -219,7 +225,7 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
                     result = ["status": "UNAVAILABLE", "availability": "UNAVAILABLE", "source_locator": NSNull(),
                               "error_code": "SYNTHETIC_REFUSAL"]
                 } else {
-                    result = ["status": "OK", "availability": "AVAILABLE", "source_locator": "/synthetic/source.mov",
+                    result = ["status": "OK", "availability": "AVAILABLE", "source_locator": playbackSourceLocator,
                               "occurrence_id": "occ-1", "occurrence_identity_state": "VERIFIED",
                               "custody_state": "PRESERVED", "source_revision_id": "rev-1",
                               "playback_identity_continuity": "NOT_ESTABLISHED", "error_code": NSNull()]
@@ -1404,9 +1410,20 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         "--personal-local-library-processor-digest", "synthetic-processor",
     ] }
 
+    private static let defaultContiguousSyntheticSegments: [PlaybackSegmentMapping] = [
+        PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: .zero, duration: CMTime(value: 600, timescale: 1)),
+            target: CMTimeRange(start: .zero, duration: CMTime(value: 600, timescale: 1))
+        ),
+    ]
+
     private func configuredModel(
         child: AcknowledgementBarrierChild,
         seekPlaybackPlayer: @escaping (AVPlayer, CMTime, @escaping (Bool) -> Void) -> Void = { _, _, completion in completion(true) },
+        loadPlaybackTrackSegments: ((URL) async throws -> [PlaybackSegmentMapping])? = { _ in
+            MediaWorkspaceIntegrationTests.defaultContiguousSyntheticSegments
+        },
         includeMediaPresentation: Bool = true
     ) -> DiscoveryModel {
         let mediaArguments = includeMediaPresentation ? [
@@ -1415,7 +1432,8 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         ] : []
         let model = DiscoveryModel(launcherArguments: personalLocalArguments + mediaArguments,
            bridge: PythonBridge(controller: child), makePlaybackPlayer: { _ in AVPlayer() },
-           seekPlaybackPlayer: seekPlaybackPlayer)
+           seekPlaybackPlayer: seekPlaybackPlayer,
+           loadPlaybackTrackSegments: loadPlaybackTrackSegments)
         model.discoverSearchMode = .personalLocal
         return model
     }
@@ -1746,6 +1764,120 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
 
         XCTAssertNil(model.player, "Stale AVPlayer must be cleared when fresh playback authorization is refused.")
         XCTAssertFalse(model.ownsPlayer(for: .candidate("collection:c-1:s-1")))
+    }
+
+    func testSavedWindowSeekFailsClosedOnEditListGapOverlapAndWarpAnomalies() async throws {
+        let anomalies: [(String, [PlaybackSegmentMapping])] = [
+            ("empty-segment", []),
+            ("gap", [
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: .zero, duration: CMTime(value: 100, timescale: 1)),
+                    target: CMTimeRange(start: .zero, duration: CMTime(value: 100, timescale: 1))),
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: CMTime(value: 100, timescale: 1), duration: CMTime(value: 400, timescale: 1)),
+                    target: CMTimeRange(start: CMTime(value: 110, timescale: 1), duration: CMTime(value: 400, timescale: 1))),
+            ]),
+            ("overlap", [
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: .zero, duration: CMTime(value: 200, timescale: 1)),
+                    target: CMTimeRange(start: .zero, duration: CMTime(value: 200, timescale: 1))),
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: CMTime(value: 200, timescale: 1), duration: CMTime(value: 400, timescale: 1)),
+                    target: CMTimeRange(start: CMTime(value: 190, timescale: 1), duration: CMTime(value: 400, timescale: 1))),
+            ]),
+            ("warped", [
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: .zero, duration: CMTime(value: 600, timescale: 1)),
+                    target: CMTimeRange(start: .zero, duration: CMTime(value: 500, timescale: 1))),
+            ]),
+            ("empty-edit-list-at-target", [
+                PlaybackSegmentMapping(isEmpty: true,
+                    source: CMTimeRange(start: .zero, duration: .zero),
+                    target: CMTimeRange(start: .zero, duration: CMTime(value: 400, timescale: 1))),
+                PlaybackSegmentMapping(isEmpty: false,
+                    source: CMTimeRange(start: .zero, duration: CMTime(value: 200, timescale: 1)),
+                    target: CMTimeRange(start: CMTime(value: 400, timescale: 1), duration: CMTime(value: 200, timescale: 1))),
+            ]),
+        ]
+        for (label, segments) in anomalies {
+            let child = AcknowledgementBarrierChild(imageData: Data())
+            child.collectionSeekKind = "WINDOW"
+            var seekInvoked = false
+            let model = configuredModel(
+                child: child,
+                seekPlaybackPlayer: { _, _, completion in
+                    seekInvoked = true
+                    completion(true)
+                },
+                loadPlaybackTrackSegments: { _ in segments }
+            )
+            model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+            let reference = try JSONDecoder().decode(BridgeSavedWindowReference.self, from: Data(#"{"selection_id":"w-1","collection_id":"c-1","hit_key":{"query_id":"q","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","snapshot_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","compatibility_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","generation_id":"g-1","revision_id":"r-1","row_id":1,"expected_ordinal":0,"window_fingerprint":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","occurrence_id":"occ-1","source_revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"start_pts":9001,"end_pts_exclusive":18001,"timebase_num":1001,"timebase_den":30000},"original_query":"q","original_rank":1,"score":0.8,"evidence_class":"MATCHED","created_at":"now"}"#.utf8))
+            model.setSavedWindowReferencesForTesting([reference])
+            model.resolveSavedSeekAction(reference)()
+            for _ in 0..<300 where model.collectionSeekStatus["w-1"]?.contains("could not be resolved") != true {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            XCTAssertFalse(seekInvoked, "Anomalous segment mapping '\(label)' must fail closed without calling seekPlaybackPlayer.")
+            XCTAssertNil(model.player, "Anomalous segment mapping '\(label)' must leave player nil.")
+            let status = try XCTUnwrap(model.collectionSeekStatus["w-1"])
+            XCTAssertTrue(status.contains("could not be resolved"), "Unexpected status for '\(label)': \(status)")
+            XCTAssertFalse(status.contains("refused"), "Segment mapping failure must not be mislabeled as playback refusal.")
+        }
+    }
+
+    func testSavedWindowSeekResolvesRealEditListSegmentsAndFailsClosedOutOfRange() async throws {
+        guard let editListPath = ProcessInfo.processInfo.environment["VIP_RC03_EDIT_LIST_FIXTURE_PATH"] else {
+            throw XCTSkip("Generated edit-list fixture was not supplied for this qualification run.")
+        }
+        let child = AcknowledgementBarrierChild(imageData: Data())
+        child.collectionSeekKind = "WINDOW"
+        child.playbackSourceLocator = editListPath
+        child.collectionSeekTargetPTS = 0
+        child.collectionSeekEndPTSExclusive = 12_288
+        child.collectionSeekTimebaseNum = 1
+        child.collectionSeekTimebaseDen = 12_288
+
+        var soughtTime: CMTime?
+        let model = configuredModel(
+            child: child,
+            seekPlaybackPlayer: { _, time, completion in
+                soughtTime = time
+                completion(true)
+            },
+            loadPlaybackTrackSegments: nil
+        )
+        model.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let validRef = try JSONDecoder().decode(BridgeSavedWindowReference.self, from: Data(#"{"selection_id":"w-1","collection_id":"c-1","hit_key":{"query_id":"q","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","snapshot_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","compatibility_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","generation_id":"g-1","revision_id":"r-1","row_id":1,"expected_ordinal":0,"window_fingerprint":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","occurrence_id":"occ-1","source_revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"start_pts":0,"end_pts_exclusive":12288,"timebase_num":1,"timebase_den":12288},"original_query":"q","original_rank":1,"score":0.8,"evidence_class":"MATCHED","created_at":"now"}"#.utf8))
+        model.setSavedWindowReferencesForTesting([validRef])
+        model.resolveSavedSeekAction(validRef)()
+        for _ in 0..<300 where model.collectionSeekStatus["w-1"]?.contains("completed") != true {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(CMTimeCompare(try XCTUnwrap(soughtTime), .zero), 0)
+        XCTAssertNotNil(model.player)
+
+        // Now request a presentation PTS well beyond the clip duration; real AVAssetTrack.segments must fail closed.
+        child.collectionSeekTargetPTS = 12_288_000
+        child.collectionSeekEndPTSExclusive = 12_300_288
+        var outOfRangeSeekInvoked = false
+        let outOfRangeModel = configuredModel(
+            child: child,
+            seekPlaybackPlayer: { _, _, completion in
+                outOfRangeSeekInvoked = true
+                completion(true)
+            },
+            loadPlaybackTrackSegments: nil
+        )
+        outOfRangeModel.selectedCollection = try JSONDecoder().decode(BridgeCollection.self, from: Data(#"{"collection_id":"c-1","title":"Synthetic","created_at":"now","updated_at":"now"}"#.utf8))
+        let outOfRangeRef = try JSONDecoder().decode(BridgeSavedWindowReference.self, from: Data(#"{"selection_id":"w-2","collection_id":"c-1","hit_key":{"query_id":"q","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","snapshot_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","compatibility_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","generation_id":"g-1","revision_id":"r-1","row_id":1,"expected_ordinal":0,"window_fingerprint":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","occurrence_id":"occ-1","source_revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":2,"start_pts":12288000,"end_pts_exclusive":12300288,"timebase_num":1,"timebase_den":12288},"original_query":"q","original_rank":1,"score":0.8,"evidence_class":"MATCHED","created_at":"now"}"#.utf8))
+        outOfRangeModel.setSavedWindowReferencesForTesting([outOfRangeRef])
+        outOfRangeModel.resolveSavedSeekAction(outOfRangeRef)()
+        for _ in 0..<300 where outOfRangeModel.collectionSeekStatus["w-2"]?.contains("could not be resolved") != true {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertFalse(outOfRangeSeekInvoked)
+        XCTAssertNil(outOfRangeModel.player)
     }
 
 }

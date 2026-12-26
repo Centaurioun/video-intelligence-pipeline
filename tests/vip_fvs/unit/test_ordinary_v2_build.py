@@ -616,8 +616,8 @@ def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeyp
     import vip_fvs.eg2_model_loader as loader_module
     from vip_fvs.eg2_runtime import EG2ResourceSnapshot
     import vip_fvs.local_v2_authority as helper_authority
-    from vip_fvs.source_authority.macos_runtime import invoke_helper
-    from vip_fvs.source_authority.macos_protocol import NativeAuthorityError
+    from vip_fvs.source_authority.macos_runtime import HelperRuntime, invoke_helper
+    from vip_fvs.source_authority.macos_protocol import NativeAuthorityError, NativeErrorCode
 
     spec, identity, window, fixture = _prepared_fixture(monkeypatch, tmp_path)
     model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
@@ -698,7 +698,7 @@ def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeyp
     monkeypatch.setattr(build_module, "_validated_persisted_reservation", lambda **_kwargs: reservation)
     monkeypatch.setattr(identity_module.OrdinaryV2BuildPrecallBinding, "from_verified_authority",
                         classmethod(lambda _cls, *_args: binding))
-    helper_runtime = SimpleNamespace(runner=helper_authority._run_build_budgeted_helper)
+    helper_runtime = HelperRuntime(Path("/test/helper"), None, runner=helper_authority._run_build_budgeted_helper)
     helper_timeouts = []
 
     def observe_parent_validation(*_args, **_kwargs):
@@ -708,9 +708,9 @@ def test_parent_reconciliation_reaches_bounded_lock_before_any_inspector(monkeyp
 
         monkeypatch.setattr(helper_authority.subprocess, "run", runner)
         try:
-            invoke_helper(helper_runtime, Path("/test/helper"), b"request")
-        except NativeAuthorityError:
-            pass
+            invoke_helper(helper_runtime, Path("/test/helper"), b'{"operation":"verify"}')
+        except NativeAuthorityError as exc:
+            assert exc.code is NativeErrorCode.NATIVE_FAILURE
 
     monkeypatch.setattr(identity_module, "validate_ordinary_v2_build_binding", observe_parent_validation)
     monkeypatch.setattr(build_module, "_build_authority_expiry",

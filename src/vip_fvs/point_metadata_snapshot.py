@@ -345,8 +345,8 @@ def verify_canonical_point_evidence(
     allowed_inventory_root: str | Path | None = None,
 ) -> None:
     """Verify each PointIdentity through the guarded canonical search resolver."""
+    from ._manifest_binding import CallScopedOccurrenceCache
     from .multi_source_index import _check_manifest_binding
-    from .multi_source_retrieval import _resolve_entry_occurrence
     from .semantic_index import PersistentLocalSemanticIndexEngine
 
     entries = tuple(getattr(manifest, "entries", ()))
@@ -359,12 +359,11 @@ def verify_canonical_point_evidence(
         generation_id=generation_id,
         space_id=getattr(spec, "space_id", None),
     )
-    occ_id, occ_state = _resolve_entry_occurrence(
-        entry,
+    occ_id, occ_state = CallScopedOccurrenceCache(
         inventory_payloads=inventory_payloads,
         source_manifest_paths=source_manifest_paths,
         allowed_inventory_root=allowed_inventory_root,
-    )
+    ).resolve_entry(entry)
     if occ_state != "VERIFIED" or not occ_id:
         raise ValueError("HYBRID_OCCURRENCE_IDENTITY_UNVERIFIED")
 
