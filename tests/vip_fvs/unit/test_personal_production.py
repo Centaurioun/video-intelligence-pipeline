@@ -309,29 +309,51 @@ def test_owner_lease_prevents_idle_shutdown_during_attachment(tmp_path):
     assert calls == ["close"]
 
 
-def test_shared_start_serialized(tmp_path):
+def test_shared_start_serialized(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from vip_fvs import personal_delivery as delivery
-    from threading import Barrier
+    from threading import Barrier, Lock
 
     starts = []
+    starts_lock = Lock()
     import socket
     servers = []
     def spawn():
-        starts.append(True)
-        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        srv.bind(str(tmp_path / "owner.sock"))
-        srv.listen(4)
-        servers.append(srv)
-    try:
-        ready = Barrier(3)
-        def ensure_healthy_owner(_):
-            ready.wait()
-            return delivery.ensure_owner(tmp_path, spawn, lambda: True)
+        with starts_lock:
+            starts.append(True)
+            first = len(starts) == 1
+        if first:
+            srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            srv.bind(str(tmp_path / "owner.sock"))
+            srv.listen(4)
+            servers.append(srv)
 
+    real_blocking_exclusive = delivery.WriterLock.blocking_exclusive
+    lock_entry = Barrier(2)
+    synchronized_calls = 0
+    calls_lock = Lock()
+
+    def synchronize_startup_lock(cls, lock_path):
+        nonlocal synchronized_calls
+        with calls_lock:
+            synchronize = (lock_path == tmp_path / "startup.lock" and synchronized_calls < 2)
+            if synchronize:
+                synchronized_calls += 1
+        if synchronize:
+            lock_entry.wait()
+        return real_blocking_exclusive(lock_path)
+
+    monkeypatch.setattr(
+        delivery.WriterLock,
+        "blocking_exclusive",
+        classmethod(synchronize_startup_lock),
+    )
+    try:
         with ThreadPoolExecutor(2) as pool:
-            futures = [pool.submit(ensure_healthy_owner, i) for i in range(2)]
-            ready.wait()
+            futures = [
+                pool.submit(delivery.ensure_owner, tmp_path, spawn, lambda: True)
+                for _ in range(2)
+            ]
             results = [future.result() for future in futures]
         assert results == [None, None]
         assert len(starts) == 1
