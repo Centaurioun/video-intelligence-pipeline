@@ -5,6 +5,9 @@ import os
 from fractions import Fraction
 from pathlib import Path
 
+from ._personal_library_catalog import (
+    build_library_catalog_reply, validate_catalog_arguments, validate_page_bounds,
+)
 from .personal_library_publication import (
     completed_generation, completed_generation_with_inventory, search, validate_library_query,
 )
@@ -28,31 +31,6 @@ _OPTIONAL_FIELDS = {
 }
 
 
-def _is_non_empty_str(value):
-    return type(value) is str and bool(value.strip())
-
-
-def _validate_page_bounds(args, default_limit, maximum):
-    limit = args.get("limit", default_limit)
-    offset = args.get("offset", 0)
-    if type(limit) is not int or not 1 <= limit <= maximum:
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    if type(offset) is not int or offset < 0:
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-
-
-def _validate_catalog_arguments(args):
-    _validate_page_bounds(args, 50, 100)
-    if "occurrence_id" in args and not _is_non_empty_str(args["occurrence_id"]):
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-
-
-def _matching_catalog_entries(entries, occurrence_id):
-    if occurrence_id is None:
-        return entries
-    return [entry for entry in entries if entry.occurrence_id == occurrence_id]
-
-
 class LibraryManagement:
     operations = frozenset(_FIELDS) - {"library_playback"}
 
@@ -72,9 +50,9 @@ class LibraryManagement:
         if op == "library_search":
             validate_library_query(args["query"], args.get("top_k", 10))
         if op == "library_catalog":
-            _validate_catalog_arguments(args)
+            validate_catalog_arguments(args)
         if op == "library_samples":
-            _validate_page_bounds(args, 8, 32)
+            validate_page_bounds(args, 8, 32)
         if op in ("library_samples", "library_playback"):
             fields = ("generation", "occurrence_id", "source_revision_id") if op == "library_samples" else (
                 "generation", "occurrence_id", "window_fingerprint")
@@ -115,32 +93,6 @@ class LibraryManagement:
         def handler(operation):
             return lambda **args: self._dispatch(operation, args, scope)
         return {op: handler(op) for op in ("library_list", "library_status", "library_search")}
-
-    @staticmethod
-    def _catalog_item(entry, included):
-        return dict(
-            occurrence_id=entry.occurrence_id,
-            source_revision_id=entry.source_revision_id,
-            relative_path=entry.relative_path,
-            source_sha256=entry.sha256,
-            index_state="INDEXED" if entry.occurrence_id in included else "EXCLUDED",
-        )
-
-    def _catalog_entries(self, key, occurrence_id):
-        try:
-            manifest, _, inventory = completed_generation_with_inventory(self.index, key, self.jobs)
-        except (FileNotFoundError, ValueError, OSError, TypeError, KeyError):
-            return None, []
-        included = set(manifest.included_occurrence_ids)
-        entries = _matching_catalog_entries(inventory.entries, occurrence_id)
-        return manifest.sha256, [self._catalog_item(entry, included) for entry in entries]
-
-    def _library_catalog(self, key, args):
-        self.validate_arguments("library_catalog", args, values=True)
-        limit, offset = args.get("limit", 50), args.get("offset", 0)
-        generation, items = self._catalog_entries(key, args.get("occurrence_id"))
-        return dict(status="OK", library_id=key, generation=generation,
-                    items=items[offset:offset + limit], total=len(items), offset=offset)
 
     def _dispatch(self, op, args, scope):
         self.validate_arguments(op, args)
@@ -195,7 +147,10 @@ class LibraryManagement:
                               excluded=len(manifest.excluded_occurrences))
             return result
         if op == "library_catalog":
-            return self._library_catalog(key, args)
+            self.validate_arguments(op, args, values=True)
+            return build_library_catalog_reply(
+                key, args, lambda: completed_generation_with_inventory(self.index, key, self.jobs),
+            )
         if op == "library_samples":
             self.validate_arguments(op, args, values=True)
             limit, offset = args.get("limit", 8), args.get("offset", 0)
