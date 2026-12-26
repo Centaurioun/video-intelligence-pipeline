@@ -56,6 +56,7 @@ class VerifiedGenerationAttestation:
     generation_id: str
     receipt_sha256: str
     receipt: Mapping[str, object]
+    reviewer_identity: str
 
 
 @dataclass(frozen=True)
@@ -315,4 +316,6 @@ def verify_generation_attestation(
     if (att.get("artifact_revision") != receipt.get("artifact_revision")
             or receipt.get("artifacts") != att.get("artifacts")):
         raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
-    return VerifiedGenerationAttestation(expected_attestation_sha256, paths.root.name, receipt_sha, receipt)
+    return VerifiedGenerationAttestation(
+        expected_attestation_sha256, paths.root.name, receipt_sha, receipt,
+        att["reviewer_identity"])
