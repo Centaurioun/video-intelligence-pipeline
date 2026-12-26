@@ -312,28 +312,35 @@ def test_owner_lease_prevents_idle_shutdown_during_attachment(tmp_path):
 def test_shared_start_serialized(tmp_path):
     from concurrent.futures import ThreadPoolExecutor
     from vip_fvs import personal_delivery as delivery
-    import time
+    from threading import Barrier
 
     starts = []
     import socket
     servers = []
     def spawn():
         starts.append(True)
-        time.sleep(.08)
         srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         srv.bind(str(tmp_path / "owner.sock"))
         srv.listen(4)
         servers.append(srv)
     try:
+        ready = Barrier(3)
+        def ensure_healthy_owner(_):
+            ready.wait()
+            return delivery.ensure_owner(tmp_path, spawn, lambda: True)
+
         with ThreadPoolExecutor(2) as pool:
-            list(pool.map(lambda _: delivery.ensure_owner(tmp_path, spawn, lambda: True), range(2)))
+            futures = [pool.submit(ensure_healthy_owner, i) for i in range(2)]
+            ready.wait()
+            results = [future.result() for future in futures]
+        assert results == [None, None]
+        assert len(starts) == 1
+        with pytest.raises(RuntimeError, match="OWNER_UNAVAILABLE"):
+            delivery.ensure_owner(tmp_path, spawn, lambda: False)
+        assert len(starts) == 1
     finally:
         for srv in servers:
             srv.close()
-    assert len(starts) == 1
-    with pytest.raises(RuntimeError):
-        delivery.ensure_owner(tmp_path, spawn, lambda: False)
-    assert len(starts) == 1
 
 
 def test_launcher_routes_only_installed_personal_surface(tmp_path, monkeypatch):
