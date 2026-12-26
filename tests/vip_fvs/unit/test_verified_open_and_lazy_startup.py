@@ -451,6 +451,8 @@ def test_mid_load_asset_mutation_fails_closed_without_issuing_capability(
     [
         ("direct", "symlink", "MODEL_ASSET_SYMLINK_REFUSED"),
         ("direct", "hardlink", "MODEL_ASSET_HARDLINK_REFUSED"),
+        ("load_authentic_siglip2", "symlink", "MODEL_ASSET_SYMLINK_REFUSED"),
+        ("load_authentic_siglip2", "hardlink", "MODEL_ASSET_HARDLINK_REFUSED"),
         ("embedding.load_session", "symlink", "MODEL_ASSET_SYMLINK_REFUSED"),
         ("embedding.load_session", "hardlink", "MODEL_ASSET_HARDLINK_REFUSED"),
     ],
