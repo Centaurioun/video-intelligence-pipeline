@@ -39,6 +39,7 @@ class DecodedChunk:
     frames: tuple[RawSampledFrame, ...]
     samples: tuple[PersistedSample, ...]
     reused_checkpoint: LoadedChunkCheckpoint | None = None
+    frame_paths: tuple[Path, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -70,17 +71,13 @@ def _embed_pil_images(
         return np.asarray(image_embedder(images))
 
 
-def embed_chunk_frames(
+def _embed_frames_via_png_staging(
     req: SourceDecodeRequest,
-    decoded: DecodedChunk,
+    window: TimeWindow,
+    frames: Sequence[RawSampledFrame],
     image_embedder: Callable,
 ) -> np.ndarray:
-    frames = decoded.frames
-    if not frames:
-        return np.zeros((0, req.spec.space.embedding_dim), dtype=np.float32)
-    if _embedder_accepts_pil_images(image_embedder):
-        return _embed_pil_images(image_embedder, frames, req.profile.batch_size)
-    fallback_stage_dir = req.staging / f"chunk_{decoded.window.chunk_index:06d}_frames"
+    fallback_stage_dir = req.staging / f"chunk_{window.chunk_index:06d}_frames"
     fallback_stage_dir.mkdir(parents=True, exist_ok=True)
     png_paths: list[Path] = []
     try:
@@ -93,25 +90,61 @@ def embed_chunk_frames(
         shutil.rmtree(fallback_stage_dir, ignore_errors=True)
 
 
-def _iter_legacy_monkeypatched_frames(
-    sample_fn: Callable, snapshot: Path, interval: float, staging: Path
-) -> Iterator[RawSampledFrame]:
-    from PIL import Image
+def embed_chunk_frames(
+    req: SourceDecodeRequest,
+    decoded: DecodedChunk,
+    image_embedder: Callable,
+) -> np.ndarray:
+    if decoded.frame_paths:
+        return np.asarray(image_embedder(list(decoded.frame_paths)))
+    frames = decoded.frames
+    if not frames:
+        return np.zeros((0, req.spec.space.embedding_dim), dtype=np.float32)
+    if _embedder_accepts_pil_images(image_embedder):
+        return _embed_pil_images(image_embedder, frames, req.profile.batch_size)
+    return _embed_frames_via_png_staging(req, decoded.window, frames, image_embedder)
 
-    for frame in sample_fn(snapshot, interval, staging / "frames"):
-        with Image.open(frame.image_path) as handle:
-            rgb = handle.convert("RGB")
-        yield RawSampledFrame(
-            pts=frame.pts,
-            pts_time=frame.pts_time,
-            timebase_num=frame.timebase_num,
-            timebase_den=frame.timebase_den,
-            timestamp_human=frame.timestamp_human,
-            image=rgb,
+
+def _use_legacy_monkeypatched_sampler(window: TimeWindow) -> bool:
+    import persistent_local_index.indexer as indexer_mod
+
+    if indexer_mod.sample_one_pass is _media_sample_one_pass:
+        return False
+    return window.chunk_index == 0 and window.is_final
+
+
+def _decode_legacy_monkeypatched_window(
+    req: SourceDecodeRequest, window: TimeWindow
+) -> tuple[DecodedChunk, int | None]:
+    import persistent_local_index.indexer as indexer_mod
+
+    sampled = indexer_mod.sample_one_pass(
+        req.snapshot, req.spec.sampling_interval_seconds, req.staging / "frames"
+    )
+    thumb_dir = req.staging / f"chunk_{window.chunk_index:06d}_thumbs"
+    frame_paths: list[Path] = []
+    samples: list[PersistedSample] = []
+    last_pts: int | None = None
+    for idx, frame in enumerate(sampled):
+        thumb_path = thumb_dir / f"{idx:06d}.jpg"
+        indexer_mod.make_thumbnail(frame.image_path, thumb_path)
+        frame_paths.append(frame.image_path)
+        samples.append(
+            PersistedSample(
+                pts=frame.pts,
+                timebase_num=frame.timebase_num,
+                timebase_den=frame.timebase_den,
+                pts_time=frame.pts_time,
+                timestamp_human=frame.timestamp_human,
+                thumbnail_stage_path=thumb_path,
+            )
         )
+        last_pts = frame.pts
+    chunk = DecodedChunk(window, (), tuple(samples), None, tuple(frame_paths))
+    return chunk, last_pts
 
 
-def _iter_chunk_frames(
+def _iter_streamed_frames(
     req: SourceDecodeRequest,
     window: TimeWindow,
     prev_last_pts: int | None,
@@ -119,15 +152,6 @@ def _iter_chunk_frames(
 ) -> Iterator[RawSampledFrame]:
     import persistent_local_index.indexer as indexer_mod
 
-    single_full_window = window.chunk_index == 0 and window.is_final
-    if indexer_mod.sample_one_pass is not _media_sample_one_pass and single_full_window:
-        yield from _iter_legacy_monkeypatched_frames(
-            indexer_mod.sample_one_pass,
-            req.snapshot,
-            req.spec.sampling_interval_seconds,
-            req.staging,
-        )
-        return
     options = StreamOptions(
         window=window,
         prev_selected_pts=prev_last_pts,
@@ -155,6 +179,34 @@ def build_chunk_context(req: SourceDecodeRequest, window: TimeWindow) -> ChunkCo
     )
 
 
+def _decode_streamed_window(
+    req: SourceDecodeRequest,
+    window: TimeWindow,
+    prev_last_pts: int | None,
+    admission_wait: Callable[[], None] | None,
+) -> tuple[DecodedChunk, int | None]:
+    frames: list[RawSampledFrame] = []
+    samples: list[PersistedSample] = []
+    thumb_dir = req.staging / f"chunk_{window.chunk_index:06d}_thumbs"
+    last_pts = prev_last_pts
+    for idx, frame in enumerate(_iter_streamed_frames(req, window, prev_last_pts, admission_wait)):
+        thumb_path = thumb_dir / f"{idx:06d}.jpg"
+        make_thumbnail_from_image(frame.image, thumb_path)
+        frames.append(frame)
+        samples.append(
+            PersistedSample(
+                pts=frame.pts,
+                timebase_num=frame.timebase_num,
+                timebase_den=frame.timebase_den,
+                pts_time=frame.pts_time,
+                timestamp_human=frame.timestamp_human,
+                thumbnail_stage_path=thumb_path,
+            )
+        )
+        last_pts = frame.pts
+    return DecodedChunk(window, tuple(frames), tuple(samples), None), last_pts
+
+
 def _decode_one_window(
     req: SourceDecodeRequest,
     window: TimeWindow,
@@ -171,26 +223,9 @@ def _decode_one_window(
 
     if admission_wait is not None:
         admission_wait()
-    frames: list[RawSampledFrame] = []
-    samples: list[PersistedSample] = []
-    thumb_dir = req.staging / f"chunk_{window.chunk_index:06d}_thumbs"
-    last_pts = prev_last_pts
-    for idx, frame in enumerate(_iter_chunk_frames(req, window, prev_last_pts, admission_wait)):
-        thumb_path = thumb_dir / f"{idx:06d}.jpg"
-        make_thumbnail_from_image(frame.image, thumb_path)
-        frames.append(frame)
-        samples.append(
-            PersistedSample(
-                pts=frame.pts,
-                timebase_num=frame.timebase_num,
-                timebase_den=frame.timebase_den,
-                pts_time=frame.pts_time,
-                timestamp_human=frame.timestamp_human,
-                thumbnail_stage_path=thumb_path,
-            )
-        )
-        last_pts = frame.pts
-    return DecodedChunk(window, tuple(frames), tuple(samples), None), last_pts
+    if _use_legacy_monkeypatched_sampler(window):
+        return _decode_legacy_monkeypatched_window(req, window)
+    return _decode_streamed_window(req, window, prev_last_pts, admission_wait)
 
 
 def decode_source_chunks(

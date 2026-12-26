@@ -620,7 +620,6 @@ def open_authentic_siglip2_session(
     model_root: Path | str = PINNED_SIGLIP2_BASE_ROOT,
     *,
     device: str = "cpu",
-    batch_size: int = 8,
     _verified_open: Any = None,
 ) -> AuthenticSiglip2Session:
     """Open an authentic SigLIP2 Base native session loading local model assets.
@@ -648,7 +647,6 @@ def open_authentic_siglip2_session(
     )
     processor, model = _load_authentic_transformers(root, device)
 
-    _validate_batch_size(batch_size)
     runtime_identity = f"siglip2-base-native-authentic:{profile.frozen_revision}:{device}"
     return AuthenticSiglip2Session(
         profile=profile,
@@ -659,7 +657,6 @@ def open_authentic_siglip2_session(
         model_root=root,
         dimension=profile.embedding_dim,
         _loader_capability=_AUTHENTIC_SESSION_CAPABILITY,
-        default_batch_size=batch_size,
     )
 
 
