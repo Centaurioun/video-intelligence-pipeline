@@ -798,7 +798,7 @@ def _video_hit_history_key(
     window_fingerprint: str,
     occurrence_id: object,
 ) -> str | tuple[str, str]:
-    if isinstance(occurrence_id, str) and occurrence_id:
+    if isinstance(occurrence_id, str) and occurrence_id.strip():
         return (window_fingerprint, occurrence_id)
     return window_fingerprint
 
@@ -851,7 +851,7 @@ def _record_session_retrieval_hits(
         if not isinstance(hit, Mapping):
             continue
         wf = hit.get("window_fingerprint")
-        if not isinstance(wf, str) or not wf:
+        if not isinstance(wf, str) or not wf.strip():
             continue
         occ_bindings = hit.get("occurrence_bindings", ())
         first_occ = occ_bindings[0] if isinstance(occ_bindings, (list, tuple)) and occ_bindings and isinstance(occ_bindings[0], Mapping) else {}

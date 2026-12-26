@@ -261,7 +261,7 @@ def _session_history_keys(resolved: ResolvedCandidate) -> tuple[str | tuple[str,
     if isinstance(cand, PointCandidateIdentity):
         return (cand.point_key,)
     occ_id = resolved.authoritative_occurrence_id
-    if isinstance(occ_id, str) and occ_id:
+    if isinstance(occ_id, str) and occ_id.strip():
         return ((cand.window_fingerprint, occ_id), cand.window_fingerprint)
     return (cand.window_fingerprint,)
 
@@ -426,7 +426,7 @@ def inspect_visual_evidence(
     binding_manifest: NativePtsFrameBindingManifest | Sequence[NativePtsFrameBindingManifest] | None,
     disclosure: ServerDisclosureContext,
     preview_cache_root: Path | None = None,
-    session_retrieval_history: Mapping[str, Mapping[str, Any]] | None = None,
+    session_retrieval_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None = None,
     budget: VisualRagBudget | None = None,
 ) -> tuple[dict[str, Any], tuple[bytes, ...]]:
     """Resolve authoritatively verified, disclosure-gated visual evidence (NT3-P2)."""
