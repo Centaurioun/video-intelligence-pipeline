@@ -174,6 +174,7 @@ def test_end_to_end_generated_reels_operator_journey_all_stages(tmp_path: Path) 
     quality_doc = json.loads((out_dir / "candidate_quality_report.json").read_text(encoding="utf-8"))
     assert quality_doc["coverage"]["embedding_mode"] == "SYNTHETIC_FAKE_EMBEDDINGS"
     assert quality_doc["coverage"]["semantic_quality_claimed"] is False
+    assert quality_doc["explicit_duplicate_group_count"] == len(quality_doc["duplicate_groups"])
 
     # Stage 3: Temporal refinement produced MeasuredClipWithHandles with Gate-3 binding eligibility
     clips_doc = json.loads((out_dir / "measured_clips.json").read_text(encoding="utf-8"))

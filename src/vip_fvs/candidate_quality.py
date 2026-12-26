@@ -25,6 +25,11 @@ SYNTHETIC_FAKE_EMBEDDINGS_NOTICE = (
     "SYNTHETIC_FAKE_EMBEDDINGS_DO_NOT_DEMONSTRATE_SEMANTIC_QUALITY"
 )
 
+# Coupled to the v1 persistent local index sampling policy (`coarse-pts-4.5s`,
+# `SAMPLING_INTERVAL_SECONDS = 4.5` in `experiments/persistent_local_index/model_space.py`)
+# without introducing a runtime import from `experiments/persistent_local_index`.
+DEFAULT_NEAR_DUPLICATE_WINDOW_SECONDS = Fraction(9, 2)
+
 
 def _exact_pts_fraction(candidate: MultiSourceRetrievalCandidate) -> Fraction:
     if (
@@ -83,7 +88,7 @@ class CandidateQualityConfig:
 
     max_per_occurrence: int | None = None
     max_per_content_digest: int | None = None
-    near_duplicate_window_seconds: Fraction = Fraction(2, 1)
+    near_duplicate_window_seconds: Fraction = DEFAULT_NEAR_DUPLICATE_WINDOW_SECONDS
     prefer_cross_source_diversity: bool = True
     require_verified_stream: bool = False
 
@@ -174,6 +179,7 @@ class RankedCandidateView:
     candidate_type: Literal["POINT"] = "POINT"
     evidence_class: Literal["MATCHED"] = "MATCHED"
     binding_eligible: bool = False
+    duplicate_group_ids: tuple[str, ...] = ()
 
     def to_record(self) -> dict[str, Any]:
         return {
@@ -188,6 +194,7 @@ class RankedCandidateView:
             "exact_pts_seconds_rational": self.exact_pts_seconds_rational,
             "occurrence_key": self.occurrence_key,
             "duplicate_group_id": self.duplicate_group_id,
+            "duplicate_group_ids": list(self.duplicate_group_ids),
             "selection_disposition": self.selection_disposition,
             "candidate_type": self.candidate_type,
             "evidence_class": self.evidence_class,
@@ -312,7 +319,7 @@ def _group_id(kind: str, members: Sequence[MultiSourceRetrievalCandidate]) -> st
 def group_presentation_duplicates(
     candidates: Sequence[MultiSourceRetrievalCandidate],
     *,
-    near_duplicate_window_seconds: Fraction = Fraction(2, 1),
+    near_duplicate_window_seconds: Fraction = DEFAULT_NEAR_DUPLICATE_WINDOW_SECONDS,
 ) -> tuple[DuplicateGroup, ...]:
     """Group identical-content occurrences and near-duplicate same-source points for presentation only."""
     if not isinstance(near_duplicate_window_seconds, Fraction) or near_duplicate_window_seconds < 0:
@@ -352,7 +359,7 @@ def group_presentation_duplicates(
         by_time = sorted(bucket, key=lambda c: (_exact_pts_fraction(c), _candidate_sort_key(c)))
         cluster: list[MultiSourceRetrievalCandidate] = [by_time[0]]
         for cand in by_time[1:]:
-            if _exact_pts_fraction(cand) - _exact_pts_fraction(cluster[-1]) <= near_duplicate_window_seconds:
+            if _exact_pts_fraction(cand) - _exact_pts_fraction(cluster[0]) <= near_duplicate_window_seconds:
                 cluster.append(cand)
             else:
                 if len(cluster) >= 2:
@@ -417,11 +424,13 @@ def diversify_candidates(
     groups = group_presentation_duplicates(
         ordered, near_duplicate_window_seconds=cfg.near_duplicate_window_seconds
     )
-    group_by_member: dict[tuple[str, str, int | None, int], str] = {}
+    group_ids_by_member: dict[tuple[str, str, int | None, int], list[str]] = {}
     for grp in groups:
         for member in grp.members:
             member_key = (member.revision_id, member.source_path, member.row_id, member.source_sample_pts)
-            group_by_member.setdefault(member_key, grp.group_id)
+            ids = group_ids_by_member.setdefault(member_key, [])
+            if grp.group_id not in ids:
+                ids.append(grp.group_id)
 
     selected_list: list[tuple[MultiSourceRetrievalCandidate, Literal["SELECTED_PRIMARY", "SELECTED_DIVERSIFIED"]]] = []
     deferred_list: list[MultiSourceRetrievalCandidate] = []
@@ -473,6 +482,7 @@ def diversify_candidates(
     ) -> RankedCandidateView:
         pts_frac = _exact_pts_fraction(cand)
         member_key = (cand.revision_id, cand.source_path, cand.row_id, cand.source_sample_pts)
+        member_group_ids = tuple(group_ids_by_member.get(member_key, ()))
         return RankedCandidateView(
             candidate=cand,
             original_rank=cand.rank,
@@ -480,7 +490,8 @@ def diversify_candidates(
             raw_score=float(cand.score),
             exact_pts_seconds_rational=f"{pts_frac.numerator}/{pts_frac.denominator}",
             occurrence_key=_occurrence_key(cand),
-            duplicate_group_id=group_by_member.get(member_key),
+            duplicate_group_id=member_group_ids[0] if member_group_ids else None,
+            duplicate_group_ids=member_group_ids,
             selection_disposition=disposition,
         )
 
@@ -606,6 +617,7 @@ __all__ = [
     "CandidateQualityConfig",
     "CandidateQualityReport",
     "CoverageLimitationReport",
+    "DEFAULT_NEAR_DUPLICATE_WINDOW_SECONDS",
     "DuplicateGroup",
     "QueryFormulationComparison",
     "QueryFormulationEntry",
