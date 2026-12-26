@@ -113,17 +113,16 @@ class _StubEngine:
     def index_source(self, *args, **kwargs):
         raise AssertionError("index_source must not be called")
 
-    def query(self, index_root, live_spec, texts, text_embedder, *, top_k):
-        self.query_calls += 1
-        return {
-            text: tuple(dataclasses.replace(hit, query=text) for hit in self._hits[:top_k])
-            for text in texts
-        }
+    def query(self, *args, top_k):
+        return self._run_query(self._hits, args[2], top_k)
 
-    def query_multi_locations(self, index_root, live_spec, texts, text_embedder, *, top_k):
+    def query_multi_locations(self, *args, top_k):
+        return self._run_query(self._located_hits, args[2], top_k)
+
+    def _run_query(self, hits, texts, top_k):
         self.query_calls += 1
         return {
-            text: tuple(dataclasses.replace(hit, query=text) for hit in self._located_hits[:top_k])
+            text: tuple(dataclasses.replace(hit, query=text) for hit in hits[:top_k])
             for text in texts
         }
 
