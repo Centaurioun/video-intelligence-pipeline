@@ -1151,6 +1151,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_indexed_manifest_binding.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_local_preview.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
