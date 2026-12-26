@@ -68,7 +68,8 @@ class PersonalModelExecutionClient:
 
     def _exchange(self, operation: Operation, texts: tuple[str, ...], *, timeout: float,
                   target_request_id: str | None = None, cancellation_capability: str | None = None,
-                  track: bool = False, video_payloads: tuple[tuple[str, ...], ...] = ()) -> Response:
+                  track: bool = False, video_payloads: tuple[tuple[str, ...], ...] = (),
+                  prevalidated: bool = False) -> Response:
         if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("PERSONAL_MODEL_REQUEST_TIMEOUT_INVALID")
         request_id = str(uuid.uuid4())
@@ -84,6 +85,7 @@ class PersonalModelExecutionClient:
                 target_request_id=target_request_id,
                 cancellation_capability=capability,
                 video_payloads=video_payloads,
+                skip_pixel_validation=prevalidated,
             )
         except ValueError as exc:
             if str(exc) == "PERSONAL_MODEL_TEXT_TOO_LONG":
@@ -142,7 +144,8 @@ class PersonalModelExecutionClient:
             parsed.append([float(item) for item in vector])
         return parsed
 
-    def embed_videos(self, videos: Sequence[Sequence[bytes]], *, timeout: float) -> list[list[float]]:
+    def embed_videos(self, videos: Sequence[Sequence[bytes]], *, timeout: float,
+                     prevalidated: bool = False) -> list[list[float]]:
         """Submit a bounded batch of source windows to the shared model owner."""
         if type(videos) not in (tuple, list) or not 1 <= len(videos) <= MAX_VIDEOS_PER_REQUEST:
             raise ValueError("PERSONAL_MODEL_VIDEO_BATCH_INVALID")
@@ -161,7 +164,7 @@ class PersonalModelExecutionClient:
                 encoded_frames.append(base64.b64encode(frame).decode("ascii"))
             encoded_videos.append(tuple(encoded_frames))
         response = self._exchange(Operation.EMBED_VIDEOS, (), timeout=timeout, track=True,
-                                  video_payloads=tuple(encoded_videos))
+                                  video_payloads=tuple(encoded_videos), prevalidated=prevalidated)
         result = response.result
         vectors = result.get("vectors") if result is not None else None
         if type(vectors) is not list or len(vectors) != len(videos):

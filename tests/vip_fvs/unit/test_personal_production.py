@@ -55,7 +55,12 @@ def test_production_wire_keeps_legacy_limits():
     with pytest.raises(FrameError):
         encode_frame(req.to_wire())
     assert 1048576 < len(encode_frame(req.to_wire(), production=True)) <= 6*1048576
-    for invalid in (((frame,), (frame,)), ((frame,)*5,), (("AAAA",),)):
+    # Bounded multi-window production micro-batches (1..4 windows within 4 MiB decoded budget) are allowed.
+    small_out = io.BytesIO()
+    Image.new("RGB", (64, 64), (10, 20, 30)).save(small_out, "PNG")
+    small_frame = base64.b64encode(small_out.getvalue()).decode()
+    assert len(make(name, ((small_frame,), (small_frame,), (small_frame,), (small_frame,))).video_payloads) == 4
+    for invalid in (((small_frame,),) * 5, ((frame,)*5,), (("AAAA",),)):
         with pytest.raises(ValueError):
             make(name, invalid)
 

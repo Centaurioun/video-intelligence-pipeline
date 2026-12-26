@@ -186,6 +186,7 @@ class Request:
     target_request_id: str | None = None
     cancellation_capability: str | None = field(default=None, repr=False)
     video_payloads: tuple[tuple[str, ...], ...] = field(default=(), repr=False)
+    skip_pixel_validation: bool = field(default=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         try:
@@ -215,8 +216,6 @@ class Request:
         if type(self.video_payloads) is not tuple or len(self.video_payloads) > MAX_VIDEOS_PER_REQUEST:
             raise ValueError("video batch is invalid")
         production = self.release.production_images
-        if production and len(self.video_payloads) > 1:
-            raise ValueError("ONE_WINDOW_REQUIRED")
         frame_limit = (1 << 20) if production else MAX_FRAME_PAYLOAD_BYTES
         decoded_total = 0
         for video in self.video_payloads:
@@ -233,8 +232,12 @@ class Request:
                     raise ValueError("video frame payload is invalid")
                 decoded_total += len(decoded)
                 if production:
-                    from .personal_production import parse_png
-                    parse_png(decoded).close()
+                    if self.skip_pixel_validation:
+                        from .personal_production import validate_png_structure
+                        validate_png_structure(decoded)
+                    else:
+                        from .personal_production import parse_png
+                        parse_png(decoded).close()
                 if decoded_total > (4 << 20 if production else MAX_VIDEO_PAYLOAD_BYTES):
                     raise ValueError("video payload batch is too large")
         if self.operation is Operation.EMBED_TEXTS and not self.texts:
