@@ -28,6 +28,10 @@ from gate3.fixturegen import build_mp4, sample_deltas_from_pts
 from gate3.refinement import is_binding_eligible
 import numpy as np
 from persistent_local_index import model_space, storage
+from vip_fvs._synthetic_container_index import (
+    SyntheticIndexRequest,
+    index_synthetic_container_source,
+)
 from vip_fvs.candidate_quality import (
     CandidateQualityConfig,
     diversify_candidates,
@@ -415,116 +419,20 @@ class _SyntheticContainerSemanticIndexEngine:
         index_root: Path,
         spec: model_space.GenerationSpec,
         image_embedder: Any,
+        *,
+        expected_source_sha256: str | None = None,
     ) -> Any:
-        from persistent_local_index import search as pli_search
-        from persistent_local_index.indexer import SourceIndexResult
-
-        locator = str(input_path)
-        raw_bytes = input_path.read_bytes()
-        source_sha256 = hashlib.sha256(raw_bytes).hexdigest()
-        measured = parse_iso_bmff_timing_bytes(raw_bytes, selected_stream_index=0)
-        tb_den = int(measured["media_timescale"])
-        pts_ticks = tuple(int(x) for x in measured["pts_ticks"])
-        ordinals = self._ordinals.get(locator, (0,))
-
-        paths = storage.open_or_create_generation(Path(index_root), spec)
-        dim = int(spec.space.embedding_dim)
-        row_width = dim * 4
-        stat_info = input_path.stat()
-
-        with storage.WriterLock(paths.lock):
-            conn = storage.connect_db(paths)
-            try:
-                existing = conn.execute(
-                    "SELECT state, row_start, row_end FROM source_objects WHERE source_sha256=?",
-                    (source_sha256,),
-                ).fetchone()
-                if existing is not None and existing["state"] == "COMPLETE":
-                    loc_row = conn.execute(
-                        "SELECT 1 FROM source_locations WHERE path=? AND source_sha256=?",
-                        (locator, source_sha256),
-                    ).fetchone()
-                    disposition = "SKIPPED_UNCHANGED" if loc_row is not None else "REUSED_DUPLICATE"
-                    with conn:
-                        conn.execute(
-                            "INSERT OR REPLACE INTO source_locations "
-                            "(path, source_sha256, last_observed_size, last_observed_mtime_ns, last_observed_at) "
-                            "VALUES (?, ?, ?, ?, ?)",
-                            (locator, source_sha256, stat_info.st_size, stat_info.st_mtime_ns, _POLICY_TIMESTAMP),
-                        )
-                    return SourceIndexResult(
-                        locator,
-                        source_sha256,
-                        disposition,
-                        int(existing["row_start"]),
-                        int(existing["row_end"]),
-                        None,
-                    )
-
-                cur_count, cur_bytes = storage.read_committed_counts(conn)
-                row_start = int(cur_count)
-                selected_pts = [pts_ticks[idx] for idx in ordinals if 0 <= idx < len(pts_ticks)]
-                if not selected_pts:
-                    selected_pts = [pts_ticks[0]]
-                row_end = row_start + len(selected_pts)
-
-                fake_frame_paths = [
-                    Path(f"{source_sha256[:16]}_pts_{pts}.png") for pts in selected_pts
-                ]
-                vectors = np.asarray(image_embedder(fake_frame_paths), dtype="<f4")
-                if vectors.shape != (len(selected_pts), dim):
-                    raise ValueError("SYNTHETIC_EMBEDDER_SHAPE_MISMATCH")
-
-                with paths.vectors.open("ab") as vec_stream:
-                    vec_stream.write(vectors.tobytes())
-                    vec_stream.flush()
-                    os.fsync(vec_stream.fileno())
-
-                with conn:
-                    conn.execute(
-                        "INSERT OR REPLACE INTO source_objects "
-                        "(source_sha256, size_bytes, stream_index, codec, width, height, "
-                        "timebase_num, timebase_den, duration_seconds, source_revision, state, row_start, row_end, active) "
-                        "VALUES (?, ?, 0, 'synt', 64, 48, 1, ?, ?, NULL, 'COMPLETE', ?, ?, 1)",
-                        (
-                            source_sha256,
-                            stat_info.st_size,
-                            tb_den,
-                            float(measured["duration_ts"]) / float(tb_den),
-                            row_start,
-                            row_end,
-                        ),
-                    )
-                    conn.execute(
-                        "INSERT OR REPLACE INTO source_locations "
-                        "(path, source_sha256, last_observed_size, last_observed_mtime_ns, last_observed_at) "
-                        "VALUES (?, ?, ?, ?, ?)",
-                        (locator, source_sha256, stat_info.st_size, stat_info.st_mtime_ns, _POLICY_TIMESTAMP),
-                    )
-                    for offset, pts in enumerate(selected_pts):
-                        row_id = row_start + offset
-                        pts_time = float(pts) / float(tb_den)
-                        ts_human = f"00:00:{pts_time:06.3f}"
-                        conn.execute(
-                            "INSERT INTO samples "
-                            "(row_id, source_sha256, stream_index, pts, timebase_num, timebase_den, "
-                            "pts_time, timestamp_human, thumbnail_relpath, active) "
-                            "VALUES (?, ?, 0, ?, 1, ?, ?, ?, '', 1)",
-                            (row_id, source_sha256, pts, tb_den, pts_time, ts_human),
-                        )
-                    conn.execute(
-                        "UPDATE generation_state SET committed_row_count=?, committed_vector_bytes=? WHERE generation_id=?",
-                        (row_end, cur_bytes + len(selected_pts) * row_width, spec.generation_id),
-                    )
-
-                manifest_doc = model_space.load_manifest(paths.manifest)
-                manifest_doc["committed_rows"] = row_end
-                paths.manifest.write_bytes(
-                    json.dumps(manifest_doc, sort_keys=True, separators=(",", ":")).encode("utf-8")
-                )
-                return SourceIndexResult(locator, source_sha256, "INDEXED", row_start, row_end, None)
-            finally:
-                conn.close()
+        return index_synthetic_container_source(
+            SyntheticIndexRequest(
+                input_path=input_path,
+                index_root=index_root,
+                spec=spec,
+                image_embedder=image_embedder,
+                ordinals=self._ordinals.get(str(input_path), (0,)),
+                policy_timestamp=_POLICY_TIMESTAMP,
+                expected_source_sha256=expected_source_sha256,
+            )
+        )
 
     def query(
         self,

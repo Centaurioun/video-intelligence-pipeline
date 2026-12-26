@@ -69,3 +69,124 @@ def test_product_callers_do_not_import_engine_modules_directly(module):
         elif isinstance(node, ast.Import):
             imports.extend(alias.name for alias in node.names if alias.name in forbidden)
     assert imports == []
+
+
+def test_engine_and_retrieval_adapter_forward_expected_source_sha256(monkeypatch):
+    from vip_fvs import retrieval_adapter
+
+    spec = object()
+    summary = object()
+    digest = "a" * 64
+    seen = []
+
+    def fake_index_inputs(*_args, expected_source_sha256=None):
+        seen.append(expected_source_sha256)
+        return summary
+
+    monkeypatch.setattr(semantic_index.indexer, "index_inputs", fake_index_inputs)
+    wrappers = (
+        semantic_index.PersistentLocalSemanticIndexEngine().index_source,
+        retrieval_adapter.index_inputs,
+        retrieval_adapter._DefaultFvsSemanticIndexEngine().index_source,
+    )
+    for wrapper in wrappers:
+        assert wrapper(
+            Path("clip.mp4"), Path("root"), spec, object(),
+            expected_source_sha256=digest,
+        ) is summary
+    assert seen == [digest, digest, digest]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        (False, "", "EXPECTED_SOURCE_SHA256_INVALID"),
+        (False, "short", "EXPECTED_SOURCE_SHA256_INVALID"),
+        (False, "A" * 64, "EXPECTED_SOURCE_SHA256_INVALID"),
+        (False, "g" * 64, "EXPECTED_SOURCE_SHA256_INVALID"),
+        (False, 123, "EXPECTED_SOURCE_SHA256_INVALID"),
+        (True, "b" * 64, "EXPECTED_SOURCE_SHA256_REQUIRES_SINGLE_FILE"),
+    ],
+)
+def test_index_inputs_rejects_invalid_or_directory_pinned_source(tmp_path: Path, case):
+    from persistent_local_index import indexer, model_space
+
+    is_dir, pinned_digest, expected_error = case
+    target = tmp_path / ("media" if is_dir else "clip.mp4")
+    if is_dir:
+        target.mkdir()
+        (target / "a.mp4").write_bytes(b"clip-a")
+    else:
+        target.write_bytes(b"synthetic-bytes")
+    spec = model_space.build_generation_spec(_space())
+    with pytest.raises(ValueError, match=expected_error):
+        indexer.index_inputs(
+            target, tmp_path / "index", spec, lambda _paths: None,
+            expected_source_sha256=pinned_digest,
+        )
+    assert not (tmp_path / "index").exists()
+
+
+def test_unchanged_inputs_skips_fast_path_on_digest_mismatch_symlink_or_hardlink(
+    tmp_path: Path, monkeypatch
+):
+    import hashlib
+    import os
+    import numpy as np
+    from persistent_local_index import indexer, media, model_space
+
+    source = tmp_path / "clip.mp4"
+    payload = b"unchanged-synthetic-bytes"
+    source.write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    index_root = tmp_path / "index"
+    spec = model_space.build_generation_spec(_space())
+
+    monkeypatch.setattr(
+        indexer, "probe_stream",
+        lambda _p: media.StreamInfo(0, "synthetic", 16, 16, 1, 1000, 1.0),
+    )
+
+    def _sample(_p, _interval, staging_dir):
+        staging_dir = Path(staging_dir)
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        frame = staging_dir / "frame.png"
+        frame.write_bytes(b"frame")
+        return [media.SampledFrame(0, 0.0, 1, 1000, "00:00:00.000", frame)]
+
+    monkeypatch.setattr(indexer, "sample_one_pass", _sample)
+    monkeypatch.setattr(
+        indexer, "make_thumbnail",
+        lambda src, dst: (Path(dst).parent.mkdir(parents=True, exist_ok=True), Path(dst).write_bytes(Path(src).read_bytes())),
+    )
+
+    def _embed(paths):
+        vec = np.zeros(768, dtype=np.float32)
+        vec[0] = 1.0
+        return np.stack([vec for _ in paths])
+
+    first = indexer.index_inputs(source, index_root, spec, _embed, expected_source_sha256=digest)
+    assert first.indexed == 1
+
+    # Matching digest hits fast path.
+    fast_hit = indexer._unchanged_inputs(source, index_root, spec, None, expected_source_sha256=digest)
+    assert fast_hit is not None and fast_hit[0].disposition == "SKIPPED_UNCHANGED"
+
+    # Mismatched expected_source_sha256 skips fast path.
+    other_digest = ("0" if digest[0] != "0" else "1") + digest[1:]
+    assert indexer._unchanged_inputs(source, index_root, spec, None, expected_source_sha256=other_digest) is None
+
+    # Hardlink skips fast path.
+    hardlink = tmp_path / "clip_hardlink.mp4"
+    os.link(source, hardlink)
+    try:
+        assert indexer._unchanged_inputs(source, index_root, spec, None, expected_source_sha256=digest) is None
+    finally:
+        hardlink.unlink()
+
+    # Symlink skips fast path.
+    target = tmp_path / "target.mp4"
+    target.write_bytes(payload)
+    source.unlink()
+    source.symlink_to(target)
+    assert indexer._unchanged_inputs(source, index_root, spec, None, expected_source_sha256=digest) is None

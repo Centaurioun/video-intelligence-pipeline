@@ -204,7 +204,7 @@ def test_semantic_index_protocol_compatibility_and_query_multi_locations(tmp_pat
         def build_generation_spec(self, space):
             return model_space.build_generation_spec(space)
 
-        def index_source(self, input_path, index_root, spec, image_embedder):
+        def index_source(self, input_path, index_root, spec, image_embedder, *, expected_source_sha256=None):
             raise AssertionError("not used")
 
         def query(self, index_root, spec, texts, text_embedder, *, top_k):
@@ -600,7 +600,7 @@ def test_index_multi_source_manifest_refuses_symlinked_index_root_before_any_wri
         def build_generation_spec(self, space):
             return model_space.build_generation_spec(space)
 
-        def index_source(self, input_path, index_root, spec, image_embedder):
+        def index_source(self, input_path, index_root, spec, image_embedder, *, expected_source_sha256=None):
             self.index_source_calls += 1
             gen_dir = Path(index_root) / "generations" / spec.generation_id
             gen_dir.mkdir(parents=True, exist_ok=True)

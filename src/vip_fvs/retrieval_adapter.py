@@ -120,13 +120,21 @@ def fake_semantic_space() -> SemanticSpace:
     )
 
 
-def index_inputs(input_path, index_root, spec, image_embedder):
+def index_inputs(
+    input_path, index_root, spec, image_embedder, *,
+    expected_source_sha256: str | None = None,
+):
     """Compatibility hook delegating indexing through the stable engine seam.
 
     Existing synthetic FVS integration fixtures patch this module-level call
     point to avoid media I/O.  The implementation still lives behind
     ``SemanticIndexEngine``; this wrapper carries no engine details.
     """
+    if expected_source_sha256 is not None:
+        return PersistentLocalSemanticIndexEngine().index_source(
+            input_path, index_root, spec, image_embedder,
+            expected_source_sha256=expected_source_sha256,
+        )
     return PersistentLocalSemanticIndexEngine().index_source(
         input_path, index_root, spec, image_embedder
     )
@@ -150,7 +158,15 @@ def query_generation(
 class _DefaultFvsSemanticIndexEngine(PersistentLocalSemanticIndexEngine):
     """Default engine with compatibility call points for synthetic fixtures."""
 
-    def index_source(self, input_path, index_root, spec, image_embedder):
+    def index_source(
+        self, input_path, index_root, spec, image_embedder, *,
+        expected_source_sha256: str | None = None,
+    ):
+        if expected_source_sha256 is not None:
+            return index_inputs(
+                input_path, index_root, spec, image_embedder,
+                expected_source_sha256=expected_source_sha256,
+            )
         return index_inputs(input_path, index_root, spec, image_embedder)
 
     def query(

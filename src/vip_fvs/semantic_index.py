@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Callable, Protocol, Sequence, runtime_checkable
+from typing import Any, Callable, Protocol, Sequence, runtime_checkable
 
 import numpy as np
 
@@ -10,7 +10,10 @@ from persistent_local_index import indexer, model_space, search
 from persistent_local_index.indexer import IndexSummary
 from persistent_local_index.model_space import GenerationSpec, SemanticSpace
 from persistent_local_index.search import LocatedSearchHit, SearchHit
-from ._attestation_dispatch import validate_expected_attestation_sha256
+from ._attestation_dispatch import (
+    validate_expected_attestation_sha256,
+    validate_expected_source_sha256,
+)
 
 
 ImageEmbedder = Callable[[Sequence[Path]], np.ndarray]
@@ -29,8 +32,7 @@ class SemanticIndexEngine(Protocol):
     def build_generation_spec(self, space: SemanticSpace) -> GenerationSpec: ...
 
     def index_source(
-        self, input_path: Path, index_root: Path, spec: GenerationSpec,
-        image_embedder: ImageEmbedder,
+        self, *args: Any, expected_source_sha256: str | None = None, **kwargs: Any,
     ) -> IndexSummary: ...
 
     def query(
@@ -53,10 +55,14 @@ class PersistentLocalSemanticIndexEngine:
         return model_space.build_generation_spec(space)
 
     def index_source(
-        self, input_path: Path, index_root: Path, spec: GenerationSpec,
-        image_embedder: ImageEmbedder,
+        self, *args: Any, expected_source_sha256: str | None = None, **kwargs: Any,
     ) -> IndexSummary:
-        return indexer.index_inputs(input_path, index_root, spec, image_embedder)
+        if expected_source_sha256 is not None:
+            validate_expected_source_sha256(expected_source_sha256)
+            return indexer.index_inputs(
+                *args, expected_source_sha256=expected_source_sha256, **kwargs,
+            )
+        return indexer.index_inputs(*args, **kwargs)
 
     def query(
         self, index_root: Path, spec: GenerationSpec, texts: Sequence[str],

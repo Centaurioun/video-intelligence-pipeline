@@ -31,14 +31,64 @@ class EngineQueryRequest:
     expected_attestation_sha256: str | None = None
 
 
+@dataclass(frozen=True)
+class EngineIndexRequest:
+    input_path: Path
+    index_root: Path
+    spec: object
+    image_embedder: object
+    expected_source_sha256: str | None = None
+
+
+def _validate_optional_sha256(digest: object, error_code: str) -> None:
+    if digest is None:
+        return
+    if not isinstance(digest, str) or _SHA256_RE.fullmatch(digest) is None:
+        raise ValueError(error_code)
+
+
 def validate_expected_attestation_sha256(expected_attestation_sha256: object) -> None:
     """Validate optional canonical 64-char lowercase hex attestation digest."""
-    if expected_attestation_sha256 is None:
-        return
-    if not isinstance(expected_attestation_sha256, str):
-        raise ValueError("ATTESTATION_DIGEST_INVALID")
-    if _SHA256_RE.fullmatch(expected_attestation_sha256) is None:
-        raise ValueError("ATTESTATION_DIGEST_INVALID")
+    _validate_optional_sha256(expected_attestation_sha256, "ATTESTATION_DIGEST_INVALID")
+
+
+def validate_expected_source_sha256(expected_source_sha256: object) -> None:
+    """Validate optional canonical 64-char lowercase hex source digest."""
+    _validate_optional_sha256(expected_source_sha256, "SOURCE_DIGEST_INVALID")
+
+
+def verify_expected_source_sha256(
+    observed_sha256: str, expected_source_sha256: str | None
+) -> None:
+    """Fail closed when a pinned expected source digest does not match."""
+    if expected_source_sha256 is not None and observed_sha256 != expected_source_sha256:
+        raise ValueError("SOURCE_DIGEST_MISMATCH")
+
+
+def check_indexed_disposition(indexed: object) -> str:
+    """Validate non-empty string disposition returned by an indexing engine."""
+    disposition = getattr(indexed, "disposition", None)
+    if not isinstance(disposition, str) or not disposition:
+        raise ValueError("ENGINE_DISPOSITION_MISSING")
+    return disposition
+
+
+def check_indexed_digest_and_path(
+    indexed: object,
+    expected_sha256: str,
+    expected_path: Path,
+    *,
+    opted_in: bool,
+) -> str | None:
+    """Verify post-index digest and path; return refusal error code on non-opt-in mismatch."""
+    if getattr(indexed, "source_sha256", None) != expected_sha256:
+        if opted_in:
+            raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
+        return "SOURCE_DIGEST_MISMATCH_AFTER_INDEX"
+    source_path = getattr(indexed, "path", str(expected_path))
+    if str(source_path) != str(expected_path):
+        raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
+    return None
 
 
 def _is_keyword_parameter(param: inspect.Parameter | None) -> bool:
@@ -50,19 +100,53 @@ def _is_keyword_parameter(param: inspect.Parameter | None) -> bool:
     )
 
 
+def _supports_keyword_arg(fn: object, name: str) -> bool:
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    if _is_keyword_parameter(sig.parameters.get(name)):
+        return True
+    return any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+
+
 def supports_expected_attestation_kwarg(fn: object) -> bool:
     """Return True iff ``fn`` accepts ``expected_attestation_sha256`` by keyword.
 
     Proves call compatibility only (explicit keyword or ``**kwargs``), not
     that an arbitrary injected engine enforces the digest.
     """
-    try:
-        sig = inspect.signature(fn)
-    except (TypeError, ValueError):
-        return False
-    if _is_keyword_parameter(sig.parameters.get("expected_attestation_sha256")):
-        return True
-    return any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+    return _supports_keyword_arg(fn, "expected_attestation_sha256")
+
+
+def supports_expected_source_kwarg(fn: object) -> bool:
+    """Return True iff ``fn`` accepts ``expected_source_sha256`` by keyword."""
+    return _supports_keyword_arg(fn, "expected_source_sha256")
+
+
+def invoke_engine_index_source(
+    index_fn: object,
+    request: EngineIndexRequest,
+) -> object:
+    """Invoke an engine index_source callable, failing closed when pinning is unsupported."""
+    digest = request.expected_source_sha256
+    if digest is None:
+        return index_fn(  # type: ignore[operator]
+            request.input_path,
+            request.index_root,
+            request.spec,
+            request.image_embedder,
+        )
+    validate_expected_source_sha256(digest)
+    if not supports_expected_source_kwarg(index_fn):
+        raise ValueError("ENGINE_SOURCE_DIGEST_UNSUPPORTED")
+    return index_fn(  # type: ignore[operator]
+        request.input_path,
+        request.index_root,
+        request.spec,
+        request.image_embedder,
+        expected_source_sha256=digest,
+    )
 
 
 def invoke_engine_query(

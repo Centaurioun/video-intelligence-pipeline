@@ -38,6 +38,24 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
+from persistent_local_index._index_inputs_helpers import (
+    V2FinalizeRequest,
+    checkpoint_wal_and_finalize_v2_receipt,
+    count_index_dispositions,
+    is_authentic_v2_spec,
+    require_v2_execution_authorization,
+    resolve_embedder_binding,
+    resolve_v2_permits,
+)
+from persistent_local_index._source_snapshot import (
+    copy_verified_snapshot,
+    hash_regular_file_nofollow,
+    matches_expected_source_sha256,
+    validate_discovered_inputs,
+    validate_expected_source_sha256,
+    validate_pinned_single_input,
+    verify_expected_source_sha256,
+)
 from persistent_local_index.media import (
     make_thumbnail,
     probe_stream,
@@ -192,25 +210,15 @@ def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
 def _copy_source_snapshot(
     locator: Path, snapshot: Path
 ) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
-    """Capture bytes privately and record metadata observed around that copy."""
+    """Capture bytes privately via O_NOFOLLOW single-link fd and record observation."""
     locator = Path(locator)
     snapshot = Path(snapshot)
-    before = _source_stat_fingerprint(locator)
-    snapshot.parent.mkdir(parents=True, exist_ok=True)
-    with locator.open("rb") as source, snapshot.open("wb") as destination:
-        shutil.copyfileobj(source, destination, length=1024 * 1024)
-        destination.flush()
-        os.fsync(destination.fileno())
-    after = _source_stat_fingerprint(locator)
-    if after != before:
-        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
-
-    source_sha256 = sha256_file(snapshot)
+    source_sha256, before = copy_verified_snapshot(locator, snapshot)
     observation = _LocatorObservation(
         source_path=locator,
         source_sha256=source_sha256,
-        last_observed_size=after[2],
-        last_observed_mtime_ns=after[3],
+        last_observed_size=before[2],
+        last_observed_mtime_ns=before[3],
         last_observed_at=_utc_now(),
     )
     return observation, before
@@ -256,8 +264,10 @@ def index_one_source(
     image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], Callable[[Sequence[Path]], np.ndarray]],
     *,
     _v2_write_permit: object | None = None,
+    expected_source_sha256: str | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
+    expected_source_sha256 = validate_expected_source_sha256(expected_source_sha256)
     lazy_factory = _is_zero_arg_factory(image_embedder)
     if spec.schema_version == 2:
         if lazy_factory:
@@ -283,6 +293,7 @@ def index_one_source(
         observation, initial_fingerprint = _copy_source_snapshot(
             video, staging / "source.snapshot"
         )
+        verify_expected_source_sha256(observation.source_sha256, expected_source_sha256)
         source_sha256 = observation.source_sha256
         snapshot = staging / "source.snapshot"
 
@@ -593,6 +604,7 @@ def _record_failure(generation: GenerationPaths, video: Path, source_sha256: str
 
 def _unchanged_inputs(
     input_path: Path, index_root: Path, spec: GenerationSpec, base_attestation_sha256: str | None,
+    *, expected_source_sha256: str | None = None,
 ) -> tuple[SourceIndexResult, ...] | None:
     """Return a read-only no-op result while holding the existing generation locks."""
     paths = generation_paths(index_root / "generations" / spec.generation_id)
@@ -627,12 +639,10 @@ def _unchanged_inputs(
             results = []
             for video in discover_inputs(input_path):
                 try:
-                    before = _source_stat_fingerprint(video)
-                    digest = sha256_file(video)
-                    after = _source_stat_fingerprint(video)
-                except OSError:
+                    digest, after = hash_regular_file_nofollow(video)
+                except (OSError, ValueError):
                     return None
-                if before != after:
+                if not matches_expected_source_sha256(digest, expected_source_sha256):
                     return None
                 row = conn.execute(
                     "SELECT o.row_start, o.row_end, l.last_observed_size, l.last_observed_mtime_ns"
@@ -657,114 +667,65 @@ def index_inputs(
     *,
     base_attestation_sha256: str | None = None,
     execution_authorization_ref: str | None = None,
+    expected_source_sha256: str | None = None,
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
-    authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
+    expected_source_sha256 = validate_expected_source_sha256(expected_source_sha256)
+    validate_pinned_single_input(Path(input_path), expected_source_sha256)
+    authentic_v2 = is_authentic_v2_spec(spec)
     lazy_factory = _is_zero_arg_factory(image_embedder)
-    cached_session: object | None = None
-    cached_embedder: Callable[[Sequence[Path]], np.ndarray] | None = None
+    binding = resolve_embedder_binding(
+        image_embedder, spec, authentic_v2=authentic_v2, is_lazy=lazy_factory
+    )
+    require_v2_execution_authorization(authentic_v2, execution_authorization_ref)
 
     if lazy_factory:
-        factory = image_embedder
-
-        def _materialize_embedder() -> Callable[[Sequence[Path]], np.ndarray]:
-            nonlocal cached_session, cached_embedder
-            if cached_embedder is None:
-                produced = factory()
-                if authentic_v2:
-                    if not is_loader_issued_authentic_session(produced):
-                        raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
-                    if not authentic_session_matches_space(produced, spec.space):
-                        raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
-                    cached_session = produced
-                    cached_embedder = produced.embed_images
-                else:
-                    if not callable(produced):
-                        raise ValueError("ENCODER_FACTORY_INVALID_RESULT")
-                    cached_session = produced
-                    cached_embedder = produced
-            return cached_embedder
-
-        source_embedder: Any = _materialize_embedder
-    else:
-        cached_session = image_embedder
-        if authentic_v2 and not is_loader_issued_authentic_session(cached_session):
-            raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
-        if authentic_v2 and not authentic_session_matches_space(cached_session, spec.space):
-            raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
-        source_embedder = cached_session.embed_images if authentic_v2 else image_embedder
-
-    if authentic_v2 and not execution_authorization_ref:
-        raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
-
-    if lazy_factory:
-        unchanged = _unchanged_inputs(Path(input_path), Path(index_root), spec, base_attestation_sha256)
+        unchanged = _unchanged_inputs(
+            Path(input_path), Path(index_root), spec, base_attestation_sha256,
+            expected_source_sha256=expected_source_sha256,
+        )
         if unchanged is not None:
             return IndexSummary(spec.generation_id, 0, len(unchanged), 0, 0, unchanged)
         # Refusal must precede generation creation, schema writes and failure records.
-        source_embedder = _materialize_embedder()
+        binding.materialize()
+
+    discovered = discover_inputs(input_path)
+    validate_discovered_inputs(discovered, expected_source_sha256)
+    v2_permit, authentic_permit = resolve_v2_permits(spec, authentic_v2, _V2_WRITE_PERMIT)
 
     with _index_generation_lock(
-        Path(index_root), spec, session=cached_session if authentic_v2 else None,
+        Path(index_root), spec, session=binding.lock_session(),
         base_attestation_sha256=base_attestation_sha256,
     ) as (generation, prior_attestation):
-        conn = connect_db(
-            generation,
-            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-        )
+        conn = connect_db(generation, _v2_write_permit=v2_permit)
         try:
             reconcile_vector_tail(
-                generation, conn, _row_width_bytes(spec),
-                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+                generation, conn, _row_width_bytes(spec), _v2_write_permit=v2_permit,
             )
         finally:
             conn.close()
 
         results = tuple(
             index_one_source(
-                video, generation, spec, source_embedder,
-                _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
+                video, generation, spec, binding.embedder,
+                _v2_write_permit=authentic_permit,
+                expected_source_sha256=expected_source_sha256,
             )
-            for video in discover_inputs(input_path)
+            for video in discovered
         )
-        if authentic_v2 and not any(result.disposition == "FAILED" for result in results):
-            conn = connect_db(
-                generation,
-                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-            )
-            try:
-                busy, frames, checkpointed = conn.execute(
-                    "PRAGMA wal_checkpoint(TRUNCATE)"
-                ).fetchone()
-                if busy or (frames >= 0 and checkpointed != frames):
-                    raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
-            finally:
-                conn.close()
-            from persistent_local_index.generation_provenance import finalize_generation_receipt
-            from persistent_local_index.generation_provenance import artifact_set
-            unchanged = bool(prior_attestation) and (
-                prior_attestation.receipt.get("artifacts") == artifact_set(generation, spec)[0]
-            )
-            if not unchanged:
-                if lazy_factory and cached_session is None:
-                    _materialize_embedder()
-                finalize_generation_receipt(
-                    generation, spec, session=cached_session,
-                    revision=(int(prior_attestation.receipt.get("artifact_revision", 0)) + 1
-                              if prior_attestation else 1),
-                    base_receipt_sha256=(prior_attestation.receipt_sha256 if prior_attestation else None),
-                    base_attestation_sha256=base_attestation_sha256,
-                    execution_authorization_ref=execution_authorization_ref,
-                )
+        checkpoint_wal_and_finalize_v2_receipt(
+            generation, spec, binding,
+            V2FinalizeRequest(
+                authentic_v2=authentic_v2, results=results,
+                prior_attestation=prior_attestation,
+                base_attestation_sha256=base_attestation_sha256,
+                execution_authorization_ref=execution_authorization_ref,
+                v2_write_permit=v2_permit,
+            ),
+        )
 
-    return IndexSummary(
-        generation_id=spec.generation_id,
-        indexed=sum(1 for r in results if r.disposition == "INDEXED"),
-        skipped=sum(1 for r in results if r.disposition == "SKIPPED_UNCHANGED"),
-        reused=sum(1 for r in results if r.disposition == "REUSED_DUPLICATE"),
-        failed=sum(1 for r in results if r.disposition == "FAILED"),
-        results=results,
-    )
+    indexed, skipped, reused, failed = count_index_dispositions(results)
+    return IndexSummary(spec.generation_id, indexed, skipped, reused, failed, results)
 
 
 @contextmanager
