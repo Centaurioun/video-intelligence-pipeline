@@ -62,6 +62,7 @@ def _snapshot(profile):
         "source_time_policy_id": profile.source_time_policy_id,
     }
     space = {
+        "schema_id": "vip07.video-space.v1",
         "representation_kind": "VIDEO_WINDOW",
         "model_identity": profile.model_identity,
         "processor_identity": profile.processor_identity,
@@ -71,10 +72,12 @@ def _snapshot(profile):
         "dtype": "<f4",
         "normalization_tolerance": profile.normalization_tolerance,
     }
+    from vip_fvs.video_retrieval import derive_video_space_id
+
     return AdmittedVideoRevisionSnapshot(
         generation_id="c" * 64,
         revision_id="123e4567-e89b-42d3-a456-426614174000",
-        video_space_id="d" * 64,
+        video_space_id=derive_video_space_id(space),
         runtime_identity=profile.profile_fingerprint,
         space=space,
         policy=policy,
@@ -441,3 +444,62 @@ def test_default_synthetic_reader_refuses_persisted_real_eg2_and_ordinary_admiss
             paths,
             AdmissionTrustExpectation(identity.video_generation_id, identity.video_revision_id, prov_digest),
         )
+
+
+@pytest.mark.parametrize("mutation", [
+    ("video_space_id", "0" * 64),
+    ("schema_id", "vip07.video-space.v2"),
+    ("d01_fingerprint", "0" * 64),
+    ("representation_kind", "IMAGE"),
+    ("model_identity", "other-model"),
+    ("processor_identity", "other-processor"),
+    ("encoder_contract_id", "other-encoder"),
+    ("dimension", 3),
+    ("dtype", "<f8"),
+    ("normalization_tolerance", 1e-5),
+    ("extra_field", "injected"),
+])
+def test_require_compatible_snapshot_rejects_tampered_space_or_id(mutation):
+    from vip_fvs import video_retrieval
+
+    profile = _profile()
+    runtime = _runtime(profile)
+    snapshot = _snapshot(profile)
+    field, value = mutation
+    if field == "video_space_id":
+        candidates = (replace(snapshot, video_space_id=value),)
+    else:
+        tampered_space = dict(snapshot.space)
+        tampered_space[field] = value
+        candidates = (
+            replace(snapshot, space=tampered_space),
+            replace(
+                snapshot,
+                space=tampered_space,
+                video_space_id=video_retrieval.derive_video_space_id(tampered_space),
+            ),
+        )
+    for bad_snapshot in candidates:
+        with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"):
+            video_retrieval._require_compatible_snapshot(
+                bad_snapshot, snapshot.generation_id, snapshot.revision_id, runtime,
+            )
+
+
+def test_require_compatible_snapshot_matches_persisted_build_video_identity():
+    from persistent_local_index.video_persistence import VideoBuildSpec, build_video_identity
+    from vip_fvs import video_retrieval
+
+    profile = _profile()
+    runtime = _runtime(profile)
+    template = VideoBuildSpec.synthetic_fixture()
+    bound_spec = runtime.bind_video_build_spec(template)
+    identity = build_video_identity(bound_spec)
+    binding = video_retrieval._binding_from_runtime_profile(profile)
+    assert binding.video_space_id == identity.video_space_id
+    assert binding.canonical_space() == identity.space
+    snapshot = replace(_snapshot(profile), video_space_id=identity.video_space_id, space=identity.space)
+    video_retrieval._require_compatible_snapshot(
+        snapshot, snapshot.generation_id, snapshot.revision_id, runtime,
+    )
+

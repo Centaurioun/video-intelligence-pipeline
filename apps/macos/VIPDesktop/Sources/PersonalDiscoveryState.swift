@@ -52,6 +52,11 @@ struct PersonalDiscoveryState {
             hits.contains(where: { $0.id == hit })
     }
 
+    var selectedHitValue: ManagedLibraryReply.Hit? {
+        guard let selectedHit else { return nil }
+        return hits.first(where: { $0.id == selectedHit })
+    }
+
     mutating func selectHit(_ id: String) {
         guard hits.contains(where: { $0.id == id }) else { return }
         selectedHit = id

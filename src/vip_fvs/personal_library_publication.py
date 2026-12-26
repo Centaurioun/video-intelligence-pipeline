@@ -31,7 +31,6 @@ _GENERATION_CACHE_LOCK = threading.RLock()
 _GENERATION_CACHE_MAX_ENTRIES = 4
 _GENERATION_CACHE: OrderedDict[tuple[str, str, str], dict[str, Any]] = OrderedDict()
 _STREAM_CHUNK_BYTES = 1024 * 1024
-_SEARCH_CHUNK_ROWS = 2048
 
 
 def _close_memmap(matrix: Any) -> None:
@@ -50,7 +49,6 @@ def _release_cache_entry(entry: dict[str, Any] | None) -> None:
     if entry.get("in_use", 0) <= 0:
         matrix = entry.get("matrix")
         entry["matrix"] = None
-        entry["row_norms"] = None
         _close_memmap(matrix)
 
 
@@ -103,18 +101,6 @@ def _hash_file_streaming(path: Path, limit: int = 1_000_000_000) -> tuple[str, i
         return sha256_hex, total, before_stat
     finally:
         os.close(fd)
-
-
-def _compute_row_norms(matrix: Any, *, chunk_rows: int = _SEARCH_CHUNK_ROWS) -> Any:
-    import numpy as np
-
-    row_count = matrix.shape[0]
-    norms = np.empty(row_count, dtype=np.float64)
-    for start in range(0, row_count, chunk_rows):
-        end = min(start + chunk_rows, row_count)
-        chunk = np.asarray(matrix[start:end], dtype=np.float64)
-        norms[start:end] = np.linalg.norm(chunk, axis=1)
-    return norms
 
 
 def _job_and_checkpoint_refs(jobs: Any, job_id: str) -> tuple[Any, dict[str, str]]:
@@ -294,7 +280,6 @@ def _load_with_snapshot(index, library_id, digest=None):
         "record_stat": record_stat,
         "artifact_stats": artifact_stats,
         "matrix": None,
-        "row_norms": None,
         "in_use": 0,
         "evicted": False,
     })
@@ -366,7 +351,6 @@ def publish(index, root, inventory, jobs, job_id, identity, *, expected_current)
             "record_stat": record_stat,
             "artifact_stats": artifact_stats,
             "matrix": None,
-            "row_norms": None,
             "in_use": 0,
             "evicted": False,
         })
@@ -412,7 +396,7 @@ def _open_verified_memmap(vec_path, byte_count, row_count, pre_stat):
             raise ValueError("VECTOR_CHANGED")
         matrix = np.empty((0, 0), dtype="<f4")
         matrix.setflags(write=False)
-        return matrix, np.empty((0,), dtype=np.float64)
+        return matrix
     if byte_count <= 0 or byte_count % (4 * row_count) != 0:
         raise ValueError("VECTOR_CHANGED")
     dim = byte_count // (4 * row_count)
@@ -420,10 +404,10 @@ def _open_verified_memmap(vec_path, byte_count, row_count, pre_stat):
     if _fstat_tuple(vec_path) != pre_stat:
         _close_memmap(matrix)
         raise ValueError("VECTOR_CHANGED")
-    return matrix, _compute_row_norms(matrix)
+    return matrix
 
 
-def _store_cached_matrix(cache_key, matrix, row_norms, pre_stat):
+def _store_cached_matrix(cache_key, matrix, pre_stat):
     with _GENERATION_CACHE_LOCK:
         cached = _GENERATION_CACHE.get(cache_key)
         if cached is None:
@@ -432,7 +416,6 @@ def _store_cached_matrix(cache_key, matrix, row_norms, pre_stat):
         if old_matrix is not None and old_matrix is not matrix:
             _close_memmap(old_matrix)
         cached["matrix"] = matrix
-        cached["row_norms"] = row_norms
         if isinstance(cached.get("artifact_stats"), dict):
             cached["artifact_stats"]["vectors"] = pre_stat
         _GENERATION_CACHE.move_to_end(cache_key)
@@ -453,8 +436,8 @@ def _matrix(index, manifest, identity):
         raise
     if sha256_hex != artifact.sha256:
         raise ValueError("VECTOR_CHANGED")
-    matrix, row_norms = _open_verified_memmap(vec_path, byte_count, len(identity.expected_coverage), pre_stat)
-    _store_cached_matrix(cache_key, matrix, row_norms, pre_stat)
+    matrix = _open_verified_memmap(vec_path, byte_count, len(identity.expected_coverage), pre_stat)
+    _store_cached_matrix(cache_key, matrix, pre_stat)
     return matrix
 
 
@@ -493,14 +476,99 @@ def validate_library_query(query, top_k):
         raise ValueError("LIBRARY_QUERY_TOO_LONG")
 
 
-def _validate_search_client(identity, client):
-    if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
-        from .personal_production import production_release
-        from .personal_model_client import PersonalModelExecutionClient
-        if type(client) is not PersonalModelExecutionClient or client._release != production_release():
-            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-    elif getattr(getattr(client, "_release", None), "production_images", False):
+def compatibility_digest(identity) -> str:
+    """Compute canonical compatibility SHA-256 over space, policy, and runtime identity."""
+    return hashlib.sha256(
+        canonical_bytes({
+            "video_space_id": identity.video_space_id,
+            "video_policy_id": identity.video_policy_id,
+            "runtime_identity": identity.runtime_identity,
+        })
+    ).hexdigest()
+
+
+_SCORE_ERROR_MAP = {
+    "VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID": "QUERY_VECTOR_INVALID",
+    "VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID": "LIBRARY_VECTOR_INVALID",
+    "VIDEO_RETRIEVAL_SCORE_NONFINITE": "LIBRARY_VECTOR_INVALID",
+    "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE": "LIBRARY_CLIENT_PROFILE_MISMATCH",
+}
+
+
+def _binding_from_space(runtime_identity, video_space_id, space):
+    from .video_retrieval import video_space_binding_from_space
+
+    try:
+        return video_space_binding_from_space(
+            runtime_identity, space, video_space_id=video_space_id,
+        )
+    except ValueError as exc:
+        if str(exc) == "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE":
+            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH") from exc
+        raise
+
+
+def _production_space_binding():
+    from .personal_production import production_profile
+    from .video_retrieval import video_space_binding_from_space
+
+    space, _policy, runtime_identity = production_profile()
+    return video_space_binding_from_space(runtime_identity, space)
+
+
+def _synthetic_client_binding(client):
+    from .video_retrieval import VideoSpaceBinding
+
+    explicit = getattr(client, "video_space_binding", None)
+    if isinstance(explicit, VideoSpaceBinding):
+        return explicit
+    video_space_id = getattr(client, "video_space_id", None)
+    if video_space_id is None:
+        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+    return _binding_from_space(
+        getattr(client, "runtime_identity", None),
+        video_space_id,
+        getattr(client, "space", None),
+    )
+
+
+def _require_production_client(client):
+    from .personal_production import production_release
+    from .personal_model_client import PersonalModelExecutionClient
+
+    if type(client) is not PersonalModelExecutionClient:
+        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+    if client._release != production_release():
+        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+    return _production_space_binding()
+
+
+def _resolve_search_binding(identity, client):
+    generation = getattr(identity, "generation", None)
+    mode = getattr(generation, "get", lambda _k: None)("qualification_mode")
+    if mode == "PERSONAL_LOCAL":
+        return _require_production_client(client)
+    if getattr(getattr(client, "_release", None), "production_images", False):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+    if mode != "SYNTHETIC":
+        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+    return _synthetic_client_binding(client)
+
+
+def _validate_search_compatibility(identity, binding):
+    from .video_retrieval import validate_video_space_compatibility
+
+    try:
+        validate_video_space_compatibility(
+            getattr(identity, "runtime_identity", None),
+            getattr(identity, "video_space_id", None),
+            getattr(identity, "space", None),
+            binding,
+        )
+    except ValueError as exc:
+        if str(exc) == "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE":
+            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH") from exc
+        raise
 
 
 def _pin_cached_matrix(cache_key, matrix):
@@ -508,8 +576,8 @@ def _pin_cached_matrix(cache_key, matrix):
         cached = _GENERATION_CACHE.get(cache_key)
         if cached is not None and cached.get("matrix") is matrix:
             cached["in_use"] = cached.get("in_use", 0) + 1
-            return cached, cached.get("row_norms")
-    return None, None
+            return cached
+    return None
 
 
 def _unpin_cached_matrix(pinned_entry):
@@ -520,30 +588,35 @@ def _unpin_cached_matrix(pinned_entry):
         if pinned_entry.get("evicted") and pinned_entry["in_use"] == 0:
             evicted_matrix = pinned_entry.get("matrix")
             pinned_entry["matrix"] = None
-            pinned_entry["row_norms"] = None
             _close_memmap(evicted_matrix)
 
 
-def _embed_query_vector(client, query, expected_dim):
+def _parse_query_vector(query_batch, dimension):
     import numpy as np
 
-    text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
-    text_norm = float(np.linalg.norm(text))
-    invalid_shape = text.shape != (1, expected_dim)
-    if invalid_shape or not np.isfinite(text).all() or not np.isclose(text_norm, 1.0, atol=1e-6):
+    try:
+        text = np.asarray(query_batch, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("QUERY_VECTOR_INVALID") from exc
+    if text.shape != (1, dimension):
         raise ValueError("QUERY_VECTOR_INVALID")
-    return text[0], text_norm
+    return text[0]
 
 
-def _chunked_cosine_scores(matrix, text_vec, text_norm, lengths):
+def _score_search_vectors(query_batch, matrix, binding):
     import numpy as np
+    from .video_retrieval import score_video_window_vectors
 
-    n_rows = matrix.shape[0]
-    dots = np.empty(n_rows, dtype=np.float64)
-    for start in range(0, n_rows, _SEARCH_CHUNK_ROWS):
-        end = min(start + _SEARCH_CHUNK_ROWS, n_rows)
-        dots[start:end] = np.asarray(matrix[start:end], dtype=np.float64) @ text_vec
-    return np.clip(dots / (lengths * text_norm), -1.0, 1.0)
+    query_vec = _parse_query_vector(query_batch, binding.dimension)
+    try:
+        scored = score_video_window_vectors(query_vec, matrix, binding)
+    except ValueError as exc:
+        translated = _SCORE_ERROR_MAP.get(str(exc))
+        if translated is not None:
+            raise ValueError(translated) from exc
+        raise
+    scores = np.fromiter((score for score, _ordinal in scored), dtype=np.float64, count=len(scored))
+    return np.clip(scores, -1.0, 1.0)
 
 
 def _select_candidate_rows(scores, expected_coverage, top_k):
@@ -612,38 +685,28 @@ def _materialize_search_hits(identity, scores, candidate_rows, top_k):
 
 def search(index, library_id, jobs, client, query, *, top_k):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
-    import numpy as np
-
     validate_library_query(query, top_k)
     manifest, identity = completed_generation(index, library_id, jobs)
-    _validate_search_client(identity, client)
+    binding = _resolve_search_binding(identity, client)
+    _validate_search_compatibility(identity, binding)
     matrix = _matrix(index, manifest, identity)
     cache_key = (str(index.resolve()), library_id, manifest.sha256)
-    pinned_entry, cached_norms = _pin_cached_matrix(cache_key, matrix)
+    pinned_entry = _pin_cached_matrix(cache_key, matrix)
     try:
-        text_vec, text_norm = _embed_query_vector(client, query, matrix.shape[1])
-        lengths = cached_norms if cached_norms is not None else _compute_row_norms(matrix)
-        if not np.isfinite(lengths).all() or np.any(lengths == 0):
-            raise ValueError("LIBRARY_VECTOR_INVALID")
-        scores = _chunked_cosine_scores(matrix, text_vec, text_norm, lengths)
+        scores = _score_search_vectors(client.embed_texts([query], timeout=10), matrix, binding)
     finally:
         _unpin_cached_matrix(pinned_entry)
     candidate_rows = _select_candidate_rows(scores, identity.expected_coverage, top_k)
     hits = _materialize_search_hits(identity, scores, candidate_rows, top_k)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
-    compatibility_sha256 = hashlib.sha256(
-        canonical_bytes({
-            "video_space_id": identity.video_space_id,
-            "video_policy_id": identity.video_policy_id,
-            "runtime_identity": identity.runtime_identity,
-        })
-    ).hexdigest()
+    query_id = f"q-{query_sha256[:16]}"
+    compatibility_sha256 = compatibility_digest(identity)
     return dict(
         generation=manifest.sha256,
         generation_id=identity.video_generation_id,
         revision_id=identity.video_revision_id,
         library_id=library_id,
-        query_id=f"q-{query_sha256[:16]}",
+        query_id=query_id,
         query_sha256=query_sha256,
         snapshot_sha256=manifest.sha256,
         compatibility_sha256=compatibility_sha256,
