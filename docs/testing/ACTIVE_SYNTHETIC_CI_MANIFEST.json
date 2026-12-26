@@ -692,6 +692,11 @@
       "shard": "adversarial-and-scripts"
     },
     {
+      "test_path": "tests/retrieval_quality/test_metrics_v2.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
       "test_path": "tests/retrieval_quality/test_review_input.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
