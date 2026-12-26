@@ -5,6 +5,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -28,6 +29,16 @@ def _runtime():
         semantic_space=fake_semantic_space(),
         fake=False,
         runtime_identity="test-injected-semantic-runtime/v1",
+    )
+
+
+def _injected_stream_runtime():
+    runtime = _runtime()
+    return replace(
+        runtime,
+        semantic_space=replace(
+            runtime.semantic_space, model_identity="vip-fvs-injected-synthetic-test"
+        ),
     )
 
 
@@ -182,7 +193,7 @@ def test_prepare_real_source_carries_persisted_audio_first_video_stream(
         (0, "audio"), (1, "video")
     ]
 
-    runtime = _runtime()
+    runtime = _injected_stream_runtime()
     index_root = tmp_path / "index"
     output_root = tmp_path / "output"
     from persistent_local_index.model_space import build_generation_spec

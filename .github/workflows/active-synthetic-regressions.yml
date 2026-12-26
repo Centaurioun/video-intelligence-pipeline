@@ -1,0 +1,165 @@
+name: Active synthetic regressions — manifest-driven tiered CI (3.11 / 3.14)
+
+# Finding ID: VIP-EQ-001 (Rank 1 — manifest-driven tiered CI workflow with coverage-drift gate)
+#
+# Enforces 100% classification of active non-parked `tests/**/test_*.py` modules
+# (excluding parked `tests/gate3/` per project charter) via
+# `docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json`.
+#
+# Proportionate coverage & workflow boundaries:
+# - Preserves all 6 existing workflows byte-identical to `main`, including
+#   `python-synthetic-smoke.yml` and `canonical-history-regressions.yml`.
+# - Modules already executed by directory-level workflows (`tests/gate0` in
+#   `gate0-broad-synthetic-regressions.yml`, `tests/gate2` in
+#   `gate2-receipt-report-regressions.yml`) are audited fail-closed under
+#   `linux-dedicated-workflow` rather than duplicated here.
+# - Python dependencies are installed strictly from the SHA-256 pinned lockfile
+#   `requirements/ci-synthetic.lock` (per PR #445); `ffmpeg`/`ffprobe` are
+#   runner-provided OS binaries whose resolved versions are logged.
+# - Optional macOS native execution is excluded until a separately authorized
+#   safe synthetic/read-only native subset is established.
+# - All jobs fail closed without failure-masking directives or process-substitution
+#   exit-status masking.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: active-synthetic-regressions-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  manifest-audit:
+    name: Manifest coverage-drift gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Audit active non-parked test manifest (fail-closed)
+        run: |
+          python scripts/audit_active_synthetic_ci_manifest.py audit \
+            --repo-root . \
+            --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json
+
+  linux-synthetic-fast:
+    name: Linux fast (${{ matrix.shard }}) / Python ${{ matrix.python-version }}
+    needs: manifest-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.14']
+        shard:
+          - adversarial-and-scripts
+          - vip-controller-and-gate1
+          - vip-fvs-unit
+          - vip-fvs-integration-fast
+
+    steps:
+      - name: Check out repository with preserved history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements/ci-synthetic.lock
+
+      - name: Install pinned synthetic CI prerequisites only (no model weights or authentic media)
+        run: |
+          python -m pip install -r requirements/ci-synthetic.lock
+          python -m pip list
+
+      - name: Resolve and validate manifest shard ${{ matrix.shard }}, then run pytest
+        shell: bash
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          set -euo pipefail
+          shard_list_file="$(mktemp)"
+          trap 'rm -f "$shard_list_file"' EXIT
+          python scripts/audit_active_synthetic_ci_manifest.py list-shard \
+            --repo-root . \
+            --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
+            --shard "${{ matrix.shard }}" \
+            --output-file "$shard_list_file"
+          test -s "$shard_list_file"
+          mapfile -t shard_tests < "$shard_list_file"
+          test "${#shard_tests[@]}" -gt 0
+          for test_path in "${shard_tests[@]}"; do
+            test -f "$test_path"
+          done
+          python -m pytest -q "${shard_tests[@]}"
+
+  linux-synthetic-media:
+    name: Linux media (runner FFmpeg) / Python ${{ matrix.python-version }}
+    needs: manifest-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.14']
+
+    steps:
+      - name: Check out repository with preserved history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements/ci-synthetic.lock
+
+      - name: Verify or install runner-provided FFmpeg and FFprobe (not pip-pinned)
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg
+          command -v ffprobe
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Install pinned synthetic CI prerequisites only (no model weights or authentic media)
+        run: |
+          python -m pip install -r requirements/ci-synthetic.lock
+          python -m pip list
+
+      - name: Resolve and validate manifest shard linux-synthetic-media, then run pytest
+        shell: bash
+        env:
+          PYTHONPATH: src:experiments:scripts
+        run: |
+          set -euo pipefail
+          shard_list_file="$(mktemp)"
+          trap 'rm -f "$shard_list_file"' EXIT
+          python scripts/audit_active_synthetic_ci_manifest.py list-shard \
+            --repo-root . \
+            --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
+            --shard linux-synthetic-media \
+            --output-file "$shard_list_file"
+          test -s "$shard_list_file"
+          mapfile -t shard_tests < "$shard_list_file"
+          test "${#shard_tests[@]}" -gt 0
+          for test_path in "${shard_tests[@]}"; do
+            test -f "$test_path"
+          done
+          python -m pytest -q "${shard_tests[@]}"

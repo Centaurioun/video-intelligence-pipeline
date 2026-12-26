@@ -7,6 +7,7 @@ their native contracts.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 import errno
 import hashlib
@@ -16,6 +17,7 @@ from pathlib import Path
 import re
 import secrets
 import stat
+from types import MappingProxyType
 from typing import Any, Sequence
 
 from gate0.canonical_json import canonical_bytes
@@ -434,7 +436,7 @@ class MultiSourceManifest:
     def __post_init__(self) -> None:
         if self.schema_version not in _VALID_MANIFEST_SCHEMAS:
             raise ValueError("manifest schema mismatch")
-        if not isinstance(self.entries, tuple) or not self.entries or any(not isinstance(e, SourceManifestEntry) for e in self.entries):
+        if type(self.entries) is not tuple or not self.entries or any(type(e) is not SourceManifestEntry for e in self.entries):
             raise ValueError("entries must be a non-empty tuple of SourceManifestEntry")
         if len({entry.revision_id for entry in self.entries}) != len(self.entries):
             raise ValueError("duplicate revision_id")
@@ -456,6 +458,103 @@ class MultiSourceManifest:
         locator_text = str(locator)
         return next((entry for entry in self.entries
                      if str(entry.source_path) == locator_text and entry.source_sha256 == source_sha256), None)
+
+
+def _expected_manifest_digest(manifest: MultiSourceManifest) -> str:
+    body = _manifest_body(manifest.entries, schema_version=manifest.schema_version)
+    return hashlib.sha256(_canonical_manifest_bytes(body)).hexdigest()
+
+
+def _build_manifest_lookup_maps(
+    entries: tuple[SourceManifestEntry, ...],
+) -> tuple[
+    dict[tuple[str, str], tuple[SourceManifestEntry, ...]],
+    dict[str, tuple[SourceManifestEntry, ...]],
+]:
+    by_loc_sha: dict[tuple[str, str], list[SourceManifestEntry]] = {}
+    by_sha: dict[str, list[SourceManifestEntry]] = {}
+    for entry in entries:
+        by_loc_sha.setdefault((str(entry.source_path), entry.source_sha256), []).append(entry)
+        by_sha.setdefault(entry.source_sha256, []).append(entry)
+    return (
+        {key: tuple(items) for key, items in by_loc_sha.items()},
+        {key: tuple(items) for key, items in by_sha.items()},
+    )
+
+
+def _validate_indexed_manifest_digest(manifest: MultiSourceManifest, manifest_digest: str) -> None:
+    expected = _expected_manifest_digest(manifest)
+    if manifest.manifest_digest != expected or manifest_digest != expected:
+        raise ValueError("manifest digest mismatch")
+
+
+def _validate_indexed_manifest_maps(
+    entries: tuple[SourceManifestEntry, ...],
+    entries_by_locator_and_sha256: Mapping[tuple[str, str], tuple[SourceManifestEntry, ...]],
+    entries_by_sha256: Mapping[str, tuple[SourceManifestEntry, ...]],
+) -> tuple[
+    Mapping[tuple[str, str], tuple[SourceManifestEntry, ...]],
+    Mapping[str, tuple[SourceManifestEntry, ...]],
+]:
+    if not isinstance(entries_by_locator_and_sha256, Mapping):
+        raise TypeError("entries_by_locator_and_sha256 must be a Mapping")
+    if not isinstance(entries_by_sha256, Mapping):
+        raise TypeError("entries_by_sha256 must be a Mapping")
+    expected_by_loc_sha, expected_by_sha = _build_manifest_lookup_maps(entries)
+    if dict(entries_by_locator_and_sha256) != expected_by_loc_sha:
+        raise ValueError("indexed manifest lookup maps mismatch")
+    if dict(entries_by_sha256) != expected_by_sha:
+        raise ValueError("indexed manifest lookup maps mismatch")
+    return MappingProxyType(expected_by_loc_sha), MappingProxyType(expected_by_sha)
+
+
+@dataclass(frozen=True)
+class IndexedMultiSourceManifest:
+    """Immutable indexed lookup view bound to a cryptographically verified MultiSourceManifest."""
+
+    manifest: MultiSourceManifest
+    manifest_digest: str
+    entries_by_locator_and_sha256: Mapping[tuple[str, str], tuple[SourceManifestEntry, ...]]
+    entries_by_sha256: Mapping[str, tuple[SourceManifestEntry, ...]]
+
+    def __post_init__(self) -> None:
+        if type(self.manifest) is not MultiSourceManifest:
+            raise TypeError("manifest must be MultiSourceManifest")
+        _validate_indexed_manifest_digest(self.manifest, self.manifest_digest)
+        frozen_by_loc_sha, frozen_by_sha = _validate_indexed_manifest_maps(
+            self.manifest.entries,
+            self.entries_by_locator_and_sha256,
+            self.entries_by_sha256,
+        )
+        object.__setattr__(self, "entries_by_locator_and_sha256", frozen_by_loc_sha)
+        object.__setattr__(self, "entries_by_sha256", frozen_by_sha)
+
+    @classmethod
+    def from_manifest(cls, manifest: MultiSourceManifest) -> IndexedMultiSourceManifest:
+        """Build an immutable indexed wrapper from a verified MultiSourceManifest."""
+        if type(manifest) is not MultiSourceManifest:
+            raise TypeError("manifest must be MultiSourceManifest")
+        by_loc_sha, by_sha = _build_manifest_lookup_maps(manifest.entries)
+        return cls(
+            manifest=manifest,
+            manifest_digest=manifest.manifest_digest,
+            entries_by_locator_and_sha256=MappingProxyType(by_loc_sha),
+            entries_by_sha256=MappingProxyType(by_sha),
+        )
+
+    def find_entry(self, locator: str | Path, source_sha256: str) -> SourceManifestEntry | None:
+        """Find only an exact locator and byte-digest pair in O(1); do not normalize locators."""
+        matches = self.entries_by_locator_and_sha256.get((str(locator), source_sha256), ())
+        return matches[0] if len(matches) == 1 else None
+
+    def entries_for_sha256(self, source_sha256: str) -> tuple[SourceManifestEntry, ...]:
+        """Return all manifest entries matching ``source_sha256`` in O(1)."""
+        return self.entries_by_sha256.get(source_sha256, ())
+
+
+def index_multi_source_manifest(manifest: MultiSourceManifest) -> IndexedMultiSourceManifest:
+    """Build an immutable IndexedMultiSourceManifest for repeated retrieval calls."""
+    return IndexedMultiSourceManifest.from_manifest(manifest)
 
 
 _MULTI_SOURCE_SCHEMA = MULTI_SOURCE_MANIFEST_V1_SCHEMA

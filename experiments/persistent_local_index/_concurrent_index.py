@@ -149,13 +149,14 @@ def _persist_prepared_chunks(
 def _commit_prepared_body(prepared: PreparedSource, ctx: ConcurrentIndexContext):
     import persistent_local_index.indexer as idx_mod
 
-    if prepared.error is not None:
-        raise prepared.error
     obs = prepared.observation
     fp = prepared.initial_fingerprint
-    existing = idx_mod._reuse_if_complete(ctx.generation, ctx.spec, prepared.video, obs, fp)
-    if existing is not None:
-        return existing
+    if obs is not None and fp is not None:
+        existing = idx_mod._reuse_if_complete(ctx.generation, ctx.spec, prepared.video, obs, fp)
+        if existing is not None:
+            return existing
+    if prepared.error is not None:
+        raise prepared.error
     req = SourceDecodeRequest(
         snapshot=prepared.staging / "source.snapshot",
         staging=prepared.staging,
@@ -226,7 +227,7 @@ def index_inputs_concurrent(
             queue.submit_next()
         for commit_index in range(len(discovered)):
             prepared = queue.pop_result(commit_index)
-            queue.submit_next()
             results.append(_commit_prepared_source(prepared, ctx))
             memory_gate.notify_released()
+            queue.submit_next()
     return tuple(results)

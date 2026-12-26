@@ -44,7 +44,7 @@ public enum AuthorityKeyStore {
         guard display.grantID == grantID, display.purpose == purpose else { throw AuthorityRefusal.invalidInput }
         let digest = SHA256.hash(data: message).map { String(format: "%02x", $0) }.joined()
         try confirmOnTerminal(
-            "Sign \(purpose) grant \(grantID); payload SHA-256 \(digest). Caller summary (untrusted): \(scopeSummary). Exact signed Package 1 payload follows:\n\(display.exactPayloadText)\nType SIGN \(digest) to continue:",
+            "Sign \(purpose) grant \(grantID); payload SHA-256 \(digest). Caller summary (untrusted): \(scopeSummary). Exact signed Package 1 payload (terminal-safe display) follows:\n\(display.terminalDisplayPayloadText)\nType SIGN \(digest) to continue:",
             expected: "SIGN \(digest)"
         )
         let key = try privateKey(keyReference: keyReference, reason: "Sign VIP source-authority grant \(grantID) (\(purpose))")
@@ -164,8 +164,12 @@ public enum AuthorityKeyStore {
         fclose(tty)
     }
 
-    private static func validDisplayText(_ value: String, limit: Int) -> Bool {
-        !value.isEmpty && value.utf8.count <= limit && !value.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
+    static func validDisplayText(_ value: String, limit: Int) -> Bool {
+        !value.isEmpty
+            && value.utf8.count <= limit
+            && !value.unicodeScalars.contains(where: {
+                CharacterSet.controlCharacters.contains($0) || AuthorityCrypto.isUnsafeTerminalScalar($0)
+            })
     }
 
     private static func isAuthenticationCancellation(_ error: Unmanaged<CFError>?) -> Bool {
