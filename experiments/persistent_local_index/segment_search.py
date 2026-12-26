@@ -107,11 +107,12 @@ def score_query_batch(
     verify_segments_on_read: bool = False,
 ) -> list[np.ndarray]:
     """Score a batch of queries, verifying segment bytes at most once when requested."""
-    return [
-        score_fn(
-            matrix,
-            query_matrix[index],
-            verify_segments=(verify_segments_on_read and index == 0),
-        )
-        for index in range(int(query_matrix.shape[0]))
-    ]
+    count = int(query_matrix.shape[0])
+    if not count:
+        return []
+    first = (
+        score_fn(matrix, query_matrix[0], verify_segments=True)
+        if verify_segments_on_read
+        else score_fn(matrix, query_matrix[0])
+    )
+    return [first, *(score_fn(matrix, query_matrix[i]) for i in range(1, count))]

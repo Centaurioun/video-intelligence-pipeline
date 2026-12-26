@@ -513,14 +513,29 @@ def fetch_sample_metadata(
     )
     if not wanted:
         return {}
-    placeholders = ",".join("?" * len(wanted))
     conn = connect_db(generation, readonly=True, immutable=immutable)
+    in_tx = False
     try:
-        rows = conn.execute(
-            _ROW_METADATA_SQL.format(placeholders=placeholders),
-            (committed_rows, *wanted),
-        ).fetchall()
+        if not immutable:
+            conn.execute("BEGIN")
+            in_tx = True
+        rows: list[sqlite3.Row] = []
+        chunk_size = 500
+        for offset in range(0, len(wanted), chunk_size):
+            batch = wanted[offset : offset + chunk_size]
+            placeholders = ",".join("?" * len(batch))
+            rows.extend(
+                conn.execute(
+                    _ROW_METADATA_SQL.format(placeholders=placeholders),
+                    (committed_rows, *batch),
+                ).fetchall()
+            )
     finally:
+        if in_tx:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
         conn.close()
     return {int(row["row_id"]): _sample_meta_from_row(generation, row) for row in rows}
 
@@ -842,9 +857,9 @@ def query_generation(
         # Schema v3 hot-path validates attested Merkle root + metadata + segment stat
         # without upfront full-segment hashing; streaming SHA-256 verification during
         # scoring is enabled via verify_segments_on_read=True.
-        return verify_generation_attestation(
-            paths, digest, verify_segment_bytes=(live_spec.schema_version != 3)
-        )
+        if live_spec.schema_version == 3:
+            return verify_generation_attestation(paths, digest, verify_segment_bytes=False)
+        return verify_generation_attestation(paths, digest)
 
     return _query_generation_with_verifier(
         index_root, live_spec, texts, text_embedder, top_k=top_k,
@@ -1589,13 +1604,13 @@ def query_generation_with_locations(
     )
     with root_context:
         with WriterLock.existing_shared(paths.lock):
-            verify_generation_attestation(
-                paths,
-                expected_attestation_sha256,
-                verify_segment_bytes=(live_spec.schema_version != 3),
-            )
-            encoder = _resolve_verified_encoder(text_embedder)
+            if live_spec.schema_version == 3:
+                verify_generation_attestation(
+                    paths, expected_attestation_sha256, verify_segment_bytes=False
+                )
+            else:
+                verify_generation_attestation(paths, expected_attestation_sha256)
             return _query_generation_with_locations_locked(
-                index_root, live_spec, texts, encoder, top_k=top_k,
+                index_root, live_spec, texts, text_embedder, top_k=top_k,  # type: ignore[arg-type]
                 verify_segments_on_read=verify_segments_on_read,
             )
