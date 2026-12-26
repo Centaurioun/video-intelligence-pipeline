@@ -22,9 +22,36 @@ from vip_fvs.personal_delivery import (
 )
 from vip_fvs.personal_library_jobs import JobStore
 from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+from vip_fvs.video_retrieval import VideoSpaceBinding, derive_video_space_id
+
+
+def _harness_binding() -> tuple[dict[str, object], VideoSpaceBinding]:
+    space = VideoSpaceBinding(
+        runtime_identity="runtime_harness",
+        video_space_id="placeholder",
+        model_identity="synthetic-harness-model",
+        processor_identity="synthetic-harness-processor",
+        encoder_contract_id="synthetic-harness-encoder",
+        dimension=2,
+    ).canonical_space()
+    space_id = derive_video_space_id(space)
+    binding = VideoSpaceBinding(
+        runtime_identity="runtime_harness",
+        video_space_id=space_id,
+        model_identity="synthetic-harness-model",
+        processor_identity="synthetic-harness-processor",
+        encoder_contract_id="synthetic-harness-encoder",
+        dimension=2,
+    )
+    return space, binding
+
+
+_HARNESS_SPACE, _HARNESS_BINDING = _harness_binding()
 
 
 class _StubTextClient:
+    video_space_binding = _HARNESS_BINDING
+
     def embed_texts(self, texts, timeout=10):
         return [[1.0, 0.0] for _ in texts]
 
@@ -78,9 +105,10 @@ def _make_generation(tag: str, windows: tuple[dict, ...], rows: list[list[float]
         generation={"qualification_mode": "SYNTHETIC"},
         video_generation_id=gen_id,
         video_revision_id=f"rev_{tag}",
-        video_space_id=f"space_{tag}",
+        video_space_id=_HARNESS_BINDING.video_space_id,
         video_policy_id=f"policy_{tag}",
-        runtime_identity=f"runtime_{tag}",
+        runtime_identity=_HARNESS_BINDING.runtime_identity,
+        space=_HARNESS_SPACE,
         declared_inventory=declared,
         expected_coverage=windows,
     )
