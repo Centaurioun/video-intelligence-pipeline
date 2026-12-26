@@ -256,15 +256,37 @@ def _verify_image_bytes(
         raise ValueError("VISUAL_EVIDENCE_IMAGE_MISMATCH")
 
 
+def _lookup_session_history(
+    resolved: ResolvedCandidate,
+    session_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None,
+) -> tuple[Mapping[str, Any] | None, bool]:
+    if session_history is None:
+        return None, False
+    cand = resolved.identity
+    if isinstance(cand, PointCandidateIdentity):
+        hist = session_history.get(cand.point_key)
+        is_amb = hist is not None and hist.get("retrieval_history_status") == "AMBIGUOUS"
+        return hist, is_amb
+    wf = cand.window_fingerprint
+    occ_id = resolved.authoritative_occurrence_id
+    keys: list[str | tuple[str, str]] = []
+    if isinstance(occ_id, str) and occ_id:
+        keys.append((wf, occ_id))
+    keys.append(wf)
+    entries = [session_history[k] for k in keys if k in session_history]
+    if any(e.get("retrieval_history_status") == "AMBIGUOUS" for e in entries):
+        return None, True
+    return (entries[0] if entries else None), False
+
+
 def _retrieval_evidence_block(
     resolved: ResolvedCandidate,
-    session_history: Mapping[str, Mapping[str, Any]] | None,
+    session_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None,
 ) -> tuple[dict[str, Any], bool]:
     """Build retrieval provenance strictly from trusted session history matching full identity (R63-05)."""
     cand = resolved.identity
-    key = cand.point_key if isinstance(cand, PointCandidateIdentity) else cand.window_fingerprint
-    hist = session_history.get(key) if session_history is not None else None
-    if hist is not None and hist.get("retrieval_history_status") == "AMBIGUOUS":
+    hist, is_ambiguous = _lookup_session_history(resolved, session_history)
+    if is_ambiguous:
         return (
             {
                 "evidence_class": None,

@@ -794,8 +794,17 @@ def build_visual_evidence_tool(
     return inspect_visual_evidence_tool
 
 
+def _video_hit_history_key(
+    window_fingerprint: str,
+    occurrence_id: object,
+) -> str | tuple[str, str]:
+    if isinstance(occurrence_id, str) and occurrence_id:
+        return (window_fingerprint, occurrence_id)
+    return window_fingerprint
+
+
 def _record_session_retrieval_hits(
-    session_history: dict[str, dict[str, object]],
+    session_history: dict[str | tuple[str, str], dict[str, object]],
     *,
     query: str,
     response: Mapping[str, object],
@@ -841,19 +850,21 @@ def _record_session_retrieval_hits(
     for idx, hit in enumerate(response.get("hits", ()), start=1):
         if not isinstance(hit, Mapping):
             continue
-        key = hit.get("window_fingerprint")
-        if not isinstance(key, str) or not key:
+        wf = hit.get("window_fingerprint")
+        if not isinstance(wf, str) or not wf:
             continue
         occ_bindings = hit.get("occurrence_bindings", ())
         first_occ = occ_bindings[0] if isinstance(occ_bindings, (list, tuple)) and occ_bindings and isinstance(occ_bindings[0], Mapping) else {}
-        _store_session_retrieval_history(session_history, key, {
+        hit_occ_id = hit.get("occurrence_id")
+        history_key = _video_hit_history_key(wf, hit_occ_id)
+        _store_session_retrieval_history(session_history, history_key, {
             "generation_id": hit.get("generation_id"),
             "index_revision_id": hit.get("revision_id"),
             "video_space_id": hit.get("video_space_id"),
             "profile_fingerprint": hit.get("profile_fingerprint"),
-            "window_fingerprint": key,
+            "window_fingerprint": wf,
             "source_revision_id": hit.get("source_revision_id") or first_occ.get("source_revision_id"),
-            "occurrence_id": hit.get("occurrence_id") or first_occ.get("occurrence_id"),
+            "occurrence_id": hit_occ_id or first_occ.get("occurrence_id"),
             "occurrence_bindings": occ_bindings,
             "original_query": query,
             "rank": hit.get("rank", idx),
@@ -866,8 +877,8 @@ def _record_session_retrieval_hits(
 
 
 def _store_session_retrieval_history(
-    session_history: dict[str, dict[str, object]],
-    key: str,
+    session_history: dict[str | tuple[str, str], dict[str, object]],
+    key: str | tuple[str, str],
     record: dict[str, object],
 ) -> None:
     """Keep one unambiguous provenance row per identity; conflicts permanently abstain."""
