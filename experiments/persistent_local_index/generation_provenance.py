@@ -119,21 +119,31 @@ def _is_legacy_v1_finding_approved(finding: str) -> bool:
     return not any(token in normalized for token in _LEGACY_V1_ADVERSE_TOKENS)
 
 
+def _validate_v2_verdict(att: Mapping[str, object]) -> None:
+    if "verdict" not in att:
+        raise ValueError("ATTESTATION_SHAPE_INVALID")
+    if _parse_review_verdict(att["verdict"]) is not ReviewVerdict.APPROVED:
+        raise ValueError("ATTESTATION_VERDICT_NOT_APPROVED")
+
+
+def _validate_legacy_v1_verdict(
+    att: Mapping[str, object], *, allow_legacy_v1: bool
+) -> None:
+    if not allow_legacy_v1:
+        raise ValueError("ATTESTATION_CONTRACT_V1_REFUSED")
+    if not _is_legacy_v1_finding_approved(str(att["finding"])):
+        raise ValueError("ATTESTATION_VERDICT_NOT_APPROVED")
+
+
 def _validate_attestation_verdict(
     att: Mapping[str, object], *, allow_legacy_v1: bool
 ) -> None:
     version = att.get("attestation_contract_version")
     if version == ATTESTATION_CONTRACT_VERSION:
-        if "verdict" not in att:
-            raise ValueError("ATTESTATION_SHAPE_INVALID")
-        if _parse_review_verdict(att["verdict"]) is not ReviewVerdict.APPROVED:
-            raise ValueError("ATTESTATION_VERDICT_NOT_APPROVED")
+        _validate_v2_verdict(att)
         return
     if version == 1:
-        if not allow_legacy_v1:
-            raise ValueError("ATTESTATION_CONTRACT_V1_REFUSED")
-        if not _is_legacy_v1_finding_approved(str(att["finding"])):
-            raise ValueError("ATTESTATION_VERDICT_NOT_APPROVED")
+        _validate_legacy_v1_verdict(att, allow_legacy_v1=allow_legacy_v1)
         return
     raise ValueError("ATTESTATION_REVIEW_EVIDENCE_INVALID")
 

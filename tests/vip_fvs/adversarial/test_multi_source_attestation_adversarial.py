@@ -132,7 +132,7 @@ def _seed_row_for_binding(paths, spec, binding) -> None:
 
 
 def _seal_attestation(
-    paths, spec, *, version: int = 2, verdict: str | None = "APPROVED", finding: str = "approved-synthetic-adv"
+    paths, spec, *, version: int = 2, verdict: str | None = "APPROVED"
 ) -> str:
     conn = sqlite3.connect(paths.database)
     try:
@@ -161,7 +161,7 @@ def _seal_attestation(
     attestation = {
         "attestation_contract_version": version, "generation_id": spec.generation_id,
         "artifact_revision": 1, "receipt_sha256": receipt_sha, "artifacts": artifacts,
-        "reviewer_identity": "adv-reviewer", "finding": finding,
+        "reviewer_identity": "adv-reviewer", "finding": "approved-synthetic-adv",
     }
     if verdict is not None:
         attestation["verdict"] = verdict

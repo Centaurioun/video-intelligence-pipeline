@@ -604,18 +604,41 @@ def _preflight_v2_index_tree(index_root: Path, spec: GenerationSpec) -> Path:
     return index_root / "generations" / spec.generation_id
 
 
-def _unchanged_inputs(
-    input_path: Path, index_root: Path, spec: GenerationSpec, base_attestation_sha256: str | None,
-) -> tuple[SourceIndexResult, ...] | None:
-    """Return a read-only no-op result while holding the existing generation locks."""
+def _preflight_unchanged_generation(
+    index_root: Path, spec: GenerationSpec
+) -> GenerationPaths | None:
     if assert_optional_no_symlink_dir(index_root, "INDEX_ROOT") is None:
         return None
     paths = validate_generation_tree_links(index_root, spec)
     if not paths.manifest.is_file() or not paths.lock.is_file():
         return None
+    preflight_generation_locks(paths, include_creation_lock=spec.schema_version == 2)
+    return paths
+
+
+def _prepare_existing_target(
+    index_root: Path, spec: GenerationSpec, base_attestation_sha256: str | None, *, trusted_v2: bool
+) -> GenerationPaths:
+    if not trusted_v2:
+        return generation_paths(index_root / "generations" / spec.generation_id)
+    generation = validate_generation_tree_links(index_root, spec)
+    if not generation.manifest.is_file():
+        raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
+    if not base_attestation_sha256:
+        raise ValueError("BASE_ATTESTATION_REQUIRED")
+    preflight_generation_locks(generation, include_creation_lock=True)
+    return generation
+
+
+def _unchanged_inputs(
+    input_path: Path, index_root: Path, spec: GenerationSpec, base_attestation_sha256: str | None,
+) -> tuple[SourceIndexResult, ...] | None:
+    """Return a read-only no-op result while holding the existing generation locks."""
+    paths = _preflight_unchanged_generation(index_root, spec)
+    if paths is None:
+        return None
     if spec.schema_version == 2 and not base_attestation_sha256:
         return None
-    preflight_generation_locks(paths, include_creation_lock=spec.schema_version == 2)
     root_lock = (WriterLock.existing_shared(paths.root.parent / ".creation.lock")
                  if spec.schema_version == 2 else nullcontext())
     with root_lock, WriterLock.existing_shared(paths.lock):
@@ -801,12 +824,9 @@ def _index_generation_lock(
 
     target = _preflight_v2_index_tree(index_root, spec)
     if target.exists():
-        if not (target / "manifest.json").is_file():
-            raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
-        if not base_attestation_sha256:
-            raise ValueError("BASE_ATTESTATION_REQUIRED")
-        generation = validate_generation_tree_links(index_root, spec)
-        preflight_generation_locks(generation, include_creation_lock=True)
+        generation = _prepare_existing_target(
+            index_root, spec, base_attestation_sha256, trusted_v2=True
+        )
         generations = target.parent
         root_lock = WriterLock.existing_exclusive(generations / ".creation.lock")
         root_lock.__enter__()
@@ -836,15 +856,9 @@ def _index_generation_lock(
     target_lock = None
     try:
         if target.exists():
-            if trusted_v2:
-                generation = validate_generation_tree_links(index_root, spec)
-                preflight_generation_locks(generation, include_creation_lock=True)
-            else:
-                generation = generation_paths(target)
-            if trusted_v2 and not (target / "manifest.json").is_file():
-                raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
-            if trusted_v2 and not base_attestation_sha256:
-                raise ValueError("BASE_ATTESTATION_REQUIRED")
+            generation = _prepare_existing_target(
+                index_root, spec, base_attestation_sha256, trusted_v2=trusted_v2
+            )
             target_lock = (
                 WriterLock.existing_exclusive(generation.lock)
                 if trusted_v2 else WriterLock.blocking_exclusive(generation.lock)
