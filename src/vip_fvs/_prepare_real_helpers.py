@@ -1,8 +1,9 @@
 """Private flat helpers for real model-space construction and prepare-real preflight."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 from .corpus_admission import (
     AdmissionBinding,
@@ -39,24 +40,41 @@ def digest_real_processor_assets(
         ) from exc
 
 
+def _reject_synthetic_prepare_admission(
+    output_root: Path,
+    synthetic_preflight: SyntheticPreflightContext | None,
+    admission_bindings: Sequence[AdmissionBinding] | None,
+) -> None:
+    if (synthetic_preflight is None) != (admission_bindings is None):
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    if synthetic_preflight is None:
+        return
+    assert admission_bindings is not None
+    require_synthetic_preflight(
+        synthetic_preflight,
+        bindings=admission_bindings,
+        operation="prepare-real",
+        output_root=output_root,
+    )
+    raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
+
+
+def _require_unbounded_pilot_snapshot(args: Any) -> None:
+    if not getattr(args, "allow_unbounded_local_pilot", False):
+        return
+    if not getattr(args, "preverified_snapshot_id", None):
+        raise SystemExit("UNBOUNDED_LOCAL_PILOT_REQUIRES_PREVERIFIED_SNAPSHOT_ID")
+
+
 def guard_prepare_real_preflight(
     args: Any,
     synthetic_preflight: SyntheticPreflightContext | None,
     admission_bindings: Sequence[AdmissionBinding] | None,
 ) -> None:
-    if synthetic_preflight is not None or admission_bindings is not None:
-        if synthetic_preflight is None or admission_bindings is None:
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        require_synthetic_preflight(
-            synthetic_preflight,
-            bindings=admission_bindings,
-            operation="prepare-real",
-            output_root=Path(args.output_root),
-        )
-        raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
-    allow_unbounded = getattr(args, "allow_unbounded_local_pilot", False)
-    if allow_unbounded and not getattr(args, "preverified_snapshot_id", None):
-        raise SystemExit("UNBOUNDED_LOCAL_PILOT_REQUIRES_PREVERIFIED_SNAPSHOT_ID")
+    _reject_synthetic_prepare_admission(
+        Path(args.output_root), synthetic_preflight, admission_bindings
+    )
+    _require_unbounded_pilot_snapshot(args)
 
 
 def load_and_check_prepare_authorization(args: Any) -> Any:
@@ -132,7 +150,11 @@ def require_prepare_semantic_space_authorization(
     args: Any, owner_authorization: Any, semantic_space: Any
 ) -> None:
     from persistent_local_index.model_space import semantic_space_id
-    from .pilot_authorization import PilotAuthorizationError, require_prepare_authorization
+
+    from .pilot_authorization import (
+        PilotAuthorizationError,
+        require_prepare_authorization,
+    )
 
     try:
         require_prepare_authorization(
