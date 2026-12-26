@@ -68,6 +68,121 @@ def _verify_line_checksum(parsed: Mapping[str, Any]) -> None:
         raise ValueError("sidecar line checksum mismatch")
 
 
+def _read_sidecar_lines(sidecar_path: Path) -> list[bytes]:
+    raw_bytes = sidecar_path.read_bytes()
+    if not raw_bytes:
+        raise ValueError("empty transition log")
+    if not raw_bytes.endswith(b"\n"):
+        raise ValueError("truncated transition log")
+    lines = raw_bytes[:-1].split(b"\n")
+    if not lines or any(not line for line in lines):
+        raise ValueError("empty line in transition log")
+    return lines
+
+
+def _validate_sidecar_header(raw_line: bytes, expected_identity: tuple[str, str, str, str]) -> None:
+    header_raw = json.loads(raw_line.decode("utf-8"))
+    if not isinstance(header_raw, dict) or set(header_raw) != _SIDECAR_HEADER_KEYS:
+        raise ValueError("sidecar header closed schema mismatch")
+    if header_raw["kind"] != "header" or header_raw["schema"] != SIDECAR_SCHEMA:
+        raise ValueError("sidecar header schema mismatch")
+    _verify_line_checksum(header_raw)
+    actual_identity = (
+        header_raw["previous_manifest_digest"],
+        header_raw["current_manifest_digest"],
+        header_raw["generation_id"],
+        header_raw["space_id"],
+    )
+    if actual_identity != expected_identity:
+        raise JournalRefusal("transition log identity mismatch")
+
+
+def _fold_single_transition(
+    entry: Mapping[str, Any],
+    by_id: Mapping[str, OperationRecord],
+    folded: dict[str, tuple[str, str | None]],
+) -> None:
+    if set(entry) != _SIDECAR_TRANSITION_KEYS:
+        raise ValueError("sidecar transition closed schema mismatch")
+    _verify_line_checksum(entry)
+    op_id = entry["operation_id"]
+    state = entry["state"]
+    error = entry["error"]
+    if not isinstance(op_id, str) or op_id not in by_id:
+        raise ValueError("unknown operation_id in transition log")
+    if not isinstance(state, str) or state not in _VALID_STATES:
+        raise ValueError("invalid transition state")
+    if error is not None and not isinstance(error, str):
+        raise ValueError("invalid transition error")
+    folded[op_id] = (state, error)
+
+
+def _validate_batch_op_id(
+    op_id: Any,
+    by_id: Mapping[str, OperationRecord],
+    seen: set[str],
+) -> str:
+    if not isinstance(op_id, str) or op_id not in by_id:
+        raise ValueError("invalid operation_id in batch transition")
+    if op_id in seen:
+        raise ValueError("duplicate operation_id in batch transition")
+    if by_id[op_id].action != "UNCHANGED":
+        raise ValueError("non-UNCHANGED operation in batch transition")
+    return op_id
+
+
+def _fold_batch_transition(
+    entry: Mapping[str, Any],
+    by_id: Mapping[str, OperationRecord],
+    folded: dict[str, tuple[str, str | None]],
+) -> None:
+    if set(entry) != _SIDECAR_BATCH_KEYS:
+        raise ValueError("sidecar batch transition closed schema mismatch")
+    _verify_line_checksum(entry)
+    op_ids = entry["operation_ids"]
+    state = entry["state"]
+    error = entry["error"]
+    if not isinstance(op_ids, list) or not op_ids:
+        raise ValueError("invalid batch operation_ids")
+    if state != "COMPLETE" or error is not None:
+        raise ValueError("invalid batch transition state")
+    seen: set[str] = set()
+    for raw_op_id in op_ids:
+        op_id = _validate_batch_op_id(raw_op_id, by_id, seen)
+        seen.add(op_id)
+        folded[op_id] = (state, error)
+
+
+def _fold_sidecar_entry(
+    raw_line: bytes,
+    by_id: Mapping[str, OperationRecord],
+    folded: dict[str, tuple[str, str | None]],
+) -> None:
+    entry = json.loads(raw_line.decode("utf-8"))
+    if not isinstance(entry, dict):
+        raise ValueError("sidecar line must be a JSON object")
+    kind = entry.get("kind")
+    if kind == "transition":
+        _fold_single_transition(entry, by_id, folded)
+    elif kind == "batch_transition":
+        _fold_batch_transition(entry, by_id, folded)
+    else:
+        raise ValueError("invalid sidecar record kind")
+
+
+def _apply_folded_transitions(
+    by_id: Mapping[str, OperationRecord],
+    folded: Mapping[str, tuple[str, str | None]],
+) -> None:
+    for op_id, (state, error) in folded.items():
+        record = by_id[op_id]
+        if record.state == "PENDING" and record.error is None:
+            record.state = state
+            record.error = error
+        elif (record.state, record.error) != (state, error):
+            raise JournalRefusal("transition log conflicts with compacted journal state")
+
+
 def _replay_sidecar(
     sidecar_path: Path,
     expected_identity: tuple[str, str, str, str],
@@ -75,82 +190,13 @@ def _replay_sidecar(
 ) -> None:
     """Validate and fold an append-only transition sidecar log onto base operations."""
     try:
-        raw_bytes = sidecar_path.read_bytes()
-        if not raw_bytes:
-            raise ValueError("empty transition log")
-        if not raw_bytes.endswith(b"\n"):
-            raise ValueError("truncated transition log")
-        lines = raw_bytes[:-1].split(b"\n")
-        if not lines or any(not line for line in lines):
-            raise ValueError("empty line in transition log")
-
-        header_raw = json.loads(lines[0].decode("utf-8"))
-        if not isinstance(header_raw, dict) or set(header_raw) != _SIDECAR_HEADER_KEYS:
-            raise ValueError("sidecar header closed schema mismatch")
-        if header_raw["kind"] != "header" or header_raw["schema"] != SIDECAR_SCHEMA:
-            raise ValueError("sidecar header schema mismatch")
-        _verify_line_checksum(header_raw)
-        actual_identity = (
-            header_raw["previous_manifest_digest"],
-            header_raw["current_manifest_digest"],
-            header_raw["generation_id"],
-            header_raw["space_id"],
-        )
-        if actual_identity != expected_identity:
-            raise JournalRefusal("transition log identity mismatch")
-
+        lines = _read_sidecar_lines(sidecar_path)
+        _validate_sidecar_header(lines[0], expected_identity)
         by_id = {record.operation_id: record for record in operations}
         folded: dict[str, tuple[str, str | None]] = {}
-
         for raw_line in lines[1:]:
-            entry = json.loads(raw_line.decode("utf-8"))
-            if not isinstance(entry, dict):
-                raise ValueError("sidecar line must be a JSON object")
-            kind = entry.get("kind")
-            if kind == "transition":
-                if set(entry) != _SIDECAR_TRANSITION_KEYS:
-                    raise ValueError("sidecar transition closed schema mismatch")
-                _verify_line_checksum(entry)
-                op_id = entry["operation_id"]
-                state = entry["state"]
-                error = entry["error"]
-                if not isinstance(op_id, str) or op_id not in by_id:
-                    raise ValueError("unknown operation_id in transition log")
-                if not isinstance(state, str) or state not in _VALID_STATES:
-                    raise ValueError("invalid transition state")
-                if error is not None and not isinstance(error, str):
-                    raise ValueError("invalid transition error")
-                folded[op_id] = (state, error)
-            elif kind == "batch_transition":
-                if set(entry) != _SIDECAR_BATCH_KEYS:
-                    raise ValueError("sidecar batch transition closed schema mismatch")
-                _verify_line_checksum(entry)
-                op_ids = entry["operation_ids"]
-                state = entry["state"]
-                error = entry["error"]
-                if not isinstance(op_ids, list) or not op_ids:
-                    raise ValueError("invalid batch operation_ids")
-                if state != "COMPLETE" or error is not None:
-                    raise ValueError("invalid batch transition state")
-                seen: set[str] = set()
-                for op_id in op_ids:
-                    if not isinstance(op_id, str) or op_id not in by_id or op_id in seen:
-                        raise ValueError("invalid operation_id in batch transition")
-                    if by_id[op_id].action != "UNCHANGED":
-                        raise ValueError("non-UNCHANGED operation in batch transition")
-                    seen.add(op_id)
-                    folded[op_id] = (state, error)
-            else:
-                raise ValueError("invalid sidecar record kind")
-
-        for op_id, (state, error) in folded.items():
-            record = by_id[op_id]
-            if record.state != "PENDING" or record.error is not None:
-                if (record.state, record.error) != (state, error):
-                    raise JournalRefusal("transition log conflicts with compacted journal state")
-            else:
-                record.state = state
-                record.error = error
+            _fold_sidecar_entry(raw_line, by_id, folded)
+        _apply_folded_transitions(by_id, folded)
     except JournalRefusal:
         raise
     except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
@@ -166,6 +212,50 @@ def _operation_payload(action: str, locator: str, old: Any, new: Any) -> dict[st
         "new_digest": getattr(new, "source_sha256", None),
         "new_revision": getattr(new, "revision_id", None),
     }
+
+
+def _plan_digest(plan: Any) -> str:
+    body = [
+        {
+            "locator": op.locator,
+            "kind": op.kind,
+            "old_revision": getattr(op.previous_entry, "revision_id", None),
+            "old_digest": getattr(op.previous_entry, "source_sha256", None),
+            "new_revision": getattr(op.current_entry, "revision_id", None),
+            "new_digest": getattr(op.current_entry, "source_sha256", None),
+        }
+        for op in plan.operations
+    ]
+    return hashlib.sha256(_canonical(body)).hexdigest()
+
+
+def _run_opt_in_preflight(
+    current: Any,
+    plan: Any,
+    *,
+    synthetic_attestations: Sequence[Mapping[str, Any]] | None,
+    synthetic_authorizations: Sequence[Mapping[str, Any]] | None,
+    authorize_source: Callable[[Any], bool] | None,
+    preflight_output_root: str | Path | None,
+) -> None:
+    opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
+    if not opted_in:
+        return
+    if authorize_source is None or preflight_output_root is None:
+        from .corpus_admission import CorpusAdmissionError
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    from .multi_source_index import _preflight_batch, _preflight_source_bytes
+    _preflight_batch(
+        current.entries,
+        attestations=synthetic_attestations,
+        authorizations=synthetic_authorizations,
+        operation="multi-source-reconcile",
+        output_root=Path(preflight_output_root),
+        manifest_digest=current.manifest_digest,
+        plan_digest=_plan_digest(plan),
+        schema_version=getattr(current, "schema_version", None),
+    )
+    _preflight_source_bytes(current.entries, authorize_source)
 
 
 @dataclass
@@ -184,6 +274,72 @@ class OperationRecord:
         return {key: getattr(self, key) for key in sorted(_OP_KEYS)}
 
 
+class _TransitionLogWriter:
+    """Lazy, fsync-backed writer for the append-only transition sidecar log."""
+
+    def __init__(self, sidecar: Path, header_line: bytes) -> None:
+        self._sidecar = sidecar
+        self._header_line = header_line
+        self._stream: Any = None
+
+    def __enter__(self) -> "_TransitionLogWriter":
+        return self
+
+    def __exit__(self, _exc_type: Any, _exc: Any, _tb: Any) -> None:
+        if self._stream is not None:
+            self._stream.close()
+            self._stream = None
+
+    def _ensure_stream(self) -> Any:
+        if self._stream is not None:
+            return self._stream
+        self._sidecar.parent.mkdir(parents=True, exist_ok=True)
+        creating = not self._sidecar.exists()
+        self._stream = open(self._sidecar, "ab")
+        if creating:
+            self._stream.write(self._header_line)
+            self._stream.flush()
+            os.fsync(self._stream.fileno())
+            _fsync_dir(self._sidecar.parent)
+        return self._stream
+
+    def write_line(self, line: bytes) -> None:
+        stream = self._ensure_stream()
+        stream.write(line)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+    def mark(self, record: OperationRecord, state: str, error: str | None = None) -> None:
+        record.state, record.error = state, error
+        self.write_line(
+            _signed_line(
+                {
+                    "kind": "transition",
+                    "operation_id": record.operation_id,
+                    "state": state,
+                    "error": error,
+                }
+            )
+        )
+
+    def mark_unchanged_batch(self, batch: list[OperationRecord]) -> None:
+        if not batch:
+            return
+        for record in batch:
+            record.state = "COMPLETE"
+            record.error = None
+        self.write_line(
+            _signed_line(
+                {
+                    "kind": "batch_transition",
+                    "operation_ids": [record.operation_id for record in batch],
+                    "state": "COMPLETE",
+                    "error": None,
+                }
+            )
+        )
+
+
 @dataclass
 class MultiSourceRunJournal:
     path: Path
@@ -200,29 +356,17 @@ class MultiSourceRunJournal:
     _preflight_output_root: Path | None = field(default=None, repr=False)
 
     def _require_fresh_preflight(self) -> None:
-        opted_in = self._synthetic_attestations is not None or self._synthetic_authorizations is not None
-        if not opted_in:
+        if self._synthetic_attestations is None and self._synthetic_authorizations is None:
             return
-        if self._authorize_source is None or self._preflight_output_root is None:
-            from .corpus_admission import CorpusAdmissionError
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        from .multi_source_index import _preflight_batch, _preflight_source_bytes
         plan = plan_multi_source_reconciliation(self._previous, self._current)
-        body = [{"locator": op.locator, "kind": op.kind,
-                 "old_revision": getattr(op.previous_entry, "revision_id", None),
-                 "old_digest": getattr(op.previous_entry, "source_sha256", None),
-                 "new_revision": getattr(op.current_entry, "revision_id", None),
-                 "new_digest": getattr(op.current_entry, "source_sha256", None)}
-                for op in plan.operations]
-        plan_digest = hashlib.sha256(_canonical(body)).hexdigest()
-        _preflight_batch(
-            self._current.entries, attestations=self._synthetic_attestations,
-            authorizations=self._synthetic_authorizations, operation="multi-source-reconcile",
-            output_root=self._preflight_output_root,
-            manifest_digest=self._current.manifest_digest, plan_digest=plan_digest,
-            schema_version=getattr(self._current, "schema_version", None),
+        _run_opt_in_preflight(
+            self._current,
+            plan,
+            synthetic_attestations=self._synthetic_attestations,
+            synthetic_authorizations=self._synthetic_authorizations,
+            authorize_source=self._authorize_source,
+            preflight_output_root=self._preflight_output_root,
         )
-        _preflight_source_bytes(self._current.entries, self._authorize_source)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -272,14 +416,8 @@ class MultiSourceRunJournal:
             sidecar.unlink()
             _fsync_dir(sidecar.parent)
 
-    def run(self, index_entry: Callable[[Any], Any], remove_location: Callable[[str], Any]) -> "MultiSourceRunJournal":
-        if not callable(index_entry) or not callable(remove_location):
-            raise ValueError("index_entry and remove_location callbacks are required")
-        self._require_fresh_preflight()
-        current = {str(item.source_path): item for item in self._current.entries}
-        errors: list[Exception] = []
+    def _planned_records(self) -> list[tuple[Any, OperationRecord]]:
         records = {item.operation_id: item for item in self.operations}
-
         # Existing deterministic plan orders additions/changes before unchanged and removals.
         plan = plan_multi_source_reconciliation(self._previous, self._current)
         planned_records: list[tuple[Any, OperationRecord]] = []
@@ -287,7 +425,102 @@ class MultiSourceRunJournal:
             payload = _operation_payload(planned.kind, planned.locator, planned.previous_entry, planned.current_entry)
             operation_id = hashlib.sha256(_canonical(payload)).hexdigest()
             planned_records.append((planned, records[operation_id]))
+        return planned_records
 
+    def _complete_noop_run(self, pending_unchanged: list[OperationRecord]) -> None:
+        if pending_unchanged:
+            for record in pending_unchanged:
+                record.state = "COMPLETE"
+                record.error = None
+            self._compact_and_cleanup()
+        elif self.transition_log_path.exists():
+            self._compact_and_cleanup()
+
+    def _execute_index_operation(
+        self,
+        planned: Any,
+        record: OperationRecord,
+        current: Mapping[str, Any],
+        index_entry: Callable[[Any], Any],
+        writer: _TransitionLogWriter,
+        errors: list[Exception],
+    ) -> None:
+        # FAILED/DEFERRED are visible durable outcomes but are eligible for replay.
+        writer.mark(record, "PENDING")
+        try:
+            outcome = index_entry(current[planned.locator])
+            disposition = getattr(outcome, "disposition", outcome)
+            if disposition in {"FAILED", "REFUSED"}:
+                detail = getattr(outcome, "error", None)
+                reason = f"{disposition}:{detail}" if detail else str(disposition)
+                writer.mark(record, "FAILED", reason)
+                errors.append(RuntimeError(reason))
+            else:
+                writer.mark(record, "COMPLETE")
+        except Exception as exc:
+            writer.mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
+            errors.append(exc)
+
+    def _run_index_operations(
+        self,
+        planned_records: list[tuple[Any, OperationRecord]],
+        current: Mapping[str, Any],
+        index_entry: Callable[[Any], Any],
+        writer: _TransitionLogWriter,
+        errors: list[Exception],
+    ) -> None:
+        for planned, record in planned_records:
+            if planned.kind in {"ADDED", "CHANGED"} and record.state != "COMPLETE":
+                self._execute_index_operation(planned, record, current, index_entry, writer, errors)
+
+    def _build_replacement_map(
+        self,
+        planned_records: list[tuple[Any, OperationRecord]],
+    ) -> dict[str, list[OperationRecord]]:
+        replacements: dict[str, list[OperationRecord]] = {}
+        for planned, record in planned_records:
+            if planned.kind in {"ADDED", "CHANGED"} and planned.current_entry is not None:
+                replacements.setdefault(planned.current_entry.source_sha256, []).append(record)
+        return replacements
+
+    def _execute_remove_operation(
+        self,
+        planned: Any,
+        record: OperationRecord,
+        replacements: Mapping[str, list[OperationRecord]],
+        remove_location: Callable[[str], Any],
+        writer: _TransitionLogWriter,
+        errors: list[Exception],
+    ) -> None:
+        alternatives = replacements.get(planned.previous_entry.source_sha256, [])
+        if alternatives and not any(item.state == "COMPLETE" for item in alternatives):
+            writer.mark(record, "DEFERRED", "DEFERRED_REPLACEMENT_FAILED")
+            return
+        try:
+            writer.mark(record, "PENDING")
+            remove_location(planned.locator)
+            writer.mark(record, "COMPLETE")
+        except Exception as exc:
+            writer.mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
+            errors.append(exc)
+
+    def _run_remove_operations(
+        self,
+        planned_records: list[tuple[Any, OperationRecord]],
+        remove_location: Callable[[str], Any],
+        writer: _TransitionLogWriter,
+        errors: list[Exception],
+    ) -> None:
+        replacements = self._build_replacement_map(planned_records)
+        for planned, record in planned_records:
+            if planned.kind == "REMOVED" and record.state != "COMPLETE":
+                self._execute_remove_operation(planned, record, replacements, remove_location, writer, errors)
+
+    def run(self, index_entry: Callable[[Any], Any], remove_location: Callable[[str], Any]) -> "MultiSourceRunJournal":
+        if not callable(index_entry) or not callable(remove_location):
+            raise ValueError("index_entry and remove_location callbacks are required")
+        self._require_fresh_preflight()
+        planned_records = self._planned_records()
         pending_unchanged = [
             record for planned, record in planned_records
             if planned.kind == "UNCHANGED" and record.state != "COMPLETE"
@@ -296,120 +529,70 @@ class MultiSourceRunJournal:
             planned.kind in {"ADDED", "CHANGED", "REMOVED"} and record.state != "COMPLETE"
             for planned, record in planned_records
         )
-
         if not has_pending_mutated:
-            if pending_unchanged:
-                for record in pending_unchanged:
-                    record.state = "COMPLETE"
-                    record.error = None
-                self._compact_and_cleanup()
-            elif self.transition_log_path.exists():
-                self._compact_and_cleanup()
+            self._complete_noop_run(pending_unchanged)
             return self
 
-        sidecar = self.transition_log_path
-        sidecar_stream = None
-
-        def ensure_sidecar_stream():
-            nonlocal sidecar_stream
-            if sidecar_stream is not None:
-                return sidecar_stream
-            sidecar.parent.mkdir(parents=True, exist_ok=True)
-            creating = not sidecar.exists()
-            sidecar_stream = open(sidecar, "ab")
-            if creating:
-                sidecar_stream.write(self._sidecar_header_line())
-                sidecar_stream.flush()
-                os.fsync(sidecar_stream.fileno())
-                _fsync_dir(sidecar.parent)
-            return sidecar_stream
-
-        def write_sidecar_line(line: bytes) -> None:
-            stream = ensure_sidecar_stream()
-            stream.write(line)
-            stream.flush()
-            os.fsync(stream.fileno())
-
-        def mark(record: OperationRecord, state: str, error: str | None = None) -> None:
-            record.state, record.error = state, error
-            write_sidecar_line(
-                _signed_line(
-                    {
-                        "kind": "transition",
-                        "operation_id": record.operation_id,
-                        "state": state,
-                        "error": error,
-                    }
-                )
-            )
-
-        def mark_unchanged_batch(batch: list[OperationRecord]) -> None:
-            if not batch:
-                return
-            for record in batch:
-                record.state = "COMPLETE"
-                record.error = None
-            write_sidecar_line(
-                _signed_line(
-                    {
-                        "kind": "batch_transition",
-                        "operation_ids": [record.operation_id for record in batch],
-                        "state": "COMPLETE",
-                        "error": None,
-                    }
-                )
-            )
-
-        try:
-            for planned, record in planned_records:
-                if planned.kind not in {"ADDED", "CHANGED"} or record.state == "COMPLETE":
-                    continue
-                # FAILED/DEFERRED are visible durable outcomes but are eligible for replay.
-                mark(record, "PENDING")
-                try:
-                    outcome = index_entry(current[planned.locator])
-                    disposition = getattr(outcome, "disposition", outcome)
-                    if disposition in {"FAILED", "REFUSED"}:
-                        detail = getattr(outcome, "error", None)
-                        reason = f"{disposition}:{detail}" if detail else str(disposition)
-                        mark(record, "FAILED", reason)
-                        errors.append(RuntimeError(reason))
-                    else:
-                        mark(record, "COMPLETE")
-                except Exception as exc:
-                    mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
-                    errors.append(exc)
-
-            if pending_unchanged:
-                mark_unchanged_batch(pending_unchanged)
-
-            replacements: dict[str, list[OperationRecord]] = {}
-            for planned, record in planned_records:
-                if planned.kind in {"ADDED", "CHANGED"} and planned.current_entry is not None:
-                    replacements.setdefault(planned.current_entry.source_sha256, []).append(record)
-
-            for planned, record in planned_records:
-                if planned.kind != "REMOVED" or record.state == "COMPLETE":
-                    continue
-                alternatives = replacements.get(planned.previous_entry.source_sha256, [])
-                if alternatives and not any(item.state == "COMPLETE" for item in alternatives):
-                    mark(record, "DEFERRED", "DEFERRED_REPLACEMENT_FAILED")
-                    continue
-                try:
-                    mark(record, "PENDING")
-                    remove_location(planned.locator)
-                    mark(record, "COMPLETE")
-                except Exception as exc:
-                    mark(record, "FAILED", f"{type(exc).__name__}:{exc}")
-                    errors.append(exc)
-        finally:
-            if sidecar_stream is not None:
-                sidecar_stream.close()
+        current = {str(item.source_path): item for item in self._current.entries}
+        errors: list[Exception] = []
+        with _TransitionLogWriter(self.transition_log_path, self._sidecar_header_line()) as writer:
+            self._run_index_operations(planned_records, current, index_entry, writer, errors)
+            writer.mark_unchanged_batch(pending_unchanged)
+            self._run_remove_operations(planned_records, remove_location, writer, errors)
 
         if errors:
             raise errors[0]
         self._compact_and_cleanup()
         return self
+
+
+def _build_expected_operations(plan: Any) -> list[OperationRecord]:
+    expected: list[OperationRecord] = []
+    for item in plan.operations:
+        payload = _operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)
+        expected.append(OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload))
+    return expected
+
+
+def _parse_saved_operation(saved: Any, derived: OperationRecord) -> OperationRecord:
+    if not isinstance(saved, dict) or set(saved) != _OP_KEYS:
+        raise ValueError("operation closed schema mismatch")
+    derived_dict = derived.to_dict()
+    if any(saved[key] != derived_dict[key] for key in _OP_KEYS - {"state", "error"}):
+        raise ValueError("operation identity mismatch")
+    if saved["state"] not in _VALID_STATES:
+        raise ValueError("invalid operation state")
+    if saved["error"] is not None and not isinstance(saved["error"], str):
+        raise ValueError("invalid operation error")
+    return OperationRecord(**saved)
+
+
+def _load_base_journal(
+    target: Path,
+    expected_identity: tuple[str, str, str, str],
+    expected: list[OperationRecord],
+) -> list[OperationRecord]:
+    try:
+        raw = json.loads(target.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict) or set(raw) != _TOP_KEYS:
+            raise ValueError("closed schema mismatch")
+        if raw.get("schema") != SCHEMA:
+            raise ValueError("closed schema mismatch")
+        actual_identity = (
+            raw["previous_manifest_digest"],
+            raw["current_manifest_digest"],
+            raw["generation_id"],
+            raw["space_id"],
+        )
+        if actual_identity != expected_identity:
+            raise JournalRefusal("journal identity mismatch")
+        if not isinstance(raw["operations"], list) or len(raw["operations"]) != len(expected):
+            raise ValueError("operation set mismatch")
+        return [_parse_saved_operation(saved, derived) for saved, derived in zip(raw["operations"], expected)]
+    except JournalRefusal:
+        raise
+    except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
+        raise JournalRefusal(f"invalid journal: {exc}") from exc
 
 
 def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation_id: str, space_id: str,
@@ -421,63 +604,26 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
     target = Path(path)
     sidecar = _sidecar_path(target)
     old_digest, new_digest = previous.manifest_digest, current.manifest_digest
-    if not all(isinstance(value, str) and value for value in (old_digest, new_digest, generation_id, space_id)):
+    expected_identity = (old_digest, new_digest, generation_id, space_id)
+    if not all(isinstance(value, str) and value for value in expected_identity):
         raise JournalRefusal("manifest, generation, and space identities are required")
     plan = plan_multi_source_reconciliation(previous, current)
-    opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
-    if opted_in:
-        if authorize_source is None or preflight_output_root is None:
-            from .corpus_admission import CorpusAdmissionError
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        from .multi_source_index import _preflight_batch, _preflight_source_bytes
-        body = [{"locator": op.locator, "kind": op.kind,
-                 "old_revision": getattr(op.previous_entry, "revision_id", None),
-                 "old_digest": getattr(op.previous_entry, "source_sha256", None),
-                 "new_revision": getattr(op.current_entry, "revision_id", None),
-                 "new_digest": getattr(op.current_entry, "source_sha256", None)}
-                for op in plan.operations]
-        plan_digest = hashlib.sha256(_canonical(body)).hexdigest()
-        _preflight_batch(
-            current.entries, attestations=synthetic_attestations,
-            authorizations=synthetic_authorizations, operation="multi-source-reconcile",
-            output_root=Path(preflight_output_root), manifest_digest=current.manifest_digest,
-            plan_digest=plan_digest,
-            schema_version=getattr(current, "schema_version", None),
-        )
-        _preflight_source_bytes(current.entries, authorize_source)
-    expected = []
-    for item in plan.operations:
-        payload = _operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)
-        expected.append(OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload))
+    _run_opt_in_preflight(
+        current,
+        plan,
+        synthetic_attestations=synthetic_attestations,
+        synthetic_authorizations=synthetic_authorizations,
+        authorize_source=authorize_source,
+        preflight_output_root=preflight_output_root,
+    )
+    expected = _build_expected_operations(plan)
     if target.exists():
-        try:
-            raw = json.loads(target.read_text(encoding="utf-8"))
-            if not isinstance(raw, dict) or set(raw) != _TOP_KEYS or raw.get("schema") != SCHEMA:
-                raise ValueError("closed schema mismatch")
-            if (raw["previous_manifest_digest"], raw["current_manifest_digest"], raw["generation_id"], raw["space_id"]) != (old_digest, new_digest, generation_id, space_id):
-                raise JournalRefusal("journal identity mismatch")
-            if not isinstance(raw["operations"], list) or len(raw["operations"]) != len(expected):
-                raise ValueError("operation set mismatch")
-            operations = []
-            for saved, derived in zip(raw["operations"], expected):
-                if not isinstance(saved, dict) or set(saved) != _OP_KEYS:
-                    raise ValueError("operation closed schema mismatch")
-                if any(saved[key] != derived.to_dict()[key] for key in _OP_KEYS - {"state", "error"}):
-                    raise ValueError("operation identity mismatch")
-                if saved["state"] not in _VALID_STATES:
-                    raise ValueError("invalid operation state")
-                if saved["error"] is not None and not isinstance(saved["error"], str):
-                    raise ValueError("invalid operation error")
-                operations.append(OperationRecord(**saved))
-        except JournalRefusal:
-            raise
-        except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
-            raise JournalRefusal(f"invalid journal: {exc}") from exc
+        operations = _load_base_journal(target, expected_identity, expected)
         if sidecar.exists():
-            _replay_sidecar(sidecar, (old_digest, new_digest, generation_id, space_id), operations)
+            _replay_sidecar(sidecar, expected_identity, operations)
+    elif sidecar.exists():
+        raise JournalRefusal("transition log exists without base journal")
     else:
-        if sidecar.exists():
-            raise JournalRefusal("transition log exists without base journal")
         operations = expected
     journal = MultiSourceRunJournal(
         target, old_digest, new_digest, generation_id, space_id, operations, previous, current,

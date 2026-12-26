@@ -334,6 +334,33 @@ def _scaled_manifest_pair(n_total: int, k_mutated: int):
     return Manifest(f"old-{n_total}-{k_mutated}", *old_entries), Manifest(f"new-{n_total}-{k_mutated}", *new_entries)
 
 
+class _CountingStream:
+    def __init__(self, inner, stats):
+        self._inner = inner
+        self._stats = stats
+
+    def write(self, data):
+        self._stats["bytes"] += len(data)
+        return self._inner.write(data)
+
+    def __enter__(self):
+        self._inner.__enter__()
+        return self
+
+    def __exit__(self, *args):
+        return self._inner.__exit__(*args)
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
+def _is_under_root(file, root: Path) -> bool:
+    try:
+        return Path(file).resolve().is_relative_to(root.resolve())
+    except (TypeError, OSError):
+        return False
+
+
 def _instrument_journal_io(monkeypatch, root: Path):
     import builtins
     import os
@@ -343,39 +370,17 @@ def _instrument_journal_io(monkeypatch, root: Path):
     real_fdopen = os.fdopen
     real_open = builtins.open
 
-    class _CountingStream:
-        def __init__(self, inner):
-            self._inner = inner
-
-        def write(self, data):
-            stats["bytes"] += len(data)
-            return self._inner.write(data)
-
-        def __enter__(self):
-            self._inner.__enter__()
-            return self
-
-        def __exit__(self, *args):
-            return self._inner.__exit__(*args)
-
-        def __getattr__(self, name):
-            return getattr(self._inner, name)
-
     def counted_fsync(fd):
         stats["fsync"] += 1
         return real_fsync(fd)
 
     def counted_fdopen(fd, *args, **kwargs):
-        return _CountingStream(real_fdopen(fd, *args, **kwargs))
+        return _CountingStream(real_fdopen(fd, *args, **kwargs), stats)
 
     def counted_open(file, mode="r", *args, **kwargs):
         stream = real_open(file, mode, *args, **kwargs)
-        try:
-            is_under_root = Path(file).resolve().is_relative_to(root.resolve())
-        except (TypeError, OSError):
-            is_under_root = False
-        if is_under_root and any(flag in mode for flag in ("w", "a", "+")):
-            return _CountingStream(stream)
+        if _is_under_root(file, root) and any(flag in mode for flag in ("w", "a", "+")):
+            return _CountingStream(stream, stats)
         return stream
 
     monkeypatch.setattr(os, "fsync", counted_fsync)
@@ -512,71 +517,65 @@ def _create_crashed_sidecar_fixture(tmp_path):
     return recovery, old, new, path, journal.transition_log_path
 
 
-@pytest.mark.parametrize("corruption", [
-    "truncated_no_newline",
-    "truncated_partial_json",
-    "altered_checksum",
-    "tampered_state_stale_checksum",
-    "foreign_operation_id",
-    "mismatched_header_generation",
-    "mismatched_header_space",
-    "mismatched_header_manifest",
-    "extra_schema_key",
-    "empty_sidecar",
-])
+def _write_sidecar_lines(sidecar: Path, lines: list[bytes]) -> None:
+    sidecar.write_bytes(b"\n".join(lines) + b"\n")
+
+
+def _corrupt_last_entry_unsigned(recovery, sidecar: Path, lines: list[bytes], field: str, value) -> None:
+    entry = json.loads(lines[-1].decode("utf-8"))
+    entry[field] = value
+    lines[-1] = recovery._canonical(entry)
+    _write_sidecar_lines(sidecar, lines)
+
+
+def _corrupt_header_field(recovery, sidecar: Path, lines: list[bytes], field: str, value) -> None:
+    hdr = json.loads(lines[0].decode("utf-8"))
+    hdr.pop("checksum")
+    hdr[field] = value
+    lines[0] = recovery._signed_line(hdr).rstrip(b"\n")
+    _write_sidecar_lines(sidecar, lines)
+
+
+def _corrupt_foreign_operation_id(recovery, sidecar: Path, lines: list[bytes]) -> None:
+    forged_body = {
+        "kind": "transition",
+        "operation_id": "f" * 64,
+        "state": "COMPLETE",
+        "error": None,
+    }
+    lines.append(recovery._signed_line(forged_body).rstrip(b"\n"))
+    _write_sidecar_lines(sidecar, lines)
+
+
+def _corrupt_extra_schema_key(recovery, sidecar: Path, lines: list[bytes]) -> None:
+    entry = json.loads(lines[-1].decode("utf-8"))
+    entry.pop("checksum")
+    entry["unexpected"] = True
+    lines[-1] = recovery._signed_line(entry).rstrip(b"\n")
+    _write_sidecar_lines(sidecar, lines)
+
+
+_SIDECAR_CORRUPTORS = {
+    "truncated_no_newline": lambda _r, sidecar, lines: sidecar.write_bytes(b"\n".join(lines)),
+    "truncated_partial_json": lambda _r, sidecar, lines: sidecar.write_bytes(
+        b"\n".join(lines) + b'\n{"kind":"transition","state":'
+    ),
+    "altered_checksum": lambda r, s, lines: _corrupt_last_entry_unsigned(r, s, lines, "checksum", "0" * 64),
+    "tampered_state_stale_checksum": lambda r, s, lines: _corrupt_last_entry_unsigned(r, s, lines, "state", "COMPLETE"),
+    "foreign_operation_id": _corrupt_foreign_operation_id,
+    "mismatched_header_generation": lambda r, s, lines: _corrupt_header_field(r, s, lines, "generation_id", "wrong-gen"),
+    "mismatched_header_space": lambda r, s, lines: _corrupt_header_field(r, s, lines, "space_id", "wrong-space"),
+    "mismatched_header_manifest": lambda r, s, lines: _corrupt_header_field(r, s, lines, "current_manifest_digest", "0" * 64),
+    "extra_schema_key": _corrupt_extra_schema_key,
+    "empty_sidecar": lambda _r, sidecar, _lines: sidecar.write_bytes(b""),
+}
+
+
+@pytest.mark.parametrize("corruption", list(_SIDECAR_CORRUPTORS))
 def test_adversarial_sidecar_corruption_refuses_without_callbacks(tmp_path, corruption):
     recovery, old, new, path, sidecar = _create_crashed_sidecar_fixture(tmp_path)
     lines = sidecar.read_bytes().splitlines()
-
-    if corruption == "truncated_no_newline":
-        sidecar.write_bytes(b"\n".join(lines))  # missing trailing newline
-    elif corruption == "truncated_partial_json":
-        sidecar.write_bytes(b"\n".join(lines) + b'\n{"kind":"transition","state":')
-    elif corruption == "altered_checksum":
-        entry = json.loads(lines[-1].decode("utf-8"))
-        entry["checksum"] = "0" * 64
-        lines[-1] = recovery._canonical(entry)
-        sidecar.write_bytes(b"\n".join(lines) + b"\n")
-    elif corruption == "tampered_state_stale_checksum":
-        entry = json.loads(lines[-1].decode("utf-8"))
-        entry["state"] = "COMPLETE"
-        lines[-1] = recovery._canonical(entry)
-        sidecar.write_bytes(b"\n".join(lines) + b"\n")
-    elif corruption == "foreign_operation_id":
-        forged_body = {
-            "kind": "transition",
-            "operation_id": "f" * 64,
-            "state": "COMPLETE",
-            "error": None,
-        }
-        lines.append(recovery._signed_line(forged_body).rstrip(b"\n"))
-        sidecar.write_bytes(b"\n".join(lines) + b"\n")
-    elif corruption == "mismatched_header_generation":
-        hdr = json.loads(lines[0].decode("utf-8"))
-        hdr.pop("checksum")
-        hdr["generation_id"] = "wrong-gen"
-        lines[0] = recovery._signed_line(hdr).rstrip(b"\n")
-        sidecar.write_bytes(b"\n".join(lines) + b"\n")
-    elif corruption == "mismatched_header_space":
-        hdr = json.loads(lines[0].decode("utf-8"))
-        hdr.pop("checksum")
-        hdr["space_id"] = "wrong-space"
-        lines[0] = recovery._signed_line(hdr).rstrip(b"\n")
-        sidecar.write_bytes(b"\n".join(lines) + b"\n")
-    elif corruption == "mismatched_header_manifest":
-        hdr = json.loads(lines[0].decode("utf-8"))
-        hdr.pop("checksum")
-        hdr["current_manifest_digest"] = "0" * 64
-        lines[0] = recovery._signed_line(hdr).rstrip(b"\n")
-        sidecar.write_bytes(b"\n".join(lines) + b"\n")
-    elif corruption == "extra_schema_key":
-        entry = json.loads(lines[-1].decode("utf-8"))
-        entry.pop("checksum")
-        entry["unexpected"] = True
-        lines[-1] = recovery._signed_line(entry).rstrip(b"\n")
-        sidecar.write_bytes(b"\n".join(lines) + b"\n")
-    elif corruption == "empty_sidecar":
-        sidecar.write_bytes(b"")
+    _SIDECAR_CORRUPTORS[corruption](recovery, sidecar, lines)
 
     callbacks = []
     with pytest.raises(recovery.JournalRefusal):
