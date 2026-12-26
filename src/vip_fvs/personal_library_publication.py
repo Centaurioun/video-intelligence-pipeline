@@ -634,7 +634,7 @@ def _select_candidate_rows(scores, expected_coverage, top_k):
     return candidate_rows
 
 
-def _build_search_hit(identity, window, row, score_val, binding, inventory_by_occ, binding_eligible):
+def _build_search_hit(identity, window, row, score_val, binding, inventory_by_occ):
     occ_id = binding["occurrence_id"]
     inv = inventory_by_occ.get(occ_id, {})
     return {
@@ -655,7 +655,7 @@ def _build_search_hit(identity, window, row, score_val, binding, inventory_by_oc
         "relative_path": inv.get("relative_path", ""),
         "source_sha256": inv.get("source_sha256", ""),
         "evidence_class": "MATCHED",
-        "binding_eligible": binding_eligible,
+        "binding_eligible": False,
     }
 
 
@@ -666,10 +666,9 @@ def _materialize_search_hits(identity, scores, candidate_rows, top_k):
         window = identity.expected_coverage[row]
         score_val = float(scores[row])
         bindings = window["occurrence_bindings"]
-        binding_eligible = len(bindings) == 1
         for binding in bindings:
             raw_hits.append(_build_search_hit(
-                identity, window, row, score_val, binding, inventory_by_occ, binding_eligible
+                identity, window, row, score_val, binding, inventory_by_occ
             ))
     raw_hits.sort(key=lambda h: (
         -h["score"],
