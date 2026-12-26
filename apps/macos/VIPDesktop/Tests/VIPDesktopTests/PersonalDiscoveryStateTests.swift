@@ -164,4 +164,33 @@ extension PersonalDiscoveryStateTests {
         let cancelledResult = await cancelledTask.value
         guard case .unavailable = cancelledResult else { return XCTFail("Cancelled preview request must be unavailable.") }
     }
+
+    func testStatusPollBackoffDoublesWhenUnchangedCapsAt2500msAndResetsOnProgress() {
+        var backoff = PersonalStatusPollBackoff(state: "RUNNING", completed: 2, total: 10)
+        XCTAssertEqual(backoff.currentIntervalMilliseconds, 650)
+
+        // Unchanged state and completed units back off up to 2,500ms
+        XCTAssertEqual(backoff.nextIntervalMilliseconds(state: "RUNNING", completed: 2, total: 10), 1_300)
+        XCTAssertEqual(backoff.nextIntervalMilliseconds(state: "RUNNING", completed: 2, total: 10), 2_500)
+        XCTAssertEqual(backoff.nextIntervalMilliseconds(state: "RUNNING", completed: 2, total: 10), 2_500)
+
+        // Any progress change resets interval back to 650ms
+        XCTAssertEqual(backoff.nextIntervalMilliseconds(state: "RUNNING", completed: 3, total: 10), 650)
+        XCTAssertEqual(backoff.nextIntervalMilliseconds(state: "RUNNING", completed: 3, total: 10), 1_300)
+
+        // Any state transition resets interval back to 650ms
+        XCTAssertEqual(backoff.nextIntervalMilliseconds(state: "CANCELLING", completed: 3, total: 10), 650)
+    }
+
+    func testRequestPolicySkipsPostRequestRefreshForReadOnlyLibrarySearchOnly() {
+        XCTAssertFalse(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_search))
+        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_list))
+        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_status))
+        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_create))
+        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_relink))
+        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_index))
+        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_retry))
+        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_cancel))
+        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_reconcile))
+    }
 }

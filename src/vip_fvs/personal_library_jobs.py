@@ -235,6 +235,28 @@ class JobStore:
             raise JobError("JOB_RECORD_INVALID")
         return self._record(row)
 
+    def get_with_checkpoint_refs(self, job_id: str) -> tuple[JobRecord, dict[str, str]]:
+        """Load the job record and checkpoint artifact refs in a single job_checkpoints scan."""
+        row = self._db.execute(
+            "SELECT job_id,library_id,state,total_units,execution_id,error_code FROM jobs WHERE job_id=?",
+            (job_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError("JOB_NOT_FOUND")
+        if row[2] not in _STATES or type(row[3]) is not int or row[3] <= 0:
+            raise JobError("JOB_RECORD_INVALID")
+        job_id_val, library_id, state, total_units, execution_id, error_code = row
+        rows = self._db.execute(
+            "SELECT unit_id,artifact_ref FROM job_checkpoints WHERE job_id=? ORDER BY unit_id",
+            (job_id_val,),
+        ).fetchall()
+        checkpoints = tuple(unit_id for unit_id, _ in rows)
+        refs = {unit_id: artifact_ref for unit_id, artifact_ref in rows}
+        return (
+            JobRecord(job_id_val, library_id, state, total_units, execution_id, error_code, checkpoints),
+            refs,
+        )
+
     def checkpoint_refs(self, job_id: str) -> dict[str, str]:
         return dict(self._db.execute(
             "SELECT unit_id,artifact_ref FROM job_checkpoints WHERE job_id=?", (job_id,)

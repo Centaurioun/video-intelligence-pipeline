@@ -143,3 +143,82 @@ def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
     result = handlers["library_search"](library_id=key, query="dance")
     assert result == {"status": "OK", "hits": []}
     assert captured == {"library_id": key, "query": "dance", "top_k": 10}
+
+
+def test_library_catalog_embeds_first_ordered_preview_sample_for_indexed_sources(management, monkeypatch):
+    import vip_fvs.personal_library_management as management_module
+
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    generation = "b" * 64
+    manifest = SimpleNamespace(sha256=generation, included_occurrence_ids=("occ-1",))
+    inventory = SimpleNamespace(entries=(
+        SimpleNamespace(
+            occurrence_id="occ-1",
+            source_revision_id="rev-1",
+            relative_path="clip_a.mp4",
+            sha256="1" * 64,
+        ),
+        SimpleNamespace(
+            occurrence_id="occ-2",
+            source_revision_id="rev-2",
+            relative_path="clip_excluded.mp4",
+            sha256="2" * 64,
+        ),
+    ))
+    identity = SimpleNamespace(
+        declared_inventory=(
+            {"occurrence_id": "occ-1", "source_revision_id": "rev-1"},
+        ),
+        expected_coverage=(
+            {
+                "window_fingerprint": "wf-later",
+                "expected_ordinal": 1,
+                "stream_index": 0,
+                "start_pts": 60,
+                "end_pts_exclusive": 90,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "occurrence_bindings": ({"occurrence_id": "occ-1", "source_revision_id": "rev-1"},),
+            },
+            {
+                "window_fingerprint": "wf-earliest",
+                "expected_ordinal": 0,
+                "stream_index": 0,
+                "start_pts": 15,
+                "end_pts_exclusive": 45,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "occurrence_bindings": ({"occurrence_id": "occ-1", "source_revision_id": "rev-1"},),
+            },
+        ),
+    )
+    monkeypatch.setattr(
+        management_module,
+        "completed_generation_with_inventory",
+        lambda *_args: (manifest, identity, inventory),
+    )
+    monkeypatch.setattr(
+        management_module,
+        "completed_generation",
+        lambda *_args: (manifest, identity),
+    )
+
+    catalog = service.desktop("library_catalog", {"library_id": key, "limit": 10, "offset": 0})
+    first_sample = service.desktop("library_samples", {
+        "library_id": key,
+        "generation": generation,
+        "occurrence_id": "occ-1",
+        "source_revision_id": "rev-1",
+        "limit": 1,
+        "offset": 0,
+    })["samples"][0]
+
+    assert catalog["generation"] == generation
+    assert len(catalog["items"]) == 2
+    assert catalog["items"][0]["occurrence_id"] == "occ-1"
+    assert catalog["items"][0]["preview_sample"] == first_sample
+    assert catalog["items"][0]["preview_sample"]["window_fingerprint"] == "wf-earliest"
+    assert catalog["items"][1]["occurrence_id"] == "occ-2"
+    assert "preview_sample" not in catalog["items"][1]
+

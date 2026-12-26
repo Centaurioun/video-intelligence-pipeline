@@ -256,6 +256,18 @@ enum PersonalSourceCatalogProjection {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return scopeMatches && (needle.isEmpty || relativePath.localizedCaseInsensitiveContains(needle))
     }
+
+    static func embeddedCardSample(
+        for source: ManagedLibraryReply.CatalogSource,
+        display: WorkspaceDisplay,
+        context: PersonalSourceRequestContext,
+        currentContext: PersonalSourceRequestContext?,
+        taskCancelled: Bool
+    ) -> ManagedLibraryReply.SourceSample? {
+        guard display == .cards,
+              context.isCurrent(currentContext, taskCancelled: taskCancelled) else { return nil }
+        return source.preview_sample
+    }
 }
 
 struct PersonalSourceSamples: View {
@@ -310,9 +322,22 @@ struct PersonalSourceSamples: View {
             total = 0
             failed = false
             didFinishInitialLoad = false
-            await load(context: context)
-            if context.isCurrent(requestContext, taskCancelled: Task.isCancelled) {
+            if let embedded = PersonalSourceCatalogProjection.embeddedCardSample(
+                for: source,
+                display: display,
+                context: context,
+                currentContext: requestContext,
+                taskCancelled: Task.isCancelled
+            ) {
+                samples = [embedded]
+                total = 1
+                failed = false
                 didFinishInitialLoad = true
+            } else {
+                await load(context: context)
+                if context.isCurrent(requestContext, taskCancelled: Task.isCancelled) {
+                    didFinishInitialLoad = true
+                }
             }
             if let identity = matchingSelection { await loadSelectedWindow(identity, context: context) }
         }

@@ -1,6 +1,7 @@
 """Generated CP05 publication. A single sealed revision can cover many sources."""
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import asdict, replace
 import hashlib
 import json
@@ -27,7 +28,92 @@ from .personal_library_registry import LibraryId
 
 
 _GENERATION_CACHE_LOCK = threading.RLock()
-_GENERATION_CACHE: dict[tuple[str, str, str], dict[str, Any]] = {}
+_GENERATION_CACHE_MAX_ENTRIES = 4
+_GENERATION_CACHE: OrderedDict[tuple[str, str, str], dict[str, Any]] = OrderedDict()
+_STREAM_CHUNK_BYTES = 1024 * 1024
+_SEARCH_CHUNK_ROWS = 2048
+
+
+def _close_memmap(matrix: Any) -> None:
+    mmap_obj = getattr(matrix, "_mmap", None)
+    if mmap_obj is not None:
+        try:
+            mmap_obj.close()
+        except (OSError, ValueError):
+            pass
+
+
+def _release_cache_entry(entry: dict[str, Any] | None) -> None:
+    if not entry:
+        return
+    entry["evicted"] = True
+    if entry.get("in_use", 0) <= 0:
+        matrix = entry.get("matrix")
+        entry["matrix"] = None
+        entry["row_norms"] = None
+        _close_memmap(matrix)
+
+
+def _cache_put(cache_key: tuple[str, str, str], entry: dict[str, Any]) -> None:
+    with _GENERATION_CACHE_LOCK:
+        previous = _GENERATION_CACHE.pop(cache_key, None)
+        if previous is not None and previous is not entry:
+            _release_cache_entry(previous)
+        entry.setdefault("in_use", 0)
+        entry.setdefault("evicted", False)
+        _GENERATION_CACHE[cache_key] = entry
+        _GENERATION_CACHE.move_to_end(cache_key)
+        max_entries = max(1, int(_GENERATION_CACHE_MAX_ENTRIES))
+        while len(_GENERATION_CACHE) > max_entries:
+            _, evicted = _GENERATION_CACHE.popitem(last=False)
+            _release_cache_entry(evicted)
+
+
+def _hash_file_streaming(path: Path, limit: int = 1_000_000_000) -> tuple[str, int, tuple[int, int, int, int, int]]:
+    if path.resolve(strict=True) != path.absolute():
+        raise ValueError("PUBLICATION_LINK")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > limit:
+            raise ValueError("PUBLICATION_METADATA")
+        digest = hashlib.sha256()
+        total = 0
+        while True:
+            remaining = limit + 1 - total
+            block = os.read(fd, min(_STREAM_CHUNK_BYTES, remaining))
+            if not block:
+                break
+            total += len(block)
+            if total > limit:
+                raise ValueError("PUBLICATION_METADATA")
+            digest.update(block)
+        after = os.fstat(fd)
+        before_stat = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+        after_stat = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+        if before_stat != after_stat or total != before.st_size:
+            raise ValueError("PUBLICATION_CHANGED")
+        return digest.hexdigest(), total, before_stat
+    finally:
+        os.close(fd)
+
+
+def _compute_row_norms(matrix: Any, *, chunk_rows: int = _SEARCH_CHUNK_ROWS) -> Any:
+    import numpy as np
+
+    row_count = matrix.shape[0]
+    norms = np.empty(row_count, dtype=np.float64)
+    for start in range(0, row_count, chunk_rows):
+        end = min(start + chunk_rows, row_count)
+        chunk = np.asarray(matrix[start:end], dtype=np.float64)
+        norms[start:end] = np.linalg.norm(chunk, axis=1)
+    return norms
+
+
+def _job_and_checkpoint_refs(jobs: Any, job_id: str) -> tuple[Any, dict[str, str]]:
+    if hasattr(jobs, "get_with_checkpoint_refs"):
+        return jobs.get_with_checkpoint_refs(job_id)
+    return jobs.get(job_id), jobs.checkpoint_refs(job_id)
 
 
 def _fstat_tuple(path: Path) -> tuple[int, int, int, int, int]:
@@ -104,15 +190,16 @@ def _current(directory):
     return _digest(_read(directory / "current", 64).decode("ascii"))
 
 
-def _generation(index, snapshot, generation, revision, job_id):
+def _generation_with_stats(index, snapshot, generation, revision, job_id):
     paths = video_revision_paths(index, generation, revision)
     artifacts = []
+    artifact_stats: dict[str, tuple[int, int, int, int, int]] = {}
     for kind in ("manifest", "database", "vectors", "finalization_intent", "seal_receipt"):
         path = getattr(paths, kind)
-        raw = _read(path, 1_000_000_000)
+        sha256_hex, byte_count, fstat_tup = _hash_file_streaming(path, 1_000_000_000)
         artifacts.append(dict(artifact_id=kind, kind=kind, relative_path=str(path.relative_to(index)),
-                              sha256=hashlib.sha256(raw).hexdigest(), byte_count=len(raw)))
-        del raw
+                              sha256=sha256_hex, byte_count=byte_count))
+        artifact_stats[kind] = fstat_tup
     identity = _identity_from_persisted(paths, generation, revision)
     if identity.generation["qualification_mode"] != "SYNTHETIC":
         from .personal_production import validate_identity
@@ -135,7 +222,11 @@ def _generation(index, snapshot, generation, revision, job_id):
         included_occurrence_ids=sorted(members), excluded_occurrences=exclusions, artifacts=artifacts))
     manifest = validate_library_generation_manifest(
         raw, expected_sha256=hashlib.sha256(raw).hexdigest(), inventory=snapshot)
-    verify_generation_artifacts(index, manifest)
+    return manifest, identity, artifact_stats
+
+
+def _generation(index, snapshot, generation, revision, job_id):
+    manifest, identity, _artifact_stats = _generation_with_stats(index, snapshot, generation, revision, job_id)
     return manifest, identity
 
 
@@ -163,6 +254,7 @@ def _load_with_snapshot(index, library_id, digest=None):
                     for a in cached["manifest"].artifacts
                 )
                 if cur_ok and rec_ok and arts_ok:
+                    _GENERATION_CACHE.move_to_end(cache_key)
                     return cached["manifest"], cached["identity"], cached["job_id"], cached["snapshot"]
             except (OSError, ValueError, KeyError):
                 pass
@@ -176,25 +268,24 @@ def _load_with_snapshot(index, library_id, digest=None):
         raise ValueError("GENERATION_RECORD_INVALID")
     snapshot = InventorySnapshot(library_id, tuple(InventoryEntry(**e) for e in data["entries"]),
                                  tuple(InventoryIssue(**i) for i in data["issues"]))
-    manifest, identity = _generation(directory.parent, snapshot, record["generation"],
-                                     record["revision"], record["job_id"])
+    manifest, identity, artifact_stats = _generation_with_stats(
+        directory.parent, snapshot, record["generation"], record["revision"], record["job_id"]
+    )
     if manifest.sha256 != digest or canonical_bytes(record["manifest"]) != manifest.canonical_bytes:
         raise ValueError("GENERATION_MISMATCH")
-    artifact_stats = {
-        a.kind: _fstat_tuple(directory.parent / a.relative_path)
-        for a in manifest.artifacts
-    }
-    with _GENERATION_CACHE_LOCK:
-        _GENERATION_CACHE[cache_key] = {
-            "manifest": manifest,
-            "identity": identity,
-            "job_id": record["job_id"],
-            "snapshot": snapshot,
-            "current_stat": current_stat,
-            "record_stat": record_stat,
-            "artifact_stats": artifact_stats,
-            "matrix": None,
-        }
+    _cache_put(cache_key, {
+        "manifest": manifest,
+        "identity": identity,
+        "job_id": record["job_id"],
+        "snapshot": snapshot,
+        "current_stat": current_stat,
+        "record_stat": record_stat,
+        "artifact_stats": artifact_stats,
+        "matrix": None,
+        "row_norms": None,
+        "in_use": 0,
+        "evicted": False,
+    })
     return manifest, identity, record["job_id"], snapshot
 
 
@@ -212,11 +303,11 @@ def reopen(index, library_id, digest=None):
 def completed_generation_with_inventory(index, library_id, jobs):
     manifest, identity, job_id, snapshot = _load_with_snapshot(index, library_id)
     try:
-        job = jobs.get(job_id)
+        job, refs = _job_and_checkpoint_refs(jobs, job_id)
     except KeyError as exc:
         raise ValueError("PUBLICATION_JOB_MISMATCH") from exc
     if (job.state != "COMPLETE" or job.library_id != library_id
-            or jobs.checkpoint_refs(job_id) != _references(identity)):
+            or refs != _references(identity)):
         raise ValueError("PUBLICATION_JOB_MISMATCH")
     return manifest, identity, snapshot
 
@@ -231,12 +322,14 @@ def publish(index, root, inventory, jobs, job_id, identity, *, expected_current)
     if directory.parent.is_relative_to(root.path.resolve()):
         raise ValueError("PUBLICATION_INSIDE_SOURCE")
     jobs.require_resolved(root.library_id)
-    job = jobs.get(job_id)
+    job, refs = _job_and_checkpoint_refs(jobs, job_id)
     if (job.library_id != root.library_id or inventory.library_id != root.library_id
-            or job.state != "COMPLETE" or jobs.checkpoint_refs(job_id) != _references(identity)):
+            or job.state != "COMPLETE" or refs != _references(identity)):
         raise ValueError("PUBLICATION_JOB_MISMATCH")
     generation, revision = identity.video_generation_id, identity.video_revision_id
-    manifest, sealed = _generation(directory.parent, inventory, generation, revision, job_id)
+    manifest, sealed, artifact_stats = _generation_with_stats(
+        directory.parent, inventory, generation, revision, job_id
+    )
     if sealed.immutable_manifest_sha256 != identity.immutable_manifest_sha256:
         raise ValueError("PUBLICATION_IDENTITY_MISMATCH")
     directory.mkdir(mode=0o700, exist_ok=True)
@@ -246,7 +339,25 @@ def publish(index, root, inventory, jobs, job_id, identity, *, expected_current)
     if len(raw) > 8_000_000:
         raise ValueError("GENERATION_RECORD_TOO_LARGE")
     with WriterLock(directory / ".publisher.lock"):
-        _store(directory / manifest.sha256, raw, immutable=True)
+        record_path = directory / manifest.sha256
+        _store(record_path, raw, immutable=True)
+        record_stat = _fstat_tuple(record_path)
+        if _read(record_path) != raw:
+            raise ValueError("GENERATION_MISMATCH")
+        cache_key = (str(index.resolve()), root.library_id, manifest.sha256)
+        _cache_put(cache_key, {
+            "manifest": manifest,
+            "identity": sealed,
+            "job_id": job_id,
+            "snapshot": inventory,
+            "current_stat": None,
+            "record_stat": record_stat,
+            "artifact_stats": artifact_stats,
+            "matrix": None,
+            "row_norms": None,
+            "in_use": 0,
+            "evicted": False,
+        })
         reopen(index, root.library_id, manifest.sha256)
         observed = scan_inventory(root, previous=inventory)
         # Relocation hints describe the previous comparison, not file state.
@@ -275,21 +386,48 @@ def _matrix(index, manifest, identity):
     cache_key = (str(index.resolve()), manifest.library_id, manifest.sha256)
     with _GENERATION_CACHE_LOCK:
         cached = _GENERATION_CACHE.get(cache_key)
-        if cached is not None and cached["matrix"] is not None:
+        if cached is not None and cached.get("matrix") is not None:
             try:
                 if _fstat_tuple(vec_path) == cached["artifact_stats"]["vectors"]:
+                    _GENERATION_CACHE.move_to_end(cache_key)
                     return cached["matrix"]
             except (OSError, ValueError, KeyError):
                 pass
-    raw = _read(vec_path, 1_000_000_000)
-    if hashlib.sha256(raw).hexdigest() != artifact.sha256:
+    try:
+        sha256_hex, byte_count, pre_stat = _hash_file_streaming(vec_path, 1_000_000_000)
+    except ValueError as exc:
+        if str(exc) == "PUBLICATION_CHANGED":
+            raise ValueError("VECTOR_CHANGED") from exc
+        raise
+    if sha256_hex != artifact.sha256:
         raise ValueError("VECTOR_CHANGED")
-    matrix = np.frombuffer(raw, dtype="<f4").reshape(len(identity.expected_coverage), -1).copy()
-    matrix.setflags(write=False)
+    row_count = len(identity.expected_coverage)
+    if row_count == 0:
+        if byte_count != 0:
+            raise ValueError("VECTOR_CHANGED")
+        matrix = np.empty((0, 0), dtype="<f4")
+        matrix.setflags(write=False)
+        row_norms = np.empty((0,), dtype=np.float64)
+    else:
+        if byte_count <= 0 or byte_count % (4 * row_count) != 0:
+            raise ValueError("VECTOR_CHANGED")
+        dim = byte_count // (4 * row_count)
+        matrix = np.memmap(vec_path, dtype="<f4", mode="r", shape=(row_count, dim))
+        if _fstat_tuple(vec_path) != pre_stat:
+            _close_memmap(matrix)
+            raise ValueError("VECTOR_CHANGED")
+        row_norms = _compute_row_norms(matrix)
     with _GENERATION_CACHE_LOCK:
         cached = _GENERATION_CACHE.get(cache_key)
         if cached is not None:
+            old_matrix = cached.get("matrix")
+            if old_matrix is not None and old_matrix is not matrix:
+                _close_memmap(old_matrix)
             cached["matrix"] = matrix
+            cached["row_norms"] = row_norms
+            if isinstance(cached.get("artifact_stats"), dict):
+                cached["artifact_stats"]["vectors"] = pre_stat
+            _GENERATION_CACHE.move_to_end(cache_key)
     return matrix
 
 
@@ -315,7 +453,8 @@ def reusable_windows(index, library_id, jobs, target, prior):
             validate_identity(target)
             old = dict(old, occurrence_bindings=item["occurrence_bindings"])
         if dict(old, expected_ordinal=item["expected_ordinal"]) == dict(item):
-            result[key] = vectors[row]
+            row_vec = vectors[row]
+            result[key] = row_vec.copy() if hasattr(row_vec, "copy") else row_vec
     return result
 
 
@@ -341,17 +480,52 @@ def search(index, library_id, jobs, client, query, *, top_k):
     elif getattr(getattr(client, "_release", None), "production_images", False):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
     matrix = _matrix(index, manifest, identity)
-    text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
-    if (text.shape != (1, matrix.shape[1]) or not np.isfinite(text).all()
-            or not np.isclose(np.linalg.norm(text), 1.0, atol=1e-6)):
-        raise ValueError("QUERY_VECTOR_INVALID")
-    lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
-    if not np.isfinite(lengths).all() or np.any(lengths == 0):
-        raise ValueError("LIBRARY_VECTOR_INVALID")
-    scores = np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
+    pinned_entry = None
+    cached_norms = None
+    cache_key = (str(index.resolve()), library_id, manifest.sha256)
+    with _GENERATION_CACHE_LOCK:
+        cached = _GENERATION_CACHE.get(cache_key)
+        if cached is not None and cached.get("matrix") is matrix:
+            cached["in_use"] = cached.get("in_use", 0) + 1
+            pinned_entry = cached
+            cached_norms = cached.get("row_norms")
+    try:
+        text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
+        text_norm = float(np.linalg.norm(text))
+        if (text.shape != (1, matrix.shape[1]) or not np.isfinite(text).all()
+                or not np.isclose(text_norm, 1.0, atol=1e-6)):
+            raise ValueError("QUERY_VECTOR_INVALID")
+        lengths = cached_norms if cached_norms is not None else _compute_row_norms(matrix)
+        if not np.isfinite(lengths).all() or np.any(lengths == 0):
+            raise ValueError("LIBRARY_VECTOR_INVALID")
+        n_rows = matrix.shape[0]
+        text_vec = text[0]
+        dots = np.empty(n_rows, dtype=np.float64)
+        for start in range(0, n_rows, _SEARCH_CHUNK_ROWS):
+            end = min(start + _SEARCH_CHUNK_ROWS, n_rows)
+            dots[start:end] = np.asarray(matrix[start:end], dtype=np.float64) @ text_vec
+        scores = np.clip(dots / (lengths * text_norm), -1.0, 1.0)
+    finally:
+        if pinned_entry is not None:
+            with _GENERATION_CACHE_LOCK:
+                pinned_entry["in_use"] = max(0, pinned_entry.get("in_use", 1) - 1)
+                if pinned_entry.get("evicted") and pinned_entry["in_use"] == 0:
+                    evicted_matrix = pinned_entry.get("matrix")
+                    pinned_entry["matrix"] = None
+                    pinned_entry["row_norms"] = None
+                    _close_memmap(evicted_matrix)
     inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
+    if n_rows <= top_k:
+        candidate_rows = range(n_rows)
+    else:
+        kth_idx = np.argpartition(-scores, top_k - 1)[top_k - 1]
+        threshold = scores[kth_idx]
+        candidate_rows = np.flatnonzero(scores >= threshold).tolist()
+        candidate_bindings = sum(len(identity.expected_coverage[r]["occurrence_bindings"]) for r in candidate_rows)
+        if candidate_bindings < top_k:
+            candidate_rows = range(n_rows)
     raw_hits = []
-    for row in range(len(scores)):
+    for row in candidate_rows:
         window = identity.expected_coverage[row]
         score_val = float(scores[row])
         bindings = window["occurrence_bindings"]

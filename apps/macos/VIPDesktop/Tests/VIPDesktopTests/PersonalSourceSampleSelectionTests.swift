@@ -99,4 +99,71 @@ final class PersonalSourceSampleSelectionTests: XCTestCase {
         XCTAssertFalse(base.isCurrent(PersonalSourceRequestContext(requestID: UUID(), libraryID: "library-a",
             generation: "gen-1", occurrenceID: "occ-a", sourceRevisionID: "rev-2"), taskCancelled: false))
     }
+
+    func testBatchedCatalogPreviewSampleUsedInCardsModeAndRejectedWhenStaleOrCancelled() throws {
+        let withSample = try JSONDecoder().decode(ManagedLibraryReply.CatalogSource.self, from: Data("""
+        {
+            "occurrence_id": "occ-a",
+            "source_revision_id": "rev-1",
+            "relative_path": "clip.mp4",
+            "index_state": "INDEXED",
+            "preview_sample": {
+                "window_fingerprint": "wf-first",
+                "expected_ordinal": 0,
+                "stream_index": 0,
+                "start_pts": 10,
+                "end_pts_exclusive": 40,
+                "timebase_num": 1,
+                "timebase_den": 30
+            }
+        }
+        """.utf8))
+        let legacyWithoutSample = try JSONDecoder().decode(ManagedLibraryReply.CatalogSource.self, from: Data("""
+        {
+            "occurrence_id": "occ-b",
+            "source_revision_id": "rev-2",
+            "relative_path": "legacy.mp4",
+            "index_state": "INDEXED"
+        }
+        """.utf8))
+
+        XCTAssertEqual(withSample.preview_sample?.window_fingerprint, "wf-first")
+        XCTAssertNil(legacyWithoutSample.preview_sample)
+
+        let current = PersonalSourceRequestContext(
+            requestID: UUID(), libraryID: "library-a", generation: "gen-1",
+            occurrenceID: "occ-a", sourceRevisionID: "rev-1"
+        )
+        let newerGen = PersonalSourceRequestContext(
+            requestID: UUID(), libraryID: "library-a", generation: "gen-2",
+            occurrenceID: "occ-a", sourceRevisionID: "rev-1"
+        )
+
+        // Cards mode uses embedded sample without issuing a per-card library_samples RPC
+        XCTAssertEqual(
+            PersonalSourceCatalogProjection.embeddedCardSample(
+                for: withSample, display: .cards, context: current,
+                currentContext: current, taskCancelled: false
+            )?.window_fingerprint,
+            "wf-first"
+        )
+        // Non-card modes fall back to paginated library_samples
+        XCTAssertNil(PersonalSourceCatalogProjection.embeddedCardSample(
+            for: withSample, display: .filmstrip, context: current,
+            currentContext: current, taskCancelled: false
+        ))
+        XCTAssertNil(PersonalSourceCatalogProjection.embeddedCardSample(
+            for: withSample, display: .contactSheet, context: current,
+            currentContext: current, taskCancelled: false
+        ))
+        // Stale generation or cancelled task must reject the embedded sample
+        XCTAssertNil(PersonalSourceCatalogProjection.embeddedCardSample(
+            for: withSample, display: .cards, context: current,
+            currentContext: newerGen, taskCancelled: false
+        ))
+        XCTAssertNil(PersonalSourceCatalogProjection.embeddedCardSample(
+            for: withSample, display: .cards, context: current,
+            currentContext: current, taskCancelled: true
+        ))
+    }
 }

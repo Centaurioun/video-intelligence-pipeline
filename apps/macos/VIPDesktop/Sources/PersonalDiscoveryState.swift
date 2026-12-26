@@ -90,3 +90,57 @@ struct PersonalStatusObservation {
         revision == token && library == currentLibrary && job != nil && job == currentJob
     }
 }
+
+struct PersonalStatusPollBackoff: Equatable {
+    static let baseIntervalMilliseconds: Int = 650
+    static let maxIntervalMilliseconds: Int = 2_500
+
+    struct Snapshot: Equatable {
+        let state: String?
+        let completed: Int?
+        let total: Int?
+    }
+
+    private(set) var currentIntervalMilliseconds: Int = baseIntervalMilliseconds
+    private(set) var lastSnapshot: Snapshot?
+
+    init(state: String? = nil, completed: Int? = nil, total: Int? = nil) {
+        if state != nil || completed != nil || total != nil {
+            lastSnapshot = Snapshot(state: state, completed: completed, total: total)
+        }
+    }
+
+    mutating func reset() {
+        currentIntervalMilliseconds = Self.baseIntervalMilliseconds
+        lastSnapshot = nil
+    }
+
+    @discardableResult
+    mutating func nextIntervalMilliseconds(state: String?, completed: Int?, total: Int?) -> Int {
+        let snapshot = Snapshot(state: state, completed: completed, total: total)
+        defer { lastSnapshot = snapshot }
+        guard let previous = lastSnapshot else {
+            currentIntervalMilliseconds = Self.baseIntervalMilliseconds
+            return currentIntervalMilliseconds
+        }
+        if previous != snapshot {
+            currentIntervalMilliseconds = Self.baseIntervalMilliseconds
+        } else {
+            currentIntervalMilliseconds = min(
+                Self.maxIntervalMilliseconds,
+                max(Self.baseIntervalMilliseconds, currentIntervalMilliseconds * 2)
+            )
+        }
+        return currentIntervalMilliseconds
+    }
+}
+
+enum PersonalLibraryRequestPolicy {
+    static func requiresPostRequestRefresh(for operation: BridgeOperation) -> Bool {
+        operation != .library_search
+    }
+
+    static func isActiveJobState(_ state: String?) -> Bool {
+        ["PREPARING", "RUNNING", "QUEUED", "CANCELLING"].contains(state ?? "")
+    }
+}

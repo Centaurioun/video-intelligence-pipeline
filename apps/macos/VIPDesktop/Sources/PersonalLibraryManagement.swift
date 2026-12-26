@@ -26,7 +26,22 @@ struct ManagedLibraryReply: Decodable {
     }
     struct CatalogSource: Decodable, Identifiable {
         let occurrence_id, source_revision_id, relative_path, index_state: String
+        let preview_sample: SourceSample?
         var id: String { occurrence_id }
+
+        init(
+            occurrence_id: String,
+            source_revision_id: String,
+            relative_path: String,
+            index_state: String,
+            preview_sample: SourceSample? = nil
+        ) {
+            self.occurrence_id = occurrence_id
+            self.source_revision_id = source_revision_id
+            self.relative_path = relative_path
+            self.index_state = index_state
+            self.preview_sample = preview_sample
+        }
     }
     struct SourceSample: Decodable, Identifiable {
         let window_fingerprint: String
@@ -735,9 +750,15 @@ struct PersonalLibraryManagementView: View {
         if panel.runModal() == .OK, let url = panel.url { request(operation, path: url.path) }
     }
 
-    private func observeStatus(library: String, job: String?, token: UUID) {
+    private func observeStatus(
+        library: String,
+        job: String?,
+        token: UUID,
+        backoff: PersonalStatusPollBackoff = PersonalStatusPollBackoff()
+    ) {
+        let sleepMilliseconds = backoff.currentIntervalMilliseconds
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(650))
+            try? await Task.sleep(for: .milliseconds(sleepMilliseconds))
             guard statusObservation.matches(token, library: library, job: job,
                 currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
             do {
@@ -747,8 +768,14 @@ struct PersonalLibraryManagementView: View {
                     currentLibrary: selection, currentJob: detail?.job_id), !busy,
                     current.job_id == job else { return }
                 detail = current
-                if ["PREPARING", "RUNNING", "QUEUED", "CANCELLING"].contains(current.state ?? "") {
-                    observeStatus(library: library, job: job, token: token)
+                if PersonalLibraryRequestPolicy.isActiveJobState(current.state) {
+                    var nextBackoff = backoff
+                    _ = nextBackoff.nextIntervalMilliseconds(
+                        state: current.state,
+                        completed: current.completed,
+                        total: current.total
+                    )
+                    observeStatus(library: library, job: job, token: token, backoff: nextBackoff)
                 }
             } catch {
                 guard statusObservation.matches(token, library: library, job: job,
@@ -789,6 +816,18 @@ struct PersonalLibraryManagementView: View {
                         }
                     }
                 }
+                if !PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: operation) {
+                    if let current = detail, current.library_id == selection,
+                       PersonalLibraryRequestPolicy.isActiveJobState(current.state) {
+                        let backoff = PersonalStatusPollBackoff(
+                            state: current.state,
+                            completed: current.completed,
+                            total: current.total
+                        )
+                        observeStatus(library: selection, job: current.job_id, token: statusToken, backoff: backoff)
+                    }
+                    return
+                }
                 let listing = operation == .library_list ? result : try await model.manageLibrary(.library_list, [:])
                 libraries = listing.libraries ?? []
                 let key = result.library_id ?? selection
@@ -797,8 +836,13 @@ struct PersonalLibraryManagementView: View {
                 let current = try await model.manageLibrary(.library_status, ["library_id": selection])
                 try current.validateStatus(for: selection)
                 detail = current
-                if current.state == "PREPARING" || current.state == "RUNNING" || current.state == "QUEUED" || current.state == "CANCELLING" {
-                    observeStatus(library: selection, job: current.job_id, token: statusToken)
+                if PersonalLibraryRequestPolicy.isActiveJobState(current.state) {
+                    let backoff = PersonalStatusPollBackoff(
+                        state: current.state,
+                        completed: current.completed,
+                        total: current.total
+                    )
+                    observeStatus(library: selection, job: current.job_id, token: statusToken, backoff: backoff)
                 }
             } catch {
                 message = personalLibraryErrorMessage(error)
