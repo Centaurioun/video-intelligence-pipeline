@@ -166,16 +166,16 @@ def _assert_duplicate_occurrence_hit(result):
     assert len({b["occurrence_id"] for b in hit["occurrence_bindings"]}) == 2
 
 
-def _assert_reuse_and_invalidation(index, root, inventory, jobs, job_id, source):
+def _assert_reuse_and_invalidation(index, root, jobs, job_id):
     from vip_fvs.personal_library_inventory import scan_inventory
     from vip_fvs.personal_library_publication import reuse_current
 
     pending = jobs.begin_preparation(root.library_id)
-    assert reuse_current(index, root, inventory, jobs, pending)
+    assert reuse_current(index, root, scan_inventory(root), jobs, pending)
     assert jobs.get(pending.job_id).state == "COMPLETE"
     assert jobs.checkpoint_refs(pending.job_id) == jobs.checkpoint_refs(job_id)
     pending = jobs.begin_preparation(root.library_id)
-    (source / "new.mp4").write_bytes(b"changed")
+    (root.path / "new.mp4").write_bytes(b"changed")
     assert not reuse_current(index, root, scan_inventory(root), jobs, pending)
     assert jobs.get(pending.job_id).state == "PREPARING"
 
@@ -248,7 +248,7 @@ def test_profile_duplicate_occurrences_and_revalidation(tmp_path, monkeypatch):
         finally:
             controller.close()
     assert completed_generation(index, key, jobs)[1].video_space_id == identity.video_space_id
-    _assert_reuse_and_invalidation(index, root, inventory, jobs, job.job_id, source)
+    _assert_reuse_and_invalidation(index, root, jobs, job.job_id)
     jobs.close()
 
 
