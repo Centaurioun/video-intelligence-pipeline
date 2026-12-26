@@ -1,6 +1,7 @@
 """Private Personal Local Desktop library operations."""
 from __future__ import annotations
 
+from collections import OrderedDict
 import errno
 import fcntl
 import hashlib
@@ -29,6 +30,7 @@ from .personal_production import prepare_library, production_release
 
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
+    _MAX_STAGED_SEARCH_HITS = 2048
 
     def __init__(self, state, registry, jobs, client, *, allowed, desktop=True):
         self.state = state
@@ -37,17 +39,80 @@ class DeliveryService(LibraryManagement):
         self.threads = []
         self._active_lock = threading.Lock()
         self._active_live: dict[str, object] = {}
+        self._staged_search_lock = threading.Lock()
+        self._staged_search_hits: OrderedDict[tuple[str, str, str, str], dict[str, str]] = OrderedDict()
         self.preview_service = None
         super().__init__(registry, jobs, state / "index", (), client=client,
                          enqueue=self.start if desktop else None)
         for item in registry.libraries():
             self.restore(item)
 
+    def _stage_search_result(self, query: str, result: dict) -> None:
+        if type(query) is not str or not query.strip():
+            return
+        library_id = result.get("library_id")
+        generation = result.get("generation")
+        query_id = result.get("query_id")
+        query_sha256 = result.get("query_sha256")
+        generation_id = result.get("generation_id")
+        compatibility_sha256 = result.get("compatibility_sha256")
+        hits = result.get("hits")
+        if (not all(isinstance(v, str) and v for v in (
+                library_id, generation, query_id, query_sha256, generation_id, compatibility_sha256))
+                or not isinstance(hits, list)):
+            return
+        provenance = {
+            "original_query": query,
+            "query_id": query_id,
+            "query_sha256": query_sha256,
+            "generation_id": generation_id,
+            "compatibility_sha256": compatibility_sha256,
+        }
+        with self._staged_search_lock:
+            stale_keys = [
+                key for key in self._staged_search_hits
+                if key[0] == library_id and key[1] != generation
+            ]
+            for key in stale_keys:
+                self._staged_search_hits.pop(key, None)
+            for hit in hits:
+                if not isinstance(hit, dict):
+                    continue
+                occurrence_id = hit.get("occurrence_id")
+                window_fingerprint = hit.get("window_fingerprint")
+                if (not isinstance(occurrence_id, str) or not occurrence_id
+                        or not isinstance(window_fingerprint, str) or not window_fingerprint):
+                    continue
+                key = (library_id, generation, occurrence_id, window_fingerprint)
+                self._staged_search_hits[key] = dict(provenance)
+                self._staged_search_hits.move_to_end(key)
+                while len(self._staged_search_hits) > self._MAX_STAGED_SEARCH_HITS:
+                    self._staged_search_hits.popitem(last=False)
+
+    def get_staged_search_provenance(
+        self,
+        library_id: str,
+        generation: str,
+        occurrence_id: str,
+        window_fingerprint: str,
+    ) -> dict[str, str] | None:
+        key = (library_id, generation, occurrence_id, window_fingerprint)
+        with self._staged_search_lock:
+            entry = self._staged_search_hits.get(key)
+            return dict(entry) if entry is not None else None
+
+    def clear_staged_search_hits(self, library_id: str) -> None:
+        with self._staged_search_lock:
+            keys = [key for key in self._staged_search_hits if key[0] == library_id]
+            for key in keys:
+                self._staged_search_hits.pop(key, None)
+
     def restore(self, item):
         path = Path(item.root_path)
         # Scope is checked before reading the persisted binding or touching
         # the root. Startup restoration also visits registry entries.
         if self.allowed is not None and path != self.allowed:
+            self.clear_staged_search_hits(item.library_id)
             return False
         try:
             from .source_adapter import _read_regular_file_bytes
@@ -67,6 +132,7 @@ class DeliveryService(LibraryManagement):
         except (OSError, ValueError):
             pass
         self._roots.pop(path, None)
+        self.clear_staged_search_hits(item.library_id)
         return False
 
     def desktop(self, operation, arguments):
@@ -155,6 +221,8 @@ class DeliveryService(LibraryManagement):
                             )
             raise ValueError("PLAYBACK_NOT_FOUND")
         result = super().desktop(operation, arguments)
+        if operation == "library_search" and isinstance(result, dict) and result.get("status") == "OK":
+            self._stage_search_result(arguments["query"], result)
         if operation == "library_cancel" and "job_id" in arguments:
             with self._active_lock:
                 live = self._active_live.get(arguments["job_id"])
@@ -245,6 +313,7 @@ class DeliveryService(LibraryManagement):
                             self._active_live.pop(key, None)
                     finish_video_index_job(paths, identity, source, inventory, jobs, key, live)
                 publish(self.index, source, inventory, jobs, key, identity, expected_current=prior)
+                self.clear_staged_search_hits(job.library_id)
         except Exception as exc:
             if jobs.get(key).state == "PREPARING":
                 code = str(exc)
@@ -450,13 +519,34 @@ def _resolve_personal_library_id(service: DeliveryService, hit_key: object) -> s
         list_fn = getattr(service.registry, "libraries", None) or getattr(service.registry, "list", None)
         if callable(list_fn):
             from .personal_library_publication import completed_generation
+            direct_matches: list[str] = []
+            fallback_matches: list[str] = []
             for item in list_fn():
                 try:
-                    manifest, _identity = completed_generation(service.index, item.library_id, service.jobs)
+                    manifest, identity = completed_generation(service.index, item.library_id, service.jobs)
                 except Exception:
                     continue
-                if manifest.sha256 == hit_key.generation_id or manifest.sha256 == hit_key.snapshot_sha256:
-                    return item.library_id
+                if (manifest.sha256 == hit_key.snapshot_sha256
+                        or getattr(identity, "video_generation_id", None) == hit_key.generation_id):
+                    direct_matches.append(item.library_id)
+                    continue
+                matched_window = False
+                for window in getattr(identity, "expected_coverage", ()) or ():
+                    if window.get("window_fingerprint") != hit_key.window_fingerprint:
+                        continue
+                    for binding in window.get("occurrence_bindings", ()):
+                        if (binding.get("occurrence_id") == hit_key.occurrence_id
+                                and binding.get("source_revision_id") == hit_key.source_revision_id):
+                            matched_window = True
+                            break
+                    if matched_window:
+                        break
+                if matched_window:
+                    fallback_matches.append(item.library_id)
+            if direct_matches:
+                return direct_matches[0] if len(direct_matches) == 1 else None
+            if len(fallback_matches) == 1:
+                return fallback_matches[0]
     return None
 
 
@@ -628,7 +718,7 @@ class PersonalCollectionWorkspace:
     def add_window_reference(self, collection_id: str, hit: object) -> dict:
         from .collections import WindowReferenceCandidate
         from .media_presentation_contracts import HitKey
-        from .personal_library_publication import completed_generation_with_inventory
+        from .personal_library_publication import compatibility_digest, completed_generation_with_inventory
         from .personal_production import validate_identity
 
         if isinstance(hit, WindowReferenceCandidate):
@@ -694,18 +784,38 @@ class PersonalCollectionWorkspace:
             if entry is None:
                 raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
             raw_query = hit.get("query")
-            original_query = (
-                raw_query.strip()
-                if isinstance(raw_query, str) and raw_query.strip()
-                else f"personal-library:{library_id}:{window_fingerprint[:12]}"
-            )
-            query_sha256 = hashlib.sha256(original_query.encode("utf-8")).hexdigest()
+            expected_compatibility_sha256 = compatibility_digest(identity)
+            expected_generation_id = identity.video_generation_id
+            if isinstance(raw_query, str) and raw_query.strip():
+                original_query = raw_query.strip()
+                query_sha256 = hashlib.sha256(original_query.encode("utf-8")).hexdigest()
+                query_id = f"q-{query_sha256[:16]}"
+            elif raw_query is None or (isinstance(raw_query, str) and not raw_query.strip()):
+                lookup = getattr(self._service, "get_staged_search_provenance", None)
+                staged = (
+                    lookup(library_id, generation, occurrence_id, window_fingerprint)
+                    if callable(lookup)
+                    else None
+                )
+                staged_query = staged.get("original_query") if isinstance(staged, dict) else None
+                if not isinstance(staged_query, str) or not staged_query.strip():
+                    raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+                original_query = staged_query
+                query_sha256 = hashlib.sha256(original_query.encode("utf-8")).hexdigest()
+                query_id = f"q-{query_sha256[:16]}"
+                if (staged.get("query_sha256") != query_sha256
+                        or staged.get("query_id") != query_id
+                        or staged.get("generation_id") != expected_generation_id
+                        or staged.get("compatibility_sha256") != expected_compatibility_sha256):
+                    raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+            else:
+                raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
             hit_key = HitKey(
-                query_id=f"personal:{library_id}",
+                query_id=query_id,
                 query_sha256=query_sha256,
                 snapshot_sha256=manifest.sha256,
-                compatibility_sha256=identity.video_generation_id,
-                generation_id=manifest.sha256,
+                compatibility_sha256=expected_compatibility_sha256,
+                generation_id=expected_generation_id,
                 revision_id=identity.video_revision_id,
                 row_id=int(row_idx),
                 expected_ordinal=int(window.get("expected_ordinal", row_idx)),

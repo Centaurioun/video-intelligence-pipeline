@@ -454,3 +454,366 @@ def test_a6_library_cancel_transitions_to_cancelling_before_aborting_in_flight_e
         env["server"].close()
         jobs.close()
         env["registry"].close()
+
+
+def _build_mocked_personal_collection_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Create a synthetic sealed personal library + BridgeServer without requiring ffmpeg."""
+    import numpy as np
+    from vip_fvs import personal_library_publication as pub
+    from vip_fvs import personal_production as prod
+
+    state = tmp_path / "state"
+    state.mkdir(parents=True, mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+    lib_dir = (tmp_path / "library").resolve()
+    lib_dir.mkdir(mode=0o700)
+
+    class _UnitTextClient:
+        def embed_texts(self, texts, timeout=10):
+            return [[1.0, 0.0]]
+
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    service = DeliveryService(state, registry, jobs, client=_UnitTextClient(), allowed=None, desktop=True)
+    library_id = service.desktop("library_create", {"path": str(lib_dir)})["library_id"]
+
+    source_sha = "3" * 64
+    manifest = SimpleNamespace(
+        sha256="a" * 64,
+        coverage_state="COMPLETE",
+        excluded_occurrences=(),
+        included_occurrence_ids=("occ_001",),
+    )
+    window = {
+        "window_fingerprint": "b" * 64,
+        "expected_ordinal": 0,
+        "stream_index": 0,
+        "start_pts": 0,
+        "end_pts_exclusive": 9000,
+        "timebase_num": 1,
+        "timebase_den": 9000,
+        "occurrence_bindings": (
+            {"occurrence_id": "occ_001", "source_revision_id": "srev_001"},
+        ),
+    }
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_generation_id="c" * 64,
+        video_revision_id="rev_001",
+        video_space_id="space_v1",
+        video_policy_id="policy_v1",
+        runtime_identity="runtime_v1",
+        declared_inventory=(
+            {
+                "occurrence_id": "occ_001",
+                "source_revision_id": "srev_001",
+                "relative_path": "clip.mp4",
+                "source_sha256": source_sha,
+            },
+        ),
+        expected_coverage=(window,),
+    )
+    snapshot = SimpleNamespace(
+        entries=(
+            SimpleNamespace(
+                occurrence_id="occ_001",
+                source_revision_id="srev_001",
+                relative_path="clip.mp4",
+                sha256=source_sha,
+            ),
+        ),
+    )
+    matrix = np.array([[1.0, 0.0]], dtype="<f4")
+    matrix.setflags(write=False)
+
+    monkeypatch.setattr(pub, "completed_generation", lambda _idx, _lid, _jobs: (manifest, identity))
+    monkeypatch.setattr(
+        pub,
+        "completed_generation_with_inventory",
+        lambda _idx, _lid, _jobs: (manifest, identity, snapshot),
+    )
+    monkeypatch.setattr(pub, "_matrix", lambda _idx, _manifest, _identity: matrix)
+    monkeypatch.setattr(prod, "validate_identity", lambda _identity: None)
+
+    verifier = DeliveryWindowReferenceVerifier(service)
+    store = CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)
+    workspace = PersonalCollectionWorkspace(store, service, verifier)
+    server = BridgeServer(
+        object(),
+        library_management=service,
+        personal_workspace=workspace,
+    )
+    return {
+        "server": server,
+        "service": service,
+        "workspace": workspace,
+        "store": store,
+        "registry": registry,
+        "jobs": jobs,
+        "state": state,
+        "lib_dir": lib_dir,
+        "library_id": library_id,
+        "manifest": manifest,
+        "identity": identity,
+        "window": window,
+    }
+
+
+def test_rc03_staged_search_binds_canonical_hitkey_without_query_in_payload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """library_search followed by collection_add_window without 'query' preserves canonical HitKey parity."""
+    from vip_fvs.personal_library_publication import compatibility_digest
+
+    env = _build_mocked_personal_collection_env(tmp_path, monkeypatch)
+    server = env["server"]
+    try:
+        col_id = _bridge_call(server, "collection_create", {"title": "Staged Parity"})["result"]["collection"][
+            "collection_id"
+        ]
+        search_resp = _bridge_call(
+            server,
+            "library_search",
+            {"library_id": env["library_id"], "query": "blue ocean wave", "top_k": 5},
+        )
+        assert search_resp["status"] == "OK", search_resp
+        search_res = search_resp["result"]
+        assert len(search_res["hits"]) == 1
+        hit_item = search_res["hits"][0]
+
+        swift_hit = {
+            "library_id": env["library_id"],
+            "generation": search_res["generation"],
+            "occurrence_id": hit_item["occurrence_id"],
+            "window_fingerprint": hit_item["window_fingerprint"],
+            "score": hit_item["score"],
+            "start_pts": hit_item["start_pts"],
+            "end_pts_exclusive": hit_item["end_pts_exclusive"],
+            "timebase_num": hit_item["timebase_num"],
+            "timebase_den": hit_item["timebase_den"],
+        }
+        added = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": swift_hit})
+        assert added["status"] == "OK", added
+        ref = added["result"]["reference"]
+        hk = ref["hit_key"]
+        expected_query_sha = hashlib.sha256(b"blue ocean wave").hexdigest()
+        expected_compat = compatibility_digest(env["identity"])
+
+        assert ref["original_query"] == "blue ocean wave"
+        assert ref["evidence_class"] == "VISUALLY_OBSERVED"
+        assert hk["query_sha256"] == expected_query_sha == search_res["query_sha256"]
+        assert hk["query_id"] == f"q-{expected_query_sha[:16]}" == search_res["query_id"]
+        assert hk["snapshot_sha256"] == env["manifest"].sha256 == search_res["snapshot_sha256"]
+        assert hk["generation_id"] == env["identity"].video_generation_id == search_res["generation_id"]
+        assert hk["compatibility_sha256"] == expected_compat == search_res["compatibility_sha256"]
+        assert hk["compatibility_sha256"] != hk["generation_id"]
+        assert hk["generation_id"] != hk["snapshot_sha256"]
+    finally:
+        server.close()
+        env["jobs"].close()
+        env["registry"].close()
+
+
+@pytest.mark.parametrize("query_override", [{}, {"query": ""}, {"query": "   "}])
+def test_rc03_collection_add_window_fails_closed_when_unstaged_and_query_missing_or_blank(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, query_override: dict
+) -> None:
+    """Unstaged collection_add_window without a non-empty query must fail closed without fabricating a query."""
+    env = _build_mocked_personal_collection_env(tmp_path, monkeypatch)
+    server = env["server"]
+    try:
+        col_id = _bridge_call(server, "collection_create", {"title": "Unstaged"})["result"]["collection"][
+            "collection_id"
+        ]
+        window = env["window"]
+        binding = window["occurrence_bindings"][0]
+        hit = {
+            "library_id": env["library_id"],
+            "generation": env["manifest"].sha256,
+            "occurrence_id": binding["occurrence_id"],
+            "window_fingerprint": window["window_fingerprint"],
+            "score": 0.88,
+            "start_pts": window["start_pts"],
+            "end_pts_exclusive": window["end_pts_exclusive"],
+            "timebase_num": window["timebase_num"],
+            "timebase_den": window["timebase_den"],
+            **query_override,
+        }
+        resp = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": hit})
+        assert resp["status"] == "ERROR", resp
+        error_code = resp.get("error_code") or (resp.get("result") or {}).get("error_code")
+        assert error_code == "COLLECTION_WINDOW_REFERENCE_UNVERIFIED", resp
+    finally:
+        server.close()
+        env["jobs"].close()
+        env["registry"].close()
+
+
+def test_rc03_staged_search_updates_to_latest_query_and_clears_on_republish_or_offline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Staged provenance tracks the latest query for a window and clears on republish or library offline."""
+    env = _build_mocked_personal_collection_env(tmp_path, monkeypatch)
+    server = env["server"]
+    service: DeliveryService = env["service"]
+    try:
+        col_id = _bridge_call(server, "collection_create", {"title": "Lifecycle"})["result"]["collection"][
+            "collection_id"
+        ]
+        _bridge_call(server, "library_search", {"library_id": env["library_id"], "query": "first query", "top_k": 5})
+        search2 = _bridge_call(
+            server, "library_search", {"library_id": env["library_id"], "query": "second query", "top_k": 5}
+        )["result"]
+        hit_item = search2["hits"][0]
+        swift_hit = {
+            "library_id": env["library_id"],
+            "generation": search2["generation"],
+            "occurrence_id": hit_item["occurrence_id"],
+            "window_fingerprint": hit_item["window_fingerprint"],
+            "score": hit_item["score"],
+            "start_pts": hit_item["start_pts"],
+            "end_pts_exclusive": hit_item["end_pts_exclusive"],
+            "timebase_num": hit_item["timebase_num"],
+            "timebase_den": hit_item["timebase_den"],
+        }
+        added = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": swift_hit})
+        assert added["status"] == "OK", added
+        assert added["result"]["reference"]["original_query"] == "second query"
+
+        # Republish invalidation clears staged entries for the library
+        service.clear_staged_search_hits(env["library_id"])
+        assert (
+            service.get_staged_search_provenance(
+                env["library_id"],
+                search2["generation"],
+                hit_item["occurrence_id"],
+                hit_item["window_fingerprint"],
+            )
+            is None
+        )
+
+        # Re-stage then take library offline -> restore() fails and clears staged entries
+        _bridge_call(server, "library_search", {"library_id": env["library_id"], "query": "third query", "top_k": 5})
+        assert (
+            service.get_staged_search_provenance(
+                env["library_id"],
+                search2["generation"],
+                hit_item["occurrence_id"],
+                hit_item["window_fingerprint"],
+            )
+            is not None
+        )
+        (env["state"] / env["library_id"]).unlink()
+        item = env["registry"].get(env["library_id"])
+        assert service.restore(item) is False
+        assert (
+            service.get_staged_search_provenance(
+                env["library_id"],
+                search2["generation"],
+                hit_item["occurrence_id"],
+                hit_item["window_fingerprint"],
+            )
+            is None
+        )
+    finally:
+        server.close()
+        env["jobs"].close()
+        env["registry"].close()
+
+
+def test_rc03_resolve_personal_library_id_canonical_legacy_and_cross_generation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """_resolve_personal_library_id supports legacy personal:, canonical HitKey, and unambiguous cross-gen fallback."""
+    from vip_fvs import personal_library_publication as pub
+    from vip_fvs.media_presentation_contracts import HitKey
+    from vip_fvs.personal_delivery import _resolve_personal_library_id
+
+    def _make_hit_key(*, query_id: str, snapshot_sha: str, generation_id: str) -> HitKey:
+        q = "ballet"
+        q_sha = hashlib.sha256(q.encode("utf-8")).hexdigest()
+        return HitKey(
+            query_id=query_id,
+            query_sha256=q_sha,
+            snapshot_sha256=snapshot_sha,
+            compatibility_sha256="d" * 64,
+            generation_id=generation_id,
+            revision_id="rev_1",
+            row_id=0,
+            expected_ordinal=0,
+            window_fingerprint="e" * 64,
+            occurrence_id="occ_1",
+            source_revision_id="srev_1",
+            source_sha256="f" * 64,
+            stream_index=0,
+            start_pts=0,
+            end_pts_exclusive=100,
+            timebase_num=1,
+            timebase_den=30,
+        )
+
+    lib_a = SimpleNamespace(library_id="lib_" + "1" * 32)
+    lib_b = SimpleNamespace(library_id="lib_" + "2" * 32)
+    service = SimpleNamespace(
+        registry=SimpleNamespace(libraries=lambda: [lib_a, lib_b]),
+        index=Path("/unused"),
+        jobs=None,
+    )
+
+    # 1. Legacy personal: prefix
+    legacy_hk = _make_hit_key(
+        query_id=f"personal:{lib_a.library_id}",
+        snapshot_sha="1" * 64,
+        generation_id="2" * 64,
+    )
+    assert _resolve_personal_library_id(service, legacy_hk) == lib_a.library_id
+
+    # 2. Canonical HitKey matching snapshot_sha256 or video_generation_id
+    gen_map = {
+        lib_a.library_id: (
+            SimpleNamespace(sha256="1" * 64),
+            SimpleNamespace(video_generation_id="2" * 64, expected_coverage=()),
+        ),
+        lib_b.library_id: (
+            SimpleNamespace(sha256="3" * 64),
+            SimpleNamespace(video_generation_id="4" * 64, expected_coverage=()),
+        ),
+    }
+    monkeypatch.setattr(pub, "completed_generation", lambda _idx, lid, _jobs: gen_map[lid])
+    canonical_by_snap = _make_hit_key(query_id="q-abcdef1234567890", snapshot_sha="1" * 64, generation_id="9" * 64)
+    canonical_by_gen = _make_hit_key(query_id="q-abcdef1234567890", snapshot_sha="9" * 64, generation_id="4" * 64)
+    assert _resolve_personal_library_id(service, canonical_by_snap) == lib_a.library_id
+    assert _resolve_personal_library_id(service, canonical_by_gen) == lib_b.library_id
+
+    # 3. Cross-generation unambiguous fallback by (window_fingerprint, occurrence_id, source_revision_id)
+    shared_window = {
+        "window_fingerprint": "e" * 64,
+        "occurrence_bindings": ({"occurrence_id": "occ_1", "source_revision_id": "srev_1"},),
+    }
+    gen_map_reindexed = {
+        lib_a.library_id: (
+            SimpleNamespace(sha256="7" * 64),
+            SimpleNamespace(video_generation_id="8" * 64, expected_coverage=(shared_window,)),
+        ),
+        lib_b.library_id: (
+            SimpleNamespace(sha256="5" * 64),
+            SimpleNamespace(video_generation_id="6" * 64, expected_coverage=()),
+        ),
+    }
+    monkeypatch.setattr(pub, "completed_generation", lambda _idx, lid, _jobs: gen_map_reindexed[lid])
+    cross_gen_hk = _make_hit_key(query_id="q-abcdef1234567890", snapshot_sha="1" * 64, generation_id="2" * 64)
+    assert _resolve_personal_library_id(service, cross_gen_hk) == lib_a.library_id
+
+    # 4. Cross-generation ambiguity returns None (fail closed)
+    gen_map_ambiguous = {
+        lib_a.library_id: (
+            SimpleNamespace(sha256="7" * 64),
+            SimpleNamespace(video_generation_id="8" * 64, expected_coverage=(shared_window,)),
+        ),
+        lib_b.library_id: (
+            SimpleNamespace(sha256="5" * 64),
+            SimpleNamespace(video_generation_id="6" * 64, expected_coverage=(shared_window,)),
+        ),
+    }
+    monkeypatch.setattr(pub, "completed_generation", lambda _idx, lid, _jobs: gen_map_ambiguous[lid])
+    assert _resolve_personal_library_id(service, cross_gen_hk) is None
