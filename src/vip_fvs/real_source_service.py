@@ -8,10 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
-import json
-import math
 import re
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -27,8 +24,16 @@ from ._real_source_temporal import (
     _source_pts_interval,
     _value,
 )
-from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
-                               SyntheticPreflightContext, require_synthetic_preflight)
+from ._real_source_validation import (
+    _candidate_from_hit,
+    _enforce_synthetic_preflight_refusal,
+    _loaded_authorization_record_digest,
+    _measured_timebase,
+    _sha,
+    _validate_prepare_authorization,
+    _verified_authoritative_refinement_scope,
+)
+from .corpus_admission import AdmissionBinding, SyntheticPreflightContext
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
 from persistent_local_index.model_space import semantic_space_id
 from .real_source_probe import (DEFAULT_PROBE_TIMEOUT_SECONDS, RealSourceProbeBinding,
@@ -135,217 +140,8 @@ def resume_multi_source_reconciliation(
     return journal
 
 
-def _sha(value: Any) -> str:
-    raw = json.dumps(value, sort_keys=True, separators=(",", ":"), default=str).encode()
-    return hashlib.sha256(raw).hexdigest()
-
-
 def _source_sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _loaded_authorization_record_digest(auth: Any) -> str:
-    """Reconstruct canonical SHA-256 record digest over PilotAuthorization fields."""
-    body: dict[str, Any] = {
-        "source_path": str(auth.source_path),
-        "source_sha256": auth.source_sha256,
-        "purpose": auth.purpose,
-        "model_root": str(auth.model_root),
-        "model_revision": auth.model_revision,
-        "weights_sha256": auth.weights_sha256,
-        "runtime_root": str(auth.runtime_root),
-        "index_root": str(auth.index_root),
-        "output_root": str(auth.output_root),
-        "allowed_stages": list(auth.allowed_stages),
-        "authorization_id": auth.authorization_id,
-        "source_revision_id": auth.source_revision_id,
-        "query_digest": auth.query_digest,
-        "semantic_space_id": auth.semantic_space_id,
-        "model_identity": auth.model_identity,
-        "index_digest": auth.index_digest,
-        "local_only": auth.local_only,
-        "expires_at": auth.expires_at,
-        "revoked": auth.revoked,
-        "selected_stream_index": auth.selected_stream_index,
-        "policy_digest": auth.policy_digest,
-        "scope_digest": auth.scope_digest,
-    }
-    if getattr(auth, "corpus_separation_ref", None) is not None or getattr(auth, "schema_version", None) is not None:
-        body["corpus_separation_ref"] = auth.corpus_separation_ref
-        body["schema_version"] = auth.schema_version
-    return hashlib.sha256(
-        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    ).hexdigest()
-
-
-def _validate_prepare_authorization(request: RealSourceRequest, source: Path) -> None:
-    auth = request.authorization
-    from .pilot_authorization import (
-        PilotAuthorization,
-        PilotAuthorizationError,
-        require_prepare_authorization,
-    )
-
-    if not isinstance(auth, PilotAuthorization):
-        raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_REQUIRED")
-
-    # Structural PilotAuthorization type and SHA-256 record_digest verification
-    # is a local structural integrity guard, NOT cryptographic proof of external
-    # Owner origin (DECLARED_NOT_AUTHENTICATED).
-    expected_digest = _loaded_authorization_record_digest(auth)
-    if auth.record_digest != expected_digest:
-        raise _refuse("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
-
-    if type(auth.revoked) is not bool:
-        raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_INVALID")
-
-    if request.model_root is None:
-        raise _refuse("PREPARE_AUTHORIZATION_MODEL_ROOT_REQUIRED")
-    try:
-        require_prepare_authorization(
-            auth,
-            source_path=source,
-            source_revision_id=request.source_revision_id,
-            query=request.query,
-            model_root=request.model_root,
-            model_identity=str(getattr(request.runtime.semantic_space, "model_identity", "unknown")),
-            model_revision=str(getattr(request.runtime.semantic_space, "frozen_revision", "")),
-            weights_sha256=str(getattr(request.runtime.semantic_space, "weights_sha256", "")),
-            semantic_space_id=semantic_space_id(request.runtime.semantic_space),
-            index_root=request.index_root,
-            output_root=request.output_root,
-            selected_stream_index=request.selected_stream_index,
-            verify_source_digest=False,
-        )
-    except PilotAuthorizationError as exc:
-        raise _refuse(str(exc)) from exc
-    expected = {
-        "source_path": str(source.resolve()),
-        "source_revision_id": request.source_revision_id,
-        "source_sha256": _value(auth, "source_sha256", None),
-        "query_digest": _sha(request.query),
-        "index_root": str(request.index_root.resolve()),
-        "index_digest": _sha(str(request.index_root)),
-        "output_root": str(request.output_root.resolve()),
-        "local_only": True,
-    }
-    for key, value in expected.items():
-        actual = _value(auth, key, None)
-        if key in {"index_root", "source_path", "output_root"}:
-            actual = str(Path(str(actual)).resolve()) if actual is not None else None
-        if actual != value:
-            raise _refuse(f"PREPARE_AUTHORIZATION_{key.upper()}_MISMATCH")
-    source_digest = _value(auth, "source_sha256", None)
-    if (not isinstance(source_digest, str) or len(source_digest) != 64
-            or any(ch not in "0123456789abcdef" for ch in source_digest)):
-        raise _refuse("PREPARE_AUTHORIZATION_SOURCE_DIGEST_INVALID")
-    authorized_stream = _value(auth, "selected_stream_index", None)
-    if authorized_stream is not None and request.selected_stream_index is not None and authorized_stream != request.selected_stream_index:
-        raise _refuse("PREPARE_AUTHORIZATION_STREAM_SCOPE_MISMATCH")
-    semantic_space = request.runtime.semantic_space
-    canonical_space_id = semantic_space_id(semantic_space)
-    runtime_values = {
-        "model_identity": str(getattr(semantic_space, "model_identity", "unknown")),
-        "model_revision": str(getattr(semantic_space, "frozen_revision", "")),
-        "weights_sha256": str(getattr(semantic_space, "weights_sha256", "")),
-        "semantic_space_id": canonical_space_id,
-    }
-    for key, value in runtime_values.items():
-        if _value(auth, key, None) != value:
-            raise _refuse(f"PREPARE_AUTHORIZATION_{key.upper()}_MISMATCH")
-    stages = _value(auth, "allowed_stages", ())
-    if not isinstance(stages, (tuple, list, set)) or not {"decode", "embed", "index", "probe", "retrieve", "refine"}.issubset(stages):
-        raise _refuse("PREPARE_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
-    expiry = _value(auth, "expires_at", None)
-    if expiry is not None:
-        try:
-            expires = datetime.fromisoformat(str(expiry).replace("Z", "+00:00"))
-            if expires.tzinfo is None or expires <= datetime.now(timezone.utc):
-                raise _refuse("PREPARE_AUTHORIZATION_EXPIRED")
-        except ValueError as exc:
-            raise _refuse("PREPARE_AUTHORIZATION_EXPIRY_INVALID") from exc
-    if _value(auth, "revoked", False) is True:
-        raise _refuse("PREPARE_AUTHORIZATION_REVOKED")
-
-
-def _candidate_from_hit(hit: Any, probe: RealSourceProbeBinding, attempt_id: str) -> dict[str, Any]:
-    source_sha = _value(hit, "source_sha256", None)
-    source_path = _value(hit, "source_path", None)
-    stream_index = _value(hit, "stream_index", None)
-    if (
-        not isinstance(source_sha, str)
-        or re.fullmatch(r"[0-9a-f]{64}", source_sha) is None
-        or not isinstance(source_path, str)
-        or not source_path.strip()
-        or type(stream_index) is not int
-        or stream_index < 0
-    ):
-        raise _refuse("RETRIEVAL_SOURCE_IDENTITY_MISSING")
-    try:
-        source_path_matches = Path(source_path).resolve() == probe.source_path.resolve()
-    except (OSError, RuntimeError, ValueError):
-        source_path_matches = False
-    if (
-        source_sha != probe.source_sha256
-        or not source_path_matches
-        or stream_index != probe.selected_stream_index
-    ):
-        raise _refuse("RETRIEVAL_SOURCE_IDENTITY_MISMATCH")
-    _locator_timebase(hit, probe)
-    pts = _value(hit, "pts", None)
-    if isinstance(pts, bool) or not isinstance(pts, int) or pts < 0:
-        raise _refuse("SOURCE_PTS_NOT_OBSERVED")
-    rank = _value(hit, "rank", 1)
-    if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
-        raise _refuse("CANDIDATE_RANK_INVALID")
-    score = _value(hit, "score", 0.0)
-    if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score):
-        raise _refuse("CANDIDATE_SCORE_INVALID")
-    # Legacy review-bundle schema requires a semantic interval.  Its width
-    # semantics are unresolved; Task 3 audit therefore preserves this legacy
-    # field unchanged and reports BLOCKED_BY_CONTRACT instead of adapting it.
-    start = float(_value(hit, "timestamp_human", 0.0) or 0.0) if not isinstance(_value(hit, "timestamp_human", 0.0), str) else 0.0
-    interval = {"start": start, "end": start + 1.0, "time_domain": "semantic_seconds", "endpoint_semantics": "half_open"}
-    return {
-        "candidate_id": f"candidate:{attempt_id}", "rank": rank, "score": float(score),
-        "evidence_class": "MATCHED", "binding_eligible": False,
-        "assertion_digest": _sha({"source": source_sha, "rank": rank, "score": score, "pts": pts}),
-        "semantic_interval": interval,
-    }
-
-
-def _measured_timebase(authoritative: Mapping[str, Any]) -> dict[str, int]:
-    """Return the validated measured timebase from the authoritative refinement.
-
-    A missing or structurally invalid measured timebase refuses rather than
-    degrading silently to the probe's declaration.  The accepted shape is exact:
-    a mapping whose key set is exactly ``{"num", "den"}`` with both values exact
-    positive non-boolean integers.  An extra key is refused rather than
-    normalized away, because publishing a reduced num/den would satisfy the
-    downstream exact-mapping comparison while the persisted record still carried
-    the extension -- a publishable-but-unplannable bundle.  A future schema
-    extension is therefore an explicit compatibility decision, not silent.
-    """
-    measured = authoritative.get("time_base")
-    if not isinstance(measured, Mapping):
-        raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
-    # Normalize the declaration into a plain dict FIRST and validate that copy.
-    # A Mapping may lie through keys(), __iter__, items() or get(); validating one
-    # view while later serializing another could publish a bundle whose timebase
-    # disagrees with the persisted artifact.  The validated plain dict is what the
-    # caller persists, so the two can never diverge.  A declaration that cannot be
-    # normalized is refused rather than propagated as a raw exception.
-    try:
-        normalized = dict(measured)
-    except Exception as exc:
-        raise _refuse(f"AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED:{type(exc).__name__}") from exc
-    if set(normalized) != {"num", "den"}:
-        raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
-    num, den = normalized["num"], normalized["den"]
-    for value in (num, den):
-        if type(value) is not int or value <= 0:
-            raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
-    return {"num": num, "den": den}
 
 
 def _refinement_id_filename(value: Any) -> str:
@@ -411,79 +207,9 @@ def _retrieve_real_source_hits(
     return retrieved, hits
 
 
-def _verified_authoritative_refinement_scope(
-    authoritative: Mapping[str, Any],
-    probe: RealSourceProbeBinding,
-    source_pts: Mapping[str, Any],
-) -> tuple[str, dict[str, int]]:
-    """Validate exact measured evidence, source scope, PTS and rational timebase.
-
-    Called after the adapter's binding gate and before any publication.
-    No source, model, filesystem or external operation occurs here.
-    """
-    # D6: never upgrade an authoritative evidence class.  The adapter's
-    # `binding_eligible` flag is a caller-supplied wrapper claim and must not be
-    # trusted to promote a weaker class, so the authoritative class itself is
-    # required to be exactly MEASURED before any artifact or bundle is published.
-    # The check is exact-type rather than `!=`: a str subclass can lie about
-    # equality and would otherwise satisfy both this gate and the bundle's own
-    # re-validation while carrying a weaker class string.
-    authoritative_evidence_class = authoritative.get("evidence_class")
-    if type(authoritative_evidence_class) is not str or authoritative_evidence_class != "MEASURED":
-        raise _refuse("AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH")
-    # Scope/digest/interval predicates are exact-typed for the same reason: a
-    # subclass overriding __eq__ would otherwise satisfy a `!=` comparison while
-    # carrying a foreign value that gets persisted into the evidence artifact.
-    authoritative_source_revision_id = authoritative.get("source_revision_id")
-    authoritative_stream_index = authoritative.get("stream_index")
-    authoritative_source_content_digest = authoritative.get("source_content_digest")
-    authoritative_start_ticks = authoritative.get("start_ticks")
-    authoritative_end_ticks = authoritative.get("end_ticks")
-    if (type(authoritative_source_revision_id) is not str
-            or authoritative_source_revision_id != probe.source_revision_id
-            or type(authoritative_stream_index) is not int
-            or authoritative_stream_index != probe.selected_stream_index):
-        raise _refuse("AUTHORITATIVE_REFINEMENT_SOURCE_SCOPE_MISMATCH")
-    if (type(authoritative_source_content_digest) is not str
-            or authoritative_source_content_digest != probe.source_sha256):
-        raise _refuse("AUTHORITATIVE_REFINEMENT_SOURCE_DIGEST_MISMATCH")
-    if (type(authoritative_start_ticks) is not int or type(authoritative_end_ticks) is not int
-            or (authoritative_start_ticks, authoritative_end_ticks) != (source_pts["start"], source_pts["end"])):
-        raise _refuse("AUTHORITATIVE_REFINEMENT_INTERVAL_MISMATCH")
-    # D-PROV-1.C: the authoritative measured timebase must be present, valid and
-    # exactly equal to the probe timebase before anything is published.  A
-    # mismatch means two measurements of the same bytes disagree about the tick
-    # unit, so publishing either one would be a silent equivalence.  The measured
-    # value is the published authority; the probe declaration is not re-asserted.
-    measured_tb = _measured_timebase(authoritative)
-    if (measured_tb["num"], measured_tb["den"]) != (probe.timebase_num, probe.timebase_den):
-        raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH")
-    tb = {"num": measured_tb["num"], "den": measured_tb["den"]}
-    return authoritative_evidence_class, tb
-
-
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
     """Probe, retrieve, and prepare one sealed editorial-review bundle."""
-    if request.synthetic_preflight is not None or request.admission_bindings is not None:
-        if request.synthetic_preflight is None or not request.admission_bindings:
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        require_synthetic_preflight(
-            request.synthetic_preflight, bindings=request.admission_bindings,
-            operation="prepare-real", output_root=request.output_root,
-        )
-        binding = request.admission_bindings[0]
-        authorization = request.authorization
-        authorized_digest = (authorization.get("source_sha256") if isinstance(authorization, Mapping)
-                             else getattr(authorization, "source_sha256", None))
-        if (len(request.admission_bindings) != 1
-                or not isinstance(binding.authorization, Mapping)
-                or binding.locator != str(Path(request.source_path).expanduser().absolute())
-                or binding.revision_id != request.source_revision_id
-                or binding.source_sha256 != authorized_digest
-                or binding.authorization.get("source_revision_id") != request.source_revision_id
-                or binding.authorization.get("source_sha256") != binding.source_sha256):
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
+    _enforce_synthetic_preflight_refusal(request)
     if request.authorization is None or isinstance(request.authorization, (str, bytes, Path)):
         raise _refuse("AUTHORIZATION_REQUIRED")
     if not isinstance(request.query, str) or not request.query.strip():
