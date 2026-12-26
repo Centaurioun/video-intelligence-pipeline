@@ -133,11 +133,24 @@ class MultiSourceRunJournal:
         records = {item.operation_id: item for item in self.operations}
 
         def mark(record: OperationRecord, state: str, error: str | None = None) -> None:
+            if record.state == state and record.error == error:
+                return
             record.state, record.error = state, error
             self._persist()
 
         # Existing deterministic plan orders additions/changes before removals.
         plan = plan_multi_source_reconciliation(self._previous, self._current)
+        unchanged_updated = False
+        for planned in plan.operations:
+            if planned.kind != "UNCHANGED":
+                continue
+            payload = _operation_payload(planned.kind, planned.locator, planned.previous_entry, planned.current_entry)
+            record = records[hashlib.sha256(_canonical(payload)).hexdigest()]
+            if record.state != "COMPLETE" or record.error is not None:
+                record.state, record.error = "COMPLETE", None
+                unchanged_updated = True
+        if unchanged_updated:
+            self._persist()
         for planned in plan.operations:
             payload = _operation_payload(planned.kind, planned.locator, planned.previous_entry, planned.current_entry)
             operation_id = hashlib.sha256(_canonical(payload)).hexdigest()
@@ -145,9 +158,6 @@ class MultiSourceRunJournal:
             if record.state == "COMPLETE":
                 continue
             # FAILED/DEFERRED are visible durable outcomes but are eligible for replay.
-            if planned.kind == "UNCHANGED":
-                mark(record, "COMPLETE")
-                continue
             if planned.kind in {"ADDED", "CHANGED"}:
                 mark(record, "PENDING")
                 try:
