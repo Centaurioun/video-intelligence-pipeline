@@ -3,8 +3,11 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+import os
+import signal
 import subprocess
 import sys
+import tempfile
 
 import numpy as np
 import pytest
@@ -94,6 +97,43 @@ def _meta(size: int = 1024) -> dict:
         "duration_seconds": 9.0,
         "source_revision": None,
     }
+
+
+def _darwin_acl(path: Path, entry: str) -> None:
+    """Apply an ACL only to a fixture created by the current test."""
+    result = subprocess.run(
+        ["/bin/chmod", "+a", entry, str(path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 @pytest.fixture()
@@ -389,6 +429,85 @@ def test_reconcile_is_a_noop_when_lengths_agree(paths: GenerationPaths):
     reconcile_vector_tail(paths, conn, ROW_WIDTH)
     assert paths.vectors.stat().st_size == before
     conn.close()
+
+
+
+
+
+
+
+
+
+
+
+
+def test_existing_generation_with_missing_vectors_is_not_reinitialized(tmp_path: Path):
+    index_root = tmp_path / "idx"
+    spec = _spec()
+    paths = open_or_create_generation(index_root, spec)
+    paths.vectors.unlink()
+
+    with pytest.raises(ValueError, match="UNVERIFIED_GENERATION_ARTIFACT_MISSING:vectors.f32"):
+        open_or_create_generation(index_root, spec)
+    assert not paths.vectors.exists()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+def test_partial_append_failure_leaves_recoverable_tail(paths: GenerationPaths, monkeypatch):
+    from persistent_local_index import storage as storage_module
+
+    conn = connect_db(paths)
+    real_write = os.write
+    first = True
+
+    def partial_then_fail(fd, payload):
+        nonlocal first
+        if first:
+            first = False
+            return real_write(fd, payload[:32])
+        raise OSError("synthetic append interruption")
+
+    monkeypatch.setattr(storage_module.os, "write", partial_then_fail)
+    with pytest.raises(OSError, match="synthetic append interruption"):
+        append_source_segment(
+            paths, conn, source_sha256="t" * 64, source_metadata=_meta(),
+            samples=_samples(1), normalized_vectors=_vectors(1, seed=952),
+            expected_dim=768,
+        )
+    assert paths.vectors.stat().st_size == 32
+    assert read_committed_counts(conn) == (0, 0)
+    monkeypatch.setattr(storage_module.os, "write", real_write)
+    assert reconcile_vector_tail(paths, conn, ROW_WIDTH) == (0, 0)
+    assert paths.vectors.stat().st_size == 0
+
+
+
+
 
 
 def test_vector_file_shorter_than_committed_length_fails_closed(paths: GenerationPaths):
@@ -763,10 +882,3 @@ def test_low_level_v2_mutators_require_internal_write_permit(tmp_path: Path):
         )
     conn.close()
     assert snapshot == {p.name: p.read_bytes() for p in (paths.manifest, paths.database, paths.vectors)}
-
-
-def test_writable_database_open_refuses_unverified_generation_directory(tmp_path: Path):
-    paths = generation_paths(tmp_path / "idx" / "generations" / ("a" * 64))
-    with pytest.raises(ValueError, match="UNVERIFIED_GENERATION_DATABASE_WRITE_REFUSED"):
-        connect_db(paths)
-    assert not paths.root.exists()

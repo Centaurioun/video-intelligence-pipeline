@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import fcntl
 import os
+import stat
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -20,6 +21,24 @@ from pathlib import Path
 from typing import Mapping, Sequence
 
 import numpy as np
+
+from persistent_local_index._filesystem_custody import (
+    _initialize_generation_artifacts,
+    _ensure_generation_directory,
+    _open_directory_child,
+    _open_generation_directory,
+    _open_index_root,
+    _open_vectors_writable,
+    _read_json_at,
+    _read_protected_manifest,
+    _reject_acl_fd,
+    _require_generation_identity,
+    _validate_directory_fd,
+    _validate_existing_artifact,
+    _validate_generation_id,
+    _validate_resumed_generation,
+    _write_all,
+)
 
 from persistent_local_index.model_space import (
     GenerationSpec,
@@ -162,50 +181,61 @@ def open_or_create_generation(
 
     The index root is explicitly supplied by the operator and is never inferred
     from the source-media tree.  An existing generation whose manifest pins a
-    different generation/space fails closed rather than being reused.
+    different generation/space fails closed rather than being reused. Manifest
+    temp-file replacement and SQLite pathname opens rely on the validated,
+    private generation namespace: its ACL-free 0700 custody prevents a
+    lower-trust user from traversing or replacing those names. Same-UID
+    mutation remains outside the security claim.
     """
-    index_root = Path(index_root)
+    _validate_generation_id(spec.generation_id)
     if spec.schema_version == 2 and _v2_write_permit is not _V2_WRITE_PERMIT:
         raise ValueError("V2_GENERATION_WRITE_GATE_REQUIRED")
-    generations_dir = index_root / "generations"
-    generation_root = generations_dir / spec.generation_id
-    paths = generation_paths(generation_root)
-    if spec.schema_version == 2:
-        if generation_root.exists() and not paths.manifest.is_file():
-            raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
-    if not generation_root.exists():
-        _reject_sibling_generation_with_other_space(generations_dir, spec)
-    for directory in (generation_root, paths.thumbs, paths.staging):
-        directory.mkdir(parents=True, exist_ok=True)
-
-    if paths.manifest.is_file():
-        # Validate BEFORE touching the database so a foreign generation cannot
-        # be silently adopted.
-        manifest = load_manifest(paths.manifest)
-        validate_manifest_compatibility(manifest, spec)
-    else:
-        # A different generation_id is expected when the semantic space or
-        # sampling policy changes (that is the point of generation identity).
-        # What must fail closed is reusing THIS index root for a generation whose
-        # existing manifests pin an incompatible space under a sibling id: v1
-        # never mixes generations and never migrates automatically.
-        write_manifest(
-            paths.manifest, spec, committed_rows=0,
-            _v2_write_permit=_V2_MANIFEST_WRITE_PERMIT if spec.schema_version == 2 else None,
-        )
-
-    paths.vectors.touch(exist_ok=True)
-    paths.lock.touch(exist_ok=True)
-
-    conn = connect_db(
-        paths,
-        _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-    )
+    root_fd, index_root = _open_index_root(index_root, create=True)
+    generations_fd = None
     try:
-        with conn:
-            _ensure_generation_state(conn, spec)
+        generations_fd = _open_directory_child(root_fd, "generations", create=True)
+        _validate_directory_fd(generations_fd, "generations")
+        generations_dir = index_root / "generations"
+        generation_root = generations_dir / spec.generation_id
+        paths = generation_paths(generation_root)
+
+        generation_fd, created, generation_identity = _ensure_generation_directory(
+            generations_fd,
+            spec.generation_id,
+            before_create=lambda: _reject_sibling_generation_with_other_space(
+                generations_dir, spec
+            ),
+        )
+        try:
+            manifest = _read_json_at(generation_fd, "manifest.json")
+            _require_generation_identity(
+                generations_fd, generation_fd, spec.generation_id, generation_identity
+            )
+            if created:
+                _initialize_generation_artifacts(
+                    generations_fd, generation_fd, generation_identity, paths, spec, manifest
+                )
+            else:
+                _validate_resumed_generation(generation_fd, manifest, spec)
+            _require_generation_identity(
+                generations_fd, generation_fd, spec.generation_id, generation_identity
+            )
+        finally:
+            os.close(generation_fd)
+
+        conn = connect_db(
+            paths,
+            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+        )
+        try:
+            with conn:
+                _ensure_generation_state(conn, spec)
+        finally:
+            conn.close()
     finally:
-        conn.close()
+        if generations_fd is not None:
+            os.close(generations_fd)
+        os.close(root_fd)
     return paths
 
 
@@ -293,26 +323,36 @@ def _ensure_generation_state(conn: sqlite3.Connection, spec: GenerationSpec) -> 
         )
 
 
+def _validate_database_open(paths: GenerationPaths, *, readonly: bool, v2_write_permit: object | None) -> None:
+    is_generation = paths.root.parent.name == "generations"
+    if not readonly and not paths.manifest.is_file() and is_generation and len(paths.root.name) == 64:
+        raise ValueError("UNVERIFIED_GENERATION_DATABASE_WRITE_REFUSED")
+    if is_generation:
+        generation_fd = _open_generation_directory(paths)
+        try:
+            if not _validate_existing_artifact(generation_fd, "index.sqlite"):
+                raise ValueError("INDEX_ARTIFACT_MISSING:index.sqlite")
+        finally:
+            os.close(generation_fd)
+    if not readonly and paths.manifest.is_file():
+        manifest = _read_protected_manifest(paths)
+        if (manifest.get("schema_version") == 2
+                and v2_write_permit is not _V2_WRITE_PERMIT):
+            raise ValueError("V2_DATABASE_WRITE_GATE_REQUIRED")
+
+
 def connect_db(
     paths: GenerationPaths, *, readonly: bool = False, immutable: bool = False,
     _v2_write_permit: object | None = None,
 ) -> sqlite3.Connection:
     """Open the generation database.  A read-only open never mutates schema."""
+    _validate_database_open(paths, readonly=readonly, v2_write_permit=_v2_write_permit)
     if readonly:
         uri = f"file:{paths.database}?mode=ro" + ("&immutable=1" if immutable else "")
         conn = sqlite3.connect(uri, uri=True, isolation_level=None)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
         return conn
-    if (not paths.manifest.is_file()
-            and paths.root.parent.name == "generations"
-            and len(paths.root.name) == 64):
-        raise ValueError("UNVERIFIED_GENERATION_DATABASE_WRITE_REFUSED")
-    if paths.manifest.is_file():
-        manifest = load_manifest(paths.manifest)
-        if (manifest.get("schema_version") == 2
-                and _v2_write_permit is not _V2_WRITE_PERMIT):
-            raise ValueError("V2_DATABASE_WRITE_GATE_REQUIRED")
     conn = sqlite3.connect(str(paths.database))
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
@@ -371,11 +411,19 @@ class WriterLock:
         except FileNotFoundError as exc:
             raise ValueError("GENERATION_LOCK_MISSING") from exc
         try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_uid != os.geteuid() or info.st_mode & 0o022):
+                raise ValueError("INDEX_ARTIFACT_UNSAFE:writer.lock:TYPE_LINKS_OWNER_OR_MODE")
+            _reject_acl_fd(fd, "writer.lock", directory=False)
             operation = fcntl.LOCK_SH if self._shared else fcntl.LOCK_EX
             fcntl.flock(fd, operation | (0 if self._shared or self._blocking else fcntl.LOCK_NB))
         except OSError as exc:
             os.close(fd)
             raise RuntimeError("CONCURRENT_WRITER") from exc
+        except BaseException:
+            os.close(fd)
+            raise
         self._fd = fd
         return self
 
@@ -450,30 +498,32 @@ def reconcile_vector_tail(
 
     A stale (lower) manifest mirror is informational and is repaired.
     """
-    manifest_spec = generation_spec_from_manifest(load_manifest(paths.manifest))
+    manifest_spec = generation_spec_from_manifest(_read_protected_manifest(paths))
     if (manifest_spec.schema_version == 2
             and _v2_write_permit is not _V2_WRITE_PERMIT):
         raise ValueError("V2_VECTOR_RECONCILIATION_GATE_REQUIRED")
     committed_rows, committed_bytes = read_committed_counts(conn)
     require_committed_geometry(committed_rows, committed_bytes, row_width_bytes)
 
-    manifest = load_manifest(paths.manifest)
+    manifest = _read_protected_manifest(paths)
     mirror = read_manifest_committed_rows(manifest)
     if mirror > committed_rows:
         raise ValueError(
             f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
         )
 
-    physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
-    if physical < committed_bytes:
-        raise ValueError(
-            f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
-        )
-    if physical > committed_bytes:
-        with paths.vectors.open("r+b") as handle:
-            handle.truncate(committed_bytes)
-            handle.flush()
-            os.fsync(handle.fileno())
+    fd = _open_vectors_writable(paths)
+    try:
+        physical = os.fstat(fd).st_size
+        if physical < committed_bytes:
+            raise ValueError(
+                f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
+            )
+        if physical > committed_bytes:
+            os.ftruncate(fd, committed_bytes)
+            os.fsync(fd)
+    finally:
+        os.close(fd)
 
     if mirror != committed_rows:
         _write_manifest_mirror_from_paths(
@@ -511,7 +561,7 @@ def _validate_vectors(
 def _validate_generation_dimension(
     paths: GenerationPaths, conn: sqlite3.Connection, expected_dim: int
 ) -> int:
-    manifest = load_manifest(paths.manifest)
+    manifest = _read_protected_manifest(paths)
     spec = generation_spec_from_manifest(manifest)
     state = read_generation_state(conn)
     if (
@@ -548,7 +598,7 @@ def append_source_segment(
 
     Returns the half-open ``[row_start, row_end)`` range of the new rows.
     """
-    manifest_spec = generation_spec_from_manifest(load_manifest(paths.manifest))
+    manifest_spec = generation_spec_from_manifest(_read_protected_manifest(paths))
     if (manifest_spec.schema_version == 2
             and _v2_write_permit is not _V2_WRITE_PERMIT):
         raise ValueError("V2_VECTOR_APPEND_GATE_REQUIRED")
@@ -563,26 +613,25 @@ def append_source_segment(
     committed_rows, committed_bytes = read_committed_counts(conn)
     require_committed_geometry(committed_rows, committed_bytes, row_width)
 
-    mirror = read_manifest_committed_rows(load_manifest(paths.manifest))
+    mirror = read_manifest_committed_rows(_read_protected_manifest(paths))
     if mirror > committed_rows:
         raise ValueError(
             f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
         )
 
-    physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
-    if physical < committed_bytes:
-        raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
-    if physical > committed_bytes:
-        with paths.vectors.open("r+b") as handle:
-            handle.truncate(committed_bytes)
-            handle.flush()
-            os.fsync(handle.fileno())
-
     payload = vectors.tobytes(order="C")
-    with paths.vectors.open("ab") as handle:
-        handle.write(payload)
-        handle.flush()
-        os.fsync(handle.fileno())
+    fd = _open_vectors_writable(paths, append=True)
+    try:
+        physical = os.fstat(fd).st_size
+        if physical < committed_bytes:
+            raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
+        if physical > committed_bytes:
+            os.ftruncate(fd, committed_bytes)
+            os.fsync(fd)
+        _write_all(fd, payload)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
     row_start = committed_rows
     row_end = committed_rows + len(samples)
@@ -655,7 +704,7 @@ def _write_manifest_mirror_from_paths(
     The manifest's immutable semantic/sampling identity is read back and reused
     verbatim, so a mirror refresh can never rewrite generation identity.
     """
-    manifest = load_manifest(paths.manifest)
+    manifest = _read_protected_manifest(paths)
     spec = generation_spec_from_manifest(manifest)
     write_manifest(
         paths.manifest, spec, committed_rows,
@@ -673,6 +722,13 @@ def memmap_committed_prefix(
     """
     committed_rows, committed_bytes = read_committed_counts(conn)
     require_committed_geometry(committed_rows, committed_bytes, row_width_bytes)
+    if paths.root.parent.name == "generations":
+        generation_fd = _open_generation_directory(paths)
+        try:
+            if not _validate_existing_artifact(generation_fd, "vectors.f32"):
+                raise ValueError("INDEX_ARTIFACT_MISSING:vectors.f32")
+        finally:
+            os.close(generation_fd)
     physical = paths.vectors.stat().st_size
     if physical < committed_bytes:
         raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
