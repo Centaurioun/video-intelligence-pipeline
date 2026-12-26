@@ -301,3 +301,296 @@ def test_opt_in_replay_rechecks_digest_before_journal_or_callbacks(tmp_path, mon
         journal.run(lambda _entry: calls.append("index"), lambda _locator: calls.append("remove"))
     assert calls == []
     assert journal.path.read_bytes() == before
+
+
+def _scaled_manifest_pair(n_total: int, k_mutated: int):
+    old_entries = []
+    new_entries = []
+    n_changed = k_mutated // 2
+    n_added = k_mutated // 4
+    n_removed = k_mutated - n_changed - n_added
+    n_unchanged = n_total - n_changed - n_added
+
+    for idx in range(n_unchanged):
+        digest = hashlib.sha256(f"unchanged-{idx}".encode()).hexdigest()
+        entry = Entry(f"vid/unchanged_{idx:04d}.mp4", digest, f"rev-u-{idx}")
+        old_entries.append(entry)
+        new_entries.append(entry)
+
+    for idx in range(n_changed):
+        old_digest = hashlib.sha256(f"changed-old-{idx}".encode()).hexdigest()
+        new_digest = hashlib.sha256(f"changed-new-{idx}".encode()).hexdigest()
+        old_entries.append(Entry(f"vid/changed_{idx:04d}.mp4", old_digest, f"rev-co-{idx}"))
+        new_entries.append(Entry(f"vid/changed_{idx:04d}.mp4", new_digest, f"rev-cn-{idx}"))
+
+    for idx in range(n_added):
+        new_digest = hashlib.sha256(f"added-{idx}".encode()).hexdigest()
+        new_entries.append(Entry(f"vid/added_{idx:04d}.mp4", new_digest, f"rev-a-{idx}"))
+
+    for idx in range(n_removed):
+        old_digest = hashlib.sha256(f"removed-{idx}".encode()).hexdigest()
+        old_entries.append(Entry(f"vid/removed_{idx:04d}.mp4", old_digest, f"rev-r-{idx}"))
+
+    return Manifest(f"old-{n_total}-{k_mutated}", *old_entries), Manifest(f"new-{n_total}-{k_mutated}", *new_entries)
+
+
+class _CountingStream:
+    def __init__(self, inner, stats):
+        self._inner = inner
+        self._stats = stats
+
+    def write(self, data):
+        self._stats["bytes"] += len(data)
+        return self._inner.write(data)
+
+    def __enter__(self):
+        self._inner.__enter__()
+        return self
+
+    def __exit__(self, *args):
+        return self._inner.__exit__(*args)
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
+def _is_under_root(file, root: Path) -> bool:
+    try:
+        return Path(file).resolve().is_relative_to(root.resolve())
+    except (TypeError, OSError):
+        return False
+
+
+def _instrument_journal_io(monkeypatch, root: Path):
+    import builtins
+    import os
+
+    stats = {"fsync": 0, "bytes": 0}
+    real_fsync = os.fsync
+    real_fdopen = os.fdopen
+    real_open = builtins.open
+
+    def counted_fsync(fd):
+        stats["fsync"] += 1
+        return real_fsync(fd)
+
+    def counted_fdopen(fd, *args, **kwargs):
+        return _CountingStream(real_fdopen(fd, *args, **kwargs), stats)
+
+    def counted_open(file, mode="r", *args, **kwargs):
+        stream = real_open(file, mode, *args, **kwargs)
+        if _is_under_root(file, root) and any(flag in mode for flag in ("w", "a", "+")):
+            return _CountingStream(stream, stats)
+        return stream
+
+    monkeypatch.setattr(os, "fsync", counted_fsync)
+    monkeypatch.setattr(os, "fdopen", counted_fdopen)
+    monkeypatch.setattr(builtins, "open", counted_open)
+    return stats
+
+
+def test_incremental_noop_reconciliation_scales_linearly_for_1000_sources(tmp_path, monkeypatch):
+    recovery = api()
+    old, new = _scaled_manifest_pair(n_total=1000, k_mutated=0)
+    path = tmp_path / "journal.json"
+    journal = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+    snapshot_size = path.stat().st_size
+
+    stats = _instrument_journal_io(monkeypatch, tmp_path)
+    calls = []
+    journal.run(lambda entry: calls.append(("index", entry)), lambda loc: calls.append(("remove", loc)))
+
+    assert calls == []
+    assert all(item.state == "COMPLETE" for item in journal.operations)
+    assert not journal.transition_log_path.exists()
+    # At most one snapshot write (file fsync + directory fsync), O(N) bytes.
+    assert stats["fsync"] <= 2
+    assert stats["bytes"] == path.stat().st_size
+    assert stats["bytes"] < 2 * snapshot_size
+    assert path.read_bytes() == json.dumps(journal.to_dict(), sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def test_mutated_reconciliation_scales_linearly_for_1000_sources_50_mutations(tmp_path, monkeypatch):
+    recovery = api()
+    old, new = _scaled_manifest_pair(n_total=1000, k_mutated=50)
+    path = tmp_path / "journal.json"
+    journal = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+    snapshot_size = path.stat().st_size
+
+    stats = _instrument_journal_io(monkeypatch, tmp_path)
+    indexed = []
+    removed = []
+    journal.run(lambda entry: indexed.append(str(entry.source_path)), lambda loc: removed.append(loc))
+
+    assert len(indexed) + len(removed) == 50
+    assert all(item.state == "COMPLETE" for item in journal.operations)
+    assert not journal.transition_log_path.exists()
+    # O(k) fsyncs: 2*k transitions + O(1) for sidecar creation, unchanged batch, and final compaction.
+    assert stats["fsync"] <= 2 * 50 + 10
+    # O(N+k) bytes: one batched unchanged record + 2*k tiny transitions + one final compacted snapshot.
+    assert stats["bytes"] < 3 * snapshot_size
+    assert path.read_bytes() == json.dumps(journal.to_dict(), sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def test_crash_after_compaction_before_sidecar_unlink_folds_idempotently(tmp_path):
+    recovery = api()
+    old, new = pair()
+    path = tmp_path / "journal.json"
+    journal = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+
+    # Simulate crash mid-run so a valid sidecar exists, then finish and keep a copy of the sidecar
+    # after compaction to simulate crash between _persist() and sidecar.unlink().
+    def crash_on_second(entry):
+        if str(entry.source_path) == "added":
+            raise SystemExit("crash before added")
+        return "INDEXED"
+
+    with pytest.raises(SystemExit):
+        journal.run(crash_on_second, lambda _: None)
+    assert journal.transition_log_path.exists()
+
+    # Complete the run cleanly, capturing the sidecar right before compaction unlinks it.
+    resumed = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+    captured_sidecar = {}
+    original_compact = resumed._compact_and_cleanup
+
+    def capture_and_compact():
+        captured_sidecar["bytes"] = resumed.transition_log_path.read_bytes()
+        original_compact()
+
+    resumed._compact_and_cleanup = capture_and_compact
+    resumed.run(lambda _entry: "INDEXED", lambda _loc: None)
+    assert not resumed.transition_log_path.exists()
+
+    # Restore the sidecar to simulate crash after compacted snapshot write but before unlink.
+    resumed.transition_log_path.write_bytes(captured_sidecar["bytes"])
+    reopened = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+    assert all(item.state == "COMPLETE" for item in reopened.operations)
+
+    calls = []
+    reopened.run(lambda entry: calls.append(("index", entry)), lambda loc: calls.append(("remove", loc)))
+    assert calls == []
+    assert not reopened.transition_log_path.exists()
+
+
+def test_crash_after_compaction_with_conflicting_sidecar_fails_closed(tmp_path):
+    recovery = api()
+    old, new = pair()
+    path = tmp_path / "journal.json"
+    journal = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+
+    # Produce a valid sidecar where "added" ended in PENDING (crash mid-run).
+    def crash_on_added(entry):
+        if str(entry.source_path) == "added":
+            raise SystemExit("crash")
+        return "INDEXED"
+
+    with pytest.raises(SystemExit):
+        journal.run(crash_on_added, lambda _: None)
+    stale_sidecar_bytes = journal.transition_log_path.read_bytes()
+
+    # Complete cleanly so base snapshot is compacted (all COMPLETE).
+    resumed = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+    resumed.run(lambda _entry: "INDEXED", lambda _loc: None)
+    assert not resumed.transition_log_path.exists()
+
+    # Plant the stale sidecar next to the compacted snapshot -> must refuse!
+    resumed.transition_log_path.write_bytes(stale_sidecar_bytes)
+    with pytest.raises(recovery.JournalRefusal):
+        recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+
+
+def _create_crashed_sidecar_fixture(tmp_path):
+    recovery = api()
+    old, new = pair()
+    path = tmp_path / "journal.json"
+    journal = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+
+    def crash_on_added(entry):
+        if str(entry.source_path) == "added":
+            raise SystemExit("crash")
+        return "INDEXED"
+
+    with pytest.raises(SystemExit):
+        journal.run(crash_on_added, lambda _: None)
+    assert journal.transition_log_path.exists()
+    return recovery, old, new, path, journal.transition_log_path
+
+
+def _write_sidecar_lines(sidecar: Path, lines: list[bytes]) -> None:
+    sidecar.write_bytes(b"\n".join(lines) + b"\n")
+
+
+def _corrupt_last_entry_unsigned(recovery, sidecar: Path, lines: list[bytes], updates: dict[str, object]) -> None:
+    entry = json.loads(lines[-1].decode("utf-8"))
+    entry.update(updates)
+    lines[-1] = recovery._canonical(entry)
+    _write_sidecar_lines(sidecar, lines)
+
+
+def _corrupt_header_field(recovery, sidecar: Path, lines: list[bytes], updates: dict[str, object]) -> None:
+    hdr = json.loads(lines[0].decode("utf-8"))
+    hdr.pop("checksum")
+    hdr.update(updates)
+    lines[0] = recovery._signed_line(hdr).rstrip(b"\n")
+    _write_sidecar_lines(sidecar, lines)
+
+
+def _corrupt_foreign_operation_id(recovery, sidecar: Path, lines: list[bytes]) -> None:
+    forged_body = {
+        "kind": "transition",
+        "operation_id": "f" * 64,
+        "state": "COMPLETE",
+        "error": None,
+    }
+    lines.append(recovery._signed_line(forged_body).rstrip(b"\n"))
+    _write_sidecar_lines(sidecar, lines)
+
+
+def _corrupt_extra_schema_key(recovery, sidecar: Path, lines: list[bytes]) -> None:
+    entry = json.loads(lines[-1].decode("utf-8"))
+    entry.pop("checksum")
+    entry["unexpected"] = True
+    lines[-1] = recovery._signed_line(entry).rstrip(b"\n")
+    _write_sidecar_lines(sidecar, lines)
+
+
+_SIDECAR_CORRUPTORS = {
+    "truncated_no_newline": lambda _r, sidecar, lines: sidecar.write_bytes(b"\n".join(lines)),
+    "truncated_partial_json": lambda _r, sidecar, lines: sidecar.write_bytes(
+        b"\n".join(lines) + b'\n{"kind":"transition","state":'
+    ),
+    "altered_checksum": lambda r, s, lines: _corrupt_last_entry_unsigned(r, s, lines, {"checksum": "0" * 64}),
+    "tampered_state_stale_checksum": lambda r, s, lines: _corrupt_last_entry_unsigned(r, s, lines, {"state": "COMPLETE"}),
+    "foreign_operation_id": _corrupt_foreign_operation_id,
+    "mismatched_header_generation": lambda r, s, lines: _corrupt_header_field(r, s, lines, {"generation_id": "wrong-gen"}),
+    "mismatched_header_space": lambda r, s, lines: _corrupt_header_field(r, s, lines, {"space_id": "wrong-space"}),
+    "mismatched_header_manifest": lambda r, s, lines: _corrupt_header_field(r, s, lines, {"current_manifest_digest": "0" * 64}),
+    "extra_schema_key": _corrupt_extra_schema_key,
+    "empty_sidecar": lambda _r, sidecar, _lines: sidecar.write_bytes(b""),
+}
+
+
+@pytest.mark.parametrize("corruption", list(_SIDECAR_CORRUPTORS))
+def test_adversarial_sidecar_corruption_refuses_without_callbacks(tmp_path, corruption):
+    recovery, old, new, path, sidecar = _create_crashed_sidecar_fixture(tmp_path)
+    lines = sidecar.read_bytes().splitlines()
+    _SIDECAR_CORRUPTORS[corruption](recovery, sidecar, lines)
+
+    callbacks = []
+    with pytest.raises(recovery.JournalRefusal):
+        resumed = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+        resumed.run(lambda e: callbacks.append(e), lambda loc: callbacks.append(loc))
+    assert callbacks == []
+
+
+def test_orphan_sidecar_without_base_journal_fails_closed(tmp_path):
+    recovery, old, new, path, sidecar = _create_crashed_sidecar_fixture(tmp_path)
+    path.unlink()
+    assert sidecar.exists()
+    callbacks = []
+    with pytest.raises(recovery.JournalRefusal):
+        resumed = recovery.start_or_resume(path, old, new, generation_id="g", space_id="s")
+        resumed.run(lambda e: callbacks.append(e), lambda loc: callbacks.append(loc))
+    assert callbacks == []
+

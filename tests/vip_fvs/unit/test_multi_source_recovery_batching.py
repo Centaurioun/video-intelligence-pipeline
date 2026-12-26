@@ -94,7 +94,8 @@ def test_first_pass_50_added_elides_pending_rewrites_and_preserves_crash_durabil
     journal.run(lambda e: indexed.append(str(e.source_path)) or "INDEXED", lambda _loc: None)
 
     assert len(indexed) == 50
-    assert len(persist_calls) == 50
+    assert len(persist_calls) == 1
+    assert not journal.transition_log_path.exists()
     assert all(op.state == "COMPLETE" and op.error is None for op in journal.operations)
 
     # Verify mid-batch crash leaves interrupted and remaining operations as PENDING on disk
@@ -113,8 +114,9 @@ def test_first_pass_50_added_elides_pending_rewrites_and_preserves_crash_durabil
     with pytest.raises(SystemExit, match="simulated crash mid-batch"):
         crash_journal.run(crash_on_25, lambda _loc: None)
 
-    # 24 completed operations persisted; 25th crashed before outcome while already durable PENDING
-    assert len(crash_persists) == 24
+    # 24 completed operations persisted in sidecar without mid-run full snapshot rewrites
+    assert len(crash_persists) == 0
+    assert crash_journal.transition_log_path.exists()
     reloaded = start_or_resume(crash_path, old, new, generation_id="g1", space_id="s1")
     states = [op.state for op in reloaded.operations]
     assert states.count("COMPLETE") == 24
@@ -122,10 +124,11 @@ def test_first_pass_50_added_elides_pending_rewrites_and_preserves_crash_durabil
     assert reloaded.operations[24].state == "PENDING"
     assert reloaded.operations[24].error is None
 
-    # Resume finishes remaining 26 operations with 26 _persist calls
+    # Resume finishes remaining 26 operations and compacts with a single _persist call
     crash_persists.clear()
     reloaded.run(lambda _e: "INDEXED", lambda _loc: None)
-    assert len(crash_persists) == 26
+    assert len(crash_persists) == 1
+    assert not reloaded.transition_log_path.exists()
     assert all(op.state == "COMPLETE" for op in reloaded.operations)
 
 
@@ -143,7 +146,8 @@ def test_mixed_unchanged_and_added_persists_at_most_k_plus_1(
 
     journal.run(lambda _e: "INDEXED", lambda _loc: None)
 
-    assert len(persist_calls) == 51
+    assert len(persist_calls) == 1
+    assert not journal.transition_log_path.exists()
     assert all(op.state == "COMPLETE" and op.error is None for op in journal.operations)
 
 
@@ -176,9 +180,9 @@ def test_failed_and_deferred_replay_persists_pending_before_callback(tmp_path: P
     observed_disk_states_in_callback: dict[str, tuple[str, str | None]] = {}
 
     def read_disk_state(locator: str) -> tuple[str, str | None]:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        rec = next(item for item in raw["operations"] if item["locator"] == locator)
-        return rec["state"], rec["error"]
+        recovered = start_or_resume(path, old, new, generation_id="g1", space_id="s1")
+        rec = next(item for item in recovered.operations if item.locator == locator)
+        return rec.state, rec.error
 
     def replay_index(entry: _Entry) -> str:
         loc = str(entry.source_path)
