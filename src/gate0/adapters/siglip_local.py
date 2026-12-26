@@ -16,6 +16,86 @@ from typing import Any
 from gate0.adapters.embedding import EmbeddingAdapter, EmbeddingResult
 
 
+_V1_PROCESSOR_ASSETS: tuple[str, ...] = (
+    "config.json",
+    "preprocessor_config.json",
+    "special_tokens_map.json",
+    "spiece.model",
+    "tokenizer.json",
+    "tokenizer_config.json",
+)
+_TOKENIZER_MODEL_PROCESSOR_ASSETS: tuple[str, ...] = (
+    "config.json",
+    "preprocessor_config.json",
+    "special_tokens_map.json",
+    "tokenizer.json",
+    "tokenizer.model",
+    "tokenizer_config.json",
+)
+_DEFAULT_TEXT_MAX_LENGTH = 64
+
+
+def _digest_file(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def _select_processor_assets(model_root: Path) -> tuple[str, ...]:
+    if (model_root / "tokenizer.model").is_file() and not (model_root / "spiece.model").is_file():
+        return _TOKENIZER_MODEL_PROCESSOR_ASSETS
+    return _V1_PROCESSOR_ASSETS
+
+
+def _digest_processor_assets(model_root: Path) -> str:
+    hasher = hashlib.sha256()
+    for name in sorted(_select_processor_assets(model_root)):
+        asset = model_root / name
+        if not asset.is_file():
+            raise ValueError(f"PROCESSOR_ASSET_MISSING:{name}")
+        hasher.update(name.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(_digest_file(asset).encode("ascii"))
+        hasher.update(b"\n")
+    return hasher.hexdigest()
+
+
+def _digest_preprocessing_config(model_root: Path) -> str:
+    asset = model_root / "preprocessor_config.json"
+    if not asset.is_file():
+        raise ValueError("PROCESSOR_ASSET_MISSING:preprocessor_config.json")
+    return _digest_file(asset)
+
+
+def _resolve_model_dimension(model: Any) -> int:
+    config = getattr(model, "config", None)
+    if config is None:
+        raise ValueError("MODEL_DIMENSION_UNRESOLVED")
+    candidates = (
+        getattr(config, "projection_dim", None),
+        getattr(getattr(config, "text_config", None), "hidden_size", None),
+        getattr(getattr(config, "vision_config", None), "hidden_size", None),
+    )
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        if isinstance(candidate, int) and not isinstance(candidate, bool) and candidate > 0:
+            return candidate
+        raise ValueError("MODEL_DIMENSION_UNRESOLVED")
+    raise ValueError("MODEL_DIMENSION_UNRESOLVED")
+
+
+def _resolve_text_max_length(model: Any) -> int:
+    config = getattr(model, "config", None)
+    text_config = getattr(config, "text_config", None)
+    max_length = getattr(text_config, "max_position_embeddings", None)
+    if isinstance(max_length, int) and not isinstance(max_length, bool) and max_length > 0:
+        return max_length
+    return _DEFAULT_TEXT_MAX_LENGTH
+
+
 @dataclass(frozen=True)
 class SiglipAssetIdentity:
     model_root: str
@@ -47,9 +127,11 @@ class LocalSiglipEmbeddingAdapter(EmbeddingAdapter):
         weights = root / "model.safetensors"
         if not weights.is_file():
             raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
-        digest = hashlib.sha256(weights.read_bytes()).hexdigest()
+        digest = _digest_file(weights)
         if digest != expected_weights_sha256:
             raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+        processor_digest = _digest_processor_assets(root)
+        preprocessing_digest = _digest_preprocessing_config(root)
 
         # Offline flags are an explicit loading invariant, not a fallback.
         os.environ["HF_HUB_OFFLINE"] = "1"
@@ -66,11 +148,19 @@ class LocalSiglipEmbeddingAdapter(EmbeddingAdapter):
         )
         model = model.to("cpu")
         model.eval()
+        dimension = _resolve_model_dimension(model)
         return cls(
             model,
             processor,
             device="cpu",
-            asset_identity=SiglipAssetIdentity(str(root), revision, digest, "NOT_OBSERVED", "NOT_OBSERVED", 768),
+            asset_identity=SiglipAssetIdentity(
+                str(root),
+                revision,
+                digest,
+                processor_digest,
+                preprocessing_digest,
+                dimension,
+            ),
         )
 
     @staticmethod
@@ -112,7 +202,14 @@ class LocalSiglipEmbeddingAdapter(EmbeddingAdapter):
             return self._failure("INVALID_PIXELS_INPUT")
         try:
             if kind == "text":
-                inputs = self.processor(text=value, padding="max_length", return_tensors="pt")
+                max_length = _resolve_text_max_length(self.model)
+                inputs = self.processor(
+                    text=value,
+                    padding="max_length",
+                    max_length=max_length,
+                    truncation=True,
+                    return_tensors="pt",
+                )
                 with self._inference_mode():
                     output = self.model.get_text_features(**dict(inputs))
             else:
