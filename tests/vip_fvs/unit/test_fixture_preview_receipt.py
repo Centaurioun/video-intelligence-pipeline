@@ -232,3 +232,79 @@ def test_save_fixture_receipt_refuses_overwrite_of_different_receipt(tmp_path):
     with pytest.raises(ValueError, match="sealed fixture preview receipt differs"):
         receipts.save_fixture_preview_receipt(
             other, path, authorized_output_root=tmp_path)
+
+
+def test_build_fixture_preview_receipt_preserves_blocked_qc_and_rejects_unknown_status(tmp_path: Path):
+    from types import SimpleNamespace
+
+    d = "a" * 64
+    output = tmp_path / "fixture.preview.mp4"
+    output.write_bytes(b"measured-preview-bytes")
+    preview = SimpleNamespace(
+        source_revision_id="fixture-source-1", source_sha256_before=d, source_sha256_after=d,
+        source_byte_count_before=4096, source_byte_count_after=4096, selected_stream_index=0,
+        source_timebase_num=1, source_timebase_den=1000, output_path=output,
+        output_sha256=_sha(output.read_bytes()), output_bytes=output.stat().st_size,
+        source_start_pts=0, source_end_pts=40,
+        ffprobe_tool={"sha256": "e" * 64}, ffmpeg_tool={"sha256": "f" * 64},
+        ffprobe_argv=("ffprobe",), ffmpeg_argv=("ffmpeg",),
+    )
+    decision = SimpleNamespace(
+        decision_id="fixture-decision-1", principal_kind="SYNTHETIC_HUMAN",
+        fixture_scope="SYNTHETIC_FIXTURE",
+        to_record=lambda: {"decision_id": "fixture-decision-1"},
+    )
+    plan = SimpleNamespace(
+        plan_scope="SYNTHETIC_FIXTURE",
+        pinned_refinements={"ref-1": {"evidence_digest": "b" * 64}},
+    )
+    artifacts = SimpleNamespace(
+        plan=plan, projected_decision=decision,
+        mapping=SimpleNamespace(source_refinement_id="ref-1"),
+        plan_digest="2" * 64, placement_digest="3" * 64, mapping_digest="4" * 64,
+    )
+    authorization = SimpleNamespace(
+        authorization_id="fixture-authorization-1", record_digest="d" * 64,
+        policy_identity="local-fixture-preview", scope="NON_PRODUCTION_PREVIEW",
+        output_root=tmp_path,
+    )
+    receipt = receipts.build_fixture_preview_receipt(
+        plan_artifacts=artifacts, authorization=authorization, preview=preview,
+        verifier={"status": "PASS", "attempt_id": ATTEMPT},
+        technical_qc={"status": "BLOCKED", "attempt_id": ATTEMPT},
+        run_id="fixture-run-1", attempt_id=ATTEMPT, plan_ref=str(tmp_path / "plan.json"),
+    )
+    assert receipt.record["status"] == "BLOCKED"
+    assert receipt.record["technical_qc"]["status"] == "BLOCKED"
+    assert receipt.record["production_eligible"] is False
+    assert receipt.record["export_eligible"] is False
+    saved = receipts.save_fixture_preview_receipt(
+        receipt, tmp_path / "blocked-fixture-receipt.json", authorized_output_root=tmp_path
+    )
+    loaded = receipts.load_fixture_preview_receipt(saved, authorized_output_root=tmp_path)
+    assert loaded.record_digest == receipt.record_digest
+    assert loaded.record["status"] == "BLOCKED"
+
+    failed = receipts.build_fixture_preview_receipt(
+        plan_artifacts=artifacts, authorization=authorization, preview=preview,
+        verifier={"status": "FAIL", "attempt_id": ATTEMPT},
+        technical_qc={"status": "BLOCKED", "attempt_id": ATTEMPT},
+        run_id="fixture-run-1", attempt_id=ATTEMPT, plan_ref=str(tmp_path / "plan.json"),
+    )
+    assert failed.record["status"] == "FAILED"
+    assert failed.record["technical_qc"]["status"] == "BLOCKED"
+
+    with pytest.raises(ValueError, match="INVALID_TECHNICAL_QC_STATUS"):
+        receipts.build_fixture_preview_receipt(
+            plan_artifacts=artifacts, authorization=authorization, preview=preview,
+            verifier={"status": "PASS", "attempt_id": ATTEMPT},
+            technical_qc={"status": "BOGUS", "attempt_id": ATTEMPT},
+            run_id="fixture-run-1", attempt_id=ATTEMPT, plan_ref=str(tmp_path / "plan.json"),
+        )
+
+    bad = _fixture_record(tmp_path)
+    bad["status"] = "SUCCEEDED"
+    bad["technical_qc"]["status"] = "BLOCKED"
+    with pytest.raises(ValueError, match="requires PASS attestations"):
+        receipts.FixturePreviewReceipt.create(bad, authorized_output_root=tmp_path)
+

@@ -34,6 +34,23 @@ from .source_adapter import (
 )
 
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
+ALLOWED_THUMBNAIL_STATUSES = frozenset({"PRESENT", "MISSING", "NOT_OBSERVED", "NOT_REQUESTED"})
+
+
+def validate_thumbnail_state(
+    thumbnail_path: Any,
+    thumbnail_status: Any,
+) -> tuple[str | None, str]:
+    """Validate thumbnail_status vocabulary and thumbnail_path consistency fail-closed."""
+    if not isinstance(thumbnail_status, str) or thumbnail_status not in ALLOWED_THUMBNAIL_STATUSES:
+        raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID")
+    if thumbnail_status == "PRESENT":
+        if not isinstance(thumbnail_path, str) or not thumbnail_path.strip() or "\x00" in thumbnail_path:
+            raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED")
+        return thumbnail_path, thumbnail_status
+    if thumbnail_path is not None:
+        raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT")
+    return None, thumbnail_status
 
 
 @dataclass(frozen=True)
@@ -264,6 +281,10 @@ def retrieve_multi_source(
                 occ_state: Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"] = (
                     "VERIFIED" if entry.occurrence_id is not None else "NOT_RECORDED_IN_V1_MANIFEST"
                 )
+                thumb_path, thumb_status = validate_thumbnail_state(
+                    getattr(hit, "thumbnail_path", None),
+                    getattr(hit, "thumbnail_status", "NOT_OBSERVED"),
+                )
                 candidates.append(MultiSourceRetrievalCandidate(
                     query=text,
                     rank=rank,
@@ -278,8 +299,8 @@ def retrieve_multi_source(
                     source_timebase_num=tb_num,
                     source_timebase_den=tb_den,
                     timestamp_human=str(getattr(hit, "timestamp_human", "")),
-                    thumbnail_path=getattr(hit, "thumbnail_path", None),
-                    thumbnail_status=str(getattr(hit, "thumbnail_status", "NOT_OBSERVED")),
+                    thumbnail_path=thumb_path,
+                    thumbnail_status=thumb_status,
                     occurrence_id=entry.occurrence_id,
                     occurrence_identity_state=occ_state,
                     row_id=hit_row_id,
@@ -352,6 +373,11 @@ def retrieve_multi_source(
                 if len(occ_ids) != len(matched_entries) or len(set(occ_ids)) != len(matched_entries):
                     raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
 
+            thumb_path, thumb_status = validate_thumbnail_state(
+                getattr(hit, "thumbnail_path", None),
+                getattr(hit, "thumbnail_status", "NOT_OBSERVED"),
+            )
+
             for entry, (occ_id, occ_state) in zip(matched_entries, resolved_occurrences):
                 query_candidates.append(MultiSourceRetrievalCandidate(
                     query=text,
@@ -367,8 +393,8 @@ def retrieve_multi_source(
                     source_timebase_num=tb_num,
                     source_timebase_den=tb_den,
                     timestamp_human=str(getattr(hit, "timestamp_human", "")),
-                    thumbnail_path=getattr(hit, "thumbnail_path", None),
-                    thumbnail_status=str(getattr(hit, "thumbnail_status", "NOT_OBSERVED")),
+                    thumbnail_path=thumb_path,
+                    thumbnail_status=thumb_status,
                     candidate_type="POINT",
                     evidence_class="MATCHED",
                     binding_eligible=False,
@@ -393,7 +419,9 @@ def retrieve_multi_source(
 
 
 __all__ = [
+    "ALLOWED_THUMBNAIL_STATUSES",
     "MultiSourceRetrievalCandidate",
     "MultiSourceRetrievalResult",
     "retrieve_multi_source",
+    "validate_thumbnail_state",
 ]

@@ -222,3 +222,79 @@ def test_receipt_refuses_verification_artifact_lineage_mismatch(tmp_path: Path):
     with pytest.raises(RealPreviewReceiptError, match="REAL_PREVIEW_RECEIPT_UPSTREAM_LINEAGE_MISMATCH"):
         RealPreviewReceipt.create(record, authorized_output_root=tmp_path)
 
+
+def test_build_real_preview_receipt_preserves_blocked_qc_and_validates_schema(tmp_path: Path):
+    from gate3.schema_subset import validate
+
+    d = "a" * 64
+    preview = SimpleNamespace(
+        source_revision_id="revision:a", source_sha256_before=d, source_sha256_after=d,
+        source_byte_count_before=10, source_byte_count_after=10, selected_stream_index=0,
+        source_timebase_num=1, source_timebase_den=1000, output_path=tmp_path / "preview.mp4",
+        output_sha256=d, output_bytes=12, source_start_pts=0, source_end_pts=1000,
+        ffprobe_tool={"sha256": d}, ffmpeg_tool={"sha256": d}, ffprobe_argv=("probe",),
+        ffmpeg_argv=("ffmpeg",),
+    )
+    authorization = SimpleNamespace(
+        authorization_id="auth:a", record_digest=d, policy_identity="policy:preview",
+        scope="NON_PRODUCTION_PREVIEW", review_bundle_record_digest=d,
+        review_bundle_dependency_digest=d, human_decision_digest=d,
+        review_bundle_ref="bundle.json", decision_ref="decision.json",
+        output_root=tmp_path,
+    )
+    artifacts = SimpleNamespace(plan_digest=d, placement_digest=d, mapping_digest=d)
+    receipt = build_real_preview_receipt(
+        plan_artifacts=artifacts, authorization=authorization, preview=preview,
+        verifier={"status": "PASS", "attempt_id": "attempt:a"},
+        technical_qc={"status": "BLOCKED", "attempt_id": "attempt:a"},
+        run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json",
+    )
+    assert receipt.record["status"] == "BLOCKED"
+    assert receipt.record["verifier"]["status"] == "PASS"
+    assert receipt.record["technical_qc"]["status"] == "BLOCKED"
+    assert receipt.record["production_eligible"] is False
+    assert receipt.record["export_eligible"] is False
+
+    schema = json.loads(Path("schemas/vip_fvs/real_preview_receipt.v1.json").read_text())
+    assert validate(receipt.to_record(), schema) == []
+
+    path = save_real_preview_receipt(receipt, tmp_path / "blocked-receipt.json")
+    loaded = load_real_preview_receipt(path)
+    assert loaded.record_digest == receipt.record_digest
+    assert loaded.record["status"] == "BLOCKED"
+    assert loaded.record["technical_qc"]["status"] == "BLOCKED"
+
+    # Verifier FAIL + TechnicalQC BLOCKED => top-level FAILED, technical_qc stays BLOCKED
+    failed = build_real_preview_receipt(
+        plan_artifacts=artifacts, authorization=authorization, preview=preview,
+        verifier={"status": "FAIL", "attempt_id": "attempt:a"},
+        technical_qc={"status": "BLOCKED", "attempt_id": "attempt:a"},
+        run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json",
+    )
+    assert failed.record["status"] == "FAILED"
+    assert failed.record["technical_qc"]["status"] == "BLOCKED"
+
+    # Unknown status tokens fail closed instead of coercing to FAIL
+    with pytest.raises(ValueError, match="INVALID_TECHNICAL_QC_STATUS"):
+        build_real_preview_receipt(
+            plan_artifacts=artifacts, authorization=authorization, preview=preview,
+            verifier={"status": "PASS", "attempt_id": "attempt:a"},
+            technical_qc={"status": "UNKNOWN", "attempt_id": "attempt:a"},
+            run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json",
+        )
+    with pytest.raises(ValueError, match="INVALID_VERIFIER_STATUS"):
+        build_real_preview_receipt(
+            plan_artifacts=artifacts, authorization=authorization, preview=preview,
+            verifier={"status": "UNKNOWN", "attempt_id": "attempt:a"},
+            technical_qc={"status": "PASS", "attempt_id": "attempt:a"},
+            run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json",
+        )
+
+    # BLOCKED technical QC can never produce a SUCCEEDED receipt
+    bad = valid_record()
+    bad["status"] = "SUCCEEDED"
+    bad["technical_qc"]["status"] = "BLOCKED"
+    with pytest.raises(ValueError, match="requires verifier and technical QC PASS"):
+        RealPreviewReceipt.create(bad, authorized_output_root=tmp_path)
+
+

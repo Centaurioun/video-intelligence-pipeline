@@ -259,7 +259,12 @@ def test_query_multi_cli_requires_manifest_not_source_path_and_emits_determinist
     assert cli.main(["query-multi", "--manifest", str(tmp_path / "manifest.json"), "--query", "harbor",
                      "--index-root", "index", "--fake-embedder"]) == 0
     second = capsys.readouterr().out
-    assert json.loads(first)["candidates"] == [candidate]
+    parsed_first = json.loads(first)
+    assert parsed_first["candidates"] == [candidate]
+    assert parsed_first["manifest_digest"] == "c" * 64
+    assert parsed_first["query_count"] == 1
+    assert parsed_first["runtime"] == {"fake": True, "runtime_identity": "fixture-runtime"}
+    assert parsed_first["runtime_mode"] == "fake"
     assert first == second
     with pytest.raises(SystemExit):
         parser.parse_args(["query-multi", "--source", "source.mp4", "--query", "harbor", "--index-root", "index"])
@@ -281,3 +286,68 @@ def test_repeated_queries_preserve_generation_space_identity_and_do_not_mutate_i
     assert len(engine.query_calls) == 2
     after = sorted(str(p) for p in root.rglob("*")) if root.exists() else []
     assert after == before
+
+
+@pytest.mark.parametrize("allow_verified", [False, True])
+@pytest.mark.parametrize(
+    ("thumbnail_path", "thumbnail_status", "expected_code"),
+    [
+        (None, None, "MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID"),
+        (None, 123, "MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID"),
+        (None, "UNKNOWN", "MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID"),
+        (None, "PRESENT", "MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED"),
+        ("", "PRESENT", "MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED"),
+        ("   ", "PRESENT", "MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED"),
+        ("/tmp/thumb.jpg", "MISSING", "MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT"),
+        ("/tmp/thumb.jpg", "NOT_OBSERVED", "MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT"),
+        ("/tmp/thumb.jpg", "NOT_REQUESTED", "MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT"),
+        ("", "MISSING", "MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT"),
+    ],
+)
+def test_retrieve_multi_source_rejects_invalid_thumbnail_states_on_both_paths(
+    allow_verified: bool, thumbnail_path: object, thumbnail_status: object, expected_code: str,
+) -> None:
+    path = Path("/fixture/a.mp4")
+    bad_hit = dataclasses.replace(
+        _hit(path),
+        thumbnail_path=thumbnail_path,  # type: ignore[arg-type]
+        thumbnail_status=thumbnail_status,  # type: ignore[arg-type]
+    )
+    engine = QueryEngine((bad_hit,))
+    with pytest.raises(ValueError, match=expected_code):
+        _retrieve(
+            _manifest(_entry(path)),
+            engine,
+            allow_verified_multi_occurrence_attribution=allow_verified,
+        )
+
+
+@pytest.mark.parametrize("allow_verified", [False, True])
+@pytest.mark.parametrize(
+    ("thumbnail_path", "thumbnail_status"),
+    [
+        ("/fixture/thumb.jpg", "PRESENT"),
+        (None, "MISSING"),
+        (None, "NOT_OBSERVED"),
+        (None, "NOT_REQUESTED"),
+    ],
+)
+def test_retrieve_multi_source_accepts_valid_thumbnail_states_on_both_paths(
+    allow_verified: bool, thumbnail_path: str | None, thumbnail_status: str,
+) -> None:
+    path = Path("/fixture/a.mp4")
+    valid_hit = dataclasses.replace(
+        _hit(path),
+        thumbnail_path=thumbnail_path,
+        thumbnail_status=thumbnail_status,
+    )
+    engine = QueryEngine((valid_hit,))
+    result = _retrieve(
+        _manifest(_entry(path)),
+        engine,
+        allow_verified_multi_occurrence_attribution=allow_verified,
+    )
+    assert len(result.candidates) == 1
+    assert result.candidates[0].thumbnail_path == thumbnail_path
+    assert result.candidates[0].thumbnail_status == thumbnail_status
+
