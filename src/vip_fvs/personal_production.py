@@ -37,29 +37,41 @@ def prepare_png(data: bytes) -> bytes:
         return out.getvalue()
 
 
-def validate_png_structure(data: bytes) -> tuple[int, int]:
-    """Validate non-interlaced, metadata-free RGB8 PNG chunks without pixel decompression."""
-    if (type(data) is not bytes or not 57 <= len(data) <= FRAME_LIMIT
-            or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"):
+def _validate_png_header(data: bytes) -> tuple[int, int]:
+    if type(data) is not bytes or not 57 <= len(data) <= FRAME_LIMIT:
+        raise ValueError("INVALID_FRAME")
+    if data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
         raise ValueError("INVALID_FRAME")
     width, height = struct.unpack_from(">II", data, 16)
-    if not (1 <= width <= 512 and 1 <= height <= 512 and data[24:29] == b"\x08\x02\0\0\0"):
+    if not (1 <= width <= 512 and 1 <= height <= 512) or data[24:29] != b"\x08\x02\0\0\0":
         raise ValueError("INVALID_FRAME_PROFILE")
+    return width, height
+
+
+def _validate_png_chunk(data: bytes, pos: int) -> tuple[bytes, int, int]:
+    length, kind = struct.unpack_from(">I4s", data, pos)
+    end = pos + 8 + length
+    if end + 4 > len(data):
+        raise ValueError("INVALID_CHUNK")
+    if zlib.crc32(data[pos + 4:end]) != struct.unpack_from(">I", data, end)[0]:
+        raise ValueError("INVALID_CHUNK")
+    return kind, length, end + 4
+
+
+def validate_png_structure(data: bytes) -> tuple[int, int]:
+    """Validate non-interlaced, metadata-free RGB8 PNG chunks without pixel decompression."""
+    width, height = _validate_png_header(data)
     pos = 8
     has_idat = False
     while pos + 12 <= len(data):
-        length, kind = struct.unpack_from(">I4s", data, pos)
-        end = pos + 8 + length
-        if (end + 4 > len(data)
-                or zlib.crc32(data[pos+4:end]) != struct.unpack_from(">I", data, end)[0]):
-            raise ValueError("INVALID_CHUNK")
+        kind, length, next_pos = _validate_png_chunk(data, pos)
+        if kind == b"IEND" and length == 0 and next_pos == len(data):
+            break
         if kind == b"IDAT":
             has_idat = True
-        elif kind == b"IEND" and length == 0 and end + 4 == len(data):
-            break
         elif pos != 8:
             raise ValueError("UNSUPPORTED_CHUNK")
-        pos = end + 4
+        pos = next_pos
     else:
         raise ValueError("INCOMPLETE_FRAME")
     if not has_idat:
@@ -95,23 +107,29 @@ def validate_window(frames):
     return tuple(frames)
 
 
+def _open_staged_fd(path: Path) -> int:
+    import errno
+    import os
+
+    try:
+        return os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError("INVALID_STAGING_FILE") from exc
+        raise
+
+
 @dataclass(frozen=True)
 class StagedFrame:
     path: Path
     digest: str
 
     def read(self) -> bytes:
-        import errno
         import hashlib
         import os
         import stat
 
-        try:
-            fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        except OSError as exc:
-            if exc.errno == errno.ELOOP:
-                raise ValueError("INVALID_STAGING_FILE") from exc
-            raise
+        fd = _open_staged_fd(self.path)
         with os.fdopen(fd, "rb") as stream:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid():
@@ -206,6 +224,50 @@ def _stage_verified_copy(fd: int, stage: Path, expected_sha256: str):
         raise
 
 
+def _resolve_decode_scratch_stage(stage: Path, frame_cache) -> Path:
+    import os
+
+    scratch_stage = frame_cache.tmp_dir if frame_cache is not None else stage
+    if (scratch_stage.resolve() != scratch_stage
+            or scratch_stage.stat().st_uid != os.getuid()
+            or scratch_stage.stat().st_mode & 0o077):
+        raise ValueError("PRIVATE_STAGE_REQUIRED")
+    return scratch_stage
+
+
+def _resolve_decode_limit(stage: Path, frame_cache) -> int:
+    if frame_cache is not None:
+        return min(512, max(1, frame_cache.max_bytes // FRAME_LIMIT))
+    return sample_budget(stage)
+
+
+def _stage_frame_to_dir(stage: Path, data: bytes, digest: str) -> StagedFrame:
+    target = stage / digest
+    if not target.exists():
+        with target.open("xb") as output:
+            output.write(data)
+    staged = StagedFrame(target, digest)
+    staged.read()
+    return staged
+
+
+def _stage_decoded_frame(data: bytes, digest: str, stage: Path, cache_ctx: tuple) -> tuple[StagedFrame, bool]:
+    frame_cache, cancelled = cache_ctx
+    if frame_cache is not None:
+        return frame_cache.stage_frame_bytes(data, digest, pin=True, cancelled=cancelled), True
+    return _stage_frame_to_dir(stage, data, digest), False
+
+
+def _cleanup_decode_resources(source_fd: int, stage_copy_dir, frame_cache, pinned_digests: list[str]) -> None:
+    import os
+
+    if frame_cache is not None and pinned_digests:
+        frame_cache.unpin_frames(pinned_digests)
+    if stage_copy_dir is not None:
+        stage_copy_dir.cleanup()
+    os.close(source_fd)
+
+
 def decode_windows(root, entry, stage: Path, cancelled=lambda: False, *, frame_cache=None):
     """Sample every two seconds. Window ends use next sample or stream duration ticks."""
     import hashlib
@@ -220,11 +282,7 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False, *, frame_c
 
     if cancelled():
         raise InterruptedError
-    scratch_stage = frame_cache.tmp_dir if frame_cache is not None else stage
-    if (scratch_stage.resolve() != scratch_stage
-            or scratch_stage.stat().st_uid != os.getuid()
-            or scratch_stage.stat().st_mode & 0o077):
-        raise ValueError("PRIVATE_STAGE_REQUIRED")
+    scratch_stage = _resolve_decode_scratch_stage(stage, frame_cache)
     try:
         verify_source_revision(root, entry)
     except InventoryError as error:
@@ -264,10 +322,7 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False, *, frame_c
         if stream["width"] * stream["height"] > 32_000_000:
             raise ValueError("SOURCE_TOO_LARGE")
         tb, start, end = stream_timing(stream)
-        if frame_cache is not None:
-            limit = min(512, max(1, frame_cache.max_bytes // FRAME_LIMIT))
-        else:
-            limit = sample_budget(stage)
+        limit = _resolve_decode_limit(stage, frame_cache)
         index = int(stream["index"])
         policy = SAMPLING
         frames = []
@@ -328,16 +383,9 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False, *, frame_c
                 image.unlink()
                 parse_png(data).close()
                 digest = hashlib.sha256(data).hexdigest()
-                if frame_cache is not None:
-                    staged = frame_cache.stage_frame_bytes(data, digest, pin=True, cancelled=cancelled)
+                staged, was_pinned = _stage_decoded_frame(data, digest, stage, (frame_cache, cancelled))
+                if was_pinned:
                     pinned_digests.append(digest)
-                else:
-                    target = stage / digest
-                    if not target.exists():
-                        with target.open("xb") as output:
-                            output.write(data)
-                    staged = StagedFrame(target, digest)
-                    staged.read()
                 frames.append(OrderedVideoFrame(f"{index}-{tick}", tick, digest, staged))
         _assert_source_stable(source_fd, stat_before)
         verify_source_revision(root, entry)
@@ -347,11 +395,7 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False, *, frame_c
                                         policy, 1, tuple(frames[i:i+4]))
                      for i in range(0, len(frames), 4))
     finally:
-        if frame_cache is not None and pinned_digests:
-            frame_cache.unpin_frames(pinned_digests)
-        if stage_copy_dir is not None:
-            stage_copy_dir.cleanup()
-        os.close(source_fd)
+        _cleanup_decode_resources(source_fd, stage_copy_dir, frame_cache, pinned_digests)
 
 
 def guard_mps(mps, *, initialize=False):
@@ -418,58 +462,74 @@ _DETERMINISTIC_INPUT_ERRORS = frozenset({
 })
 
 
-def infer(model, request):
-    import base64
-    import numpy as np
+def _validate_text_items(texts: object, request: dict) -> list[str]:
     from .personal_model_ipc import MAX_TEXT_BYTES
+
+    if type(texts) is not list or not 1 <= len(texts) <= 128 or "video_payloads" in request:
+        raise ValueError("INVALID_TEXT")
+    for item in texts:
+        if type(item) is not str or not item:
+            raise ValueError("INVALID_TEXT")
+        try:
+            encoded_len = len(item.encode("utf-8", "strict"))
+        except UnicodeError as error:
+            raise ValueError("INVALID_TEXT") from error
+        if encoded_len > MAX_TEXT_BYTES:
+            raise ValueError("PERSONAL_MODEL_TEXT_TOO_LONG")
+    return texts
+
+
+def _decode_video_window_frames(video: list, all_frames: list) -> list:
+    import base64
+
+    max_b64_len = ((FRAME_LIMIT + 2) // 3) * 4
+    window_frames = []
+    for value in video:
+        if type(value) is not str or len(value) > max_b64_len:
+            raise ValueError("INVALID_FRAME")
+        img = parse_png(base64.b64decode(value, validate=True))
+        all_frames.append(img)
+        window_frames.append(img)
+    return window_frames
+
+
+def _infer_videos(model, request: dict, opts: dict):
+    videos = request.get("video_payloads")
+    if request.get("texts") != [] or type(videos) is not list or not 1 <= len(videos) <= 4:
+        raise ValueError("INVALID_VIDEO")
+    if any(type(video) is not list or not 1 <= len(video) <= 4 for video in videos):
+        raise ValueError("INVALID_VIDEO")
+    all_frames = []
+    batch_inputs = []
+    try:
+        max_frames = 0
+        for video in videos:
+            window_frames = _decode_video_window_frames(video, all_frames)
+            max_frames = max(max_frames, len(window_frames))
+            batch_inputs.append({"video": window_frames})
+        options = dict(do_sample_frames=False, max_frames=max_frames,
+                       max_soft_tokens=140, add_timestamps=False)
+        result = model.encode(batch_inputs, processing_kwargs={"video": options},
+                              prompt_name=None, **opts)
+    finally:
+        for frame in all_frames:
+            frame.close()
+    return len(videos), result
+
+
+def infer(model, request):
+    import numpy as np
 
     if type(request) is not dict or request.get("protocol_version") != 1:
         raise ValueError("INVALID_PROTOCOL")
     opts = dict(convert_to_numpy=True, normalize_embeddings=False, show_progress_bar=False)
-    texts = request.get("texts")
-    if request.get("operation") == "EMBED_TEXTS":
-        if type(texts) is not list or not 1 <= len(texts) <= 128 or "video_payloads" in request:
-            raise ValueError("INVALID_TEXT")
-        for t in texts:
-            if type(t) is not str or not t:
-                raise ValueError("INVALID_TEXT")
-            try:
-                encoded_len = len(t.encode("utf-8", "strict"))
-            except UnicodeError as error:
-                raise ValueError("INVALID_TEXT") from error
-            if encoded_len > MAX_TEXT_BYTES:
-                raise ValueError("PERSONAL_MODEL_TEXT_TOO_LONG")
+    operation = request.get("operation")
+    if operation == "EMBED_TEXTS":
+        texts = _validate_text_items(request.get("texts"), request)
         count = len(texts)
         result = model.encode_query(texts, prompt_name="Retrieval-query", batch_size=1, **opts)
-    elif request.get("operation") == "EMBED_VIDEOS":
-        videos = request.get("video_payloads")
-        if texts != [] or type(videos) is not list or not 1 <= len(videos) <= 4:
-            raise ValueError("INVALID_VIDEO")
-        for video in videos:
-            if type(video) is not list or not 1 <= len(video) <= 4:
-                raise ValueError("INVALID_VIDEO")
-        count = len(videos)
-        all_frames = []
-        batch_inputs = []
-        try:
-            max_frames = 0
-            for video in videos:
-                window_frames = []
-                for value in video:
-                    if type(value) is not str or len(value) > ((FRAME_LIMIT + 2) // 3) * 4:
-                        raise ValueError("INVALID_FRAME")
-                    img = parse_png(base64.b64decode(value, validate=True))
-                    all_frames.append(img)
-                    window_frames.append(img)
-                max_frames = max(max_frames, len(window_frames))
-                batch_inputs.append({"video": window_frames})
-            options = dict(do_sample_frames=False, max_frames=max_frames,
-                           max_soft_tokens=140, add_timestamps=False)
-            result = model.encode(batch_inputs, processing_kwargs={"video": options},
-                                  prompt_name=None, **opts)
-        finally:
-            for frame in all_frames:
-                frame.close()
+    elif operation == "EMBED_VIDEOS":
+        count, result = _infer_videos(model, request, opts)
     else:
         raise ValueError("UNSUPPORTED_OPERATION")
     vectors = np.asarray(result, dtype=np.float32)
@@ -479,6 +539,27 @@ def infer(model, request):
     if np.any(norms <= 0):
         raise ValueError("INVALID_EG2_NORM")
     return (vectors / norms).astype(np.float32).tolist()
+
+
+def _clear_mps_cache(mps) -> None:
+    if not hasattr(mps, "empty_cache"):
+        return
+    try:
+        mps.empty_cache()
+    except Exception:
+        pass
+
+
+def _handle_worker_exception(connection, request: dict, error: Exception, mps) -> bool:
+    if isinstance(error, MemoryError) and str(error) == "MPS_BUDGET_EXCEEDED":
+        _clear_mps_cache(mps)
+        connection.send({"kind": "error", "seq": request.get("seq"), "code": "MPS_BUDGET_EXCEEDED"})
+        return True
+    if isinstance(error, ValueError) and str(error) in _DETERMINISTIC_INPUT_ERRORS:
+        connection.send({"kind": "error", "seq": request.get("seq"), "code": str(error)})
+        return True
+    connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
+    return False
 
 
 def production_worker(connection, config: ProductionConfig):
@@ -495,26 +576,9 @@ def production_worker(connection, config: ProductionConfig):
             vectors = infer(model, request)
             torch.mps.synchronize()
             guard_mps(torch.mps)
-        except MemoryError as error:
-            if str(error) == "MPS_BUDGET_EXCEEDED":
-                if hasattr(torch.mps, "empty_cache"):
-                    try:
-                        torch.mps.empty_cache()
-                    except Exception:
-                        pass
-                connection.send({"kind": "error", "seq": request.get("seq"), "code": "MPS_BUDGET_EXCEEDED"})
+        except Exception as error:
+            if _handle_worker_exception(connection, request, error, torch.mps):
                 continue
-            connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
-            return
-        except ValueError as error:
-            code = str(error)
-            if code in _DETERMINISTIC_INPUT_ERRORS:
-                connection.send({"kind": "error", "seq": request.get("seq"), "code": code})
-                continue
-            connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
-            return
-        except Exception:
-            connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
             return
         connection.send({"kind": "result", "result": {"vectors": vectors}})
         del request
@@ -554,6 +618,29 @@ def validate_identity(identity):
         raise ValueError("INVALID_PERSONAL_PROFILE")
 
 
+def _try_load_cached_bundle(frame_cache, source_sha256: str):
+    if frame_cache is None:
+        return None
+    try:
+        return frame_cache.load_bundle(source_sha256, SAMPLING, FRAME_PROFILE, verify_frames=True)
+    except ValueError as error:
+        if str(error) != "STAGING_DIGEST_MISMATCH":
+            raise
+        frame_cache.invalidate_corrupt_bundle(source_sha256, SAMPLING, FRAME_PROFILE)
+        return None
+
+
+def _load_or_decode_cached_windows(root, first, stage, cache_ctx: tuple):
+    cancelled, frame_cache = cache_ctx
+    decoded = _try_load_cached_bundle(frame_cache, first.sha256)
+    if decoded is not None:
+        return decoded
+    decoded = decode_windows(root, first, stage, cancelled, frame_cache=frame_cache)
+    if frame_cache is not None:
+        frame_cache.store_bundle(first.sha256, SAMPLING, FRAME_PROFILE, decoded, cancelled=cancelled)
+    return decoded
+
+
 def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_sink=None, frame_cache=None):
     from persistent_local_index.video_persistence import VideoBuildSpec, temporal_binding_sha256
     from .personal_library_indexing import VideoWindowUnit
@@ -580,20 +667,7 @@ def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_
                 verify_source_revision(root, member)
         except InventoryError as error:
             raise ValueError("SOURCE_REVISION_CHANGED") from error
-        decoded = None
-        if frame_cache is not None:
-            try:
-                decoded = frame_cache.load_bundle(first.sha256, SAMPLING, FRAME_PROFILE, verify_frames=True)
-            except ValueError as error:
-                if str(error) == "STAGING_DIGEST_MISMATCH":
-                    frame_cache.invalidate_corrupt_bundle(first.sha256, SAMPLING, FRAME_PROFILE)
-                    decoded = None
-                else:
-                    raise
-        if decoded is None:
-            decoded = decode_windows(root, first, stage, cancelled, frame_cache=frame_cache)
-            if frame_cache is not None:
-                frame_cache.store_bundle(first.sha256, SAMPLING, FRAME_PROFILE, decoded, cancelled=cancelled)
+        decoded = _load_or_decode_cached_windows(root, first, stage, (cancelled, frame_cache))
         for window in decoded:
             temporal = {k: getattr(window, k) for k in ("stream_index", "start_pts",
                         "end_pts_exclusive", "timebase_num", "timebase_den")}

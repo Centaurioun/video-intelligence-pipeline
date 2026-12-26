@@ -236,25 +236,31 @@ class JobStore:
             (library_id,)).fetchone()
         return self.get(row[0]) if row else None
 
+    @staticmethod
+    def _validate_job_row(row: tuple | None) -> tuple:
+        if row is None:
+            raise KeyError("JOB_NOT_FOUND")
+        if row[2] not in _STATES:
+            raise JobError("JOB_RECORD_INVALID")
+        if type(row[3]) is not int or row[3] <= 0:
+            raise JobError("JOB_RECORD_INVALID")
+        return row
+
+    @staticmethod
+    def _is_nonempty_str(value: object) -> bool:
+        return isinstance(value, str) and bool(value)
+
     def get_header(self, job_id: str) -> JobHeader:
         row = self._db.execute(
             "SELECT job_id,library_id,state,total_units,execution_id,error_code FROM jobs WHERE job_id=?",
             (job_id,),
         ).fetchone()
-        if row is None:
-            raise KeyError("JOB_NOT_FOUND")
-        if row[2] not in _STATES or type(row[3]) is not int or row[3] <= 0:
-            raise JobError("JOB_RECORD_INVALID")
-        return JobHeader(*row)
+        return JobHeader(*self._validate_job_row(row))
 
     def get(self, job_id: str) -> JobRecord:
         row = self._db.execute("SELECT job_id,library_id,state,total_units,execution_id,error_code FROM jobs WHERE job_id=?",
                                (job_id,)).fetchone()
-        if row is None:
-            raise KeyError("JOB_NOT_FOUND")
-        if row[2] not in _STATES or type(row[3]) is not int or row[3] <= 0:
-            raise JobError("JOB_RECORD_INVALID")
-        return self._record(row)
+        return self._record(self._validate_job_row(row))
 
     def checkpoint_refs(self, job_id: str) -> dict[str, str]:
         return dict(self._db.execute(
@@ -304,7 +310,7 @@ class JobStore:
 
     def checkpoint_unit(self, job_id: str, unit_id: str, *, artifact_ref: str) -> bool:
         """Record one unit checkpoint in O(1) without scanning all job_checkpoints."""
-        if not isinstance(unit_id, str) or not unit_id or not isinstance(artifact_ref, str) or not artifact_ref:
+        if not self._is_nonempty_str(unit_id) or not self._is_nonempty_str(artifact_ref):
             raise JobError("JOB_CHECKPOINT_INVALID")
         with self._transaction():
             row = self._db.execute("SELECT state,total_units FROM jobs WHERE job_id=?", (job_id,)).fetchone()

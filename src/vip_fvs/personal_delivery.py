@@ -188,16 +188,47 @@ class DeliveryService(LibraryManagement):
         thread.start()
         return job
 
+    def _open_frame_cache(self, source) -> FrameStagingCache:
+        return FrameStagingCache(
+            self.state / "frame_cache",
+            max_bytes=self._frame_cache_bytes,
+            forbidden_roots=(self.index, source.path),
+        )
+
+    @staticmethod
+    def _complete_live_cancellation(jobs: JobStore, key: str, execution_id: str) -> None:
+        class Terminal:
+            def inspect(self, job_id, eid):
+                return ExecutionObservation((job_id, eid) == (key, execution_id), job_id, eid, running=False)
+        jobs.complete_cancellation(key, Terminal())
+
+    @staticmethod
+    def _is_cancelled_execution_error(exc: Exception, jobs: JobStore, key: str) -> bool:
+        from .personal_model_client import PersonalModelExecutionError
+        if not isinstance(exc, PersonalModelExecutionError):
+            return False
+        code = getattr(exc, "code", str(exc))
+        return code in {"CANCELED", "WORKER_REQUEST_CANCELED"} and jobs.get_header(key).state == "CANCELLING"
+
+    @staticmethod
+    def _preparation_error_code(exc: Exception) -> str:
+        code = str(exc)
+        if isinstance(exc, TimeoutError) and not code:
+            code = "DECODE_TIMEOUT"
+        allowed = {
+            "STAGING_EXHAUSTED", "SAMPLE_LIMIT_EXCEEDED", "UNSUPPORTED_STREAM_TIMING",
+            "SOURCE_REVISION_CHANGED", "CONCURRENT_WRITER", "DECODE_FAILED",
+            "DECODE_TIMEOUT", "INVALID_SOURCE_INVENTORY", "UNVERIFIED_NATIVE_TIMING",
+            "INVALID_STAGING_FILE", "STAGING_DIGEST_MISMATCH", "MPS_BUDGET_EXCEEDED",
+        }
+        return code if code in allowed else "PREPARATION_FAILED"
+
     def process(self, source, job):
         jobs = JobStore(self.state / "jobs")
         key = job.job_id
         try:
             with WriterLock(self.state / "preparation.lock"):
-                frame_cache = FrameStagingCache(
-                    self.state / "frame_cache",
-                    max_bytes=self._frame_cache_bytes,
-                    forbidden_roots=(self.index, source.path),
-                )
+                frame_cache = self._open_frame_cache(source)
                 def cancelled():
                     return jobs.get_header(key).state != "PREPARING"
                 inventory = scan_inventory(source)
@@ -219,8 +250,8 @@ class DeliveryService(LibraryManagement):
                 queued = jobs.finish_preparation(key, job.execution_id, tuple(u.fingerprint for u in units))
                 if queued.state != "QUEUED":
                     return
-                diagnostics: dict[str, int] = {}
-                self.last_job_diagnostics[key] = diagnostics
+                diagnostics = self.last_job_diagnostics.setdefault(key, {})
+                diagnostics.clear()
                 with live_index_execution(jobs, key, self.state / "owner.sock", production_release()) as live:
                     with self._active_lock:
                         self._active_live[key] = live
@@ -238,23 +269,11 @@ class DeliveryService(LibraryManagement):
                     except IndexingCancelled:
                         if live.client.active_request_id is not None:
                             raise
-
-                        class Terminal:
-                            def inspect(self, job_id, execution_id):
-                                return ExecutionObservation((job_id, execution_id) == (key, live.execution_id),
-                                                            job_id, execution_id, running=False)
-                        jobs.complete_cancellation(key, Terminal())
+                        self._complete_live_cancellation(jobs, key, live.execution_id)
                         return
                     except Exception as exc:
-                        from .personal_model_client import PersonalModelExecutionError
-                        if (isinstance(exc, PersonalModelExecutionError)
-                                and getattr(exc, "code", str(exc)) in {"CANCELED", "WORKER_REQUEST_CANCELED"}
-                                and jobs.get_header(key).state == "CANCELLING"):
-                            class Terminal:
-                                def inspect(self, job_id, execution_id):
-                                    return ExecutionObservation((job_id, execution_id) == (key, live.execution_id),
-                                                                job_id, execution_id, running=False)
-                            jobs.complete_cancellation(key, Terminal())
+                        if self._is_cancelled_execution_error(exc, jobs, key):
+                            self._complete_live_cancellation(jobs, key, live.execution_id)
                             return
                         raise
                     finally:
@@ -264,15 +283,7 @@ class DeliveryService(LibraryManagement):
                 publish(self.index, source, inventory, jobs, key, identity, expected_current=prior)
         except Exception as exc:
             if jobs.get_header(key).state == "PREPARING":
-                code = str(exc)
-                if isinstance(exc, TimeoutError) and not code:
-                    code = "DECODE_TIMEOUT"
-                if code not in {"STAGING_EXHAUSTED", "SAMPLE_LIMIT_EXCEEDED", "UNSUPPORTED_STREAM_TIMING",
-                                "SOURCE_REVISION_CHANGED", "CONCURRENT_WRITER", "DECODE_FAILED",
-                                "DECODE_TIMEOUT", "INVALID_SOURCE_INVENTORY", "UNVERIFIED_NATIVE_TIMING",
-                                "INVALID_STAGING_FILE", "STAGING_DIGEST_MISMATCH", "MPS_BUDGET_EXCEEDED"}:
-                    code = "PREPARATION_FAILED"
-                jobs.transition(key, "FAILED", error_code=code)
+                jobs.transition(key, "FAILED", error_code=self._preparation_error_code(exc))
             else:
                 import logging
                 logging.error("Library operation ended in %s (%s)", jobs.get_header(key).state, type(exc).__name__)
