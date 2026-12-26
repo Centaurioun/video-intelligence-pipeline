@@ -219,7 +219,12 @@ def _identity_from_stat(info: os.stat_result) -> tuple[int, int, int, int, int]:
 def _discover_inputs_with_identity(
     input_path: Path,
 ) -> _InputDiscovery:
-    """Discover beneath one retained root descriptor and retain parent descriptors."""
+    """Discover beneath one retained root and retain one parent fd per source.
+
+    Descriptor use is O(number of discovered files) until the discovery context
+    closes. Large directories can therefore reach the process fd limit; on
+    failure, acquired source descriptors and the root descriptor are closed.
+    """
     input_path = Path(input_path).absolute()
     try:
         selected = input_path.lstat()
@@ -236,10 +241,18 @@ def _discover_inputs_with_identity(
         if not stat.S_ISREG(info.st_mode):
             os.close(root_fd)
             raise ValueError(f"SOURCE_NOT_CUSTODIED:{input_path}")
-        source = _DiscoveredSource(
-            root / relative_path, relative_path, _identity_from_stat(info),
-            os.dup(root_fd), (root_identity[0], root_identity[1]),
-        )
+        parent_fd: int | None = None
+        try:
+            parent_fd = os.dup(root_fd)
+            source = _DiscoveredSource(
+                root / relative_path, relative_path, _identity_from_stat(info),
+                parent_fd, (root_identity[0], root_identity[1]),
+            )
+        except BaseException:
+            if parent_fd is not None:
+                os.close(parent_fd)
+            os.close(root_fd)
+            raise
         return _InputDiscovery(root, root_fd, root_identity, (source,))
     if not stat.S_ISDIR(selected.st_mode) and not stat.S_ISLNK(selected.st_mode):
         raise ValueError(f"INPUT_NOT_FOUND:{input_path}")
@@ -383,7 +396,6 @@ def _copy_source_snapshot(
     try:
         if generation is None:
             destination_parent, destination_parent_fd = _open_operator_custodied_directory(snapshot.parent)
-            _reject_acl_fd(destination_parent_fd, "source-snapshot-parent", directory=True)
         else:
             destination_parent_fd = _open_generation_staging_child(
                 generation, snapshot.parent.name, create=True

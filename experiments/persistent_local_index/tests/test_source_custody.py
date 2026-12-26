@@ -531,3 +531,113 @@ def test_v2_authorization_denial_precedes_source_access(tmp_path: Path, monkeypa
         indexer_module.index_inputs(source_root, tmp_path / "index", v2, session)
     assert access_calls == []
     assert not (tmp_path / "index").exists()
+
+
+def test_generation_none_destination_parent_acl_refusal_closes_descriptors(
+    tmp_path: Path, monkeypatch,
+):
+    from persistent_local_index import indexer as indexer_module
+
+    source_root = tmp_path / "source-root"
+    destination_root = tmp_path / "destination-root"
+    source_root.mkdir()
+    destination_root.mkdir()
+    source = source_root / "clip.mp4"
+    source.write_bytes(b"synthetic source")
+    snapshot = destination_root / "source.snapshot"
+
+    opened_source: list[int] = []
+    opened_destination: list[int] = []
+    original_source_open = indexer_module._open_selected_source_root
+    original_destination_open = indexer_module._open_operator_custodied_directory
+
+    def capture_source_open(path):
+        result = original_source_open(path)
+        opened_source.append(result[1])
+        return result
+
+    def capture_destination_open(path):
+        result = original_destination_open(path)
+        opened_destination.append(result[1])
+        return result
+
+    def reject_destination_acl(fd, label, *, directory):
+        if label == "source-snapshot-parent":
+            raise ValueError("INDEX_ACL_PRESENT:synthetic-parent")
+
+    monkeypatch.setattr(indexer_module, "_open_selected_source_root", capture_source_open)
+    monkeypatch.setattr(indexer_module, "_open_operator_custodied_directory", capture_destination_open)
+    monkeypatch.setattr(indexer_module, "_reject_acl_fd", reject_destination_acl)
+
+    with pytest.raises(ValueError, match="INDEX_ACL_PRESENT:synthetic-parent"):
+        _copy_source_snapshot(source, snapshot)
+
+    assert not snapshot.exists()
+    assert len(opened_source) == len(opened_destination) == 1
+    for fd in opened_source + opened_destination:
+        with pytest.raises(OSError):
+            os.fstat(fd)
+
+
+def test_single_file_discovery_dup_failure_closes_root_descriptor(
+    tmp_path: Path, monkeypatch,
+):
+    from persistent_local_index import indexer as indexer_module
+
+    source = tmp_path / "single.mp4"
+    source.write_bytes(b"synthetic source")
+    opened_roots: list[int] = []
+    original_root_open = indexer_module._open_selected_source_root
+
+    def capture_root_open(path):
+        result = original_root_open(path)
+        opened_roots.append(result[1])
+        return result
+
+    monkeypatch.setattr(indexer_module, "_open_selected_source_root", capture_root_open)
+    monkeypatch.setattr(indexer_module.os, "dup", lambda _fd: (_ for _ in ()).throw(OSError("EMFILE")))
+
+    with pytest.raises(OSError, match="EMFILE"):
+        _discover_inputs_with_identity(source)
+
+    assert len(opened_roots) == 1
+    with pytest.raises(OSError):
+        os.fstat(opened_roots[0])
+
+
+def test_directory_discovery_dup_failure_closes_previous_and_root_descriptors(
+    tmp_path: Path, monkeypatch,
+):
+    from persistent_local_index import indexer as indexer_module
+
+    root = tmp_path / "many"
+    root.mkdir()
+    (root / "a.mp4").write_bytes(b"first")
+    (root / "b.mp4").write_bytes(b"second")
+    opened_roots: list[int] = []
+    opened_sources: list[int] = []
+    original_root_open = indexer_module._open_selected_source_root
+    original_dup = indexer_module.os.dup
+
+    def capture_root_open(path):
+        result = original_root_open(path)
+        opened_roots.append(result[1])
+        return result
+
+    def fail_second_dup(fd):
+        if opened_sources:
+            raise OSError("EMFILE")
+        duplicate = original_dup(fd)
+        opened_sources.append(duplicate)
+        return duplicate
+
+    monkeypatch.setattr(indexer_module, "_open_selected_source_root", capture_root_open)
+    monkeypatch.setattr(indexer_module.os, "dup", fail_second_dup)
+
+    with pytest.raises(OSError, match="EMFILE"):
+        _discover_inputs_with_identity(root)
+
+    assert len(opened_roots) == len(opened_sources) == 1
+    for fd in opened_roots + opened_sources:
+        with pytest.raises(OSError):
+            os.fstat(fd)
