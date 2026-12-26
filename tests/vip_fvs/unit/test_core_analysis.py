@@ -276,7 +276,10 @@ def _setup_real(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0,
     auth_model_root = (tmp_path / "wrong-model").resolve() if wrong_model else model_root
     auth_weights = "9" * 64 if wrong_weights else space.weights_sha256
 
+    from vip_fvs.pilot_authorization import AUTHORIZATION_V3, index_digest, record_digest
+
     body = {
+        "schema_version": AUTHORIZATION_V3,
         "source_path": str(source),
         "source_sha256": digest,
         "purpose": "developer-local real semantic query analysis",
@@ -292,7 +295,7 @@ def _setup_real(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0,
         "query_digest": query_digest,
         "semantic_space_id": semantic_space_id(space),
         "model_identity": space.model_identity,
-        "index_digest": hashlib.sha256(json.dumps(str(index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "index_digest": index_digest(index_root),
         "local_only": True,
         "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
         "revoked": False,
@@ -300,7 +303,6 @@ def _setup_real(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0,
         "policy_digest": "1" * 64,
         "scope_digest": "2" * 64,
     }
-    record_digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
     auth = PilotAuthorization(
         source_path=source,
         source_sha256=digest,
@@ -324,7 +326,8 @@ def _setup_real(tmp_path: Path, *, hit_count=2, sample_count=2, fail=0,
         selected_stream_index=2,
         policy_digest="1" * 64,
         scope_digest="2" * 64,
-        record_digest=record_digest,
+        record_digest=record_digest(body),
+        schema_version=AUTHORIZATION_V3,
     )
 
     request = CoreAnalysisRequest(
@@ -443,6 +446,7 @@ def test_real_mode_refuses_when_source_mutated_before_publication(tmp_path):
 
 def _write_auth_file(path: Path, auth: PilotAuthorization) -> Path:
     payload = {
+        "schema_version": auth.schema_version,
         "source_path": str(auth.source_path),
         "source_sha256": auth.source_sha256,
         "purpose": auth.purpose,
@@ -474,6 +478,7 @@ def _write_auth_file(path: Path, auth: PilotAuthorization) -> Path:
 def test_real_mode_refuses_conflicting_dual_authorization_envelopes_before_source_or_snapshot(tmp_path, monkeypatch):
     request, auth, out = _setup_real(tmp_path)
     other_body = {
+        "schema_version": auth.schema_version,
         "source_path": str(auth.source_path),
         "source_sha256": auth.source_sha256,
         "purpose": auth.purpose,

@@ -1217,8 +1217,13 @@ def _authorize_and_capture_real_source(
     """Execute Gates 1-3 for REAL ``analyze-local`` before loading the model."""
     from dataclasses import replace
     from persistent_local_index.model_space import semantic_space_id
-    from .core_analysis import CoreAnalysisRefusal, _query_digest
-    from .pilot_authorization import PilotAuthorization, PilotAuthorizationError, load_pilot_authorization
+    from .core_analysis import CoreAnalysisRefusal
+    from .pilot_authorization import (
+        PilotAuthorization,
+        PilotAuthorizationError,
+        load_pilot_authorization,
+        query_digest as canonical_query_digest,
+    )
     from .query_analysis_authorization import (
         QueryAnalysisPreflightScope,
         QueryAnalysisScope,
@@ -1242,7 +1247,7 @@ def _authorize_and_capture_real_source(
         if args.selected_stream_index is not None
         else auth.selected_stream_index
     )
-    query_digest = _query_digest(args.query)
+    query_digest = canonical_query_digest(args.query)
     preflight_scope = QueryAnalysisPreflightScope(
         source_path=source,
         source_revision_id=args.source_revision_id,
@@ -1368,11 +1373,10 @@ def _handle_synthetic_analyze_local(args: Any) -> int:
 
     if args.provenance is None:
         raise CoreAnalysisRefusal("SYNTHETIC_FIXTURE_GRANT_REQUIRED")
+    from .pilot_authorization import query_digest as canonical_query_digest
     runtime = _fake_runtime()
     grant = load_synthetic_fixture_grant(Path(args.provenance))
-    query_digest = hashlib.sha256(
-        json.dumps(args.query.strip(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
+    query_digest = canonical_query_digest(args.query)
     grant_scope = {
         "occurrence_id": grant.occurrence_id, "authorization_id": grant.authorization_id,
         "source_locator": str(source), "source_revision_id": args.source_revision_id,

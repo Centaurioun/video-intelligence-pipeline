@@ -865,13 +865,13 @@ def _runtime():
 
 
 def _authorization(source: Path, index: Path, output: Path, runtime, query: str = "target") -> Any:
-    import json as _json
     from persistent_local_index.model_space import semantic_space_id
-    from vip_fvs.pilot_authorization import PilotAuthorization
+    from vip_fvs.pilot_authorization import AUTHORIZATION_V3, PilotAuthorization, index_digest, query_digest, record_digest
 
     space = runtime.semantic_space
     resolved_index = str(Path(index).resolve())
     body = {
+        "schema_version": AUTHORIZATION_V3,
         "authorization_id": "auth-tb", "source_path": str(source.resolve()),
         "source_revision_id": "rev-tb-1",
         "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
@@ -880,11 +880,11 @@ def _authorization(source: Path, index: Path, output: Path, runtime, query: str 
         "model_revision": space.frozen_revision,
         "weights_sha256": space.weights_sha256,
         "runtime_root": str((output.parent / "runtime").resolve()),
-        "query_digest": hashlib.sha256(_json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "query_digest": query_digest(query),
         "model_identity": space.model_identity,
         "semantic_space_id": semantic_space_id(space),
         "index_root": resolved_index,
-        "index_digest": hashlib.sha256(_json.dumps(resolved_index, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "index_digest": index_digest(Path(index)),
         "output_root": str(output.resolve()),
         "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
         "local_only": True,
@@ -892,9 +892,6 @@ def _authorization(source: Path, index: Path, output: Path, runtime, query: str 
         "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
         "selected_stream_index": 0,
     }
-    record_digest = hashlib.sha256(
-        _json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-    ).hexdigest()
     return PilotAuthorization(
         source_path=Path(body["source_path"]),
         source_sha256=body["source_sha256"],
@@ -918,7 +915,8 @@ def _authorization(source: Path, index: Path, output: Path, runtime, query: str 
         selected_stream_index=body["selected_stream_index"],
         policy_digest=body["policy_digest"],
         scope_digest=body["scope_digest"],
-        record_digest=record_digest,
+        record_digest=record_digest(body),
+        schema_version=AUTHORIZATION_V3,
     )
 
 

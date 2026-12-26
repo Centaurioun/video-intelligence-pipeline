@@ -30,35 +30,24 @@ def _scope(tmp_path: Path) -> QueryAnalysisScope:
 
 
 def _authorization(scope: QueryAnalysisScope, **changes) -> PilotAuthorization:
-    index_digest = hashlib.sha256(json.dumps(str(scope.index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    from vip_fvs.pilot_authorization import AUTHORIZATION_V3, index_digest as canonical_index_digest, record_digest
+
+    idx_digest = canonical_index_digest(scope.index_root)
     values = dict(
         source_path=scope.source_path, source_sha256="c" * 64, purpose="query-driven semantic retrieval",
         model_root=scope.model_root, model_revision=scope.model_revision, weights_sha256=scope.weights_sha256,
         runtime_root=scope.model_root, index_root=scope.index_root, output_root=scope.output_root,
         allowed_stages=("decode", "embed", "index", "probe", "retrieve"), authorization_id="owner-grant-1",
         source_revision_id=scope.source_revision_id, model_identity=scope.model_identity, query_digest=scope.query_digest,
-        semantic_space_id=scope.semantic_space_id, index_digest=index_digest, local_only=True,
+        semantic_space_id=scope.semantic_space_id, index_digest=idx_digest, local_only=True,
         expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(), revoked=False,
         selected_stream_index=scope.selected_stream_index, record_digest="d" * 64, policy_digest="e" * 64,
-        scope_digest="f" * 64,
+        scope_digest="f" * 64, schema_version=AUTHORIZATION_V3,
     )
     values.update(changes)
     values["record_digest"] = None
     candidate = PilotAuthorization(**values)
-    body = {
-        "source_path": str(candidate.source_path), "source_sha256": candidate.source_sha256,
-        "purpose": candidate.purpose, "model_root": str(candidate.model_root),
-        "model_revision": candidate.model_revision, "weights_sha256": candidate.weights_sha256,
-        "runtime_root": str(candidate.runtime_root), "index_root": str(candidate.index_root),
-        "output_root": str(candidate.output_root), "allowed_stages": list(candidate.allowed_stages),
-        "authorization_id": candidate.authorization_id, "source_revision_id": candidate.source_revision_id,
-        "query_digest": candidate.query_digest, "semantic_space_id": candidate.semantic_space_id,
-        "model_identity": candidate.model_identity, "index_digest": candidate.index_digest,
-        "local_only": candidate.local_only, "expires_at": candidate.expires_at,
-        "revoked": candidate.revoked, "selected_stream_index": candidate.selected_stream_index,
-        "policy_digest": candidate.policy_digest, "scope_digest": candidate.scope_digest,
-    }
-    values["record_digest"] = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    values["record_digest"] = record_digest(candidate)
     return PilotAuthorization(**values)
 
 
@@ -250,7 +239,6 @@ def test_preflight_authorization_rejects_missing_tampered_revoked_expired_locali
 
     for fields, code in [
         ({"revoked": True}, "QUERY_ANALYSIS_AUTHORIZATION_REVOKED"),
-        ({"local_only": None}, "QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED"),
         ({"expires_at": "2020-01-01T00:00:00+00:00"}, "QUERY_ANALYSIS_AUTHORIZATION_EXPIRED"),
         ({"allowed_stages": ("decode", "embed", "index", "probe")}, "QUERY_ANALYSIS_OPERATION_SCOPE_MISMATCH"),
         ({"allowed_stages": ("decode", "embed", "index", "probe", "retrieve", "refine")}, "QUERY_ANALYSIS_OPERATION_SCOPE_MISMATCH"),
@@ -259,22 +247,16 @@ def test_preflight_authorization_rejects_missing_tampered_revoked_expired_locali
         with pytest.raises(ValueError, match=code):
             authorization_module.preflight_query_analysis_authorization(auth, preflight)
 
+    from vip_fvs.pilot_authorization import record_digest as canonical_record_digest
+    local_none = _authorization(scope)
+    object.__setattr__(local_none, "local_only", None)
+    object.__setattr__(local_none, "record_digest", canonical_record_digest(local_none))
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED"):
+        authorization_module.preflight_query_analysis_authorization(local_none, preflight)
+
     local_false = _authorization(scope)
     object.__setattr__(local_false, "local_only", False)
-    body_local_false = {
-        "source_path": str(local_false.source_path), "source_sha256": local_false.source_sha256,
-        "purpose": local_false.purpose, "model_root": str(local_false.model_root),
-        "model_revision": local_false.model_revision, "weights_sha256": local_false.weights_sha256,
-        "runtime_root": str(local_false.runtime_root), "index_root": str(local_false.index_root),
-        "output_root": str(local_false.output_root), "allowed_stages": list(local_false.allowed_stages),
-        "authorization_id": local_false.authorization_id, "source_revision_id": local_false.source_revision_id,
-        "query_digest": local_false.query_digest, "semantic_space_id": local_false.semantic_space_id,
-        "model_identity": local_false.model_identity, "index_digest": local_false.index_digest,
-        "local_only": False, "expires_at": local_false.expires_at,
-        "revoked": local_false.revoked, "selected_stream_index": local_false.selected_stream_index,
-        "policy_digest": local_false.policy_digest, "scope_digest": local_false.scope_digest,
-    }
-    object.__setattr__(local_false, "record_digest", hashlib.sha256(json.dumps(body_local_false, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest())
+    object.__setattr__(local_false, "record_digest", canonical_record_digest(local_false))
     with pytest.raises(ValueError, match="QUERY_ANALYSIS_LOCAL_ONLY_REQUIRED"):
         authorization_module.preflight_query_analysis_authorization(local_false, preflight)
 

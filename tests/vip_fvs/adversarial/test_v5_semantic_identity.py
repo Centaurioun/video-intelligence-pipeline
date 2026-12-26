@@ -34,11 +34,14 @@ def _runtime_space():
 
 
 def _request(tmp_path: Path, space, *, semantic_id: str | None = None) -> RealSourceRequest:
+    from vip_fvs.pilot_authorization import AUTHORIZATION_V3, index_digest, query_digest, record_digest
+
     source = _source(tmp_path)
     index_root = tmp_path / "index"
     output_root = tmp_path / "out"
     query = "target phrase"
     auth = {
+        "schema_version": AUTHORIZATION_V3,
         "authorization_id": "auth:generated-v5",
         "source_path": str(source.resolve()),
         "source_revision_id": "generated-v5-rev",
@@ -48,9 +51,9 @@ def _request(tmp_path: Path, space, *, semantic_id: str | None = None) -> RealSo
         "model_revision": space.frozen_revision,
         "weights_sha256": space.weights_sha256,
         "runtime_root": str((tmp_path / "runtime").resolve()),
-        "query_digest": hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest(),
+        "query_digest": query_digest(query),
         "index_root": str(index_root.resolve()),
-        "index_digest": hashlib.sha256(json.dumps(str(index_root.resolve()), separators=(",", ":")).encode()).hexdigest(),
+        "index_digest": index_digest(index_root),
         "output_root": str(output_root.resolve()),
         "local_only": True,
         "model_identity": space.model_identity,
@@ -62,9 +65,7 @@ def _request(tmp_path: Path, space, *, semantic_id: str | None = None) -> RealSo
         "policy_digest": "4" * 64,
         "scope_digest": "5" * 64,
     }
-    auth["record_digest"] = hashlib.sha256(
-        json.dumps(auth, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-    ).hexdigest()
+    auth["record_digest"] = record_digest(auth)
     auth_fields = dict(auth)
     auth_fields["source_path"] = Path(auth_fields["source_path"])
     auth_fields["model_root"] = Path(auth_fields["model_root"])
@@ -114,17 +115,7 @@ def test_service_rejects_revision_alias_and_accepts_canonical_id(tmp_path: Path)
 def test_post_runtime_owner_check_requires_canonical_semantic_space_id(tmp_path: Path):
     space = _runtime_space()
     request = _request(tmp_path, space)
-    values = asdict(request.authorization)
-    values["source_path"] = request.source_path
-    values["model_root"] = tmp_path / "model"
-    values["runtime_root"] = tmp_path / "runtime"
-    values["index_root"] = request.index_root
-    values["output_root"] = request.output_root
-    values.update(
-        authorization_id="auth-v5", record_digest="record", policy_digest="1" * 64,
-        scope_digest="2" * 64, index_digest=values["index_digest"],
-    )
-    auth = SimpleNamespace(**values)
+    auth = request.authorization
     common = dict(
         authorization=auth, source_path=request.source_path, source_revision_id=request.source_revision_id,
         query=request.query, model_root=tmp_path / "model", model_identity=space.model_identity,

@@ -27,7 +27,6 @@ from ._real_source_temporal import (
 from ._real_source_validation import (
     _candidate_from_hit,
     _enforce_synthetic_preflight_refusal,
-    _loaded_authorization_record_digest,
     _measured_timebase,
     _sha,
     _validate_prepare_authorization,
@@ -226,6 +225,12 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     if not source.is_file():
         raise _refuse("LOCAL_SOURCE_REQUIRED")
     _validate_prepare_authorization(request, source)
+    from .pilot_authorization import (
+        EMPTY_INDEX_DIGEST,
+        index_digest as canonical_index_digest,
+        query_digest as canonical_query_digest,
+    )
+    started_empty_index = _value(request.authorization, "index_digest", None) == EMPTY_INDEX_DIGEST
     if request.top_k < 1:
         raise _refuse("INVALID_TOP_K")
     if request.source_snapshot_root is None or request.max_source_bytes is None or request.max_store_bytes is None:
@@ -353,8 +358,9 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     }
     # Re-check the owner-scoped authorization immediately before publication;
     # source/query/runtime/index scope must still be current after retrieval and
-    # refinement work has completed.
-    _validate_prepare_authorization(request, source)
+    # refinement work has completed. When prepare-real started with an empty
+    # pre-build index root, index initialization during this run is expected.
+    _validate_prepare_authorization(request, source, verify_index_digest=not started_empty_index)
     refinement_path = request.output_root / "refinement" / f"{refinement_id}.json"
     artifact_ref_length = len(str(refinement_path))
     if artifact_ref_length == 0 or artifact_ref_length > 256:
@@ -372,6 +378,20 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     model_identity = str(getattr(semantic_space, "model_identity", "unknown"))
     retrieved_space_id = str(_value(retrieved, "space_id", ""))
     retrieved_generation_id = str(_value(retrieved, "generation_id", ""))
+    resolved_index = request.index_root.expanduser().resolve(strict=False)
+    manifest_candidate = (
+        resolved_index / "generations" / retrieved_generation_id / "manifest.json"
+        if retrieved_generation_id
+        else None
+    )
+    bundle_index_digest = canonical_index_digest(
+        request.index_root,
+        generation_id=(
+            retrieved_generation_id
+            if manifest_candidate is not None and manifest_candidate.is_file()
+            else None
+        ),
+    )
     payload = {
         "bundle_id": f"bundle:{request.attempt_id}", "run_id": request.attempt_id,
         "created_at": "1970-01-01T00:00:00Z", "review_status": "AWAITING_EDITORIAL_DECISION",
@@ -383,13 +403,13 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                            "refinement_policy_ref": str(_value(request.authorization, "refinement_policy_ref", request.policy_identity)),
                            "policy_digest": str(_value(request.authorization, "policy_digest", _sha({"policy": request.policy_identity}))),
                            "scope_digest": str(_value(request.authorization, "scope_digest", _sha({"source": probe.source_sha256})))},
-        "query": {"query_id": f"query:{request.attempt_id}", "text": request.query, "digest": _sha(request.query)},
+        "query": {"query_id": f"query:{request.attempt_id}", "text": request.query, "digest": canonical_query_digest(request.query)},
         "generation": {"attempt_id": request.attempt_id, "generation_id": retrieved_generation_id,
                         "semantic_space_id": retrieved_space_id,
                         "model_identity": model_identity, "model_revision": str(getattr(semantic_space, "frozen_revision", retrieved_generation_id)),
                         "weights_digest": str(getattr(semantic_space, "weights_sha256", "0" * 64)),
                         "processor_digest": str(getattr(semantic_space, "processor_digest", "0" * 64)),
-                        "index_ref": str(request.index_root), "index_digest": _sha(str(request.index_root)),
+                        "index_ref": str(request.index_root), "index_digest": bundle_index_digest,
                         "input_digest": probe.source_sha256},
         "candidate": candidate, "refinement": refinement,
         "presentation": _display_presentation(source_pts, tb),

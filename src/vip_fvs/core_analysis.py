@@ -11,7 +11,12 @@ from typing import Any, Mapping
 from .core_generation_evidence import SourceGenerationExpectation, inspect_single_source_generation
 from .core_report import build_point_semantic_location, publish_core_semantic_report
 from .local_semantic import CheckedLocalSemanticRuntime
-from .pilot_authorization import PilotAuthorization, PilotAuthorizationError, load_pilot_authorization
+from .pilot_authorization import (
+    PilotAuthorization,
+    PilotAuthorizationError,
+    load_pilot_authorization,
+    query_digest,
+)
 from .query_analysis_authorization import (
     QueryAnalysisScope,
     SyntheticFixtureGrant,
@@ -74,9 +79,7 @@ def _summary_count(summary: Any, key: str) -> int:
     return value
 
 
-def _query_digest(query: str) -> str:
-    canonical = json.dumps(query.strip(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(canonical).hexdigest()
+_query_digest = query_digest
 
 
 def _preflight_report_target(report_path: str | Path, output_root: str | Path) -> Path:

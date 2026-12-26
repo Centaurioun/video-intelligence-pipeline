@@ -55,41 +55,6 @@ def _is_finite_score(value: Any) -> bool:
     return math.isfinite(value)
 
 
-def _loaded_authorization_record_digest(auth: Any) -> str:
-    """Reconstruct canonical SHA-256 record digest over PilotAuthorization fields."""
-    body: dict[str, Any] = {
-        "source_path": str(auth.source_path),
-        "source_sha256": auth.source_sha256,
-        "purpose": auth.purpose,
-        "model_root": str(auth.model_root),
-        "model_revision": auth.model_revision,
-        "weights_sha256": auth.weights_sha256,
-        "runtime_root": str(auth.runtime_root),
-        "index_root": str(auth.index_root),
-        "output_root": str(auth.output_root),
-        "allowed_stages": list(auth.allowed_stages),
-        "authorization_id": auth.authorization_id,
-        "source_revision_id": auth.source_revision_id,
-        "query_digest": auth.query_digest,
-        "semantic_space_id": auth.semantic_space_id,
-        "model_identity": auth.model_identity,
-        "index_digest": auth.index_digest,
-        "local_only": auth.local_only,
-        "expires_at": auth.expires_at,
-        "revoked": auth.revoked,
-        "selected_stream_index": auth.selected_stream_index,
-        "policy_digest": auth.policy_digest,
-        "scope_digest": auth.scope_digest,
-    }
-    sep_ref = getattr(auth, "corpus_separation_ref", None)
-    schema_version = getattr(auth, "schema_version", None)
-    if sep_ref is not None or schema_version is not None:
-        body["corpus_separation_ref"] = auth.corpus_separation_ref
-        body["schema_version"] = auth.schema_version
-    raw = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
-
-
 def _synthetic_binding_auth_matches(binding: Any, revision_id: str) -> bool:
     if not isinstance(binding.authorization, Mapping):
         return False
@@ -135,18 +100,26 @@ def _enforce_synthetic_preflight_refusal(request: Any) -> None:
 
 
 def _require_pilot_envelope(auth: Any, pilot_cls: type) -> None:
+    from .pilot_authorization import record_digest as canonical_record_digest
+
     if not isinstance(auth, pilot_cls):
         raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_REQUIRED")
     # Structural PilotAuthorization type and SHA-256 record_digest verification
     # is a local structural integrity guard, NOT cryptographic proof of external
     # Owner origin (DECLARED_NOT_AUTHENTICATED).
-    if auth.record_digest != _loaded_authorization_record_digest(auth):
+    if auth.record_digest != canonical_record_digest(auth):
         raise _refuse("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
     if type(auth.revoked) is not bool:
         raise _refuse("PREPARE_AUTHORIZATION_EXACT_ENVELOPE_INVALID")
 
 
-def _invoke_prepare_authorization(auth: Any, request: Any, source: Path) -> None:
+def _invoke_prepare_authorization(
+    auth: Any,
+    request: Any,
+    source: Path,
+    *,
+    verify_index_digest: bool = True,
+) -> None:
     from .pilot_authorization import PilotAuthorizationError, require_prepare_authorization
 
     if request.model_root is None:
@@ -167,6 +140,7 @@ def _invoke_prepare_authorization(auth: Any, request: Any, source: Path) -> None
             output_root=request.output_root,
             selected_stream_index=request.selected_stream_index,
             verify_source_digest=False,
+            verify_index_digest=verify_index_digest,
         )
     except PilotAuthorizationError as exc:
         raise _refuse(str(exc)) from exc
@@ -179,13 +153,14 @@ def _resolve_auth_field(key: str, actual: Any) -> Any:
 
 
 def _check_expected_auth_fields(auth: Any, request: Any, source: Path) -> None:
+    from .pilot_authorization import query_digest as canonical_query_digest
+
     expected = {
         "source_path": str(source.resolve()),
         "source_revision_id": request.source_revision_id,
         "source_sha256": _value(auth, "source_sha256", None),
-        "query_digest": _sha(request.query),
+        "query_digest": canonical_query_digest(request.query),
         "index_root": str(request.index_root.resolve()),
-        "index_digest": _sha(str(request.index_root)),
         "output_root": str(request.output_root.resolve()),
         "local_only": True,
     }
@@ -246,12 +221,19 @@ def _check_auth_stages_and_status(auth: Any) -> None:
         raise _refuse("PREPARE_AUTHORIZATION_REVOKED")
 
 
-def _validate_prepare_authorization(request: Any, source: Path) -> None:
+def _validate_prepare_authorization(
+    request: Any,
+    source: Path,
+    *,
+    verify_index_digest: bool = True,
+) -> None:
     from .pilot_authorization import PilotAuthorization
 
     auth = request.authorization
     _require_pilot_envelope(auth, PilotAuthorization)
-    _invoke_prepare_authorization(auth, request, source)
+    _invoke_prepare_authorization(
+        auth, request, source, verify_index_digest=verify_index_digest
+    )
     _check_expected_auth_fields(auth, request, source)
     _check_auth_digest_and_stream(auth, request.selected_stream_index)
     _check_auth_runtime_scope(auth, request.runtime.semantic_space)

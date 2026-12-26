@@ -378,8 +378,10 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
         "vip_fvs.real_source_service.retrieve_local_semantic",
         lambda measured, *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generated-generation", hits=(SimpleNamespace(source_sha256=source_sha, source_path=str(measured.source_path), rank=1, score=.9, pts=0, stream_index=0, timebase_num=1, timebase_den=25),)),
     )
+    from vip_fvs.pilot_authorization import AUTHORIZATION_V3, PilotAuthorization, index_digest, query_digest, record_digest
     model_root = tmp_path / "model"
     auth_body = {
+        "schema_version": AUTHORIZATION_V3,
         "source_path": str(source.resolve()), "source_sha256": source_sha,
         "purpose": "generated-preview-chain-test-only", "model_root": str(model_root.resolve()),
         "model_revision": runtime.semantic_space.frozen_revision,
@@ -388,17 +390,14 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
         "index_root": str(index_root.resolve()), "output_root": str(output_root.resolve()),
         "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
         "authorization_id": "prepare-auth-v3", "source_revision_id": "generated-rev",
-        "query_digest": hashlib.sha256(json.dumps("target", sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "query_digest": query_digest("target"),
         "model_identity": runtime.semantic_space.model_identity,
         "semantic_space_id": semantic_space_id(runtime.semantic_space),
-        "index_digest": hashlib.sha256(json.dumps(str(index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "index_digest": index_digest(index_root),
         "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
         "selected_stream_index": 0, "policy_digest": "1" * 64, "scope_digest": "2" * 64,
     }
-    auth_body["record_digest"] = hashlib.sha256(
-        json.dumps(auth_body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-    ).hexdigest()
-    from vip_fvs.pilot_authorization import PilotAuthorization
+    auth_body["record_digest"] = record_digest(auth_body)
     auth = PilotAuthorization(
         source_path=Path(auth_body["source_path"]),
         source_sha256=auth_body["source_sha256"],
@@ -423,6 +422,7 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
         policy_digest=auth_body["policy_digest"],
         scope_digest=auth_body["scope_digest"],
         record_digest=auth_body["record_digest"],
+        schema_version=AUTHORIZATION_V3,
     )
     result = prepare_real_source(RealSourceRequest(
         source_path=source, query="target", authorization=auth, runtime=runtime,
