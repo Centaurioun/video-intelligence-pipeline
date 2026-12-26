@@ -13,8 +13,10 @@ import argparse
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 import errno
+from fractions import Fraction
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -31,7 +33,6 @@ from persistent_local_index import model_space, storage
 from vip_fvs.candidate_quality import (
     CandidateQualityConfig,
     diversify_candidates,
-    group_presentation_duplicates,
 )
 from vip_fvs.cli_multi_source import _synthetic_admission
 from vip_fvs.corpus_admission import CorpusAdmissionError
@@ -737,6 +738,81 @@ def _mark_stage_completed(
     return _persist_journal(journal_path, journal, root=root)
 
 
+def _parse_window_string(text: str) -> Fraction:
+    stripped = text.strip()
+    if not stripped:
+        raise ReelsJourneyRefusal(
+            JOURNEY_INPUT_PIN_MISMATCH,
+            "near_duplicate_window_seconds must be a non-negative rational value",
+        )
+    try:
+        return Fraction(stripped)
+    except (ValueError, ZeroDivisionError) as exc:
+        raise ReelsJourneyRefusal(
+            JOURNEY_INPUT_PIN_MISMATCH,
+            f"near_duplicate_window_seconds is invalid: {text!r}",
+        ) from exc
+
+
+def _coerce_window_tuple(value: tuple[Any, Any]) -> Fraction:
+    num, den = value
+    if type(num) is not int or type(den) is not int or den <= 0:
+        raise ReelsJourneyRefusal(
+            JOURNEY_INPUT_PIN_MISMATCH,
+            "near_duplicate_window_seconds tuple must be (int, positive int)",
+        )
+    return Fraction(num, den)
+
+
+def _coerce_window_number(value: int | float) -> Fraction:
+    if isinstance(value, int):
+        return Fraction(value, 1)
+    if not math.isfinite(value):
+        raise ReelsJourneyRefusal(
+            JOURNEY_INPUT_PIN_MISMATCH,
+            "near_duplicate_window_seconds must be finite",
+        )
+    return Fraction(str(value))
+
+
+def _coerce_window_fraction(
+    value: Fraction | tuple[int, int] | str | int | float,
+) -> Fraction:
+    if isinstance(value, bool):
+        raise ReelsJourneyRefusal(
+            JOURNEY_INPUT_PIN_MISMATCH,
+            "near_duplicate_window_seconds must not be bool",
+        )
+    if isinstance(value, Fraction):
+        return value
+    if isinstance(value, tuple) and len(value) == 2:
+        return _coerce_window_tuple(value)
+    if isinstance(value, (int, float)):
+        return _coerce_window_number(value)
+    if isinstance(value, str):
+        return _parse_window_string(value)
+    raise ReelsJourneyRefusal(
+        JOURNEY_INPUT_PIN_MISMATCH,
+        "near_duplicate_window_seconds must be Fraction, (num, den), int, float, or str",
+    )
+
+
+def _resolve_near_duplicate_window_seconds(
+    value: Fraction | tuple[int, int] | str | int | float | None,
+) -> Fraction:
+    resolved = (
+        Fraction(str(model_space.SAMPLING_INTERVAL_SECONDS))
+        if value is None
+        else _coerce_window_fraction(value)
+    )
+    if resolved < 0:
+        raise ReelsJourneyRefusal(
+            JOURNEY_INPUT_PIN_MISMATCH,
+            "near_duplicate_window_seconds must be non-negative",
+        )
+    return resolved
+
+
 def run_generated_reels_journey(
     output_root: str | Path,
     *,
@@ -744,6 +820,7 @@ def run_generated_reels_journey(
     seed: int = 42,
     target_duration_seconds: int = 30,
     requested_variant_count: int = 5,
+    near_duplicate_window_seconds: Fraction | tuple[int, int] | str | int | float | None = None,
     resume: bool = False,
     stop_after_stage: str | None = None,
     external_sources: Sequence[str | Path] | None = None,
@@ -771,6 +848,10 @@ def run_generated_reels_journey(
             JOURNEY_STAGE_INVALID, f"stop_after_stage must be one of {JOURNEY_STAGES}"
         )
 
+    resolved_near_dup_window = _resolve_near_duplicate_window_seconds(
+        near_duplicate_window_seconds
+    )
+
     root = _validate_and_prepare_output_root(output_root, resume=resume)
     journal_path = root / "journey_journal.json"
     input_pins = {
@@ -778,6 +859,10 @@ def run_generated_reels_journey(
         "seed": seed,
         "target_duration_seconds": target_duration_seconds,
         "requested_variant_count": requested_variant_count,
+        "near_duplicate_window_seconds": {
+            "numerator": resolved_near_dup_window.numerator,
+            "denominator": resolved_near_dup_window.denominator,
+        },
         "synthetic_only": True,
     }
     journal = _load_or_init_journal(
@@ -981,6 +1066,8 @@ def run_generated_reels_journey(
 
         quality_cfg = CandidateQualityConfig(
             max_per_occurrence=4,
+            near_duplicate_window_seconds=resolved_near_dup_window,
+            max_cluster_span_seconds=resolved_near_dup_window,
             prefer_cross_source_diversity=True,
             require_verified_stream=True,
         )
@@ -991,7 +1078,6 @@ def run_generated_reels_journey(
             config=quality_cfg,
             query=query.strip(),
         )
-        dup_groups = group_presentation_duplicates(candidates)
 
         ret_record = {
             "schema_version": "vip_fvs.reels_journey_retrieval.v1",
@@ -1005,7 +1091,7 @@ def run_generated_reels_journey(
 
         qual_record = {
             **quality_report.to_record(),
-            "explicit_duplicate_group_count": len(dup_groups),
+            "explicit_duplicate_group_count": len(quality_report.duplicate_groups),
         }
         qual_sha = _write_canonical_json_nofollow(quality_path, qual_record, allowed_root=root)
 
@@ -1352,6 +1438,14 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Number of materially distinct proposal variants to generate",
     )
     parser.add_argument(
+        "--near-duplicate-window-seconds",
+        default=None,
+        help=(
+            "Optional non-negative rational/decimal temporal near-duplicate window in seconds "
+            f"(defaults to model_space.SAMPLING_INTERVAL_SECONDS={model_space.SAMPLING_INTERVAL_SECONDS})"
+        ),
+    )
+    parser.add_argument(
         "--resume",
         action="store_true",
         help="Resume or verify an existing journey from journey_journal.json",
@@ -1375,6 +1469,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             seed=args.seed,
             target_duration_seconds=args.target_duration_seconds,
             requested_variant_count=args.requested_variant_count,
+            near_duplicate_window_seconds=args.near_duplicate_window_seconds,
             resume=bool(args.resume),
             stop_after_stage=args.stop_after_stage,
         )
