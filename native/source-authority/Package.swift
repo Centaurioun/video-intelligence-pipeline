@@ -11,6 +11,14 @@ let package = Package(
     targets: [
         .target(name: "SourceAuthorityCore"),
         .executableTarget(name: "SourceAuthority", dependencies: ["SourceAuthorityCore"]),
-        .testTarget(name: "SourceAuthorityCoreTests", dependencies: ["SourceAuthorityCore"]),
+        .executableTarget(
+            name: "EnrollmentSignalProbe",
+            dependencies: ["SourceAuthorityCore"],
+            path: "Tests/EnrollmentSignalProbe"
+        ),
+        .testTarget(
+            name: "SourceAuthorityCoreTests",
+            dependencies: ["SourceAuthorityCore", "EnrollmentSignalProbe"]
+        ),
     ]
 )
