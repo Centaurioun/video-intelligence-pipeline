@@ -1032,6 +1032,25 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     return runtime, authorization
 
 
+def _siglip2_profile_space(
+    root: Path, *, device: str, weights_sha256: str, model_revision: str
+) -> Any:
+    """Derive a canonical SigLIP2 SemanticSpace via ModelProfile and device backend."""
+    from persistent_local_index.siglip2_profile_space import (
+        Siglip2SpaceOptions,
+        siglip2_profile_semantic_space,
+    )
+
+    return siglip2_profile_semantic_space(
+        root,
+        device=device,
+        options=Siglip2SpaceOptions(
+            expected_weights_sha256=weights_sha256,
+            frozen_revision=model_revision,
+        ),
+    )
+
+
 def _build_real_model_spec_and_space(args: Any) -> tuple[Any, Any]:
     """Construct LocalModelSpec and SemanticSpace from on-disk processor assets."""
     from persistent_local_index.local_model import LocalModelSpec
@@ -1043,7 +1062,6 @@ def _build_real_model_spec_and_space(args: Any) -> tuple[Any, Any]:
         SemanticSpace,
         digest_image_preprocessing_assets,
     )
-    from persistent_local_index.siglip2_native import AUTHENTIC_TEXT_CONTRACT
     from ._prepare_real_helpers import digest_real_processor_assets, is_real_siglip2_args
 
     root = Path(args.model_root).resolve(strict=False)
@@ -1061,18 +1079,25 @@ def _build_real_model_spec_and_space(args: Any) -> tuple[Any, Any]:
         device=args.device,
         processor_assets=processor_assets,
     )
-    text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
-    space = SemanticSpace(
-        args.model_identity,
-        args.model_revision,
-        args.weights_sha256,
-        processor_digest,
-        digest_image_preprocessing_assets(root),
-        text_contract,
-        EMBEDDING_DIM,
-        EMBEDDING_DTYPE,
-        "l2",
-    )
+    if is_siglip2:
+        space = _siglip2_profile_space(
+            root,
+            device=args.device,
+            weights_sha256=args.weights_sha256,
+            model_revision=args.model_revision,
+        )
+    else:
+        space = SemanticSpace(
+            args.model_identity,
+            args.model_revision,
+            args.weights_sha256,
+            processor_digest,
+            digest_image_preprocessing_assets(root),
+            TEXT_PREPROCESSING_CONTRACT,
+            EMBEDDING_DIM,
+            EMBEDDING_DTYPE,
+            "l2",
+        )
     return spec, space
 
 
@@ -1683,11 +1708,19 @@ def _open_run_local_runtime(args: Any) -> Any:
             checked_root, args.weights_sha256, device=checked_device
         ),
     )
-    space = SemanticSpace(
-        args.model_identity, args.model_revision, args.weights_sha256,
-        processor_digest, digest_image_preprocessing_assets(root), text_contract,
-        EMBEDDING_DIM, EMBEDDING_DTYPE, "l2",
-    )
+    if processor_assets is not None:
+        space = _siglip2_profile_space(
+            root,
+            device=args.device,
+            weights_sha256=args.weights_sha256,
+            model_revision=args.model_revision,
+        )
+    else:
+        space = SemanticSpace(
+            args.model_identity, args.model_revision, args.weights_sha256,
+            processor_digest, digest_image_preprocessing_assets(root), text_contract,
+            EMBEDDING_DIM, EMBEDDING_DTYPE, "l2",
+        )
     return checked_runtime(
         image_embedder=lambda paths: embed_images(handle.runtime, paths),
         text_embedder=lambda texts: embed_texts(handle.runtime, texts),

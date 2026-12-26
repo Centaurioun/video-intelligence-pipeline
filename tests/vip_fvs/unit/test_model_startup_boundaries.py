@@ -325,17 +325,9 @@ def test_index_inputs_lazy_factory_v2_skips_load_when_unchanged_and_loads_once_o
         dimension=EMBEDDING_DIM,
         _loader_capability=siglip2_native._AUTHENTIC_SESSION_CAPABILITY,
     )
-    space = SemanticSpace(
-        model_identity=profile.model_id,
-        frozen_revision=profile.frozen_revision,
-        weights_sha256=profile.weights_sha256,
-        processor_digest=profile.processor_digest,
-        image_preprocessing_digest=profile.image_preprocessing_digest,
-        text_preprocessing_contract=profile.text_preprocessing_contract,
-        embedding_dim=EMBEDDING_DIM,
-        dtype="float32",
-        normalization="l2",
-    )
+    from persistent_local_index.model_profile import profile_semantic_space
+
+    space = profile_semantic_space(profile)
     spec = build_generation_spec(space, schema_version=2, provenance_contract_version=1)
 
     video = tmp_path / "media" / "clip.mp4"

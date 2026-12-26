@@ -20,7 +20,11 @@ from typing import Any, Callable, Protocol, Sequence, runtime_checkable
 
 import numpy as np
 
-from .model_profile import ModelProfile, validate_model_profile
+from .model_profile import (
+    ModelProfile,
+    _effective_image_preprocessing_digest,
+    validate_model_profile,
+)
 
 _PROFILE_DEVICE = {
     "cpu": "cpu",
@@ -441,7 +445,7 @@ def authentic_session_matches_space(session: object, space: object) -> bool:
         ("frozen_revision", profile.frozen_revision),
         ("weights_sha256", profile.weights_sha256),
         ("processor_digest", profile.processor_digest),
-        ("image_preprocessing_digest", profile.image_preprocessing_digest),
+        ("image_preprocessing_digest", _effective_image_preprocessing_digest(profile)),
         ("text_preprocessing_contract", profile.text_preprocessing_contract),
         ("embedding_dim", profile.embedding_dim),
         ("dtype", profile.output_dtype),

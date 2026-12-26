@@ -39,6 +39,10 @@ from persistent_local_index.siglip2_native import (
     AUTHENTIC_TEXT_CONTRACT,
     PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
 )
+from persistent_local_index.siglip2_profile_space import (
+    Siglip2SpaceOptions,
+    siglip2_profile_semantic_space,
+)
 
 FIXED_SAMPLING_INTERVAL_SECONDS = 4.5
 
@@ -58,20 +62,26 @@ def _build_space(args) -> SemanticSpace:
     model_identity = args.model_identity or model_root.name
     model_revision = args.model_revision
     is_siglip2 = _is_siglip2(model_root, weights_sha256, model_identity)
-    processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
-    if processor_assets is not None:
-        processor_digest = digest_processor_assets(model_root, asset_names=processor_assets)
-    else:
-        processor_digest = digest_processor_assets(model_root)
+    if is_siglip2:
+        text_contract = (
+            "vip-v2-siglip2-base-224:text-synthetic:v1"
+            if args.fake_embedder
+            else AUTHENTIC_TEXT_CONTRACT
+        )
+        return siglip2_profile_semantic_space(
+            model_root,
+            device=getattr(args, "device", "cpu"),
+            options=Siglip2SpaceOptions(
+                expected_weights_sha256=weights_sha256,
+                frozen_revision=model_revision or None,
+                text_preprocessing_contract=text_contract,
+            ),
+        )
+    processor_digest = digest_processor_assets(model_root)
     preprocessing_asset = model_root / "preprocessor_config.json"
     if not preprocessing_asset.is_file():
         raise ValueError("PROCESSOR_ASSET_MISSING:preprocessor_config.json")
     image_digest = hashlib.sha256(preprocessing_asset.read_bytes()).hexdigest()
-    text_contract = TEXT_PREPROCESSING_CONTRACT
-    if is_siglip2:
-        text_contract = AUTHENTIC_TEXT_CONTRACT
-        if args.fake_embedder:
-            text_contract = "vip-v2-siglip2-base-224:text-synthetic:v1"
     return SemanticSpace(
         model_identity=model_identity,
         # Synthetic compatibility retains the historical digest-derived space;
@@ -80,7 +90,7 @@ def _build_space(args) -> SemanticSpace:
         weights_sha256=weights_sha256,
         processor_digest=processor_digest,
         image_preprocessing_digest=image_digest,
-        text_preprocessing_contract=text_contract,
+        text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT,
         embedding_dim=EMBEDDING_DIM,
         dtype="float32",
         normalization="l2",
@@ -101,6 +111,25 @@ def _build_text_embedder(model_root: Path, weights_sha256: str, device: str,
     return lambda texts: _embed_texts(session, texts)
 
 
+def _expected_image_preprocessing_digest(
+    root: Path,
+    weights_sha256: str,
+    device: str,
+    revision: str,
+    is_siglip2: bool,
+) -> str:
+    if not is_siglip2:
+        return digest_image_preprocessing_assets(root)
+    return siglip2_profile_semantic_space(
+        root,
+        device=device,
+        options=Siglip2SpaceOptions(
+            expected_weights_sha256=weights_sha256,
+            frozen_revision=revision,
+        ),
+    ).image_preprocessing_digest
+
+
 def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
                             model_revision: str | None = None, expected_space: SemanticSpace | None = None):
     """Open the real session only through the checked local-model boundary."""
@@ -116,7 +145,9 @@ def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
         expected_space.weights_sha256 != weights_sha256
         or expected_space.frozen_revision != revision
         or expected_space.processor_digest != processor_digest
-        or expected_space.image_preprocessing_digest != digest_image_preprocessing_assets(root)
+        or expected_space.image_preprocessing_digest != _expected_image_preprocessing_digest(
+            root, weights_sha256, device, revision, is_siglip2
+        )
         or expected_space.text_preprocessing_contract != (
             AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
         )
@@ -294,6 +325,7 @@ def _cmd_query(args) -> int:
     results = query_generation(
         Path(args.index_root), spec, texts, embedder, top_k=args.top_k,
         expected_attestation_sha256=expected_attestation if authentic_siglip2 else None,
+        expected_device=device if authentic_siglip2 else None,
     )
     print(json.dumps({
         "ok": True, "generation_id": spec.generation_id, "device": device,

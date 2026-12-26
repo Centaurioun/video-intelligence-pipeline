@@ -157,8 +157,9 @@ def finalize_generation_receipt(
     except (OSError, subprocess.CalledProcessError) as exc:
         raise ValueError("PRODUCER_SOURCE_REVISION_UNAVAILABLE") from exc
     source_files = (
-        "cli.py", "generation_provenance.py", "indexer.py", "model_space.py",
-        "search.py", "siglip2_native.py", "storage.py",
+        "cli.py", "generation_provenance.py", "indexer.py", "model_profile.py",
+        "model_space.py", "search.py", "siglip2_native.py",
+        "siglip2_profile_space.py", "storage.py",
     )
     source_hasher = hashlib.sha256()
     for name in source_files:
@@ -170,7 +171,7 @@ def finalize_generation_receipt(
         spec.generation_id, spec.space_id, spec.sampling_policy_id,
         spec.sampling_policy_version, spec.sampling_interval_seconds,
         spec.selected_stream_policy, profile.model_id, profile.frozen_revision,
-        profile.weights_sha256, profile.processor_digest, profile.image_preprocessing_digest,
+        profile.weights_sha256, profile.processor_digest, spec.space.image_preprocessing_digest,
         session.runtime_identity, session.device, execution_authorization_ref,
         producer_source_sha, producer_source_tree_sha256, source_sha256s,
         rows, vector_bytes, artifacts,
@@ -191,7 +192,10 @@ def finalize_generation_receipt(
 
 
 def _verify_generation_receipt(
-    paths: GenerationPaths, receipt_sha256: str,
+    paths: GenerationPaths,
+    receipt_sha256: str,
+    *,
+    expected_device: str | None = None,
 ) -> VerifiedGenerationReceipt:
     if len(receipt_sha256) != 64 or any(c not in "0123456789abcdef" for c in receipt_sha256):
         raise ValueError("RECEIPT_DIGEST_INVALID")
@@ -243,6 +247,10 @@ def _verify_generation_receipt(
             or tuple(source_shas) != current_source_shas
             or receipt.get("artifacts") != current_artifacts):
         raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
+    if expected_device is not None and receipt.get("device") != expected_device:
+        raise ValueError(
+            f"PROVENANCE_DEVICE_MISMATCH:expected={expected_device!r}:found={receipt.get('device')!r}"
+        )
     return VerifiedGenerationReceipt(receipt_sha256, paths.root.name, receipt)
 
 
@@ -282,7 +290,10 @@ def write_generation_review_attestation(
 
 
 def verify_generation_attestation(
-    paths: GenerationPaths, expected_attestation_sha256: str,
+    paths: GenerationPaths,
+    expected_attestation_sha256: str,
+    *,
+    expected_device: str | None = None,
 ) -> VerifiedGenerationAttestation:
     if len(expected_attestation_sha256) != 64 or any(c not in "0123456789abcdef" for c in expected_attestation_sha256):
         raise ValueError("ATTESTATION_DIGEST_INVALID")
@@ -310,7 +321,9 @@ def verify_generation_attestation(
     if att["generation_id"] != paths.root.name:
         raise ValueError("ATTESTATION_GENERATION_MISMATCH")
     receipt_sha = str(att["receipt_sha256"])
-    verified_receipt = _verify_generation_receipt(paths, receipt_sha)
+    verified_receipt = _verify_generation_receipt(
+        paths, receipt_sha, expected_device=expected_device
+    )
     receipt = verified_receipt.receipt
     if (att.get("artifact_revision") != receipt.get("artifact_revision")
             or receipt.get("artifacts") != att.get("artifacts")):

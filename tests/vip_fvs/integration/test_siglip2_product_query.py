@@ -151,6 +151,55 @@ def test_validate_real_model_space_siglip2_base_never_demands_spiece_model(tmp_p
     assert space is not None
 
 
+def test_validate_real_model_space_siglip2_separates_cpu_and_mps_via_profile_space(
+    tmp_path: Path,
+) -> None:
+    from types import SimpleNamespace
+
+    from persistent_local_index.model_space import build_generation_spec, semantic_space_id
+    from persistent_local_index.siglip2_profile_space import (
+        Siglip2SpaceOptions,
+        siglip2_profile_semantic_space,
+    )
+    from vip_fvs import cli
+
+    model_root = tmp_path / "siglip2-model"
+    weights_sha256 = _create_siglip2_dummy_model(model_root)
+    revision = "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
+
+    cpu_args = SimpleNamespace(
+        model_root=str(model_root),
+        model_identity="google/siglip2-base-patch16-224",
+        model_revision=revision,
+        weights_sha256=weights_sha256,
+        device="cpu",
+    )
+    mps_args = SimpleNamespace(
+        model_root=str(model_root),
+        model_identity="google/siglip2-base-patch16-224",
+        model_revision=revision,
+        weights_sha256=weights_sha256,
+        device="mps",
+    )
+
+    _, cpu_space = cli._validate_real_model_space(cpu_args)
+    _, mps_space = cli._validate_real_model_space(mps_args)
+
+    options = Siglip2SpaceOptions(
+        expected_weights_sha256=weights_sha256,
+        frozen_revision=revision,
+    )
+    expected_cpu = siglip2_profile_semantic_space(model_root, device="cpu", options=options)
+    expected_mps = siglip2_profile_semantic_space(model_root, device="mps", options=options)
+
+    assert cpu_space == expected_cpu
+    assert mps_space == expected_mps
+    assert semantic_space_id(cpu_space) != semantic_space_id(mps_space)
+    assert build_generation_spec(cpu_space, schema_version=2, provenance_contract_version=1).generation_id != (
+        build_generation_spec(mps_space, schema_version=2, provenance_contract_version=1).generation_id
+    )
+
+
 def test_query_local_cli_accepts_pilot_authorization_and_output_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
 ) -> None:
