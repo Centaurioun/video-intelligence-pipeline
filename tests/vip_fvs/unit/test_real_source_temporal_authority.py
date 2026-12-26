@@ -732,6 +732,39 @@ def test_no_rate_field_is_consulted_for_endpoint_selection() -> None:
         assert forbidden not in source_text, f"nominal-rate field consulted: {forbidden}"
 
 
+def test_bframe_decode_order_ticks_are_sorted_into_presentation_order_with_duplicates(tmp_path: Path) -> None:
+    from vip_fvs.real_source_service import _frame_presentation_pts
+
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(0, 3000, 1000, 1000, 2000))
+    assert _frame_presentation_pts(probe) == (0, 1000, 1000, 2000, 3000)
+
+    assert _source_pts_interval(_hit(pts=0, tb_num=1, tb_den=1000), probe)["end"] == 1000
+    assert _source_pts_interval(_hit(pts=1000, tb_num=1, tb_den=1000), probe)["end"] == 2000
+    assert _source_pts_interval(_hit(pts=2000, tb_num=1, tb_den=1000), probe)["end"] == 3000
+    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_PTS_INTERVAL_NOT_OBSERVED"):
+        _source_pts_interval(_hit(pts=3000, tb_num=1, tb_den=1000), probe)
+
+
+def test_display_presentation_projects_rational_source_pts_into_display_seconds() -> None:
+    from fractions import Fraction
+    from vip_fvs.real_source_service import _display_presentation
+
+    decimal_pres = _display_presentation(
+        {"start": 40, "end": 80, "time_domain": "source_pts", "endpoint_semantics": "half_open"},
+        {"num": 1, "den": 1000},
+    )
+    assert decimal_pres == {"display_only": True, "start_seconds": 0.04, "end_seconds": 0.08}
+
+    ntsc_pres = _display_presentation(
+        {"start": 1, "end": 4, "time_domain": "source_pts", "endpoint_semantics": "half_open"},
+        {"num": 1001, "den": 30000},
+    )
+    assert ntsc_pres["display_only"] is True
+    assert ntsc_pres["start_seconds"] == float(Fraction(1001, 30000))
+    assert ntsc_pres["end_seconds"] == float(Fraction(4004, 30000))
+
+
 def test_refinement_request_is_closed_and_source_native() -> None:
     from dataclasses import FrozenInstanceError
 
