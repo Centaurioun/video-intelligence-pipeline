@@ -91,17 +91,7 @@ def test_erratum_c_runtime_import_origin_and_frozen_assets() -> None:
     assert _tree_digest("src/gate3", 33) == EXPECTED_GATE3_TREE_SHA256
 
 
-def test_end_to_end_generated_reels_operator_journey_all_stages(tmp_path: Path) -> None:
-    """Scenario A, B, C, D, E, H, J: full generated-only journey across 4 occurrences (2 identical bytes + mixed VFR/CFR)."""
-    out_dir = tmp_path / "journey_full"
-    receipt = crj.run_generated_reels_journey(
-        output_root=out_dir,
-        query="ballet rehearsal spin performance",
-        seed=42,
-        target_duration_seconds=30,
-        requested_variant_count=5,
-    )
-
+def _assert_journey_receipt_and_journal(out_dir: Path, receipt: dict[str, Any]) -> None:
     assert isinstance(receipt, dict)
     assert receipt["schema_version"] == crj.JOURNEY_RECEIPT_SCHEMA
     assert receipt["status"] == "COMPLETED"
@@ -113,7 +103,6 @@ def test_end_to_end_generated_reels_operator_journey_all_stages(tmp_path: Path) 
     assert receipt["requested_variant_count"] == 5
     assert receipt["variant_count"] == 5
 
-    # Verify all 6 stages completed in receipt and journal
     journal_path = out_dir / "journey_journal.json"
     receipt_path = out_dir / "journey_receipt.json"
     assert journal_path.is_file()
@@ -127,7 +116,10 @@ def test_end_to_end_generated_reels_operator_journey_all_stages(tmp_path: Path) 
         assert stage_entry["status"] == "COMPLETED"
         assert stage_entry["artifact_digests"]
 
-    # Stage 1: Manifest v1.1 + >=3 occurrences + two distinct occurrences with identical bytes + recipe descriptors
+
+def _assert_stage1_manifest_and_recipes(
+    out_dir: Path, receipt: dict[str, Any]
+) -> list[sa.SourceManifestEntry]:
     manifest_path = out_dir / "manifest.json"
     manifest = sa.load_multi_source_manifest(manifest_path, allowed_root=out_dir)
     assert manifest.schema_version == rc.MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
@@ -151,15 +143,18 @@ def test_end_to_end_generated_reels_operator_journey_all_stages(tmp_path: Path) 
     assert dup_pair[0].revision_id != dup_pair[1].revision_id
     assert dup_pair[0].source_path != dup_pair[1].source_path
 
-    # Verify synthetic recipe descriptors validate through synthetic_recipe.load_synthetic_recipe
     provenance_doc = json.loads((out_dir / "generated_fixture_provenance.json").read_text(encoding="utf-8"))
     assert provenance_doc["authority"] == "SYNTHETIC_ONLY"
     for occ_info in provenance_doc["occurrences"]:
         recipe_file = Path(occ_info["recipe_path"])
         loaded_recipe = sr.load_synthetic_recipe(recipe_file.read_bytes(), scenario=occ_info["fixture_id"])
         assert loaded_recipe["source_kind"] == "synthetic"
+    return dup_pair
 
-    # Stage 2: Retrieval & candidate quality preserved both identical-byte occurrences
+
+def _assert_stage2_retrieval_and_quality(
+    out_dir: Path, dup_pair: list[sa.SourceManifestEntry]
+) -> None:
     retrieval_doc = json.loads((out_dir / "retrieval_candidates.json").read_text(encoding="utf-8"))
     cand_occ_ids = {c["occurrence_id"] for c in retrieval_doc["candidates"]}
     assert dup_pair[0].occurrence_id in cand_occ_ids
@@ -176,7 +171,8 @@ def test_end_to_end_generated_reels_operator_journey_all_stages(tmp_path: Path) 
     assert quality_doc["coverage"]["semantic_quality_claimed"] is False
     assert quality_doc["explicit_duplicate_group_count"] == len(quality_doc["duplicate_groups"])
 
-    # Stage 3: Temporal refinement produced MeasuredClipWithHandles with Gate-3 binding eligibility
+
+def _assert_stage3_measured_clips(out_dir: Path) -> None:
     clips_doc = json.loads((out_dir / "measured_clips.json").read_text(encoding="utf-8"))
     measured_clips = [rc.MeasuredClipWithHandles.from_record(item) for item in clips_doc["clips"]]
     assert len(measured_clips) >= 4
@@ -189,7 +185,10 @@ def test_end_to_end_generated_reels_operator_journey_all_stages(tmp_path: Path) 
         timebases_seen.add((clip.source_timebase_num, clip.source_timebase_den))
     assert len(timebases_seen) >= 2, "must exercise mixed timebases across occurrences"
 
-    # Stage 4: Proposal generation produced 5 materially distinct variants
+
+def _assert_stage4_proposal_set(
+    out_dir: Path, receipt: dict[str, Any]
+) -> rp.ReelsProposalSet:
     proposal_set = rp.load_reels_proposal_set(
         out_dir / "proposal_set.json",
         allowed_root=out_dir,
@@ -201,8 +200,12 @@ def test_end_to_end_generated_reels_operator_journey_all_stages(tmp_path: Path) 
     assert len(proposal_set.variants) == 5
     signatures = {v.structural_signature() for v in proposal_set.variants}
     assert len(signatures) == 5
+    return proposal_set
 
-    # Stage 5: EditableTimelineInterchange + OTIO JSON round-trip + SYNTHETIC_HUMAN EditPlanRevision
+
+def _assert_stage5_interchange_and_plans(
+    out_dir: Path, receipt: dict[str, Any], proposal_set: rp.ReelsProposalSet
+) -> None:
     assert len(receipt["interchange_digests"]) == 5
     for var in proposal_set.variants:
         ichg_path = out_dir / "interchange" / f"interchange_{var.variant_id}.json"
@@ -233,6 +236,25 @@ def test_end_to_end_generated_reels_operator_journey_all_stages(tmp_path: Path) 
         assert plan_doc["export_eligible"] is False
         assert plan_doc["real_authority_eligible"] is False
         assert plan_doc["external_nle_import"] == "NOT_OBSERVED"
+
+
+def test_end_to_end_generated_reels_operator_journey_all_stages(tmp_path: Path) -> None:
+    """Scenario A, B, C, D, E, H, J: full generated-only journey across 4 occurrences (2 identical bytes + mixed VFR/CFR)."""
+    out_dir = tmp_path / "journey_full"
+    receipt = crj.run_generated_reels_journey(
+        output_root=out_dir,
+        query="ballet rehearsal spin performance",
+        seed=42,
+        target_duration_seconds=30,
+        requested_variant_count=5,
+    )
+
+    _assert_journey_receipt_and_journal(out_dir, receipt)
+    dup_pair = _assert_stage1_manifest_and_recipes(out_dir, receipt)
+    _assert_stage2_retrieval_and_quality(out_dir, dup_pair)
+    _assert_stage3_measured_clips(out_dir)
+    proposal_set = _assert_stage4_proposal_set(out_dir, receipt)
+    _assert_stage5_interchange_and_plans(out_dir, receipt, proposal_set)
 
 
 @pytest.mark.parametrize(

@@ -404,6 +404,181 @@ def _detect_embedding_mode(
     return "SYNTHETIC_FAKE_EMBEDDINGS", False, SYNTHETIC_FAKE_EMBEDDINGS_NOTICE
 
 
+def _member_key(candidate: MultiSourceRetrievalCandidate) -> tuple[str, str, int | None, int]:
+    return (
+        candidate.revision_id,
+        candidate.source_path,
+        candidate.row_id,
+        candidate.source_sample_pts,
+    )
+
+
+def _index_duplicate_group_ids(
+    groups: Sequence[DuplicateGroup],
+) -> dict[tuple[str, str, int | None, int], tuple[str, ...]]:
+    ids_by_member: dict[tuple[str, str, int | None, int], list[str]] = {}
+    for grp in groups:
+        for member in grp.members:
+            ids = ids_by_member.setdefault(_member_key(member), [])
+            if grp.group_id not in ids:
+                ids.append(grp.group_id)
+    return {key: tuple(ids) for key, ids in ids_by_member.items()}
+
+
+def _round_robin_candidates(
+    ordered: Sequence[MultiSourceRetrievalCandidate],
+) -> list[tuple[MultiSourceRetrievalCandidate, int]]:
+    queues: dict[tuple[str, str], list[MultiSourceRetrievalCandidate]] = {}
+    for cand in ordered:
+        queues.setdefault(_occurrence_group_key(cand), []).append(cand)
+    occ_order = sorted(
+        queues.keys(),
+        key=lambda k: (_candidate_sort_key(queues[k][0]), k[0].encode("utf-8"), k[1].encode("utf-8")),
+    )
+    stream: list[tuple[MultiSourceRetrievalCandidate, int]] = []
+    round_idx = 0
+    while any(queues[k] for k in occ_order):
+        for k in occ_order:
+            if queues[k]:
+                stream.append((queues[k].pop(0), round_idx))
+        round_idx += 1
+    return stream
+
+
+def _within_diversity_caps(
+    cand: MultiSourceRetrievalCandidate,
+    occ_counts: Mapping[tuple[str, str], int],
+    sha_counts: Mapping[str, int],
+    cfg: CandidateQualityConfig,
+) -> bool:
+    key = _occurrence_group_key(cand)
+    ok_occ = cfg.max_per_occurrence is None or occ_counts.get(key, 0) < cfg.max_per_occurrence
+    ok_sha = (
+        cfg.max_per_content_digest is None
+        or sha_counts.get(cand.source_sha256, 0) < cfg.max_per_content_digest
+    )
+    return ok_occ and ok_sha
+
+
+def _partition_candidates_by_caps(
+    ordered: Sequence[MultiSourceRetrievalCandidate],
+    cfg: CandidateQualityConfig,
+) -> tuple[
+    list[tuple[MultiSourceRetrievalCandidate, Literal["SELECTED_PRIMARY", "SELECTED_DIVERSIFIED"]]],
+    list[MultiSourceRetrievalCandidate],
+]:
+    selected_list: list[tuple[MultiSourceRetrievalCandidate, Literal["SELECTED_PRIMARY", "SELECTED_DIVERSIFIED"]]] = []
+    deferred_list: list[MultiSourceRetrievalCandidate] = []
+    occ_counts: dict[tuple[str, str], int] = {}
+    sha_counts: dict[str, int] = {}
+    if cfg.prefer_cross_source_diversity:
+        stream = _round_robin_candidates(ordered)
+    else:
+        stream = [(cand, idx) for idx, cand in enumerate(ordered)]
+    for cand, order_marker in stream:
+        if _within_diversity_caps(cand, occ_counts, sha_counts, cfg):
+            key = _occurrence_group_key(cand)
+            occ_counts[key] = occ_counts.get(key, 0) + 1
+            sha_counts[cand.source_sha256] = sha_counts.get(cand.source_sha256, 0) + 1
+            is_primary = order_marker == 0 and not selected_list
+            disp: Literal["SELECTED_PRIMARY", "SELECTED_DIVERSIFIED"] = (
+                "SELECTED_PRIMARY" if is_primary else "SELECTED_DIVERSIFIED"
+            )
+            selected_list.append((cand, disp))
+        else:
+            deferred_list.append(cand)
+    return selected_list, deferred_list
+
+
+def _build_ranked_view(
+    cand: MultiSourceRetrievalCandidate,
+    div_rank: int,
+    disposition: Literal["SELECTED_PRIMARY", "SELECTED_DIVERSIFIED", "DEFERRED_BY_DIVERSITY_CAP"],
+    group_ids_by_member: Mapping[tuple[str, str, int | None, int], tuple[str, ...]],
+) -> RankedCandidateView:
+    pts_frac = _exact_pts_fraction(cand)
+    member_group_ids = group_ids_by_member.get(_member_key(cand), ())
+    return RankedCandidateView(
+        candidate=cand,
+        original_rank=cand.rank,
+        diversified_rank=div_rank,
+        raw_score=float(cand.score),
+        exact_pts_seconds_rational=f"{pts_frac.numerator}/{pts_frac.denominator}",
+        occurrence_key=_occurrence_key(cand),
+        duplicate_group_id=member_group_ids[0] if member_group_ids else None,
+        duplicate_group_ids=member_group_ids,
+        selection_disposition=disposition,
+    )
+
+
+def _build_candidate_views(
+    selected_list: Sequence[tuple[MultiSourceRetrievalCandidate, Literal["SELECTED_PRIMARY", "SELECTED_DIVERSIFIED"]]],
+    deferred_list: Sequence[MultiSourceRetrievalCandidate],
+    group_ids_by_member: Mapping[tuple[str, str, int | None, int], tuple[str, ...]],
+) -> tuple[tuple[RankedCandidateView, ...], tuple[RankedCandidateView, ...]]:
+    selected_views = tuple(
+        _build_ranked_view(cand, idx, disp, group_ids_by_member)
+        for idx, (cand, disp) in enumerate(selected_list, start=1)
+    )
+    deferred_views = tuple(
+        _build_ranked_view(cand, len(selected_views) + idx, "DEFERRED_BY_DIVERSITY_CAP", group_ids_by_member)
+        for idx, cand in enumerate(deferred_list, start=1)
+    )
+    return selected_views, deferred_views
+
+
+def _compute_manifest_coverage(
+    ordered: Sequence[MultiSourceRetrievalCandidate],
+    manifest: MultiSourceManifest | None,
+) -> tuple[int, int, tuple[dict[str, str], ...]]:
+    represented_keys = {_occurrence_group_key(c) for c in ordered}
+    if manifest is None:
+        count = len(represented_keys)
+        return count, count, ()
+    unrepresented = tuple(
+        {
+            "revision_id": entry.revision_id,
+            "source_path": str(entry.source_path),
+            "source_sha256": entry.source_sha256,
+        }
+        for entry in manifest.entries
+        if (entry.revision_id, str(entry.source_path)) not in represented_keys
+    )
+    manifest_count = len(manifest.entries)
+    return manifest_count, manifest_count - len(unrepresented), unrepresented
+
+
+def _build_coverage_report(
+    ordered: Sequence[MultiSourceRetrievalCandidate],
+    manifest: MultiSourceManifest | None,
+    runtime: CheckedLocalSemanticRuntime | None,
+) -> CoverageLimitationReport:
+    manifest_count, represented_count, unrepresented = _compute_manifest_coverage(ordered, manifest)
+    emb_mode, quality_claimed, notice = _detect_embedding_mode(ordered, runtime)
+    unestablished_count = sum(c.stream_attribution_state != "VERIFIED" for c in ordered)
+    limitations: list[str] = [
+        "NONBINDING_POINT_CANDIDATES_NOT_CUT_BOUNDARIES",
+        "PRESENTATION_ONLY_GROUPING_NO_SOURCE_DELETION",
+    ]
+    if emb_mode == "SYNTHETIC_FAKE_EMBEDDINGS":
+        limitations.append("SYNTHETIC_FAKE_EMBEDDINGS_NOT_SEMANTIC_EVALUATION")
+    if unrepresented:
+        limitations.append("PARTIAL_MANIFEST_COVERAGE_SOME_OCCURRENCES_UNREPRESENTED")
+    if unestablished_count:
+        limitations.append("UNESTABLISHED_STREAM_ATTRIBUTION_PRESENT")
+    return CoverageLimitationReport(
+        embedding_mode=emb_mode,
+        semantic_quality_claimed=quality_claimed,
+        synthetic_embeddings_notice=notice,
+        manifest_occurrence_count=manifest_count,
+        represented_occurrence_count=represented_count,
+        unrepresented_occurrences=unrepresented,
+        empty_result_status="HAS_CANDIDATES" if ordered else "NO_MATCHING_CANDIDATES",
+        unestablished_stream_count=unestablished_count,
+        limitations=tuple(limitations),
+    )
+
+
 def diversify_candidates(
     candidates: Sequence[MultiSourceRetrievalCandidate],
     *,
@@ -424,132 +599,20 @@ def diversify_candidates(
     groups = group_presentation_duplicates(
         ordered, near_duplicate_window_seconds=cfg.near_duplicate_window_seconds
     )
-    group_ids_by_member: dict[tuple[str, str, int | None, int], list[str]] = {}
-    for grp in groups:
-        for member in grp.members:
-            member_key = (member.revision_id, member.source_path, member.row_id, member.source_sample_pts)
-            ids = group_ids_by_member.setdefault(member_key, [])
-            if grp.group_id not in ids:
-                ids.append(grp.group_id)
-
-    selected_list: list[tuple[MultiSourceRetrievalCandidate, Literal["SELECTED_PRIMARY", "SELECTED_DIVERSIFIED"]]] = []
-    deferred_list: list[MultiSourceRetrievalCandidate] = []
-    occ_counts: dict[tuple[str, str], int] = {}
-    sha_counts: dict[str, int] = {}
-
-    if cfg.prefer_cross_source_diversity and ordered:
-        queues: dict[tuple[str, str], list[MultiSourceRetrievalCandidate]] = {}
-        for cand in ordered:
-            queues.setdefault(_occurrence_group_key(cand), []).append(cand)
-        occ_order = sorted(
-            queues.keys(),
-            key=lambda k: (_candidate_sort_key(queues[k][0]), k[0].encode("utf-8"), k[1].encode("utf-8")),
-        )
-        round_idx = 0
-        while any(queues[k] for k in occ_order):
-            for k in occ_order:
-                if not queues[k]:
-                    continue
-                cand = queues[k].pop(0)
-                ok_occ = cfg.max_per_occurrence is None or occ_counts.get(k, 0) < cfg.max_per_occurrence
-                ok_sha = cfg.max_per_content_digest is None or sha_counts.get(cand.source_sha256, 0) < cfg.max_per_content_digest
-                if ok_occ and ok_sha:
-                    occ_counts[k] = occ_counts.get(k, 0) + 1
-                    sha_counts[cand.source_sha256] = sha_counts.get(cand.source_sha256, 0) + 1
-                    disp: Literal["SELECTED_PRIMARY", "SELECTED_DIVERSIFIED"] = (
-                        "SELECTED_PRIMARY" if round_idx == 0 and len(selected_list) == 0 else "SELECTED_DIVERSIFIED"
-                    )
-                    selected_list.append((cand, disp))
-                else:
-                    deferred_list.append(cand)
-            round_idx += 1
-    else:
-        for idx, cand in enumerate(ordered):
-            k = _occurrence_group_key(cand)
-            ok_occ = cfg.max_per_occurrence is None or occ_counts.get(k, 0) < cfg.max_per_occurrence
-            ok_sha = cfg.max_per_content_digest is None or sha_counts.get(cand.source_sha256, 0) < cfg.max_per_content_digest
-            if ok_occ and ok_sha:
-                occ_counts[k] = occ_counts.get(k, 0) + 1
-                sha_counts[cand.source_sha256] = sha_counts.get(cand.source_sha256, 0) + 1
-                selected_list.append((cand, "SELECTED_PRIMARY" if idx == 0 else "SELECTED_DIVERSIFIED"))
-            else:
-                deferred_list.append(cand)
-
-    def _to_view(
-        cand: MultiSourceRetrievalCandidate,
-        div_rank: int,
-        disposition: Literal["SELECTED_PRIMARY", "SELECTED_DIVERSIFIED", "DEFERRED_BY_DIVERSITY_CAP"],
-    ) -> RankedCandidateView:
-        pts_frac = _exact_pts_fraction(cand)
-        member_key = (cand.revision_id, cand.source_path, cand.row_id, cand.source_sample_pts)
-        member_group_ids = tuple(group_ids_by_member.get(member_key, ()))
-        return RankedCandidateView(
-            candidate=cand,
-            original_rank=cand.rank,
-            diversified_rank=div_rank,
-            raw_score=float(cand.score),
-            exact_pts_seconds_rational=f"{pts_frac.numerator}/{pts_frac.denominator}",
-            occurrence_key=_occurrence_key(cand),
-            duplicate_group_id=member_group_ids[0] if member_group_ids else None,
-            duplicate_group_ids=member_group_ids,
-            selection_disposition=disposition,
-        )
-
-    selected_views = tuple(
-        _to_view(cand, idx, disp) for idx, (cand, disp) in enumerate(selected_list, start=1)
+    group_ids_by_member = _index_duplicate_group_ids(groups)
+    selected_list, deferred_list = _partition_candidates_by_caps(ordered, cfg)
+    selected_views, deferred_views = _build_candidate_views(
+        selected_list, deferred_list, group_ids_by_member
     )
-    deferred_views = tuple(
-        _to_view(cand, len(selected_views) + idx, "DEFERRED_BY_DIVERSITY_CAP")
-        for idx, cand in enumerate(deferred_list, start=1)
-    )
+    coverage = _build_coverage_report(ordered, manifest, runtime)
 
-    represented_keys = {_occurrence_group_key(c) for c in ordered}
-    unrepresented: list[dict[str, str]] = []
-    if manifest is not None:
-        manifest_count = len(manifest.entries)
-        for entry in manifest.entries:
-            if (entry.revision_id, str(entry.source_path)) not in represented_keys:
-                unrepresented.append({
-                    "revision_id": entry.revision_id,
-                    "source_path": str(entry.source_path),
-                    "source_sha256": entry.source_sha256,
-                })
-        represented_count = manifest_count - len(unrepresented)
-    else:
-        manifest_count = len(represented_keys)
-        represented_count = len(represented_keys)
-
-    emb_mode, quality_claimed, notice = _detect_embedding_mode(ordered, runtime)
-    unestablished_count = sum(1 for c in ordered if c.stream_attribution_state != "VERIFIED")
-    limitations: list[str] = [
-        "NONBINDING_POINT_CANDIDATES_NOT_CUT_BOUNDARIES",
-        "PRESENTATION_ONLY_GROUPING_NO_SOURCE_DELETION",
-    ]
-    if emb_mode == "SYNTHETIC_FAKE_EMBEDDINGS":
-        limitations.append("SYNTHETIC_FAKE_EMBEDDINGS_NOT_SEMANTIC_EVALUATION")
-    if unrepresented:
-        limitations.append("PARTIAL_MANIFEST_COVERAGE_SOME_OCCURRENCES_UNREPRESENTED")
-    if unestablished_count:
-        limitations.append("UNESTABLISHED_STREAM_ATTRIBUTION_PRESENT")
-
-    coverage = CoverageLimitationReport(
-        embedding_mode=emb_mode,
-        semantic_quality_claimed=quality_claimed,
-        synthetic_embeddings_notice=notice,
-        manifest_occurrence_count=manifest_count,
-        represented_occurrence_count=represented_count,
-        unrepresented_occurrences=tuple(unrepresented),
-        empty_result_status="HAS_CANDIDATES" if ordered else "NO_MATCHING_CANDIDATES",
-        unestablished_stream_count=unestablished_count,
-        limitations=tuple(limitations),
-    )
-
-    resolved_query = query or (ordered[0].query if ordered else "")
+    first = ordered[0] if ordered else None
+    resolved_query = query or getattr(first, "query", "")
     return CandidateQualityReport(
         query=resolved_query,
-        manifest_digest=manifest.manifest_digest if manifest is not None else None,
-        generation_id=ordered[0].generation_id if ordered else None,
-        space_id=ordered[0].space_id if ordered else None,
+        manifest_digest=getattr(manifest, "manifest_digest", None),
+        generation_id=getattr(first, "generation_id", None),
+        space_id=getattr(first, "space_id", None),
         selected_candidates=selected_views,
         deferred_candidates=deferred_views,
         duplicate_groups=groups,
