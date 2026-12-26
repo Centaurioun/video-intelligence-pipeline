@@ -335,3 +335,55 @@ def test_verify_source_stat_passes_in_o1_and_detects_mutation(tmp_path):
     clip.write_bytes(b"mutated source data")
     with pytest.raises(InventoryError, match="SOURCE_REVISION_CHANGED"):
         verify_source_stat(capability, entry, expected_stat=expected_stat)
+
+
+def test_derive_source_revision_id_matches_scan_and_validates_inputs(tmp_path):
+    from vip_fvs.personal_library_inventory import (
+        SOURCE_REVISION_DERIVATION_ID,
+        derive_source_revision_id,
+    )
+
+    assert SOURCE_REVISION_DERIVATION_ID == "vip.personal-local.source-revision.occurrence-json-uuid5.v1"
+
+    root = tmp_path / "library"
+    root.mkdir()
+    first_path = root / "first.mp4"
+    second_path = root / "second.mp4"
+    first_path.write_bytes(b"identical payload")
+    second_path.write_bytes(b"identical payload")
+    ts_ns = 1_700_000_000_000_000_123
+    os.utime(first_path, ns=(ts_ns, ts_ns))
+    os.utime(second_path, ns=(ts_ns, ts_ns))
+    library_id = "lib_" + "a" * 32
+    capability = InventoryRoot.create(root, library_id)
+    snapshot = scan_inventory(capability)
+
+    for entry in snapshot.entries:
+        derived = derive_source_revision_id(
+            library_id,
+            entry.occurrence_id,
+            entry.sha256,
+            entry.size_bytes,
+            entry.modified_ns,
+        )
+        assert derived == entry.source_revision_id
+
+    first, second = snapshot.entries
+    assert first.source_revision_id != second.source_revision_id
+
+    with pytest.raises(ValueError, match="IDENTITY_"):
+        derive_source_revision_id("bad", first.occurrence_id, first.sha256, first.size_bytes, first.modified_ns)
+    with pytest.raises(ValueError, match="IDENTITY_"):
+        derive_source_revision_id(library_id, "rev_" + "a" * 32, first.sha256, first.size_bytes, first.modified_ns)
+    with pytest.raises(ValueError, match="SOURCE_SHA256_INVALID"):
+        derive_source_revision_id(library_id, first.occurrence_id, "bad", first.size_bytes, first.modified_ns)
+    with pytest.raises(ValueError, match="SOURCE_SHA256_INVALID"):
+        derive_source_revision_id(library_id, first.occurrence_id, "A" * 64, first.size_bytes, first.modified_ns)
+    with pytest.raises(ValueError, match="SOURCE_SIZE_BYTES_INVALID"):
+        derive_source_revision_id(library_id, first.occurrence_id, first.sha256, -1, first.modified_ns)
+    with pytest.raises(ValueError, match="SOURCE_SIZE_BYTES_INVALID"):
+        derive_source_revision_id(library_id, first.occurrence_id, first.sha256, True, first.modified_ns)
+    with pytest.raises(ValueError, match="SOURCE_MODIFIED_NS_INVALID"):
+        derive_source_revision_id(library_id, first.occurrence_id, first.sha256, first.size_bytes, True)
+    with pytest.raises(ValueError, match="SOURCE_MODIFIED_NS_INVALID"):
+        derive_source_revision_id(library_id, first.occurrence_id, first.sha256, first.size_bytes, 1.5)

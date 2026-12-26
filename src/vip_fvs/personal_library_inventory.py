@@ -6,11 +6,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import uuid
 
 from .personal_library_registry import ContentId, OccurrenceId, SourceRevisionId, LibraryId
 
+SOURCE_REVISION_DERIVATION_ID = "vip.personal-local.source-revision.occurrence-json-uuid5.v1"
+_DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 SUPPORTED_VIDEO_SUFFIXES = frozenset({".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm", ".mpg", ".mpeg"})
 IGNORED_METADATA_NAMES = frozenset({".DS_Store", ".AppleDouble", ".Spotlight-V100", ".Trashes", "Thumbs.db"})
 _CHUNK_SIZE = 1024 * 1024
@@ -121,14 +124,48 @@ def _stable_file_digest(directory_fd: int, name: str, observed: os.stat_result) 
         os.close(fd)
 
 
-def _revision(namespace: uuid.UUID, occurrence_id: str, digest: str,
-              metadata: os.stat_result) -> str:
+def _derive_source_revision_from_namespace(
+    namespace: uuid.UUID,
+    occurrence_id: str,
+    source_sha256: str,
+    size_bytes: int,
+    modified_ns: int,
+) -> str:
     identity = json.dumps(
-        [occurrence_id, digest, metadata.st_size, metadata.st_mtime_ns],
+        [occurrence_id, source_sha256, size_bytes, modified_ns],
         ensure_ascii=True,
         separators=(",", ":"),
     )
     return _id("rev", namespace, identity)
+
+
+def derive_source_revision_id(
+    library_id: str,
+    occurrence_id: str,
+    source_sha256: str,
+    size_bytes: int,
+    modified_ns: int,
+) -> str:
+    """Authoritative occurrence-bound UUID5 source_revision_id derivation."""
+    LibraryId(library_id)
+    OccurrenceId(occurrence_id)
+    if type(source_sha256) is not str or _DIGEST_RE.fullmatch(source_sha256) is None:
+        raise ValueError("SOURCE_SHA256_INVALID")
+    if type(size_bytes) is not int or size_bytes < 0:
+        raise ValueError("SOURCE_SIZE_BYTES_INVALID")
+    if type(modified_ns) is not int:
+        raise ValueError("SOURCE_MODIFIED_NS_INVALID")
+    namespace = uuid.uuid5(uuid.NAMESPACE_URL, library_id)
+    return _derive_source_revision_from_namespace(
+        namespace, occurrence_id, source_sha256, size_bytes, modified_ns
+    )
+
+
+def _revision(namespace: uuid.UUID, occurrence_id: str, digest: str,
+              metadata: os.stat_result) -> str:
+    return _derive_source_revision_from_namespace(
+        namespace, occurrence_id, digest, metadata.st_size, metadata.st_mtime_ns
+    )
 
 
 def scan_inventory(root: InventoryRoot, *, previous: InventorySnapshot | None = None) -> InventorySnapshot:
