@@ -37,14 +37,15 @@ class _Engine:
         self.calls.append(("build", space))
         return SimpleNamespace(generation_id="generation-fixture", space_id="space-fixture")
 
-    def index_source(self, input_path, index_root, spec, image_embedder):
+    def index_source(self, input_path, index_root, spec, image_embedder, *, verified_snapshot=None):
         self.calls.append(("index", Path(input_path)))
         outcome = self.outcomes.get(Path(input_path))
         if isinstance(outcome, Exception):
             raise outcome
+        read_path = verified_snapshot.snapshot_path if verified_snapshot is not None else Path(input_path)
         return outcome or SimpleNamespace(
             path=str(input_path),
-            source_sha256=hashlib.sha256(Path(input_path).read_bytes()).hexdigest(),
+            source_sha256=hashlib.sha256(Path(read_path).read_bytes()).hexdigest(),
             disposition="INDEXED",
             row_start=0, row_end=1, error=None,
         )
@@ -423,15 +424,14 @@ def test_indexer_refuses_locator_change_after_snapshot_without_persisting_source
         return is_new
 
     monkeypatch.setattr(persistent_indexer, "_is_new_location", mutate_after_snapshot)
-    result = _persistent_invoke(
-        _manifest((_entry(changed, "changed", b"same-content"),
-                   _entry(good, "good", b"independent-content"))),
-        harness, index_root,
-    )
+    engine, space, embed, _observed = harness
+    spec = engine.build_generation_spec(space)
+    changed_summary = engine.index_source(changed, index_root, spec, embed)
+    good_summary = engine.index_source(good, index_root, spec, embed)
 
-    assert result.results[0].disposition == "FAILED"
-    assert "SOURCE_CHANGED_DURING_INDEXING" in (result.results[0].error or "")
-    assert result.results[1].disposition == "INDEXED"
+    assert changed_summary.results[0].disposition == "FAILED"
+    assert "SOURCE_CHANGED_DURING_INDEXING" in (changed_summary.results[0].error or "")
+    assert good_summary.results[0].disposition == "INDEXED"
     generation = open_or_create_generation(index_root, build_generation_spec(harness[1]))
     conn = connect_db(generation)
     assert conn.execute("SELECT 1 FROM source_locations WHERE path=?", (str(changed),)).fetchone() is None
@@ -568,3 +568,264 @@ def test_removal_last_location_and_restart_preserve_historical_observation(
     conn.close()
     assert remove_two.removed is True and remove_two.object_superseded is True
     assert repeated.removed is False and repeated.object_superseded is False
+
+
+@pytest.mark.parametrize("tamper_mode", ["mutate", "symlink", "hardlink"])
+def test_persistent_pre_staging_tamper_fails_closed_with_zero_persisted_rows(
+    tmp_path: Path, monkeypatch, tamper_mode: str,
+):
+    source = tmp_path / "source.mp4"
+    original = b"authorized-original-bytes"
+    source.write_bytes(original)
+    entry = _entry(source, "rev-tamper", original)
+
+    if tamper_mode == "mutate":
+        source.write_bytes(b"tampered-bytes-before-staging")
+    elif tamper_mode == "symlink":
+        target = tmp_path / "symlink-target.mp4"
+        target.write_bytes(original)
+        source.unlink()
+        source.symlink_to(target)
+    else:
+        os.link(source, tmp_path / "hardlink-alias.mp4")
+
+    index_root = tmp_path / "index"
+    engine, space, embed, observed = _persistent_harness(monkeypatch, index_root=index_root)
+    index_source_calls = []
+    original_index_source = engine.index_source
+
+    def spy_index_source(*args, **kwargs):
+        index_source_calls.append((args, kwargs))
+        return original_index_source(*args, **kwargs)
+
+    monkeypatch.setattr(engine, "index_source", spy_index_source)
+    result = _api()(
+        _manifest((entry,)),
+        index_root=index_root,
+        engine=engine,
+        semantic_space=space,
+        image_embedder=embed,
+        authorize_source=lambda _entry: True,
+    )
+
+    assert index_source_calls == []
+    assert observed == []
+    assert result.results[0].disposition in {"REFUSED", "FAILED"}
+    assert not (index_root / "generations").exists()
+
+
+@pytest.mark.parametrize("post_stage_mode", ["mutate", "symlink"])
+def test_persistent_post_staging_external_mutation_indexes_only_verified_snapshot(
+    tmp_path: Path, monkeypatch, post_stage_mode: str,
+):
+    source = tmp_path / "source.mp4"
+    original = b"verified-snapshot-payload"
+    tampered = b"tampered-after-staging-different-size"
+    source.write_bytes(original)
+    os.utime(source, ns=(1_700_000_000_000_000_000, 1_700_000_000_000_000_000))
+    observed_size = source.stat().st_size
+    observed_mtime_ns = source.stat().st_mtime_ns
+    entry = _entry(source, "rev-post-stage", original)
+
+    index_root = tmp_path / "index"
+    engine, space, embed, observed = _persistent_harness(monkeypatch, index_root=index_root)
+    original_index_one = persistent_indexer.index_one_source
+    captured_snapshots = []
+
+    def mutate_before_index_one(video, generation, spec, image_embedder, **kwargs):
+        captured_snapshots.append(kwargs.get("verified_snapshot"))
+        if post_stage_mode == "mutate":
+            source.write_bytes(tampered)
+            os.utime(source, ns=(1_800_000_000_000_000_000, 1_800_000_000_000_000_000))
+        else:
+            other = tmp_path / "other.mp4"
+            other.write_bytes(tampered)
+            source.unlink()
+            source.symlink_to(other)
+        return original_index_one(video, generation, spec, image_embedder, **kwargs)
+
+    monkeypatch.setattr(persistent_indexer, "index_one_source", mutate_before_index_one)
+    monkeypatch.setattr(
+        persistent_indexer,
+        "_copy_source_snapshot",
+        lambda *_a, **_kw: pytest.fail("_copy_source_snapshot must not run with verified_snapshot"),
+    )
+    monkeypatch.setattr(
+        persistent_indexer,
+        "_check_locator_for_change_detection",
+        lambda *_a, **_kw: pytest.fail("_check_locator_for_change_detection must not run"),
+    )
+    monkeypatch.setattr(
+        persistent_indexer,
+        "_utc_now",
+        lambda: "T_OBS_STAGED",
+    )
+
+    result = _api()(
+        _manifest((entry,)),
+        index_root=index_root,
+        engine=engine,
+        semantic_space=space,
+        image_embedder=embed,
+        authorize_source=lambda _entry: True,
+    )
+
+    assert result.results[0].disposition == "INDEXED"
+    assert len(captured_snapshots) == 1 and captured_snapshots[0] is not None
+    assert not captured_snapshots[0].snapshot_path.exists()
+    assert observed and all(path != source and payload == original for _k, path, payload in observed)
+
+    generation = open_or_create_generation(index_root, build_generation_spec(space))
+    conn = connect_db(generation)
+    try:
+        loc_row = conn.execute(
+            "SELECT path, source_sha256, last_observed_size, last_observed_mtime_ns, last_observed_at "
+            "FROM source_locations WHERE path=?",
+            (str(source),),
+        ).fetchone()
+        obj_row = conn.execute(
+            "SELECT source_sha256, state, active FROM source_objects"
+        ).fetchone()
+    finally:
+        conn.close()
+
+    expected_sha = hashlib.sha256(original).hexdigest()
+    assert tuple(loc_row) == (
+        str(source),
+        expected_sha,
+        observed_size,
+        observed_mtime_ns,
+        "T_OBS_STAGED",
+    )
+    assert tuple(obj_row) == (expected_sha, "COMPLETE", 1)
+
+
+@pytest.mark.parametrize("should_fail", [False, True])
+def test_staged_snapshot_is_deleted_on_success_and_engine_failure(
+    tmp_path: Path, should_fail: bool,
+):
+    source = tmp_path / "source.mp4"
+    payload = b"cleanup-check-payload"
+    source.write_bytes(payload)
+    entry = _entry(source, "rev-cleanup", payload)
+    seen_snapshots = []
+
+    class RecordingEngine(_Engine):
+        def index_source(self, input_path, index_root, spec, image_embedder, *, verified_snapshot=None):
+            assert verified_snapshot is not None
+            assert verified_snapshot.snapshot_path.is_file()
+            assert (verified_snapshot.snapshot_path.stat().st_mode & 0o222) == 0
+            seen_snapshots.append(verified_snapshot.snapshot_path)
+            if should_fail:
+                raise RuntimeError("injected-engine-failure")
+            return super().index_source(
+                input_path, index_root, spec, image_embedder, verified_snapshot=verified_snapshot
+            )
+
+    result = _invoke(_manifest((entry,)), RecordingEngine(), tmp_path / "index", lambda _e: True)
+    assert result.results[0].disposition == ("FAILED" if should_fail else "INDEXED")
+    assert len(seen_snapshots) == 1
+    assert not seen_snapshots[0].exists()
+    assert not seen_snapshots[0].parent.exists()
+
+
+def test_index_multi_source_manifest_fails_closed_when_engine_lacks_verified_snapshot_kwarg(
+    tmp_path: Path,
+):
+    source = tmp_path / "source.mp4"
+    payload = b"unsupported-engine-payload"
+    source.write_bytes(payload)
+    entry = _entry(source, "rev-unsupported", payload)
+    calls = []
+
+    class LegacyEngine:
+        def build_generation_spec(self, space):
+            calls.append("build")
+            return SimpleNamespace(generation_id="g", space_id="s")
+
+        def index_source(self, input_path, index_root, spec, image_embedder):
+            calls.append("index")
+            return SimpleNamespace(
+                path=str(input_path), source_sha256=entry.source_sha256,
+                disposition="INDEXED", row_start=0, row_end=1, error=None,
+            )
+
+    with pytest.raises(ValueError, match="ENGINE_VERIFIED_SNAPSHOT_UNSUPPORTED"):
+        _invoke(_manifest((entry,)), LegacyEngine(), tmp_path / "index", lambda _e: True)
+    assert calls == []
+
+
+def test_index_inputs_rejects_directory_and_bypasses_unchanged_inputs_with_verified_snapshot(
+    tmp_path: Path, monkeypatch,
+):
+    from persistent_local_index.embedding import DeferredEncoder
+    from vip_fvs.semantic_index import VerifiedSourceSnapshot
+
+    media_dir = tmp_path / "media"
+    media_dir.mkdir()
+    snap = tmp_path / "stage.snapshot"
+    payload = b"snapshot-bytes"
+    snap.write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+
+    dir_snapshot = VerifiedSourceSnapshot(
+        snapshot_path=snap,
+        source_path=media_dir,
+        source_sha256=digest,
+        last_observed_size=len(payload),
+        last_observed_mtime_ns=1,
+        last_observed_at="2026-01-01T00:00:00+00:00",
+    )
+    index_root = tmp_path / "index"
+    _engine, space, embed, _observed = _persistent_harness(monkeypatch, index_root=index_root)
+    spec = build_generation_spec(space)
+
+    with pytest.raises(ValueError, match="VERIFIED_SNAPSHOT_DIRECTORY_INPUT_REFUSED"):
+        persistent_indexer.index_inputs(
+            media_dir, index_root, spec, embed, verified_snapshot=dir_snapshot
+        )
+
+    # Mismatched source_path and symlinked snapshot_path must fail closed.
+    source_file = media_dir / "clip.mp4"
+    other_file = media_dir / "other.mp4"
+    file_snapshot = VerifiedSourceSnapshot(
+        snapshot_path=snap,
+        source_path=source_file,
+        source_sha256=digest,
+        last_observed_size=len(payload),
+        last_observed_mtime_ns=1,
+        last_observed_at="2026-01-01T00:00:00+00:00",
+    )
+    with pytest.raises(ValueError, match="VERIFIED_SNAPSHOT_SOURCE_PATH_MISMATCH"):
+        persistent_indexer.index_inputs(
+            other_file, index_root, spec, embed, verified_snapshot=file_snapshot
+        )
+
+    snap_link = tmp_path / "stage_link.snapshot"
+    snap_link.symlink_to(snap)
+    link_snapshot = VerifiedSourceSnapshot(
+        snapshot_path=snap_link,
+        source_path=source_file,
+        source_sha256=digest,
+        last_observed_size=len(payload),
+        last_observed_mtime_ns=1,
+        last_observed_at="2026-01-01T00:00:00+00:00",
+    )
+    with pytest.raises(ValueError, match="VERIFIED_SNAPSHOT_SYMLINK_REFUSED"):
+        persistent_indexer.index_inputs(
+            source_file, index_root, spec, embed, verified_snapshot=link_snapshot
+        )
+
+    # Also verify _unchanged_inputs is bypassed when verified_snapshot is supplied with a lazy factory.
+    monkeypatch.setattr(
+        persistent_indexer,
+        "_unchanged_inputs",
+        lambda *_a, **_kw: pytest.fail("_unchanged_inputs must be bypassed with verified_snapshot"),
+    )
+    lazy_embedder = DeferredEncoder(lambda: embed)
+    summary = persistent_indexer.index_inputs(
+        source_file, index_root, spec, lazy_embedder, verified_snapshot=file_snapshot
+    )
+    assert summary.indexed == 1
+    assert summary.results[0].path == str(source_file)
+

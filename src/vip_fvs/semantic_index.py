@@ -7,7 +7,7 @@ from typing import Callable, Protocol, Sequence, runtime_checkable
 import numpy as np
 
 from persistent_local_index import indexer, model_space, search
-from persistent_local_index.indexer import IndexSummary
+from persistent_local_index.indexer import IndexSummary, VerifiedSourceSnapshot
 from persistent_local_index.model_space import GenerationSpec, SemanticSpace
 from persistent_local_index.search import LocatedSearchHit, SearchHit
 from ._attestation_dispatch import validate_expected_attestation_sha256
@@ -30,7 +30,8 @@ class SemanticIndexEngine(Protocol):
 
     def index_source(
         self, input_path: Path, index_root: Path, spec: GenerationSpec,
-        image_embedder: ImageEmbedder,
+        image_embedder: ImageEmbedder, *,
+        verified_snapshot: VerifiedSourceSnapshot | None = None,
     ) -> IndexSummary: ...
 
     def query(
@@ -54,8 +55,14 @@ class PersistentLocalSemanticIndexEngine:
 
     def index_source(
         self, input_path: Path, index_root: Path, spec: GenerationSpec,
-        image_embedder: ImageEmbedder,
+        image_embedder: ImageEmbedder, *,
+        verified_snapshot: VerifiedSourceSnapshot | None = None,
     ) -> IndexSummary:
+        if verified_snapshot is not None:
+            return indexer.index_inputs(
+                input_path, index_root, spec, image_embedder,
+                verified_snapshot=verified_snapshot,
+            )
         return indexer.index_inputs(input_path, index_root, spec, image_embedder)
 
     def query(
@@ -85,5 +92,5 @@ class PersistentLocalSemanticIndexEngine:
 
 __all__ = [
     "GenerationSpec", "IndexSummary", "LocatedSearchHit", "SearchHit", "SemanticIndexEngine",
-    "SemanticSpace", "PersistentLocalSemanticIndexEngine",
+    "SemanticSpace", "PersistentLocalSemanticIndexEngine", "VerifiedSourceSnapshot",
 ]
