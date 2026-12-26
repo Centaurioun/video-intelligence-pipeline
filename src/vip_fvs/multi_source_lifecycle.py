@@ -171,6 +171,9 @@ def reconcile_multi_source_manifests(
     )
 
 
+_CAS_UNSET: Any = object()
+
+
 def reconcile_multi_source_index(
     previous: Any,
     current: Any,
@@ -182,10 +185,18 @@ def reconcile_multi_source_index(
     authorize_source: Callable[[Any], bool],
     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
+    expected_binding_epoch: Any = _CAS_UNSET,
+    expected_manifest_digest: Any = _CAS_UNSET,
 ) -> MultiSourceReconciliationResult:
     """Bind reconciliation to the accepted H3-C02 and H3-B02 APIs."""
     from persistent_local_index.indexer import remove_source_location
-    from .multi_source_index import _bind_completed_manifest, index_multi_source_manifest
+    from .multi_source_index import (
+        _UNSET,
+        _bind_completed_manifest,
+        _snapshot_binding_cas,
+        index_multi_source_manifest,
+    )
+    from .multi_source_state_lock import MultiSourceStateLock
     from .source_adapter import MultiSourceManifest
 
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
@@ -238,22 +249,37 @@ def reconcile_multi_source_index(
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
         return outcome.results[0]
 
-    result = reconcile_multi_source_manifests(
-        previous, current,
-        index_entry=index_entry,
-        remove_location=lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
-        generation_id=spec.generation_id,
-        space_id=spec.space_id,
-    )
-    if not result.deferred_removals and all(
-        item.disposition in {
-            "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE",
-            "UNCHANGED", "REMOVED", "ALREADY_ABSENT",
-        }
-        for item in result.dispositions
-    ):
-        _bind_completed_manifest(current, index_root, spec.generation_id, spec.space_id)
-    return result
+    epoch_arg = _UNSET if expected_binding_epoch is _CAS_UNSET else expected_binding_epoch
+    digest_arg = _UNSET if expected_manifest_digest is _CAS_UNSET else expected_manifest_digest
+    with MultiSourceStateLock(index_root=index_root):
+        tracked_epoch, tracked_digest = _snapshot_binding_cas(
+            index_root,
+            expected_binding_epoch=epoch_arg,
+            expected_manifest_digest=digest_arg,
+        )
+        result = reconcile_multi_source_manifests(
+            previous, current,
+            index_entry=index_entry,
+            remove_location=lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
+            generation_id=spec.generation_id,
+            space_id=spec.space_id,
+        )
+        if not result.deferred_removals and all(
+            item.disposition in {
+                "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE",
+                "UNCHANGED", "REMOVED", "ALREADY_ABSENT",
+            }
+            for item in result.dispositions
+        ):
+            _bind_completed_manifest(
+                current,
+                index_root,
+                spec.generation_id,
+                spec.space_id,
+                expected_binding_epoch=tracked_epoch,
+                expected_manifest_digest=tracked_digest,
+            )
+        return result
 
 
 __all__ = [
