@@ -271,3 +271,118 @@ these PRs are withdrawn pending review of the new deltas.
 | #434 | `e306862832ae892e72fb15c2402dd1f6d42d97b9` | `ade8e288d12ffa2522636e90035105b3a27b41cc` | OPEN, delta review pending |
 
 Already merged #403 and #411 require no closure proposal. No GitHub state was changed by this record.
+
+## Ruling 22 — Final handoff and original PR reconciliation
+
+Canonical main at the documentation base is `3dcaf2866d392fe1369d36beeddf9713f66edab9`. The following live original heads were read from GitHub for this handoff at 2026-12-25 17:21 UTC. Later head changes require new delta review. Historical review bases and reasons remain in the earlier register. State is time-scoped. No closure is implied for open PRs.
+
+| Original | Live head | State | Disposition |
+|---|---|---|---|
+| #397 | `bc209c0926cd58e9ad31ea412b66c0258da6d36d` | CLOSED | CLOSED unmerged after SHA recheck and comment. REJECT default CPU lock. Preserve V1/V2 identity and device distinctions; see #425. |
+| #398 | `5da81a8747c8c31a65b7ae9a08b7c86734b13587` | CLOSED | CLOSED unmerged after SHA recheck and comment. REJECT AS PROPOSED. Ruling 10 cancels conditional CLI implementation; no universal pilot requirement established. |
+| #399 | `2b6a9e2fdf0824b67766c04bb03701002bbabafb` | OPEN | REJECT as proposed. Alternate ffprobe cross-check adds an extra scan. Retain synthetic validation ideas with #417/#448. |
+| #400 | `fae0e7ff33756e438f11eca381730d16d9fc19a8` | OPEN | Historical disposition at `fae0e7ff33756e438f11eca381730d16d9fc19a8` — DEFER broader Python/CLI authorization contract; no established universal requirement. |
+| #401 | `b700df980aefb3e7c3aede06b7419f1614c89841` | OPEN | Historical disposition at `b700df980aefb3e7c3aede06b7419f1614c89841` — DEFER new authorization schema pending separate Owner decision. |
+| #402 | `8fd74c1eed7aa0c2c423cdc9e820e99987ac8246` | OPEN | Historical disposition at `8fd74c1eed7aa0c2c423cdc9e820e99987ac8246` — DESIGN FIRST. Measure initial double-read cost, source changes and occurrence identity before adopting pre-copy hashing. |
+| #403 | `5ab4cd2288536b2f595dcb70cf57a78b07b385b4` | MERGED | MERGED through #445 at `9c69f80d09dc3f4264e844f5da9c0291b4cd93db`. Original PR marked merged by GitHub through the integration. |
+| #404 | `ca88dd262c0c037cdf53ba20c3c278d6877b9c8a` | OPEN | Historical disposition at `ca88dd262c0c037cdf53ba20c3c278d6877b9c8a` — COMPATIBILITY DESIGN ONLY. Explicit device/precision fields change persisted identity; retain existing IDs and test #425 mapping. |
+| #405 | `a4e01dbdf1080105edc2429bfe2dbee657a558e1` | CLOSED | CLOSED unmerged after SHA recheck and comment. REJECT duplicate inline FFmpeg resolution; #403 supplies shared helper through #445. |
+| #406 | `dc774ecd30ef9121b49fb2a2b9c87d1d7e59a94d` | OPEN | Historical disposition at `dc774ecd30ef9121b49fb2a2b9c87d1d7e59a94d` — DEFER v3 canonical digest changes pending versioning and old-record compatibility review with #428. |
+| #407 | `7ef73e1eb568c66a38a308d6339cb798089e6e15` | OPEN | PARTIAL / superseded narrow fake provenance propagation by #451. Broader runtime typing remains outside that merge. |
+| #408 | `1f7dc4584a934c3173369c8ad706f8d52fd07571` | OPEN | Reviewed `432b2ad1253f707e9067134e9e3a018a5baa852c` only. Current delta unreviewed. DEFER schema-v3 Merkle format pending V2 read, migration, rollback and corruption evidence. |
+| #409 | `95846458fdf4e3a65de4e6cf9f908ee54889c3af` | CLOSED | CLOSED unmerged after SHA recheck and comment. REJECT header-only trust as integrity proof. Faster verification needs immutability, concurrency and corruption evidence. |
+| #410 | `495ef19f087ca555b92e07693fdc55d44236589a` | OPEN | Historical disposition at `495ef19f087ca555b92e07693fdc55d44236589a` — DEFER uv/composite-action adoption. Prefer #411 pinned existing pip flow incorporated through #445. |
+| #411 | `1c1d5f3b8d3f8d912c38dc73a228182711d129d9` | MERGED | MERGED through #445 at `9c69f80d09dc3f4264e844f5da9c0291b4cd93db`. Original PR marked merged by GitHub through the integration. |
+| #412 | `3301352a41109c0bb7b1b81fedbe3ebf50b201c4` | OPEN | Historical disposition at `45fe866ba73c8337c007a30927620a523be3a130` — DEFER working-window replacement. Crash-unsafe replacement interval and disk cost need design. Current delta has no new qualification recorded here. |
+| #413 | `361331dcabab364fd8a0d795035cca77cf798e13` | OPEN | Historical disposition at `361331dcabab364fd8a0d795035cca77cf798e13` — SELECTIVE REUSE fail-closed tests. Prefer verification at digest-consuming engine boundary with #420; no separate coordinator implementation. |
+| #414 | `2137e13d4ad4b5fb0757941fe63f93e80255ccba` | OPEN | Historical disposition at `2137e13d4ad4b5fb0757941fe63f93e80255ccba` — NARROW CI candidate only. Historical Wave 1 had failing jobs; consolidate with #419 coverage plan and #411 pins. Current hosted disposition NOT_OBSERVED. |
+| #415 | `53d7d07eeecc63e38085a93f9046cb918bd3ff64` | OPEN | Current delta unreviewed after `f4239a22c56f7e51f6a76bff183e0a32582f9daf`. Historical disposition at `f4239a22c56f7e51f6a76bff183e0a32582f9daf` — IMPROVE as coordinated Swift/Python design basis with #421. Synthetic hardening does not establish signed native helper acceptance. |
+| #416 | `9ecb33423a86a6edf3330a56357d37c6d9384f36` | OPEN | Reviewed `93cb54aa3406e3b65832f894997a4b187bb2b466` only. Current delta unreviewed. DEFER bounded FFmpeg/MPS overlap pending cancellation, queue, ordering and measured resource evidence. |
+| #417 | `ec7cd529aba2f62efa5dddd94d468a4a192553fb` | OPEN | PARTIAL / preferred timing basis integrated through #448. Source-native PTS qualification does not cover every proposed change. |
+| #418 | `5e7d8f1154bd657f56b21964f73d2fc4dd83c65a` | CLOSED | CLOSED unmerged after SHA recheck and comment. REJECT monolithic CI as default. Hosted Python 3.11 evidence recorded 7 failures, 2518 passes. Carry useful scope into #414/#419; not a green hosted result. |
+| #419 | `582388a87c87cd5ff988f4ba7b6af1d8bbb4e365` | OPEN | Historical disposition at `582388a87c87cd5ff988f4ba7b6af1d8bbb4e365` — DESIGN direction for tiered CI. Coverage audit was reported red; align dependency pins with #411 and qualify shard coverage. Current hosted green NOT_OBSERVED. |
+| #420 | `5632cdb117ba04670d5a3b8b46ae54cccfe297fe` | OPEN | Historical disposition at `74624468833113df4b81e8979561316981574087` — SELECTIVE REUSE digest propagation. Require supported query path, fail closed on absent/mismatched evidence; synthetic engine and verifier regressions before product acceptance. Current delta has no new qualification recorded here. |
+| #421 | `4f64ae2e5b5787143e8715998eee184056b490c7` | OPEN | Historical disposition at `89be05310c741e491fa8a844a4f6873f3fd895b1` — SELECTIVE REUSE Python validation with #415. Synthetic only; signed native helper compatibility remains separate. Current delta has no new qualification recorded here. |
+| #422 | `d71b0d9a1cd4a57cd5440cf432662a8092d5945c` | OPEN | Historical disposition at `62c689d59251142f4d3ce66c09a21817e1305fe9` — PREFERRED design basis for atomic index/provenance publication. Require crash injection at SQLite/vector/artifact boundaries and reconcile #424. Current delta has no new qualification recorded here. |
+| #423 | `6ca95ce791964debd256dd1047a751082ed80e8e` | OPEN | Historical disposition at `6ca95ce791964debd256dd1047a751082ed80e8e` — PREFERRED provenance-preserving direction for adjudication at evaluation; narrow #429 behavior without denominator changes. No historical recomputation. |
+| #424 | `9e669af8c690758073ac6992f3651e688ce28ff0` | OPEN | Historical disposition at `235c6e4e1a4fb0bde2cea501de525b6a26e39ce8` — SELECTIVE REUSE orphan refusal with #422. Test valid historical indexes and crash boundaries; no independent overlapping publication patch. Current delta has no new qualification recorded here. |
+| #425 | `c31ca8d3467d3a1a34018927873a0b610e821d5b` | OPEN | Historical disposition at `c31ca8d3467d3a1a34018927873a0b610e821d5b` — COMPATIBILITY DESIGN REQUIRED. Canonical profile mapping with fixed historical V1/V2 IDs and device/precision regression matrix; no migration or model execution. |
+| #426 | `0638b41e9b73cb5b51876e18d0af1b7a12f1b4d8` | OPEN | Reviewed `1d05d6cac5951ac0a9230f760ac6c5da9533231c` only. Current delta unreviewed. DEFER checkpoint/concurrency redesign pending interruption, recovery and resource evidence. |
+| #427 | `f16c1bfa04628fecfbd83daad035390b6849c84a` | OPEN | PARTIAL / #450 covers bounded scoring and copy removal. Reusable session lifetime remains deferred. |
+| #428 | `6b12d5210ca561787f187c58515c427c7f869552` | OPEN | Historical disposition at `6b12d5210ca561787f187c58515c427c7f869552` — DEFER with #406. Check old signed records and path/revision binding under a separately approved authority contract. |
+| #429 | `8b9bfc6ef869e88a0c4b263ffd4041519317b779` | OPEN | Historical disposition at `8b9bfc6ef869e88a0c4b263ffd4041519317b779` — IMPROVE adjudication scoring with #423 provenance direction. Preserve 24 positive queries, six per family and absent population. Frozen results remain historical. |
+| #430 | `0b2057e3845d22ede6f7ff123ed2dd4548837fae` | OPEN | Historical disposition at `53fcc2158f3bf1e4ab9107fe23931d8f611e8bc2` — DEFER content-addressed/APFS snapshot store. Revisit only after #402 cost evidence and cross-platform lifecycle design. Current delta has no new qualification recorded here. |
+| #431 | `459d9d2d461d431cad3768ba120f99e7e0bd8242` | OPEN | Historical disposition at `459d9d2d461d431cad3768ba120f99e7e0bd8242` — INCORPORATED as preview eviction/availability portion of #446. #446 is combined candidate, not a merge to main. |
+| #432 | `f0f4bbe4c19cb4c9f1972bfb750d5f82df4fcbd3` | OPEN | REJECT broad enum conversion. #451 covers narrow fake provenance propagation only. |
+| #433 | `24d25841c002d4639f68a33d73100e2c96ac3218` | OPEN | Historical disposition at `24d25841c002d4639f68a33d73100e2c96ac3218` — REJECT overlapping MCP implementation. Transfer allowlist/schema coverage to #436 where needed. |
+| #434 | `68ce3869355c560e07ed0c16e50cd53d1edf449d` | OPEN | Reviewed `ade8e288d12ffa2522636e90035105b3a27b41cc` only. Current delta unreviewed. DEFER synchronous batching and model-input changes. #448 covers PTS only. |
+| #435 | `c01c5bacd2433ac02794b3ed186ba91d545bf11a` | OPEN | Historical disposition at `c01c5bacd2433ac02794b3ed186ba91d545bf11a` — PARK targeted playback guards as alternate. Prefer shared #441 coordinator and reuse readiness tests. |
+| #436 | `eb4793f76c572ab56a516cb2a117bf7130b4fa4c` | OPEN | Historical disposition at `40745f8781f89e3b8aad122f1dfed8b7721a20a5` — INCORPORATED MCP error/schema portion of #446. Focused Python tests reported 43 passed; native/client acceptance remains distinct. Current delta has no new qualification recorded here. |
+| #437 | `0a1ab6a60b185f54258804901def9f6fa326a384` | CLOSED | CLOSED unmerged after SHA recheck and comment. REJECT overlapping inline accessibility alternative. Prefer shared #440 controls and retain focused keyboard/focus test ideas. |
+| #438 | `2702ef35cc2f45ca9b1a6e766dfeac23e3a1afc6` | OPEN | Historical disposition at `062f42ba95bb533cce05702c85e0b4e16d47eab9` — PREFERRED generation-binding direction only. Preserve requested-offset versus native-PTS distinction; do not label fallback as measured native PTS. Reconcile #442. Current delta has no new qualification recorded here. |
+| #439 | `40c1bbb82e40ef79c9ad490f521f5870c61b374e` | OPEN | Historical disposition at `40c1bbb82e40ef79c9ad490f521f5870c61b374e` — DEFER new adjudicated-gold artifact. It changes historical 13-artifact closure; prefer narrow #423/#429 direction. |
+| #440 | `5a682b4b777fea97df65845aa2f715474c147ffb` | OPEN | Historical disposition at `5a682b4b777fea97df65845aa2f715474c147ffb` — INCORPORATED shared Swift accessibility portion of #446 with #431/#436. #437 overlaps. Native accessibility qualification remains separate. |
+| #441 | `170254423a1ac41172f56d95924ba1d8f3d0f9ce` | OPEN | Historical disposition at `170254423a1ac41172f56d95924ba1d8f3d0f9ce` — PREFERRED shared 502-C seek coordinator direction. Require edit-list, cancellation, readiness timeout and compatibility tests across surfaces; design planning does not establish native acceptance. |
+| #442 | `42e11998ababfd31e42cd6dee9102c4ad351b708` | OPEN | Historical disposition at `42e11998ababfd31e42cd6dee9102c4ad351b708` — ALTERNATE preview binding/offset labeling. Compare #438 generation binding and preserve requested offset versus native PTS; temporal publication contract remains proposed. |
+| #443 | `ed97d5869a65f120bc68de5c7f9281b285352386` | OPEN | Historical disposition at `f6dfd2878327f4e10b3856fa9c77b6fb28b2d515` — IMPROVE narrowly. Separate lazy no-op load from single-pass verification, preserving file-change detection and identity checks. Current delta has no new qualification recorded here. |
+
+### Integration and evidence boundaries
+
+- #452 merged at `f0afc141a21b3e7022c0c00d1f1f71db54ecfd77`. Merged PR head `af385678d501c828ffcd7f2dbc38c688196e6e83`. Post-merge focused synthetic verification reported 97 passed. Its CodeScene exception is scoped to the reviewed lazy startup change, including the indexer and search complexity findings. Hosted results were 10 pass, 1 skipped Canonical history, 1 CodeScene failure. Real model startup remains unqualified.
+- #453 merged at `3dcaf2866d392fe1369d36beeddf9713f66edab9`. Merged PR head `09df82d1aa8a95c801a64a4f239e9982426b4aad`. Post-merge verification reported 12 guarded helper tests and 97 related tests passed. The CodeScene exception covers the reviewed helper loop complexity and advisory findings. Hosted results were 10 pass, 1 skipped Canonical history, 1 CodeScene failure. HR evidence is local only. Native process containment, signing and enrollment remain unqualified.
+- RC03-only #456 merged at `59a44f2adc98fa5db3a8b19e06da63fedbba3764`. Merged PR head `780ad05f53915a1ec4b828b823bfa74626b97b41`. The scoped CodeScene exception covers the reviewed RC03 desktop dispatch and bridge status complexity findings. Hosted CodeScene failed. Post-merge targeted synthetic catalog, management, generated and MCP tests reported 41 passed. Native acceptance remains deferred.
+- #446 remains open at `de708528a78fd915d8e5d43c2496f147132f5daa`. Its combined candidate is preserved. #456 qualifies a narrower backend scope and does not establish native acceptance.
+- Feature-worktree verification passed with external reference-pack source/map integrity SKIPPED / NOT_OBSERVED. Canonical-mode workspace verification failed in the isolated main worktree because external reference sources were absent. Hosted Canonical history was skipped, a separate check. Development source authorization remains DISABLED_BY_OWNER. No deployment, production trust activation, native enrollment, real model/provider execution or Gate promotion follows.
+- #447 remains the signed temporal plan at `11886c22eb902e6fd83ee4e3454c26d57d4ecbcc`. Signed draft #457 at `112fd398e921ccc4f1b82332b2b3027d54ca5497`, tree `a444a584d35e7ae18c9f2296a4b8189f06ce4f5f`, targets RC03 only. The addendum remains unmerged and awaits disposition.
+
+### Scoped CodeScene exceptions and reconsideration
+
+The exceptions below cover the reviewed candidates only. Hosted CodeScene
+remains failed. The exceptions do not waive subsequent checks or authorize
+broader changes.
+
+- #452 — The index_inputs lock complexity and search changes support lazy
+  startup within the existing indexing flow. The version-1 failure path must
+  not write a FAILED record. The qualified path retains the existing no-digest
+  behavior, cooperating lock assumptions and recovery boundary. Reconsider
+  on new write/retry paths, changed lock ownership, digest handling or recovery
+  behavior. Real model startup remains unqualified.
+- #453 — The bounded pump loop carries the complexity and advisory findings.
+  The scope is the direct child, with 4096 bytes captured per stream and
+  bounded post-spawn waits. HR evidence is local only. Reconsider on changes
+  to process creation, cancellation, shutdown, output limits or lifecycle.
+  Arbitrary descendants, native containment, signing and enrollment remain
+  unqualified.
+- #456 — The reviewed desktop validation and bridge status paths account for
+  complexity findings. Scope-first synthetic tests cover the admitted backend
+  boundary. Reconsider on new catalog or security defects, changed scope
+  ownership, or expanded relink/playback/cancellation behavior. The RC03 merge
+  does not qualify native acceptance.
+
+### Native evidence and future priorities
+
+The bounded synthetic native harness observed the exercised bridge,
+presentation, selection, keyboard and retry paths. Its evidence remains
+partial. Controlled eviction under delayed completion, scope races, actual
+seek readiness and B22 qualification remain unobserved or unresolved where
+not demonstrated by the recorded harness. Shutdown behavior remains
+uncertain. Synthetic backend checks do not establish native trust activation,
+signing, enrollment, process containment or production deployment.
+
+Future packets remain separately gated, in this order when authorized.
+
+1. Persistence — #454 supplies the merged atomicity plan only. Qualify durable
+   commit, pinned readers, fenced collection, interruption and recovery before
+   implementing or claiming crash safety. Preserve source media.
+2. Temporal — #447 is the signed plan and #457 is the pending RC03-only
+   addendum. Qualify generation-bound native PTS, requested-offset labeling,
+   seek readiness, cancellation and timeout behavior against the actual
+   source and playback contracts before implementation or acceptance.
+3. Native — Extend the bounded synthetic harness only under a new grant,
+   covering eviction, races, seek, B22 and shutdown as applicable. Qualify
+   signing, enrollment and trust separately. Keep #446 preserved until its
+   remaining native and security boundaries are independently resolved.
+
+These are proposed future packets. No model/provider execution, protected
+media access, production trust activation, deployment or Gate promotion is
+authorized by this record.
