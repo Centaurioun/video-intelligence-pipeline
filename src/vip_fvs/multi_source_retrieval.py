@@ -7,7 +7,6 @@ from fractions import Fraction
 import math
 from pathlib import Path
 import re
-import stat
 from typing import Any, Literal, Sequence
 
 from gate0.inventory import InventoryPayload
@@ -162,6 +161,7 @@ def retrieve_multi_source(
     source_manifest_paths: Sequence[str | Path] = (),
     allowed_inventory_root: str | Path | None = None,
     expected_attestation_sha256: str | None = None,
+    retrieval_authorization: object = None,
 ) -> MultiSourceRetrievalResult:
     """Query the current semantic generation and bind every hit to ``manifest``.
 
@@ -202,16 +202,11 @@ def retrieve_multi_source(
     ):
         raise ValueError("ENGINE_QUERY_REQUIRED")
 
+    from ._retrieval_auth_io import check_index_root_directory
+    from .retrieval_authorization import build_multi_source_scope, enforce_runtime_retrieval_authorization
+
     root_path = Path(index_root)
-    try:
-        root_lstat = root_path.lstat()
-    except FileNotFoundError:
-        root_lstat = None
-    if root_lstat is not None:
-        if stat.S_ISLNK(root_lstat.st_mode):
-            raise ValueError("INDEX_ROOT_SYMLINK_REFUSED")
-        if not stat.S_ISDIR(root_lstat.st_mode):
-            raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
+    check_index_root_directory(root_path)
 
     spec = engine.build_generation_spec(semantic_space)
     if getattr(spec, "space", None) != semantic_space:
@@ -222,6 +217,11 @@ def retrieve_multi_source(
         raise ValueError("ENGINE_GENERATION_ID_MISSING")
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
+    enforce_runtime_retrieval_authorization(
+        runtime,
+        retrieval_authorization,
+        build_multi_source_scope(root_path, spec, resolved_manifest, texts),
+    )
     _check_manifest_binding(root_path, resolved_manifest, generation_id, space_id)
     query_request = EngineQueryRequest(
         root_path=root_path,
