@@ -8,9 +8,10 @@ Transformers/Torch import or model acquisition is performed here.
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
@@ -24,6 +25,51 @@ from .model_space import (
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
 _SUPPORTED_DEVICES = frozenset({"cpu", "mps"})
+_VERIFIED_OPEN_CAPABILITY = object()
+
+
+@dataclass(frozen=True)
+class _VerifiedOpenContext:
+    """Private immutable token minted only by ``open_local_model`` after pre-open verification."""
+
+    model_root: Path
+    weights_sha256: str
+    processor_digest: str
+    frozen_revision: str
+    device: str
+    weights_name: str
+    processor_assets: tuple[str, ...] | None
+    _capability: object = field(default=None, repr=False, compare=False)
+
+
+def _is_valid_verified_open_context(
+    token: object,
+    *,
+    model_root: Path,
+    weights_sha256: str | None = None,
+    processor_digest: str | None = None,
+    device: str | None = None,
+    weights_name: str = "model.safetensors",
+) -> bool:
+    """Return True only for an authentic, loader-minted token matching the exact target."""
+    if type(token) is not _VerifiedOpenContext:
+        return False
+    if token._capability is not _VERIFIED_OPEN_CAPABILITY:
+        return False
+    root = Path(model_root)
+    if not root.is_absolute() or root != root.resolve(strict=False):
+        return False
+    if token.model_root != root:
+        return False
+    if token.weights_name != weights_name:
+        return False
+    if weights_sha256 is not None and token.weights_sha256 != weights_sha256:
+        return False
+    if processor_digest is not None and token.processor_digest != processor_digest:
+        return False
+    if device is not None and token.device != device:
+        return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -156,9 +202,29 @@ def validate_local_model(spec: LocalModelSpec) -> tuple[str, str, str]:
     return observed_weights, observed_processor, observed_revision
 
 
+def _accepts_verified_open(fn: Callable[..., Any]) -> bool:
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return "_verified_open" in params or any(
+        param.kind is inspect.Parameter.VAR_KEYWORD for param in params.values()
+    )
+
+
+def _invoke_loader(
+    loader: Callable[..., Any],
+    spec: LocalModelSpec,
+    verified_open: _VerifiedOpenContext,
+) -> Any:
+    if _accepts_verified_open(loader):
+        return loader(spec.model_root, spec.device, _verified_open=verified_open)
+    return loader(spec.model_root, spec.device)
+
+
 def open_local_model(
     spec: LocalModelSpec,
-    loader: Callable[[Path, str], Any] | None = None,
+    loader: Callable[..., Any] | None = None,
 ) -> LocalModelHandle:
     """Open through an injected loader, with runtime-open identity revalidation.
 
@@ -167,8 +233,21 @@ def open_local_model(
     model.  A mutation during the injected open fails closed.
     """
     before = validate_local_model(spec)
-    runtime = loader(spec.model_root, spec.device) if loader is not None else None
-    after = validate_local_model(spec)
+    verified_open = _VerifiedOpenContext(
+        model_root=Path(spec.model_root),
+        weights_sha256=before[0],
+        processor_digest=before[1],
+        frozen_revision=before[2],
+        device=spec.device,
+        weights_name=spec.weights_name,
+        processor_assets=spec.processor_assets,
+        _capability=_VERIFIED_OPEN_CAPABILITY,
+    )
+    runtime = _invoke_loader(loader, spec, verified_open) if loader is not None else None
+    try:
+        after = validate_local_model(spec)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"MODEL_IDENTITY_CHANGED_DURING_OPEN:{exc}") from exc
     if before != after:
         raise ValueError("MODEL_IDENTITY_CHANGED_DURING_OPEN")
     return LocalModelHandle(runtime=runtime, spec=spec, identity=after)

@@ -109,6 +109,7 @@ def load_session(
     *,
     device: str,
     profile: Any = None,
+    _verified_open: Any = None,
 ) -> LocalSiglipSession | Any:
     """Load the frozen local model for an explicitly requested device.
 
@@ -126,8 +127,19 @@ def load_session(
     weights = model_root / "model.safetensors"
     if not weights.is_file():
         raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
-    if _digest_file(weights) != expected_weights_sha256:
-        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    if _verified_open is not None:
+        from .local_model import _is_valid_verified_open_context
+
+        if not _is_valid_verified_open_context(
+            _verified_open,
+            model_root=model_root,
+            weights_sha256=expected_weights_sha256,
+            device=device,
+        ):
+            raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
+    else:
+        if _digest_file(weights) != expected_weights_sha256:
+            raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
 
     from .siglip2_native import (
         PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,
@@ -143,8 +155,20 @@ def load_session(
         is_siglip2 = True
 
     if is_siglip2:
+        if _verified_open is not None:
+            from .local_model import _accepts_verified_open
+
+            if _accepts_verified_open(open_authentic_siglip2_session):
+                return open_authentic_siglip2_session(
+                    profile=profile,
+                    model_root=model_root,
+                    device=device,
+                    _verified_open=_verified_open,
+                )
         return open_authentic_siglip2_session(
-            profile=profile, model_root=model_root, device=device
+            profile=profile,
+            model_root=model_root,
+            device=device,
         )
 
     adapter = _load_adapter(model_root, expected_weights_sha256)

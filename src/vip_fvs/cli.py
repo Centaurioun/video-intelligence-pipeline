@@ -1032,9 +1032,9 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     return runtime, authorization
 
 
-def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
-    """Validate on-disk model weights, processor assets, and revision before load."""
-    from persistent_local_index.local_model import LocalModelSpec, validate_local_model
+def _build_real_model_spec_and_space(args: Any) -> tuple[Any, Any]:
+    """Construct LocalModelSpec and SemanticSpace from on-disk processor assets."""
+    from persistent_local_index.local_model import LocalModelSpec
     from persistent_local_index.model_space import (
         EMBEDDING_DIM,
         EMBEDDING_DTYPE,
@@ -1076,7 +1076,6 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
         device=args.device,
         processor_assets=processor_assets,
     )
-    validate_local_model(spec)
 
     text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
     space = SemanticSpace(
@@ -1093,18 +1092,35 @@ def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
     return spec, space
 
 
+def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
+    """Validate on-disk model weights, processor assets, and revision before load."""
+    from persistent_local_index.local_model import validate_local_model
+
+    spec, space = _build_real_model_spec_and_space(args)
+    validate_local_model(spec)
+    return spec, space
+
+
 def _real_runtime(args: Any, *, verified_model: tuple[Any, Any] | None = None) -> Any:
     """Open the already-authorized local runtime; never a fake fallback."""
     from persistent_local_index.embedding import embed_images, embed_texts, load_session
-    from persistent_local_index.local_model import open_local_model
+    from persistent_local_index.local_model import _accepts_verified_open, open_local_model
 
-    spec, space = verified_model if verified_model is not None else _validate_real_model_space(args)
-    handle = open_local_model(
-        spec,
-        loader=lambda checked_root, checked_device: load_session(
-            checked_root, args.weights_sha256, device=checked_device
-        ),
+    spec, space = (
+        verified_model if verified_model is not None else _build_real_model_spec_and_space(args)
     )
+
+    def _loader(checked_root: Path, checked_device: str, *, _verified_open: Any = None) -> Any:
+        if _verified_open is not None and _accepts_verified_open(load_session):
+            return load_session(
+                checked_root,
+                args.weights_sha256,
+                device=checked_device,
+                _verified_open=_verified_open,
+            )
+        return load_session(checked_root, args.weights_sha256, device=checked_device)
+
+    handle = open_local_model(spec, loader=_loader)
     from .local_semantic import checked_runtime
     return checked_runtime(
         image_embedder=lambda paths: embed_images(handle.runtime, paths),
@@ -1166,8 +1182,7 @@ def _prepare_real(
             )
     except (OSError, TypeError, ValueError) as exc:
         raise SystemExit(f"PREPARE_SOURCE_SNAPSHOT_REFUSED:{exc}") from exc
-    runtime = _real_runtime(args)
-    semantic_space = runtime.semantic_space
+    verified_spec, semantic_space = _validate_real_model_space(args)
     from persistent_local_index.model_space import semantic_space_id
     try:
         require_prepare_authorization(owner_authorization, source_path=Path(args.source),
@@ -1179,6 +1194,9 @@ def _prepare_real(
             semantic_space_id=semantic_space_id(semantic_space), verify_source_digest=False)
     except PilotAuthorizationError as exc:
         raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
+    runtime = _real_runtime(args, verified_model=(verified_spec, semantic_space))
+    if runtime.semantic_space != semantic_space:
+        raise SystemExit("PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:SEMANTIC_SPACE_RUNTIME_MISMATCH")
     request = RealSourceRequest(source_path=Path(args.source).expanduser().absolute(), query=args.query,
         authorization=owner_authorization,
         runtime=runtime, index_root=Path(args.index_root), output_root=Path(args.output_root),
@@ -1723,7 +1741,11 @@ def _run_local_model_identity(
 
 def _open_run_local_runtime(args: Any) -> Any:
     from persistent_local_index.embedding import embed_images, embed_texts, load_session
-    from persistent_local_index.local_model import LocalModelSpec, open_local_model
+    from persistent_local_index.local_model import (
+        LocalModelSpec,
+        _accepts_verified_open,
+        open_local_model,
+    )
     from persistent_local_index.model_space import (
         EMBEDDING_DIM, EMBEDDING_DTYPE, SemanticSpace,
         digest_image_preprocessing_assets,
@@ -1736,12 +1758,18 @@ def _open_run_local_runtime(args: Any) -> Any:
         root, args.weights_sha256, processor_digest, args.model_revision,
         device=args.device, processor_assets=processor_assets,
     )
-    handle = open_local_model(
-        spec,
-        loader=lambda checked_root, checked_device: load_session(
-            checked_root, args.weights_sha256, device=checked_device
-        ),
-    )
+
+    def _loader(checked_root: Path, checked_device: str, *, _verified_open: Any = None) -> Any:
+        if _verified_open is not None and _accepts_verified_open(load_session):
+            return load_session(
+                checked_root,
+                args.weights_sha256,
+                device=checked_device,
+                _verified_open=_verified_open,
+            )
+        return load_session(checked_root, args.weights_sha256, device=checked_device)
+
+    handle = open_local_model(spec, loader=_loader)
     space = SemanticSpace(
         args.model_identity, args.model_revision, args.weights_sha256,
         processor_digest, digest_image_preprocessing_assets(root), text_contract,
