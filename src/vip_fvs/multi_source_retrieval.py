@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence as AbcSequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
-import math
 from pathlib import Path
 import re
 import stat
@@ -19,6 +18,12 @@ from ._attestation_dispatch import (
     validate_expected_attestation_sha256,
 )
 from ._manifest_binding import CallScopedOccurrenceCache, resolve_manifest_lookup
+from ._thumbnail_state import (
+    ALLOWED_THUMBNAIL_STATUSES,
+    validate_hit_score as _validate_hit_score,
+    validate_hit_thumbnail as _validate_hit_thumbnail,
+    validate_thumbnail_state,
+)
 from .multi_source_index import _check_manifest_binding
 from .reels_contracts import (
     MULTI_SOURCE_HIT_STREAM_MISMATCH,
@@ -34,48 +39,6 @@ from .source_adapter import (
 )
 
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
-ALLOWED_THUMBNAIL_STATUSES = frozenset({"PRESENT", "MISSING", "NOT_OBSERVED", "NOT_REQUESTED"})
-
-
-def _is_valid_thumbnail_path(thumbnail_path: Any) -> bool:
-    if not isinstance(thumbnail_path, str):
-        return False
-    if not thumbnail_path.strip():
-        return False
-    return "\x00" not in thumbnail_path
-
-
-def validate_thumbnail_state(
-    thumbnail_path: Any,
-    thumbnail_status: Any,
-) -> tuple[str | None, str]:
-    """Validate thumbnail_status vocabulary and thumbnail_path consistency fail-closed."""
-    if not isinstance(thumbnail_status, str):
-        raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID")
-    if thumbnail_status not in ALLOWED_THUMBNAIL_STATUSES:
-        raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID")
-    if thumbnail_status == "PRESENT":
-        if not _is_valid_thumbnail_path(thumbnail_path):
-            raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED")
-        return thumbnail_path, thumbnail_status
-    if thumbnail_path is not None:
-        raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT")
-    return None, thumbnail_status
-
-
-def _validate_hit_score(score: object) -> float:
-    if isinstance(score, bool) or not isinstance(score, (int, float)):
-        raise ValueError("MULTI_SOURCE_HIT_SCORE_INVALID")
-    if not math.isfinite(score):
-        raise ValueError("MULTI_SOURCE_HIT_SCORE_INVALID")
-    return float(score)
-
-
-def _validate_hit_thumbnail(hit: object) -> tuple[str | None, str]:
-    return validate_thumbnail_state(
-        getattr(hit, "thumbnail_path", None),
-        getattr(hit, "thumbnail_status", "NOT_OBSERVED"),
-    )
 
 
 @dataclass(frozen=True)

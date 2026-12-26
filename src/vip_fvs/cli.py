@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import stat
 import subprocess
 import sys
@@ -20,6 +19,11 @@ from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
                                SyntheticPreflightContext, require_synthetic_preflight)
 from .cli_admission import load_cli_synthetic_preflight as _load_cli_synthetic_preflight_impl
 from .cli_multi_source import index_multi_product as _index_multi_product
+from ._cli_refusal import (
+    _emit_cli_error,
+    _parse_cli_refusal as _parse_cli_refusal,
+    _preview_cli_status,
+)
 from .real_plan import build_fixture_plan_artifacts, build_real_edit_plan, save_real_plan
 from .real_receipt import (build_decision_receipt, build_preparation_receipt,
                            load_real_receipt, save_real_receipt)
@@ -137,16 +141,6 @@ def _preview_real(
     return {"scope": receipt.record["scope"], "status": status, "receipt_path": str(receipt_path),
             "receipt_digest": receipt.record_digest, "preview_path": str(artifact.output_path),
             "verifier_status": verification.status, "technical_qc_status": qc_report.status}
-
-
-def _preview_cli_status(receipt_status: str) -> str:
-    if receipt_status == "SUCCEEDED":
-        return "PASS"
-    if receipt_status == "BLOCKED":
-        return "BLOCKED"
-    if receipt_status in {"FAILED", "REFUSED"}:
-        return "FAIL"
-    raise ValueError("INVALID_PREVIEW_RECEIPT_STATUS")
 
 
 _FIXTURE_SEALED_ARTIFACTS = ("plan.json", "authorization.json", "refinement.json",
@@ -1502,7 +1496,7 @@ def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
     for hit in result["hits"]:
         thumb_path, thumb_status = validate_thumbnail_state(
             hit.get("thumbnail_path"),
-            hit.get("thumbnail_status", "NOT_OBSERVED") if "thumbnail_status" in hit else "NOT_OBSERVED",
+            hit.get("thumbnail_status", "NOT_OBSERVED"),
         )
         aligned_hits.append({
             **hit,
@@ -1785,47 +1779,6 @@ def _handle_source_select_command(args: Any) -> int:
         "next_step": "AUTHENTICATED_DISCOVER_AUTHORITY_REQUIRED",
     }, sort_keys=True, separators=(",", ":")))
     return 0
-
-
-_CLI_ERROR_CODE_RE = re.compile(r"[A-Z][A-Z0-9_-]{0,119}")
-_CLI_SAFE_DETAIL_TOKEN_RE = re.compile(r"(?:--[a-z][a-z0-9-]{0,63}|[A-Z][A-Z0-9_-]{1,119})")
-
-
-def _sanitize_cli_refusal_detail(raw_detail: str) -> str | None:
-    safe_tokens = [
-        part.strip()
-        for part in raw_detail.split(",")
-        if _CLI_SAFE_DETAIL_TOKEN_RE.fullmatch(part.strip())
-    ]
-    detail = ",".join(safe_tokens)[:256].rstrip(",")
-    return detail or None
-
-
-def _parse_cli_refusal(message: str) -> tuple[str, str | None]:
-    """Extract a structured uppercase refusal code and sanitized parameter tokens."""
-    raw_code, sep, raw_detail = message.partition(":")
-    if not _CLI_ERROR_CODE_RE.fullmatch(raw_code):
-        return "PRODUCT_COMMAND_FAILED", None
-    if not sep:
-        return raw_code, None
-    return raw_code, _sanitize_cli_refusal_detail(raw_detail)
-
-
-def _emit_cli_error(command: str, exc: Exception) -> int:
-    if command in {"analyze-local", "index-local", "index-multi", "query-local", "query-multi"}:
-        error_code, error_detail = _parse_cli_refusal(str(exc))
-        payload: dict[str, Any] = {
-            "command": command,
-            "error_code": error_code,
-            "error_type": type(exc).__name__,
-            "error": error_code,
-        }
-        if error_detail is not None:
-            payload["error_detail"] = error_detail
-        print(json.dumps(payload, sort_keys=True))
-    else:
-        print(json.dumps({"all_checks_passed": False, "error": str(exc)}, sort_keys=True))
-    return getattr(exc, "exit_code", 2 if command == "analyze-local" else 1)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
