@@ -54,11 +54,14 @@ from persistent_local_index.model_space import (
 )
 from persistent_local_index.storage import (
     GenerationPaths,
+    WORKING_GENERATIONS_DIRNAME,
+    WORKING_STATE_FILENAME,
     WriterLock,
     connect_db,
     open_or_create_generation,
     read_committed_counts,
     require_committed_geometry,
+    require_sealed_generation,
 )
 
 THUMBNAIL_PRESENT = "PRESENT"
@@ -786,6 +789,22 @@ def _query_generation_locked(
         close()
 
 
+def _reject_unsealed_working_target(index_root: Path, paths: GenerationPaths) -> None:
+    """Fail closed with GENERATION_NOT_SEALED before touching locks or text encoders."""
+    root = Path(index_root)
+    if WORKING_GENERATIONS_DIRNAME in root.parts:
+        raise ValueError("GENERATION_NOT_SEALED")
+    try:
+        (root / WORKING_STATE_FILENAME).lstat()
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        raise ValueError("GENERATION_NOT_SEALED") from exc
+    else:
+        raise ValueError("GENERATION_NOT_SEALED")
+    require_sealed_generation(paths)
+
+
 def _query_generation_with_verifier(
     index_root: Path,
     live_spec: GenerationSpec,
@@ -799,14 +818,15 @@ def _query_generation_with_verifier(
     """Verify v2 trust under a shared lock before constructing the text encoder."""
     if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
         return _query_generation_locked(index_root, live_spec, texts, text_embedder, top_k=top_k)
-    if expected_attestation_sha256 is None:
-        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
     generation_root = Path(index_root) / "generations" / live_spec.generation_id
     paths = GenerationPaths(
         generation_root, generation_root / "manifest.json", generation_root / "index.sqlite",
         generation_root / "vectors.f32", generation_root / "thumbs", generation_root / "staging",
         generation_root / "writer.lock",
     )
+    _reject_unsealed_working_target(Path(index_root), paths)
+    if expected_attestation_sha256 is None:
+        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
     root_context = (
         WriterLock.existing_shared(Path(index_root) / "generations" / ".creation.lock")
         if live_spec.schema_version == 2 else nullcontext()
@@ -828,6 +848,7 @@ def query_generation(
 ) -> dict[str, tuple[SearchHit, ...]]:
     if live_spec.schema_version != 2 and expected_attestation_sha256 is None:
         return _query_generation_locked(index_root, live_spec, texts, text_embedder, top_k=top_k)
+    _reject_unsealed_working_target(Path(index_root), _generation_paths(Path(index_root), live_spec))
     if expected_attestation_sha256 is None:
         raise ValueError("GENERATION_ATTESTATION_REQUIRED")
     from persistent_local_index.generation_provenance import verify_generation_attestation
@@ -1558,9 +1579,11 @@ def query_generation_with_locations(
         return _query_generation_with_locations_locked(
             index_root, live_spec, texts, text_embedder, top_k=top_k  # type: ignore[arg-type]
         )
+    _reject_unsealed_working_target(Path(index_root), _generation_paths(Path(index_root), live_spec))
     if expected_attestation_sha256 is None:
         raise ValueError("GENERATION_ATTESTATION_REQUIRED")
     paths = _validate_generation_tree_links(Path(index_root), live_spec)
+    _reject_unsealed_working_target(Path(index_root), paths)
     from persistent_local_index.generation_provenance import verify_generation_attestation
 
     creation_lock = Path(index_root) / "generations" / ".creation.lock"

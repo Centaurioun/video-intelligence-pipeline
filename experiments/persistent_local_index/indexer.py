@@ -854,3 +854,16 @@ def _open_generation_after_checks(index_root: Path, spec: GenerationSpec) -> Gen
             index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT
         )
     return open_or_create_generation(index_root, spec)
+
+
+from persistent_local_index.working_window import (  # noqa: E402, F401
+    SealedWorkingGenerationResult,
+    WorkingGenerationWindow,
+    abort_working_generation,
+    append_source_to_working_generation,
+    open_working_generation,
+    remove_source_location_from_working_generation,
+)
+from persistent_local_index.working_window_publish import (  # noqa: E402, F401
+    seal_working_generation,
+)

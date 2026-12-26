@@ -698,3 +698,18 @@ def memmap_committed_prefix(
         handle.close()
 
     return array, _close
+
+
+from persistent_local_index.working_window_state import (  # noqa: E402, F401
+    GENERATION_STATE_SEALED,
+    GENERATION_STATE_UNSEALED_WORKING,
+    WORKING_GENERATIONS_DIRNAME,
+    WORKING_STATE_FILENAME,
+    is_unsealed_working_generation,
+    make_tree_writable,
+    mark_generation_artifacts_readonly,
+    read_working_state,
+    require_sealed_generation,
+    working_state_path,
+    write_working_state,
+)

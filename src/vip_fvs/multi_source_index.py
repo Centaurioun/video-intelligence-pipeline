@@ -55,6 +55,7 @@ class MultiSourceIndexResult:
     generation_id: str
     space_id: str
     results: tuple[MultiSourceEntryResult, ...]
+    sealed_receipt_sha256: str | None = None
 
 
 SourceUseAuthorizer = Callable[[SourceManifestEntry], bool]
@@ -408,7 +409,10 @@ def index_multi_source_manifest(
     authorize_source: SourceUseAuthorizer,
     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
+    base_attestation_sha256: str | None = None,
+    execution_authorization_ref: str | None = None,
     _defer_manifest_binding: bool = False,
+    _working_window: Any | None = None,
 ) -> MultiSourceIndexResult:
     """Index exactly the authorized, digest-current files in ``manifest``.
 
@@ -452,12 +456,23 @@ def index_multi_source_manifest(
         raise ValueError("ENGINE_SPACE_ID_MISSING")
     _validate_generation_tree_nofollow(index_root, generation_id)
 
+    from .multi_source_working_window import WorkingSessionRequest, open_working_session
+
+    session = open_working_session(
+        WorkingSessionRequest(
+            engine=engine, index_root=Path(index_root), spec=spec,
+            image_embedder=image_embedder, base_attestation_sha256=base_attestation_sha256,
+            execution_authorization_ref=execution_authorization_ref,
+            existing_window=_working_window,
+        )
+    )
+
     results: list[MultiSourceEntryResult] = []
     for entry in manifest.entries:
         if opted_in:
             # Authorization and digest checks were completed for the whole batch.
             try:
-                summary = engine.index_source(Path(entry.source_path), Path(index_root), spec, image_embedder)
+                summary = session.index_source(Path(entry.source_path))
                 indexed = _summary_entry(summary)
                 disposition = getattr(indexed, "disposition", None)
                 if not isinstance(disposition, str) or not disposition:
@@ -506,9 +521,7 @@ def index_multi_source_manifest(
             continue
 
         try:
-            summary = engine.index_source(
-                path, Path(index_root), spec, image_embedder
-            )
+            summary = session.index_source(path)
             indexed = _summary_entry(summary)
             disposition = getattr(indexed, "disposition", None)
             if not isinstance(disposition, str) or not disposition:
@@ -538,16 +551,15 @@ def index_multi_source_manifest(
                 entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
             ))
 
+    sealed_receipt_sha256, all_clean = session.finalize_index_batch(results)
     result = MultiSourceIndexResult(
         manifest_digest=manifest.manifest_digest,
         generation_id=generation_id,
         space_id=space_id,
         results=tuple(results),
+        sealed_receipt_sha256=sealed_receipt_sha256,
     )
-    if not _defer_manifest_binding and result.results and all(
-        item.error is None and item.disposition in {"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"}
-        for item in result.results
-    ):
+    if not _defer_manifest_binding and all_clean:
         _bind_completed_manifest(manifest, index_root, generation_id, space_id)
     return result
 
