@@ -38,13 +38,20 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
+from persistent_local_index.custody import (
+    assert_optional_no_symlink_dir,
+    connect_db_ro_guarded,
+    preflight_generation_locks,
+    read_readonly_json_nofollow,
+    validate_generation_tree_links,
+)
 from persistent_local_index.media import (
     make_thumbnail,
     probe_stream,
     sample_one_pass,
     sha256_file,
 )
-from persistent_local_index.model_space import GenerationSpec, load_manifest, validate_manifest_compatibility
+from persistent_local_index.model_space import GenerationSpec, validate_manifest_compatibility
 from persistent_local_index.embedding import is_deferred_encoder
 from persistent_local_index.storage import (
     GenerationPaths,
@@ -591,19 +598,52 @@ def _record_failure(generation: GenerationPaths, video: Path, source_sha256: str
 # --------------------------------------------------------------------------
 
 
+def _preflight_v2_index_tree(index_root: Path, spec: GenerationSpec) -> Path:
+    if assert_optional_no_symlink_dir(index_root, "INDEX_ROOT") is not None:
+        validate_generation_tree_links(index_root, spec)
+    return index_root / "generations" / spec.generation_id
+
+
+def _preflight_unchanged_generation(
+    index_root: Path, spec: GenerationSpec
+) -> GenerationPaths | None:
+    if assert_optional_no_symlink_dir(index_root, "INDEX_ROOT") is None:
+        return None
+    paths = validate_generation_tree_links(index_root, spec)
+    if not paths.manifest.is_file() or not paths.lock.is_file():
+        return None
+    preflight_generation_locks(paths, include_creation_lock=spec.schema_version == 2)
+    return paths
+
+
+def _prepare_existing_target(
+    index_root: Path, spec: GenerationSpec, base_attestation_sha256: str | None, *, trusted_v2: bool
+) -> GenerationPaths:
+    if not trusted_v2:
+        return generation_paths(index_root / "generations" / spec.generation_id)
+    generation = validate_generation_tree_links(index_root, spec)
+    if not generation.manifest.is_file():
+        raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
+    if not base_attestation_sha256:
+        raise ValueError("BASE_ATTESTATION_REQUIRED")
+    preflight_generation_locks(generation, include_creation_lock=True)
+    return generation
+
+
 def _unchanged_inputs(
     input_path: Path, index_root: Path, spec: GenerationSpec, base_attestation_sha256: str | None,
 ) -> tuple[SourceIndexResult, ...] | None:
     """Return a read-only no-op result while holding the existing generation locks."""
-    paths = generation_paths(index_root / "generations" / spec.generation_id)
-    if not paths.manifest.is_file() or not paths.lock.is_file():
+    paths = _preflight_unchanged_generation(index_root, spec)
+    if paths is None:
         return None
     if spec.schema_version == 2 and not base_attestation_sha256:
         return None
     root_lock = (WriterLock.existing_shared(paths.root.parent / ".creation.lock")
                  if spec.schema_version == 2 else nullcontext())
     with root_lock, WriterLock.existing_shared(paths.lock):
-        validate_manifest_compatibility(load_manifest(paths.manifest), spec)
+        _, manifest = read_readonly_json_nofollow(paths.manifest, "MANIFEST")
+        validate_manifest_compatibility(manifest, spec)
         if spec.schema_version == 2:
             from persistent_local_index.generation_provenance import verify_generation_attestation
             verify_generation_attestation(paths, base_attestation_sha256)
@@ -611,11 +651,11 @@ def _unchanged_inputs(
         # the existing writer path instead of treating the main file as current.
         if any(Path(str(paths.database) + suffix).exists() for suffix in ("-wal", "-shm")):
             return None
-        conn = connect_db(paths, readonly=True, immutable=True)
+        conn = connect_db_ro_guarded(paths, immutable=True)
         try:
             rows, committed_bytes = read_committed_counts(conn)
             require_committed_geometry(rows, committed_bytes, _row_width_bytes(spec))
-            mirror = read_manifest_committed_rows(load_manifest(paths.manifest))
+            mirror = read_manifest_committed_rows(manifest)
             if mirror > rows:
                 raise ValueError(f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{rows}")
             physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
@@ -782,16 +822,14 @@ def _index_generation_lock(
                 yield generation, None
             return
 
-    target = index_root / "generations" / spec.generation_id
+    target = _preflight_v2_index_tree(index_root, spec)
     if target.exists():
-        if not (target / "manifest.json").is_file():
-            raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
-        if not base_attestation_sha256:
-            raise ValueError("BASE_ATTESTATION_REQUIRED")
+        generation = _prepare_existing_target(
+            index_root, spec, base_attestation_sha256, trusted_v2=True
+        )
         generations = target.parent
         root_lock = WriterLock.existing_exclusive(generations / ".creation.lock")
         root_lock.__enter__()
-        generation = generation_paths(target)
         lock = WriterLock.existing_exclusive(generation.lock)
         lock_acquired = False
         try:
@@ -818,11 +856,9 @@ def _index_generation_lock(
     target_lock = None
     try:
         if target.exists():
-            if trusted_v2 and not (target / "manifest.json").is_file():
-                raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
-            if trusted_v2 and not base_attestation_sha256:
-                raise ValueError("BASE_ATTESTATION_REQUIRED")
-            generation = generation_paths(target)
+            generation = _prepare_existing_target(
+                index_root, spec, base_attestation_sha256, trusted_v2=trusted_v2
+            )
             target_lock = (
                 WriterLock.existing_exclusive(generation.lock)
                 if trusted_v2 else WriterLock.blocking_exclusive(generation.lock)

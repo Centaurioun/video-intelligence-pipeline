@@ -4,14 +4,23 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import sqlite3
 import subprocess
 from dataclasses import asdict, dataclass
+from enum import Enum
 from pathlib import Path
 from typing import Mapping
 
+from persistent_local_index.custody import (
+    assert_optional_no_symlink_dir,
+    assert_optional_regular_single_link,
+    connect_db_ro_guarded,
+    open_readonly_binary_nofollow,
+    preflight_generation_locks,
+    read_readonly_json_nofollow,
+    validate_generation_paths_links,
+)
 from persistent_local_index.model_space import (
-    GenerationSpec, canonical_json, generation_spec_from_manifest, load_manifest,
+    GenerationSpec, canonical_json, generation_spec_from_manifest,
     validate_manifest_compatibility,
 )
 from persistent_local_index.storage import (
@@ -65,6 +74,21 @@ class VerifiedGenerationReceipt:
     receipt: Mapping[str, object]
 
 
+ATTESTATION_CONTRACT_VERSION = 2
+
+_LEGACY_V1_ADVERSE_TOKENS = (
+    "reject", "corrupt", "fail", "inconclusive", "deny", "denied", "refuse", "invalid",
+)
+
+
+class ReviewVerdict(str, Enum):
+    """Structured review outcome for contract-v2 generation attestations."""
+
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    INCONCLUSIVE = "INCONCLUSIVE"
+
+
 @dataclass(frozen=True)
 class GenerationReviewAttestation:
     attestation_contract_version: int
@@ -73,7 +97,68 @@ class GenerationReviewAttestation:
     receipt_sha256: str
     artifacts: Mapping[str, Mapping[str, object]]
     reviewer_identity: str
+    verdict: str
     finding: str
+
+
+def _parse_review_verdict(verdict: object) -> ReviewVerdict:
+    if isinstance(verdict, ReviewVerdict):
+        return verdict
+    if isinstance(verdict, str):
+        try:
+            return ReviewVerdict(verdict)
+        except ValueError as exc:
+            raise ValueError("ATTESTATION_VERDICT_INVALID") from exc
+    raise ValueError("ATTESTATION_VERDICT_INVALID")
+
+
+def _is_legacy_v1_finding_approved(finding: str) -> bool:
+    normalized = finding.strip().lower()
+    if not normalized.startswith("approved"):
+        return False
+    return not any(token in normalized for token in _LEGACY_V1_ADVERSE_TOKENS)
+
+
+def _validate_v2_verdict(att: Mapping[str, object]) -> None:
+    if "verdict" not in att:
+        raise ValueError("ATTESTATION_SHAPE_INVALID")
+    if _parse_review_verdict(att["verdict"]) is not ReviewVerdict.APPROVED:
+        raise ValueError("ATTESTATION_VERDICT_NOT_APPROVED")
+
+
+def _validate_legacy_v1_verdict(
+    att: Mapping[str, object], *, allow_legacy_v1: bool
+) -> None:
+    if not allow_legacy_v1:
+        raise ValueError("ATTESTATION_CONTRACT_V1_REFUSED")
+    if not _is_legacy_v1_finding_approved(str(att["finding"])):
+        raise ValueError("ATTESTATION_VERDICT_NOT_APPROVED")
+
+
+def _validate_attestation_verdict(
+    att: Mapping[str, object], *, allow_legacy_v1: bool
+) -> None:
+    version = att.get("attestation_contract_version")
+    if version == ATTESTATION_CONTRACT_VERSION:
+        _validate_v2_verdict(att)
+        return
+    if version == 1:
+        _validate_legacy_v1_verdict(att, allow_legacy_v1=allow_legacy_v1)
+        return
+    raise ValueError("ATTESTATION_REVIEW_EVIDENCE_INVALID")
+
+
+def _read_provenance_json(
+    path: Path, code: str, missing_error: str
+) -> tuple[bytes, object]:
+    try:
+        return read_readonly_json_nofollow(path, code)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError(missing_error) from exc
+    except ValueError as exc:
+        if str(exc).startswith(f"INDEX_FILE_MISSING:{code}:"):
+            raise ValueError(missing_error) from exc
+        raise
 
 
 def _canonical_digest(payload: Mapping[str, object]) -> tuple[bytes, str]:
@@ -81,12 +166,16 @@ def _canonical_digest(payload: Mapping[str, object]) -> tuple[bytes, str]:
     return raw, hashlib.sha256(raw).hexdigest()
 
 
-def _artifact(path: Path) -> dict[str, object]:
-    if not path.is_file():
-        raise ValueError(f"PROVENANCE_ARTIFACT_MISSING:{path.name}")
+def _artifact(path: Path, code: str = "PROVENANCE_ARTIFACT") -> dict[str, object]:
+    try:
+        stream = open_readonly_binary_nofollow(path, code)
+    except ValueError as exc:
+        if str(exc).startswith(f"INDEX_FILE_MISSING:{code}:"):
+            raise ValueError(f"PROVENANCE_ARTIFACT_MISSING:{path.name}") from exc
+        raise
     digest = hashlib.sha256()
     size = 0
-    with path.open("rb") as stream:
+    with stream:
         for block in iter(lambda: stream.read(1 << 20), b""):
             size += len(block)
             digest.update(block)
@@ -94,11 +183,12 @@ def _artifact(path: Path) -> dict[str, object]:
 
 
 def artifact_set(paths: GenerationPaths, spec: GenerationSpec) -> tuple[dict[str, object], int, int]:
-    validate_manifest_compatibility(load_manifest(paths.manifest), spec)
+    validate_generation_paths_links(paths)
+    _, manifest = read_readonly_json_nofollow(paths.manifest, "MANIFEST")
+    validate_manifest_compatibility(manifest, spec)
     if Path(str(paths.database) + "-wal").exists() or Path(str(paths.database) + "-shm").exists():
         raise ValueError("PROVENANCE_SQLITE_WAL_AMBIGUOUS")
-    conn = sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True)
-    conn.row_factory = sqlite3.Row
+    conn = connect_db_ro_guarded(paths, immutable=True)
     try:
         rows, vector_bytes = read_committed_counts(conn)
         state = read_generation_state(conn)
@@ -116,15 +206,23 @@ def artifact_set(paths: GenerationPaths, spec: GenerationSpec) -> tuple[dict[str
             raise ValueError("PROVENANCE_DATABASE_IDENTITY_MISMATCH")
     finally:
         conn.close()
-    vector_size = paths.vectors.stat().st_size if paths.vectors.exists() else 0
+    vec_info = assert_optional_regular_single_link(paths.vectors, "VECTORS")
+    vector_size = vec_info.st_size if vec_info is not None else 0
     if vector_size != vector_bytes:
         raise ValueError(f"PROVENANCE_VECTOR_PREFIX_MISMATCH:{vector_size}!={vector_bytes}")
-    return ({"manifest": _artifact(paths.manifest), "database": _artifact(paths.database),
-             "vectors": _artifact(paths.vectors)}, rows, vector_bytes)
+    return (
+        {
+            "manifest": _artifact(paths.manifest, "MANIFEST"),
+            "database": _artifact(paths.database, "DATABASE"),
+            "vectors": _artifact(paths.vectors, "VECTORS"),
+        },
+        rows,
+        vector_bytes,
+    )
 
 
 def _complete_source_hashes(paths: GenerationPaths) -> tuple[str, ...]:
-    conn = sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True)
+    conn = connect_db_ro_guarded(paths, immutable=True)
     try:
         return tuple(row[0] for row in conn.execute(
             "SELECT DISTINCT source_sha256 FROM source_objects WHERE state='COMPLETE' ORDER BY source_sha256"
@@ -157,8 +255,8 @@ def finalize_generation_receipt(
     except (OSError, subprocess.CalledProcessError) as exc:
         raise ValueError("PRODUCER_SOURCE_REVISION_UNAVAILABLE") from exc
     source_files = (
-        "cli.py", "generation_provenance.py", "indexer.py", "model_space.py",
-        "search.py", "siglip2_native.py", "storage.py",
+        "cli.py", "custody.py", "generation_provenance.py", "indexer.py",
+        "model_space.py", "search.py", "siglip2_native.py", "storage.py",
     )
     source_hasher = hashlib.sha256()
     for name in source_files:
@@ -195,18 +293,18 @@ def _verify_generation_receipt(
 ) -> VerifiedGenerationReceipt:
     if len(receipt_sha256) != 64 or any(c not in "0123456789abcdef" for c in receipt_sha256):
         raise ValueError("RECEIPT_DIGEST_INVALID")
+    validate_generation_paths_links(paths)
     receipt_path = paths.root / "provenance" / "receipts" / f"{receipt_sha256}.json"
-    try:
-        raw = receipt_path.read_bytes()
-        receipt = json.loads(raw)
-    except (OSError, ValueError) as exc:
-        raise ValueError("RECEIPT_NOT_FOUND_OR_INVALID") from exc
+    raw, receipt = _read_provenance_json(
+        receipt_path, "RECEIPT", "RECEIPT_NOT_FOUND_OR_INVALID"
+    )
     canonical_receipt = canonical_json(receipt).encode("utf-8")
     if raw != canonical_receipt or hashlib.sha256(canonical_receipt).hexdigest() != receipt_sha256:
         raise ValueError("RECEIPT_DIGEST_MISMATCH")
     if not isinstance(receipt, dict) or receipt.get("generation_id") != paths.root.name:
         raise ValueError("RECEIPT_GENERATION_MISMATCH")
-    spec = generation_spec_from_manifest(load_manifest(paths.manifest))
+    _, manifest = read_readonly_json_nofollow(paths.manifest, "MANIFEST")
+    spec = generation_spec_from_manifest(manifest)
     current_artifacts, rows, vector_bytes = artifact_set(paths, spec)
     current_source_shas = _complete_source_hashes(paths)
     producer_sha = receipt.get("producer_source_sha")
@@ -247,28 +345,47 @@ def _verify_generation_receipt(
 
 
 def write_generation_review_attestation(
-    paths: GenerationPaths, receipt_sha256: str, *, reviewer_identity: str, finding: str,
+    paths: GenerationPaths,
+    receipt_sha256: str,
+    *,
+    reviewer_identity: str,
+    finding: str,
+    verdict: ReviewVerdict | str = ReviewVerdict.APPROVED,
 ) -> str:
-    """Persist a separate review record after verifying the provisional receipt bytes.
+    """Persist a separate contract-v2 review record after verifying the receipt bytes.
 
-    Reviewer identity and finding are supplied evidence; this API does not
-    authenticate the reviewer. The Owner-approved digest remains the trust input.
+    Reviewer identity, verdict, and finding are supplied evidence; this API does
+    not authenticate the reviewer. The Owner-approved digest remains the trust input.
     """
     identity = reviewer_identity.strip()
     review_finding = finding.strip()
     if not identity or not review_finding:
         raise ValueError("ATTESTATION_REVIEW_EVIDENCE_INVALID")
+    parsed_verdict = _parse_review_verdict(verdict)
+    validate_generation_paths_links(paths)
+    preflight_generation_locks(paths, include_creation_lock=True)
     root_lock_path = paths.root.parent / ".creation.lock"
     with WriterLock.existing_shared(root_lock_path):
         with WriterLock.existing_shared(paths.lock):
             verified = _verify_generation_receipt(paths, receipt_sha256)
             attestation = GenerationReviewAttestation(
-                1, verified.generation_id,
-                int(verified.receipt["artifact_revision"]), receipt_sha256,
-                verified.receipt["artifacts"], identity, review_finding,
+                ATTESTATION_CONTRACT_VERSION,
+                verified.generation_id,
+                int(verified.receipt["artifact_revision"]),
+                receipt_sha256,
+                verified.receipt["artifacts"],
+                identity,
+                parsed_verdict.value,
+                review_finding,
             )
             raw, digest = _canonical_digest(asdict(attestation))
-            destination = paths.root / "provenance" / "attestations" / f"{digest}.json"
+            provenance_dir = paths.root / "provenance"
+            assert_optional_no_symlink_dir(provenance_dir, "PROVENANCE_DIR")
+            attestations_dir = provenance_dir / "attestations"
+            assert_optional_no_symlink_dir(
+                attestations_dir, "PROVENANCE_ATTESTATIONS_DIR"
+            )
+            destination = attestations_dir / f"{digest}.json"
             destination.parent.mkdir(parents=True, exist_ok=True)
             try:
                 fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
@@ -282,16 +399,18 @@ def write_generation_review_attestation(
 
 
 def verify_generation_attestation(
-    paths: GenerationPaths, expected_attestation_sha256: str,
+    paths: GenerationPaths,
+    expected_attestation_sha256: str,
+    *,
+    allow_legacy_v1: bool = False,
 ) -> VerifiedGenerationAttestation:
     if len(expected_attestation_sha256) != 64 or any(c not in "0123456789abcdef" for c in expected_attestation_sha256):
         raise ValueError("ATTESTATION_DIGEST_INVALID")
+    validate_generation_paths_links(paths)
     att_path = paths.root / "provenance" / "attestations" / f"{expected_attestation_sha256}.json"
-    try:
-        att_raw = att_path.read_bytes()
-        att = json.loads(att_raw)
-    except (OSError, ValueError) as exc:
-        raise ValueError("ATTESTATION_NOT_FOUND_OR_INVALID") from exc
+    att_raw, att = _read_provenance_json(
+        att_path, "ATTESTATION", "ATTESTATION_NOT_FOUND_OR_INVALID"
+    )
     canonical_att = canonical_json(att).encode("utf-8")
     if att_raw != canonical_att or hashlib.sha256(canonical_att).hexdigest() != expected_attestation_sha256:
         raise ValueError("ATTESTATION_DIGEST_MISMATCH")
@@ -301,12 +420,12 @@ def verify_generation_attestation(
     }
     if not isinstance(att, dict) or not required_fields <= set(att):
         raise ValueError("ATTESTATION_SHAPE_INVALID")
-    if (att["attestation_contract_version"] != 1
-            or not isinstance(att["reviewer_identity"], str)
+    if (not isinstance(att["reviewer_identity"], str)
             or not att["reviewer_identity"].strip()
             or not isinstance(att["finding"], str)
             or not att["finding"].strip()):
         raise ValueError("ATTESTATION_REVIEW_EVIDENCE_INVALID")
+    _validate_attestation_verdict(att, allow_legacy_v1=allow_legacy_v1)
     if att["generation_id"] != paths.root.name:
         raise ValueError("ATTESTATION_GENERATION_MISMATCH")
     receipt_sha = str(att["receipt_sha256"])
