@@ -29,6 +29,7 @@ from .personal_search_receipts import (
     _LiveReceiptContext,
     _SearchHitReceiptStore,
     _StagedSearchAttribution,
+    _find_window_binding,
     _match_sealed_window,
     _resolve_personal_library_id,
     _validate_hit_dict_fields,
@@ -559,16 +560,6 @@ def _extract_hit_key_targets(hit_key: object) -> tuple[object, object, object]:
     raise ValueError("INVALID_HIT_KEY")
 
 
-def _find_coverage_binding(
-    expected_coverage: list[dict], window_fingerprint: object, occurrence_id: object
-) -> tuple[int, dict, dict] | None:
-    for row_idx, window in enumerate(expected_coverage):
-        if window["window_fingerprint"] != window_fingerprint:
-            continue
-        for binding in window["occurrence_bindings"]:
-            if binding["occurrence_id"] == occurrence_id:
-                return row_idx, window, binding
-    return None
 class DeliveryWindowReferenceVerifier:
     """Verify window references against current sealed generations (UIR-R02)."""
 
@@ -589,10 +580,7 @@ class DeliveryWindowReferenceVerifier:
         _manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
         validate_identity(identity)
         target_fp, target_occ, target_rev = _extract_hit_key_targets(hit_key)
-        matched = _find_coverage_binding(identity.expected_coverage, target_fp, target_occ)
-        if matched is None:
-            raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
-        _row_idx, _window, binding = matched
+        _row_idx, _window, binding = _find_window_binding(identity, target_fp, target_occ)
         if target_rev is not None and binding["source_revision_id"] != target_rev:
             raise ValueError("SOURCE_REVISION_DRIFT")
         return VerifiedWindowReference(
