@@ -332,6 +332,243 @@ final class BridgeRecoveryTests: XCTestCase {
         XCTAssertTrue(first.range(of: #"^vip-[0-9a-f]{32}-[0-9a-f]{26}$"#, options: .regularExpression) != nil)
         XCTAssertNotEqual(first, second)
     }
+
+    func testReadIncrementalPipeChunkTimesOutOnStalledPipe() throws {
+        let pipe = Pipe()
+        defer {
+            try? pipe.fileHandleForReading.close()
+            try? pipe.fileHandleForWriting.close()
+        }
+        let started = DispatchTime.now().uptimeNanoseconds
+        XCTAssertThrowsError(
+            try readIncrementalPipeChunk(
+                fd: pipe.fileHandleForReading.fileDescriptor,
+                maxBytes: 64,
+                wakeFd: -1,
+                deadline: .now() + 0.05
+            )
+        ) { error in
+            guard case BridgeError.transportUncertain(let reason) = error else {
+                return XCTFail("Expected pipe_read_timeout transportUncertain, got \(error)")
+            }
+            XCTAssertEqual(reason, "pipe_read_timeout")
+        }
+        let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+        XCTAssertLessThan(elapsedMs, 1_000)
+    }
+
+    func testReadIncrementalPipeChunkWakesImmediatelyOnSelfPipeSignal() throws {
+        let dataPipe = Pipe()
+        let wakePipe = Pipe()
+        defer {
+            try? dataPipe.fileHandleForReading.close()
+            try? dataPipe.fileHandleForWriting.close()
+            try? wakePipe.fileHandleForReading.close()
+            try? wakePipe.fileHandleForWriting.close()
+        }
+        let wakeWriteFd = wakePipe.fileHandleForWriting.fileDescriptor
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.02) {
+            var byte: UInt8 = 1
+            _ = Darwin.write(wakeWriteFd, &byte, 1)
+        }
+        let started = DispatchTime.now().uptimeNanoseconds
+        let chunk = try readIncrementalPipeChunk(
+            fd: dataPipe.fileHandleForReading.fileDescriptor,
+            maxBytes: 64,
+            wakeFd: wakePipe.fileHandleForReading.fileDescriptor,
+            deadline: nil
+        )
+        let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+        XCTAssertTrue(chunk.isEmpty)
+        XCTAssertLessThan(elapsedMs, 1_000)
+    }
+
+    func testReadIncrementalPipeChunkWakesOnWakePipeHangup() throws {
+        let dataPipe = Pipe()
+        let wakePipe = Pipe()
+        defer {
+            try? dataPipe.fileHandleForReading.close()
+            try? dataPipe.fileHandleForWriting.close()
+            try? wakePipe.fileHandleForReading.close()
+        }
+        try wakePipe.fileHandleForWriting.close()
+        let chunk = try readIncrementalPipeChunk(
+            fd: dataPipe.fileHandleForReading.fileDescriptor,
+            maxBytes: 64,
+            wakeFd: wakePipe.fileHandleForReading.fileDescriptor,
+            deadline: nil
+        )
+        XCTAssertTrue(chunk.isEmpty)
+    }
+
+    func testReadIncrementalPipeChunkPreservesDeadlineAcrossEINTRRetries() {
+        var currentNs: UInt64 = 1_000_000_000
+        let deadline = DispatchTime(uptimeNanoseconds: currentNs + 100_000_000)
+        var observedTimeouts: [Int32] = []
+        let hooks = BridgePipeReadHooks(
+            poll: { _, _, timeoutMs in
+                observedTimeouts.append(timeoutMs)
+                currentNs += 40_000_000
+                return -1
+            },
+            read: { _, _, _ in
+                XCTFail("read should not be called when poll fails with EINTR")
+                return -1
+            },
+            lastError: { EINTR },
+            now: { DispatchTime(uptimeNanoseconds: currentNs) }
+        )
+
+        XCTAssertThrowsError(
+            try readIncrementalPipeChunk(
+                fd: 42,
+                maxBytes: 64,
+                wakeFd: 43,
+                deadline: deadline,
+                hooks: hooks
+            )
+        ) { error in
+            guard case BridgeError.transportUncertain(let reason) = error else {
+                return XCTFail("Expected pipe_read_timeout after EINTR exhaustion, got \(error)")
+            }
+            XCTAssertEqual(reason, "pipe_read_timeout")
+        }
+        XCTAssertEqual(observedTimeouts, [100, 60, 20])
+    }
+
+    func testChildSessionWakePipeFlagsSignalAndRetirementClose() throws {
+        let child = session()
+        let readFd = child.wakeReadDescriptor
+        let writeFd = child.wakeWriteDescriptor
+        XCTAssertGreaterThanOrEqual(readFd, 0)
+        XCTAssertGreaterThanOrEqual(writeFd, 0)
+        XCTAssertNotEqual(Darwin.fcntl(readFd, F_GETFD) & FD_CLOEXEC, 0)
+        XCTAssertNotEqual(Darwin.fcntl(writeFd, F_GETFD) & FD_CLOEXEC, 0)
+        XCTAssertNotEqual(Darwin.fcntl(readFd, F_GETFL) & O_NONBLOCK, 0)
+        XCTAssertNotEqual(Darwin.fcntl(writeFd, F_GETFL) & O_NONBLOCK, 0)
+
+        try child.beginIO(generation: child.generation)
+        child.observeExit()
+        var wakeDescriptor = pollfd(fd: readFd, events: Int16(POLLIN), revents: 0)
+        XCTAssertEqual(Darwin.poll(&wakeDescriptor, 1, 0), 1)
+        XCTAssertNotEqual(wakeDescriptor.revents & Int16(POLLIN), 0)
+        var drained: UInt8 = 0
+        XCTAssertEqual(Darwin.read(readFd, &drained, 1), 1)
+        wakeDescriptor.revents = 0
+        XCTAssertEqual(Darwin.poll(&wakeDescriptor, 1, 0), 0)
+
+        child.requestCleanup()
+        wakeDescriptor.revents = 0
+        XCTAssertEqual(Darwin.poll(&wakeDescriptor, 1, 0), 1)
+        XCTAssertNotEqual(wakeDescriptor.revents & Int16(POLLIN), 0)
+
+        XCTAssertFalse(child.isRetired)
+        child.endIO()
+        XCTAssertTrue(child.waitForRetirement(timeout: 0.5))
+        XCTAssertTrue(child.isRetired)
+        XCTAssertEqual(child.wakeReadDescriptor, -1)
+        XCTAssertEqual(child.wakeWriteDescriptor, -1)
+        XCTAssertEqual(Darwin.fcntl(readFd, F_GETFD), -1)
+        XCTAssertEqual(errno, EBADF)
+        XCTAssertEqual(Darwin.fcntl(writeFd, F_GETFD), -1)
+        XCTAssertEqual(errno, EBADF)
+    }
+
+    func testPythonBridgeReadTimeoutQuarantinesAndAllowsFreshStart() throws {
+        let controller = TimeoutRecoveryTestController()
+        let bridge = PythonBridge(controller: controller, operationTimeout: 0.2, childExitTimeout: 1)
+        let config = BridgeLaunchConfiguration(executable: "/fake/python", arguments: [], environment: [:])
+        try bridge.start(configuration: config)
+
+        XCTAssertThrowsError(try bridge.search(query: "stalled", topK: 1)) { error in
+            guard case BridgeError.transportUncertain(let reason) = error else {
+                return XCTFail("Expected pipe_read_timeout transportUncertain, got \(error)")
+            }
+            XCTAssertEqual(reason, "pipe_read_timeout")
+        }
+        XCTAssertTrue(controller.observedNonNilDeadline)
+        XCTAssertEqual(controller.interruptedGenerations.count, 1)
+        XCTAssertEqual(controller.cleanedGenerations.count, 1)
+        XCTAssertFalse(controller.isRunning)
+
+        try bridge.start(configuration: config)
+        let response = try bridge.search(query: "recovered", topK: 1)
+        let envelope = try JSONDecoder().decode(RawBridgeTransportEnvelope.self, from: response)
+        XCTAssertEqual(envelope.status, "OK")
+        XCTAssertEqual(bridge.stop(), .stopped)
+    }
+}
+
+private final class TimeoutRecoveryTestController: BridgeChildController, @unchecked Sendable {
+    private let lock = NSLock()
+    private var running = false
+    private var activeGeneration: UUID?
+    private var lastRequestID: String?
+    private var startCount = 0
+    private(set) var observedNonNilDeadline = false
+    private(set) var interruptedGenerations: [UUID] = []
+    private(set) var cleanedGenerations: [UUID] = []
+
+    var isRunning: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return running
+    }
+
+    func start(configuration: BridgeLaunchConfiguration, generation: UUID) throws -> UUID {
+        lock.lock(); defer { lock.unlock() }
+        startCount += 1
+        activeGeneration = generation
+        running = true
+        return generation
+    }
+
+    func writeRequest(_ request: Data, generation: UUID) throws {
+        let object = try JSONSerialization.jsonObject(with: request) as? [String: Any]
+        lock.lock(); defer { lock.unlock() }
+        guard activeGeneration == generation, running else { throw BridgeError.notRunning }
+        lastRequestID = object?["request_id"] as? String
+    }
+
+    func readChunk(generation: UUID) throws -> Data {
+        try readChunk(generation: generation, deadline: nil)
+    }
+
+    func readChunk(generation: UUID, deadline: DispatchTime?) throws -> Data {
+        lock.lock()
+        let attempt = startCount
+        let requestID = lastRequestID ?? ""
+        if deadline != nil { observedNonNilDeadline = true }
+        lock.unlock()
+        if attempt == 1 {
+            throw BridgeError.transportUncertain("pipe_read_timeout")
+        }
+        let payload: [String: Any] = [
+            "protocol_version": 1,
+            "request_id": requestID,
+            "status": "OK",
+            "result": ["status": "OK", "operation": "search", "candidates": []]
+        ]
+        var bytes = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+        bytes.append(0x0a)
+        return bytes
+    }
+
+    func interruptAndWait(timeout: TimeInterval, generation: UUID?) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let generation, activeGeneration == generation else { return false }
+        running = false
+        interruptedGenerations.append(generation)
+        return true
+    }
+
+    @discardableResult
+    func cleanupAfterExit(generation: UUID?) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let generation, activeGeneration == generation, !running else { return false }
+        activeGeneration = nil
+        cleanedGenerations.append(generation)
+        return true
+    }
 }
 
 private final class LockedExitResults: @unchecked Sendable {
