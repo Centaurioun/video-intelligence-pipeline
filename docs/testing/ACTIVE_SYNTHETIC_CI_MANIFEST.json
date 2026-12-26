@@ -1279,6 +1279,12 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_siglip2_verified_snapshot.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Pure-Python model-free synthetic unit tests for SigLIP2 link-safe hashing, post-load revalidation, and verified-snapshot consumption isolation."
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_source_adapter.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
