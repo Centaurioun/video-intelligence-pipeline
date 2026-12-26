@@ -185,6 +185,11 @@ def serve(root, mode, scope):
     registry = PersonalLibraryRegistry(root / "registry")
     jobs = JobStore(root / "jobs")
     client = PersonalModelExecutionClient(root / "owner.sock", RELEASE, client_id=mode + uuid.uuid4().hex)
+    from persistent_local_index.video_persistence import VideoBuildSpec
+    fixture_identity = build_video_identity(VideoBuildSpec.synthetic_fixture())
+    client.runtime_identity = fixture_identity.runtime_identity
+    client.video_space_id = fixture_identity.video_space_id
+    client.space = dict(fixture_identity.space)
     if (root / "cold").exists():
         cold_start(root, mode, client)
 

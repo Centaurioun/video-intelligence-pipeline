@@ -22,7 +22,34 @@ struct ManagedLibraryReply: Decodable {
         let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
         let source_revision_id: String?
         let relative_path: String?
+        let search_receipt: String?
         var id: String { occurrence_id + window_fingerprint }
+
+        init(
+            occurrence_id: String,
+            window_fingerprint: String,
+            score: Double,
+            stream_index: Int?,
+            start_pts: Int64,
+            end_pts_exclusive: Int64,
+            timebase_num: Int64,
+            timebase_den: Int64,
+            source_revision_id: String?,
+            relative_path: String?,
+            search_receipt: String? = nil
+        ) {
+            self.occurrence_id = occurrence_id
+            self.window_fingerprint = window_fingerprint
+            self.score = score
+            self.stream_index = stream_index
+            self.start_pts = start_pts
+            self.end_pts_exclusive = end_pts_exclusive
+            self.timebase_num = timebase_num
+            self.timebase_den = timebase_den
+            self.source_revision_id = source_revision_id
+            self.relative_path = relative_path
+            self.search_receipt = search_receipt
+        }
     }
     struct CatalogSource: Decodable, Identifiable, Equatable {
         let occurrence_id, source_revision_id, relative_path, index_state: String
@@ -396,6 +423,32 @@ func formatSavedCollectionReference(library: String, generation: String?, hit: M
     return "\(library):\(gen):\(hit.occurrence_id):\(hit.window_fingerprint):\(hit.start_pts)-\(hit.end_pts_exclusive)@\(hit.timebase_num)/\(hit.timebase_den)"
 }
 
+func personalCollectionAddWindowArguments(
+    collectionID: String,
+    libraryID: String,
+    generationID: String,
+    hit: ManagedLibraryReply.Hit
+) -> [String: Any] {
+    var hitPayload: [String: Any] = [
+        "library_id": libraryID,
+        "generation": generationID,
+        "occurrence_id": hit.occurrence_id,
+        "window_fingerprint": hit.window_fingerprint,
+        "score": hit.score,
+        "start_pts": hit.start_pts,
+        "end_pts_exclusive": hit.end_pts_exclusive,
+        "timebase_num": hit.timebase_num,
+        "timebase_den": hit.timebase_den,
+    ]
+    if let receipt = hit.search_receipt {
+        hitPayload["search_receipt"] = receipt
+    }
+    return [
+        "collection_id": collectionID,
+        "hit": hitPayload,
+    ]
+}
+
 struct PersonalPlaybackFailureBanner: View {
     let failure: PersonalPlaybackFailure
     let onDismiss: () -> Void
@@ -607,7 +660,7 @@ struct PersonalLibraryManagementView: View {
                             } inspection: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text("Inspector").font(.headline)
-                                    if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
+                                    if let hit = presentationState.selectedHitValue {
                                         let hasPreview = previewLifecycle.cache.images[hit.id] != nil
                                         let resolvedState = (previewLifecycle.states[hit.id] ?? .notRequested)
                                             .resolved(hasImage: hasPreview)
@@ -682,7 +735,7 @@ struct PersonalLibraryManagementView: View {
                                     collectionMessage = ""
                                     model.loadCollections()
                                 }
-                                if let selectedHit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
+                                if let selectedHit = presentationState.selectedHitValue {
                                     Button("Save Selected Hit") {
                                         saveToCollection(selectedHit)
                                     }

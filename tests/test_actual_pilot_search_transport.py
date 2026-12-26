@@ -235,6 +235,27 @@ def _write_reservation_attempt_record(
     }
 
 
+def _canonical_space_for_profile(video_profile: RealEG2Profile) -> tuple[dict[str, Any], str]:
+    from vip_fvs.video_retrieval import derive_video_space_id
+
+    space_dict = {
+        "schema_id": "vip07.video-space.v1",
+        "representation_kind": "VIDEO_WINDOW",
+        "model_identity": video_profile.model_identity,
+        "processor_identity": video_profile.processor_identity,
+        "encoder_contract_id": video_profile.encoder_contract_id,
+        "d01_fingerprint": getattr(
+            video_profile,
+            "d01_fingerprint",
+            "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
+        ),
+        "dimension": video_profile.dimension,
+        "dtype": video_profile.dtype,
+        "normalization_tolerance": video_profile.normalization_tolerance,
+    }
+    return space_dict, derive_video_space_id(space_dict)
+
+
 def _build_fixture_bundle(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -264,7 +285,7 @@ def _build_fixture_bundle(
 
     generation_id = _hex("gen-actual-pilot-001")
     revision_id = "11111111-2222-4333-8444-555555555555"
-    video_space_id = "space-actual-pilot-001"
+    space_dict, video_space_id = _canonical_space_for_profile(video_profile)
     source_sha = _hex("source-video-1")
     source_rev_id = "src-rev-001"
     occ_id = "occ-001"
@@ -524,20 +545,6 @@ def _build_fixture_bundle(
         occurrence_bindings=(occ_1,),
         processor_receipt={"processor": "eg2-direct-v2"},
     )
-    space_dict = {
-        "representation_kind": "VIDEO_WINDOW",
-        "model_identity": video_profile.model_identity,
-        "processor_identity": video_profile.processor_identity,
-        "encoder_contract_id": video_profile.encoder_contract_id,
-        "d01_fingerprint": getattr(
-            video_profile,
-            "d01_fingerprint",
-            "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
-        ),
-        "dimension": video_profile.dimension,
-        "dtype": video_profile.dtype,
-        "normalization_tolerance": video_profile.normalization_tolerance,
-    }
     policy_dict = {
         "window_construction_id": video_profile.window_construction_id,
         "sampling_policy_id": video_profile.sampling_policy_id,
