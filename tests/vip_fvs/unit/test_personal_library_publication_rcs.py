@@ -105,17 +105,20 @@ def _synthetic_space(**overrides):
     return space
 
 
-def _synthetic_identity(mode="SYNTHETIC", space=None, runtime_identity="rt-1", video_space_id="space-1"):
+def _synthetic_identity(mode="SYNTHETIC", space=None, runtime_identity="rt-1", video_space_id=None):
     from types import SimpleNamespace
+    from vip_fvs.video_retrieval import derive_video_space_id
 
+    resolved_space = _synthetic_space() if space is None else space
+    resolved_id = derive_video_space_id(resolved_space) if video_space_id is None else video_space_id
     return SimpleNamespace(
         generation={"qualification_mode": mode},
         video_generation_id="gen-1",
         video_revision_id="rev-1",
-        video_space_id=video_space_id,
+        video_space_id=resolved_id,
         video_policy_id="policy-1",
         runtime_identity=runtime_identity,
-        space=_synthetic_space() if space is None else space,
+        space=resolved_space,
         declared_inventory=(
             {
                 "occurrence_id": "occ-1",
@@ -170,11 +173,13 @@ def _synthetic_manifest():
 
 
 class _BoundClient:
-    def __init__(self, vector, *, runtime_identity="rt-1", video_space_id="space-1", space=None):
+    def __init__(self, vector, *, runtime_identity="rt-1", video_space_id=None, space=None):
+        from vip_fvs.video_retrieval import derive_video_space_id
+
         self._vector = vector
         self.runtime_identity = runtime_identity
-        self.video_space_id = video_space_id
         self.space = _synthetic_space() if space is None else space
+        self.video_space_id = derive_video_space_id(self.space) if video_space_id is None else video_space_id
         self.calls = 0
 
     def embed_texts(self, texts, timeout=10):
@@ -220,15 +225,10 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
 
 
 def _binding_for(source):
-    from vip_fvs.video_retrieval import VideoSpaceBinding
+    from vip_fvs.video_retrieval import video_space_binding_from_space
 
-    return VideoSpaceBinding(
-        runtime_identity=source.runtime_identity,
-        video_space_id=source.video_space_id,
-        model_identity=source.space["model_identity"],
-        processor_identity=source.space["processor_identity"],
-        encoder_contract_id=source.space["encoder_contract_id"],
-        dimension=source.space["dimension"],
+    return video_space_binding_from_space(
+        source.runtime_identity, source.space, video_space_id=source.video_space_id,
     )
 
 
@@ -279,31 +279,54 @@ def test_search_preserves_float64_boundary_norm_near_1e6(tmp_path):
         assert res["hits"][0]["score"] == 1.0
 
 
-@pytest.mark.parametrize("drift", [
-    ("runtime_identity", "rt-other"),
-    ("video_space_id", "space-other"),
+_SPACE_FIELD_MUTATIONS = [
+    ("schema_id", "vip07.video-space.v2"),
+    ("d01_fingerprint", "0" * 64),
+    ("representation_kind", "IMAGE"),
     ("model_identity", "other-model"),
     ("processor_identity", "other-processor"),
     ("encoder_contract_id", "other-encoder"),
     ("dimension", 3),
+    ("dimension", True),
     ("dtype", "<f8"),
     ("normalization_tolerance", 1e-5),
+    ("extra_field", "injected"),
+]
+
+
+def _mutated_space(base_space, mutation):
+    field, value = mutation
+    mutated = dict(base_space)
+    mutated[field] = value
+    return mutated
+
+
+def _drifted_synthetic_identity(mutation):
+    from vip_fvs.video_retrieval import derive_video_space_id
+
+    field, value = mutation
+    base_space = _synthetic_space()
+    old_id = derive_video_space_id(base_space)
+    if field == "runtime_identity":
+        return _synthetic_identity(space=base_space, runtime_identity=value, video_space_id=old_id)
+    if field == "video_space_id":
+        return _synthetic_identity(space=base_space, runtime_identity="rt-1", video_space_id=value)
+    return _synthetic_identity(
+        space=_mutated_space(base_space, mutation),
+        runtime_identity="rt-1",
+        video_space_id=old_id,
+    )
+
+
+@pytest.mark.parametrize("mutation", [
+    ("runtime_identity", "rt-other"),
+    ("video_space_id", "0" * 64),
+    *_SPACE_FIELD_MUTATIONS,
 ])
-def test_search_rejects_space_or_runtime_mismatch_matching_video_retrieval(tmp_path, drift):
+def test_search_rejects_space_or_runtime_mismatch_matching_video_retrieval(tmp_path, mutation):
     from vip_fvs.video_retrieval import validate_video_space_compatibility
 
-    field, value = drift
-    space = _synthetic_space()
-    runtime_identity = "rt-1"
-    video_space_id = "space-1"
-    if field == "runtime_identity":
-        runtime_identity = value
-    elif field == "video_space_id":
-        video_space_id = value
-    else:
-        space[field] = value
-
-    identity = _synthetic_identity(space=space, runtime_identity=runtime_identity, video_space_id=video_space_id)
+    identity = _drifted_synthetic_identity(mutation)
     manifest = _synthetic_manifest()
     client = _BoundClient([1.0, 0.0])
     binding = _binding_for(client)
@@ -315,6 +338,58 @@ def test_search_rejects_space_or_runtime_mismatch_matching_video_retrieval(tmp_p
         with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
             pub.search(tmp_path, "lib-1", None, client, "hello", top_k=1)
     assert client.calls == 0
+
+
+@pytest.mark.parametrize("mutation", _SPACE_FIELD_MUTATIONS)
+def test_personal_local_rejects_each_space_field_retained_or_rehashed_id(tmp_path, mutation):
+    from vip_fvs.personal_model_client import PersonalModelExecutionClient
+    from vip_fvs.personal_production import production_profile, production_release
+    from vip_fvs.video_retrieval import derive_video_space_id
+
+    prod_space, _policy, prod_runtime = production_profile()
+    old_id = derive_video_space_id(prod_space)
+    mutated = _mutated_space(prod_space, mutation)
+    manifest = _synthetic_manifest()
+    client = PersonalModelExecutionClient(tmp_path / "owner.sock", production_release(), client_id="reader")
+    try:
+        for candidate_id in (old_id, derive_video_space_id(mutated)):
+            drifted = _synthetic_identity(
+                mode="PERSONAL_LOCAL",
+                space=mutated,
+                runtime_identity=prod_runtime,
+                video_space_id=candidate_id,
+            )
+            with patch.object(pub, "completed_generation", return_value=(manifest, drifted)):
+                with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
+                    pub.search(tmp_path, "lib-1", None, client, "hello", top_k=1)
+    finally:
+        client.close()
+
+
+def test_production_binding_matches_governing_video_persistence_space_id():
+    from persistent_local_index.video_persistence import (
+        VideoBuildSpec,
+        _VIDEO_SPACE_DOMAIN,
+        _domain_sha,
+        build_video_identity,
+        canonical_json_bytes,
+    )
+    from vip_fvs.personal_production import production_profile
+    from vip_fvs.video_retrieval import derive_video_space_id
+
+    prod_space, _policy, prod_runtime = production_profile()
+    binding = pub._production_space_binding()
+    expected_id = _domain_sha(_VIDEO_SPACE_DOMAIN, canonical_json_bytes(prod_space))
+    assert binding.runtime_identity == prod_runtime
+    assert binding.canonical_space() == prod_space
+    assert binding.schema_id == "vip07.video-space.v1"
+    assert binding.d01_fingerprint == prod_space["d01_fingerprint"]
+    assert binding.video_space_id == expected_id
+    assert derive_video_space_id(prod_space) == expected_id
+
+    fixture_spec = VideoBuildSpec.synthetic_fixture()
+    fixture_identity = build_video_identity(fixture_spec)
+    assert derive_video_space_id(fixture_identity.space) == fixture_identity.video_space_id
 
 
 def test_search_rejects_unbound_synthetic_client_and_unknown_or_mismatched_modes(tmp_path):
@@ -390,8 +465,41 @@ def test_personal_local_search_delegates_space_and_norm_checks(tmp_path):
             with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
                 pub.search(tmp_path, "lib-1", None, client, "hello", top_k=1)
 
+        bad_id = _synthetic_identity(
+            mode="PERSONAL_LOCAL",
+            space=dict(prod_space),
+            runtime_identity=prod_runtime,
+            video_space_id="0" * 64,
+        )
+        with patch.object(pub, "completed_generation", return_value=(manifest, bad_id)):
+            with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
+                pub.search(tmp_path, "lib-1", None, client, "hello", top_k=1)
+
         with patch.object(pub, "completed_generation", return_value=(manifest, valid_identity)):
             with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
                 pub.search(tmp_path, "lib-1", None, _BoundClient([1.0] + [0.0] * 767), "hello", top_k=1)
     finally:
         client.close()
+
+
+def test_search_rejects_forged_noncanonical_id_and_self_consistent_altered_space(tmp_path):
+    from vip_fvs.video_retrieval import derive_video_space_id
+
+    manifest = _synthetic_manifest()
+    forged_id = "f" * 64
+    forged_identity = _synthetic_identity(video_space_id=forged_id)
+    forged_client = _BoundClient([1.0, 0.0], video_space_id=forged_id)
+    with patch.object(pub, "completed_generation", return_value=(manifest, forged_identity)):
+        with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
+            pub.search(tmp_path, "lib-1", None, forged_client, "hello", top_k=1)
+
+    altered_space = _synthetic_space(encoder_contract_id="altered-encoder")
+    rehashed_identity = _synthetic_identity(
+        space=altered_space,
+        video_space_id=derive_video_space_id(altered_space),
+    )
+    valid_client = _BoundClient([1.0, 0.0])
+    with patch.object(pub, "completed_generation", return_value=(manifest, rehashed_identity)):
+        with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
+            pub.search(tmp_path, "lib-1", None, valid_client, "hello", top_k=1)
+    assert valid_client.calls == 0

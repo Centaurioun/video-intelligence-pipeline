@@ -327,7 +327,6 @@ def validate_library_query(query, top_k):
         raise ValueError("LIBRARY_QUERY_TOO_LONG")
 
 
-_VIDEO_SPACE_DOMAIN = b"VIP07:VIDEO-SPACE:v1\x00"
 _SCORE_ERROR_MAP = {
     "VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID": "QUERY_VECTOR_INVALID",
     "VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID": "LIBRARY_VECTOR_INVALID",
@@ -337,28 +336,24 @@ _SCORE_ERROR_MAP = {
 
 
 def _binding_from_space(runtime_identity, video_space_id, space):
-    from .video_retrieval import VideoSpaceBinding
+    from .video_retrieval import video_space_binding_from_space
 
-    if not isinstance(space, dict) and not hasattr(space, "get"):
-        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-    return VideoSpaceBinding(
-        runtime_identity=runtime_identity,
-        video_space_id=video_space_id,
-        model_identity=space.get("model_identity"),
-        processor_identity=space.get("processor_identity"),
-        encoder_contract_id=space.get("encoder_contract_id"),
-        dimension=space.get("dimension"),
-        dtype=space.get("dtype"),
-        normalization_tolerance=space.get("normalization_tolerance"),
-    )
+    try:
+        return video_space_binding_from_space(
+            runtime_identity, space, video_space_id=video_space_id,
+        )
+    except ValueError as exc:
+        if str(exc) == "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE":
+            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH") from exc
+        raise
 
 
 def _production_space_binding():
     from .personal_production import production_profile
+    from .video_retrieval import video_space_binding_from_space
 
     space, _policy, runtime_identity = production_profile()
-    video_space_id = hashlib.sha256(_VIDEO_SPACE_DOMAIN + canonical_bytes(space)).hexdigest()
-    return _binding_from_space(runtime_identity, video_space_id, space)
+    return video_space_binding_from_space(runtime_identity, space)
 
 
 def _synthetic_client_binding(client):
@@ -367,9 +362,12 @@ def _synthetic_client_binding(client):
     explicit = getattr(client, "video_space_binding", None)
     if isinstance(explicit, VideoSpaceBinding):
         return explicit
+    video_space_id = getattr(client, "video_space_id", None)
+    if video_space_id is None:
+        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
     return _binding_from_space(
         getattr(client, "runtime_identity", None),
-        getattr(client, "video_space_id", None),
+        video_space_id,
         getattr(client, "space", None),
     )
 
