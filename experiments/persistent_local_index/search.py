@@ -56,6 +56,7 @@ from persistent_local_index.segment_search import (
     open_vector_matrix,
     score_query_batch,
     validate_vector_backing,
+    verify_attestation_for_spec,
 )
 from persistent_local_index.segments import SegmentedVectorMatrix
 from persistent_local_index.storage import (
@@ -853,18 +854,12 @@ def query_generation(
         raise ValueError("GENERATION_ATTESTATION_REQUIRED")
     from persistent_local_index.generation_provenance import verify_generation_attestation
 
-    def _verifier(paths: GenerationPaths, digest: str) -> object:
-        # Schema v3 hot-path validates attested Merkle root + metadata + segment stat
-        # without upfront full-segment hashing; streaming SHA-256 verification during
-        # scoring is enabled via verify_segments_on_read=True.
-        if live_spec.schema_version == 3:
-            return verify_generation_attestation(paths, digest, verify_segment_bytes=False)
-        return verify_generation_attestation(paths, digest)
-
     return _query_generation_with_verifier(
         index_root, live_spec, texts, text_embedder, top_k=top_k,
         expected_attestation_sha256=expected_attestation_sha256,
-        attestation_verifier=_verifier,
+        attestation_verifier=lambda paths, digest: verify_attestation_for_spec(
+            verify_generation_attestation, paths, live_spec, digest
+        ),
         verify_segments_on_read=verify_segments_on_read,
     )
 
@@ -1604,12 +1599,9 @@ def query_generation_with_locations(
     )
     with root_context:
         with WriterLock.existing_shared(paths.lock):
-            if live_spec.schema_version == 3:
-                verify_generation_attestation(
-                    paths, expected_attestation_sha256, verify_segment_bytes=False
-                )
-            else:
-                verify_generation_attestation(paths, expected_attestation_sha256)
+            verify_attestation_for_spec(
+                verify_generation_attestation, paths, live_spec, expected_attestation_sha256
+            )
             return _query_generation_with_locations_locked(
                 index_root, live_spec, texts, text_embedder, top_k=top_k,  # type: ignore[arg-type]
                 verify_segments_on_read=verify_segments_on_read,

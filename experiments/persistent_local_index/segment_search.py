@@ -116,3 +116,15 @@ def score_query_batch(
         else score_fn(matrix, query_matrix[0])
     )
     return [first, *(score_fn(matrix, query_matrix[i]) for i in range(1, count))]
+
+
+def verify_attestation_for_spec(
+    verify_fn: Callable,
+    paths: GenerationPaths,
+    spec: GenerationSpec,
+    expected_attestation_sha256: str,
+) -> object:
+    """Verify generation attestation using O(delta) segment checks for schema v3."""
+    if spec.schema_version == 3:
+        return verify_fn(paths, expected_attestation_sha256, verify_segment_bytes=False)
+    return verify_fn(paths, expected_attestation_sha256)
