@@ -1,0 +1,425 @@
+"""Isolated packaging, install, restart, and rollback rehearsal tests (F24)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import plistlib
+import shutil
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from vip_runtime import build_release as builder  # noqa: E402
+from vip_runtime import launch, runtime_release  # noqa: E402
+
+
+def _git(repo: Path, *args: str) -> str:
+    result = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip()
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _make_executable(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    os.chmod(path, 0o755)
+
+
+def _create_rehearsal_repo(repo: Path) -> list[tuple[str, str]]:
+    repo.mkdir(parents=True, exist_ok=True)
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "rehearsal@example.invalid")
+    _git(repo, "config", "user.name", "Rehearsal")
+
+    # Copy actual vip_runtime scripts from the worktree.
+    for rel in (
+        "scripts/vip_runtime/__init__.py",
+        "scripts/vip_runtime/build_release.py",
+        "scripts/vip_runtime/runtime_release.py",
+        "scripts/vip_runtime/launch.py",
+        "scripts/vip_runtime/launchers/vip-runtime.sh",
+    ):
+        dst = repo / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO_ROOT / rel, dst)
+        if rel.endswith(".sh"):
+            os.chmod(dst, 0o755)
+
+    # Copy real terminology catalog + ballet_terminology_v1.json from the worktree.
+    for rel in (
+        "src/vip_fvs/query_modality.py",
+        "src/vip_fvs/terminology_catalog.py",
+        "src/vip_fvs/data/ballet_terminology_v1.json",
+    ):
+        dst = repo / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO_ROOT / rel, dst)
+
+    def write_files(version: str) -> tuple[str, str]:
+        entrypoint_body = (
+            "import json, pathlib, sys\n"
+            "from vip_fvs import terminology_catalog\n"
+            "if __name__ == '__main__':\n"
+            "    res = terminology_catalog.resolve_terms('arabesk')\n"
+            "    print(json.dumps({\n"
+            f"        'version': '{version}',\n"
+            "        'module': __name__ if '__spec__' not in globals() or __spec__ is None else __spec__.name,\n"
+            "        'file': str(pathlib.Path(__file__).resolve()),\n"
+            "        'catalog_version': terminology_catalog.CATALOG_VERSION,\n"
+            "        'canonical_terms': list(res.canonical_terms),\n"
+            "    }, sort_keys=True))\n"
+        )
+        files = {
+            "src/vip_fvs/__init__.py": f"__version__ = '{version}'\n",
+            "src/vip_fvs/bridge.py": entrypoint_body,
+            "src/vip_fvs/mcp_server.py": entrypoint_body,
+            "src/vip_fvs/personal_local_model_worker.py": "WORKER = True\n",
+            "src/vip_fvs/source_adapter.py": "ADAPTER = True\n",
+            "src/vip_fvs/data/unrelated_scratch.json": "{\"ignore\": true}\n",
+            "src/gate0/canonical_json.py": "def canonical(): return True\n",
+            "src/gate3/authority.py": "AUTHORITY = True\n",
+            "experiments/persistent_local_index/__init__.py": "\n",
+            "schemas/gate0/config.json": "{}\n",
+            "config/runtime/eg2-mps-py313-darwin-arm64-v2.json": "{}\n",
+            "requirements/vip04-mcp.in": "# stdlib rehearsal\n",
+            "requirements/vip04-mcp.lock": "# stdlib rehearsal\n",
+            "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock": "# stdlib rehearsal\n",
+            "tests/ignored.py": "DO_NOT_SHIP = True\n",
+        }
+        for rel, content in files.items():
+            target = repo / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-qm", f"release {version}")
+        return _git(repo, "rev-parse", "HEAD"), _git(repo, "rev-parse", "HEAD^{tree}")
+
+    return [write_files("v1"), write_files("v2")]
+
+
+def _setup_isolated_workspace(tmp_path: Path) -> dict[str, Path]:
+    workspace = tmp_path / "vip_workspace"
+    fake_home = tmp_path / "fake_home"
+    fake_home.mkdir(parents=True, exist_ok=True)
+    (workspace / "runtime/releases").mkdir(parents=True, exist_ok=True)
+    (workspace / "config").mkdir(parents=True, exist_ok=True)
+    (workspace / "personal").mkdir(parents=True, exist_ok=True)
+    (workspace / "indexes").mkdir(parents=True, exist_ok=True)
+
+    python_exe = Path(sys.executable).absolute()
+    (workspace / "config/python-executable").write_text(str(python_exe) + "\n", encoding="utf-8")
+
+    bin_dir = tmp_path / "bin"
+    ffmpeg = bin_dir / "ffmpeg"
+    ffprobe = bin_dir / "ffprobe"
+    _make_executable(ffmpeg, "#!/bin/sh\nexit 0\n")
+    _make_executable(ffprobe, "#!/bin/sh\nexit 0\n")
+
+    # Realistic user data: SQLite collections database + MCP client config.
+    collections_db = workspace / "indexes/collections.sqlite3"
+    conn = sqlite3.connect(collections_db)
+    try:
+        conn.execute(
+            "CREATE TABLE collections (id TEXT PRIMARY KEY, title TEXT NOT NULL)"
+        )
+        conn.execute(
+            "CREATE TABLE window_references (id TEXT PRIMARY KEY, collection_id TEXT NOT NULL, start_pts INTEGER NOT NULL)"
+        )
+        conn.execute("INSERT INTO collections (id, title) VALUES ('col-1', 'Ballet Rehearsal')")
+        conn.execute("INSERT INTO window_references (id, collection_id, start_pts) VALUES ('win-1', 'col-1', 90000)")
+        conn.commit()
+    finally:
+        conn.close()
+
+    mcp_config = workspace / "config/mcp-client.json"
+    mcp_config.write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "vip-discovery": {
+                        "command": "/bin/sh",
+                        "args": [str(workspace / "runtime/current/launchers/vip-runtime.sh"), "mcp"],
+                        "env": {"VIP_WORKSPACE": str(workspace)},
+                    }
+                }
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    runtime_config = {
+        "python_executable": str(python_exe),
+        "dependencies": [{"module": "sqlite3"}, {"module": "json"}],
+        "models": [],
+        "ffmpeg_path": str(ffmpeg),
+        "ffprobe_path": str(ffprobe),
+        "user_data_paths": {
+            "collections_db": str(collections_db),
+            "mcp_config": str(mcp_config),
+        },
+        "delivery_pins": {
+            "manifest": "0" * 64,
+            "python": _sha256_bytes(python_exe.read_bytes()),
+            "ffmpeg": _sha256_bytes(ffmpeg.read_bytes()),
+            "ffprobe": _sha256_bytes(ffprobe.read_bytes()),
+        },
+    }
+    (workspace / "config/runtime.json").write_text(
+        json.dumps(runtime_config, indent=2) + "\n", encoding="utf-8"
+    )
+
+    return {
+        "workspace": workspace,
+        "fake_home": fake_home,
+        "python_exe": python_exe,
+        "collections_db": collections_db,
+        "mcp_config": mcp_config,
+        "mps_lock": workspace / "personal/mps.lock",
+    }
+
+
+def _launch_surface(workspace: Path, fake_home: Path, *args: str) -> str:
+    env = {
+        "HOME": str(fake_home),
+        "VIP_WORKSPACE": str(workspace),
+        "PATH": "/usr/bin:/bin",
+        "LANG": "en_US.UTF-8",
+        "PYTHONPATH": "/nonexistent/must_be_stripped",
+    }
+    proc = subprocess.run(
+        ["/bin/sh", str(workspace / "runtime/current/launchers/vip-runtime.sh"), *args],
+        cwd=workspace,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert proc.returncode == 0, f"launcher {args} failed: stdout={proc.stdout!r} stderr={proc.stderr!r}"
+    return proc.stdout
+
+
+def test_full_packaging_install_restart_and_rollback_rehearsal(tmp_path: Path) -> None:
+    repo = tmp_path / "source_repo"
+    (commit_v1, tree_v1), (commit_v2, tree_v2) = _create_rehearsal_repo(repo)
+    ws = _setup_isolated_workspace(tmp_path)
+    workspace = ws["workspace"]
+    fake_home = ws["fake_home"]
+    python_exe = ws["python_exe"]
+    collections_db = ws["collections_db"]
+    mcp_config = ws["mcp_config"]
+    mps_lock = ws["mps_lock"]
+
+    expected_db_bytes = collections_db.read_bytes()
+    expected_mcp_bytes = mcp_config.read_bytes()
+    expected_terminology_sha = _sha256_bytes(
+        (REPO_ROOT / "src/vip_fvs/data/ballet_terminology_v1.json").read_bytes()
+    )
+
+    # 1. Build + activate v1 release.
+    stage_v1 = workspace / "runtime/releases/.stage-v1"
+    manifest_v1 = builder.build_release(repo, commit_v1, tree_v1, stage_v1)
+    assert manifest_v1["files"]["application/src/vip_fvs/data/ballet_terminology_v1.json"] == expected_terminology_sha
+    assert "application/src/vip_fvs/data/unrelated_scratch.json" not in manifest_v1["files"]
+    assert "application/tests/ignored.py" not in manifest_v1["files"]
+
+    r1 = runtime_release.activate_release(
+        workspace, stage_v1, python_executable=python_exe, mps_lock_path=mps_lock
+    )
+    assert (workspace / "runtime/current").resolve() == r1.resolve()
+    resolved_v1 = runtime_release.resolve_current(workspace)
+    assert resolved_v1.release_id == manifest_v1["release_id"]
+    launch.verify_delivery(workspace, r1, resolved_v1)
+
+    info_v1 = json.loads(_launch_surface(workspace, fake_home, "info"))
+    assert info_v1["release_id"] == manifest_v1["release_id"]
+    for surface in ("desktop", "mcp"):
+        payload = json.loads(_launch_surface(workspace, fake_home, surface))
+        assert payload["version"] == "v1"
+        assert Path(payload["file"]).resolve().is_relative_to(r1.resolve())
+        assert "arabesque" in payload["canonical_terms"]
+
+    # 2. Build + activate v2 release (upgrade), verify restart picks up v2.
+    stage_v2 = workspace / "runtime/releases/.stage-v2"
+    manifest_v2 = builder.build_release(repo, commit_v2, tree_v2, stage_v2)
+    r2 = runtime_release.activate_release(
+        workspace, stage_v2, python_executable=python_exe, mps_lock_path=mps_lock
+    )
+    assert r1.is_dir() and r2.is_dir()
+    assert (workspace / "runtime/current").resolve() == r2.resolve()
+    resolved_v2 = runtime_release.resolve_current(workspace)
+    assert resolved_v2.release_id == manifest_v2["release_id"]
+    launch.verify_delivery(workspace, r2, resolved_v2)
+
+    info_v2 = json.loads(_launch_surface(workspace, fake_home, "info"))
+    assert info_v2["release_id"] == manifest_v2["release_id"]
+    for surface in ("desktop", "mcp"):
+        payload = json.loads(_launch_surface(workspace, fake_home, surface))
+        assert payload["version"] == "v2"
+        assert Path(payload["file"]).resolve().is_relative_to(r2.resolve())
+        assert "arabesque" in payload["canonical_terms"]
+
+    # Verify user data & MCP config preserved after upgrade.
+    assert collections_db.read_bytes() == expected_db_bytes
+    assert mcp_config.read_bytes() == expected_mcp_bytes
+
+    # 3. Rollback to v1, verify restart picks up v1 and user data remains intact.
+    rolled = runtime_release.rollback_release(workspace, r1.name, mps_lock_path=mps_lock)
+    assert rolled == r1.resolve()
+    assert (workspace / "runtime/current").resolve() == r1.resolve()
+    assert r2.is_dir()
+    resolved_back = runtime_release.resolve_current(workspace)
+    assert resolved_back.release_id == manifest_v1["release_id"]
+    launch.verify_delivery(workspace, r1, resolved_back)
+
+    for surface in ("desktop", "mcp"):
+        payload = json.loads(_launch_surface(workspace, fake_home, surface))
+        assert payload["version"] == "v1"
+        assert Path(payload["file"]).resolve().is_relative_to(r1.resolve())
+        assert "arabesque" in payload["canonical_terms"]
+
+    assert collections_db.read_bytes() == expected_db_bytes
+    assert mcp_config.read_bytes() == expected_mcp_bytes
+    conn = sqlite3.connect(collections_db)
+    try:
+        rows = conn.execute("SELECT id, title FROM collections").fetchall()
+        win_rows = conn.execute("SELECT id, start_pts FROM window_references").fetchall()
+    finally:
+        conn.close()
+    assert rows == [("col-1", "Ballet Rehearsal")]
+    assert win_rows == [("win-1", 90000)]
+
+
+def test_build_release_closure_includes_worktree_and_m1b_surfaces(tmp_path: Path) -> None:
+    tracked = subprocess.check_output(
+        [
+            "git",
+            "-C",
+            str(REPO_ROOT),
+            "ls-tree",
+            "-r",
+            "--name-only",
+            "HEAD",
+            "--",
+            "src/vip_fvs/",
+            "src/gate0/",
+            "src/gate1/",
+            "src/gate2/",
+            "src/gate3/",
+            "experiments/persistent_local_index/",
+        ],
+        text=True,
+    ).splitlines()
+    for path in tracked:
+        if path.startswith("experiments/persistent_local_index/tests/"):
+            assert not builder._allowed(path), f"test file should be excluded: {path}"
+        else:
+            assert builder._allowed(path), f"runtime source file unexpectedly excluded: {path}"
+
+    assert builder._allowed("src/vip_fvs/data/ballet_terminology_v1.json")
+    assert not builder._allowed("src/vip_fvs/data/other_unpinned.json")
+
+    # Verify M1B paths that will land before final integration are also allowlisted.
+    for m1b_path in (
+        "src/vip_fvs/bridge.py",
+        "src/vip_fvs/mcp_server.py",
+        "src/vip_fvs/mcp_tools.py",
+        "src/vip_fvs/personal_delivery.py",
+        "src/vip_fvs/personal_library_management.py",
+        "src/vip_fvs/personal_preview_adapter.py",
+        "src/vip_fvs/collections.py",
+        "src/vip_fvs/desktop_workspace.py",
+        "src/vip_fvs/discovery_service.py",
+        "src/vip_fvs/multi_query.py",
+        "src/vip_fvs/hybrid_retrieval.py",
+        "src/vip_fvs/hybrid_product_serving.py",
+        "requirements/vip04-mcp.in",
+        "requirements/vip04-mcp.lock",
+    ):
+        assert builder._allowed(m1b_path), f"M1B path excluded by build_release allowlist: {m1b_path}"
+
+    # Verify fail-closed guard if terminology_catalog.py is present without ballet_terminology_v1.json.
+    repo = tmp_path / "broken_repo"
+    _create_rehearsal_repo(repo)
+    (repo / "src/vip_fvs/data/ballet_terminology_v1.json").unlink()
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "drop ballet terminology json")
+    commit = _git(repo, "rev-parse", "HEAD")
+    tree = _git(repo, "rev-parse", "HEAD^{tree}")
+    with pytest.raises(builder.ReleaseBuildError, match="ballet_terminology_v1.json"):
+        builder.build_release(repo, commit, tree, tmp_path / "out")
+
+
+def test_build_app_sh_and_plist_contract_checks(tmp_path: Path) -> None:
+    build_app = REPO_ROOT / "apps/macos/VIPDesktop/build_app.sh"
+    stage_b = REPO_ROOT / "scripts/stage-b-build-app.sh"
+    info_plist = REPO_ROOT / "apps/macos/VIPDesktop/Resources/Info.plist"
+
+    sh_syntax = subprocess.run(["/bin/sh", "-n", str(build_app)], capture_output=True, text=True)
+    assert sh_syntax.returncode == 0, sh_syntax.stderr
+    bash_syntax = subprocess.run(["/bin/bash", "-n", str(stage_b)], capture_output=True, text=True)
+    assert bash_syntax.returncode == 0, bash_syntax.stderr
+
+    help_probe = subprocess.run(
+        ["/bin/sh", str(build_app), "--help"],
+        capture_output=True,
+        text=True,
+    )
+    assert help_probe.returncode == 2
+    assert "Unknown option: --help" in help_probe.stderr
+
+    raw_plist = info_plist.read_text(encoding="utf-8")
+    assert "VIPDiscoveryQualification" not in raw_plist
+    parsed = plistlib.loads(info_plist.read_bytes())
+    assert parsed["CFBundleName"] == "VIP Discovery"
+    assert parsed["CFBundleDisplayName"] == "VIP Discovery"
+    assert parsed["CFBundleExecutable"] == "VIPDesktop"
+    assert "VIPDiscoveryWorkspace" not in parsed
+
+    script_text = build_app.read_text(encoding="utf-8")
+    for token in (
+        "--workspace",
+        "--out",
+        "--codesign-identity",
+        "PlistBuddy",
+        ":VIPDiscoveryWorkspace",
+        'codesign --force --sign "$SIGN_ID" --deep "$APP_BUNDLE"',
+        'codesign --verify --deep --strict "$APP_BUNDLE"',
+    ):
+        assert token in script_text
+
+    # Isolated PlistBuddy VIPDiscoveryWorkspace injection check inside tmp_path.
+    plist_copy = tmp_path / "Info.plist"
+    shutil.copyfile(info_plist, plist_copy)
+    isolated_workspace = str(tmp_path / "vip_workspace")
+    subprocess.run(
+        ["/usr/libexec/PlistBuddy", "-c", "Delete :VIPDiscoveryWorkspace", str(plist_copy)],
+        check=False,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["/usr/libexec/PlistBuddy", "-c", f"Add :VIPDiscoveryWorkspace string {isolated_workspace}", str(plist_copy)],
+        check=True,
+        capture_output=True,
+    )
+    injected = plistlib.loads(plist_copy.read_bytes())
+    assert injected["VIPDiscoveryWorkspace"] == isolated_workspace
