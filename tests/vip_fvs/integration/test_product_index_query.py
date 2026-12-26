@@ -418,8 +418,8 @@ def test_supported_cli_indexes_then_queries_persisted_fixture_in_fresh_processes
     ], cwd=repo, env=env, capture_output=True, text=True, check=False)
     assert refused.returncode != 0
     refused_payload = json.loads(refused.stdout)
-    assert refused_payload["error_code"] == "MANIFEST_MISSING"
-    assert refused_payload["error"] == "MANIFEST_MISSING"
+    assert refused_payload["error_code"] == "SEMANTIC_SPACE_MISMATCH"
+    assert refused_payload["error"] == "SEMANTIC_SPACE_MISMATCH"
     assert "error_detail" not in refused_payload
     assert str(index_root) not in refused.stdout
 
@@ -974,4 +974,47 @@ def test_query_local_product_aligns_candidate_metadata_and_validates_thumbnail_s
     assert cli.main(["query-local", "--query", "harbor", "--index-root", str(tmp_path / "index"), "--fake-embedder"]) == 1
     err_payload = json.loads(capsys.readouterr().out)
     assert err_payload["error_code"] == "MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED"
+
+
+def test_query_local_refuses_mismatched_sibling_generation_space_with_structured_code(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Querying an existing index with a mismatched profile emits SEMANTIC_SPACE_MISMATCH."""
+    from types import SimpleNamespace
+    import vip_fvs.cli as cli
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+    profile = _v2_base_profile_payload()
+    profile["device_backend"] = "pytorch-cpu"
+    profile_path = tmp_path / "profile.json"
+    profile_path.write_text(json.dumps(profile), encoding="utf-8")
+    mismatched_path = tmp_path / "mismatched-profile.json"
+    mismatched_path.write_text(json.dumps(dict(profile, frozen_revision="2" * 40)), encoding="utf-8")
+
+    args = SimpleNamespace(
+        fake_embedder=True, model_profile_json=str(profile_path),
+        model_root=None, model_identity=None, model_revision=None,
+        weights_sha256=None, device_backend=None,
+    )
+    runtime, _ = cli._product_runtime(args, index_operation=False)
+    spec = PersistentLocalSemanticIndexEngine().build_generation_spec(runtime.semantic_space)
+    index_root = tmp_path / "persistent-index"
+    gen_dir = index_root / "generations" / spec.generation_id
+    gen_dir.mkdir(parents=True)
+    (gen_dir / "manifest.json").write_text(
+        json.dumps({"generation_id": spec.generation_id, "space": dataclasses.asdict(spec.space)}),
+        encoding="utf-8",
+    )
+
+    rc = cli.main([
+        "query-local", "--query", "red scene", "--index-root", str(index_root),
+        "--fake-embedder", "--model-profile-json", str(mismatched_path),
+    ])
+    assert rc == 1
+    out = capsys.readouterr().out
+    payload = json.loads(out)
+    assert payload["error_code"] == "SEMANTIC_SPACE_MISMATCH"
+    assert payload["error"] == "SEMANTIC_SPACE_MISMATCH"
+    assert "error_detail" not in payload
+    assert str(index_root) not in out
 
