@@ -7,7 +7,6 @@ from fractions import Fraction
 import math
 from pathlib import Path
 import re
-import stat
 from typing import Any, Literal, Sequence
 
 from gate0.inventory import InventoryPayload
@@ -19,7 +18,13 @@ from ._attestation_dispatch import (
     validate_expected_attestation_sha256,
 )
 from ._manifest_binding import CallScopedOccurrenceCache, resolve_manifest_lookup
+from ._retrieval_preflight import resolve_generation_spec, resolve_index_root_path
 from .multi_source_index import _check_manifest_binding
+from .pilot_authorization import (
+    PilotAuthorization,
+    require_runtime_retrieval_authorization,
+    require_runtime_retrieval_mode,
+)
 from .reels_contracts import (
     MULTI_SOURCE_HIT_STREAM_MISMATCH,
     MULTI_SOURCE_LOCATION_SET_MISMATCH,
@@ -162,6 +167,7 @@ def retrieve_multi_source(
     source_manifest_paths: Sequence[str | Path] = (),
     allowed_inventory_root: str | Path | None = None,
     expected_attestation_sha256: str | None = None,
+    authorization: PilotAuthorization | None = None,
 ) -> MultiSourceRetrievalResult:
     """Query the current semantic generation and bind every hit to ``manifest``.
 
@@ -191,6 +197,7 @@ def retrieve_multi_source(
         raise ValueError("SEMANTIC_SPACE_REQUIRED")
     if semantic_space != runtime.semantic_space:
         raise ValueError("SEMANTIC_SPACE_RUNTIME_MISMATCH")
+    require_runtime_retrieval_mode(runtime.fake, authorization)
     if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
         raise ValueError("INVALID_TOP_K")
     validate_expected_attestation_sha256(expected_attestation_sha256)
@@ -202,26 +209,9 @@ def retrieve_multi_source(
     ):
         raise ValueError("ENGINE_QUERY_REQUIRED")
 
-    root_path = Path(index_root)
-    try:
-        root_lstat = root_path.lstat()
-    except FileNotFoundError:
-        root_lstat = None
-    if root_lstat is not None:
-        if stat.S_ISLNK(root_lstat.st_mode):
-            raise ValueError("INDEX_ROOT_SYMLINK_REFUSED")
-        if not stat.S_ISDIR(root_lstat.st_mode):
-            raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
-
-    spec = engine.build_generation_spec(semantic_space)
-    if getattr(spec, "space", None) != semantic_space:
-        raise ValueError("GENERATION_SEMANTIC_SPACE_MISMATCH")
-    generation_id = getattr(spec, "generation_id", None)
-    space_id = getattr(spec, "space_id", None)
-    if not isinstance(generation_id, str) or not generation_id:
-        raise ValueError("ENGINE_GENERATION_ID_MISSING")
-    if not isinstance(space_id, str) or not space_id:
-        raise ValueError("ENGINE_SPACE_ID_MISSING")
+    root_path = resolve_index_root_path(index_root)
+    spec, generation_id, space_id = resolve_generation_spec(engine, semantic_space)
+    require_runtime_retrieval_authorization(runtime, authorization, root_path, space_id)
     _check_manifest_binding(root_path, resolved_manifest, generation_id, space_id)
     query_request = EngineQueryRequest(
         root_path=root_path,

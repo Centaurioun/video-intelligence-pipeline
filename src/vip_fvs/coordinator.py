@@ -8,7 +8,14 @@ from typing import Any, Callable, Mapping, Protocol, Sequence
 from . import local_semantic
 from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
                                SyntheticPreflightContext, require_synthetic_preflight)
-from .pilot_authorization import PilotAuthorizationError, load_pilot_authorization, require_pilot_authorization
+from .pilot_authorization import (
+    PilotAuthorization,
+    PilotAuthorizationError,
+    load_pilot_authorization,
+    require_pilot_authorization,
+    require_runtime_retrieval_authorization,
+    require_runtime_retrieval_mode,
+)
 from .semantic_index import SemanticIndexEngine, SemanticSpace
 
 
@@ -308,15 +315,18 @@ def query_local_index(
     semantic_space: SemanticSpace,
     engine: SemanticIndexEngine,
     top_k: int = 5,
+    authorization: PilotAuthorization | None = None,
 ) -> dict[str, Any]:
     """Query an existing local generation without accepting a source path."""
     checked = _checked_product_inputs(runtime, semantic_space)
+    require_runtime_retrieval_mode(checked.fake, authorization)
     if top_k < 1:
         raise ValueError("INVALID_TOP_K")
     texts = [str(query)] if isinstance(query, str) else [str(item) for item in query]
     if not texts or any(not text.strip() for text in texts):
         raise ValueError("NO_QUERIES")
     spec = _generation_spec(engine, semantic_space)
+    require_runtime_retrieval_authorization(checked, authorization, Path(index_root), spec.space_id)
     results = engine.query(Path(index_root), spec, texts, checked.text_embedder, top_k=top_k)
     hits = [_record(hit) for text in texts for hit in results[text]]
     return {

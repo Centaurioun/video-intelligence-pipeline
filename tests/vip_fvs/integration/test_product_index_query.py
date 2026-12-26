@@ -864,3 +864,135 @@ def test_index_local_loader_uses_pinned_authorization_when_path_is_replaced(
     assert loaded.source_path == source_a.resolve()
     assert len(received_paths) == 1
     assert str(received_paths[0]).startswith("/dev/fd/")
+
+
+def _make_query_authorization(
+    tmp_path: Path,
+    *,
+    index_root: Path,
+    space: SemanticSpace,
+    space_id: str,
+    **overrides,
+):
+    from vip_fvs.pilot_authorization import load_pilot_authorization
+
+    source = tmp_path / "auth-source.mp4"
+    if not source.exists():
+        source.write_bytes(b"synthetic retrieval auth fixture")
+    record = {
+        "source_path": str(source.resolve()),
+        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "purpose": "synthetic retrieval test",
+        "model_root": str((tmp_path / "model").resolve()),
+        "model_revision": space.frozen_revision,
+        "weights_sha256": space.weights_sha256,
+        "runtime_root": str((tmp_path / "runtime").resolve()),
+        "index_root": str(index_root.resolve()),
+        "output_root": str((tmp_path / "output").resolve()),
+        "allowed_stages": ["decode", "embed", "index", "query"],
+        "authorization_id": "auth:direct-query-local",
+        "source_revision_id": "rev:direct-query-local",
+        "query_digest": "1" * 64,
+        "semantic_space_id": space_id,
+        "model_identity": space.model_identity,
+        "index_digest": hashlib.sha256(
+            json.dumps(str(index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest(),
+        "local_only": True,
+        "expires_at": "2999-01-01T00:00:00+00:00",
+        "revoked": False,
+        "selected_stream_index": 0,
+        "policy_digest": "3" * 64,
+        "scope_digest": "5" * 64,
+    }
+    record.update(overrides)
+    body = {k: v for k, v in record.items() if k != "record_digest"}
+    record["record_digest"] = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    auth_path = tmp_path / "direct-query-auth.json"
+    auth_path.write_text(json.dumps(record), encoding="utf-8")
+    return load_pilot_authorization(auth_path)
+
+
+def test_direct_query_local_index_enforces_real_mode_authorization_and_rejects_fake_mix(tmp_path: Path) -> None:
+    import vip_fvs.coordinator as coordinator
+    from vip_fvs.local_semantic import checked_runtime
+    from vip_fvs.pilot_authorization import PilotAuthorizationError
+
+    index_root = tmp_path / "index"
+    engine = CountingEngine()
+    real_runtime = checked_runtime(
+        image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
+        text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+        semantic_space=_space(),
+        fake=False,
+        runtime_identity="real-test-runtime",
+    )
+    fake_rt = _runtime()
+    valid_auth = _make_query_authorization(
+        tmp_path, index_root=index_root, space=_space(), space_id=engine.spec.space_id
+    )
+
+    # Direct real-mode call without authorization fails closed before engine.query.
+    with pytest.raises(PilotAuthorizationError, match="PILOT_AUTHORIZATION_REQUIRED"):
+        coordinator.query_local_index(
+            index_root, "harbor", runtime=real_runtime, semantic_space=_space(), engine=engine, top_k=1
+        )
+    assert engine.query_calls == []
+
+    # Direct real-mode call with valid scope-matched authorization succeeds.
+    result = coordinator.query_local_index(
+        index_root, "harbor", runtime=real_runtime, semantic_space=_space(),
+        engine=engine, top_k=1, authorization=valid_auth,
+    )
+    assert result["generation_id"] == engine.spec.generation_id
+    assert len(engine.query_calls) == 1
+
+    # Direct fake-mode call rejects mixed real authorization before engine.query.
+    engine.query_calls.clear()
+    with pytest.raises(PilotAuthorizationError, match="FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS"):
+        coordinator.query_local_index(
+            index_root, "harbor", runtime=fake_rt, semantic_space=_space(),
+            engine=engine, top_k=1, authorization=valid_auth,
+        )
+    assert engine.query_calls == []
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected_code"),
+    [
+        ({"revoked": True}, "PILOT_AUTHORIZATION_REVOKED"),
+        ({"expires_at": "2020-01-01T00:00:00+00:00"}, "PILOT_AUTHORIZATION_EXPIRED"),
+        ({"allowed_stages": ["decode", "embed", "index"]}, "PILOT_AUTHORIZATION_OPERATION_SCOPE_MISMATCH"),
+        ({"semantic_space_id": "wrong-space-id"}, "PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH"),
+        ({"index_digest": "0" * 64}, "PILOT_AUTHORIZATION_INDEX_DIGEST_MISMATCH"),
+        ({"model_identity": "wrong-model"}, "PILOT_AUTHORIZATION_MODEL_IDENTITY_MISMATCH"),
+    ],
+)
+def test_direct_query_local_index_rejects_invalid_real_authorization_before_engine_query(
+    tmp_path: Path, overrides: dict[str, object], expected_code: str
+) -> None:
+    import vip_fvs.coordinator as coordinator
+    from vip_fvs.local_semantic import checked_runtime
+    from vip_fvs.pilot_authorization import PilotAuthorizationError
+
+    index_root = tmp_path / "index"
+    engine = CountingEngine()
+    real_runtime = checked_runtime(
+        image_embedder=lambda paths: np.ones((len(paths), 2), dtype=np.float32),
+        text_embedder=lambda texts: np.ones((len(texts), 2), dtype=np.float32),
+        semantic_space=_space(),
+        fake=False,
+    )
+    bad_auth = _make_query_authorization(
+        tmp_path, index_root=index_root, space=_space(), space_id=engine.spec.space_id, **overrides
+    )
+
+    with pytest.raises(PilotAuthorizationError, match=expected_code):
+        coordinator.query_local_index(
+            index_root, "harbor", runtime=real_runtime, semantic_space=_space(),
+            engine=engine, top_k=1, authorization=bad_auth,
+        )
+    assert engine.query_calls == []
+

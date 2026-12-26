@@ -679,6 +679,10 @@ def _add_query_multi_subparser(subparsers: argparse._SubParsersAction[argparse.A
     query_multi.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
     query_multi.add_argument("--model-profile-json", default=None,
                              help="closed profile identity for an explicitly fake synthetic query")
+    query_multi.add_argument("--pilot-authorization", default=None,
+                             help="exact owner authorization artifact (required for real mode)")
+    query_multi.add_argument("--output-root", default=None,
+                             help="authorization-bound local output root (required for real mode)")
     query_multi.add_argument("--model-root", default=None)
     query_multi.add_argument("--model-identity", default=None)
     query_multi.add_argument("--model-revision", default=None)
@@ -890,7 +894,9 @@ def _load_product_authorization(path: str | Path | None) -> Any:
     from .pilot_authorization import PilotAuthorizationError
     from .coordinator import load_index_local_authorization
     try:
-        return load_index_local_authorization(Path(path))
+        candidate = Path(path)
+        _validate_cli_input_file_nofollow(candidate, "PILOT_AUTHORIZATION")
+        return load_index_local_authorization(candidate)
     except (OSError, ValueError, PilotAuthorizationError) as exc:
         raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
 
@@ -906,16 +912,13 @@ def _apply_authorized_model_defaults(args: Any, authorization: Any) -> None:
 
 def _require_product_model_inputs(args: Any, *, index_operation: bool) -> Any:
     required = {
+        "--pilot-authorization": getattr(args, "pilot_authorization", None),
+        "--output-root": getattr(args, "output_root", None),
         "--model-root": args.model_root,
         "--model-identity": args.model_identity,
         "--model-revision": args.model_revision,
         "--weights-sha256": args.weights_sha256,
     }
-    if index_operation:
-        required.update({
-            "--pilot-authorization": getattr(args, "pilot_authorization", None),
-            "--output-root": getattr(args, "output_root", None),
-        })
     missing = [name for name, value in required.items() if not value]
     if missing:
         raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:" + ",".join(missing))
@@ -974,19 +977,17 @@ def _validate_index_product_authorization(
 def _validate_query_product_authorization(
     args: Any, authorization: Any, model_contract: Any
 ) -> None:
-    from .pilot_authorization import PilotAuthorizationError, _same_path, require_snapshot_lifecycle
+    from .pilot_authorization import PilotAuthorizationError, require_retrieval_authorization
     try:
-        require_snapshot_lifecycle(authorization, required_stages={"query"})
-        if getattr(args, "index_root", None) and not _same_path(authorization.index_root, Path(args.index_root)):
-            raise ValueError("PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
-        if args.output_root and not _same_path(authorization.output_root, Path(args.output_root)):
-            raise ValueError("PILOT_AUTHORIZATION_OUTPUT_ROOT_MISMATCH")
-        if not _same_path(authorization.model_root, model_contract.model_root):
-            raise ValueError("PILOT_AUTHORIZATION_MODEL_ROOT_MISMATCH")
-        if model_contract.model_revision != authorization.model_revision:
-            raise ValueError("PILOT_AUTHORIZATION_MODEL_REVISION_MISMATCH")
-        if model_contract.weights_sha256 != authorization.weights_sha256:
-            raise ValueError("PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH")
+        require_retrieval_authorization(
+            authorization,
+            index_root=Path(args.index_root),
+            output_root=Path(args.output_root),
+            model_root=model_contract.model_root,
+            model_identity=args.model_identity,
+            model_revision=model_contract.model_revision,
+            weights_sha256=model_contract.weights_sha256,
+        )
     except (OSError, ValueError, PilotAuthorizationError) as exc:
         raise ValueError(f"INDEX_LOCAL_AUTHORIZATION_INVALID:{exc}") from exc
 
@@ -1022,11 +1023,12 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     if authorization is not None:
         _apply_authorized_model_defaults(args, authorization)
     model_contract = _require_product_model_inputs(args, index_operation=index_operation)
-    if authorization is not None:
-        if index_operation:
-            _validate_index_product_authorization(args, authorization, model_contract)
-        else:
-            _validate_query_product_authorization(args, authorization, model_contract)
+    if authorization is None:
+        raise ValueError("INDEX_LOCAL_AUTHORIZATION_INVALID:PILOT_AUTHORIZATION_REQUIRED")
+    if index_operation:
+        _validate_index_product_authorization(args, authorization, model_contract)
+    else:
+        _validate_query_product_authorization(args, authorization, model_contract)
     runtime = _real_runtime(args)
     _validate_product_runtime_identity(args, runtime)
     return runtime, authorization
@@ -1480,13 +1482,20 @@ def _index_local_product(args: Any, runtime: Any, owner_authorization: Any, engi
     )
 
 
-def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
+def _query_local_product(
+    args: Any, runtime: Any, envelope: Any, engine: Any, owner_authorization: Any = None
+) -> Mapping[str, Any]:
     from . import coordinator
 
-    result = coordinator.query_local_index(
-        Path(args.index_root), envelope.text, runtime=runtime,
-        semantic_space=runtime.semantic_space, engine=engine, top_k=args.top_k,
-    )
+    kwargs: dict[str, Any] = {
+        "runtime": runtime,
+        "semantic_space": runtime.semantic_space,
+        "engine": engine,
+        "top_k": args.top_k,
+    }
+    if owner_authorization is not None:
+        kwargs["authorization"] = owner_authorization
+    result = coordinator.query_local_index(Path(args.index_root), envelope.text, **kwargs)
     return {**result, "hits": [{**hit, "location_kind": "POINT"} for hit in result["hits"]]}
 
 
@@ -1524,7 +1533,9 @@ def _validate_cli_dir_nofollow(path: Path, code: str) -> None:
         raise ValueError(f"{code}_NOT_DIRECTORY")
 
 
-def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
+def _query_multi_product(
+    args: Any, runtime: Any, envelope: Any, engine: Any, owner_authorization: Any = None
+) -> Mapping[str, Any]:
     from dataclasses import asdict
     from .multi_source_retrieval import retrieve_multi_source
     from .source_adapter import load_multi_source_manifest
@@ -1540,15 +1551,19 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
         _validate_cli_input_file_nofollow(sm_path, "SOURCE_MANIFEST")
 
     manifest = load_multi_source_manifest(manifest_path)
-    result = asdict(retrieve_multi_source(
-        index_root, manifest, envelope.text,
-        runtime=runtime, semantic_space=runtime.semantic_space,
-        engine=engine, top_k=args.top_k,
-        allow_verified_multi_occurrence_attribution=bool(
+    kwargs: dict[str, Any] = {
+        "runtime": runtime,
+        "semantic_space": runtime.semantic_space,
+        "engine": engine,
+        "top_k": args.top_k,
+        "allow_verified_multi_occurrence_attribution": bool(
             getattr(args, "attribute_verified_occurrences", False)
         ),
-        source_manifest_paths=source_manifests,
-    ))
+        "source_manifest_paths": source_manifests,
+    }
+    if owner_authorization is not None:
+        kwargs["authorization"] = owner_authorization
+    result = asdict(retrieve_multi_source(index_root, manifest, envelope.text, **kwargs))
     result["operation"] = "query-multi"
     return result
 
@@ -1602,8 +1617,12 @@ def _handle_product_command(args: Any, synthetic_preflight: Any, admission_bindi
             args, runtime, owner_authorization, engine, synthetic_preflight, admission_bindings
         ),
         "index-multi": lambda: _index_multi_product(args, runtime, engine),
-        "query-local": lambda: _query_local_product(args, runtime, envelope, engine),
-        "query-multi": lambda: _query_multi_product(args, runtime, envelope, engine),
+        "query-local": lambda: _query_local_product(
+            args, runtime, envelope, engine, owner_authorization
+        ),
+        "query-multi": lambda: _query_multi_product(
+            args, runtime, envelope, engine, owner_authorization
+        ),
     }
     return _emit_product_result(handlers[args.command](), runtime, is_index=is_index)
 

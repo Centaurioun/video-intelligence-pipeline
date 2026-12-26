@@ -436,3 +436,144 @@ def test_pilot_authorization_duplicate_json_key_refuses(tmp_path: Path) -> None:
     path.write_text(encoded, encoding="utf-8")
     with pytest.raises(ValueError, match="PILOT_AUTHORIZATION_SCHEMA_INVALID"):
         pilot_authorization.load_pilot_authorization(path)
+
+
+def _retrieval_authorization_payload(tmp_path: Path, **overrides: Any) -> dict[str, Any]:
+    payload = _authorization_payload(tmp_path)
+    index_root = Path(payload["index_root"]).resolve()
+    payload.update({
+        "allowed_stages": ["decode", "embed", "index", "query"],
+        "authorization_id": "auth:retrieval-test",
+        "source_revision_id": "rev:retrieval-test",
+        "query_digest": "1" * 64,
+        "semantic_space_id": "space:retrieval-test",
+        "model_identity": "model:retrieval-test",
+        "index_digest": hashlib.sha256(
+            json.dumps(str(index_root), sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest(),
+        "local_only": True,
+        "expires_at": "2099-01-01T00:00:00+00:00",
+        "revoked": False,
+        "selected_stream_index": 0,
+        "policy_digest": "4" * 64,
+        "scope_digest": "5" * 64,
+    })
+    payload.update(overrides)
+    body = {k: v for k, v in payload.items() if k != "record_digest"}
+    if "record_digest" not in overrides:
+        payload["record_digest"] = hashlib.sha256(
+            json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
+    return payload
+
+
+def _load_retrieval_authorization(tmp_path: Path, name: str = "retrieval-auth.json", **overrides: Any) -> pilot_authorization.PilotAuthorization:
+    payload = _retrieval_authorization_payload(tmp_path, **overrides)
+    path = tmp_path / name
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return pilot_authorization.load_pilot_authorization(path)
+
+
+def test_require_retrieval_authorization_accepts_valid_scope(tmp_path: Path) -> None:
+    auth = _load_retrieval_authorization(tmp_path)
+    pilot_authorization.require_retrieval_authorization(
+        auth,
+        index_root=auth.index_root,
+        output_root=auth.output_root,
+        model_root=auth.model_root,
+        model_identity="model:retrieval-test",
+        model_revision=auth.model_revision,
+        weights_sha256=auth.weights_sha256,
+        semantic_space_id="space:retrieval-test",
+    )
+    # Direct retrieval APIs omit output_root/model_root while still checking semantic_space_id.
+    pilot_authorization.require_retrieval_authorization(
+        auth,
+        index_root=auth.index_root,
+        model_identity="model:retrieval-test",
+        model_revision=auth.model_revision,
+        weights_sha256=auth.weights_sha256,
+        semantic_space_id="space:retrieval-test",
+    )
+
+
+def test_require_retrieval_authorization_rejects_missing_and_tampered_record_digest(tmp_path: Path) -> None:
+    legacy_path, _ = _write_authorization(tmp_path)
+    legacy_auth = pilot_authorization.load_pilot_authorization(legacy_path)
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match="PILOT_AUTHORIZATION_REQUIRED"):
+        pilot_authorization.require_retrieval_authorization(
+            None,
+            index_root=tmp_path / "index",
+            model_identity="model:retrieval-test",
+            model_revision="r1",
+            weights_sha256="a" * 64,
+        )
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match="PILOT_AUTHORIZATION_SNAPSHOT_BINDING_REQUIRED"):
+        pilot_authorization.require_retrieval_authorization(
+            legacy_auth,
+            index_root=legacy_auth.index_root,
+            model_identity="model:retrieval-test",
+            model_revision=legacy_auth.model_revision,
+            weights_sha256=legacy_auth.weights_sha256,
+        )
+
+    valid = _load_retrieval_authorization(tmp_path)
+    from dataclasses import replace
+
+    no_digest = replace(valid, record_digest=None)
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match="PILOT_AUTHORIZATION_RECORD_DIGEST_REQUIRED"):
+        pilot_authorization.require_retrieval_authorization(
+            no_digest,
+            index_root=valid.index_root,
+            model_identity="model:retrieval-test",
+            model_revision=valid.model_revision,
+            weights_sha256=valid.weights_sha256,
+        )
+
+    tampered = replace(valid, model_identity="model:tampered")
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match="PILOT_AUTHORIZATION_RECORD_DIGEST_MISMATCH"):
+        pilot_authorization.require_retrieval_authorization(
+            tampered,
+            index_root=valid.index_root,
+            model_identity="model:tampered",
+            model_revision=valid.model_revision,
+            weights_sha256=valid.weights_sha256,
+        )
+
+
+@pytest.mark.parametrize(
+    ("auth_overrides", "call_overrides", "expected_error"),
+    [
+        ({"revoked": True}, {}, "PILOT_AUTHORIZATION_REVOKED"),
+        ({"expires_at": "2000-01-01T00:00:00+00:00"}, {}, "PILOT_AUTHORIZATION_EXPIRED"),
+        ({"allowed_stages": ["decode", "embed", "index"]}, {}, "PILOT_AUTHORIZATION_OPERATION_SCOPE_MISMATCH"),
+        ({"index_digest": "0" * 64}, {}, "PILOT_AUTHORIZATION_INDEX_DIGEST_MISMATCH"),
+        ({}, {"index_root": Path("/other/index")}, "PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH"),
+        ({}, {"output_root": Path("/other/output")}, "PILOT_AUTHORIZATION_OUTPUT_ROOT_MISMATCH"),
+        ({}, {"model_root": Path("/other/model")}, "PILOT_AUTHORIZATION_MODEL_ROOT_MISMATCH"),
+        ({}, {"model_identity": "model:other"}, "PILOT_AUTHORIZATION_MODEL_IDENTITY_MISMATCH"),
+        ({}, {"model_revision": "other-rev"}, "PILOT_AUTHORIZATION_MODEL_REVISION_MISMATCH"),
+        ({}, {"weights_sha256": "f" * 64}, "PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH"),
+        ({}, {"semantic_space_id": "space:other"}, "PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH"),
+    ],
+)
+def test_require_retrieval_authorization_rejects_lifecycle_and_scope_mismatches(
+    tmp_path: Path,
+    auth_overrides: dict[str, Any],
+    call_overrides: dict[str, Any],
+    expected_error: str,
+) -> None:
+    auth = _load_retrieval_authorization(tmp_path, **auth_overrides)
+    kwargs: dict[str, Any] = {
+        "index_root": auth.index_root,
+        "output_root": auth.output_root,
+        "model_root": auth.model_root,
+        "model_identity": auth.model_identity,
+        "model_revision": auth.model_revision,
+        "weights_sha256": auth.weights_sha256,
+        "semantic_space_id": auth.semantic_space_id,
+    }
+    kwargs.update(call_overrides)
+    with pytest.raises(pilot_authorization.PilotAuthorizationError, match=expected_error):
+        pilot_authorization.require_retrieval_authorization(auth, **kwargs)
+

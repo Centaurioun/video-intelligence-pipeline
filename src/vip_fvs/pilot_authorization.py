@@ -354,7 +354,134 @@ def require_prepare_authorization(
         raise _fail("PREPARE_AUTHORIZATION_SOURCE_DIGEST_MISMATCH")
 
 
-def require_snapshot_lifecycle(authorization: PilotAuthorization | None, *, required_stages: set[str]) -> None:
+def _authorization_record_digest(authorization: PilotAuthorization) -> str:
+    """Recompute the canonical SHA-256 digest of an extended PilotAuthorization."""
+    body: dict[str, Any] = {
+        "source_path": str(authorization.source_path),
+        "source_sha256": authorization.source_sha256,
+        "purpose": authorization.purpose,
+        "model_root": str(authorization.model_root),
+        "model_revision": authorization.model_revision,
+        "weights_sha256": authorization.weights_sha256,
+        "runtime_root": str(authorization.runtime_root),
+        "index_root": str(authorization.index_root),
+        "output_root": str(authorization.output_root),
+        "allowed_stages": list(authorization.allowed_stages),
+        "authorization_id": authorization.authorization_id,
+        "source_revision_id": authorization.source_revision_id,
+        "query_digest": authorization.query_digest,
+        "semantic_space_id": authorization.semantic_space_id,
+        "model_identity": authorization.model_identity,
+        "index_digest": authorization.index_digest,
+        "local_only": authorization.local_only,
+        "expires_at": authorization.expires_at,
+        "revoked": authorization.revoked,
+        "selected_stream_index": authorization.selected_stream_index,
+        "policy_digest": authorization.policy_digest,
+        "scope_digest": authorization.scope_digest,
+    }
+    if authorization.corpus_separation_ref is not None or authorization.schema_version is not None:
+        body["corpus_separation_ref"] = authorization.corpus_separation_ref
+        body["schema_version"] = authorization.schema_version
+    return hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+
+def _is_tz_aware(instant: datetime) -> bool:
+    return instant.tzinfo is not None and instant.utcoffset() is not None
+
+
+def _resolve_utc_instant(now: datetime | None) -> datetime:
+    instant = datetime.now(timezone.utc) if now is None else now
+    if not _is_tz_aware(instant):
+        raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID")
+    return instant
+
+
+def _require_nonempty_str(value: Any, error_code: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise _fail(error_code)
+    return value
+
+
+def _require_retrieval_record_integrity(authorization: PilotAuthorization) -> None:
+    if authorization.record_digest is None:
+        raise _fail("PILOT_AUTHORIZATION_RECORD_DIGEST_REQUIRED")
+    if authorization.record_digest != _authorization_record_digest(authorization):
+        raise _fail("PILOT_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+    _require_nonempty_str(authorization.model_identity, "PILOT_AUTHORIZATION_MODEL_IDENTITY_REQUIRED")
+    if not isinstance(authorization.index_digest, str) or not authorization.index_digest:
+        raise _fail("PILOT_AUTHORIZATION_INDEX_DIGEST_REQUIRED")
+    _require_nonempty_str(authorization.semantic_space_id, "PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_REQUIRED")
+
+
+def _require_optional_path(expected: Path, actual: Path | None, error_code: str) -> None:
+    if actual is not None and not _same_path(expected, Path(actual)):
+        raise _fail(error_code)
+
+
+def _require_matching_str(actual: Any, expected: Any, error_code: str) -> None:
+    if not isinstance(actual, str) or actual != expected:
+        raise _fail(error_code)
+
+
+def _require_retrieval_paths(
+    authorization: PilotAuthorization,
+    index_root: Path,
+    output_root: Path | None,
+    model_root: Path | None,
+) -> None:
+    resolved_index_root = Path(index_root)
+    if not _same_path(authorization.index_root, resolved_index_root):
+        raise _fail("PILOT_AUTHORIZATION_INDEX_ROOT_MISMATCH")
+    expected_index_digest = hashlib.sha256(
+        json.dumps(str(resolved_index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    if authorization.index_digest != expected_index_digest:
+        raise _fail("PILOT_AUTHORIZATION_INDEX_DIGEST_MISMATCH")
+    _require_optional_path(
+        authorization.output_root, output_root, "PILOT_AUTHORIZATION_OUTPUT_ROOT_MISMATCH"
+    )
+    _require_optional_path(
+        authorization.model_root, model_root, "PILOT_AUTHORIZATION_MODEL_ROOT_MISMATCH"
+    )
+
+
+def _require_retrieval_model_binding(
+    authorization: PilotAuthorization,
+    model_identity: str,
+    model_revision: str,
+    weights_sha256: str,
+) -> None:
+    _require_matching_str(
+        model_identity, authorization.model_identity, "PILOT_AUTHORIZATION_MODEL_IDENTITY_MISMATCH"
+    )
+    _require_matching_str(
+        model_revision, authorization.model_revision, "PILOT_AUTHORIZATION_MODEL_REVISION_MISMATCH"
+    )
+    _require_matching_str(
+        weights_sha256, authorization.weights_sha256, "PILOT_AUTHORIZATION_WEIGHTS_DIGEST_MISMATCH"
+    )
+
+
+def _require_retrieval_semantic_space(
+    authorization: PilotAuthorization,
+    semantic_space_id: str | None,
+) -> None:
+    if semantic_space_id is None:
+        return
+    _require_nonempty_str(semantic_space_id, "PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
+    if semantic_space_id != authorization.semantic_space_id:
+        raise _fail("PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
+
+
+def require_snapshot_lifecycle(
+    authorization: PilotAuthorization | None,
+    *,
+    required_stages: set[str],
+    now: datetime | None = None,
+) -> None:
     """Require explicit active local lifecycle/scope fields before snapshot capture."""
     if not isinstance(authorization, PilotAuthorization):
         raise _fail("PILOT_AUTHORIZATION_REQUIRED")
@@ -370,12 +497,74 @@ def require_snapshot_lifecycle(authorization: PilotAuthorization | None, *, requ
         expiry = datetime.fromisoformat(authorization.expires_at.replace("Z", "+00:00"))
     except ValueError as exc:
         raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID") from exc
-    if expiry.tzinfo is None or expiry.utcoffset() is None:
+    if not _is_tz_aware(expiry):
         raise _fail("PILOT_AUTHORIZATION_EXPIRY_INVALID")
-    if expiry <= datetime.now(timezone.utc):
+    if expiry <= _resolve_utc_instant(now):
         raise _fail("PILOT_AUTHORIZATION_EXPIRED")
     if not required_stages.issubset(set(authorization.allowed_stages)):
         raise _fail("PILOT_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
 
 
-__all__ = ["PilotAuthorization", "PilotAuthorizationError", "load_pilot_authorization", "require_pilot_authorization", "require_prepare_authorization", "require_snapshot_lifecycle"]
+def require_retrieval_authorization(
+    authorization: PilotAuthorization | None,
+    *,
+    index_root: Path,
+    model_identity: str,
+    model_revision: str,
+    weights_sha256: str,
+    output_root: Path | None = None,
+    model_root: Path | None = None,
+    semantic_space_id: str | None = None,
+    now: datetime | None = None,
+) -> None:
+    """Fail-closed retrieval authorization check shared by CLI and query APIs."""
+    require_snapshot_lifecycle(authorization, required_stages={"query"}, now=now)
+    assert isinstance(authorization, PilotAuthorization)
+    _require_retrieval_record_integrity(authorization)
+    _require_retrieval_paths(authorization, index_root, output_root, model_root)
+    _require_retrieval_model_binding(authorization, model_identity, model_revision, weights_sha256)
+    _require_retrieval_semantic_space(authorization, semantic_space_id)
+
+
+def require_runtime_retrieval_mode(
+    fake: bool,
+    authorization: PilotAuthorization | None,
+) -> None:
+    """Fail closed on missing real-mode auth or mixed fake-runtime + auth inputs."""
+    if fake and authorization is not None:
+        raise _fail("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
+    if not fake and authorization is None:
+        raise _fail("PILOT_AUTHORIZATION_REQUIRED")
+
+
+def require_runtime_retrieval_authorization(
+    runtime: Any,
+    authorization: PilotAuthorization | None,
+    index_root: Path,
+    semantic_space_id: str,
+) -> None:
+    """Enforce retrieval authorization for real-mode runtimes."""
+    if runtime.fake:
+        return
+    space = runtime.semantic_space
+    require_retrieval_authorization(
+        authorization,
+        index_root=index_root,
+        model_identity=space.model_identity,
+        model_revision=space.frozen_revision,
+        weights_sha256=space.weights_sha256,
+        semantic_space_id=semantic_space_id,
+    )
+
+
+__all__ = [
+    "PilotAuthorization",
+    "PilotAuthorizationError",
+    "load_pilot_authorization",
+    "require_pilot_authorization",
+    "require_prepare_authorization",
+    "require_retrieval_authorization",
+    "require_runtime_retrieval_authorization",
+    "require_runtime_retrieval_mode",
+    "require_snapshot_lifecycle",
+]
