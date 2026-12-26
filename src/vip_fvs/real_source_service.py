@@ -79,16 +79,14 @@ class RealSourcePreparationResult:
     snapshot: VerifiedSourceSnapshot
 
 
+from .multi_source_state_lock import CAS_UNSET as _CAS_UNSET
+
+
 def resume_multi_source_reconciliation(
-    journal_path: str | Path,
-    previous_manifest: Any,
-    current_manifest: Any,
-    *,
-    index_root: Path,
-    engine: Any,
-    semantic_space: Any,
-    image_embedder: Any,
-    authorize_source: Any,
+    journal_path: str | Path, previous_manifest: Any, current_manifest: Any, *,
+    index_root: Path, engine: Any, semantic_space: Any,
+    image_embedder: Any, authorize_source: Any,
+    expected_binding_epoch: Any = _CAS_UNSET, expected_manifest_digest: Any = _CAS_UNSET,
 ) -> Any:
     """Resume a manifest pair through the existing SQLite-authoritative writer APIs.
 
@@ -96,18 +94,12 @@ def resume_multi_source_reconciliation(
     function invokes the established multi-source index and exact-removal path.
     Those writers retain responsibility for reconciling uncommitted vector tails.
     """
+    from persistent_local_index.indexer import remove_source_location
+    from .multi_source_index import _bind_completed_manifest, _locked_binding_transaction, index_multi_source_manifest
     from .multi_source_recovery import start_or_resume
-    spec = engine.build_generation_spec(semantic_space)
-    journal = start_or_resume(
-        journal_path, previous_manifest, current_manifest,
-        generation_id=spec.generation_id, space_id=spec.space_id,
-    )
-    # Delegate each indexed entry through the same accepted one-entry manifest
-    # operation used by C03. It performs writer-tail reconciliation itself.
-    from .multi_source_index import _bind_completed_manifest, index_multi_source_manifest
     from .source_adapter import MultiSourceManifest
-    import hashlib
-    import json
+
+    spec = engine.build_generation_spec(semantic_space)
 
     def index_entry(entry: Any) -> Any:
         body = {"locator": str(entry.source_path), "revision_id": entry.revision_id, "source_sha256": entry.source_sha256}
@@ -122,16 +114,21 @@ def resume_multi_source_reconciliation(
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
         return result.results[0]
 
-    from persistent_local_index.indexer import remove_source_location
-    journal.run(
-        index_entry,
-        lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
-    )
-    if all(item.state == "COMPLETE" for item in journal.operations):
-        _bind_completed_manifest(
-            current_manifest, index_root, spec.generation_id, spec.space_id,
+    with _locked_binding_transaction(
+        index_root, journal_path=journal_path,
+        expected_binding_epoch=expected_binding_epoch, expected_manifest_digest=expected_manifest_digest,
+    ) as (tracked_epoch, tracked_digest):
+        journal = start_or_resume(
+            journal_path, previous_manifest, current_manifest,
+            generation_id=spec.generation_id, space_id=spec.space_id,
         )
-    return journal
+        journal.run(index_entry, lambda locator: remove_source_location(Path(index_root), spec, Path(locator)))
+        if all(item.state == "COMPLETE" for item in journal.operations):
+            _bind_completed_manifest(
+                current_manifest, index_root, spec.generation_id, spec.space_id,
+                expected_binding_epoch=tracked_epoch, expected_manifest_digest=tracked_digest,
+            )
+        return journal
 
 
 def _sha(value: Any) -> str:
