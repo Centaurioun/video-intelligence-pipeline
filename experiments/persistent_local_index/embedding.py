@@ -62,6 +62,9 @@ class LocalSiglipSession:
     device: str
     dimension: int
 
+    def synchronize(self) -> None:
+        _synchronize(self.device)
+
 
 def _mps_available() -> bool:
     try:
@@ -295,41 +298,55 @@ def build_fake_profile_runtime(profile):
 
 
 def embed_images(
-    session: Any, image_paths: Sequence[Path | str], *, batch_size: int = 8
+    session: Any,
+    image_paths: Sequence[Path | str | Any],
+    *,
+    batch_size: int = 8,
+    synchronize: bool = False,
 ) -> np.ndarray:
     """Embed images in batches, preserving input row order, L2-normalized."""
     if hasattr(session, "encode_image_paths") and getattr(session, "authentic", False):
-        return session.encode_image_paths(image_paths, batch_size=batch_size)
+        return session.encode_image_paths(
+            image_paths, batch_size=batch_size, synchronize=synchronize
+        )
 
-    paths = [Path(p) for p in image_paths]
-    if not paths:
+    items = list(image_paths)
+    if not items:
         raise ValueError("NO_IMAGES")
-    if batch_size < 1:
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
         raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
-    for path in paths:
-        if not path.is_file():
-            raise ValueError(f"IMAGE_MISSING:{path}")
+    for item in items:
+        if isinstance(item, (str, Path)):
+            path = Path(item)
+            if not path.is_file():
+                raise ValueError(f"IMAGE_MISSING:{path}")
 
     import torch
     from PIL import Image
 
     rows: list[np.ndarray] = []
     with torch.inference_mode():
-        for start in range(0, len(paths), batch_size):
-            chunk = paths[start:start + batch_size]
+        for start in range(0, len(items), batch_size):
+            chunk = items[start:start + batch_size]
             images = []
-            for path in chunk:
-                with Image.open(path) as handle:
-                    images.append(handle.convert("RGB"))
+            for item in chunk:
+                if isinstance(item, (str, Path)):
+                    with Image.open(item) as handle:
+                        images.append(handle.convert("RGB"))
+                elif hasattr(item, "convert"):
+                    images.append(item.convert("RGB"))
+                else:
+                    images.append(item)
             inputs = session.adapter.processor(images=images, return_tensors="pt")
             output = session.adapter.model.get_image_features(
                 **_to_device(inputs, session.device)
             )
-            _synchronize(session.device)
+            if synchronize:
+                _synchronize(session.device)
             rows.append(_pooled_rows(output))
     stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, session.dimension), np.float32)
-    if stacked.shape[0] != len(paths):
-        raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{stacked.shape[0]}!={len(paths)}")
+    if stacked.shape[0] != len(items):
+        raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{stacked.shape[0]}!={len(items)}")
     if stacked.shape[1] != session.dimension:
         raise ValueError(
             f"EMBEDDING_DIM_MISMATCH:{stacked.shape[1]}!={session.dimension}"

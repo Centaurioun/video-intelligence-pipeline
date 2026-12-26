@@ -26,10 +26,13 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 """
 from __future__ import annotations
 
+import inspect
 import os
 import shutil
+import threading
 import traceback
 import uuid
+from collections import deque
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -39,10 +42,14 @@ from typing import Any, Callable, Sequence
 import numpy as np
 
 from persistent_local_index.media import (
+    RawRGBFrame,
+    StreamInfo,
     make_thumbnail,
+    make_thumbnail_from_image,
     probe_stream,
     sample_one_pass,
     sha256_file,
+    stream_one_pass_rgb,
 )
 from persistent_local_index.model_space import GenerationSpec, load_manifest, validate_manifest_compatibility
 from persistent_local_index.embedding import is_deferred_encoder
@@ -67,6 +74,317 @@ from persistent_local_index.siglip2_native import AuthenticSiglip2Session
 
 #: Only these container extensions are discovered.  Never widen implicitly.
 ALLOWED_EXTENSIONS = (".mp4", ".mov", ".m4v", ".mkv")
+
+DEFAULT_BATCH_SIZE = 8
+DEFAULT_QUEUE_MAX_FRAMES = 16
+DEFAULT_QUEUE_MAX_BYTES = 256 * 1024 * 1024  # 256 MiB unified-memory cap
+
+_DEFAULT_SAMPLE_ONE_PASS = sample_one_pass
+_QUEUE_EOF = object()
+_QUEUE_ABORTED = object()
+
+
+class _ByteBoundedQueue:
+    """Thread-safe FIFO queue bounded by both frame count and total payload bytes."""
+
+    def __init__(self, *, max_frames: int, max_bytes: int) -> None:
+        if isinstance(max_frames, bool) or not isinstance(max_frames, int) or max_frames < 1:
+            raise ValueError(f"INVALID_QUEUE_MAX_FRAMES:{max_frames}")
+        if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
+            raise ValueError(f"INVALID_QUEUE_MAX_BYTES:{max_bytes}")
+        self.max_frames = max_frames
+        self.max_bytes = max_bytes
+        self._items: deque[tuple[Any, int]] = deque()
+        self._current_bytes = 0
+        self._closed = False
+        self._aborted = False
+        self._cond = threading.Condition()
+
+    @property
+    def current_bytes(self) -> int:
+        with self._cond:
+            return self._current_bytes
+
+    def put(self, item: Any, nbytes: int) -> bool:
+        with self._cond:
+            while not self._aborted and (
+                len(self._items) >= self.max_frames
+                or (len(self._items) > 0 and self._current_bytes + nbytes > self.max_bytes)
+            ):
+                self._cond.wait()
+            if self._aborted:
+                return False
+            self._items.append((item, nbytes))
+            self._current_bytes += nbytes
+            self._cond.notify_all()
+            return True
+
+    def get(self) -> Any:
+        with self._cond:
+            while not self._aborted and not self._closed and not self._items:
+                self._cond.wait()
+            if self._aborted:
+                return _QUEUE_ABORTED
+            if not self._items and self._closed:
+                return _QUEUE_EOF
+            item, nbytes = self._items.popleft()
+            self._current_bytes -= nbytes
+            self._cond.notify_all()
+            return item
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed = True
+            self._cond.notify_all()
+
+    def abort(self) -> None:
+        with self._cond:
+            self._aborted = True
+            self._items.clear()
+            self._current_bytes = 0
+            self._cond.notify_all()
+
+
+def _validate_pipeline_params(
+    batch_size: int, queue_max_frames: int, queue_max_bytes: int
+) -> None:
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
+        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+    if (
+        isinstance(queue_max_frames, bool)
+        or not isinstance(queue_max_frames, int)
+        or queue_max_frames < 1
+    ):
+        raise ValueError(f"INVALID_QUEUE_MAX_FRAMES:{queue_max_frames}")
+    if (
+        isinstance(queue_max_bytes, bool)
+        or not isinstance(queue_max_bytes, int)
+        or queue_max_bytes < 1
+    ):
+        raise ValueError(f"INVALID_QUEUE_MAX_BYTES:{queue_max_bytes}")
+
+
+def _embedder_accepts_pil_images(image_embedder: Any) -> bool:
+    if getattr(image_embedder, "__func__", None) is AuthenticSiglip2Session.embed_images:
+        return True
+    return bool(getattr(image_embedder, "accepts_pil_images", False))
+
+
+def _embedder_supported_kwargs(image_embedder: Any) -> tuple[bool, bool]:
+    try:
+        params = inspect.signature(image_embedder).parameters
+    except (TypeError, ValueError):
+        return False, False
+    has_var_kw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+    return (
+        has_var_kw or "batch_size" in params,
+        has_var_kw or "synchronize" in params,
+    )
+
+
+def _invoke_image_embedder(
+    image_embedder: Any,
+    items: Sequence[Any],
+    *,
+    batch_size: int,
+    synchronize: bool,
+    supports_batch_size: bool,
+    supports_synchronize: bool,
+) -> np.ndarray:
+    kwargs: dict[str, Any] = {}
+    if supports_batch_size:
+        kwargs["batch_size"] = batch_size
+    if supports_synchronize:
+        kwargs["synchronize"] = synchronize
+    return np.asarray(image_embedder(items, **kwargs))
+
+
+def _synchronize_embedder(image_embedder: Any) -> None:
+    owner = getattr(image_embedder, "__self__", None)
+    sync_fn = getattr(owner, "synchronize", None)
+    if callable(sync_fn):
+        sync_fn()
+        return
+    direct_sync = getattr(image_embedder, "synchronize", None)
+    if callable(direct_sync):
+        direct_sync()
+
+
+def _call_sample_one_pass(
+    snapshot: Path,
+    interval_seconds: float,
+    frames_dir: Path,
+    stream: StreamInfo,
+):
+    try:
+        params = inspect.signature(sample_one_pass).parameters
+    except (TypeError, ValueError):
+        params = {}
+    accepts_stream_info = (
+        "stream_info" in params
+        or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+    )
+    if accepts_stream_info:
+        return sample_one_pass(
+            snapshot, interval_seconds, frames_dir, stream_info=stream
+        )
+    return sample_one_pass(snapshot, interval_seconds, frames_dir)
+
+
+def _index_frames_streaming(
+    snapshot: Path,
+    interval_seconds: float,
+    stream: StreamInfo,
+    staging: Path,
+    image_embedder: Any,
+    *,
+    batch_size: int,
+    profile_sync: bool,
+    queue_max_frames: int,
+    queue_max_bytes: int,
+) -> tuple[list[PersistedSample], list[Path], np.ndarray]:
+    """Overlap raw RGB24 decode with concurrent thumbnail encoding and batched embedding."""
+    supports_batch_size, supports_synchronize = _embedder_supported_kwargs(image_embedder)
+    thumb_queue = _ByteBoundedQueue(
+        max_frames=queue_max_frames, max_bytes=queue_max_bytes
+    )
+    embed_queue = _ByteBoundedQueue(
+        max_frames=max(queue_max_frames, batch_size), max_bytes=queue_max_bytes
+    )
+
+    error_lock = threading.Lock()
+    errors: list[BaseException] = []
+    abort_event = threading.Event()
+
+    def _fail(exc: BaseException) -> None:
+        with error_lock:
+            errors.append(exc)
+        abort_event.set()
+        thumb_queue.abort()
+        embed_queue.abort()
+
+    thumbnails_by_index: dict[int, Path] = {}
+    samples_by_index: dict[int, PersistedSample] = {}
+    vectors_by_index: dict[int, np.ndarray] = {}
+
+    def _thumbnail_worker() -> None:
+        try:
+            while True:
+                item = thumb_queue.get()
+                if item is _QUEUE_EOF or item is _QUEUE_ABORTED:
+                    return
+                frame: RawRGBFrame = item
+                thumbnail = staging / "thumbs" / f"{frame.index:06d}.jpg"
+                make_thumbnail_from_image(frame.to_pil_image(), thumbnail)
+                thumbnails_by_index[frame.index] = thumbnail
+                samples_by_index[frame.index] = PersistedSample(
+                    pts=frame.pts,
+                    timebase_num=frame.timebase_num,
+                    timebase_den=frame.timebase_den,
+                    pts_time=frame.pts_time,
+                    timestamp_human=frame.timestamp_human,
+                    thumbnail_stage_path=thumbnail,
+                )
+        except BaseException as exc:  # noqa: BLE001
+            _fail(exc)
+
+    def _embed_worker() -> None:
+        batch_indices: list[int] = []
+        batch_images: list[Any] = []
+
+        def _flush_batch() -> None:
+            if not batch_images:
+                return
+            rows = _invoke_image_embedder(
+                image_embedder,
+                batch_images,
+                batch_size=batch_size,
+                synchronize=profile_sync,
+                supports_batch_size=supports_batch_size,
+                supports_synchronize=supports_synchronize,
+            )
+            if rows.ndim != 2 or rows.shape[0] != len(batch_indices):
+                raise ValueError(
+                    f"IMAGE_EMBED_ROW_MISMATCH:{getattr(rows, 'shape', None)}!={len(batch_indices)}"
+                )
+            for idx, row in zip(batch_indices, rows):
+                vectors_by_index[idx] = np.asarray(row, dtype=np.float32)
+            batch_indices.clear()
+            batch_images.clear()
+
+        try:
+            while True:
+                item = embed_queue.get()
+                if item is _QUEUE_ABORTED:
+                    return
+                if item is _QUEUE_EOF:
+                    _flush_batch()
+                    return
+                frame: RawRGBFrame = item
+                batch_indices.append(frame.index)
+                batch_images.append(frame.to_pil_image())
+                if len(batch_images) >= batch_size:
+                    _flush_batch()
+        except BaseException as exc:  # noqa: BLE001
+            _fail(exc)
+
+    thumb_thread = threading.Thread(
+        target=_thumbnail_worker, name="vip-thumbnail-worker", daemon=True
+    )
+    embed_thread = threading.Thread(
+        target=_embed_worker, name="vip-embed-worker", daemon=True
+    )
+    thumb_thread.start()
+    embed_thread.start()
+
+    total_frames = 0
+    try:
+        for frame in stream_one_pass_rgb(
+            snapshot, interval_seconds, stream_info=stream
+        ):
+            if abort_event.is_set():
+                break
+            nbytes = len(frame.rgb_bytes)
+            if not thumb_queue.put(frame, nbytes):
+                break
+            if not embed_queue.put(frame, nbytes):
+                break
+            total_frames += 1
+        thumb_queue.close()
+        embed_queue.close()
+    except BaseException as exc:  # noqa: BLE001
+        _fail(exc)
+    finally:
+        if abort_event.is_set():
+            thumb_queue.abort()
+            embed_queue.abort()
+        thumb_thread.join()
+        embed_thread.join()
+
+    if errors:
+        raise errors[0]
+    if total_frames == 0:
+        raise ValueError("NO_SAMPLES")
+
+    # Synchronize device once at source completion boundary.
+    _synchronize_embedder(image_embedder)
+
+    if (
+        len(samples_by_index) != total_frames
+        or len(thumbnails_by_index) != total_frames
+        or len(vectors_by_index) != total_frames
+    ):
+        raise ValueError(
+            f"PIPELINE_FRAME_COUNT_MISMATCH:decoded={total_frames}:"
+            f"samples={len(samples_by_index)}:vectors={len(vectors_by_index)}"
+        )
+
+    samples = [samples_by_index[i] for i in range(total_frames)]
+    thumbnail_paths = [thumbnails_by_index[i] for i in range(total_frames)]
+    vectors = np.stack(
+        [vectors_by_index[i] for i in range(total_frames)], axis=0
+    ).astype(np.float32, copy=False)
+    return samples, thumbnail_paths, vectors
 
 
 def _row_width_bytes(spec: GenerationSpec) -> int:
@@ -255,9 +573,14 @@ def index_one_source(
     spec: GenerationSpec,
     image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], Callable[[Sequence[Path]], np.ndarray]],
     *,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+    profile_sync: bool = False,
+    queue_max_frames: int = DEFAULT_QUEUE_MAX_FRAMES,
+    queue_max_bytes: int = DEFAULT_QUEUE_MAX_BYTES,
     _v2_write_permit: object | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
+    _validate_pipeline_params(batch_size, queue_max_frames, queue_max_bytes)
     lazy_factory = _is_zero_arg_factory(image_embedder)
     if spec.schema_version == 2:
         if lazy_factory:
@@ -332,31 +655,58 @@ def index_one_source(
             conn.close()
 
         stream = probe_stream(snapshot)
-        frames = sample_one_pass(snapshot, spec.sampling_interval_seconds, staging / "frames")
-        if not frames:
-            raise ValueError("NO_SAMPLES")
-
-        thumbnail_paths: list[Path] = []
-        samples: list[PersistedSample] = []
-        for index, frame in enumerate(frames):
-            thumbnail = staging / "thumbs" / f"{index:06d}.jpg"
-            make_thumbnail(frame.image_path, thumbnail)
-            thumbnail_paths.append(thumbnail)
-            samples.append(
-                PersistedSample(
-                    pts=frame.pts,
-                    timebase_num=frame.timebase_num,
-                    timebase_den=frame.timebase_den,
-                    pts_time=frame.pts_time,
-                    timestamp_human=frame.timestamp_human,
-                    thumbnail_stage_path=thumbnail,
-                )
+        use_streaming = (
+            sample_one_pass is _DEFAULT_SAMPLE_ONE_PASS
+            and _embedder_accepts_pil_images(image_embedder)
+        )
+        if use_streaming:
+            samples, thumbnail_paths, vectors = _index_frames_streaming(
+                snapshot,
+                spec.sampling_interval_seconds,
+                stream,
+                staging,
+                image_embedder,
+                batch_size=batch_size,
+                profile_sync=profile_sync,
+                queue_max_frames=queue_max_frames,
+                queue_max_bytes=queue_max_bytes,
             )
+        else:
+            frames = _call_sample_one_pass(
+                snapshot, spec.sampling_interval_seconds, staging / "frames", stream
+            )
+            if not frames:
+                raise ValueError("NO_SAMPLES")
 
-        resolved_embedder = image_embedder() if lazy_factory else image_embedder
-        if lazy_factory and spec.schema_version == 2:
-            _validate_v2_source_embedder(spec, resolved_embedder, _v2_write_permit)
-        vectors = np.asarray(resolved_embedder([f.image_path for f in frames]))
+            thumbnail_paths = []
+            samples = []
+            for index, frame in enumerate(frames):
+                thumbnail = staging / "thumbs" / f"{index:06d}.jpg"
+                make_thumbnail(frame.image_path, thumbnail)
+                thumbnail_paths.append(thumbnail)
+                samples.append(
+                    PersistedSample(
+                        pts=frame.pts,
+                        timebase_num=frame.timebase_num,
+                        timebase_den=frame.timebase_den,
+                        pts_time=frame.pts_time,
+                        timestamp_human=frame.timestamp_human,
+                        thumbnail_stage_path=thumbnail,
+                    )
+                )
+
+            supports_batch_size, supports_synchronize = _embedder_supported_kwargs(
+                image_embedder
+            )
+            vectors = _invoke_image_embedder(
+                image_embedder,
+                [f.image_path for f in frames],
+                batch_size=batch_size,
+                synchronize=profile_sync,
+                supports_batch_size=supports_batch_size,
+                supports_synchronize=supports_synchronize,
+            )
+            _synchronize_embedder(image_embedder)
 
         conn = connect_db(
             generation,
@@ -655,10 +1005,15 @@ def index_inputs(
     spec: GenerationSpec,
     image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], object] | object,
     *,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+    profile_sync: bool = False,
+    queue_max_frames: int = DEFAULT_QUEUE_MAX_FRAMES,
+    queue_max_bytes: int = DEFAULT_QUEUE_MAX_BYTES,
     base_attestation_sha256: str | None = None,
     execution_authorization_ref: str | None = None,
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
+    _validate_pipeline_params(batch_size, queue_max_frames, queue_max_bytes)
     authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
     lazy_factory = _is_zero_arg_factory(image_embedder)
     cached_session: object | None = None
@@ -723,6 +1078,10 @@ def index_inputs(
         results = tuple(
             index_one_source(
                 video, generation, spec, source_embedder,
+                batch_size=batch_size,
+                profile_sync=profile_sync,
+                queue_max_frames=queue_max_frames,
+                queue_max_bytes=queue_max_bytes,
                 _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
             )
             for video in discover_inputs(input_path)
