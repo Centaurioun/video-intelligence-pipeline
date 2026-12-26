@@ -29,6 +29,7 @@ from .personal_search_receipts import (
     _LiveReceiptContext,
     _SearchHitReceiptStore,
     _StagedSearchAttribution,
+    _find_window_binding,
     _match_sealed_window,
     _resolve_personal_library_id,
     _validate_hit_dict_fields,
@@ -529,6 +530,36 @@ def _open_owner_log(path: Path):
     return os.fdopen(fd, "ab")
 
 
+def _require_matched_evidence_class(evidence_class: object) -> str:
+    if type(evidence_class) is not str or evidence_class != "MATCHED":
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    return evidence_class
+
+
+def _restore_registered_library(service: DeliveryService, library_id: str) -> object:
+    try:
+        item = service.registry.get(library_id)
+    except KeyError as exc:
+        raise ValueError("LIBRARY_NOT_FOUND") from exc
+    if not service.restore(item):
+        raise ValueError("LIBRARY_OFFLINE")
+    return item
+
+
+def _extract_hit_key_targets(hit_key: object) -> tuple[object, object, object]:
+    from .media_presentation_contracts import HitKey
+
+    if isinstance(hit_key, HitKey):
+        return hit_key.window_fingerprint, hit_key.occurrence_id, hit_key.source_revision_id
+    if isinstance(hit_key, dict):
+        return (
+            hit_key.get("window_fingerprint"),
+            hit_key.get("occurrence_id"),
+            hit_key.get("source_revision_id"),
+        )
+    raise ValueError("INVALID_HIT_KEY")
+
+
 class DeliveryWindowReferenceVerifier:
     """Verify window references against current sealed generations (UIR-R02)."""
 
@@ -537,46 +568,28 @@ class DeliveryWindowReferenceVerifier:
 
     def verify(self, candidate) -> object:
         from .collections import VerifiedWindowReference
-        from .media_presentation_contracts import HitKey
         from .personal_library_publication import completed_generation
         from .personal_production import validate_identity
 
+        _require_matched_evidence_class(getattr(candidate, "evidence_class", None))
         hit_key = candidate.hit_key
         library_id = _resolve_personal_library_id(self._service, hit_key)
         if not isinstance(library_id, str) or not library_id:
             raise ValueError("INVALID_LIBRARY_ID")
-        try:
-            item = self._service.registry.get(library_id)
-        except KeyError as exc:
-            raise ValueError("LIBRARY_NOT_FOUND") from exc
-        if not self._service.restore(item):
-            raise ValueError("LIBRARY_OFFLINE")
-        manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
+        _restore_registered_library(self._service, library_id)
+        _manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
         validate_identity(identity)
-        if isinstance(hit_key, HitKey):
-            target_fp = hit_key.window_fingerprint
-            target_occ = hit_key.occurrence_id
-            target_rev = hit_key.source_revision_id
-        elif isinstance(hit_key, dict):
-            target_fp = hit_key.get("window_fingerprint")
-            target_occ = hit_key.get("occurrence_id")
-            target_rev = hit_key.get("source_revision_id")
-        else:
-            raise ValueError("INVALID_HIT_KEY")
-        for window in identity.expected_coverage:
-            if window["window_fingerprint"] == target_fp:
-                for binding in window["occurrence_bindings"]:
-                    if binding["occurrence_id"] == target_occ:
-                        if target_rev is not None and binding["source_revision_id"] != target_rev:
-                            raise ValueError("SOURCE_REVISION_DRIFT")
-                        return VerifiedWindowReference(
-                            hit_key=candidate.hit_key,
-                            original_query=candidate.original_query,
-                            original_rank=candidate.original_rank,
-                            score=candidate.score,
-                            evidence_class=candidate.evidence_class,
-                        )
-        raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        target_fp, target_occ, target_rev = _extract_hit_key_targets(hit_key)
+        _row_idx, _window, binding = _find_window_binding(identity, target_fp, target_occ)
+        if target_rev is not None and binding["source_revision_id"] != target_rev:
+            raise ValueError("SOURCE_REVISION_DRIFT")
+        return VerifiedWindowReference(
+            hit_key=candidate.hit_key,
+            original_query=candidate.original_query,
+            original_rank=candidate.original_rank,
+            score=candidate.score,
+            evidence_class=candidate.evidence_class,
+        )
 
 
 class PersonalCollectionWorkspace:
@@ -700,13 +713,9 @@ class PersonalCollectionWorkspace:
         from .personal_library_publication import compatibility_digest, completed_generation_with_inventory
         from .personal_production import validate_identity
 
-        library_id, generation, occurrence_id, window_fingerprint = _validate_hit_dict_fields(hit)
-        try:
-            item = self._service.registry.get(library_id)
-        except KeyError as exc:
-            raise ValueError("LIBRARY_NOT_FOUND") from exc
-        if not self._service.restore(item):
-            raise ValueError("LIBRARY_OFFLINE")
+        library_id, generation, _occurrence_id, _window_fingerprint = _validate_hit_dict_fields(hit)
+        evidence_class = _require_matched_evidence_class(hit.get("evidence_class", "MATCHED"))
+        _restore_registered_library(self._service, library_id)
         manifest, identity, snapshot = completed_generation_with_inventory(
             self._service.index, library_id, self._service.jobs
         )
@@ -748,7 +757,7 @@ class PersonalCollectionWorkspace:
             original_query=attribution.original_query,
             original_rank=attribution.rank,
             score=attribution.score,
-            evidence_class="VISUALLY_OBSERVED",
+            evidence_class=evidence_class,
         )
 
     def add_window_reference(self, collection_id: str, hit: object) -> dict:
