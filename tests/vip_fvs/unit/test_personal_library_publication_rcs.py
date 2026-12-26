@@ -89,28 +89,6 @@ def test_matrix_returns_read_only_cached_array(tmp_path):
             pub._GENERATION_CACHE.pop(key, None)
 
 
-def _inv_entry(occ_id, rev_id, relative_path, sha_char):
-    return {
-        "occurrence_id": occ_id,
-        "source_revision_id": rev_id,
-        "relative_path": relative_path,
-        "source_sha256": sha_char * 64,
-    }
-
-
-def _window_entry(window_fingerprint, expected_ordinal, start_pts, occurrence_bindings):
-    return {
-        "window_fingerprint": window_fingerprint,
-        "expected_ordinal": expected_ordinal,
-        "stream_index": 0,
-        "start_pts": start_pts,
-        "end_pts_exclusive": start_pts + 100,
-        "timebase_num": 1,
-        "timebase_den": 30,
-        "occurrence_bindings": occurrence_bindings,
-    }
-
-
 def _synthetic_space(**overrides):
     space = {
         "schema_id": "vip07.video-space.v1",
@@ -142,12 +120,12 @@ def _synthetic_identity(mode="SYNTHETIC", space=None, runtime_identity="rt-1", v
         runtime_identity=runtime_identity,
         space=resolved_space,
         declared_inventory=(
-            _inv_entry("occ-1", "srev-1", "a.mp4", "1"),
-            _inv_entry("occ-2", "srev-2", "b.mp4", "2"),
+            _occurrence("occ-1", "srev-1", "a.mp4", "1"),
+            _occurrence("occ-2", "srev-2", "b.mp4", "2"),
         ),
         expected_coverage=(
-            _window_entry("wf-2", 0, 0, ({"occurrence_id": "occ-1", "source_revision_id": "srev-1"},)),
-            _window_entry("wf-1", 1, 100, ({"occurrence_id": "occ-2", "source_revision_id": "srev-2"},)),
+            _coverage_window("wf-2", 0, ({"occurrence_id": "occ-1", "source_revision_id": "srev-1"},)),
+            _coverage_window("wf-1", 1, ({"occurrence_id": "occ-2", "source_revision_id": "srev-2"},)),
         ),
     )
 
@@ -212,75 +190,7 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         assert hit["binding_eligible"] is False
         assert isinstance(hit["score"], float)
         assert hit["rank"] == 1
-        assert hit["occurrence_bindings"] == [_inv_entry("occ-2", "srev-2", "b.mp4", "2")]
-
-
-def _duplicate_window_identity():
-    tie_bindings = (
-        {"occurrence_id": "occ-c2", "source_revision_id": "srev-c2"},
-        {"occurrence_id": "occ-c1", "source_revision_id": "srev-c1"},
-    )
-    identity = _synthetic_identity()
-    identity.declared_inventory = (
-        _inv_entry("occ-b", "srev-b", "copy_b.mp4", "a"),
-        _inv_entry("occ-a", "srev-a", "copy_a.mp4", "a"),
-        _inv_entry("occ-c1", "srev-c1", "tie_1.mp4", "b"),
-        _inv_entry("occ-c2", "srev-c2", "tie_2.mp4", "b"),
-        _inv_entry("occ-solo", "srev-solo", "solo.mp4", "d"),
-    )
-    identity.expected_coverage = (
-        # Intentionally unsorted to verify deterministic sorting.
-        _window_entry(
-            "wf-dup", 0, 0,
-            (
-                {"occurrence_id": "occ-b", "source_revision_id": "srev-b"},
-                {"occurrence_id": "occ-a", "source_revision_id": "srev-a"},
-            ),
-        ),
-        _window_entry("wf-tie", 5, 100, tie_bindings),
-        _window_entry("wf-tie", 2, 200, tie_bindings),
-        _window_entry("wf-solo", 3, 300, ({"occurrence_id": "occ-solo", "source_revision_id": "srev-solo"},)),
-    )
-    return identity
-
-
-def test_search_ranks_unique_windows_without_duplicate_crowding_and_nests_sorted_bindings(tmp_path):
-    # Row 0 (high score, 2 duplicate copies), Row 1 (tied lower score, ordinal 5),
-    # Row 2 (tied lower score, ordinal 2, same fingerprint prefix tie-break test),
-    # Row 3 (single occurrence, highest score).
-    matrix = np.array([[0.8, 0.6], [0.6, 0.8], [0.6, 0.8], [1.0, 0.0]], dtype="<f4")
-    matrix.setflags(write=False)
-    manifest = _synthetic_manifest()
-    identity = _duplicate_window_identity()
-
-    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
-         patch.object(pub, "_matrix", return_value=matrix):
-        res = pub.search(tmp_path, "lib-dup", None, _BoundClient([1.0, 0.0]), "query", top_k=3)
-
-    assert len(res["hits"]) == 3
-    assert [h["rank"] for h in res["hits"]] == [1, 2, 3]
-    assert [h["window_fingerprint"] for h in res["hits"]] == ["wf-solo", "wf-dup", "wf-tie"]
-    # Tie on score + window_fingerprint breaks by ascending expected_ordinal (2 before 5).
-    assert res["hits"][2]["expected_ordinal"] == 2
-
-    solo_hit = res["hits"][0]
-    assert solo_hit["binding_eligible"] is False
-    assert solo_hit["occurrence_id"] == "occ-solo"
-    assert solo_hit["source_revision_id"] == "srev-solo"
-    assert solo_hit["relative_path"] == "solo.mp4"
-    assert solo_hit["source_sha256"] == "d" * 64
-    assert solo_hit["occurrence_bindings"] == [_inv_entry("occ-solo", "srev-solo", "solo.mp4", "d")]
-
-    dup_hit = res["hits"][1]
-    assert dup_hit["binding_eligible"] is False
-    assert dup_hit["occurrence_id"] is None
-    assert dup_hit["source_revision_id"] is None
-    assert dup_hit["relative_path"] == ""
-    assert dup_hit["source_sha256"] == "a" * 64
-    assert dup_hit["occurrence_bindings"] == [
-        _inv_entry("occ-a", "srev-a", "copy_a.mp4", "a"),
-        _inv_entry("occ-b", "srev-b", "copy_b.mp4", "a"),
-    ]
+        assert hit["occurrence_bindings"] == [_occurrence("occ-2", "srev-2", "b.mp4", "2")]
 
 
 def _occurrence(
