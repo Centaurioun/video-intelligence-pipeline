@@ -393,14 +393,14 @@ final class BridgeChildSession: @unchecked Sendable {
     }
 
     private func signalWakePipeLocked() {
-        guard wakeWriteFd >= 0, !retiring, !resourcesRetired else { return }
+        guard wakeWriteFd >= 0 else { return }
+        guard !retiring else { return }
+        guard !resourcesRetired else { return }
         var byte: UInt8 = 1
-        while true {
-            let written = Darwin.write(wakeWriteFd, &byte, 1)
-            if written >= 0 { return }
-            let code = errno
-            if code == EINTR { continue }
-            if code == EAGAIN || code == EWOULDBLOCK || code == EPIPE { return }
+        while Darwin.write(wakeWriteFd, &byte, 1) < 0 {
+            if errno == EINTR { continue }
+            // EAGAIN, EWOULDBLOCK, EPIPE, and unexpected write errors are non-fatal;
+            // the wake pipe is already signaled or closed.
             return
         }
     }
@@ -474,6 +474,36 @@ final class ProcessBridgeChildController: BridgeChildController {
         }
         guard existing == nil else { throw BridgeError.lifecycleUnresolved }
 
+        let newSession = makeChildSession(configuration: configuration, generation: generation)
+        guard newSession.hasWakePipe else {
+            abortUnstartedSession(newSession, endIO: false)
+            throw BridgeError.transportUncertain("wake_pipe_creation_failed")
+        }
+        try newSession.beginIO(generation: generation)
+        newSession.process.terminationHandler = { [weak newSession] _ in newSession?.observeExit() }
+        lock.lock()
+        guard session == nil else {
+            lock.unlock()
+            abortUnstartedSession(newSession, endIO: true)
+            throw BridgeError.lifecycleUnresolved
+        }
+        session = newSession
+        lock.unlock()
+        do {
+            try newSession.process.run()
+        } catch {
+            abortUnstartedSession(newSession, endIO: true)
+            retireSessionIfCurrent(newSession)
+            throw error
+        }
+        startStderrDrainLoop(for: newSession)
+        return generation
+    }
+
+    private func makeChildSession(
+        configuration: BridgeLaunchConfiguration,
+        generation: UUID
+    ) -> BridgeChildSession {
         let child = Process()
         child.executableURL = URL(fileURLWithPath: configuration.executable)
         child.arguments = configuration.arguments
@@ -486,7 +516,7 @@ final class ProcessBridgeChildController: BridgeChildController {
         child.standardInput = stdin
         child.standardOutput = stdout
         child.standardError = stderrPipe
-        let newSession = BridgeChildSession(
+        return BridgeChildSession(
             process: child,
             input: stdin.fileHandleForWriting,
             output: stdout.fileHandleForReading,
@@ -494,36 +524,17 @@ final class ProcessBridgeChildController: BridgeChildController {
             configuration: configuration,
             generation: generation
         )
-        guard newSession.hasWakePipe else {
-            newSession.observeExit()
-            newSession.requestCleanup()
-            _ = newSession.waitForRetirement(timeout: 1)
-            throw BridgeError.transportUncertain("wake_pipe_creation_failed")
-        }
-        try newSession.beginIO(generation: generation)
-        child.terminationHandler = { [weak newSession] _ in newSession?.observeExit() }
-        lock.lock()
-        guard session == nil else {
-            lock.unlock()
-            newSession.endIO()
-            newSession.observeExit()
-            newSession.requestCleanup()
-            _ = newSession.waitForRetirement(timeout: 1)
-            throw BridgeError.lifecycleUnresolved
-        }
-        session = newSession
-        lock.unlock()
-        do {
-            try child.run()
-        } catch {
-            newSession.endIO()
-            newSession.observeExit()
-            newSession.requestCleanup()
-            _ = newSession.waitForRetirement(timeout: 1)
-            retireSessionIfCurrent(newSession)
-            throw error
-        }
-        let stderrFd = stderrPipe.fileHandleForReading.fileDescriptor
+    }
+
+    private func abortUnstartedSession(_ newSession: BridgeChildSession, endIO: Bool) {
+        if endIO { newSession.endIO() }
+        newSession.observeExit()
+        newSession.requestCleanup()
+        _ = newSession.waitForRetirement(timeout: 1)
+    }
+
+    private func startStderrDrainLoop(for newSession: BridgeChildSession) {
+        let stderrFd = newSession.stderr.fileDescriptor
         let wakeReadFd = newSession.wakeReadDescriptor
         DispatchQueue.global(qos: .utility).async {
             defer { newSession.endIO() }
@@ -541,7 +552,6 @@ final class ProcessBridgeChildController: BridgeChildController {
                 } catch { break }
             }
         }
-        return generation
     }
 
     func writeRequest(_ request: Data, generation: UUID) throws {
