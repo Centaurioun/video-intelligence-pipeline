@@ -26,6 +26,7 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 """
 from __future__ import annotations
 
+import inspect
 import os
 import shutil
 import traceback

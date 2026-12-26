@@ -368,21 +368,33 @@ def _build_authentic_siglip2_base_profile_inner(
     *,
     device_backend: str = "pytorch-cpu",
     precision_policy: tuple[str, int] = ("siglip2-fp32-compute-fp32-output", 1),
-    verified_weights_sha256: str | None = None,
+    verified_source: Any = None,
 ) -> ModelProfile:
+    from ._siglip2_verified_artifacts import resolve_verified_artifacts_profile_parts
+
     precision_policy_id, precision_policy_version = precision_policy
     if precision_policy_id != "siglip2-fp32-compute-fp32-output":
         raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
-    weights_sha256 = _resolve_authentic_weights_sha256(root, verified_weights_sha256)
-    asset_digests, processor_digest, image_preprocessing_digest = (
-        _resolve_authentic_processor_digests(root)
-    )
+    if verified_source is not None and not isinstance(verified_source, str):
+        (
+            weights_sha256,
+            asset_digests,
+            processor_digest,
+            image_preprocessing_digest,
+            frozen_revision,
+        ) = resolve_verified_artifacts_profile_parts(root, verified_source)
+    else:
+        weights_sha256 = _resolve_authentic_weights_sha256(root, verified_source)
+        asset_digests, processor_digest, image_preprocessing_digest = (
+            _resolve_authentic_processor_digests(root)
+        )
+        frozen_revision = root.name if len(root.name) == 40 else PINNED_SIGLIP2_BASE_REVISION
 
     profile = ModelProfile(
         profile_id="vip-v2-siglip2-base-224",
         model_id="google/siglip2-base-patch16-224",
         family="siglip2",
-        frozen_revision=root.name if len(root.name) == 40 else PINNED_SIGLIP2_BASE_REVISION,
+        frozen_revision=frozen_revision,
         weights_sha256=weights_sha256,
         processor_asset_digests=asset_digests,
         processor_digest=processor_digest,
@@ -406,18 +418,23 @@ def build_authentic_siglip2_base_profile(
     model_root: Path | str = PINNED_SIGLIP2_BASE_ROOT,
     *,
     device_backend: str = "pytorch-cpu",
-    precision_policy_id: str = "siglip2-fp32-compute-fp32-output",
-    precision_policy_version: int = 1,
+    **options: Any,
 ) -> ModelProfile:
     """Build a validated ModelProfile bound to the authentic SigLIP2 Base local files."""
     from .local_model import _get_active_verified_open
 
+    precision_policy_id = options.pop("precision_policy_id", "siglip2-fp32-compute-fp32-output")
+    precision_policy_version = options.pop("precision_policy_version", 1)
+    verified_artifacts = options.pop("verified_artifacts", None)
+    if options:
+        raise TypeError(f"Unexpected keyword argument(s): {', '.join(sorted(options))}")
     if _get_active_verified_open() is not None:
         raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
     return _build_authentic_siglip2_base_profile_inner(
         Path(model_root),
         device_backend=device_backend,
         precision_policy=(precision_policy_id, precision_policy_version),
+        verified_source=verified_artifacts,
     )
 
 
@@ -614,7 +631,7 @@ def open_authentic_siglip2_session(
     model_root: Path | str = PINNED_SIGLIP2_BASE_ROOT,
     *,
     device: str = "cpu",
-    _verified_open: Any = None,
+    **options: Any,
 ) -> AuthenticSiglip2Session:
     """Open an authentic SigLIP2 Base native session loading local model assets.
 
@@ -622,34 +639,26 @@ def open_authentic_siglip2_session(
     asset digests, and explicit device availability (cpu or mps) without silent fallback.
     Loads AutoProcessor and AutoModel with local_files_only=True and trust_remote_code=False.
     """
+    from ._siglip2_verified_artifacts import resolve_open_session_profile
+
     device = require_device(device)
     root = Path(model_root)
     if not root.is_absolute():
         raise ValueError("SIGLIP2_MODEL_ROOT_MUST_BE_ABSOLUTE")
     if not root.is_dir():
         raise ValueError("SIGLIP2_MODEL_ROOT_NOT_FOUND")
-
-    verified_weights_sha256 = _consume_session_verified_open_weights(
-        _verified_open, root, device
-    )
-    profile_was_none = profile is None
-    profile = _validate_authentic_open_profile(
-        profile, root, device, verified_weights_sha256=verified_weights_sha256
-    )
-    _verify_authentic_session_assets(
-        profile, root, verified_weights_sha256, profile_was_none
-    )
+    resolved_profile = resolve_open_session_profile(profile, root, device, options)
     processor, model = _load_authentic_transformers(root, device)
 
-    runtime_identity = f"siglip2-base-native-authentic:{profile.frozen_revision}:{device}"
+    runtime_identity = f"siglip2-base-native-authentic:{resolved_profile.frozen_revision}:{device}"
     return AuthenticSiglip2Session(
-        profile=profile,
+        profile=resolved_profile,
         runtime_identity=runtime_identity,
         model=model,
         processor=processor,
         device=device,
         model_root=root,
-        dimension=profile.embedding_dim,
+        dimension=resolved_profile.embedding_dim,
         _loader_capability=_AUTHENTIC_SESSION_CAPABILITY,
     )
 
@@ -666,7 +675,7 @@ def _validate_authentic_open_profile(
         return _build_authentic_siglip2_base_profile_inner(
             root,
             device_backend=device_backend,
-            verified_weights_sha256=verified_weights_sha256,
+            verified_source=verified_weights_sha256,
         )
     validate_model_profile(profile)
     _validate_siglip2_base_profile(profile)

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -101,6 +102,28 @@ def _build_text_embedder(model_root: Path, weights_sha256: str, device: str,
     return lambda texts: _embed_texts(session, texts)
 
 
+def _call_load_session(
+    checked_root: Path, weights_sha256: str, *, device: str, verified_artifacts=None
+):
+    if verified_artifacts is not None:
+        try:
+            sig = inspect.signature(load_session)
+            accepts = any(
+                p.kind is inspect.Parameter.VAR_KEYWORD or name == "verified_artifacts"
+                for name, p in sig.parameters.items()
+            )
+        except (TypeError, ValueError):
+            accepts = False
+        if accepts:
+            return load_session(
+                checked_root,
+                weights_sha256,
+                device=device,
+                verified_artifacts=verified_artifacts,
+            )
+    return load_session(checked_root, weights_sha256, device=device)
+
+
 def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
                             model_revision: str | None = None, expected_space: SemanticSpace | None = None):
     """Open the real session only through the checked local-model boundary."""
@@ -135,8 +158,11 @@ def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
     )
     handle = open_local_model(
         spec,
-        loader=lambda checked_root, checked_device: load_session(
-            checked_root, weights_sha256, device=checked_device
+        loader=lambda checked_root, checked_device, *, verified_artifacts=None: _call_load_session(
+            checked_root,
+            weights_sha256,
+            device=checked_device,
+            verified_artifacts=verified_artifacts,
         ),
     )
     if expected_space is not None and is_siglip2:

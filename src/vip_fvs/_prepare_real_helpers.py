@@ -176,6 +176,40 @@ def require_prepare_semantic_space_authorization(
         raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
 
 
+def preverify_prepare_model(
+    cli_module: Any, args: Any, owner_authorization: Any
+) -> tuple[Any, ...] | None:
+    if cli_module._validate_real_model_space is not cli_module._DEFAULT_VALIDATE_REAL_MODEL_SPACE:
+        verified_spec, semantic_space = cli_module._validate_real_model_space(args)
+        require_prepare_semantic_space_authorization(args, owner_authorization, semantic_space)
+        return (verified_spec, semantic_space)
+    is_default = cli_module._real_runtime is cli_module._DEFAULT_REAL_RUNTIME
+    if is_default or Path(args.model_root).resolve(strict=False).is_dir():
+        verified_spec, semantic_space, verified_artifacts = (
+            cli_module._validate_real_model_space_with_artifacts(args)
+        )
+        require_prepare_semantic_space_authorization(args, owner_authorization, semantic_space)
+        return (verified_spec, semantic_space, verified_artifacts)
+    return None
+
+
+def open_authorized_prepare_runtime(
+    cli_module: Any, args: Any, owner_authorization: Any
+) -> Any:
+    verified_model = preverify_prepare_model(cli_module, args, owner_authorization)
+    if verified_model is not None and cli_module._real_runtime is cli_module._DEFAULT_REAL_RUNTIME:
+        runtime = cli_module._real_runtime(args, verified_model=verified_model)
+    else:
+        runtime = cli_module._real_runtime(args)
+    if verified_model is None:
+        require_prepare_semantic_space_authorization(
+            args, owner_authorization, runtime.semantic_space
+        )
+    elif runtime.semantic_space != verified_model[1]:
+        raise SystemExit("PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:SEMANTIC_SPACE_RUNTIME_MISMATCH")
+    return runtime
+
+
 def build_prepare_real_request(
     args: Any, owner_authorization: Any, runtime: Any, preverified_snapshot: Any
 ) -> RealSourceRequest:

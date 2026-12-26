@@ -1279,6 +1279,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_single_pass_model_verify_cli.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_source_adapter.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

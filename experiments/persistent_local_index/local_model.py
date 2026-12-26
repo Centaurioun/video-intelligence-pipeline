@@ -23,12 +23,16 @@ from .model_space import (
     PROCESSOR_ASSETS,
     SIGLIP2_BASE_PROCESSOR_ASSETS,
     V1_PROCESSOR_ASSETS,
+    build_processor_asset_digests,
+    canonical_json,
+    digest_image_preprocessing_assets,
     digest_processor_assets,
 )
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
 _SUPPORTED_DEVICES = frozenset({"cpu", "mps"})
+_VERIFIED_ARTIFACTS_CAPABILITY = object()
 _VERIFIED_OPEN_CAPABILITY = object()
 _ACTIVE_VERIFIED_OPEN: contextvars.ContextVar[Any] = contextvars.ContextVar(
     "vip_active_verified_open", default=None
@@ -202,12 +206,93 @@ class LocalModelSpec:
 
 
 @dataclass(frozen=True)
+class VerifiedModelArtifacts:
+    """Boundary-verified provenance receipt captured in one 1 MiB streaming pass."""
+
+    model_root: Path
+    weights_sha256: str
+    processor_digest: str
+    image_preprocessing_digest: str
+    frozen_revision: str
+    processor_assets: tuple[str, ...] | None = None
+    processor_asset_digests: tuple[tuple[str, str], ...] | None = None
+    _boundary_capability: object | None = field(default=None, repr=False, compare=False)
+
+    @property
+    def is_boundary_verified(self) -> bool:
+        return self._boundary_capability is _VERIFIED_ARTIFACTS_CAPABILITY
+
+    @property
+    def identity(self) -> tuple[str, str, str]:
+        return (self.weights_sha256, self.processor_digest, self.frozen_revision)
+
+
+def _receipt_matches_spec(receipt: VerifiedModelArtifacts, spec: LocalModelSpec) -> bool:
+    expected_identity = (
+        Path(spec.model_root),
+        spec.weights_sha256,
+        spec.processor_digest,
+        spec.frozen_revision,
+    )
+    observed_identity = (
+        receipt.model_root,
+        receipt.weights_sha256,
+        receipt.processor_digest,
+        receipt.frozen_revision,
+    )
+    if observed_identity != expected_identity:
+        return False
+    return spec.processor_assets is None or receipt.processor_assets == tuple(spec.processor_assets)
+
+
+def _receipt_matches_expected_fields(
+    receipt: VerifiedModelArtifacts, expected: Mapping[str, str | None]
+) -> bool:
+    unknown = set(expected) - {"weights_sha256", "processor_digest", "frozen_revision"}
+    if unknown:
+        raise TypeError(f"Unexpected keyword argument(s): {', '.join(sorted(unknown))}")
+    for key in ("weights_sha256", "processor_digest", "frozen_revision"):
+        value = expected.get(key)
+        if value is not None and getattr(receipt, key) != value:
+            return False
+    return True
+
+
+def _receipt_matches_binding(
+    receipt: VerifiedModelArtifacts,
+    spec: LocalModelSpec | None,
+    model_root: Path | None,
+) -> bool:
+    if spec is not None and not _receipt_matches_spec(receipt, spec):
+        return False
+    if model_root is not None and receipt.model_root != Path(model_root).resolve(strict=False):
+        return False
+    return True
+
+
+def is_boundary_verified_artifacts(
+    receipt: object,
+    *,
+    spec: LocalModelSpec | None = None,
+    model_root: Path | None = None,
+    **expected: str | None,
+) -> bool:
+    """Return True only when ``receipt`` was issued by this boundary and matches expected bindings."""
+    if type(receipt) is not VerifiedModelArtifacts or not receipt.is_boundary_verified:
+        return False
+    if not _receipt_matches_binding(receipt, spec, model_root):
+        return False
+    return _receipt_matches_expected_fields(receipt, expected)
+
+
+@dataclass(frozen=True)
 class LocalModelHandle:
     """Opened runtime plus the identity that was checked around the open."""
 
     runtime: Any
     spec: LocalModelSpec
     identity: tuple[str, str, str]
+    artifacts: VerifiedModelArtifacts | None = None
 
     # Compatibility-facing identity fields.  Keeping these as properties means
     # callers can use the small ``load_local_model`` contract without losing
@@ -264,23 +349,65 @@ def _validate_hex(value: str, field: str) -> None:
         raise ValueError(f"{field}_MUST_BE_LOWERCASE_SHA256")
 
 
-def validate_local_model(spec: LocalModelSpec) -> tuple[str, str, str]:
-    """Validate root, exact weights/processor/revision, device, and offline mode.
+def _compute_observed_processor_digest(
+    processor_assets: tuple[str, ...] | None,
+    asset_digests: tuple[tuple[str, str], ...],
+) -> str:
+    if processor_assets is None or tuple(processor_assets) == V1_PROCESSOR_ASSETS:
+        hasher = hashlib.sha256()
+        for name, file_digest in asset_digests:
+            hasher.update(name.encode("utf-8"))
+            hasher.update(b"\0")
+            hasher.update(file_digest.encode("ascii"))
+            hasher.update(b"\n")
+        return hasher.hexdigest()
+    items = [{"name": name, "sha256": file_digest} for name, file_digest in asset_digests]
+    payload = canonical_json({"identity_mapping": "vip-processor-assets-v1", "assets": items})
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
-    The returned tuple is the observed ``(weights, processor, revision)``
-    identity and is suitable for an immediately-before/after comparison.
-    """
-    root = Path(spec.model_root)
+
+def _resolve_image_preprocessing_digest(
+    root: Path, asset_digests: tuple[tuple[str, str], ...]
+) -> str:
+    cached = dict(asset_digests).get("preprocessor_config.json")
+    if cached is not None:
+        return cached
+    try:
+        return digest_image_preprocessing_assets(root)
+    except ValueError as exc:
+        raise ValueError(
+            str(exc).replace("PROCESSOR_ASSET_MISSING", "MODEL_PROCESSOR_ASSET_MISSING", 1)
+        ) from exc
+
+
+def _processor_digests_for_spec(
+    root: Path, processor_assets: tuple[str, ...] | None
+) -> tuple[str, str, tuple[tuple[str, str], ...]]:
+    """Compute processor_digest, image_preprocessing_digest, and asset digests in one pass."""
+    target_assets = V1_PROCESSOR_ASSETS if processor_assets is None else tuple(processor_assets)
+    try:
+        asset_digests = build_processor_asset_digests(root, target_assets)
+    except ValueError as exc:
+        raise ValueError(
+            str(exc).replace("PROCESSOR_ASSET_MISSING", "MODEL_PROCESSOR_ASSET_MISSING", 1)
+        ) from exc
+    observed_processor = _compute_observed_processor_digest(processor_assets, asset_digests)
+    image_preprocessing_digest = _resolve_image_preprocessing_digest(root, asset_digests)
+    return observed_processor, image_preprocessing_digest, asset_digests
+
+
+def _validate_spec_root(model_root: Path) -> Path:
+    root = Path(model_root)
     if not root.is_absolute():
         raise ValueError("MODEL_ROOT_MUST_BE_ABSOLUTE")
     if root != root.resolve(strict=False):
         raise ValueError("MODEL_ROOT_MUST_BE_CANONICAL")
     if not root.is_dir():
         raise ValueError("MODEL_ROOT_NOT_FOUND")
-    if spec.device not in _SUPPORTED_DEVICES:
-        raise ValueError(f"UNSUPPORTED_DEVICE:{spec.device!r}")
-    if spec.offline_only is not True:
-        raise ValueError("MODEL_MUST_BE_OFFLINE_ONLY")
+    return root
+
+
+def _validate_spec_identity_fields(spec: LocalModelSpec) -> None:
     _validate_hex(spec.weights_sha256, "WEIGHTS_DIGEST")
     _validate_hex(spec.processor_digest, "PROCESSOR_DIGEST")
     if not isinstance(spec.frozen_revision, str) or not _REVISION.fullmatch(spec.frozen_revision):
@@ -288,33 +415,87 @@ def validate_local_model(spec: LocalModelSpec) -> tuple[str, str, str]:
     if not isinstance(spec.weights_name, str) or Path(spec.weights_name).name != spec.weights_name:
         raise ValueError("WEIGHTS_NAME_MUST_BE_BASENAME")
 
+
+def _validate_spec_scalars(spec: LocalModelSpec) -> Path:
+    root = _validate_spec_root(spec.model_root)
+    if spec.device not in _SUPPORTED_DEVICES:
+        raise ValueError(f"UNSUPPORTED_DEVICE:{spec.device!r}")
+    if spec.offline_only is not True:
+        raise ValueError("MODEL_MUST_BE_OFFLINE_ONLY")
+    _validate_spec_identity_fields(spec)
+    return root
+
+
+def _verify_weights_file(root: Path, spec: LocalModelSpec) -> str:
     weights = root / spec.weights_name
     if not weights.is_file():
         raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
     observed_weights = _sha256(weights)
     if observed_weights != spec.weights_sha256:
         raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
-    try:
-        if spec.processor_assets is not None:
-            observed_processor = digest_processor_assets(root, asset_names=spec.processor_assets)
-        else:
-            observed_processor = digest_processor_assets(root)
-    except ValueError as exc:
-        raise ValueError(str(exc).replace("PROCESSOR_ASSET_MISSING", "MODEL_PROCESSOR_ASSET_MISSING", 1)) from exc
-    if observed_processor != spec.processor_digest:
-        raise ValueError("MODEL_PROCESSOR_DIGEST_MISMATCH")
+    return observed_weights
+
+
+def _verify_revision_on_disk(root: Path, expected_revision: str) -> str:
     observed_revision = _revision_on_disk(root)
     # Some approved immutable acquisition roots carry the revision in their
     # canonical directory name rather than a mutable sidecar file.  Accept
     # that form only when it exactly equals the explicit frozen revision;
     # arbitrary roots without revision metadata remain fail-closed.
-    if observed_revision is None and root.name == spec.frozen_revision:
-        observed_revision = spec.frozen_revision
+    if observed_revision is None and root.name == expected_revision:
+        observed_revision = expected_revision
     if observed_revision is None:
         raise ValueError("MODEL_REVISION_NOT_FOUND")
-    if observed_revision != spec.frozen_revision:
+    if observed_revision != expected_revision:
         raise ValueError("MODEL_REVISION_MISMATCH")
-    return observed_weights, observed_processor, observed_revision
+    return observed_revision
+
+
+def validate_local_model_artifacts(spec: LocalModelSpec) -> VerifiedModelArtifacts:
+    """Validate root, weights, processor assets, and revision in one streaming pass."""
+    root = _validate_spec_scalars(spec)
+    observed_weights = _verify_weights_file(root, spec)
+    observed_processor, image_preprocessing_digest, asset_digests = _processor_digests_for_spec(
+        root, spec.processor_assets
+    )
+    if observed_processor != spec.processor_digest:
+        raise ValueError("MODEL_PROCESSOR_DIGEST_MISMATCH")
+    observed_revision = _verify_revision_on_disk(root, spec.frozen_revision)
+    return VerifiedModelArtifacts(
+        model_root=root,
+        weights_sha256=observed_weights,
+        processor_digest=observed_processor,
+        image_preprocessing_digest=image_preprocessing_digest,
+        frozen_revision=observed_revision,
+        processor_assets=tuple(spec.processor_assets) if spec.processor_assets is not None else None,
+        processor_asset_digests=asset_digests,
+        _boundary_capability=_VERIFIED_ARTIFACTS_CAPABILITY,
+    )
+
+
+def validate_local_model(spec: LocalModelSpec) -> tuple[str, str, str]:
+    """Validate root, exact weights/processor/revision, device, and offline mode.
+
+    The returned tuple is the observed ``(weights, processor, revision)``
+    identity and is suitable for an immediately-before/after comparison.
+    """
+    return validate_local_model_artifacts(spec).identity
+
+
+def _loader_accepts_verified_artifacts(loader: Callable[..., Any]) -> bool:
+    try:
+        sig = inspect.signature(loader)
+    except (TypeError, ValueError):
+        return False
+    for name, param in sig.parameters.items():
+        if param.kind is inspect.Parameter.VAR_KEYWORD:
+            return True
+        if name == "verified_artifacts" and param.kind in (
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        ):
+            return True
+    return False
 
 
 def _accepts_verified_open(fn: Callable[..., Any]) -> bool:
@@ -327,9 +508,46 @@ def _accepts_verified_open(fn: Callable[..., Any]) -> bool:
     )
 
 
+def _resolve_preopen_artifacts(
+    spec: LocalModelSpec, preverified_artifacts: VerifiedModelArtifacts | None
+) -> VerifiedModelArtifacts:
+    if preverified_artifacts is None:
+        return validate_local_model_artifacts(spec)
+    _validate_spec_scalars(spec)
+    if not is_boundary_verified_artifacts(preverified_artifacts, spec=spec):
+        raise ValueError("MODEL_VERIFIED_ARTIFACTS_INVALID")
+    return preverified_artifacts
+
+
+def _invoke_model_loader(
+    spec: LocalModelSpec,
+    loader: Callable[..., Any] | None,
+    before_artifacts: VerifiedModelArtifacts,
+) -> Any:
+    if loader is None:
+        return None
+    if _loader_accepts_verified_artifacts(loader):
+        return loader(spec.model_root, spec.device, verified_artifacts=before_artifacts)
+    return loader(spec.model_root, spec.device)
+
+
+def _verify_postopen_artifacts(
+    spec: LocalModelSpec, before_artifacts: VerifiedModelArtifacts
+) -> VerifiedModelArtifacts:
+    try:
+        after_artifacts = validate_local_model_artifacts(spec)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"MODEL_IDENTITY_CHANGED_DURING_OPEN:{exc}") from exc
+    if before_artifacts.identity != after_artifacts.identity:
+        raise ValueError("MODEL_IDENTITY_CHANGED_DURING_OPEN")
+    return after_artifacts
+
+
 def open_local_model(
     spec: LocalModelSpec,
     loader: Callable[..., Any] | None = None,
+    *,
+    preverified_artifacts: VerifiedModelArtifacts | None = None,
 ) -> LocalModelHandle:
     """Open through an injected loader, with runtime-open identity revalidation.
 
@@ -337,15 +555,15 @@ def open_local_model(
     handle with a ``None`` runtime for dry-run/contract tests and never loads a
     model.  A mutation during the injected open fails closed.
     """
-    before = validate_local_model(spec)
-    runtime = loader(spec.model_root, spec.device) if loader is not None else None
-    try:
-        after = validate_local_model(spec)
-    except (OSError, ValueError) as exc:
-        raise ValueError(f"MODEL_IDENTITY_CHANGED_DURING_OPEN:{exc}") from exc
-    if before != after:
-        raise ValueError("MODEL_IDENTITY_CHANGED_DURING_OPEN")
-    return LocalModelHandle(runtime=runtime, spec=spec, identity=after)
+    before_artifacts = _resolve_preopen_artifacts(spec, preverified_artifacts)
+    runtime = _invoke_model_loader(spec, loader, before_artifacts)
+    after_artifacts = _verify_postopen_artifacts(spec, before_artifacts)
+    return LocalModelHandle(
+        runtime=runtime,
+        spec=spec,
+        identity=after_artifacts.identity,
+        artifacts=after_artifacts,
+    )
 
 
 def _mps_available() -> bool:
@@ -481,10 +699,13 @@ __all__ = [
     "PROCESSOR_ASSETS",
     "SIGLIP2_BASE_PROCESSOR_ASSETS",
     "V1_PROCESSOR_ASSETS",
+    "VerifiedModelArtifacts",
+    "is_boundary_verified_artifacts",
     "open_local_model",
     "open_model",
     "load_local_model",
     "revalidate_local_model",
     "validate_local_model",
+    "validate_local_model_artifacts",
     "validate_model",
 ]
