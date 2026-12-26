@@ -173,3 +173,146 @@ def test_compare_query_formulations_normalizes_cross_timebase_instants() -> None
 
     partial_cmp = candidate_quality.compare_query_formulations({"q1": (c_25,), "q2": (c_50, c_other)})
     assert partial_cmp.pairwise_jaccard["q1|q2"] == pytest.approx(0.5)
+
+
+def test_bounded_cluster_span_prevents_chaining_on_4_5s_cadence() -> None:
+    # Consecutive 4.5s hits on a single source: 0.0s, 4.5s, 9.0s, 13.5s.
+    hits = tuple(
+        _cand(
+            rank=idx + 1,
+            score=0.95 - idx * 0.05,
+            pts=pts,
+            tb_num=1,
+            tb_den=10,
+            row_id=idx + 1,
+        )
+        for idx, pts in enumerate((0, 45, 90, 135))
+    )
+
+    # Direct callers still get the 2.0s default unless they pass their cadence.
+    assert candidate_quality.group_presentation_duplicates(hits) == ()
+
+    # Default max_cluster_span_seconds=None bounds span to near_duplicate_window_seconds (4.5s).
+    groups_4_5 = candidate_quality.group_presentation_duplicates(
+        hits, near_duplicate_window_seconds=Fraction(9, 2)
+    )
+    assert len(groups_4_5) == 2
+    assert [len(g.members) for g in groups_4_5] == [2, 2]
+    assert [{m.source_sample_pts for m in g.members} for g in groups_4_5] == [
+        {0, 45},
+        {90, 135},
+    ]
+    for grp in groups_4_5:
+        assert grp.group_kind == "TEMPORAL_PROXIMITY_SAME_SOURCE"
+        assert grp.presentation_only is True
+        assert grp.source_deletion_performed is False
+        assert grp.representative.candidate_type == "POINT"
+        assert grp.representative.evidence_class == "MATCHED"
+        assert grp.representative.binding_eligible is False
+
+    # Explicit 9.0s max span groups 0.0s, 4.5s, 9.0s and splits before 13.5s.
+    groups_9_0 = candidate_quality.group_presentation_duplicates(
+        hits,
+        near_duplicate_window_seconds=Fraction(9, 2),
+        max_cluster_span_seconds=Fraction(9, 1),
+    )
+    assert len(groups_9_0) == 1
+    assert {m.source_sample_pts for m in groups_9_0[0].members} == {0, 45, 90}
+
+    # Step-gap is still enforced even when total span would allow inclusion.
+    gapped = (
+        _cand(rank=1, score=0.9, pts=0, tb_num=1, tb_den=10, row_id=1),
+        _cand(rank=2, score=0.85, pts=15, tb_num=1, tb_den=10, row_id=2),
+        _cand(rank=3, score=0.8, pts=50, tb_num=1, tb_den=10, row_id=3),
+    )
+    gapped_groups = candidate_quality.group_presentation_duplicates(
+        gapped,
+        near_duplicate_window_seconds=Fraction(2, 1),
+        max_cluster_span_seconds=Fraction(6, 1),
+    )
+    assert len(gapped_groups) == 1
+    assert {m.source_sample_pts for m in gapped_groups[0].members} == {0, 15}
+
+
+def test_config_and_grouping_validate_and_serialize_max_cluster_span() -> None:
+    default_cfg = candidate_quality.CandidateQualityConfig()
+    assert default_cfg.near_duplicate_window_seconds == Fraction(2, 1)
+    assert default_cfg.max_cluster_span_seconds is None
+    assert default_cfg.to_record()["max_cluster_span_seconds"] is None
+
+    explicit_cfg = candidate_quality.CandidateQualityConfig(
+        near_duplicate_window_seconds=(9, 2),  # type: ignore[arg-type]
+        max_cluster_span_seconds=(18, 2),  # type: ignore[arg-type]
+    )
+    assert explicit_cfg.near_duplicate_window_seconds == Fraction(9, 2)
+    assert explicit_cfg.max_cluster_span_seconds == Fraction(9, 1)
+    rec = explicit_cfg.to_record()
+    assert rec["near_duplicate_window_seconds"] == {"numerator": 9, "denominator": 2}
+    assert rec["max_cluster_span_seconds"] == {"numerator": 9, "denominator": 1}
+
+    with pytest.raises(ValueError, match="non-negative"):
+        candidate_quality.CandidateQualityConfig(max_cluster_span_seconds=Fraction(-1, 2))
+    with pytest.raises(ValueError, match="max_cluster_span_seconds"):
+        candidate_quality.CandidateQualityConfig(
+            near_duplicate_window_seconds=Fraction(9, 2),
+            max_cluster_span_seconds=Fraction(4, 1),
+        )
+    with pytest.raises(ValueError, match="tuple"):
+        candidate_quality.CandidateQualityConfig(max_cluster_span_seconds=(1, 0))  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="Fraction"):
+        candidate_quality.CandidateQualityConfig(max_cluster_span_seconds=4.5)  # type: ignore[arg-type]
+
+    sample = (_cand(rank=1, pts=0, row_id=1), _cand(rank=2, pts=25, row_id=2))
+    with pytest.raises(ValueError, match="non-negative"):
+        candidate_quality.group_presentation_duplicates(
+            sample, max_cluster_span_seconds=Fraction(-1, 1)
+        )
+    with pytest.raises(ValueError, match="max_cluster_span_seconds"):
+        candidate_quality.group_presentation_duplicates(
+            sample,
+            near_duplicate_window_seconds=Fraction(9, 2),
+            max_cluster_span_seconds=Fraction(2, 1),
+        )
+
+
+def test_diversify_candidates_preserves_multi_group_membership() -> None:
+    dup_a = _cand(
+        rank=1, score=0.95, revision_id="rev_a", occurrence_id="occ_a",
+        source_path="/tmp/a.mp4", source_sha256="a" * 64, pts=25, tb_num=1, tb_den=25, row_id=1,
+    )
+    dup_b = _cand(
+        rank=2, score=0.90, revision_id="rev_b", occurrence_id="occ_b",
+        source_path="/tmp/b.mp4", source_sha256="a" * 64, pts=1000, tb_num=1, tb_den=1000, row_id=2,
+    )
+    near_a2 = _cand(
+        rank=3, score=0.85, revision_id="rev_a", occurrence_id="occ_a",
+        source_path="/tmp/a.mp4", source_sha256="a" * 64, pts=50, tb_num=1, tb_den=25, row_id=3,
+    )
+    solo = _cand(
+        rank=4, score=0.70, revision_id="rev_c", occurrence_id="occ_c",
+        source_path="/tmp/c.mp4", source_sha256="c" * 64, pts=250, tb_num=1, tb_den=25, row_id=4,
+    )
+
+    report = candidate_quality.diversify_candidates(
+        (dup_a, dup_b, near_a2, solo),
+        config=candidate_quality.CandidateQualityConfig(
+            near_duplicate_window_seconds=Fraction(2, 1),
+            max_cluster_span_seconds=Fraction(2, 1),
+        ),
+        query="multi group",
+    )
+    assert len(report.duplicate_groups) == 2
+    expected_ids = tuple(g.group_id for g in report.duplicate_groups)
+
+    views_by_row = {v.candidate.row_id: v for v in report.selected_candidates}
+    view_a = views_by_row[1]
+    assert view_a.duplicate_group_ids == expected_ids
+    assert view_a.duplicate_group_id == expected_ids[0]
+    assert view_a.to_record()["duplicate_group_ids"] == list(expected_ids)
+    assert view_a.to_record()["duplicate_group_id"] == expected_ids[0]
+
+    view_solo = views_by_row[4]
+    assert view_solo.duplicate_group_id is None
+    assert view_solo.duplicate_group_ids == ()
+    assert view_solo.to_record()["duplicate_group_ids"] == []
+

@@ -1031,6 +1031,11 @@
       "shard": "linux-synthetic-media"
     },
     {
+      "test_path": "tests/vip_fvs/integration/test_reels_journey_sampling_cadence.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-integration-fast"
+    },
+    {
       "test_path": "tests/vip_fvs/integration/test_review_bundle_persistence.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-integration-fast"

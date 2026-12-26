@@ -77,13 +77,38 @@ def _validate_candidate(candidate: MultiSourceRetrievalCandidate, *, require_ver
             raise ValueError(CANDIDATE_STREAM_IDENTITY_UNESTABLISHED)
 
 
+def _coerce_fraction_tuple(value: tuple[Any, Any], name: str) -> Fraction:
+    num, den = value
+    if type(num) is not int or type(den) is not int or den <= 0:
+        raise ValueError(f"{name} tuple must be (int, positive int)")
+    return Fraction(num, den)
+
+
+def _coerce_non_negative_fraction(value: Any, name: str) -> Fraction:
+    if isinstance(value, tuple) and len(value) == 2:
+        frac = _coerce_fraction_tuple(value, name)
+    elif isinstance(value, Fraction):
+        frac = value
+    else:
+        raise TypeError(f"{name} must be Fraction or (num, den)")
+    if frac < 0:
+        raise ValueError(f"{name} must be non-negative")
+    return frac
+
+
 @dataclass(frozen=True)
 class CandidateQualityConfig:
-    """Deterministic cross-source diversity and quality analysis parameters."""
+    """Deterministic cross-source diversity and quality analysis parameters.
+
+    Direct callers of ``CandidateQualityConfig()`` outside ``cli_reels_journey.py``
+    still receive the 2.0 second default ``near_duplicate_window_seconds`` unless
+    they pass their index sampling interval explicitly.
+    """
 
     max_per_occurrence: int | None = None
     max_per_content_digest: int | None = None
     near_duplicate_window_seconds: Fraction = Fraction(2, 1)
+    max_cluster_span_seconds: Fraction | None = None
     prefer_cross_source_diversity: bool = True
     require_verified_stream: bool = False
 
@@ -92,22 +117,33 @@ class CandidateQualityConfig:
             val = getattr(self, name)
             if val is not None and (type(val) is not int or val < 1):
                 raise ValueError(f"{name} must be a positive integer or None")
-        win = self.near_duplicate_window_seconds
-        if isinstance(win, tuple) and len(win) == 2:
-            if type(win[0]) is not int or type(win[1]) is not int or win[1] <= 0:
-                raise ValueError("near_duplicate_window_seconds tuple must be (int, positive int)")
-            win = Fraction(win[0], win[1])
-            object.__setattr__(self, "near_duplicate_window_seconds", win)
-        elif not isinstance(win, Fraction):
-            raise TypeError("near_duplicate_window_seconds must be Fraction or (num, den)")
-        if win < 0:
-            raise ValueError("near_duplicate_window_seconds must be non-negative")
+        win = _coerce_non_negative_fraction(
+            self.near_duplicate_window_seconds, "near_duplicate_window_seconds"
+        )
+        object.__setattr__(self, "near_duplicate_window_seconds", win)
+        if self.max_cluster_span_seconds is not None:
+            span = _coerce_non_negative_fraction(
+                self.max_cluster_span_seconds, "max_cluster_span_seconds"
+            )
+            if span < win:
+                raise ValueError(
+                    "max_cluster_span_seconds must be >= near_duplicate_window_seconds"
+                )
+            object.__setattr__(self, "max_cluster_span_seconds", span)
         if not isinstance(self.prefer_cross_source_diversity, bool):
             raise TypeError("prefer_cross_source_diversity must be bool")
         if not isinstance(self.require_verified_stream, bool):
             raise TypeError("require_verified_stream must be bool")
 
     def to_record(self) -> dict[str, Any]:
+        span_record = (
+            {
+                "numerator": self.max_cluster_span_seconds.numerator,
+                "denominator": self.max_cluster_span_seconds.denominator,
+            }
+            if self.max_cluster_span_seconds is not None
+            else None
+        )
         return {
             "max_per_occurrence": self.max_per_occurrence,
             "max_per_content_digest": self.max_per_content_digest,
@@ -115,6 +151,7 @@ class CandidateQualityConfig:
                 "numerator": self.near_duplicate_window_seconds.numerator,
                 "denominator": self.near_duplicate_window_seconds.denominator,
             },
+            "max_cluster_span_seconds": span_record,
             "prefer_cross_source_diversity": self.prefer_cross_source_diversity,
             "require_verified_stream": self.require_verified_stream,
         }
@@ -174,6 +211,7 @@ class RankedCandidateView:
     candidate_type: Literal["POINT"] = "POINT"
     evidence_class: Literal["MATCHED"] = "MATCHED"
     binding_eligible: bool = False
+    duplicate_group_ids: tuple[str, ...] = ()
 
     def to_record(self) -> dict[str, Any]:
         return {
@@ -188,6 +226,7 @@ class RankedCandidateView:
             "exact_pts_seconds_rational": self.exact_pts_seconds_rational,
             "occurrence_key": self.occurrence_key,
             "duplicate_group_id": self.duplicate_group_id,
+            "duplicate_group_ids": list(self.duplicate_group_ids),
             "selection_disposition": self.selection_disposition,
             "candidate_type": self.candidate_type,
             "evidence_class": self.evidence_class,
@@ -309,14 +348,80 @@ def _group_id(kind: str, members: Sequence[MultiSourceRetrievalCandidate]) -> st
     return f"grp_{hashlib.sha256(raw).hexdigest()[:16]}"
 
 
+def _build_temporal_group(
+    cluster: Sequence[MultiSourceRetrievalCandidate],
+    sha: str,
+) -> DuplicateGroup:
+    members = tuple(sorted(cluster, key=_candidate_sort_key))
+    return DuplicateGroup(
+        group_id=_group_id("TEMPORAL_PROXIMITY_SAME_SOURCE", members),
+        group_kind="TEMPORAL_PROXIMITY_SAME_SOURCE",
+        source_sha256=sha,
+        representative=members[0],
+        members=members,
+        distinct_occurrence_count=1,
+    )
+
+
+def _cluster_temporal_bucket(
+    bucket: Sequence[MultiSourceRetrievalCandidate],
+    sha: str,
+    near_duplicate_window_seconds: Fraction,
+    effective_max_span: Fraction,
+) -> list[DuplicateGroup]:
+    by_time = sorted(bucket, key=lambda c: (_exact_pts_fraction(c), _candidate_sort_key(c)))
+    cluster: list[MultiSourceRetrievalCandidate] = [by_time[0]]
+    result: list[DuplicateGroup] = []
+    for cand in by_time[1:]:
+        cand_pts = _exact_pts_fraction(cand)
+        within_step = cand_pts - _exact_pts_fraction(cluster[-1]) <= near_duplicate_window_seconds
+        within_span = cand_pts - _exact_pts_fraction(cluster[0]) <= effective_max_span
+        if within_step and within_span:
+            cluster.append(cand)
+            continue
+        if len(cluster) >= 2:
+            result.append(_build_temporal_group(cluster, sha))
+        cluster = [cand]
+    if len(cluster) >= 2:
+        result.append(_build_temporal_group(cluster, sha))
+    return result
+
+
+def _collect_group_ids_by_member(
+    groups: Sequence[DuplicateGroup],
+) -> dict[tuple[str, str, int | None, int], tuple[str, ...]]:
+    collected: dict[tuple[str, str, int | None, int], list[str]] = {}
+    for grp in groups:
+        for member in grp.members:
+            member_key = (member.revision_id, member.source_path, member.row_id, member.source_sample_pts)
+            member_groups = collected.setdefault(member_key, [])
+            if grp.group_id not in member_groups:
+                member_groups.append(grp.group_id)
+    return {key: tuple(ids) for key, ids in collected.items()}
+
+
 def group_presentation_duplicates(
     candidates: Sequence[MultiSourceRetrievalCandidate],
     *,
     near_duplicate_window_seconds: Fraction = Fraction(2, 1),
+    max_cluster_span_seconds: Fraction | None = None,
 ) -> tuple[DuplicateGroup, ...]:
-    """Group identical-content occurrences and near-duplicate same-source points for presentation only."""
+    """Group identical-content occurrences and near-duplicate same-source points for presentation only.
+
+    Direct callers default to a 2.0 second window unless they pass their index sampling interval.
+    """
     if not isinstance(near_duplicate_window_seconds, Fraction) or near_duplicate_window_seconds < 0:
         raise ValueError("near_duplicate_window_seconds must be a non-negative Fraction")
+    if max_cluster_span_seconds is None:
+        effective_max_span = near_duplicate_window_seconds
+    else:
+        effective_max_span = _coerce_non_negative_fraction(
+            max_cluster_span_seconds, "max_cluster_span_seconds"
+        )
+        if effective_max_span < near_duplicate_window_seconds:
+            raise ValueError(
+                "max_cluster_span_seconds must be >= near_duplicate_window_seconds"
+            )
     ordered = sorted(candidates, key=_candidate_sort_key)
     for cand in ordered:
         _validate_candidate(cand, require_verified_stream=False)
@@ -349,37 +454,11 @@ def group_presentation_duplicates(
     for (_rev, _path, sha), bucket in sorted(by_source.items()):
         if len(bucket) < 2:
             continue
-        by_time = sorted(bucket, key=lambda c: (_exact_pts_fraction(c), _candidate_sort_key(c)))
-        cluster: list[MultiSourceRetrievalCandidate] = [by_time[0]]
-        for cand in by_time[1:]:
-            if _exact_pts_fraction(cand) - _exact_pts_fraction(cluster[-1]) <= near_duplicate_window_seconds:
-                cluster.append(cand)
-            else:
-                if len(cluster) >= 2:
-                    members = tuple(sorted(cluster, key=_candidate_sort_key))
-                    groups.append(
-                        DuplicateGroup(
-                            group_id=_group_id("TEMPORAL_PROXIMITY_SAME_SOURCE", members),
-                            group_kind="TEMPORAL_PROXIMITY_SAME_SOURCE",
-                            source_sha256=sha,
-                            representative=members[0],
-                            members=members,
-                            distinct_occurrence_count=1,
-                        )
-                    )
-                cluster = [cand]
-        if len(cluster) >= 2:
-            members = tuple(sorted(cluster, key=_candidate_sort_key))
-            groups.append(
-                DuplicateGroup(
-                    group_id=_group_id("TEMPORAL_PROXIMITY_SAME_SOURCE", members),
-                    group_kind="TEMPORAL_PROXIMITY_SAME_SOURCE",
-                    source_sha256=sha,
-                    representative=members[0],
-                    members=members,
-                    distinct_occurrence_count=1,
-                )
+        groups.extend(
+            _cluster_temporal_bucket(
+                bucket, sha, near_duplicate_window_seconds, effective_max_span
             )
+        )
 
     return tuple(groups)
 
@@ -415,13 +494,11 @@ def diversify_candidates(
         _validate_candidate(cand, require_verified_stream=cfg.require_verified_stream)
 
     groups = group_presentation_duplicates(
-        ordered, near_duplicate_window_seconds=cfg.near_duplicate_window_seconds
+        ordered,
+        near_duplicate_window_seconds=cfg.near_duplicate_window_seconds,
+        max_cluster_span_seconds=cfg.max_cluster_span_seconds,
     )
-    group_by_member: dict[tuple[str, str, int | None, int], str] = {}
-    for grp in groups:
-        for member in grp.members:
-            member_key = (member.revision_id, member.source_path, member.row_id, member.source_sample_pts)
-            group_by_member.setdefault(member_key, grp.group_id)
+    group_ids_by_member = _collect_group_ids_by_member(groups)
 
     selected_list: list[tuple[MultiSourceRetrievalCandidate, Literal["SELECTED_PRIMARY", "SELECTED_DIVERSIFIED"]]] = []
     deferred_list: list[MultiSourceRetrievalCandidate] = []
@@ -473,6 +550,7 @@ def diversify_candidates(
     ) -> RankedCandidateView:
         pts_frac = _exact_pts_fraction(cand)
         member_key = (cand.revision_id, cand.source_path, cand.row_id, cand.source_sample_pts)
+        member_group_ids = group_ids_by_member.get(member_key, ())
         return RankedCandidateView(
             candidate=cand,
             original_rank=cand.rank,
@@ -480,7 +558,8 @@ def diversify_candidates(
             raw_score=float(cand.score),
             exact_pts_seconds_rational=f"{pts_frac.numerator}/{pts_frac.denominator}",
             occurrence_key=_occurrence_key(cand),
-            duplicate_group_id=group_by_member.get(member_key),
+            duplicate_group_id=member_group_ids[0] if member_group_ids else None,
+            duplicate_group_ids=member_group_ids,
             selection_disposition=disposition,
         )
 

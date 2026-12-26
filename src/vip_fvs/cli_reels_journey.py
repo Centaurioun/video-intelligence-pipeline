@@ -13,6 +13,7 @@ import argparse
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 import errno
+from fractions import Fraction
 import hashlib
 import json
 import os
@@ -28,10 +29,13 @@ from gate3.fixturegen import build_mp4, sample_deltas_from_pts
 from gate3.refinement import is_binding_eligible
 import numpy as np
 from persistent_local_index import model_space, storage
+from vip_fvs._reels_journey_inputs import (
+    JourneyInputSpec,
+    validate_journey_inputs,
+)
 from vip_fvs.candidate_quality import (
     CandidateQualityConfig,
     diversify_candidates,
-    group_presentation_duplicates,
 )
 from vip_fvs.cli_multi_source import _synthetic_admission
 from vip_fvs.corpus_admission import CorpusAdmissionError
@@ -744,42 +748,28 @@ def run_generated_reels_journey(
     seed: int = 42,
     target_duration_seconds: int = 30,
     requested_variant_count: int = 5,
+    near_duplicate_window_seconds: Fraction | tuple[int, int] | str | int | float | None = None,
     resume: bool = False,
     stop_after_stage: str | None = None,
     external_sources: Sequence[str | Path] | None = None,
 ) -> dict[str, Any]:
     """Execute or resume the cohesive generated-only 6-stage Reels rough-cut operator journey."""
-    if external_sources:
-        raise ReelsJourneyRefusal(
-            JOURNEY_UNATTESTED_SOURCE_REFUSED,
-            "arbitrary external source video files are refused; journey is generated/synthetic-only",
-        )
-    if not isinstance(query, str) or not query.strip():
-        raise ReelsJourneyRefusal(JOURNEY_INPUT_PIN_MISMATCH, "query must be a non-empty string")
-    if isinstance(seed, bool) or not isinstance(seed, int):
-        raise ReelsJourneyRefusal(JOURNEY_INPUT_PIN_MISMATCH, "seed must be an exact integer")
-    if isinstance(target_duration_seconds, bool) or not isinstance(target_duration_seconds, int) or target_duration_seconds <= 0:
-        raise ReelsJourneyRefusal(
-            JOURNEY_INPUT_PIN_MISMATCH, "target_duration_seconds must be a positive integer"
-        )
-    if isinstance(requested_variant_count, bool) or not isinstance(requested_variant_count, int) or requested_variant_count < 1:
-        raise ReelsJourneyRefusal(
-            JOURNEY_INPUT_PIN_MISMATCH, "requested_variant_count must be a positive integer"
-        )
-    if stop_after_stage is not None and stop_after_stage not in JOURNEY_STAGES:
-        raise ReelsJourneyRefusal(
-            JOURNEY_STAGE_INVALID, f"stop_after_stage must be one of {JOURNEY_STAGES}"
-        )
+    resolved_near_dup_window, input_pins = validate_journey_inputs(
+        JourneyInputSpec(
+            query=query,
+            seed=seed,
+            target_duration_seconds=target_duration_seconds,
+            requested_variant_count=requested_variant_count,
+            near_duplicate_window_seconds=near_duplicate_window_seconds,
+            stop_after_stage=stop_after_stage,
+            external_sources=external_sources,
+        ),
+        valid_stages=JOURNEY_STAGES,
+        refusal_cls=ReelsJourneyRefusal,
+    )
 
     root = _validate_and_prepare_output_root(output_root, resume=resume)
     journal_path = root / "journey_journal.json"
-    input_pins = {
-        "query": query.strip(),
-        "seed": seed,
-        "target_duration_seconds": target_duration_seconds,
-        "requested_variant_count": requested_variant_count,
-        "synthetic_only": True,
-    }
     journal = _load_or_init_journal(
         journal_path,
         root=root,
@@ -981,6 +971,8 @@ def run_generated_reels_journey(
 
         quality_cfg = CandidateQualityConfig(
             max_per_occurrence=4,
+            near_duplicate_window_seconds=resolved_near_dup_window,
+            max_cluster_span_seconds=resolved_near_dup_window,
             prefer_cross_source_diversity=True,
             require_verified_stream=True,
         )
@@ -991,7 +983,6 @@ def run_generated_reels_journey(
             config=quality_cfg,
             query=query.strip(),
         )
-        dup_groups = group_presentation_duplicates(candidates)
 
         ret_record = {
             "schema_version": "vip_fvs.reels_journey_retrieval.v1",
@@ -1005,7 +996,7 @@ def run_generated_reels_journey(
 
         qual_record = {
             **quality_report.to_record(),
-            "explicit_duplicate_group_count": len(dup_groups),
+            "explicit_duplicate_group_count": len(quality_report.duplicate_groups),
         }
         qual_sha = _write_canonical_json_nofollow(quality_path, qual_record, allowed_root=root)
 
@@ -1352,6 +1343,14 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Number of materially distinct proposal variants to generate",
     )
     parser.add_argument(
+        "--near-duplicate-window-seconds",
+        default=None,
+        help=(
+            "Optional non-negative rational/decimal temporal near-duplicate window in seconds "
+            f"(defaults to model_space.SAMPLING_INTERVAL_SECONDS={model_space.SAMPLING_INTERVAL_SECONDS})"
+        ),
+    )
+    parser.add_argument(
         "--resume",
         action="store_true",
         help="Resume or verify an existing journey from journey_journal.json",
@@ -1375,6 +1374,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             seed=args.seed,
             target_duration_seconds=args.target_duration_seconds,
             requested_variant_count=args.requested_variant_count,
+            near_duplicate_window_seconds=args.near_duplicate_window_seconds,
             resume=bool(args.resume),
             stop_after_stage=args.stop_after_stage,
         )
