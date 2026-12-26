@@ -189,7 +189,8 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
                 return bytes
             }
         } else {
-            var payload: [String: Any] = ["status": "OK", "operation": operation, "configuration": config.executable]
+            let wireOperation = BridgeOperation(rawValue: operation)?.expectedPayloadOperation ?? operation
+            var payload: [String: Any] = ["status": "OK", "operation": wireOperation, "configuration": config.executable]
             switch operation {
             case "search", "search_hybrid": payload["candidates"] = []
             case "search_video", "search_video_v2", "search_personal_local", "search_by_image", "search_by_video", "similarity":
@@ -2679,7 +2680,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("tests/contracts/bridge_wire/closure-cases.jsonl"), encoding: .utf8)
         let lines = fixture.split(whereSeparator: \.isNewline)
-        XCTAssertEqual(lines.count, 9)
+        XCTAssertEqual(lines.count, 18)
         for line in lines {
             let record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
             let shouldPass = try XCTUnwrap(record["valid"] as? Bool)
@@ -4024,6 +4025,91 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertNil(validatedShortTmpDir(from: ["TMPDIR": "relative/tmp"]))
         XCTAssertNil(validatedShortTmpDir(from: ["TMPDIR": "/" + String(repeating: "a", count: 70)]))
         XCTAssertEqual(validatedShortTmpDir(from: ["TMPDIR": "/tmp"]), "/tmp")
+    }
+
+    func testBridgeOperationExpectedPayloadOperationMapping() {
+        XCTAssertEqual(BridgeOperation.search_personal_local_library.expectedPayloadOperation, "personal-local-library-search")
+        XCTAssertEqual(BridgeOperation.search_hybrid.expectedPayloadOperation, "query-point-hybrid")
+        XCTAssertEqual(BridgeOperation.search_video.expectedPayloadOperation, "query-video")
+        XCTAssertEqual(BridgeOperation.search_by_image.expectedPayloadOperation, "search-by-image")
+        XCTAssertEqual(BridgeOperation.similarity.expectedPayloadOperation, "SIMILARITY")
+        XCTAssertEqual(BridgeOperation.search.expectedPayloadOperation, "search")
+    }
+
+    func testResponseContractAcceptsRealPythonWireOperationLabelsAndRejectsMismatches() throws {
+        let validCases: [(BridgeOperation, String, String, String, String)] = [
+            (.search_hybrid, "OK", "HYBRID", "query-point-hybrid", "candidates"),
+            (.search_hybrid, "NO_MATCH", "ABSTAIN", "query-point-hybrid", "candidates"),
+            (.search_video, "OK", "OK", "query-video", "hits"),
+            (.search_by_image, "OK", "OK", "search-by-image", "hits"),
+            (.similarity, "OK", "OK", "SIMILARITY", "candidates"),
+        ]
+        for (index, item) in validCases.enumerated() {
+            let (operation, outerStatus, innerStatus, wireOperation, payloadKey) = item
+            let envelope = RawBridgeTransportEnvelope(
+                protocol_version: 1,
+                request_id: "req-wire-ok-\(index)",
+                status: outerStatus,
+                error_code: nil,
+                result: .object([
+                    "status": .string(innerStatus),
+                    "operation": .string(wireOperation),
+                    payloadKey: .array([]),
+                ])
+            )
+            XCTAssertNoThrow(
+                try BridgeResponseContract.validate(envelope, operation: operation),
+                "Expected \(operation.rawValue) to accept wire operation \(wireOperation)"
+            )
+
+            let omittedOperationEnvelope = RawBridgeTransportEnvelope(
+                protocol_version: 1,
+                request_id: "req-wire-omitted-\(index)",
+                status: outerStatus,
+                error_code: nil,
+                result: .object([
+                    "status": .string(innerStatus),
+                    payloadKey: .array([]),
+                ])
+            )
+            XCTAssertNoThrow(
+                try BridgeResponseContract.validate(omittedOperationEnvelope, operation: operation),
+                "Expected \(operation.rawValue) to allow omitted payload operation"
+            )
+        }
+
+        let invalidCases: [(BridgeOperation, String, String, String, String)] = [
+            (.search_hybrid, "OK", "HYBRID", "search_hybrid", "candidates"),
+            (.search_hybrid, "OK", "HYBRID", "QUERY-POINT-HYBRID", "candidates"),
+            (.search_video, "OK", "OK", "search_video", "hits"),
+            (.search_video, "OK", "OK", "Query-Video", "hits"),
+            (.search_by_image, "OK", "OK", "search_by_image", "hits"),
+            (.search_by_image, "OK", "OK", "search-by-video", "hits"),
+            (.similarity, "OK", "OK", "similarity", "candidates"),
+            (.similarity, "OK", "OK", "different-operation", "candidates"),
+        ]
+        for (index, item) in invalidCases.enumerated() {
+            let (operation, outerStatus, innerStatus, wrongOperation, payloadKey) = item
+            let envelope = RawBridgeTransportEnvelope(
+                protocol_version: 1,
+                request_id: "req-wire-bad-\(index)",
+                status: outerStatus,
+                error_code: nil,
+                result: .object([
+                    "status": .string(innerStatus),
+                    "operation": .string(wrongOperation),
+                    payloadKey: .array([]),
+                ])
+            )
+            XCTAssertThrowsError(
+                try BridgeResponseContract.validate(envelope, operation: operation),
+                "Expected \(operation.rawValue) to reject mismatched wire operation \(wrongOperation)"
+            ) { error in
+                guard case BridgeError.invalidPayload = error else {
+                    return XCTFail("Expected BridgeError.invalidPayload for \(operation.rawValue), got \(error)")
+                }
+            }
+        }
     }
 
 }
