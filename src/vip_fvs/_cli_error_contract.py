@@ -11,6 +11,7 @@ _ERROR_CODE_RE = re.compile(r"[A-Z][A-Z0-9_-]{0,119}")
 _SUBCODE_RE = re.compile(r"[A-Z][A-Z0-9_:-]{0,119}")
 _FLAG_RE = re.compile(r"--[a-z][a-z0-9-]{0,63}")
 _SAFE_TOKEN_RE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+_SAFE_PATTERNS = (_FLAG_RE, _SUBCODE_RE, _SAFE_TOKEN_RE)
 _FORBIDDEN_MARKERS = ("/", "\\", "~", "..", "\x00", "://")
 _SENSITIVE_KEY_PARTS = (
     "path", "file", "dir", "root", "query", "text", "prompt",
@@ -29,9 +30,11 @@ def _has_forbidden_marker(value: str) -> bool:
 
 
 def _is_safe_string(value: str) -> bool:
-    if not value or len(value) > 120 or _has_forbidden_marker(value):
+    if not value or len(value) > 120:
         return False
-    return bool(_FLAG_RE.fullmatch(value) or _SUBCODE_RE.fullmatch(value) or _SAFE_TOKEN_RE.fullmatch(value))
+    if _has_forbidden_marker(value):
+        return False
+    return any(pattern.fullmatch(value) for pattern in _SAFE_PATTERNS)
 
 
 def _sanitize_sequence(items: list[Any] | tuple[Any, ...]) -> list[Any]:

@@ -12,17 +12,28 @@ def _is_non_empty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _require_valid_thumbnail_status(thumbnail_status: Any) -> str:
+    if not isinstance(thumbnail_status, str):
+        raise ValueError("THUMBNAIL_STATUS_INVALID")
+    if thumbnail_status not in ALLOWED_THUMBNAIL_STATUSES:
+        raise ValueError("THUMBNAIL_STATUS_INVALID")
+    return thumbnail_status
+
+
+def _validate_present_thumbnail(thumbnail_path: Any) -> str:
+    if not _is_non_empty_str(thumbnail_path):
+        raise ValueError("THUMBNAIL_PATH_REQUIRED_FOR_PRESENT")
+    return thumbnail_path
+
+
 def validate_thumbnail_status(thumbnail_status: Any, thumbnail_path: Any) -> tuple[str, str | None]:
     """Enforce strict thumbnail_status vocabulary and thumbnail_path consistency."""
-    if not isinstance(thumbnail_status, str) or thumbnail_status not in ALLOWED_THUMBNAIL_STATUSES:
-        raise ValueError("THUMBNAIL_STATUS_INVALID")
-    if thumbnail_status == "PRESENT":
-        if not _is_non_empty_str(thumbnail_path):
-            raise ValueError("THUMBNAIL_PATH_REQUIRED_FOR_PRESENT")
-        return thumbnail_status, thumbnail_path
+    status = _require_valid_thumbnail_status(thumbnail_status)
+    if status == "PRESENT":
+        return status, _validate_present_thumbnail(thumbnail_path)
     if thumbnail_path is not None:
         raise ValueError("THUMBNAIL_PATH_MUST_BE_NONE")
-    return thumbnail_status, None
+    return status, None
 
 
 def _pick_field(hit: Mapping[str, Any], primary: str, fallback: str, default: Any = None) -> Any:
@@ -74,8 +85,6 @@ def build_query_result_v2(
     result: Mapping[str, Any],
     runtime: Any,
     candidates: Sequence[Mapping[str, Any]],
-    *,
-    query_count: int = 1,
 ) -> dict[str, Any]:
     """Assemble the canonical vip_fvs.query_result.v2 envelope."""
     envelope: dict[str, Any] = {
@@ -83,7 +92,7 @@ def build_query_result_v2(
         "operation": operation,
         "generation_id": result["generation_id"],
         "space_id": result["space_id"],
-        "query_count": int(query_count),
+        "query_count": int(result.get("query_count", 1)),
         "runtime": dict(result.get("runtime", runtime_provenance_dict(runtime))),
         "runtime_mode": "fake" if getattr(runtime, "fake", False) else "real",
         "candidates": [dict(candidate) for candidate in candidates],
@@ -95,10 +104,10 @@ def build_query_result_v2(
 
 def preview_cli_status(receipt_status: str, verifier_status: str, qc_status: str) -> str:
     """Map preview receipt/verifier/QC statuses to CLI PASS, BLOCKED, or FAIL."""
-    all_statuses = {receipt_status, verifier_status, qc_status}
-    if receipt_status == "SUCCEEDED" and {verifier_status, qc_status} == {"PASS"}:
+    if (receipt_status, verifier_status, qc_status) == ("SUCCEEDED", "PASS", "PASS"):
         return "PASS"
-    if "FAIL" in all_statuses or "FAILED" in all_statuses:
+    all_statuses = {receipt_status, verifier_status, qc_status}
+    if all_statuses & {"FAIL", "FAILED"}:
         return "FAIL"
     return "BLOCKED" if "BLOCKED" in all_statuses else "FAIL"
 

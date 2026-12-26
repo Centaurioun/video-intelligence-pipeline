@@ -34,6 +34,13 @@ from .source_adapter import (
     SourceManifestEntry,
 )
 
+
+def _hit_thumbnail(hit: Any) -> tuple[str, str | None]:
+    return validate_thumbnail_status(
+        getattr(hit, "thumbnail_status", "NOT_OBSERVED"),
+        getattr(hit, "thumbnail_path", None),
+    )
+
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 
@@ -265,10 +272,7 @@ def retrieve_multi_source(
                 occ_state: Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"] = (
                     "VERIFIED" if entry.occurrence_id is not None else "NOT_RECORDED_IN_V1_MANIFEST"
                 )
-                thumb_status, thumb_path = validate_thumbnail_status(
-                    getattr(hit, "thumbnail_status", "NOT_OBSERVED"),
-                    getattr(hit, "thumbnail_path", None),
-                )
+                thumb_status, thumb_path = _hit_thumbnail(hit)
                 candidates.append(MultiSourceRetrievalCandidate(
                     query=text,
                     rank=rank,
@@ -357,10 +361,7 @@ def retrieve_multi_source(
                 if len(occ_ids) != len(matched_entries) or len(set(occ_ids)) != len(matched_entries):
                     raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
 
-            thumb_status, thumb_path = validate_thumbnail_status(
-                getattr(hit, "thumbnail_status", "NOT_OBSERVED"),
-                getattr(hit, "thumbnail_path", None),
-            )
+            thumb_status, thumb_path = _hit_thumbnail(hit)
             for entry, (occ_id, occ_state) in zip(matched_entries, resolved_occurrences):
                 query_candidates.append(MultiSourceRetrievalCandidate(
                     query=text,

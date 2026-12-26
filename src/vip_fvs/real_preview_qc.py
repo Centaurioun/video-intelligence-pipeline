@@ -32,14 +32,14 @@ _FAIL_REASONS = frozenset({"OUTPUT_TIMING_CONTRADICTION", "VERIFIER_NOT_PASS", "
 
 
 def _check_result(reasons: list[str], check_reasons: tuple[str, ...]) -> str:
-    matched = [r for r in check_reasons if r in reasons]
-    if any(r in _FAIL_REASONS for r in matched):
+    matched = set(check_reasons).intersection(reasons)
+    if matched & _FAIL_REASONS:
         return "FAIL"
     return "BLOCKED" if matched else "PASS"
 
 
 def _overall_status(reasons: list[str]) -> str:
-    if any(r in _FAIL_REASONS for r in reasons):
+    if _FAIL_REASONS.intersection(reasons):
         return "FAIL"
     return "BLOCKED" if reasons else "PASS"
 

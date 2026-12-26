@@ -123,13 +123,12 @@ def _v2_attestation_status(evidence: Mapping[str, Any]) -> str:
 
 
 def _v2_receipt_status(verifier_status: str, qc_status: str) -> str:
-    if verifier_status == "PASS" and qc_status == "PASS":
+    statuses = {verifier_status, qc_status}
+    if statuses == {"PASS"}:
         return "SUCCEEDED"
-    if verifier_status == "FAIL" or qc_status == "FAIL":
+    if "FAIL" in statuses:
         return "FAILED"
-    if verifier_status in {"BLOCKED", "NOT_OBSERVED"} or qc_status in {"BLOCKED", "NOT_OBSERVED"}:
-        return "BLOCKED"
-    return "FAILED"
+    return "BLOCKED" if statuses & {"BLOCKED", "NOT_OBSERVED"} else "FAILED"
 
 
 class RealPreviewReceipt:
@@ -397,6 +396,99 @@ def _fixture_evidence_check(value: Mapping[str, Any], attempt_id: str) -> None:
         raise ValueError("fixture preview attestation status or attempt mismatch")
 
 
+def _require_int_at_least(mapping: Mapping[str, Any], key: str, minimum: int, message: str) -> None:
+    item = mapping[key]
+    if isinstance(item, bool) or not isinstance(item, int):
+        raise ValueError(message)
+    if item < minimum:
+        raise ValueError(message)
+
+
+def _validate_fixture_source(value: Mapping[str, Any]) -> None:
+    source = value["source"]
+    _required_map(source, {"source_revision_id", "source_sha256", "source_byte_count",
+                           "selected_stream_index", "timebase"}, "source")
+    _sha(source["source_sha256"], "source.source_sha256")
+    for key in ("source_byte_count", "selected_stream_index"):
+        _require_int_at_least(source, key, 0, f"source.{key} must be a non-negative integer")
+    _required_map(source["timebase"], {"num", "den"}, "source.timebase")
+    for key in ("num", "den"):
+        _require_int_at_least(source["timebase"], key, 1, "source.timebase must be positive integers")
+
+
+def _require_non_empty_str(mapping: Mapping[str, Any], key: str, label: str) -> None:
+    item = mapping[key]
+    if not isinstance(item, str) or not item.strip():
+        raise ValueError(f"{label}.{key} must be non-empty")
+
+
+def _validate_fixture_lifecycle(value: Mapping[str, Any]) -> None:
+    _required_map(value["lifecycle"], _FIXTURE_LIFECYCLE_FIELDS, "lifecycle")
+    lifecycle = value["lifecycle"]
+    if lifecycle["principal_kind"] != "SYNTHETIC_HUMAN":
+        raise ValueError("FIXTURE_PRINCIPAL_REQUIRED: fixture receipts cannot claim a human principal")
+    if {lifecycle["fixture_scope"], lifecycle["plan_scope"]} != {"SYNTHETIC_FIXTURE"}:
+        raise ValueError("FIXTURE_PLAN_SCOPE_REQUIRED: fixture receipts require SYNTHETIC_FIXTURE scope")
+    for key in ("decision_id", "refinement_id", "plan_ref"):
+        _require_non_empty_str(lifecycle, key, "lifecycle")
+    for key in ("decision_digest", "refinement_evidence_digest", "plan_digest",
+                "placement_digest", "mapping_digest"):
+        _sha(lifecycle[key], f"lifecycle.{key}")
+
+
+def _validate_fixture_authorization(value: Mapping[str, Any]) -> None:
+    _required_map(value["authorization"], {"authorization_id", "authorization_digest",
+                                           "policy_identity", "scope"}, "authorization")
+    if value["authorization"]["scope"] != "NON_PRODUCTION_PREVIEW":
+        raise ValueError("fixture preview authorization scope must be NON_PRODUCTION_PREVIEW")
+    _sha(value["authorization"]["authorization_digest"], "authorization.authorization_digest")
+
+
+def _validate_fixture_preview(value: Mapping[str, Any]) -> None:
+    preview, source = value["preview"], value["source"]
+    _required_map(preview, {"output_ref", "output_sha256", "output_byte_count",
+                            "source_sha256_before", "source_sha256_after",
+                            "source_byte_count_before", "source_byte_count_after",
+                            "source_start_pts", "source_end_pts", "preview_digest"}, "preview")
+    for key in ("output_sha256", "source_sha256_before", "source_sha256_after", "preview_digest"):
+        _sha(preview[key], f"preview.{key}")
+    for key in ("output_byte_count", "source_byte_count_before", "source_byte_count_after",
+                "source_start_pts", "source_end_pts"):
+        _require_int_at_least(preview, key, 0, f"preview.{key} must be a non-negative integer")
+    if {preview["source_byte_count_before"], preview["source_byte_count_after"]} != {source["source_byte_count"]}:
+        raise ValueError("fixture preview source byte-count mismatch")
+    if {preview["source_sha256_before"], preview["source_sha256_after"]} != {source["source_sha256"]}:
+        raise ValueError("fixture preview source digest mismatch")
+
+
+def _validate_fixture_attestations_and_tooling(
+    value: Mapping[str, Any], allowed_attestation_statuses: frozenset[str]
+) -> None:
+    for name in ("verifier", "technical_qc"):
+        _required_map(value[name], {"status", "attempt_id", "digest", "artifact_ref", "evidence_class"}, name)
+        if value[name]["evidence_class"] != "MEASURED":
+            raise ValueError(f"fixture preview {name} evidence_class must be MEASURED")
+        if value[name]["status"] not in allowed_attestation_statuses:
+            raise ValueError(f"invalid fixture preview {name} status")
+        _sha(value[name]["digest"], f"{name}.digest")
+    _required_map(value["tooling"], {"ffprobe_digest", "ffmpeg_digest", "configuration_digest"}, "tooling")
+    for key in ("ffprobe_digest", "ffmpeg_digest", "configuration_digest"):
+        _sha(value["tooling"][key], f"tooling.{key}")
+
+
+def _validate_fixture_success_evidence(
+    value: Mapping[str, Any], authorized_output_root: str | os.PathLike[str] | None
+) -> None:
+    if value["verifier"]["status"] != "PASS" or value["technical_qc"]["status"] != "PASS":
+        raise ValueError("SUCCEEDED fixture preview requires PASS attestations")
+    for name in ("verifier", "technical_qc"):
+        if value[name]["attempt_id"] != value["attempt_id"]:
+            raise ValueError(f"FIXTURE_{name.upper()}_ATTEMPT_MISMATCH")
+    _success_artifact_boundary(value, authorized_output_root=authorized_output_root)
+    _fixture_evidence_check(value["verifier"], value["attempt_id"])
+    _fixture_evidence_check(value["technical_qc"], value["attempt_id"])
+
+
 class FixturePreviewReceipt:
     """Digest-sealed receipt for one generated-media fixture preview.
 
@@ -426,57 +518,11 @@ class FixturePreviewReceipt:
             raise ValueError("invalid fixture preview status")
         if value["production_eligible"] is not False or value["export_eligible"] is not False:
             raise ValueError("fixture preview receipt cannot grant production/export authority")
-        _required_map(value["source"], {"source_revision_id", "source_sha256", "source_byte_count",
-                                        "selected_stream_index", "timebase"}, "source")
-        _sha(value["source"]["source_sha256"], "source.source_sha256")
-        for key in ("source_byte_count", "selected_stream_index"):
-            if not isinstance(value["source"][key], int) or isinstance(value["source"][key], bool) or value["source"][key] < 0:
-                raise ValueError(f"source.{key} must be a non-negative integer")
-        _required_map(value["source"]["timebase"], {"num", "den"}, "source.timebase")
-        for key in ("num", "den"):
-            if not isinstance(value["source"]["timebase"][key], int) or isinstance(value["source"]["timebase"][key], bool) or value["source"]["timebase"][key] <= 0:
-                raise ValueError("source.timebase must be positive integers")
-        _required_map(value["lifecycle"], _FIXTURE_LIFECYCLE_FIELDS, "lifecycle")
-        lifecycle = value["lifecycle"]
-        if lifecycle["principal_kind"] != "SYNTHETIC_HUMAN":
-            raise ValueError("FIXTURE_PRINCIPAL_REQUIRED: fixture receipts cannot claim a human principal")
-        if lifecycle["fixture_scope"] != "SYNTHETIC_FIXTURE" or lifecycle["plan_scope"] != "SYNTHETIC_FIXTURE":
-            raise ValueError("FIXTURE_PLAN_SCOPE_REQUIRED: fixture receipts require SYNTHETIC_FIXTURE scope")
-        for key in ("decision_id", "refinement_id", "plan_ref"):
-            if not isinstance(lifecycle[key], str) or not lifecycle[key].strip():
-                raise ValueError(f"lifecycle.{key} must be non-empty")
-        for key in ("decision_digest", "refinement_evidence_digest", "plan_digest",
-                    "placement_digest", "mapping_digest"):
-            _sha(lifecycle[key], f"lifecycle.{key}")
-        _required_map(value["authorization"], {"authorization_id", "authorization_digest",
-                                               "policy_identity", "scope"}, "authorization")
-        if value["authorization"]["scope"] != "NON_PRODUCTION_PREVIEW":
-            raise ValueError("fixture preview authorization scope must be NON_PRODUCTION_PREVIEW")
-        _sha(value["authorization"]["authorization_digest"], "authorization.authorization_digest")
-        _required_map(value["preview"], {"output_ref", "output_sha256", "output_byte_count",
-                                         "source_sha256_before", "source_sha256_after",
-                                         "source_byte_count_before", "source_byte_count_after",
-                                         "source_start_pts", "source_end_pts", "preview_digest"}, "preview")
-        for key in ("output_sha256", "source_sha256_before", "source_sha256_after", "preview_digest"):
-            _sha(value["preview"][key], f"preview.{key}")
-        for key in ("output_byte_count", "source_byte_count_before", "source_byte_count_after",
-                    "source_start_pts", "source_end_pts"):
-            if not isinstance(value["preview"][key], int) or isinstance(value["preview"][key], bool) or value["preview"][key] < 0:
-                raise ValueError(f"preview.{key} must be a non-negative integer")
-        if value["preview"]["source_byte_count_before"] != value["source"]["source_byte_count"] or value["preview"]["source_byte_count_after"] != value["source"]["source_byte_count"]:
-            raise ValueError("fixture preview source byte-count mismatch")
-        if value["preview"]["source_sha256_before"] != value["source"]["source_sha256"] or value["preview"]["source_sha256_after"] != value["source"]["source_sha256"]:
-            raise ValueError("fixture preview source digest mismatch")
-        for name in ("verifier", "technical_qc"):
-            _required_map(value[name], {"status", "attempt_id", "digest", "artifact_ref", "evidence_class"}, name)
-            if value[name]["evidence_class"] != "MEASURED":
-                raise ValueError(f"fixture preview {name} evidence_class must be MEASURED")
-            if value[name]["status"] not in allowed_attestation_statuses:
-                raise ValueError(f"invalid fixture preview {name} status")
-            _sha(value[name]["digest"], f"{name}.digest")
-        _required_map(value["tooling"], {"ffprobe_digest", "ffmpeg_digest", "configuration_digest"}, "tooling")
-        for key in ("ffprobe_digest", "ffmpeg_digest", "configuration_digest"):
-            _sha(value["tooling"][key], f"tooling.{key}")
+        _validate_fixture_source(value)
+        _validate_fixture_lifecycle(value)
+        _validate_fixture_authorization(value)
+        _validate_fixture_preview(value)
+        _validate_fixture_attestations_and_tooling(value, allowed_attestation_statuses)
         not_observed = value["NOT_OBSERVED"]
         if not isinstance(not_observed, list) or not not_observed:
             raise ValueError("fixture preview NOT_OBSERVED must be a non-empty list")
@@ -484,14 +530,7 @@ class FixturePreviewReceipt:
         if missing:
             raise ValueError("FIXTURE_NOT_OBSERVED_INCOMPLETE: " + ", ".join(missing))
         if value["status"] == "SUCCEEDED":
-            if value["verifier"]["status"] != "PASS" or value["technical_qc"]["status"] != "PASS":
-                raise ValueError("SUCCEEDED fixture preview requires PASS attestations")
-            for name in ("verifier", "technical_qc"):
-                if value[name]["attempt_id"] != value["attempt_id"]:
-                    raise ValueError(f"FIXTURE_{name.upper()}_ATTEMPT_MISMATCH")
-            _success_artifact_boundary(value, authorized_output_root=authorized_output_root)
-            _fixture_evidence_check(value["verifier"], value["attempt_id"])
-            _fixture_evidence_check(value["technical_qc"], value["attempt_id"])
+            _validate_fixture_success_evidence(value, authorized_output_root)
         _scan(value)
         return cls(value, fixture_receipt_digest(value))
 

@@ -19,17 +19,14 @@ from vip_fvs.real_preview_verifier import verify_preview
 SCHEMAS_DIR = Path(__file__).resolve().parents[3] / "schemas/vip_fvs"
 
 
-def _real_record(schema: str, *, status: str = "FAILED", qc_status: str = "FAIL") -> dict:
+def _base_record(schema: str, *, status: str, qc_status: str) -> dict:
     d = "a" * 64
     return {
-        "schema": schema, "receipt_id": "preview-receipt:a", "run_id": "run:a", "attempt_id": "attempt:a",
-        "status": status, "scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW",
+        "schema": schema, "receipt_id": "preview-receipt:a", "run_id": "run:a",
+        "attempt_id": "attempt:a", "status": status,
+        "scope": "LOCAL_REAL_NON_PRODUCTION_PREVIEW",
         "source": {"source_revision_id": "rev:a", "source_sha256": d, "source_byte_count": 10,
                    "selected_stream_index": 0, "timebase": {"num": 1, "den": 1000}},
-        "lifecycle": {"review_bundle_ref": "bundle:a", "review_bundle_digest": d,
-                      "review_bundle_dependency_digest": d, "decision_ref": "decision:a",
-                      "decision_digest": d, "plan_ref": "plan:a", "plan_digest": d,
-                      "placement_digest": d, "mapping_digest": d},
         "authorization": {"authorization_id": "auth:a", "authorization_digest": d,
                           "policy_identity": "policy:preview", "scope": "NON_PRODUCTION_PREVIEW"},
         "preview": {"output_ref": "preview.mp4", "output_sha256": d, "output_byte_count": 12,
@@ -46,34 +43,33 @@ def _real_record(schema: str, *, status: str = "FAILED", qc_status: str = "FAIL"
     }
 
 
+def _real_record(schema: str, *, status: str = "FAILED", qc_status: str = "FAIL") -> dict:
+    d = "a" * 64
+    record = _base_record(schema, status=status, qc_status=qc_status)
+    record["lifecycle"] = {
+        "review_bundle_ref": "bundle:a", "review_bundle_digest": d,
+        "review_bundle_dependency_digest": d, "decision_ref": "decision:a",
+        "decision_digest": d, "plan_ref": "plan:a", "plan_digest": d,
+        "placement_digest": d, "mapping_digest": d,
+    }
+    return record
+
+
 def _fixture_record(schema: str, *, status: str = "FAILED", qc_status: str = "FAIL") -> dict:
     d = "a" * 64
-    return {
-        "schema": schema, "receipt_id": "fixture-preview-receipt:a", "run_id": "run:a",
-        "attempt_id": "attempt:a", "status": status, "scope": receipts.FIXTURE_SCOPE,
-        "source": {"source_revision_id": "rev:a", "source_sha256": d, "source_byte_count": 10,
-                   "selected_stream_index": 0, "timebase": {"num": 1, "den": 1000}},
-        "lifecycle": {
-            "decision_digest": d, "decision_id": "fixture-decision-1",
-            "principal_kind": "SYNTHETIC_HUMAN", "fixture_scope": "SYNTHETIC_FIXTURE",
-            "refinement_id": "ref_fixture1", "refinement_evidence_digest": d,
-            "plan_ref": "plan.json", "plan_digest": d, "placement_digest": d,
-            "mapping_digest": d, "plan_scope": "SYNTHETIC_FIXTURE",
-        },
-        "authorization": {"authorization_id": "auth:a", "authorization_digest": d,
-                          "policy_identity": "local-fixture-preview", "scope": "NON_PRODUCTION_PREVIEW"},
-        "preview": {"output_ref": "preview.mp4", "output_sha256": d, "output_byte_count": 12,
-                    "source_sha256_before": d, "source_sha256_after": d,
-                    "source_byte_count_before": 10, "source_byte_count_after": 10,
-                    "source_start_pts": 0, "source_end_pts": 1000, "preview_digest": d},
-        "verifier": {"status": "PASS", "attempt_id": "attempt:a", "digest": d,
-                     "artifact_ref": "verifier.json", "evidence_class": "MEASURED"},
-        "technical_qc": {"status": qc_status, "attempt_id": "attempt:a", "digest": d,
-                         "artifact_ref": "technical-qc.json", "evidence_class": "MEASURED"},
-        "tooling": {"ffprobe_digest": d, "ffmpeg_digest": d, "configuration_digest": d},
-        "production_eligible": False, "export_eligible": False,
-        "NOT_OBSERVED": list(receipts.FIXTURE_NOT_OBSERVED_REQUIRED),
+    record = _base_record(schema, status=status, qc_status=qc_status)
+    record["receipt_id"] = "fixture-preview-receipt:a"
+    record["scope"] = receipts.FIXTURE_SCOPE
+    record["authorization"]["policy_identity"] = "local-fixture-preview"
+    record["NOT_OBSERVED"] = list(receipts.FIXTURE_NOT_OBSERVED_REQUIRED)
+    record["lifecycle"] = {
+        "decision_digest": d, "decision_id": "fixture-decision-1",
+        "principal_kind": "SYNTHETIC_HUMAN", "fixture_scope": "SYNTHETIC_FIXTURE",
+        "refinement_id": "ref_fixture1", "refinement_evidence_digest": d,
+        "plan_ref": "plan.json", "plan_digest": d, "placement_digest": d,
+        "mapping_digest": d, "plan_scope": "SYNTHETIC_FIXTURE",
     }
+    return record
 
 
 def _verification(tmp_path: Path):
@@ -173,25 +169,16 @@ def test_builders_emit_v2_receipts_without_coercing_blocked_to_fail(tmp_path: Pa
     )
     real_artifacts = SimpleNamespace(plan_digest=d, placement_digest=d, mapping_digest=d)
 
-    real_blocked = receipts.build_real_preview_receipt(
-        plan_artifacts=real_artifacts, authorization=real_auth, preview=preview,
-        verifier={"status": "PASS", "attempt_id": "attempt:a"},
-        technical_qc={"status": "BLOCKED", "attempt_id": "attempt:a"},
-        run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json",
-    )
-    assert real_blocked.record["schema"] == receipts.SCHEMA_V2
-    assert real_blocked.record["status"] == "BLOCKED"
-    assert real_blocked.record["technical_qc"]["status"] == "BLOCKED"
-
-    real_failed = receipts.build_real_preview_receipt(
-        plan_artifacts=real_artifacts, authorization=real_auth, preview=preview,
-        verifier={"status": "PASS", "attempt_id": "attempt:a"},
-        technical_qc={"status": "FAIL", "attempt_id": "attempt:a"},
-        run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json",
-    )
-    assert real_failed.record["schema"] == receipts.SCHEMA_V2
-    assert real_failed.record["status"] == "FAILED"
-    assert real_failed.record["technical_qc"]["status"] == "FAIL"
+    for qc_status, expected_status in (("BLOCKED", "BLOCKED"), ("FAIL", "FAILED")):
+        built = receipts.build_real_preview_receipt(
+            plan_artifacts=real_artifacts, authorization=real_auth, preview=preview,
+            verifier={"status": "PASS", "attempt_id": "attempt:a"},
+            technical_qc={"status": qc_status, "attempt_id": "attempt:a"},
+            run_id="run:a", attempt_id="attempt:a", plan_ref="plan.json",
+        )
+        assert built.record["schema"] == receipts.SCHEMA_V2
+        assert built.record["status"] == expected_status
+        assert built.record["technical_qc"]["status"] == qc_status
 
     fixture_artifacts = SimpleNamespace(
         plan=SimpleNamespace(plan_scope="SYNTHETIC_FIXTURE",
@@ -214,14 +201,15 @@ def test_builders_emit_v2_receipts_without_coercing_blocked_to_fail(tmp_path: Pa
     assert fixture_blocked.record["technical_qc"]["status"] == "BLOCKED"
 
 
-@pytest.mark.parametrize("qc_status,receipt_status,expected_cli", [
+@pytest.mark.parametrize("case", [
     ("PASS", "SUCCEEDED", "PASS"),
     ("BLOCKED", "BLOCKED", "BLOCKED"),
     ("FAIL", "FAILED", "FAIL"),
 ])
 def test_preview_real_cli_preserves_pass_blocked_and_fail_distinctly(
-    monkeypatch, tmp_path: Path, qc_status: str, receipt_status: str, expected_cli: str
+    monkeypatch, tmp_path: Path, case: tuple[str, str, str]
 ) -> None:
+    qc_status, receipt_status, expected_cli = case
     import vip_fvs.local_preview as local_preview
     import vip_fvs.real_plan as real_plan
     import vip_fvs.real_preview_qc as real_preview_qc

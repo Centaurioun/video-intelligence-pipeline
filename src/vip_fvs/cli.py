@@ -1509,10 +1509,7 @@ def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
         normalize_local_hit_to_candidate(hit, generation_id=generation_id, space_id=space_id)
         for hit in result["hits"]
     ]
-    return build_query_result_v2(
-        "query-local", result, runtime, candidates,
-        query_count=result.get("query_count", 1),
-    )
+    return build_query_result_v2("query-local", result, runtime, candidates)
 
 
 def _validate_cli_input_file_nofollow(path: Path, code: str) -> None:
@@ -1574,11 +1571,8 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
         ),
         source_manifest_paths=source_manifests,
     ))
-    query_count = 1 if isinstance(envelope.text, str) else len(envelope.text)
-    return build_query_result_v2(
-        "query-multi", result, runtime, result["candidates"],
-        query_count=query_count,
-    )
+    result["query_count"] = 1 if isinstance(envelope.text, str) else len(envelope.text)
+    return build_query_result_v2("query-multi", result, runtime, result["candidates"])
 
 
 def _index_command_succeeded(summary: Mapping[str, Any]) -> bool:

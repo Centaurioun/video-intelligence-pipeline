@@ -67,11 +67,11 @@ class _SingleHitEngine:
     def build_generation_spec(self, space: SemanticSpace):
         return self.spec
 
-    def query(self, index_root, spec, texts, text_embedder, *, top_k: int):
+    def query(self, *args, **_kwargs):
+        texts: Sequence[str] = args[2]
         return {text: (dataclasses.replace(self.hit, query=text),) for text in texts}
 
-    def query_multi_locations(self, index_root, spec, texts, text_embedder, *, top_k: int):
-        return {text: (dataclasses.replace(self.hit, query=text),) for text in texts}
+    query_multi_locations = query
 
 
 def _manifest(path: Path) -> MultiSourceManifest:
@@ -85,7 +85,7 @@ def _manifest(path: Path) -> MultiSourceManifest:
     return MultiSourceManifest((entry,), "c" * 64)
 
 
-@pytest.mark.parametrize("argv,expected_code,expected_flags", [
+@pytest.mark.parametrize("case", [
     (
         ["query-local", "--query", "harbor", "--index-root", "idx"],
         "REAL_MODE_EXPLICIT_INPUTS_REQUIRED",
@@ -109,8 +109,9 @@ def _manifest(path: Path) -> MultiSourceManifest:
     ),
 ])
 def test_cli_error_v1_preserves_structured_codes_across_product_commands(
-    argv: list[str], expected_code: str, expected_flags: list[str] | None, capsys
+    case: tuple[list[str], str, list[str] | None], capsys
 ) -> None:
+    argv, expected_code, expected_flags = case
     rc = cli.main(argv)
     payload = json.loads(capsys.readouterr().out)
 
@@ -198,6 +199,22 @@ def test_query_local_and_query_multi_both_validate_against_query_result_v2_schem
     assert multi_out["runtime"] == {"fake": True, "runtime_identity": "fixture-runtime"}
 
 
+def _envelope_with_thumbnail(status: object, path: str | None) -> dict:
+    candidate = {
+        "query": "harbor", "rank": 1, "score": 0.5, "source_path": "/fixture/a.mp4",
+        "source_sha256": "a" * 64, "source_sample_pts": 0, "source_timebase_num": 1,
+        "source_timebase_den": 1000, "timestamp_human": "00:00:00.000",
+        "selected_stream_index": 0, "candidate_type": "POINT", "evidence_class": "MATCHED",
+        "binding_eligible": False, "thumbnail_path": path, "thumbnail_status": status,
+    }
+    return {
+        "schema": "vip_fvs.query_result.v2", "operation": "query-local",
+        "generation_id": "g1", "space_id": "s1", "query_count": 1,
+        "runtime": {"fake": True, "runtime_identity": "fixture"},
+        "runtime_mode": "fake", "candidates": [candidate],
+    }
+
+
 @pytest.mark.parametrize("bad_status,bad_path", [
     (None, None),
     ("UNKNOWN", None),
@@ -216,15 +233,13 @@ def test_thumbnail_status_validation_fails_closed_across_coordinator_multi_and_s
 
     runtime = _runtime()
     source_path = Path("/fixture/a.mp4")
-    bad_hit = _hit(path=str(source_path), thumb_path=bad_path, thumb_status=bad_status)
-    engine = _SingleHitEngine(bad_hit)
+    engine = _SingleHitEngine(_hit(path=str(source_path), thumb_path=bad_path, thumb_status=bad_status))
 
     with pytest.raises(ValueError, match="THUMBNAIL_"):
         coordinator.query_local_index(
             tmp_path / "idx", "harbor", runtime=runtime,
             semantic_space=runtime.semantic_space, engine=engine, top_k=1,
         )
-
     with pytest.raises(ValueError, match="THUMBNAIL_"):
         retrieve_multi_source(
             tmp_path / "idx", _manifest(source_path), "harbor",
@@ -246,18 +261,4 @@ def test_thumbnail_status_validation_fails_closed_across_coordinator_multi_and_s
             allow_verified_multi_occurrence_attribution=True,
         )
 
-    validator = _query_v2_validator()
-    candidate = {
-        "query": "harbor", "rank": 1, "score": 0.5, "source_path": "/fixture/a.mp4",
-        "source_sha256": "a" * 64, "source_sample_pts": 0, "source_timebase_num": 1,
-        "source_timebase_den": 1000, "timestamp_human": "00:00:00.000",
-        "selected_stream_index": 0, "candidate_type": "POINT", "evidence_class": "MATCHED",
-        "binding_eligible": False, "thumbnail_path": bad_path, "thumbnail_status": bad_status,
-    }
-    envelope = {
-        "schema": "vip_fvs.query_result.v2", "operation": "query-local",
-        "generation_id": "g1", "space_id": "s1", "query_count": 1,
-        "runtime": {"fake": True, "runtime_identity": "fixture"},
-        "runtime_mode": "fake", "candidates": [candidate],
-    }
-    assert list(validator.iter_errors(envelope)) != []
+    assert list(_query_v2_validator().iter_errors(_envelope_with_thumbnail(bad_status, bad_path))) != []

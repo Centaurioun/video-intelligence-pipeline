@@ -1096,6 +1096,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_cli_v2_contracts.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_coordinator.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1200,6 +1205,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_pilot_report.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_preview_receipt_v2.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
