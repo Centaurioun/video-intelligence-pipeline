@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 
@@ -18,6 +19,8 @@ def sanitized_environment() -> dict[str, str]:
     return {
         "PATH": os.environ.get("PATH", ""),
         "CI": "1",
+        # Use the historical variable name with a synthetic marker only.
+        "GEMINI_API_KEY": "SYNTHETIC_NOT_A_PROVIDER_KEY",
         "VIP_TEST_SYNTHETIC_CREDENTIAL": "SYNTHETIC_NOT_A_PROVIDER_KEY",
     }
 
@@ -51,23 +54,39 @@ class QuarantineTests(unittest.TestCase):
         self.assertNotIn("process.env.API_KEY", config)
         self.assertNotIn("define:", config)
 
-    def test_no_build_resource_contains_synthetic_marker(self) -> None:
-        dist = ROOT / "dist"
-        before = {p.relative_to(dist) for p in dist.rglob("*")} if dist.exists() else set()
-        result = subprocess.run(
-            ["npm", "run", "build"],
-            cwd=ROOT,
-            env=sanitized_environment(),
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=10,
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn(MESSAGE, result.stdout + result.stderr)
-        after = {p.relative_to(dist) for p in dist.rglob("*")} if dist.exists() else set()
-        self.assertEqual(after, before)
-        self.assertNotIn("SYNTHETIC_NOT_A_PROVIDER_KEY", result.stdout + result.stderr)
+    def test_fail_closed_build_creates_or_modifies_no_resources(self) -> None:
+        if shutil.which("npm", path=sanitized_environment()["PATH"]) is None:
+            self.skipTest("npm is unavailable; no package-registry access is attempted")
+
+        with tempfile.TemporaryDirectory(prefix="vip-b-quarantine-") as temp_dir:
+            fixture_root = Path(temp_dir)
+            shutil.copy2(ROOT / "package.json", fixture_root / "package.json")
+            shutil.copy2(ROOT / "vite.config.ts", fixture_root / "vite.config.ts")
+            dist = fixture_root / "dist"
+            result = subprocess.run(
+                ["npm", "run", "build"],
+                cwd=fixture_root,
+                env=sanitized_environment(),
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=10,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(MESSAGE, result.stdout + result.stderr)
+            artifacts = (
+                {
+                    p.relative_to(dist): p.read_bytes()
+                    for p in dist.rglob("*")
+                    if p.is_file()
+                }
+                if dist.exists()
+                else {}
+            )
+            self.assertEqual(artifacts, {})
+            self.assertNotIn(
+                "SYNTHETIC_NOT_A_PROVIDER_KEY", result.stdout + result.stderr
+            )
 
 
 if __name__ == "__main__":
