@@ -19,6 +19,7 @@ from vip_fvs.personal_delivery import (
     PersonalCollectionWorkspace,
 )
 from vip_fvs.personal_preview_adapter import PersonalPreviewService
+from vip_fvs.personal_search_receipts import _SearchHitReceiptStore
 
 
 def _bridge_call(server: BridgeServer, operation: str, arguments: dict) -> dict:
@@ -92,11 +93,43 @@ def _stub_generation_fixtures() -> dict:
     }
 
 
+def _stage_stub_search_receipt(fx: dict, query: str, compatibility_sha256: str) -> tuple[_SearchHitReceiptStore, str]:
+    receipts = _SearchHitReceiptStore()
+    query_sha = hashlib.sha256(query.encode("utf-8")).hexdigest()
+    window = fx["window"]
+    staged_hit = {
+        "occurrence_id": fx["occurrence_id"],
+        "source_revision_id": fx["source_revision_id"],
+        "window_fingerprint": fx["window_fp"],
+        "start_pts": window["start_pts"],
+        "end_pts_exclusive": window["end_pts_exclusive"],
+        "timebase_num": window["timebase_num"],
+        "timebase_den": window["timebase_den"],
+        "rank": 1,
+        "score": 0.875,
+    }
+    receipts.stage_search_result(
+        query,
+        {
+            "library_id": fx["library_id"],
+            "generation": fx["generation"],
+            "query_id": f"q-{query_sha[:16]}",
+            "query_sha256": query_sha,
+            "generation_id": fx["identity"].video_generation_id,
+            "compatibility_sha256": compatibility_sha256,
+            "hits": [staged_hit],
+        },
+    )
+    return receipts, staged_hit["search_receipt"]
+
+
 def _build_stub_personal_collection_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
     """Build CollectionStore + verifier + workspace + BridgeServer without ffmpeg."""
     fx = _stub_generation_fixtures()
     library_id = fx["library_id"]
     window = fx["window"]
+    compat_sha = "3" * 64
+    receipts, search_receipt = _stage_stub_search_receipt(fx, "sunset over water", compat_sha)
     fake_service = SimpleNamespace(
         registry=_StubRegistry(library_id, tmp_path),
         index=tmp_path / "index",
@@ -104,6 +137,7 @@ def _build_stub_personal_collection_env(tmp_path: Path, monkeypatch: pytest.Monk
         state=tmp_path,
         allowed=None,
         restore=lambda _item: True,
+        resolve_search_receipt=receipts.resolve_receipt,
         operations=frozenset(),
     )
     monkeypatch.setattr(
@@ -113,6 +147,10 @@ def _build_stub_personal_collection_env(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setattr(
         "vip_fvs.personal_library_publication.completed_generation_with_inventory",
         lambda _index, _lib_id, _jobs: (fx["manifest"], fx["identity"], fx["snapshot"]),
+    )
+    monkeypatch.setattr(
+        "vip_fvs.personal_library_publication.compatibility_digest",
+        lambda _identity: compat_sha,
     )
     monkeypatch.setattr("vip_fvs.personal_production.validate_identity", lambda _identity: None)
 
@@ -133,6 +171,7 @@ def _build_stub_personal_collection_env(tmp_path: Path, monkeypatch: pytest.Monk
         "end_pts_exclusive": window["end_pts_exclusive"],
         "timebase_num": window["timebase_num"], "timebase_den": window["timebase_den"],
         "query": "sunset over water",
+        "search_receipt": search_receipt,
     }
     return {
         **fx, "server": server, "workspace": workspace, "verifier": verifier,
