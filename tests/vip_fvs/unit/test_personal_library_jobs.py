@@ -232,3 +232,80 @@ def test_reconcile_interrupted_requires_exact_identity_and_preserves_checkpoints
     assert reconciled.completed_unit_ids == ("unit-1",)
     assert store.checkpoint_refs(job.job_id) == {"unit-1": "artifact-1"}
     store.close()
+
+
+def test_job_store_default_open_runs_integrity_checks_and_fast_open_skips_them(tmp_path, monkeypatch):
+    import sqlite3
+
+    path = tmp_path / "jobs.sqlite3"
+    seed = JobStore(path)
+    lib_id = "lib_" + "9" * 32
+    job = seed.create_job(lib_id, unit_ids=("unit-1", "unit-2"))
+    seed.transition(job.job_id, "RUNNING", execution_id="exec-fast-1")
+    seed.checkpoint(job.job_id, "unit-1", artifact_ref="art-1")
+    seed.close()
+
+    traced_default: list[str] = []
+    real_connect = sqlite3.connect
+
+    def tracing_connect(*args, **kwargs):
+        conn = real_connect(*args, **kwargs)
+        conn.set_trace_callback(traced_default.append)
+        return conn
+
+    monkeypatch.setattr("vip_fvs.personal_library_jobs.sqlite3.connect", tracing_connect)
+    default_store = JobStore(path)
+    try:
+        assert default_store.latest(lib_id).job_id == job.job_id
+    finally:
+        default_store.close()
+    assert any("PRAGMA quick_check" in sql for sql in traced_default)
+    assert any("PRAGMA foreign_key_check" in sql for sql in traced_default)
+
+    traced_fast: list[str] = []
+
+    def tracing_connect_fast(*args, **kwargs):
+        conn = real_connect(*args, **kwargs)
+        conn.set_trace_callback(traced_fast.append)
+        return conn
+
+    monkeypatch.setattr("vip_fvs.personal_library_jobs.sqlite3.connect", tracing_connect_fast)
+    fast_store = JobStore(path, verify_integrity=False, read_only=True)
+    try:
+        latest = fast_store.latest(lib_id)
+        assert latest is not None
+        assert latest.job_id == job.job_id
+        assert latest.completed_unit_ids == ("unit-1",)
+        assert not any("PRAGMA quick_check" in sql for sql in traced_fast)
+        assert not any("PRAGMA foreign_key_check" in sql for sql in traced_fast)
+        assert not any("BEGIN IMMEDIATE" in sql for sql in traced_fast)
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            fast_store.create_job("lib_" + "8" * 32, unit_ids=("unit-3",))
+    finally:
+        fast_store.close()
+
+
+def test_job_store_fast_open_guards_schema_missing_symlink_and_writable_skip(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "jobs.sqlite3"
+    with pytest.raises(ValueError, match="READ_ONLY_REQUIRED_TO_SKIP_INTEGRITY"):
+        JobStore(path, verify_integrity=False, read_only=False)
+
+    with pytest.raises(JobError, match="JOB_STORE_CORRUPT"):
+        JobStore(path, verify_integrity=False, read_only=True)
+    assert not path.exists()
+
+    JobStore(path).close()
+    link = tmp_path / "jobs-link.sqlite3"
+    link.symlink_to(path)
+    with pytest.raises(JobError, match="JOB_STORE_CORRUPT"):
+        JobStore(link, verify_integrity=False, read_only=True)
+
+    conn = sqlite3.connect(path)
+    conn.execute("UPDATE job_store_meta SET schema_version = 99")
+    conn.commit()
+    conn.close()
+    with pytest.raises(JobError, match="JOB_STORE_SCHEMA_UNSUPPORTED"):
+        JobStore(path, verify_integrity=False, read_only=True)
+

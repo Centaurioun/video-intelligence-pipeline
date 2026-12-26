@@ -3,8 +3,11 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+import os
 from pathlib import Path
 import sqlite3
+import stat
+from urllib.parse import quote
 import uuid
 from typing import Protocol
 
@@ -64,15 +67,47 @@ class ExecutionOwner(Protocol):
 class JobStore:
     """Small SQLite job store. A record never proves a process is alive."""
 
-    def __init__(self, database: str | Path):
+    @staticmethod
+    def _validate_open_options(database: str, *, verify_integrity: bool, read_only: bool) -> None:
+        if not verify_integrity and not read_only:
+            raise ValueError("READ_ONLY_REQUIRED_TO_SKIP_INTEGRITY")
+        if read_only and database == ":memory:":
+            raise ValueError("READ_ONLY_MEMORY_UNSUPPORTED")
+
+    @staticmethod
+    def _connect_read_only(database: str) -> sqlite3.Connection:
+        st = os.lstat(database)
+        if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+            raise JobError("JOB_STORE_CORRUPT")
+        if st.st_size <= 0:
+            raise JobError("JOB_STORE_CORRUPT")
+        uri = f"file:{quote(os.path.abspath(database), safe='/')}?mode=ro"
+        return sqlite3.connect(uri, uri=True, timeout=5, isolation_level=None)
+
+    @classmethod
+    def _open_connection(cls, database: str, *, read_only: bool) -> tuple[sqlite3.Connection, bool]:
+        if read_only:
+            return cls._connect_read_only(database), True
+        existed = Path(database).exists() and Path(database).stat().st_size > 0
+        return sqlite3.connect(database, timeout=5, isolation_level=None), existed
+
+    def __init__(
+        self,
+        database: str | Path,
+        *,
+        verify_integrity: bool = True,
+        read_only: bool = False,
+    ):
         self.database = str(database)
-        existed = Path(self.database).exists() and Path(self.database).stat().st_size > 0
+        self._validate_open_options(
+            self.database, verify_integrity=verify_integrity, read_only=read_only,
+        )
         try:
-            self._db = sqlite3.connect(self.database, timeout=5, isolation_level=None)
+            self._db, existed = self._open_connection(self.database, read_only=read_only)
             self._db.execute("PRAGMA foreign_keys=ON")
             self._db.execute("PRAGMA busy_timeout=5000")
             if existed:
-                self._validate_existing()
+                self._validate_existing(verify_integrity=verify_integrity)
             else:
                 self._create()
         except (sqlite3.DatabaseError, OSError, JobError) as exc:
@@ -125,9 +160,17 @@ class JobStore:
             )""")
         self._validate_existing()
 
-    def _validate_existing(self) -> None:
+    def _check_quick_integrity(self) -> None:
         if self._db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise JobError("JOB_STORE_CORRUPT")
+
+    def _check_foreign_keys(self) -> None:
+        if self._db.execute("PRAGMA foreign_key_check").fetchall():
+            raise JobError("JOB_STORE_CORRUPT")
+
+    def _validate_existing(self, *, verify_integrity: bool = True) -> None:
+        if verify_integrity:
+            self._check_quick_integrity()
         objects = {(row[0], row[1]) for row in self._db.execute(
             "SELECT type,name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
         expected = {("table", "job_store_meta"), ("table", "jobs"),
@@ -137,8 +180,8 @@ class JobStore:
         version = self._db.execute("SELECT schema_version,typeof(schema_version) FROM job_store_meta").fetchall()
         if version != [(SCHEMA_VERSION, "integer")]:
             raise JobError("JOB_STORE_SCHEMA_UNSUPPORTED")
-        if self._db.execute("PRAGMA foreign_key_check").fetchall():
-            raise JobError("JOB_STORE_CORRUPT")
+        if verify_integrity:
+            self._check_foreign_keys()
 
     @contextmanager
     def publication_guard(self, library_id: str):

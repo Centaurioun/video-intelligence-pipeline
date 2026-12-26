@@ -9,6 +9,7 @@ import os
 import re
 import sqlite3
 import stat
+from urllib.parse import quote
 import uuid
 from pathlib import Path
 
@@ -53,59 +54,108 @@ class Library:
 class PersonalLibraryRegistry:
     """Schema-versioned registry using SQLite's transactional writer lock."""
 
-    def __init__(self, database: str | Path):
+    @staticmethod
+    def _validate_open_options(database: str, *, verify_integrity: bool, read_only: bool) -> None:
+        if not verify_integrity and not read_only:
+            raise ValueError("READ_ONLY_REQUIRED_TO_SKIP_INTEGRITY")
+        if read_only and database == ":memory:":
+            raise ValueError("READ_ONLY_MEMORY_UNSUPPORTED")
+
+    @staticmethod
+    def _create_empty_file(database: str) -> os.stat_result:
+        try:
+            descriptor = os.open(database, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            pass
+        else:
+            os.close(descriptor)
+        return os.lstat(database)
+
+    @classmethod
+    def _ensure_file_safe(cls, database: str, *, read_only: bool) -> None:
+        if database == ":memory:":
+            return
+        try:
+            st = os.lstat(database)
+        except FileNotFoundError as exc:
+            if read_only:
+                raise RegistryError("REGISTRY_INTEGRITY_FAILED") from exc
+            st = cls._create_empty_file(database)
+        if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+            raise RegistryError("REGISTRY_PATH_UNSAFE")
+        if st.st_uid != os.getuid():
+            raise RegistryError("REGISTRY_OWNER_MISMATCH")
+        if stat.S_IMODE(st.st_mode) & 0o077 != 0:
+            raise RegistryError("REGISTRY_PERMISSIONS_TOO_OPEN")
+
+    @staticmethod
+    def _connect(database: str, *, read_only: bool) -> sqlite3.Connection:
+        if read_only:
+            uri = f"file:{quote(os.path.abspath(database), safe='/')}?mode=ro"
+            return sqlite3.connect(uri, uri=True, timeout=5, isolation_level=None)
+        return sqlite3.connect(database, timeout=5, isolation_level=None)
+
+    def __init__(
+        self,
+        database: str | Path,
+        *,
+        verify_integrity: bool = True,
+        read_only: bool = False,
+    ):
         self.database = str(database)
-        if self.database != ":memory:":
-            try:
-                st = os.lstat(self.database)
-            except FileNotFoundError:
-                try:
-                    descriptor = os.open(self.database, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-                except FileExistsError:
-                    pass
-                else:
-                    os.close(descriptor)
-                st = os.lstat(self.database)
-            if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
-                raise RegistryError("REGISTRY_PATH_UNSAFE")
-            if st.st_uid != os.getuid():
-                raise RegistryError("REGISTRY_OWNER_MISMATCH")
-            if stat.S_IMODE(st.st_mode) & 0o077 != 0:
-                raise RegistryError("REGISTRY_PERMISSIONS_TOO_OPEN")
-        self._db = sqlite3.connect(self.database, timeout=5, isolation_level=None)
+        self._validate_open_options(
+            self.database, verify_integrity=verify_integrity, read_only=read_only,
+        )
+        self._ensure_file_safe(self.database, read_only=read_only)
+        self._db = self._connect(self.database, read_only=read_only)
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.execute("PRAGMA busy_timeout=5000")
         try:
-            self._initialize()
+            self._initialize(verify_integrity=verify_integrity, read_only=read_only)
         except sqlite3.DatabaseError as exc:
             self._db.close()
             raise RegistryError("REGISTRY_INTEGRITY_FAILED") from exc
+        except Exception:
+            self._db.close()
+            raise
 
     def close(self) -> None:
         self._db.close()
 
-    def _initialize(self) -> None:
-        try:
-            self._db.execute("BEGIN IMMEDIATE")
-            tables = {r[0] for r in self._db.execute(
-                "SELECT name FROM sqlite_master WHERE type='table'")}
-            if not tables:
-                self._create_schema(self._db)
-            else:
-                self._validate_schema()
-            if self._db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-                raise RegistryError("REGISTRY_INTEGRITY_FAILED")
-            if self._db.execute("PRAGMA foreign_key_check").fetchall():
-                raise RegistryError("REGISTRY_FOREIGN_KEY_INTEGRITY_FAILED")
-            if self._db.execute("SELECT count(*) FROM registry_meta").fetchone()[0] != 1:
+    def _ensure_schema(self, *, read_only: bool) -> None:
+        tables = {r[0] for r in self._db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'")}
+        if tables:
+            self._validate_schema()
+            return
+        if read_only:
+            raise RegistryError("REGISTRY_SCHEMA_CORRUPT")
+        self._create_schema(self._db)
+
+    def _check_integrity(self) -> None:
+        if self._db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            raise RegistryError("REGISTRY_INTEGRITY_FAILED")
+        if self._db.execute("PRAGMA foreign_key_check").fetchall():
+            raise RegistryError("REGISTRY_FOREIGN_KEY_INTEGRITY_FAILED")
+
+    def _validate_rows(self) -> None:
+        if self._db.execute("SELECT count(*) FROM registry_meta").fetchone()[0] != 1:
+            raise RegistryError("REGISTRY_DATA_INVALID")
+        for row in self._db.execute("SELECT library_id,name,root_path,created_at,updated_at FROM libraries"):
+            try:
+                LibraryId(row[0])
+            except ValueError as exc:
+                raise RegistryError("REGISTRY_DATA_INVALID") from exc
+            if any(not isinstance(value, str) or not value for value in row[1:]):
                 raise RegistryError("REGISTRY_DATA_INVALID")
-            for row in self._db.execute("SELECT library_id,name,root_path,created_at,updated_at FROM libraries"):
-                try:
-                    LibraryId(row[0])
-                except ValueError as exc:
-                    raise RegistryError("REGISTRY_DATA_INVALID") from exc
-                if any(not isinstance(value, str) or not value for value in row[1:]):
-                    raise RegistryError("REGISTRY_DATA_INVALID")
+
+    def _initialize(self, *, verify_integrity: bool = True, read_only: bool = False) -> None:
+        try:
+            self._db.execute("BEGIN DEFERRED" if read_only else "BEGIN IMMEDIATE")
+            self._ensure_schema(read_only=read_only)
+            if verify_integrity:
+                self._check_integrity()
+            self._validate_rows()
             self._db.execute("COMMIT")
         except Exception:
             if self._db.in_transaction:
