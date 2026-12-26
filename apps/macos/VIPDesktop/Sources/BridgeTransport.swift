@@ -294,46 +294,71 @@ final class BridgeChildSession: @unchecked Sendable {
         }
     }
 
+    private enum StdoutReadStep {
+        case chunk(Data)
+        case eof
+        case wait
+    }
+
+    private enum NonBlockingReadResult {
+        case data(Data)
+        case eof
+        case interrupted
+        case wouldBlock
+        case error(Int32)
+    }
+
     func readStdoutChunk(deadline: DispatchTime?) throws -> Data {
         condition.lock()
         defer { condition.unlock() }
 
         while true {
-            if let error = stdoutError {
-                throw error
-            }
-            if cleanupRequested {
-                return Data()
-            }
-            if !stdoutChunks.isEmpty {
-                let chunk = stdoutChunks.removeFirst()
-                stdoutBufferedBytes -= chunk.count
-                if stdoutSourceSuspended,
-                   stdoutBufferedBytes < maximumStdoutBufferBytes,
-                   !stdoutSourceCancelRequested,
-                   !cleanupRequested,
-                   let source = stdoutSource {
-                    stdoutSourceSuspended = false
-                    source.resume()
-                }
+            switch try nextStdoutReadStepLocked() {
+            case .chunk(let chunk):
                 return chunk
-            }
-            if stdoutEOF {
+            case .eof:
                 return Data()
-            }
-
-            if let deadline, deadline != .distantFuture {
-                let now = DispatchTime.now()
-                guard now < deadline else {
-                    throw BridgeError.transportUncertain("pipe_read_timeout")
-                }
-                let remainingNanoseconds = deadline.uptimeNanoseconds - now.uptimeNanoseconds
-                let remainingSeconds = TimeInterval(remainingNanoseconds) / 1_000_000_000
-                _ = condition.wait(until: Date(timeIntervalSinceNow: remainingSeconds))
-            } else {
-                condition.wait()
+            case .wait:
+                try waitForStdoutEventLocked(deadline: deadline)
             }
         }
+    }
+
+    private func nextStdoutReadStepLocked() throws -> StdoutReadStep {
+        if let error = stdoutError { throw error }
+        if cleanupRequested { return .eof }
+        if let chunk = dequeueStdoutChunkLocked() { return .chunk(chunk) }
+        return stdoutEOF ? .eof : .wait
+    }
+
+    private func dequeueStdoutChunkLocked() -> Data? {
+        guard !stdoutChunks.isEmpty else { return nil }
+        let chunk = stdoutChunks.removeFirst()
+        stdoutBufferedBytes -= chunk.count
+        resumeStdoutSourceIfNeededLocked()
+        return chunk
+    }
+
+    private func resumeStdoutSourceIfNeededLocked() {
+        guard stdoutSourceSuspended, stdoutBufferedBytes < maximumStdoutBufferBytes else { return }
+        guard !stdoutSourceCancelRequested, !cleanupRequested else { return }
+        guard let source = stdoutSource else { return }
+        stdoutSourceSuspended = false
+        source.resume()
+    }
+
+    private func waitForStdoutEventLocked(deadline: DispatchTime?) throws {
+        guard let deadline, deadline != .distantFuture else {
+            condition.wait()
+            return
+        }
+        let now = DispatchTime.now()
+        guard now < deadline else {
+            throw BridgeError.transportUncertain("pipe_read_timeout")
+        }
+        let remainingNanoseconds = deadline.uptimeNanoseconds - now.uptimeNanoseconds
+        let remainingSeconds = TimeInterval(remainingNanoseconds) / 1_000_000_000
+        _ = condition.wait(until: Date(timeIntervalSinceNow: remainingSeconds))
     }
 
     func beginIO(generation expected: UUID) throws {
@@ -403,53 +428,86 @@ final class BridgeChildSession: @unchecked Sendable {
             return
         }
 
-        while true {
-            condition.lock()
-            if cleanupRequested || stdoutSourceCancelRequested || stdoutEOF || stdoutError != nil {
-                condition.unlock()
-                return
-            }
-            let availableSpace = maximumStdoutBufferBytes - stdoutBufferedBytes
-            if availableSpace <= 0 {
-                if let source = stdoutSource, !stdoutSourceSuspended, !stdoutSourceCancelRequested {
-                    stdoutSourceSuspended = true
-                    source.suspend()
-                }
-                condition.unlock()
-                return
-            }
-            condition.unlock()
-
-            let readLength = min(availableSpace, 16_384)
-            var bytes = [UInt8](repeating: 0, count: readLength)
-            let bytesRead = bytes.withUnsafeMutableBytes { rawBuffer -> Int in
-                guard let baseAddress = rawBuffer.baseAddress else { return 0 }
-                return Darwin.read(stdoutFd, baseAddress, rawBuffer.count)
-            }
-            if bytesRead > 0 {
-                let chunk = Data(bytes.prefix(bytesRead))
-                condition.lock()
-                stdoutChunks.append(chunk)
-                stdoutBufferedBytes += chunk.count
-                condition.broadcast()
-                condition.unlock()
-                continue
-            }
-            if bytesRead == 0 {
-                condition.lock()
-                stdoutEOF = true
-                let sourceToCancel = prepareStdoutCancelLocked()
-                condition.broadcast()
-                condition.unlock()
-                sourceToCancel?.cancel()
-                return
-            }
-            let err = errno
-            if err == EINTR { continue }
-            if err == EAGAIN || err == EWOULDBLOCK { return }
-            recordStdoutFatalError(BridgeError.transportUncertain("pipe_read_errno_\(err)"))
-            return
+        while let readLength = nextStdoutReadCapacity() {
+            let result = readNonBlockingChunk(fd: stdoutFd, maxLength: readLength)
+            if !processStdoutReadResult(result) { return }
         }
+    }
+
+    private var isStdoutReadStoppedLocked: Bool {
+        if cleanupRequested || stdoutSourceCancelRequested { return true }
+        return stdoutEOF || stdoutError != nil
+    }
+
+    private func suspendStdoutSourceLocked() {
+        guard !stdoutSourceSuspended, !stdoutSourceCancelRequested else { return }
+        guard let source = stdoutSource else { return }
+        stdoutSourceSuspended = true
+        source.suspend()
+    }
+
+    private func nextStdoutReadCapacity() -> Int? {
+        condition.lock()
+        defer { condition.unlock() }
+        guard !isStdoutReadStoppedLocked else { return nil }
+        let availableSpace = maximumStdoutBufferBytes - stdoutBufferedBytes
+        guard availableSpace > 0 else {
+            suspendStdoutSourceLocked()
+            return nil
+        }
+        return min(availableSpace, 16_384)
+    }
+
+    private func readNonBlockingChunk(fd: Int32, maxLength: Int) -> NonBlockingReadResult {
+        var bytes = [UInt8](repeating: 0, count: maxLength)
+        let bytesRead = bytes.withUnsafeMutableBytes { rawBuffer -> Int in
+            guard let baseAddress = rawBuffer.baseAddress else { return 0 }
+            return Darwin.read(fd, baseAddress, rawBuffer.count)
+        }
+        if bytesRead > 0 { return .data(Data(bytes.prefix(bytesRead))) }
+        if bytesRead == 0 { return .eof }
+        return Self.classifyNonBlockingReadError(errno)
+    }
+
+    private static func classifyNonBlockingReadError(_ err: Int32) -> NonBlockingReadResult {
+        if err == EINTR { return .interrupted }
+        if err == EAGAIN || err == EWOULDBLOCK { return .wouldBlock }
+        return .error(err)
+    }
+
+    private func processStdoutReadResult(_ result: NonBlockingReadResult) -> Bool {
+        switch result {
+        case .data(let chunk):
+            recordStdoutChunk(chunk)
+            return true
+        case .eof:
+            handleStdoutEOF()
+            return false
+        case .interrupted:
+            return true
+        case .wouldBlock:
+            return false
+        case .error(let err):
+            recordStdoutFatalError(BridgeError.transportUncertain("pipe_read_errno_\(err)"))
+            return false
+        }
+    }
+
+    private func recordStdoutChunk(_ chunk: Data) {
+        condition.lock()
+        stdoutChunks.append(chunk)
+        stdoutBufferedBytes += chunk.count
+        condition.broadcast()
+        condition.unlock()
+    }
+
+    private func handleStdoutEOF() {
+        condition.lock()
+        stdoutEOF = true
+        let sourceToCancel = prepareStdoutCancelLocked()
+        condition.broadcast()
+        condition.unlock()
+        sourceToCancel?.cancel()
     }
 
     private func recordStdoutFatalError(_ error: Error) {
