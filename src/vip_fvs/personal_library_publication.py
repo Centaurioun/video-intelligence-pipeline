@@ -467,11 +467,11 @@ def _build_occurrence_bindings(window, inventory_by_occ):
 
 def _build_search_hit(rank, row, score, window, identity, inventory_by_occ):
     sorted_bindings = _build_occurrence_bindings(window, inventory_by_occ)
-    binding_eligible = len(sorted_bindings) == 1
+    has_unique_occurrence = len(sorted_bindings) == 1
     first_binding = sorted_bindings[0] if sorted_bindings else None
-    top_occ_id = first_binding["occurrence_id"] if binding_eligible else None
-    top_src_rev_id = first_binding["source_revision_id"] if binding_eligible else None
-    top_rel_path = first_binding["relative_path"] if binding_eligible else ""
+    top_occ_id = first_binding["occurrence_id"] if has_unique_occurrence else None
+    top_src_rev_id = first_binding["source_revision_id"] if has_unique_occurrence else None
+    top_rel_path = first_binding["relative_path"] if has_unique_occurrence else ""
     top_src_sha = (
         first_binding["source_sha256"]
         if first_binding is not None
@@ -497,7 +497,7 @@ def _build_search_hit(rank, row, score, window, identity, inventory_by_occ):
         "source_sha256": top_src_sha,
         "occurrence_bindings": sorted_bindings,
         "evidence_class": "MATCHED",
-        "binding_eligible": binding_eligible,
+        "binding_eligible": False,
     }
 
 

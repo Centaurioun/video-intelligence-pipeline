@@ -209,7 +209,7 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         assert hit["relative_path"] == "b.mp4"
         assert hit["source_sha256"] == "2" * 64
         assert hit["evidence_class"] == "MATCHED"
-        assert hit["binding_eligible"] is True
+        assert hit["binding_eligible"] is False
         assert isinstance(hit["score"], float)
         assert hit["rank"] == 1
         assert hit["occurrence_bindings"] == [_inv_entry("occ-2", "srev-2", "b.mp4", "2")]
@@ -264,7 +264,7 @@ def test_search_ranks_unique_windows_without_duplicate_crowding_and_nests_sorted
     assert res["hits"][2]["expected_ordinal"] == 2
 
     solo_hit = res["hits"][0]
-    assert solo_hit["binding_eligible"] is True
+    assert solo_hit["binding_eligible"] is False
     assert solo_hit["occurrence_id"] == "occ-solo"
     assert solo_hit["source_revision_id"] == "srev-solo"
     assert solo_hit["relative_path"] == "solo.mp4"
@@ -281,6 +281,109 @@ def test_search_ranks_unique_windows_without_duplicate_crowding_and_nests_sorted
         _inv_entry("occ-a", "srev-a", "copy_a.mp4", "a"),
         _inv_entry("occ-b", "srev-b", "copy_b.mp4", "a"),
     ]
+
+
+def _occurrence(
+    occurrence_id: str,
+    source_revision_id: str,
+    relative_path: str,
+    sha_char: str,
+) -> dict:
+    return {
+        "occurrence_id": occurrence_id,
+        "source_revision_id": source_revision_id,
+        "relative_path": relative_path,
+        "source_sha256": sha_char * 64,
+    }
+
+
+def _coverage_window(
+    window_fingerprint: str,
+    ordinal: int,
+    bindings: tuple[dict, ...],
+) -> dict:
+    return {
+        "window_fingerprint": window_fingerprint,
+        "expected_ordinal": ordinal,
+        "stream_index": 0,
+        "start_pts": ordinal * 100,
+        "end_pts_exclusive": (ordinal + 1) * 100,
+        "timebase_num": 1,
+        "timebase_den": 30,
+        "occurrence_bindings": bindings,
+    }
+
+
+def _make_binding_eligibility_generation():
+    from types import SimpleNamespace
+    from vip_fvs.video_retrieval import derive_video_space_id
+
+    space = _synthetic_space()
+    manifest = SimpleNamespace(
+        sha256="c" * 64,
+        coverage_state="COMPLETE",
+        excluded_occurrences=(),
+    )
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_generation_id="gen-2",
+        video_revision_id="rev-2",
+        video_space_id=derive_video_space_id(space),
+        video_policy_id="policy-2",
+        runtime_identity="rt-2",
+        space=space,
+        declared_inventory=(
+            _occurrence("occ-single", "srev-single", "single.mp4", "1"),
+            _occurrence("occ-dup-a", "srev-dup", "dup_a.mp4", "2"),
+            _occurrence("occ-dup-b", "srev-dup", "dup_b.mp4", "2"),
+        ),
+        expected_coverage=(
+            _coverage_window(
+                "wf-single",
+                0,
+                ({"occurrence_id": "occ-single", "source_revision_id": "srev-single"},),
+            ),
+            _coverage_window(
+                "wf-multi",
+                1,
+                (
+                    {"occurrence_id": "occ-dup-b", "source_revision_id": "srev-dup"},
+                    {"occurrence_id": "occ-dup-a", "source_revision_id": "srev-dup"},
+                ),
+            ),
+        ),
+    )
+    return manifest, identity
+
+
+def test_search_matched_hits_never_binding_eligible(tmp_path):
+    matrix = np.array([[1.0, 0.0], [0.0, 1.0]], dtype="<f4")
+    matrix.setflags(write=False)
+    manifest, identity = _make_binding_eligibility_generation()
+    inv = 1.0 / np.sqrt(2.0)
+    equal_client = _BoundClient([inv, inv], runtime_identity="rt-2")
+
+    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
+         patch.object(pub, "_matrix", return_value=matrix):
+        res = pub.search(tmp_path, "lib-2", None, equal_client, "hello", top_k=5)
+
+    assert len(res["hits"]) == 2
+    assert [
+        (h["window_fingerprint"], h["occurrence_id"]) for h in res["hits"]
+    ] == [
+        ("wf-multi", None),
+        ("wf-single", "occ-single"),
+    ]
+    assert [b["occurrence_id"] for b in res["hits"][0]["occurrence_bindings"]] == [
+        "occ-dup-a",
+        "occ-dup-b",
+    ]
+    assert [b["occurrence_id"] for b in res["hits"][1]["occurrence_bindings"]] == [
+        "occ-single",
+    ]
+    for hit in res["hits"]:
+        assert hit["evidence_class"] == "MATCHED"
+        assert hit["binding_eligible"] is False
 
 
 def _binding_for(source):

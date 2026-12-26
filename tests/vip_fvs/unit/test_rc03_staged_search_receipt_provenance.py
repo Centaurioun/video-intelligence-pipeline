@@ -219,7 +219,7 @@ def test_desktop_search_mints_receipt_and_preserves_mcp_search_shape(
         expected_q_sha = hashlib.sha256(b"blue ocean wave").hexdigest()
         manifest, identity, _ = env["active"][env["lib_a"]]
         assert ref["original_query"] == "blue ocean wave"
-        assert ref["evidence_class"] == "VISUALLY_OBSERVED"
+        assert ref["evidence_class"] == "MATCHED"
         assert hk["query_sha256"] == expected_q_sha == desktop_res["query_sha256"]
         assert hk["query_id"] == f"q-{expected_q_sha[:16]}" == desktop_res["query_id"]
         assert hk["snapshot_sha256"] == manifest.sha256 == desktop_res["snapshot_sha256"]
