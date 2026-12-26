@@ -787,10 +787,6 @@ def test_opt_in_replay_rechecks_digest_before_journal_or_callbacks(tmp_path, mon
     assert journal.path.read_bytes() == before
 
 
-@pytest.mark.skipif(
-    importlib.util.find_spec("vip_fvs.desktop_workspace") is None,
-    reason="M1B desktop_workspace not present in M1A",
-)
 def test_desktop_startup_recovery_binds_plan_and_dispatches_only_startup_authority(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from vip_fvs.desktop_workspace import DesktopWorkspace, load_synthetic_recovery_startup
@@ -857,10 +853,6 @@ def test_desktop_startup_recovery_binds_plan_and_dispatches_only_startup_authori
     workspace.close()
 
 
-@pytest.mark.skipif(
-    importlib.util.find_spec("vip_fvs.desktop_workspace") is None,
-    reason="M1B desktop_workspace not present in M1A",
-)
 def test_desktop_startup_recovery_keeps_changed_source_unavailable_without_journal_mutation(tmp_path):
     from types import SimpleNamespace
     from vip_fvs.desktop_workspace import DesktopWorkspace, load_synthetic_recovery_startup
