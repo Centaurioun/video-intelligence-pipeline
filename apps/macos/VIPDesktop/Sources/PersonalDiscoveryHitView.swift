@@ -241,8 +241,8 @@ struct PersonalResearchResults: View {
     let onPlay: (ManagedLibraryReply.Hit) -> Void
     let onSave: (ManagedLibraryReply.Hit) -> Void
 
-    @State private var sources: [ManagedLibraryReply.CatalogSource] = []
-    @State private var sourceCatalogStatus = "Loading source catalog…"
+    @State private var sourceContextState = ResearchSourceContextState()
+    @State private var sourceLookupRetryCount = 0
     @State private var hoveredSampleID: String?
     @State private var sampleSelection = PersonalSourceSampleSelection()
 
@@ -252,7 +252,13 @@ struct PersonalResearchResults: View {
 
     private var selectedSource: ManagedLibraryReply.CatalogSource? {
         guard let selectedHit else { return nil }
-        return ResearchResultProjection.sourceContext(in: sources, for: selectedHit)
+        return sourceContextState.cachedSource(for: selectedHit)
+    }
+
+    private var sourceLookupTaskID: String {
+        let occurrence = selectedHit?.occurrence_id ?? ""
+        let revision = selectedHit?.source_revision_id ?? ""
+        return "\(libraryID)|\(generation)|\(occurrence)|\(revision)|\(sourceLookupRetryCount)"
     }
 
     var body: some View {
@@ -335,7 +341,16 @@ struct PersonalResearchResults: View {
                                 })
                                 .id(source.id + generation).frame(maxHeight: 250)
                         } else {
-                            Text(sourceCatalogStatus).font(.caption).foregroundStyle(.secondary)
+                            let status = sourceContextState.displayedStatus(for: selectedHit)
+                            HStack(spacing: 8) {
+                                Text(status.message).font(.caption).foregroundStyle(.secondary)
+                                if status.allowsRetry {
+                                    Button("Retry") {
+                                        sourceLookupRetryCount += 1
+                                    }
+                                    .controlSize(.small)
+                                }
+                            }
                         }
                     } else {
                         ContentUnavailableView("No research result", systemImage: "magnifyingglass",
@@ -344,30 +359,34 @@ struct PersonalResearchResults: View {
                 }.padding(12)
             }
         }
-        .task(id: libraryID + "|" + generation) {
-            sources = []
-            sourceCatalogStatus = "Loading source catalog…"
-            sampleSelection.reset()
-            await loadSourceCatalog()
+        .task(id: sourceLookupTaskID) {
+            if sourceContextState.synchronizeScope(libraryID: libraryID, generation: generation) {
+                hoveredSampleID = nil
+                sampleSelection.reset()
+            }
+            guard let selectedHit else { return }
+            await loadSourceContext(for: selectedHit)
+        }
+        .onDisappear {
+            sourceContextState.invalidateRequests()
         }
     }
 
     @MainActor
-    private func loadSourceCatalog() async {
-        guard !libraryID.isEmpty, !generation.isEmpty else { return }
+    private func loadSourceContext(for hit: ManagedLibraryReply.Hit) async {
+        guard let context = sourceContextState.beginLookup(
+            libraryID: libraryID, generation: generation, hit: hit
+        ) else { return }
         do {
-            let reply = try await model.manageLibrary(.library_catalog,
-                ["library_id": libraryID, "limit": 50, "offset": 0])
-            guard !Task.isCancelled else { return }
-            guard reply.library_id == libraryID, reply.generation == generation else {
-                sourceCatalogStatus = "Source catalog generation changed; refresh the library."
-                return
-            }
-            guard reply.offset == 0, let page = reply.items else { return }
-            sources = page
-            sourceCatalogStatus = page.isEmpty ? "No indexed source context is available." : "Source context loaded."
+            let reply = try await model.manageLibrary(.library_catalog, [
+                "library_id": libraryID,
+                "occurrence_id": hit.occurrence_id,
+                "limit": 1,
+                "offset": 0,
+            ])
+            sourceContextState.applyReply(reply, for: hit, context: context, taskCancelled: Task.isCancelled)
         } catch {
-            if !Task.isCancelled { sourceCatalogStatus = "Source catalog unavailable." }
+            sourceContextState.applyFailure(context: context, taskCancelled: Task.isCancelled)
         }
     }
 }
