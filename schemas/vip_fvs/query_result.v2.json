@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.invalid/schema/vip_fvs/query_result.v2.json",
+  "title": "VIP FVS canonical v2 query result envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "operation",
+    "generation_id",
+    "space_id",
+    "query_count",
+    "runtime",
+    "runtime_mode",
+    "candidates"
+  ],
+  "properties": {
+    "schema": {"const": "vip_fvs.query_result.v2"},
+    "operation": {"enum": ["query-local", "query-multi"]},
+    "generation_id": {"type": "string", "minLength": 1},
+    "space_id": {"type": "string", "minLength": 1},
+    "query_count": {"type": "integer", "minimum": 1},
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fake", "runtime_identity"],
+      "properties": {
+        "fake": {"type": "boolean"},
+        "runtime_identity": {"type": ["string", "null"]}
+      }
+    },
+    "runtime_mode": {"enum": ["fake", "real"]},
+    "manifest_digest": {"$ref": "#/$defs/digest"},
+    "candidates": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/candidate"}
+    }
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "query",
+        "rank",
+        "score",
+        "source_path",
+        "source_sha256",
+        "source_sample_pts",
+        "source_timebase_num",
+        "source_timebase_den",
+        "timestamp_human",
+        "selected_stream_index",
+        "candidate_type",
+        "evidence_class",
+        "binding_eligible",
+        "thumbnail_path",
+        "thumbnail_status"
+      ],
+      "properties": {
+        "query": {"type": "string", "minLength": 1},
+        "rank": {"type": "integer", "minimum": 1},
+        "score": {"type": "number"},
+        "row_id": {"type": ["integer", "null"], "minimum": 0},
+        "revision_id": {"type": "string", "minLength": 1},
+        "content_id": {"type": "string", "minLength": 1},
+        "source_path": {"type": ["string", "null"]},
+        "source_sha256": {"$ref": "#/$defs/digest"},
+        "generation_id": {"type": "string", "minLength": 1},
+        "space_id": {"type": "string", "minLength": 1},
+        "source_sample_pts": {"type": "integer"},
+        "source_timebase_num": {"type": "integer", "minimum": 1},
+        "source_timebase_den": {"type": "integer", "minimum": 1},
+        "timestamp_human": {"type": "string"},
+        "selected_stream_index": {"type": ["integer", "null"], "minimum": 0},
+        "candidate_type": {"const": "POINT"},
+        "evidence_class": {"const": "MATCHED"},
+        "binding_eligible": {"const": false},
+        "thumbnail_path": {"type": ["string", "null"]},
+        "thumbnail_status": {"enum": ["PRESENT", "MISSING", "NOT_OBSERVED", "NOT_REQUESTED"]},
+        "occurrence_id": {"type": ["string", "null"]},
+        "occurrence_identity_state": {"enum": ["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"]},
+        "stream_attribution_state": {"enum": ["VERIFIED", "UNESTABLISHED"]},
+        "inventory_digest": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"}
+      },
+      "if": {
+        "properties": {"thumbnail_status": {"const": "PRESENT"}}
+      },
+      "then": {
+        "properties": {"thumbnail_path": {"type": "string", "minLength": 1, "pattern": "\\S"}}
+      },
+      "else": {
+        "properties": {"thumbnail_path": {"type": "null"}}
+      }
+    }
+  }
+}

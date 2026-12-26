@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from . import local_semantic
+from ._query_v2_contract import validate_thumbnail_status
 from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
                                SyntheticPreflightContext, require_synthetic_preflight)
 from .pilot_authorization import PilotAuthorizationError, load_pilot_authorization, require_pilot_authorization
@@ -318,7 +319,7 @@ def query_local_index(
         raise ValueError("NO_QUERIES")
     spec = _generation_spec(engine, semantic_space)
     results = engine.query(Path(index_root), spec, texts, checked.text_embedder, top_k=top_k)
-    hits = [_record(hit) for text in texts for hit in results[text]]
+    hits = [_validated_query_hit(_record(hit)) for text in texts for hit in results[text]]
     return {
         "operation": "query-local",
         "generation_id": spec.generation_id,
@@ -327,6 +328,14 @@ def query_local_index(
         "hits": hits,
         "runtime": _runtime_provenance(checked),
     }
+
+
+def _validated_query_hit(hit: dict[str, Any]) -> dict[str, Any]:
+    raw_status = hit["thumbnail_status"] if "thumbnail_status" in hit else "NOT_OBSERVED"
+    status, path = validate_thumbnail_status(raw_status, hit.get("thumbnail_path"))
+    hit["thumbnail_status"] = status
+    hit["thumbnail_path"] = path
+    return hit
 
 
 def _write_json(path: Path, value: Any) -> str:

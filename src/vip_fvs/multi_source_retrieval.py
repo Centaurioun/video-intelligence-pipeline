@@ -12,6 +12,7 @@ from typing import Any, Literal, Sequence
 
 from gate0.inventory import InventoryPayload
 from . import local_semantic
+from ._query_v2_contract import validate_thumbnail_status
 from ._attestation_dispatch import (
     EngineQueryRequest,
     invoke_engine_query,
@@ -264,6 +265,10 @@ def retrieve_multi_source(
                 occ_state: Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"] = (
                     "VERIFIED" if entry.occurrence_id is not None else "NOT_RECORDED_IN_V1_MANIFEST"
                 )
+                thumb_status, thumb_path = validate_thumbnail_status(
+                    getattr(hit, "thumbnail_status", "NOT_OBSERVED"),
+                    getattr(hit, "thumbnail_path", None),
+                )
                 candidates.append(MultiSourceRetrievalCandidate(
                     query=text,
                     rank=rank,
@@ -278,8 +283,8 @@ def retrieve_multi_source(
                     source_timebase_num=tb_num,
                     source_timebase_den=tb_den,
                     timestamp_human=str(getattr(hit, "timestamp_human", "")),
-                    thumbnail_path=getattr(hit, "thumbnail_path", None),
-                    thumbnail_status=str(getattr(hit, "thumbnail_status", "NOT_OBSERVED")),
+                    thumbnail_path=thumb_path,
+                    thumbnail_status=thumb_status,
                     occurrence_id=entry.occurrence_id,
                     occurrence_identity_state=occ_state,
                     row_id=hit_row_id,
@@ -352,6 +357,10 @@ def retrieve_multi_source(
                 if len(occ_ids) != len(matched_entries) or len(set(occ_ids)) != len(matched_entries):
                     raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
 
+            thumb_status, thumb_path = validate_thumbnail_status(
+                getattr(hit, "thumbnail_status", "NOT_OBSERVED"),
+                getattr(hit, "thumbnail_path", None),
+            )
             for entry, (occ_id, occ_state) in zip(matched_entries, resolved_occurrences):
                 query_candidates.append(MultiSourceRetrievalCandidate(
                     query=text,
@@ -367,8 +376,8 @@ def retrieve_multi_source(
                     source_timebase_num=tb_num,
                     source_timebase_den=tb_den,
                     timestamp_human=str(getattr(hit, "timestamp_human", "")),
-                    thumbnail_path=getattr(hit, "thumbnail_path", None),
-                    thumbnail_status=str(getattr(hit, "thumbnail_status", "NOT_OBSERVED")),
+                    thumbnail_path=thumb_path,
+                    thumbnail_status=thumb_status,
                     candidate_type="POINT",
                     evidence_class="MATCHED",
                     binding_eligible=False,

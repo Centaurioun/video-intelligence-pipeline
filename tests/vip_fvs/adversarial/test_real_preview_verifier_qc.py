@@ -92,7 +92,7 @@ def test_qc_rejects_measured_output_timing_contradiction(tmp_path: Path):
         expected_output_duration_ticks=30,
     )
     report = TechnicalQC.evaluate(verification)
-    assert report.status == "BLOCKED"
+    assert report.status == "FAIL"
     assert "OUTPUT_TIMING_CONTRADICTION" in report.reason_codes
 
 
