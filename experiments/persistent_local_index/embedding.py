@@ -270,16 +270,13 @@ def _move_adapter_to_mps(adapter: Any, device: str) -> None:
 def _validate_session_verified_artifacts(
     model_root: Path, expected_weights_sha256: str, verified_artifacts: Any
 ) -> None:
-    from .local_model import _get_active_verified_open, is_boundary_verified_artifacts
+    from .local_model import _get_active_verified_open
 
     if _get_active_verified_open() is not None:
         raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
     if not (model_root / "model.safetensors").is_file():
         raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
-    if not is_boundary_verified_artifacts(verified_artifacts, model_root=model_root):
-        raise ValueError("MODEL_VERIFIED_ARTIFACTS_INVALID")
-    if verified_artifacts.weights_sha256 != expected_weights_sha256:
-        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    _identity_from_verified_artifacts(model_root, expected_weights_sha256, verified_artifacts)
 
 
 def _open_v1_session(

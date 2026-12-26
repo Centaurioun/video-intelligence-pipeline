@@ -1001,93 +1001,29 @@ def _validate_product_runtime_identity(args: Any, runtime: Any) -> None:
         raise ValueError("LOCAL_RUNTIME_IDENTITY_MISMATCH")
 
 
-def _resolve_fake_product_runtime(
-    args: Any, authorization_path: Any, output_root: Any, profile_path: Any
-) -> tuple[Any, None]:
-    real_inputs = (
-        getattr(args, "model_root", None),
-        getattr(args, "model_identity", None),
-        getattr(args, "model_revision", None),
-        getattr(args, "weights_sha256", None),
-        authorization_path,
-        output_root,
-    )
-    if any(real_inputs):
-        raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
-    runtime = _fake_profile_runtime(profile_path) if profile_path else _fake_runtime()
-    if not runtime.fake:
-        raise ValueError("EXPLICIT_FAKE_RUNTIME_REQUIRED")
-    return runtime, None
-
-
-def _authorize_real_product_runtime(
-    args: Any, authorization_path: Any, *, index_operation: bool
-) -> Any:
-    authorization = _load_product_authorization(authorization_path)
-    if authorization is not None:
-        _apply_authorized_model_defaults(args, authorization)
-    model_contract = _require_product_model_inputs(args, index_operation=index_operation)
-    if authorization is None:
-        return None
-    if index_operation:
-        _validate_index_product_authorization(args, authorization, model_contract)
-    else:
-        _validate_query_product_authorization(args, authorization, model_contract)
-    return authorization
-
-
-def _open_real_product_runtime(args: Any) -> Any:
-    if _real_runtime is _DEFAULT_REAL_RUNTIME:
-        verified_model = _validate_real_model_space_with_artifacts(args)
-        return _lazy_real_runtime(args, verified_model)
-    return _real_runtime(args)
-
-
 def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     """Resolve an explicit fake runtime or a fully specified local one."""
+    from ._real_runtime_helpers import (
+        authorize_real_product_runtime,
+        open_real_product_runtime,
+        resolve_fake_product_runtime,
+    )
+
+    cli_module = sys.modules[__name__]
     authorization_path = getattr(args, "pilot_authorization", None)
     output_root = getattr(args, "output_root", None)
     profile_path = getattr(args, "model_profile_json", None)
     if profile_path and not args.fake_embedder:
         raise ValueError("MODEL_PROFILE_JSON_REQUIRES_EXPLICIT_FAKE_MODE")
     if args.fake_embedder:
-        return _resolve_fake_product_runtime(args, authorization_path, output_root, profile_path)
+        return resolve_fake_product_runtime(cli_module, args, authorization_path, output_root)
 
-    authorization = _authorize_real_product_runtime(
-        args, authorization_path, index_operation=index_operation
+    authorization = authorize_real_product_runtime(
+        cli_module, args, authorization_path, index_operation=index_operation
     )
-    runtime = _open_real_product_runtime(args)
+    runtime = open_real_product_runtime(cli_module, args)
     _validate_product_runtime_identity(args, runtime)
     return runtime, authorization
-
-
-def _call_load_session(
-    load_session_fn: Any,
-    checked_root: Path,
-    weights_sha256: str,
-    *,
-    device: str,
-    verified_artifacts: Any = None,
-) -> Any:
-    import inspect
-
-    if verified_artifacts is not None:
-        try:
-            sig = inspect.signature(load_session_fn)
-            accepts = any(
-                p.kind is inspect.Parameter.VAR_KEYWORD or name == "verified_artifacts"
-                for name, p in sig.parameters.items()
-            )
-        except (TypeError, ValueError):
-            accepts = False
-        if accepts:
-            return load_session_fn(
-                checked_root,
-                weights_sha256,
-                device=device,
-                verified_artifacts=verified_artifacts,
-            )
-    return load_session_fn(checked_root, weights_sha256, device=device)
 
 
 def _build_real_model_spec_and_space(args: Any) -> tuple[Any, Any]:
@@ -1134,51 +1070,10 @@ def _build_real_model_spec_and_space(args: Any) -> tuple[Any, Any]:
     return spec, space
 
 
-def _validate_real_model_space_with_artifacts(args: Any) -> tuple[Any, Any, Any]:
-    """Validate on-disk model weights, processor assets, and revision in one pass."""
-    from persistent_local_index.local_model import (
-        LocalModelSpec,
-        validate_local_model_artifacts,
-    )
-    from persistent_local_index.model_space import (
-        EMBEDDING_DIM,
-        EMBEDDING_DTYPE,
-        SIGLIP2_BASE_PROCESSOR_ASSETS,
-        TEXT_PREPROCESSING_CONTRACT,
-        SemanticSpace,
-    )
-    from persistent_local_index.siglip2_native import AUTHENTIC_TEXT_CONTRACT
-    from ._prepare_real_helpers import digest_real_processor_assets, is_real_siglip2_args
-
-    root = Path(args.model_root).resolve(strict=False)
-    if not root.is_dir():
-        raise ValueError("MODEL_ROOT_NOT_FOUND")
-
-    is_siglip2 = is_real_siglip2_args(args, root)
-    processor_assets = SIGLIP2_BASE_PROCESSOR_ASSETS if is_siglip2 else None
-    processor_digest = digest_real_processor_assets(root, processor_assets)
-    spec = LocalModelSpec(
-        root,
-        args.weights_sha256,
-        processor_digest,
-        args.model_revision,
-        device=args.device,
-        processor_assets=processor_assets,
-    )
-    artifacts = validate_local_model_artifacts(spec)
-    text_contract = AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
-    space = SemanticSpace(
-        args.model_identity,
-        args.model_revision,
-        args.weights_sha256,
-        processor_digest,
-        artifacts.image_preprocessing_digest,
-        text_contract,
-        EMBEDDING_DIM,
-        EMBEDDING_DTYPE,
-        "l2",
-    )
-    return spec, space, artifacts
+from ._real_runtime_helpers import (
+    call_load_session as _call_load_session,
+    validate_real_model_space_with_artifacts as _validate_real_model_space_with_artifacts,
+)
 
 
 def _validate_real_model_space(args: Any) -> tuple[Any, Any]:
@@ -1207,9 +1102,8 @@ def _real_runtime(args: Any, *, verified_model: tuple[Any, ...] | None = None) -
         loader=lambda checked_root, checked_device, *, verified_artifacts=None: _call_load_session(
             load_session,
             checked_root,
-            args.weights_sha256,
-            device=checked_device,
-            verified_artifacts=verified_artifacts,
+            checked_device,
+            (args.weights_sha256, verified_artifacts),
         ),
         preverified_artifacts=preverified,
     )
@@ -1225,57 +1119,6 @@ def _real_runtime(args: Any, *, verified_model: tuple[Any, ...] | None = None) -
 _DEFAULT_REAL_RUNTIME = _real_runtime
 
 
-def _lazy_real_runtime(args: Any, verified_model: tuple[Any, Any, Any]) -> Any:
-    """Defer real model weight loading until the first actual embedding call."""
-    from .local_semantic import checked_runtime
-
-    _spec, space, _artifacts = verified_model
-    opened: list[Any] = []
-
-    def _ensure_opened() -> Any:
-        if not opened:
-            opened.append(_real_runtime(args, verified_model=verified_model))
-        return opened[0]
-
-    return checked_runtime(
-        image_embedder=lambda paths: _ensure_opened().image_embedder(paths),
-        text_embedder=lambda texts: _ensure_opened().text_embedder(texts),
-        semantic_space=space,
-        runtime_identity=args.model_identity,
-    )
-
-
-def _preverify_prepare_model(
-    args: Any, owner_authorization: Any
-) -> tuple[Any, ...] | None:
-    from ._prepare_real_helpers import require_prepare_semantic_space_authorization
-
-    if _validate_real_model_space is not _DEFAULT_VALIDATE_REAL_MODEL_SPACE:
-        verified_spec, semantic_space = _validate_real_model_space(args)
-        require_prepare_semantic_space_authorization(args, owner_authorization, semantic_space)
-        return (verified_spec, semantic_space)
-    if _real_runtime is _DEFAULT_REAL_RUNTIME or Path(args.model_root).resolve(strict=False).is_dir():
-        verified_spec, semantic_space, verified_artifacts = _validate_real_model_space_with_artifacts(args)
-        require_prepare_semantic_space_authorization(args, owner_authorization, semantic_space)
-        return (verified_spec, semantic_space, verified_artifacts)
-    return None
-
-
-def _open_authorized_prepare_runtime(args: Any, owner_authorization: Any) -> Any:
-    from ._prepare_real_helpers import require_prepare_semantic_space_authorization
-
-    verified_model = _preverify_prepare_model(args, owner_authorization)
-    if verified_model is not None and _real_runtime is _DEFAULT_REAL_RUNTIME:
-        runtime = _real_runtime(args, verified_model=verified_model)
-    else:
-        runtime = _real_runtime(args)
-    if verified_model is None:
-        require_prepare_semantic_space_authorization(args, owner_authorization, runtime.semantic_space)
-    elif runtime.semantic_space != verified_model[1]:
-        raise SystemExit("PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:SEMANTIC_SPACE_RUNTIME_MISMATCH")
-    return runtime
-
-
 def _prepare_real(
     args: Any, *, synthetic_preflight: SyntheticPreflightContext | None = None,
     admission_bindings: Sequence[AdmissionBinding] | None = None,
@@ -1285,12 +1128,13 @@ def _prepare_real(
         capture_or_load_prepare_snapshot,
         guard_prepare_real_preflight,
         load_and_check_prepare_authorization,
+        open_authorized_prepare_runtime,
     )
 
     guard_prepare_real_preflight(args, synthetic_preflight, admission_bindings)
     owner_authorization = load_and_check_prepare_authorization(args)
     preverified_snapshot = capture_or_load_prepare_snapshot(args, owner_authorization)
-    runtime = _open_authorized_prepare_runtime(args, owner_authorization)
+    runtime = open_authorized_prepare_runtime(sys.modules[__name__], args, owner_authorization)
     request = build_prepare_real_request(
         args, owner_authorization, runtime, preverified_snapshot
     )
@@ -1850,9 +1694,8 @@ def _open_run_local_runtime(args: Any) -> Any:
         loader=lambda checked_root, checked_device, *, verified_artifacts=None: _call_load_session(
             load_session,
             checked_root,
-            args.weights_sha256,
-            device=checked_device,
-            verified_artifacts=verified_artifacts,
+            checked_device,
+            (args.weights_sha256, verified_artifacts),
         ),
     )
     space = SemanticSpace(
