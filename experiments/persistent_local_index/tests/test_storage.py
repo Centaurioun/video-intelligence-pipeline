@@ -96,6 +96,16 @@ def _meta(size: int = 1024) -> dict:
     }
 
 
+def _register_location(conn, source_sha256: str, path: str = "/media/test.mp4") -> None:
+    with conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO source_locations"
+            " (path, source_sha256, last_observed_size, last_observed_mtime_ns, last_observed_at)"
+            " VALUES (?,?,?,?,?)",
+            (path, source_sha256, 1024, 1, "2026-01-01T00:00:00+00:00"),
+        )
+
+
 @pytest.fixture()
 def paths(tmp_path: Path) -> GenerationPaths:
     return open_or_create_generation(tmp_path / "idx", _spec())
@@ -367,6 +377,7 @@ def test_vector_tail_beyond_sqlite_commit_is_truncated_on_writer_resume(paths: G
         samples=_samples(2), normalized_vectors=_vectors(2, seed=80),
         expected_dim=768,
     )
+    _register_location(conn, "j" * 64, "/media/j.mp4")
     # simulate a crash between vector fsync and the SQLite commit
     with paths.vectors.open("ab") as fh:
         fh.write(b"\x00" * (2 * ROW_WIDTH))
@@ -385,6 +396,7 @@ def test_reconcile_is_a_noop_when_lengths_agree(paths: GenerationPaths):
         samples=_samples(2), normalized_vectors=_vectors(2, seed=90),
         expected_dim=768,
     )
+    _register_location(conn, "k" * 64, "/media/k.mp4")
     before = paths.vectors.stat().st_size
     reconcile_vector_tail(paths, conn, ROW_WIDTH)
     assert paths.vectors.stat().st_size == before
@@ -459,6 +471,7 @@ def test_stale_lower_manifest_mirror_is_repairable_by_next_writer(paths: Generat
         samples=_samples(2), normalized_vectors=_vectors(2, seed=130),
         expected_dim=768,
     )
+    _register_location(conn, "o" * 64, "/media/o.mp4")
     # simulate a crash after DB commit but before manifest refresh
     import json
 
@@ -523,6 +536,7 @@ def test_db_commit_failure_leaves_uncommitted_tail(paths: GenerationPaths):
         samples=_samples(1), normalized_vectors=_vectors(1, seed=140),
         expected_dim=768,
     )
+    _register_location(conn, "p" * 64, "/media/p.mp4")
     before = paths.vectors.stat().st_size
     with paths.vectors.open("ab") as fh:
         fh.write(b"\x00" * ROW_WIDTH)
@@ -558,6 +572,7 @@ def test_1152_tail_reconciles_only_uncommitted_bytes(tmp_path: Path):
         samples=_samples(2), normalized_vectors=_vectors_dim(2, 1152, seed=910),
         expected_dim=1152,
     )
+    _register_location(conn, "r" * 64, "/media/r.mp4")
     committed_prefix = paths.vectors.read_bytes()
     with paths.vectors.open("ab") as handle:
         handle.write(b"tail" * 17)

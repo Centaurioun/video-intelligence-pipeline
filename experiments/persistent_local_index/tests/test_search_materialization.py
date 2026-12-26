@@ -679,8 +679,11 @@ def test_persisted_query_refuses_missing_source_occurrence(tmp_path: Path):
     finally:
         conn.close()
 
-    with pytest.raises(ValueError, match="SOURCE_LOCATION_MISSING"):
+    with pytest.raises(ValueError, match="ORPHANED_ACTIVE_SOURCE_OBJECT"):
         query_generation(index_root, spec, ["q"], _fixed_query(), top_k=1)
+
+    with pytest.raises(ValueError, match="SOURCE_LOCATION_MISSING"):
+        fetch_sample_metadata(generation, 1, [0])
 
 
 def test_inactive_row_excluded_without_full_metadata_map(tmp_path: Path, monkeypatch):
