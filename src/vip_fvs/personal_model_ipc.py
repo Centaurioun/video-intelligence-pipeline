@@ -21,7 +21,7 @@ import uuid
 
 CURRENT_PROTOCOL_VERSION = 2
 MAX_FRAME_BYTES = 1_048_576
-PRODUCTION_BODY_LIMIT = 6 * 1024 * 1024 - 4
+PRODUCTION_BODY_LIMIT = 24 * 1024 * 1024 - 4
 MAX_TEXTS_PER_REQUEST = 128
 MAX_TEXT_BYTES = 1_024
 MAX_VIDEOS_PER_REQUEST = 4
@@ -186,6 +186,7 @@ class Request:
     target_request_id: str | None = None
     cancellation_capability: str | None = field(default=None, repr=False)
     video_payloads: tuple[tuple[str, ...], ...] = field(default=(), repr=False)
+    verified_staged_frames: bool = field(default=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         try:
@@ -215,13 +216,14 @@ class Request:
         if type(self.video_payloads) is not tuple or len(self.video_payloads) > MAX_VIDEOS_PER_REQUEST:
             raise ValueError("video batch is invalid")
         production = self.release.production_images
-        if production and len(self.video_payloads) > 1:
-            raise ValueError("ONE_WINDOW_REQUIRED")
         frame_limit = (1 << 20) if production else MAX_FRAME_PAYLOAD_BYTES
+        window_limit = 4 << 20
+        batch_limit = (MAX_VIDEOS_PER_REQUEST * window_limit) if production else MAX_VIDEO_PAYLOAD_BYTES
         decoded_total = 0
         for video in self.video_payloads:
             if type(video) is not tuple or not 1 <= len(video) <= (4 if production else MAX_FRAMES_PER_VIDEO):
                 raise ValueError("video frame batch is invalid")
+            window_bytes = 0
             for encoded in video:
                 if type(encoded) is not str or len(encoded) > ((frame_limit + 2) // 3) * 4:
                     raise ValueError("video frame payload is invalid")
@@ -231,11 +233,12 @@ class Request:
                     raise ValueError("video frame payload is invalid") from exc
                 if not decoded or len(decoded) > frame_limit or base64.b64encode(decoded).decode("ascii") != encoded:
                     raise ValueError("video frame payload is invalid")
+                window_bytes += len(decoded)
                 decoded_total += len(decoded)
-                if production:
-                    from .personal_production import parse_png
-                    parse_png(decoded).close()
-                if decoded_total > (4 << 20 if production else MAX_VIDEO_PAYLOAD_BYTES):
+                if production and not self.verified_staged_frames:
+                    from .personal_production import _validate_png_chunks
+                    _validate_png_chunks(decoded)
+                if (production and window_bytes > window_limit) or decoded_total > batch_limit:
                     raise ValueError("video payload batch is too large")
         if self.operation is Operation.EMBED_TEXTS and not self.texts:
             raise ValueError("EMBED_TEXTS requires text")

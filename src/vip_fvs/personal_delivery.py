@@ -20,9 +20,10 @@ from .personal_library_inventory import InventoryRoot, scan_inventory
 from .personal_library_jobs import JobStore, ExecutionObservation
 from .personal_library_management import LibraryManagement
 from .personal_library_indexing import (
-    IndexingCancelled, execute_video_index_job, finish_video_index_job, live_index_execution,
+    IndexingCancelled, MAX_INDEX_WINDOWS_PER_BATCH,
+    execute_video_index_job, finish_video_index_job, live_index_execution,
 )
-from .personal_library_publication import reopen, publish
+from .personal_library_publication import load_reusable_source_windows, reopen, publish
 from .personal_model_client import PersonalModelExecutionError
 from .personal_production import prepare_library, production_release
 
@@ -189,22 +190,27 @@ class DeliveryService(LibraryManagement):
         try:
             with WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp:
                 def cancelled():
-                    return jobs.get(key).state != "PREPARING"
+                    return jobs.get_header(key).state != "PREPARING"
                 inventory = scan_inventory(source)
                 from .personal_library_publication import reuse_current
                 if reuse_current(self.index, source, inventory, jobs, job):
                     return
+                pointer = self.index / job.library_id / "current"
+                prior = reopen(self.index, job.library_id).sha256 if pointer.exists() else None
+                prior_sources = (
+                    load_reusable_source_windows(self.index, job.library_id, jobs, prior)
+                    if prior is not None else {}
+                )
                 spec, units = prepare_library(
                     source, inventory, Path(tmp), cancelled,
                     preview_sink=(self.preview_service.make_sink(job.library_id)
                                   if self.preview_service is not None else None),
+                    prior_source_windows=prior_sources,
                 )
                 if scan_inventory(source, previous=inventory) != inventory:
                     raise ValueError("SOURCE_REVISION_CHANGED")
                 identity = build_video_identity(spec)
                 paths = video_revision_paths(self.index, identity.video_generation_id, identity.video_revision_id)
-                pointer = self.index / job.library_id / "current"
-                prior = reopen(self.index, job.library_id).sha256 if pointer.exists() else None
                 queued = jobs.finish_preparation(key, job.execution_id, tuple(u.fingerprint for u in units))
                 if queued.state != "QUEUED":
                     return
@@ -216,8 +222,9 @@ class DeliveryService(LibraryManagement):
                             execute_video_index_job(
                                 inventory_root=source, inventory=inventory, job_store=jobs,
                                 job_id=key, execution_owner=live, video_store=store, units=units,
-                                client=live.client, batch_size=1, prior_generation=prior,
-                                cancellation_requested=lambda: jobs.get(key).state == "CANCELLING")
+                                client=live.client, batch_size=MAX_INDEX_WINDOWS_PER_BATCH,
+                                prior_generation=prior,
+                                cancellation_requested=lambda: jobs.get_header(key).state == "CANCELLING")
                     except IndexingCancelled:
                         if live.client.active_request_id is not None:
                             raise
@@ -232,7 +239,7 @@ class DeliveryService(LibraryManagement):
                         from .personal_model_client import PersonalModelExecutionError
                         if (isinstance(exc, PersonalModelExecutionError)
                                 and getattr(exc, "code", str(exc)) in {"CANCELED", "WORKER_REQUEST_CANCELED"}
-                                and jobs.get(key).state == "CANCELLING"):
+                                and jobs.get_header(key).state == "CANCELLING"):
                             class Terminal:
                                 def inspect(self, job_id, execution_id):
                                     return ExecutionObservation((job_id, execution_id) == (key, live.execution_id),
@@ -246,7 +253,7 @@ class DeliveryService(LibraryManagement):
                     finish_video_index_job(paths, identity, source, inventory, jobs, key, live)
                 publish(self.index, source, inventory, jobs, key, identity, expected_current=prior)
         except Exception as exc:
-            if jobs.get(key).state == "PREPARING":
+            if jobs.get_header(key).state == "PREPARING":
                 code = str(exc)
                 if code not in {"STAGING_EXHAUSTED", "SAMPLE_LIMIT_EXCEEDED", "UNSUPPORTED_STREAM_TIMING",
                                 "SOURCE_REVISION_CHANGED", "CONCURRENT_WRITER", "DECODE_FAILED",
@@ -255,7 +262,7 @@ class DeliveryService(LibraryManagement):
                 jobs.transition(key, "FAILED", error_code=code)
             else:
                 import logging
-                logging.error("Library operation ended in %s (%s)", jobs.get(key).state, type(exc).__name__)
+                logging.error("Library operation ended in %s (%s)", jobs.get_header(key).state, type(exc).__name__)
         finally:
             jobs.close()
 

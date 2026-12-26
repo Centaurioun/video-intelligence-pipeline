@@ -293,6 +293,59 @@ def _matrix(index, manifest, identity):
     return matrix
 
 
+def load_reusable_source_windows(index, library_id, jobs, prior):
+    """Load verified OrderedVideoWindow metadata by source_sha256 from a sealed prior generation."""
+    import sqlite3
+    from .eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ordered_video_window_fingerprint
+    from .personal_production import ReusedFrame, production_profile, validate_identity
+
+    manifest, previous = completed_generation(index, library_id, jobs)
+    if manifest.sha256 != prior:
+        raise ValueError("PUBLICATION_STALE")
+    if (previous.generation.get("qualification_mode") != "PERSONAL_LOCAL"
+            or (previous.space, previous.policy, previous.runtime_identity) != production_profile()):
+        return {}
+    validate_identity(previous)
+    db_artifact = next(a for a in manifest.artifacts if a.kind == "database")
+    db_path = (index.resolve() / db_artifact.relative_path).resolve()
+    frames_by_fp: dict[str, list[OrderedVideoFrame]] = {}
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro&immutable=1", uri=True)
+    try:
+        rows = conn.execute(
+            "SELECT w.window_fingerprint, f.frame_id, f.pts, f.decoded_input_sha256 "
+            "FROM video_windows w JOIN video_window_frames f ON w.vector_row_id = f.vector_row_id "
+            "ORDER BY w.vector_row_id, f.ordinal"
+        ).fetchall()
+    finally:
+        conn.close()
+    for fp, frame_id, pts, digest in rows:
+        frames_by_fp.setdefault(fp, []).append(
+            OrderedVideoFrame(frame_id, pts, digest, ReusedFrame(digest))
+        )
+    grouped: dict[str, list[OrderedVideoWindow]] = {}
+    for item in previous.expected_coverage:
+        fp = item["window_fingerprint"]
+        frames = frames_by_fp.get(fp)
+        if not frames:
+            return {}
+        window = OrderedVideoWindow(
+            source_sha256=item["source_sha256"],
+            stream_index=item["stream_index"],
+            start_pts=item["start_pts"],
+            end_pts_exclusive=item["end_pts_exclusive"],
+            timebase_num=item["timebase_num"],
+            timebase_den=item["timebase_den"],
+            construction_id=item["construction_id"],
+            sampling_policy_id=item["sampling_policy_id"],
+            sampling_policy_version=item["sampling_policy_version"],
+            frames=tuple(frames),
+        )
+        if ordered_video_window_fingerprint(window) != fp:
+            raise ValueError("REUSABLE_WINDOW_FINGERPRINT_MISMATCH")
+        grouped.setdefault(item["source_sha256"], []).append(window)
+    return {sha: tuple(wins) for sha, wins in grouped.items()}
+
+
 def reusable_windows(index, library_id, jobs, target, prior):
     """Reuse only exact source revisions and windows in the pinned sealed profile."""
     manifest, previous = completed_generation(index, library_id, jobs)
