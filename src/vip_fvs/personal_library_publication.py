@@ -350,9 +350,9 @@ def _validate_personal_local_compatibility(identity, client) -> None:
         raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
     expected_space, _expected_policy, expected_runtime = production_profile()
     expected_space_id = _domain_sha(_VIDEO_SPACE_DOMAIN, canonical_json_bytes(expected_space))
-    if (identity.runtime_identity != expected_runtime
-            or identity.video_space_id != expected_space_id
-            or not _has_unit_norm_tolerance(getattr(identity, "space", None))):
+    if (identity.runtime_identity, identity.video_space_id) != (expected_runtime, expected_space_id):
+        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+    if not _has_unit_norm_tolerance(getattr(identity, "space", None)):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
 
 
@@ -384,15 +384,13 @@ def _validate_search_compatibility(identity, client) -> None:
 def _validated_matrix64(matrix, expected_rows: int):
     import numpy as np
 
-    if matrix.ndim != 2 or matrix.shape[0] != expected_rows or min(matrix.shape) == 0:
+    if matrix.ndim != 2 or min(matrix.shape) == 0:
         raise ValueError("LIBRARY_VECTOR_INVALID")
-    if not np.isfinite(matrix).all():
+    if matrix.shape[0] != expected_rows or not np.isfinite(matrix).all():
         raise ValueError("LIBRARY_VECTOR_INVALID")
     matrix64 = matrix.astype(np.float64)
     lengths = np.linalg.norm(matrix64, axis=1)
-    if not np.isfinite(lengths).all() or np.any(lengths == 0.0):
-        raise ValueError("LIBRARY_VECTOR_INVALID")
-    if np.any(np.abs(lengths - 1.0) > _UNIT_NORM_TOLERANCE):
+    if not np.isfinite(lengths).all() or np.any(np.abs(lengths - 1.0) > _UNIT_NORM_TOLERANCE):
         raise ValueError("LIBRARY_VECTOR_INVALID")
     return matrix64
 

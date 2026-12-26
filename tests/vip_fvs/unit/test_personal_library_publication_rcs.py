@@ -89,11 +89,33 @@ def test_matrix_returns_read_only_cached_array(tmp_path):
             pub._GENERATION_CACHE.pop(key, None)
 
 
-def test_search_norm_tolerance_atol_1e6(tmp_path):
-    from types import SimpleNamespace
+def _inventory_entry(idx: int) -> dict:
+    name = "a.mp4" if idx == 1 else "b.mp4"
+    return {
+        "occurrence_id": f"occ-{idx}",
+        "source_revision_id": f"srev-{idx}",
+        "relative_path": name,
+        "source_sha256": str(idx) * 64,
+    }
 
-    matrix = np.array([[1.0, 0.0], [0.0, 1.0]], dtype="<f4")
-    matrix.setflags(write=False)
+
+def _window_entry(ordinal: int, window_fingerprint: str, occ_idx: int) -> dict:
+    return {
+        "window_fingerprint": window_fingerprint,
+        "expected_ordinal": ordinal,
+        "stream_index": 0,
+        "start_pts": ordinal * 100,
+        "end_pts_exclusive": (ordinal + 1) * 100,
+        "timebase_num": 1,
+        "timebase_den": 30,
+        "occurrence_bindings": (
+            {"occurrence_id": f"occ-{occ_idx}", "source_revision_id": f"srev-{occ_idx}"},
+        ),
+    }
+
+
+def _two_window_search_fixture():
+    from types import SimpleNamespace
 
     manifest = SimpleNamespace(
         sha256="b" * 64,
@@ -107,47 +129,19 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         video_space_id="space-1",
         video_policy_id="policy-1",
         runtime_identity="rt-1",
-        declared_inventory=(
-            {
-                "occurrence_id": "occ-1",
-                "source_revision_id": "srev-1",
-                "relative_path": "a.mp4",
-                "source_sha256": "1" * 64,
-            },
-            {
-                "occurrence_id": "occ-2",
-                "source_revision_id": "srev-2",
-                "relative_path": "b.mp4",
-                "source_sha256": "2" * 64,
-            },
-        ),
+        declared_inventory=(_inventory_entry(1), _inventory_entry(2)),
         expected_coverage=(
-            {
-                "window_fingerprint": "wf-2",
-                "expected_ordinal": 0,
-                "stream_index": 0,
-                "start_pts": 0,
-                "end_pts_exclusive": 100,
-                "timebase_num": 1,
-                "timebase_den": 30,
-                "occurrence_bindings": (
-                    {"occurrence_id": "occ-1", "source_revision_id": "srev-1"},
-                ),
-            },
-            {
-                "window_fingerprint": "wf-1",
-                "expected_ordinal": 1,
-                "stream_index": 0,
-                "start_pts": 100,
-                "end_pts_exclusive": 200,
-                "timebase_num": 1,
-                "timebase_den": 30,
-                "occurrence_bindings": (
-                    {"occurrence_id": "occ-2", "source_revision_id": "srev-2"},
-                ),
-            },
+            _window_entry(0, "wf-2", 1),
+            _window_entry(1, "wf-1", 2),
         ),
     )
+    return manifest, identity
+
+
+def test_search_norm_tolerance_atol_1e6(tmp_path):
+    matrix = np.array([[1.0, 0.0], [0.0, 1.0]], dtype="<f4")
+    matrix.setflags(write=False)
+    manifest, identity = _two_window_search_fixture()
 
     class BadNormClient:
         runtime_identity = "rt-1"
@@ -208,28 +202,8 @@ def _synthetic_search_fixture(mode="SYNTHETIC", *, space=None):
         video_policy_id="policy-1",
         runtime_identity="rt-1",
         space=space if space is not None else {"normalization_tolerance": 1e-6},
-        declared_inventory=(
-            {
-                "occurrence_id": "occ-1",
-                "source_revision_id": "srev-1",
-                "relative_path": "a.mp4",
-                "source_sha256": "1" * 64,
-            },
-        ),
-        expected_coverage=(
-            {
-                "window_fingerprint": "wf-1",
-                "expected_ordinal": 0,
-                "stream_index": 0,
-                "start_pts": 0,
-                "end_pts_exclusive": 100,
-                "timebase_num": 1,
-                "timebase_den": 30,
-                "occurrence_bindings": (
-                    {"occurrence_id": "occ-1", "source_revision_id": "srev-1"},
-                ),
-            },
-        ),
+        declared_inventory=(_inventory_entry(1),),
+        expected_coverage=(_window_entry(0, "wf-1", 1),),
     )
     return manifest, identity
 
