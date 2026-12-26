@@ -45,7 +45,7 @@ def test_same_complete_identity_has_identical_bytes_digest_and_fault_schedule():
     {"e05_sha": "3" * 40}, {"config_digest": "b" * 64},
     {"seed": 74}, {"jobs": 3}, {"stages": 4},
     {"artifact_bytes": 17}, {"cost_units": 5},
-    {"fault_position": 2}, {"repetitions": 3},
+    {"fault_position": 2}, {"concurrency": 2}, {"repetitions": 3},
 ])
 def test_any_identity_or_dimension_change_changes_generation(change):
     baseline = generate(spec())
@@ -58,12 +58,22 @@ def test_any_identity_or_dimension_change_changes_generation(change):
     {"jobs": 0}, {"jobs": 101}, {"stages": 0}, {"stages": 21},
     {"artifact_bytes": 0}, {"artifact_bytes": 1_000_001},
     {"cost_units": 0}, {"cost_units": 1_000_001},
-    {"fault_position": 3}, {"concurrency": 0}, {"concurrency": 2},
+    {"fault_position": 3}, {"concurrency": 0}, {"concurrency": 17},
     {"repetitions": 0}, {"repetitions": 101},
 ])
 def test_dimensions_are_explicitly_bounded(change):
     with pytest.raises(WorkloadError):
         spec(**change)
+
+
+@pytest.mark.parametrize("concurrency", [1, 2, 4, 16])
+def test_bounded_concurrency_generates_deterministic_fixture(concurrency):
+    left = generate(spec(concurrency=concurrency))
+    right = generate(spec(concurrency=concurrency))
+    assert left.spec.concurrency == concurrency
+    assert left.to_bytes() == right.to_bytes()
+    assert left.fixture_digest == right.fixture_digest
+    assert left.fault_schedule == right.fault_schedule
 
 
 def test_fixture_is_generated_data_and_does_not_encode_runtime_provenance():

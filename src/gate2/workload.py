@@ -16,12 +16,14 @@ class WorkloadError(ValueError):
     """A requested fixture is invalid or exceeds the local generation bounds."""
 
 
+DEFAULT_MAX_CONCURRENCY = 16
+
 _LIMITS = {
     "jobs": (1, 100),
     "stages": (1, 20),
     "artifact_bytes": (1, 1_000_000),
     "cost_units": (1, 1_000_000),
-    "concurrency": (1, 1),
+    "concurrency": (1, DEFAULT_MAX_CONCURRENCY),
     "repetitions": (1, 100),
 }
 _MAX_TOTAL_ARTIFACT_BYTES = 8_000_000

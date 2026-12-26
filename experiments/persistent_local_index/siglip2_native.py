@@ -462,6 +462,7 @@ class AuthenticSiglip2Session:
     model_root: Path
     dimension: int = 768
     _loader_capability: object | None = field(default=None, repr=False, compare=False)
+    default_batch_size: int = 8
 
     @property
     def is_loader_issued(self) -> bool:
@@ -490,7 +491,6 @@ class AuthenticSiglip2Session:
                 images.append(item)
         inputs = self.processor(images=images, return_tensors="pt")
         output = self.model.get_image_features(**_to_device(inputs, self.device))
-        _synchronize(self.device)
         return _pooled_rows(output)
 
     def _validate_image_rows(self, rows: np.ndarray, expected_rows: int) -> np.ndarray:
@@ -501,13 +501,14 @@ class AuthenticSiglip2Session:
         return l2_normalize(rows)
 
     def encode_image_paths(
-        self, paths: Sequence[Path | str | Any], *, batch_size: int = 8
+        self, paths: Sequence[Path | str | Any], *, batch_size: int | None = None
     ) -> np.ndarray:
         materialized = list(paths)
         if not materialized:
             raise ValueError("NO_IMAGES")
-        if batch_size < 1:
-            raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+        effective_batch_size = _validate_batch_size(
+            self.default_batch_size if batch_size is None else batch_size
+        )
 
         for item in materialized:
             if isinstance(item, (str, Path)):
@@ -518,15 +519,12 @@ class AuthenticSiglip2Session:
         rows: list[np.ndarray] = []
         import torch
         with torch.inference_mode():
-            for start in range(0, len(materialized), batch_size):
-                chunk = materialized[start : start + batch_size]
+            for start in range(0, len(materialized), effective_batch_size):
+                chunk = materialized[start : start + effective_batch_size]
                 rows.append(self._encode_image_batch(chunk))
 
         stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, self.dimension), np.float32)
         return self._validate_image_rows(stacked, len(materialized))
-
-    def embed_images(self, paths: Sequence[Path | str | Any]) -> np.ndarray:
-        return self.encode_image_paths(paths)
 
     def encode_texts(self, texts: Sequence[str]) -> np.ndarray:
         # Authentic lowercasing & trimming normalization
@@ -557,12 +555,20 @@ class AuthenticSiglip2Session:
         return l2_normalize(rows)
 
     def embed_images(
-        self, images: Sequence[Any], *, batch_size: int = 8
+        self, images: Sequence[Any], *, batch_size: int | None = None
     ) -> np.ndarray:
         return self.encode_image_paths(images, batch_size=batch_size)
 
     def embed_texts(self, texts: Sequence[str]) -> np.ndarray:
         return self.encode_texts(texts)
+
+
+def _validate_batch_size(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"INVALID_BATCH_SIZE:{value}")
+    if value < 1:
+        raise ValueError(f"INVALID_BATCH_SIZE:{value}")
+    return value
 
 
 def _verify_verified_open_profile_match(

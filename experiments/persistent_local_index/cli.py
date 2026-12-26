@@ -20,7 +20,7 @@ from persistent_local_index.embedding import embed_texts as _embed_texts
 from persistent_local_index.embedding import load_session, require_device
 from persistent_local_index.embedding import DeferredEncoder
 from persistent_local_index.local_model import LocalModelSpec, open_local_model
-from persistent_local_index.indexer import index_inputs
+from persistent_local_index.indexer import ArchiveConcurrencyProfile, index_inputs
 from persistent_local_index.model_space import (
     EMBEDDING_DIM,
     GenerationSpec,
@@ -219,10 +219,17 @@ def _cmd_index(args) -> int:
             Path(args.model_root), args.weights_sha256, device, args.model_revision, space
         ))
     )
+    profile = ArchiveConcurrencyProfile(
+        decode_workers=getattr(args, "decode_workers", 1),
+        embed_workers=1,
+        batch_size=getattr(args, "batch_size", 8),
+        chunk_duration_seconds=getattr(args, "chunk_duration_seconds", 300.0),
+    )
     summary = index_inputs(
         input_path, Path(args.index_root), spec, embedder,
         base_attestation_sha256=getattr(args, "generation_attestation_sha256", None),
         execution_authorization_ref=authorization_ref,
+        concurrency_profile=profile,
     )
     print(json.dumps({
         "ok": summary.failed == 0, "generation_id": summary.generation_id,
@@ -319,6 +326,9 @@ def build_parser() -> argparse.ArgumentParser:
     index.add_argument("--device", default="cpu", choices=["cpu", "mps"])
     index.add_argument("--generation-attestation-sha256")
     index.add_argument("--execution-authorization-ref")
+    index.add_argument("--decode-workers", type=int, default=1)
+    index.add_argument("--batch-size", type=int, default=8)
+    index.add_argument("--chunk-duration-seconds", type=float, default=300.0)
     index.add_argument("--fake-embedder", action="store_true", help=argparse.SUPPRESS); index.set_defaults(handler=_cmd_index)
     query = subcommands.add_parser("query", help="search persisted vectors")
     query.add_argument("--index-root", required=True); query.add_argument("--model-root", required=True)

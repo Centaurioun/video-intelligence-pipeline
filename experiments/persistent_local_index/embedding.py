@@ -61,6 +61,7 @@ class LocalSiglipSession:
     adapter: object
     device: str
     dimension: int
+    default_batch_size: int = 8
 
 
 def _mps_available() -> bool:
@@ -294,42 +295,59 @@ def build_fake_profile_runtime(profile):
     )
 
 
+def _validate_batch_size(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"INVALID_BATCH_SIZE:{value}")
+    if value < 1:
+        raise ValueError(f"INVALID_BATCH_SIZE:{value}")
+    return value
+
+
+def _to_rgb_image(item: Any, image_cls: Any) -> Any:
+    if isinstance(item, (str, Path)):
+        with image_cls.open(item) as handle:
+            return handle.convert("RGB")
+    if hasattr(item, "convert"):
+        return item.convert("RGB")
+    return item
+
+
+def _check_image_paths(items: Sequence[Any]) -> None:
+    for item in items:
+        if isinstance(item, (str, Path)) and not Path(item).is_file():
+            raise ValueError(f"IMAGE_MISSING:{Path(item)}")
+
+
 def embed_images(
-    session: Any, image_paths: Sequence[Path | str], *, batch_size: int = 8
+    session: Any, image_paths: Sequence[Path | str | Any], *, batch_size: int | None = None
 ) -> np.ndarray:
     """Embed images in batches, preserving input row order, L2-normalized."""
     if hasattr(session, "encode_image_paths") and getattr(session, "authentic", False):
         return session.encode_image_paths(image_paths, batch_size=batch_size)
 
-    paths = [Path(p) for p in image_paths]
-    if not paths:
+    materialized = list(image_paths)
+    if not materialized:
         raise ValueError("NO_IMAGES")
-    if batch_size < 1:
-        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
-    for path in paths:
-        if not path.is_file():
-            raise ValueError(f"IMAGE_MISSING:{path}")
+    raw_batch = getattr(session, "default_batch_size", 8) if batch_size is None else batch_size
+    effective_batch_size = _validate_batch_size(raw_batch)
+    _check_image_paths(materialized)
 
     import torch
     from PIL import Image
 
     rows: list[np.ndarray] = []
     with torch.inference_mode():
-        for start in range(0, len(paths), batch_size):
-            chunk = paths[start:start + batch_size]
-            images = []
-            for path in chunk:
-                with Image.open(path) as handle:
-                    images.append(handle.convert("RGB"))
+        for start in range(0, len(materialized), effective_batch_size):
+            chunk = materialized[start:start + effective_batch_size]
+            images = [_to_rgb_image(item, Image) for item in chunk]
             inputs = session.adapter.processor(images=images, return_tensors="pt")
             output = session.adapter.model.get_image_features(
                 **_to_device(inputs, session.device)
             )
-            _synchronize(session.device)
             rows.append(_pooled_rows(output))
     stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, session.dimension), np.float32)
-    if stacked.shape[0] != len(paths):
-        raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{stacked.shape[0]}!={len(paths)}")
+    if stacked.shape[0] != len(materialized):
+        raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{stacked.shape[0]}!={len(materialized)}")
     if stacked.shape[1] != session.dimension:
         raise ValueError(
             f"EMBEDDING_DIM_MISMATCH:{stacked.shape[1]}!={session.dimension}"

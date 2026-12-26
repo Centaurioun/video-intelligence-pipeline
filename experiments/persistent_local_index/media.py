@@ -159,19 +159,25 @@ def _matches_showinfo_time(
     return text_time == expected
 
 
+def _validate_filter_timebase(raw_timebase: str, info: StreamInfo) -> None:
+    try:
+        n, d = (int(value) for value in raw_timebase.split("/", 1))
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"FILTER_TIMEBASE_INVALID:{raw_timebase!r}") from exc
+    if n <= 0 or d <= 0:
+        raise ValueError(f"FILTER_TIMEBASE_INVALID:{raw_timebase!r}")
+    if n * info.timebase_den != info.timebase_num * d:
+        raise ValueError(
+            f"FILTER_TIMEBASE_MISMATCH:{n}/{d}!={info.timebase_num}/{info.timebase_den}"
+        )
+
+
 def _validate_filter_timebases(stderr: str, info: StreamInfo) -> None:
     filter_timebases = SHOWINFO_CONFIG_TIMEBASE.findall(stderr)
     if not filter_timebases:
         raise ValueError("FILTER_TIMEBASE_MISSING")
     for raw_timebase in filter_timebases:
-        try:
-            n, d = (int(value) for value in raw_timebase.split("/", 1))
-        except (ValueError, TypeError):
-            raise ValueError(f"FILTER_TIMEBASE_INVALID:{raw_timebase!r}")
-        if n <= 0 or d <= 0:
-            raise ValueError(f"FILTER_TIMEBASE_INVALID:{raw_timebase!r}")
-        if n * info.timebase_den != info.timebase_num * d:
-            raise ValueError(f"FILTER_TIMEBASE_MISMATCH:{n}/{d}!={info.timebase_num}/{info.timebase_den}")
+        _validate_filter_timebase(raw_timebase, info)
 
 
 def _uses_legacy_showinfo_format(stderr: str) -> bool:
@@ -211,28 +217,59 @@ def _sample_timing(match: re.Match[str], info: StreamInfo, legacy_format: bool) 
     return pts, reconstructed
 
 
+def _parse_and_validate_timing(
+    match: re.Match[str],
+    info: StreamInfo,
+    last_pts: int | None,
+    *,
+    legacy_format: bool = False,
+) -> tuple[int, float, str]:
+    pts, reconstructed = _sample_timing(match, info, legacy_format)
+    if last_pts is not None:
+        if pts == last_pts:
+            raise ValueError(f"DUPLICATE_PTS:{pts}")
+        if pts < last_pts:
+            raise ValueError(f"NON_MONOTONIC_PTS:{pts}<{last_pts}")
+    return pts, float(reconstructed), readable_timestamp(pts, info.timebase_num, info.timebase_den)
+
+
+def _resolve_stream_info(
+    video: Path, stream_index: int | None, stream_info: StreamInfo | None
+) -> StreamInfo:
+    if stream_info is None:
+        return probe_stream(video, stream_index=stream_index) if stream_index is not None else probe_stream(video)
+    if stream_index is not None and stream_info.stream_index != stream_index:
+        raise ValueError(
+            f"STREAM_INFO_INDEX_MISMATCH:{stream_info.stream_index}!={stream_index}"
+        )
+    return stream_info
+
+
 def sample_one_pass(
-    video: Path, every_seconds: float, staging_dir: Path, *, stream_index: int | None = None
+    video: Path,
+    every_seconds: float,
+    staging_dir: Path,
+    *,
+    stream_index: int | None = None,
+    stream_info: StreamInfo | None = None,
 ) -> list[SampledFrame]:
     """ONE sequential decode: select ~one real frame per interval and measure its PTS.
 
     Selection uses the filter's source-native presentation time ``t``; the
     selected frame's PTS is read back from the same filter chain, so pixels and
-    PTS are bound to the same decoded frame.
+    PTS are bound to the same decoded frame.  Callers that already ran
+    :func:`probe_stream` may pass ``stream_info`` to avoid a duplicate probe.
     """
     video = Path(video)
     staging_dir = Path(staging_dir)
     if (isinstance(every_seconds, bool) or not isinstance(every_seconds, (int, float))
             or not math.isfinite(every_seconds) or every_seconds <= 0):
         raise ValueError(f"INVALID_SAMPLING_INTERVAL:{every_seconds!r}")
-    info = probe_stream(video, stream_index=stream_index) if stream_index is not None else probe_stream(video)
+    info = _resolve_stream_info(video, stream_index, stream_info)
     staging_dir.mkdir(parents=True, exist_ok=True)
     for stale in staging_dir.glob("s_*.png"):
         stale.unlink()
 
-    # Select on a relative clock while retaining source-native PTS in showinfo.
-    # Subtract integer-domain origins before scaling to avoid cancellation
-    # when a stream begins far from zero.
     expression = (
         "select='isnan(prev_selected_pts)+gte((pts-start_pts)*TB-"
         "(prev_selected_pts-start_pts)*TB\\,%s)',showinfo" % every_seconds
@@ -253,19 +290,19 @@ def sample_one_pass(
 
     legacy_format = _uses_legacy_showinfo_format(completed.stderr)
     frames: list[SampledFrame] = []
+    last_pts: int | None = None
     for image_path, match in zip(images, matches):
-        pts, reconstructed = _sample_timing(match, info, legacy_format)
-        if frames and pts == frames[-1].pts:
-            raise ValueError(f"DUPLICATE_PTS:{pts}")
-        if frames and pts < frames[-1].pts:
-            raise ValueError(f"NON_MONOTONIC_PTS:{pts}<{frames[-1].pts}")
+        pts, pts_time, ts_human = _parse_and_validate_timing(
+            match, info, last_pts, legacy_format=legacy_format
+        )
+        last_pts = pts
         frames.append(
             SampledFrame(
                 pts=pts,
-                pts_time=float(reconstructed),
+                pts_time=pts_time,
                 timebase_num=info.timebase_num,
                 timebase_den=info.timebase_den,
-                timestamp_human=readable_timestamp(pts, info.timebase_num, info.timebase_den),
+                timestamp_human=ts_human,
                 image_path=image_path,
             )
         )
@@ -284,15 +321,15 @@ def make_thumbnail(
     dst_jpg = Path(dst_jpg)
     if not src_png.is_file():
         raise ValueError(f"THUMBNAIL_SOURCE_MISSING:{src_png.name}")
-    dst_jpg.parent.mkdir(parents=True, exist_ok=True)
     with Image.open(src_png) as image:
-        rgb = image.convert("RGB")
-        longest = max(rgb.size)
-        if longest > max_side:
-            scale = max_side / longest
-            target = (
-                max(1, int(round(rgb.size[0] * scale))),
-                max(1, int(round(rgb.size[1] * scale))),
-            )
-            rgb = rgb.resize(target, Image.Resampling.LANCZOS)
-        rgb.save(dst_jpg, format="JPEG", quality=quality)
+        make_thumbnail_from_image(image, dst_jpg, max_side=max_side, quality=quality)
+
+
+from persistent_local_index.media_stream import (  # noqa: E402, F401
+    RawSampledFrame,
+    StreamOptions,
+    TimeWindow,
+    make_thumbnail_from_image,
+    partition_time_windows,
+    stream_sampled_frames,
+)
