@@ -3,11 +3,34 @@ import XCTest
 
 final class ResearchFocusPresentationTests: XCTestCase {
     private func hit(_ fingerprint: String, occurrenceID: String, startPTS: Int64,
-                     timebaseNum: Int64 = 1, timebaseDen: Int64 = 1000, stream: Int = 0) -> ManagedLibraryReply.Hit {
+                     timebaseNum: Int64 = 1, timebaseDen: Int64 = 1000, stream: Int = 0,
+                     sourceRevisionID: String? = "revision") -> ManagedLibraryReply.Hit {
         ManagedLibraryReply.Hit(occurrence_id: occurrenceID, window_fingerprint: fingerprint, score: 1,
             stream_index: stream, start_pts: startPTS, end_pts_exclusive: startPTS + 10,
             timebase_num: timebaseNum, timebase_den: timebaseDen,
-            source_revision_id: "revision", relative_path: "clip.mp4")
+            source_revision_id: sourceRevisionID, relative_path: "clip.mp4")
+    }
+
+    private func catalogReply(
+        libraryID: String? = "lib-1",
+        generation: String? = "gen-1",
+        offset: Int? = 0,
+        total: Int? = 1,
+        items: [[String: Any]]? = [[
+            "occurrence_id": "occ-1500",
+            "source_revision_id": "rev-1500",
+            "relative_path": "clips/source_1500.mp4",
+            "index_state": "INDEXED",
+        ]]
+    ) throws -> ManagedLibraryReply {
+        var payload: [String: Any] = ["status": "OK"]
+        if let libraryID { payload["library_id"] = libraryID }
+        if let generation { payload["generation"] = generation }
+        if let offset { payload["offset"] = offset }
+        if let total { payload["total"] = total }
+        if let items { payload["items"] = items }
+        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+        return try JSONDecoder().decode(ManagedLibraryReply.self, from: data)
     }
 
     func testDefaultAndIndependentResearchFocus() {
@@ -126,202 +149,115 @@ final class ResearchFocusPresentationTests: XCTestCase {
             selectedWindowFingerprint: nil, loadedWindowFingerprints: [], loadedCount: 0, totalCount: 34))
     }
 
-    private func catalogSource(_ index: Int, revision: String = "revision") -> ManagedLibraryReply.CatalogSource {
-        ManagedLibraryReply.CatalogSource(
-            occurrence_id: "occ-\(index)",
-            source_revision_id: revision,
-            relative_path: "clips/source-\(index).mp4",
-            index_state: "INDEXED"
-        )
+    func testTargetedSourceContextLookupCachesPerGenerationAndReusesWithoutRefetch() throws {
+        var state = ResearchSourceContextState()
+        let hitA = hit("w-1", occurrenceID: "occ-1500", startPTS: 10, sourceRevisionID: "rev-1500")
+        let hitASameSource = hit("w-2", occurrenceID: "occ-1500", startPTS: 40, sourceRevisionID: "rev-1500")
+
+        let context = try XCTUnwrap(state.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: hitA))
+        XCTAssertEqual(state.status, .loading)
+        XCTAssertEqual(context.occurrenceID, "occ-1500")
+        XCTAssertEqual(context.sourceRevisionID, "rev-1500")
+
+        state.applyReply(try catalogReply(), for: hitA, context: context, taskCancelled: false)
+        XCTAssertEqual(state.status, .loaded)
+        XCTAssertEqual(state.cachedSource(for: hitA)?.relative_path, "clips/source_1500.mp4")
+
+        // Another hit from the same source reuses the generation-scoped cache with zero bridge calls
+        XCTAssertNil(state.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: hitASameSource))
+        XCTAssertEqual(state.status, .loaded)
+        XCTAssertEqual(state.cachedSource(for: hitASameSource)?.occurrence_id, "occ-1500")
+
+        // Changing generation clears the cache and starts a fresh lookup
+        let nextGenContext = state.beginLookup(libraryID: "lib-1", generation: "gen-2", hit: hitA)
+        XCTAssertNotNil(nextGenContext)
+        XCTAssertNil(state.cachedSource(for: hitA))
+        XCTAssertEqual(state.status, .loading)
     }
 
-    private func catalogContext(libraryID: String = "lib-1", generation: String = "gen-1") -> PersonalSourceRequestContext {
-        PersonalSourceRequestContext(
-            requestID: UUID(),
-            libraryID: libraryID,
-            generation: generation,
-            occurrenceID: nil,
-            sourceRevisionID: nil
-        )
+    func testTargetedSourceContextIgnoresStaleAndCancelledReplies() throws {
+        var state = ResearchSourceContextState()
+        let hitA = hit("w-a", occurrenceID: "occ-1500", startPTS: 10, sourceRevisionID: "rev-1500")
+        let hitB = hit("w-b", occurrenceID: "occ-1600", startPTS: 20, sourceRevisionID: "rev-1600")
+
+        let contextA = try XCTUnwrap(state.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: hitA))
+        let contextB = try XCTUnwrap(state.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: hitB))
+
+        // Stale reply or failure for contextA must not overwrite contextB
+        state.applyReply(try catalogReply(), for: hitA, context: contextA, taskCancelled: false)
+        XCTAssertNil(state.cachedSource(for: hitA))
+        XCTAssertEqual(state.status, .loading)
+        state.applyFailure(context: contextA, taskCancelled: false)
+        XCTAssertEqual(state.status, .loading)
+
+        // Cancelled reply for contextB must not mutate state
+        let replyB = try catalogReply(items: [[
+            "occurrence_id": "occ-1600",
+            "source_revision_id": "rev-1600",
+            "relative_path": "clips/source_1600.mp4",
+            "index_state": "INDEXED",
+        ]])
+        state.applyReply(replyB, for: hitB, context: contextB, taskCancelled: true)
+        XCTAssertNil(state.cachedSource(for: hitB))
+        XCTAssertEqual(state.status, .loading)
     }
 
-    func testResearchCatalogStopsEarlyOnPageZeroMatchAndResumesForLaterSelection() {
-        var state = ResearchSourceCatalogState()
-        let context = catalogContext()
-        let hit75 = hit("w-75", occurrenceID: "occ-75", startPTS: 10)
-        let hit140 = hit("w-140", occurrenceID: "occ-140", startPTS: 20)
-
-        XCTAssertEqual(ResearchSourceCatalogState.pageSize, 100)
-        XCTAssertTrue(state.shouldLoadNextPage(for: hit75))
-        XCTAssertEqual(state.nextOffset, 0)
-
-        let page0 = (0..<100).map { catalogSource($0) }
-        let outcome0 = state.applyPage(
-            .init(libraryID: "lib-1", generation: "gen-1", offset: 0, items: page0, total: 160),
-            expectedOffset: 0,
-            context: context
-        )
-        XCTAssertEqual(outcome0, .accepted)
-        XCTAssertEqual(state.sources.count, 100)
-        XCTAssertEqual(state.total, 160)
-        XCTAssertEqual(state.sourceContext(for: hit75)?.occurrence_id, "occ-75")
-        XCTAssertFalse(state.shouldLoadNextPage(for: hit75))
-
-        XCTAssertNil(state.sourceContext(for: hit140))
-        XCTAssertTrue(state.shouldLoadNextPage(for: hit140))
-        XCTAssertEqual(state.nextOffset, 100)
-        XCTAssertEqual(
-            state.unresolvedSourceStatus,
-            "Selected source not yet loaded (100 of 160 sources loaded)."
-        )
-
-        state.beginLoading()
-        XCTAssertEqual(state.unresolvedSourceStatus, "Loading source catalog (100 of 160 sources)…")
-
-        let page1 = (100..<160).map { catalogSource($0) }
-        let outcome1 = state.applyPage(
-            .init(libraryID: "lib-1", generation: "gen-1", offset: 100, items: page1, total: 160),
-            expectedOffset: 100,
-            context: context
-        )
-        XCTAssertEqual(outcome1, .accepted)
-        XCTAssertEqual(state.sources.count, 160)
-        XCTAssertEqual(state.sourceContext(for: hit140)?.occurrence_id, "occ-140")
-        XCTAssertFalse(state.shouldLoadNextPage(for: hit140))
+    private func assertRejectedCatalogReply(
+        _ reply: ManagedLibraryReply,
+        for targetHit: ManagedLibraryReply.Hit,
+        expectedStatus: ResearchSourceContextStatus
+    ) throws {
+        var state = ResearchSourceContextState()
+        let context = try XCTUnwrap(state.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: targetHit))
+        state.applyReply(reply, for: targetHit, context: context, taskCancelled: false)
+        XCTAssertNil(state.cachedSource(for: targetHit))
+        XCTAssertEqual(state.displayedStatus(for: targetHit), expectedStatus)
+        XCTAssertTrue(state.displayedStatus(for: targetHit).allowsRetry)
+        XCTAssertNotEqual(state.displayedStatus(for: targetHit).message, "Source context loaded.")
     }
 
-    func testResearchCatalogPreservesStrictRevisionBindingAndReportsMissingSource() {
-        var state = ResearchSourceCatalogState()
-        let context = catalogContext()
-        let page = [catalogSource(0, revision: "rev-other")]
-        let hitMissing = hit("w-0", occurrenceID: "occ-0", startPTS: 10)
+    func testTargetedSourceContextRejectsMalformedReplies() throws {
+        let targetHit = hit("w-1", occurrenceID: "occ-1500", startPTS: 10, sourceRevisionID: "rev-1500")
 
-        XCTAssertEqual(
-            state.applyPage(
-                .init(libraryID: "lib-1", generation: "gen-1", offset: 0, items: page, total: 1),
-                expectedOffset: 0,
-                context: context
-            ),
-            .accepted
-        )
-        XCTAssertNil(state.sourceContext(for: hitMissing))
-        XCTAssertFalse(state.shouldLoadNextPage(for: hitMissing))
-        XCTAssertEqual(state.unresolvedSourceStatus, "Selected source is not present in the current catalog.")
-        XCTAssertNotEqual(state.unresolvedSourceStatus, "Source context loaded.")
+        try assertRejectedCatalogReply(try catalogReply(offset: 1), for: targetHit, expectedStatus: .unavailable)
+        try assertRejectedCatalogReply(try catalogReply(items: nil), for: targetHit, expectedStatus: .unavailable)
+        try assertRejectedCatalogReply(try catalogReply(libraryID: "lib-other"), for: targetHit, expectedStatus: .unavailable)
     }
 
-    func testResearchCatalogRejectsGenerationMismatchAndResetsOnRetry() {
-        var state = ResearchSourceCatalogState()
-        let context = catalogContext(generation: "gen-1")
-        let hit140 = hit("w-140", occurrenceID: "occ-140", startPTS: 10)
-        let page0 = (0..<100).map { catalogSource($0) }
-        XCTAssertEqual(
-            state.applyPage(
-                .init(libraryID: "lib-1", generation: "gen-1", offset: 0, items: page0, total: 160),
-                expectedOffset: 0,
-                context: context
-            ),
-            .accepted
-        )
+    func testTargetedSourceContextRejectsMismatchedOccurrenceAndRevisionReplies() throws {
+        let targetHit = hit("w-1", occurrenceID: "occ-1500", startPTS: 10, sourceRevisionID: "rev-1500")
 
-        var nilGenerationState = state
-        XCTAssertEqual(
-            nilGenerationState.applyPage(
-                .init(libraryID: "lib-1", generation: nil, offset: 100, items: [catalogSource(100)], total: 160),
-                expectedOffset: 100,
-                context: context
-            ),
-            .generationChanged
-        )
-        XCTAssertEqual(nilGenerationState.phase, .generationChanged)
-        XCTAssertTrue(nilGenerationState.canRetry)
+        let staleRevisionReply = try catalogReply(items: [[
+            "occurrence_id": "occ-1500",
+            "source_revision_id": "rev-old",
+            "relative_path": "clips/source_1500.mp4",
+            "index_state": "INDEXED",
+        ]])
+        try assertRejectedCatalogReply(staleRevisionReply, for: targetHit, expectedStatus: .notFound)
 
-        let driftOutcome = state.applyPage(
-            .init(libraryID: "lib-1", generation: "gen-2", offset: 100, items: [catalogSource(100)], total: 160),
-            expectedOffset: 100,
-            context: context
-        )
-        XCTAssertEqual(driftOutcome, .generationChanged)
-        XCTAssertEqual(state.phase, .generationChanged)
-        XCTAssertEqual(state.sources.count, 100)
-        XCTAssertTrue(state.canRetry)
-        XCTAssertFalse(state.shouldLoadNextPage(for: hit140))
-        XCTAssertEqual(
-            state.unresolvedSourceStatus,
-            "Source catalog generation changed; refresh the library."
-        )
-
-        state.prepareForRetry()
-        XCTAssertEqual(state.phase, .loading)
-        XCTAssertTrue(state.sources.isEmpty)
-        XCTAssertNil(state.total)
-        XCTAssertEqual(state.nextOffset, 0)
+        let wrongOccurrenceReply = try catalogReply(items: [[
+            "occurrence_id": "occ-9999",
+            "source_revision_id": "rev-1500",
+            "relative_path": "clips/other.mp4",
+            "index_state": "INDEXED",
+        ]])
+        try assertRejectedCatalogReply(wrongOccurrenceReply, for: targetHit, expectedStatus: .unavailable)
     }
 
-    func testResearchCatalogRejectsMalformedRepliesWithoutCorruptingLoadedPages() {
-        var state = ResearchSourceCatalogState()
-        let context = catalogContext()
-        let hit140 = hit("w-140", occurrenceID: "occ-140", startPTS: 10)
-        let page0 = (0..<100).map { catalogSource($0) }
-        XCTAssertEqual(
-            state.applyPage(
-                .init(libraryID: "lib-1", generation: "gen-1", offset: 0, items: page0, total: 160),
-                expectedOffset: 0,
-                context: context
-            ),
-            .accepted
-        )
+    func testTargetedSourceContextHandlesGenerationMismatchEmptyAndFailure() throws {
+        let targetHit = hit("w-1", occurrenceID: "occ-1500", startPTS: 10, sourceRevisionID: "rev-1500")
 
-        let malformedReplies: [ResearchSourceCatalogState.PageReply] = [
-            .init(libraryID: "wrong-lib", generation: "gen-1", offset: 100, items: [catalogSource(100)], total: 160),
-            .init(libraryID: "lib-1", generation: "gen-1", offset: 0, items: [catalogSource(100)], total: 160),
-            .init(libraryID: "lib-1", generation: "gen-1", offset: 100, items: nil, total: 160),
-            .init(libraryID: "lib-1", generation: "gen-1", offset: 100, items: [catalogSource(100)], total: nil),
-            .init(libraryID: "lib-1", generation: "gen-1", offset: 100, items: [], total: 160),
-            .init(libraryID: "lib-1", generation: "gen-1", offset: 100, items: (0..<101).map { catalogSource($0) }, total: 201),
-            .init(libraryID: "lib-1", generation: "gen-1", offset: 100, items: [catalogSource(100), catalogSource(101)], total: 101),
-            .init(libraryID: "lib-1", generation: "gen-1", offset: 100, items: [catalogSource(100)], total: 150),
-        ]
+        try assertRejectedCatalogReply(try catalogReply(generation: "gen-2"), for: targetHit, expectedStatus: .generationMismatch)
+        try assertRejectedCatalogReply(try catalogReply(total: 0, items: []), for: targetHit, expectedStatus: .notFound)
 
-        for reply in malformedReplies {
-            var candidate = state
-            XCTAssertEqual(candidate.applyPage(reply, expectedOffset: 100, context: context), .invalid)
-            XCTAssertEqual(candidate.phase, .unavailable)
-            XCTAssertEqual(candidate.sources.count, 100)
-            XCTAssertEqual(candidate.total, 160)
-            XCTAssertTrue(candidate.canRetry)
-            XCTAssertFalse(candidate.shouldLoadNextPage(for: hit140))
-            XCTAssertEqual(
-                candidate.unresolvedSourceStatus,
-                "Source catalog unavailable after loading 100 of 160 sources."
-            )
-            candidate.prepareForRetry()
-            XCTAssertEqual(candidate.phase, .loading)
-            XCTAssertEqual(candidate.sources.count, 100)
-            XCTAssertEqual(candidate.nextOffset, 100)
+        var failureState = ResearchSourceContextState()
+        let failureContext = try XCTUnwrap(failureState.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: targetHit))
+        failureState.applyFailure(context: failureContext, taskCancelled: false)
+        XCTAssertEqual(failureState.displayedStatus(for: targetHit), .unavailable)
+        XCTAssertTrue(failureState.displayedStatus(for: targetHit).allowsRetry)
+
+        for status in [ResearchSourceContextStatus.loading, .loaded, .generationMismatch, .unavailable, .notFound] {
+            XCTAssertNotEqual(status.message, "Source context loaded.")
         }
-    }
-
-    func testResearchCatalogReportsTruthfulEmptyAndInitialErrorStates() {
-        var state = ResearchSourceCatalogState()
-        let context = catalogContext()
-        XCTAssertEqual(state.unresolvedSourceStatus, "Loading source catalog…")
-
-        state.markUnavailable()
-        XCTAssertEqual(state.unresolvedSourceStatus, "Source catalog unavailable.")
-        XCTAssertTrue(state.canRetry)
-
-        state.reset()
-        XCTAssertEqual(
-            state.applyPage(
-                .init(libraryID: "lib-1", generation: "gen-1", offset: 0, items: [], total: 0),
-                expectedOffset: 0,
-                context: context
-            ),
-            .accepted
-        )
-        XCTAssertEqual(state.unresolvedSourceStatus, "No indexed source context is available.")
-        XCTAssertFalse(state.canRetry)
-        XCTAssertFalse(state.shouldLoadNextPage(for: hit("w-0", occurrenceID: "occ-0", startPTS: 10)))
     }
 }

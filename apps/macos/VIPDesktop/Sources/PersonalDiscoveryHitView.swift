@@ -241,10 +241,8 @@ struct PersonalResearchResults: View {
     let onPlay: (ManagedLibraryReply.Hit) -> Void
     let onSave: (ManagedLibraryReply.Hit) -> Void
 
-    @State private var catalogState = ResearchSourceCatalogState()
-    @State private var catalogContext: PersonalSourceRequestContext?
-    @State private var catalogLoadToken: UUID?
-    @State private var catalogSelectionTask: Task<Void, Never>?
+    @State private var sourceContextState = ResearchSourceContextState()
+    @State private var sourceLookupRetryCount = 0
     @State private var hoveredSampleID: String?
     @State private var sampleSelection = PersonalSourceSampleSelection()
 
@@ -253,7 +251,14 @@ struct PersonalResearchResults: View {
     }
 
     private var selectedSource: ManagedLibraryReply.CatalogSource? {
-        catalogState.sourceContext(for: selectedHit)
+        guard let selectedHit else { return nil }
+        return sourceContextState.cachedSource(for: selectedHit)
+    }
+
+    private var sourceLookupTaskID: String {
+        let occurrence = selectedHit?.occurrence_id ?? ""
+        let revision = selectedHit?.source_revision_id ?? ""
+        return "\(libraryID)|\(generation)|\(occurrence)|\(revision)|\(sourceLookupRetryCount)"
     }
 
     var body: some View {
@@ -336,12 +341,12 @@ struct PersonalResearchResults: View {
                                 })
                                 .id(source.id + generation).frame(maxHeight: 250)
                         } else {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(catalogState.unresolvedSourceStatus)
-                                    .font(.caption).foregroundStyle(.secondary)
-                                if catalogState.canRetry {
-                                    Button("Retry source catalog") {
-                                        retrySourceCatalog()
+                            let status = sourceContextState.displayedStatus(for: selectedHit)
+                            HStack(spacing: 8) {
+                                Text(status.message).font(.caption).foregroundStyle(.secondary)
+                                if status.allowsRetry {
+                                    Button("Retry") {
+                                        sourceLookupRetryCount += 1
                                     }
                                     .controlSize(.small)
                                 }
@@ -354,104 +359,34 @@ struct PersonalResearchResults: View {
                 }.padding(12)
             }
         }
-        .task(id: libraryID + "|" + generation) {
-            catalogSelectionTask?.cancel()
-            catalogSelectionTask = nil
-            catalogLoadToken = nil
-            catalogState.reset()
-            sampleSelection.reset()
-            guard !libraryID.isEmpty, !generation.isEmpty else {
-                catalogContext = nil
-                return
+        .task(id: sourceLookupTaskID) {
+            if sourceContextState.synchronizeScope(libraryID: libraryID, generation: generation) {
+                hoveredSampleID = nil
+                sampleSelection.reset()
             }
-            let context = PersonalSourceRequestContext(
-                requestID: UUID(),
-                libraryID: libraryID,
-                generation: generation,
-                occurrenceID: nil,
-                sourceRevisionID: nil
-            )
-            catalogContext = context
-            await loadSourceCatalog(context: context)
-        }
-        .onChange(of: selectedHit?.id) { _, _ in
-            guard let context = catalogContext,
-                  catalogState.shouldLoadNextPage(for: selectedHit),
-                  catalogLoadToken == nil else { return }
-            catalogSelectionTask?.cancel()
-            catalogSelectionTask = Task {
-                await loadSourceCatalog(context: context)
-            }
+            guard let selectedHit else { return }
+            await loadSourceContext(for: selectedHit)
         }
         .onDisappear {
-            catalogSelectionTask?.cancel()
-            catalogSelectionTask = nil
-            catalogContext = nil
-            catalogLoadToken = nil
+            sourceContextState.invalidateRequests()
         }
     }
 
     @MainActor
-    private func retrySourceCatalog() {
-        guard !libraryID.isEmpty, !generation.isEmpty else { return }
-        catalogSelectionTask?.cancel()
-        catalogLoadToken = nil
-        let context = PersonalSourceRequestContext(
-            requestID: UUID(),
-            libraryID: libraryID,
-            generation: generation,
-            occurrenceID: nil,
-            sourceRevisionID: nil
-        )
-        catalogContext = context
-        catalogState.prepareForRetry()
-        catalogSelectionTask = Task {
-            await loadSourceCatalog(context: context)
-        }
-    }
-
-    @MainActor
-    private func loadSourceCatalog(context: PersonalSourceRequestContext) async {
-        guard !context.libraryID.isEmpty, !context.generation.isEmpty else { return }
-        while context.isCurrent(catalogContext, taskCancelled: Task.isCancelled),
-              catalogState.shouldLoadNextPage(for: selectedHit) {
-            let priorCount = catalogState.sources.count
-            let outcome = await loadCatalogPage(context: context)
-            guard outcome == .accepted, catalogState.sources.count > priorCount else { return }
-        }
-    }
-
-    @MainActor
-    private func loadCatalogPage(context: PersonalSourceRequestContext) async -> ResearchSourceCatalogState.PageOutcome? {
-        while catalogLoadToken != nil {
-            guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) else { return nil }
-            try? await Task.sleep(for: .milliseconds(20))
-        }
-        guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled),
-              catalogState.shouldLoadNextPage(for: selectedHit) else { return nil }
-        let token = UUID()
-        catalogLoadToken = token
-        defer { if catalogLoadToken == token { catalogLoadToken = nil } }
-
-        let offset = catalogState.nextOffset
-        catalogState.beginLoading()
+    private func loadSourceContext(for hit: ManagedLibraryReply.Hit) async {
+        guard let context = sourceContextState.beginLookup(
+            libraryID: libraryID, generation: generation, hit: hit
+        ) else { return }
         do {
             let reply = try await model.manageLibrary(.library_catalog, [
-                "library_id": context.libraryID,
-                "limit": ResearchSourceCatalogState.pageSize,
-                "offset": offset,
+                "library_id": libraryID,
+                "occurrence_id": hit.occurrence_id,
+                "limit": 1,
+                "offset": 0,
             ])
-            guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) else { return nil }
-            return catalogState.applyPage(
-                ResearchSourceCatalogState.PageReply(reply),
-                expectedOffset: offset,
-                context: context
-            )
+            sourceContextState.applyReply(reply, for: hit, context: context, taskCancelled: Task.isCancelled)
         } catch {
-            if context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) {
-                catalogState.markUnavailable()
-            }
-            return nil
+            sourceContextState.applyFailure(context: context, taskCancelled: Task.isCancelled)
         }
     }
 }
