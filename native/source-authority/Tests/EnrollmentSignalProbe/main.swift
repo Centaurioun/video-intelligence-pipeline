@@ -10,20 +10,6 @@ private let priorSentinelHandler: @convention(c) (Int32) -> Void = { signalNumbe
     priorSentinelSignal = sig_atomic_t(signalNumber)
 }
 
-private struct LiveSignalProbeReceipt: Codable {
-    let refusal: String
-    let confirmed: Bool
-    let createdKey: Bool
-    let signalObserved: Bool
-    let extractedPublicKey: Bool
-    let computedFingerprint: Bool
-    let deletedKeys: [String]
-    let priorHandlersRestored: Bool
-    let signalMaskRestored: Bool
-    let liveFlagResetAfterExit: Bool
-    let priorSentinelInvoked: Bool
-}
-
 private enum ProbeFailure: Error {
     case liveHandlerNotInstalled
     case signalNotObserved
@@ -37,19 +23,17 @@ private enum SignalInspection {
 
     static func unblockTerminationSignals() -> sigset_t? {
         var unblockSet = sigset_t()
-        guard sigemptyset(&unblockSet) == 0,
-              sigaddset(&unblockSet, SIGTERM) == 0,
-              sigaddset(&unblockSet, SIGINT) == 0,
-              pthread_sigmask(SIG_UNBLOCK, &unblockSet, nil) == 0 else {
-            return nil
-        }
+        _ = sigemptyset(&unblockSet)
+        _ = sigaddset(&unblockSet, SIGTERM)
+        _ = sigaddset(&unblockSet, SIGINT)
+        guard pthread_sigmask(SIG_UNBLOCK, &unblockSet, nil) == 0 else { return nil }
         var baseline = sigset_t()
-        guard pthread_sigmask(SIG_SETMASK, nil, &baseline) == 0,
-              sigismember(&baseline, SIGTERM) == 0,
-              sigismember(&baseline, SIGINT) == 0 else {
-            return nil
-        }
-        return baseline
+        guard pthread_sigmask(SIG_SETMASK, nil, &baseline) == 0 else { return nil }
+        return areUnblocked(&baseline) ? baseline : nil
+    }
+
+    static func areUnblocked(_ mask: inout sigset_t) -> Bool {
+        sigismember(&mask, SIGTERM) == 0 && sigismember(&mask, SIGINT) == 0
     }
 
     static func installSentinel(signalNumber: Int32, flags: Int32) -> sigaction? {
@@ -66,9 +50,11 @@ private enum SignalInspection {
     static func isLiveHandlerInstalled(signalNumber: Int32, prior: sigaction) -> Bool {
         var active = sigaction()
         guard sigaction(signalNumber, nil, &active) == 0 else { return false }
-        guard (active.sa_flags & SA_RESTART) == 0 else { return false }
         let activeAddress = handlerAddress(active)
-        return activeAddress != 0 && activeAddress != 1 && activeAddress != handlerAddress(prior)
+        return (active.sa_flags & SA_RESTART) == 0
+            && activeAddress != 0
+            && activeAddress != 1
+            && activeAddress != handlerAddress(prior)
     }
 
     static func matchesInstalledAction(signalNumber: Int32, expected: sigaction) -> Bool {
@@ -81,9 +67,7 @@ private enum SignalInspection {
     static func currentMaskMatches(_ expected: sigset_t) -> Bool {
         var current = sigset_t()
         guard pthread_sigmask(SIG_SETMASK, nil, &current) == 0 else { return false }
-        return current == expected
-            && sigismember(&current, SIGTERM) == 0
-            && sigismember(&current, SIGINT) == 0
+        return current == expected && areUnblocked(&current)
     }
 }
 
@@ -103,9 +87,7 @@ private final class ProbeState {
             requireTerminal: {},
             makeKeyReference: { Self.sampleKeyReference },
             confirmOnTerminal: { [self] _, _ in confirmed = true },
-            createPermanentKey: { [self] _ in
-                try handleSyntheticKeyCreation(priorTerm: priorTerm)
-            },
+            createPermanentKey: { [self] _ in try createKeyAndAwaitSignal(priorTerm: priorTerm) },
             extractPublicKey: { [self] _ in
                 extractedPublicKey = true
                 return Data([0x04]) + Data(repeating: 0x11, count: 64)
@@ -122,7 +104,7 @@ private final class ProbeState {
         )
     }
 
-    private func handleSyntheticKeyCreation(priorTerm: sigaction) throws -> String {
+    private func createKeyAndAwaitSignal(priorTerm: sigaction) throws -> String {
         createdKey = true
         guard SignalInspection.isLiveHandlerInstalled(signalNumber: SIGTERM, prior: priorTerm) else {
             throw ProbeFailure.liveHandlerNotInstalled
@@ -135,35 +117,34 @@ private final class ProbeState {
         return "synthetic-created-key"
     }
 
-    func makeReceipt(
+    func receiptDictionary(
         refusal: String,
         priorTerm: sigaction,
         priorInt: sigaction,
         baselineMask: sigset_t
-    ) -> LiveSignalProbeReceipt {
-        LiveSignalProbeReceipt(
-            refusal: refusal,
-            confirmed: confirmed,
-            createdKey: createdKey,
-            signalObserved: signalObserved,
-            extractedPublicKey: extractedPublicKey,
-            computedFingerprint: computedFingerprint,
-            deletedKeys: deletedKeys,
-            priorHandlersRestored: SignalInspection.matchesInstalledAction(signalNumber: SIGTERM, expected: priorTerm)
-                && SignalInspection.matchesInstalledAction(signalNumber: SIGINT, expected: priorInt),
-            signalMaskRestored: SignalInspection.currentMaskMatches(baselineMask),
-            liveFlagResetAfterExit: !EnrollmentSignalGuard.Hooks.live.hasReceivedSignal(),
-            priorSentinelInvoked: priorSentinelSignal != 0
-        )
+    ) -> [String: String] {
+        let handlersRestored = SignalInspection.matchesInstalledAction(signalNumber: SIGTERM, expected: priorTerm)
+            && SignalInspection.matchesInstalledAction(signalNumber: SIGINT, expected: priorInt)
+        return [
+            "refusal": refusal,
+            "confirmed": String(confirmed),
+            "createdKey": String(createdKey),
+            "signalObserved": String(signalObserved),
+            "extractedPublicKey": String(extractedPublicKey),
+            "computedFingerprint": String(computedFingerprint),
+            "deletedKeys": deletedKeys.joined(separator: ","),
+            "priorHandlersRestored": String(handlersRestored),
+            "signalMaskRestored": String(SignalInspection.currentMaskMatches(baselineMask)),
+            "liveFlagResetAfterExit": String(!EnrollmentSignalGuard.Hooks.live.hasReceivedSignal()),
+            "priorSentinelInvoked": String(priorSentinelSignal != 0),
+        ]
     }
 }
 
 private func waitForLiveSignal(timeoutNanoseconds: UInt64) -> Bool {
     let deadline = DispatchTime.now().uptimeNanoseconds + timeoutNanoseconds
     while DispatchTime.now().uptimeNanoseconds < deadline {
-        if EnrollmentSignalGuard.Hooks.live.hasReceivedSignal() {
-            return true
-        }
+        if EnrollmentSignalGuard.Hooks.live.hasReceivedSignal() { return true }
         _ = usleep(5_000)
     }
     return EnrollmentSignalGuard.Hooks.live.hasReceivedSignal()
@@ -193,13 +174,13 @@ private func runProbe() {
         refusal = "UNEXPECTED_ERROR:\(error)"
     }
 
-    let receipt = state.makeReceipt(
+    let payload = state.receiptDictionary(
         refusal: refusal,
         priorTerm: priorTerm,
         priorInt: priorInt,
         baselineMask: baselineMask
     )
-    guard let encoded = try? JSONEncoder().encode(receipt) else {
+    guard let encoded = try? JSONEncoder().encode(payload) else {
         failProbe("failed to encode probe receipt")
     }
     FileHandle.standardOutput.write(encoded + Data("\n".utf8))
