@@ -263,7 +263,12 @@ class DeliveryService(LibraryManagement):
 def resolve_playback(root, occurrence, revision, window, *, stage: Path | None = None):
     import subprocess
     from .personal_production import (
-        _assert_source_stable, _open_pinned_source, _stage_verified_copy, stream_timing,
+        _assert_source_stable,
+        _open_pinned_source,
+        _record_staging_metric,
+        _stage_verified_clone_or_copy,
+        _verify_fd_sha256,
+        stream_timing,
     )
     rel = window.get("relative_path")
     if not isinstance(rel, str) or not rel:
@@ -275,20 +280,36 @@ def resolve_playback(root, occurrence, revision, window, *, stage: Path | None =
     fd, before = _open_pinned_source(path)
     copy_dir = None
     try:
-        probe_target = path
+        base_cmd = [
+            os.environ["VIP_FFPROBE"], "-v", "error",
+            "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
+            "-select_streams", "V:0", "-show_entries", "stream=index,time_base,start_pts,duration_ts",
+            "-of", "json",
+        ]
         if stage is not None:
             expected_sha256 = window.get("source_sha256")
             if not isinstance(expected_sha256, str) or not expected_sha256:
                 raise ValueError("STALE_PLAYBACK_SOURCE")
-            copy_dir, copy_path = _stage_verified_copy(fd, stage, expected_sha256)
-            staged_stat = os.lstat(copy_path)
-            if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
-                raise ValueError("INVALID_STAGING_FILE")
-            probe_target = copy_path
-        raw = subprocess.check_output([os.environ["VIP_FFPROBE"], "-v", "error",
-            "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
-            "-select_streams", "V:0", "-show_entries", "stream=index,time_base,start_pts,duration_ts",
-            "-of", "json", str(probe_target)], timeout=15)
+            _verify_fd_sha256(fd, expected_sha256)
+            try:
+                os.lseek(fd, 0, os.SEEK_SET)
+                raw = subprocess.check_output(
+                    [*base_cmd, f"/dev/fd/{fd}"],
+                    timeout=15,
+                    pass_fds=(fd,),
+                )
+                _record_staging_metric("dev_fd_hits")
+            except (subprocess.CalledProcessError, OSError):
+                copy_dir, copy_path, method = _stage_verified_clone_or_copy(fd, stage, expected_sha256)
+                staged_stat = os.lstat(copy_path)
+                if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
+                    raise ValueError("INVALID_STAGING_FILE")
+                _record_staging_metric(
+                    "fclonefileat_fallbacks" if method == "fclonefileat" else "byte_copy_fallbacks"
+                )
+                raw = subprocess.check_output([*base_cmd, str(copy_path)], timeout=15)
+        else:
+            raw = subprocess.check_output([*base_cmd, str(path)], timeout=15)
         stream, = json.loads(raw)["streams"]
         tb, start, end = stream_timing(stream)
         if (stream["index"] != window["stream_index"] or not start <= window["start_pts"] < end
@@ -933,6 +954,11 @@ def run_surface(mode, state, config, allowed):
                         except Exception as exc:
                             if first_error is None:
                                 first_error = exc
+                    try:
+                        preview_service.close()
+                    except Exception as exc:
+                        if first_error is None:
+                            first_error = exc
                     for thread in list(service.threads):
                         try:
                             thread.join()
