@@ -460,6 +460,101 @@ def _resolve_personal_library_id(service: DeliveryService, hit_key: object) -> s
     return None
 
 
+_REQUIRED_PERSONAL_HIT_KEYS = frozenset({
+    "library_id", "generation", "occurrence_id", "window_fingerprint",
+    "score", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
+})
+_PERSONAL_HIT_STR_KEYS = ("library_id", "generation", "occurrence_id", "window_fingerprint")
+_PERSONAL_HIT_INT_KEYS = ("start_pts", "end_pts_exclusive", "timebase_num", "timebase_den")
+
+
+def _require_matched_evidence_class(evidence_class: object) -> str:
+    if type(evidence_class) is not str or evidence_class != "MATCHED":
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    return evidence_class
+
+
+def _restore_registered_library(service: DeliveryService, library_id: str) -> object:
+    try:
+        item = service.registry.get(library_id)
+    except KeyError as exc:
+        raise ValueError("LIBRARY_NOT_FOUND") from exc
+    if not service.restore(item):
+        raise ValueError("LIBRARY_OFFLINE")
+    return item
+
+
+def _extract_hit_key_targets(hit_key: object) -> tuple[object, object, object]:
+    from .media_presentation_contracts import HitKey
+
+    if isinstance(hit_key, HitKey):
+        return hit_key.window_fingerprint, hit_key.occurrence_id, hit_key.source_revision_id
+    if isinstance(hit_key, dict):
+        return (
+            hit_key.get("window_fingerprint"),
+            hit_key.get("occurrence_id"),
+            hit_key.get("source_revision_id"),
+        )
+    raise ValueError("INVALID_HIT_KEY")
+
+
+def _find_coverage_binding(
+    expected_coverage: list[dict], window_fingerprint: object, occurrence_id: object
+) -> tuple[int, dict, dict] | None:
+    for row_idx, window in enumerate(expected_coverage):
+        if window["window_fingerprint"] != window_fingerprint:
+            continue
+        for binding in window["occurrence_bindings"]:
+            if binding["occurrence_id"] == occurrence_id:
+                return row_idx, window, binding
+    return None
+
+
+def _has_valid_personal_hit_types(hit: dict) -> bool:
+    if any(type(hit[k]) is not str or not hit[k] for k in _PERSONAL_HIT_STR_KEYS):
+        return False
+    return all(type(hit[k]) is int for k in _PERSONAL_HIT_INT_KEYS)
+
+
+def _validate_personal_hit_payload(hit: dict) -> tuple[str, str, str, str, str]:
+    if not _REQUIRED_PERSONAL_HIT_KEYS.issubset(hit) or not _has_valid_personal_hit_types(hit):
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    score_raw = hit["score"]
+    if type(score_raw) not in (int, float) or not math.isfinite(score_raw):
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    evidence_class = _require_matched_evidence_class(hit.get("evidence_class", "MATCHED"))
+    return (
+        hit["library_id"],
+        hit["generation"],
+        hit["occurrence_id"],
+        hit["window_fingerprint"],
+        evidence_class,
+    )
+
+
+def _require_matching_window_timing(hit: dict, window: dict) -> None:
+    if any(int(hit[k]) != int(window[k]) for k in _PERSONAL_HIT_INT_KEYS):
+        raise ValueError("WINDOW_TIMING_MISMATCH")
+
+
+def _extract_hit_query_and_rank(
+    hit: dict, library_id: str, window_fingerprint: str
+) -> tuple[str, int]:
+    raw_query = hit.get("query")
+    original_query = (
+        raw_query.strip()
+        if isinstance(raw_query, str) and raw_query.strip()
+        else f"personal-library:{library_id}:{window_fingerprint[:12]}"
+    )
+    rank_raw = hit.get("rank", 1)
+    rank = (
+        max(1, int(rank_raw))
+        if isinstance(rank_raw, int) and not isinstance(rank_raw, bool)
+        else 1
+    )
+    return original_query, rank
+
+
 class DeliveryWindowReferenceVerifier:
     """Verify window references against current sealed generations (UIR-R02)."""
 
@@ -468,46 +563,31 @@ class DeliveryWindowReferenceVerifier:
 
     def verify(self, candidate) -> object:
         from .collections import VerifiedWindowReference
-        from .media_presentation_contracts import HitKey
         from .personal_library_publication import completed_generation
         from .personal_production import validate_identity
 
+        _require_matched_evidence_class(getattr(candidate, "evidence_class", None))
         hit_key = candidate.hit_key
         library_id = _resolve_personal_library_id(self._service, hit_key)
         if not isinstance(library_id, str) or not library_id:
             raise ValueError("INVALID_LIBRARY_ID")
-        try:
-            item = self._service.registry.get(library_id)
-        except KeyError as exc:
-            raise ValueError("LIBRARY_NOT_FOUND") from exc
-        if not self._service.restore(item):
-            raise ValueError("LIBRARY_OFFLINE")
-        manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
+        _restore_registered_library(self._service, library_id)
+        _manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
         validate_identity(identity)
-        if isinstance(hit_key, HitKey):
-            target_fp = hit_key.window_fingerprint
-            target_occ = hit_key.occurrence_id
-            target_rev = hit_key.source_revision_id
-        elif isinstance(hit_key, dict):
-            target_fp = hit_key.get("window_fingerprint")
-            target_occ = hit_key.get("occurrence_id")
-            target_rev = hit_key.get("source_revision_id")
-        else:
-            raise ValueError("INVALID_HIT_KEY")
-        for window in identity.expected_coverage:
-            if window["window_fingerprint"] == target_fp:
-                for binding in window["occurrence_bindings"]:
-                    if binding["occurrence_id"] == target_occ:
-                        if target_rev is not None and binding["source_revision_id"] != target_rev:
-                            raise ValueError("SOURCE_REVISION_DRIFT")
-                        return VerifiedWindowReference(
-                            hit_key=candidate.hit_key,
-                            original_query=candidate.original_query,
-                            original_rank=candidate.original_rank,
-                            score=candidate.score,
-                            evidence_class=candidate.evidence_class,
-                        )
-        raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        target_fp, target_occ, target_rev = _extract_hit_key_targets(hit_key)
+        matched = _find_coverage_binding(identity.expected_coverage, target_fp, target_occ)
+        if matched is None:
+            raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        _row_idx, _window, binding = matched
+        if target_rev is not None and binding["source_revision_id"] != target_rev:
+            raise ValueError("SOURCE_REVISION_DRIFT")
+        return VerifiedWindowReference(
+            hit_key=candidate.hit_key,
+            original_query=candidate.original_query,
+            original_rank=candidate.original_rank,
+            score=candidate.score,
+            evidence_class=candidate.evidence_class,
+        )
 
 
 class PersonalCollectionWorkspace:
@@ -625,109 +705,68 @@ class PersonalCollectionWorkspace:
         col = self.store.get(collection_id)
         return {"status": "OK", "collection": col.__dict__, "selections": []}
 
-    def add_window_reference(self, collection_id: str, hit: object) -> dict:
+    def _build_candidate_from_hit(self, hit: dict):
         from .collections import WindowReferenceCandidate
         from .media_presentation_contracts import HitKey
         from .personal_library_publication import completed_generation_with_inventory
         from .personal_production import validate_identity
 
+        library_id, generation, occurrence_id, window_fingerprint, evidence_class = (
+            _validate_personal_hit_payload(hit)
+        )
+        _restore_registered_library(self._service, library_id)
+        manifest, identity, snapshot = completed_generation_with_inventory(
+            self._service.index, library_id, self._service.jobs
+        )
+        validate_identity(identity)
+        if manifest.sha256 != generation:
+            raise ValueError("STALE_GENERATION")
+        matched = _find_coverage_binding(
+            identity.expected_coverage, window_fingerprint, occurrence_id
+        )
+        if matched is None:
+            raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        row_idx, window, binding = matched
+        _require_matching_window_timing(hit, window)
+        entries_by_key = {(e.occurrence_id, e.source_revision_id): e for e in snapshot.entries}
+        entry = entries_by_key.get((binding["occurrence_id"], binding["source_revision_id"]))
+        if entry is None:
+            raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        original_query, rank = _extract_hit_query_and_rank(hit, library_id, window_fingerprint)
+        hit_key = HitKey(
+            query_id=f"personal:{library_id}",
+            query_sha256=hashlib.sha256(original_query.encode("utf-8")).hexdigest(),
+            snapshot_sha256=manifest.sha256,
+            compatibility_sha256=identity.video_generation_id,
+            generation_id=manifest.sha256,
+            revision_id=identity.video_revision_id,
+            row_id=int(row_idx),
+            expected_ordinal=int(window.get("expected_ordinal", row_idx)),
+            window_fingerprint=window["window_fingerprint"],
+            occurrence_id=binding["occurrence_id"],
+            source_revision_id=binding["source_revision_id"],
+            source_sha256=entry.sha256,
+            stream_index=int(window["stream_index"]),
+            start_pts=int(window["start_pts"]),
+            end_pts_exclusive=int(window["end_pts_exclusive"]),
+            timebase_num=int(window["timebase_num"]),
+            timebase_den=int(window["timebase_den"]),
+        )
+        return WindowReferenceCandidate(
+            hit_key=hit_key,
+            original_query=original_query,
+            original_rank=rank,
+            score=float(hit["score"]),
+            evidence_class=evidence_class,
+        )
+
+    def add_window_reference(self, collection_id: str, hit: object) -> dict:
+        from .collections import WindowReferenceCandidate
+
         if isinstance(hit, WindowReferenceCandidate):
             candidate = hit
         elif isinstance(hit, dict):
-            required = {
-                "library_id", "generation", "occurrence_id", "window_fingerprint",
-                "score", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
-            }
-            if not required.issubset(hit):
-                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-            library_id = hit["library_id"]
-            generation = hit["generation"]
-            occurrence_id = hit["occurrence_id"]
-            window_fingerprint = hit["window_fingerprint"]
-            if (type(library_id) is not str or not library_id
-                    or type(generation) is not str or not generation
-                    or type(occurrence_id) is not str or not occurrence_id
-                    or type(window_fingerprint) is not str or not window_fingerprint):
-                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-            for k in ("start_pts", "end_pts_exclusive", "timebase_num", "timebase_den"):
-                if type(hit[k]) is not int:
-                    raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-            score_raw = hit["score"]
-            if type(score_raw) not in (int, float) or not math.isfinite(score_raw):
-                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-            try:
-                item = self._service.registry.get(library_id)
-            except KeyError as exc:
-                raise ValueError("LIBRARY_NOT_FOUND") from exc
-            if not self._service.restore(item):
-                raise ValueError("LIBRARY_OFFLINE")
-            manifest, identity, snapshot = completed_generation_with_inventory(
-                self._service.index, library_id, self._service.jobs
-            )
-            validate_identity(identity)
-            if manifest.sha256 != generation:
-                raise ValueError("STALE_GENERATION")
-            entries_by_key = {
-                (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-            }
-            matched = None
-            for row_idx, window in enumerate(identity.expected_coverage):
-                if window["window_fingerprint"] != window_fingerprint:
-                    continue
-                for binding in window["occurrence_bindings"]:
-                    if binding["occurrence_id"] == occurrence_id:
-                        matched = (row_idx, window, binding)
-                        break
-                if matched is not None:
-                    break
-            if matched is None:
-                raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
-            row_idx, window, binding = matched
-            if (int(hit["start_pts"]) != int(window["start_pts"])
-                    or int(hit["end_pts_exclusive"]) != int(window["end_pts_exclusive"])
-                    or int(hit["timebase_num"]) != int(window["timebase_num"])
-                    or int(hit["timebase_den"]) != int(window["timebase_den"])):
-                raise ValueError("WINDOW_TIMING_MISMATCH")
-            entry = entries_by_key.get(
-                (binding["occurrence_id"], binding["source_revision_id"])
-            )
-            if entry is None:
-                raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
-            raw_query = hit.get("query")
-            original_query = (
-                raw_query.strip()
-                if isinstance(raw_query, str) and raw_query.strip()
-                else f"personal-library:{library_id}:{window_fingerprint[:12]}"
-            )
-            query_sha256 = hashlib.sha256(original_query.encode("utf-8")).hexdigest()
-            hit_key = HitKey(
-                query_id=f"personal:{library_id}",
-                query_sha256=query_sha256,
-                snapshot_sha256=manifest.sha256,
-                compatibility_sha256=identity.video_generation_id,
-                generation_id=manifest.sha256,
-                revision_id=identity.video_revision_id,
-                row_id=int(row_idx),
-                expected_ordinal=int(window.get("expected_ordinal", row_idx)),
-                window_fingerprint=window["window_fingerprint"],
-                occurrence_id=binding["occurrence_id"],
-                source_revision_id=binding["source_revision_id"],
-                source_sha256=entry.sha256,
-                stream_index=int(window["stream_index"]),
-                start_pts=int(window["start_pts"]),
-                end_pts_exclusive=int(window["end_pts_exclusive"]),
-                timebase_num=int(window["timebase_num"]),
-                timebase_den=int(window["timebase_den"]),
-            )
-            rank_raw = hit.get("rank", 1)
-            rank = max(1, int(rank_raw)) if isinstance(rank_raw, int) and not isinstance(rank_raw, bool) else 1
-            candidate = WindowReferenceCandidate(
-                hit_key=hit_key,
-                original_query=original_query,
-                original_rank=rank,
-                score=float(hit["score"]),
-                evidence_class="VISUALLY_OBSERVED",
-            )
+            candidate = self._build_candidate_from_hit(hit)
         else:
             raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
         saved = self.store.add_window_reference(collection_id, candidate)

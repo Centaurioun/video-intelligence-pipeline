@@ -520,7 +520,7 @@ def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> No
             original_query="blue square",
             original_rank=1,
             score=0.95,
-            evidence_class="VISUALLY_OBSERVED",
+            evidence_class="MATCHED",
         )
         # Verify DeliveryWindowReferenceVerifier fails closed on source revision drift
         drifted_window = {
@@ -878,153 +878,150 @@ def _build_sealed_generated_library(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     }
 
 
+def _open_rc02_collection_bridge(env: dict):
+    state = env["state"]
+    service = env["service"]
+    col_db = state / "collections.sqlite3"
+    verifier = DeliveryWindowReferenceVerifier(service)
+    store = CollectionStore(col_db, window_reference_verifier=verifier)
+    ws = PersonalCollectionWorkspace(store, service, verifier)
+    preview = PersonalPreviewService(state)
+    srv = BridgeServer(
+        object(),
+        library_management=service,
+        personal_workspace=ws,
+        personal_preview_service=preview,
+    )
+    return srv, ws, store
+
+
+def _assert_bridge_collection_crud_and_seek(server, env: dict) -> tuple[str, str]:
+    window = env["window"]
+    binding = env["binding"]
+
+    # 1. collection_create
+    created = _bridge_call(server, "collection_create", {"title": "Saved Ballet Moments"})
+    assert created["status"] == "OK", created
+    col_id = created["result"]["collection"]["collection_id"]
+
+    # 2. collection_list & collection_detail
+    listed = _bridge_call(server, "collection_list", {"limit": 20, "offset": 0})
+    assert listed["status"] == "OK", listed
+    assert any(c["collection_id"] == col_id for c in listed["result"]["collections"])
+
+    detail = _bridge_call(server, "collection_detail", {"collection_id": col_id})
+    assert detail["status"] == "OK", detail
+    assert detail["result"]["collection"]["collection_id"] == col_id
+    assert detail["result"]["selections"] == []
+
+    # 3. collection_add_window with exact VIPDesktopApp.swift personal-library hit payload
+    swift_hit = {
+        "library_id": env["library_id"],
+        "generation": env["generation"],
+        "occurrence_id": binding["occurrence_id"],
+        "window_fingerprint": window["window_fingerprint"],
+        "score": 0.91,
+        "start_pts": window["start_pts"],
+        "end_pts_exclusive": window["end_pts_exclusive"],
+        "timebase_num": window["timebase_num"],
+        "timebase_den": window["timebase_den"],
+    }
+    added = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": swift_hit})
+    assert added["status"] == "OK", added
+    ref = added["result"]["reference"]
+    assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
+    assert set(ref["hit_key"]) == _HIT_KEY_FIELDS
+    assert ref["evidence_class"] == "MATCHED"
+    selection_id = ref["selection_id"]
+
+    # 4. collection_list_references
+    refs = _bridge_call(
+        server, "collection_list_references", {"collection_id": col_id, "limit": 20, "offset": 0}
+    )
+    assert refs["status"] == "OK", refs
+    assert len(refs["result"]["references"]) == 1
+    assert refs["result"]["references"][0]["selection_id"] == selection_id
+    assert refs["result"]["references"][0]["evidence_class"] == "MATCHED"
+
+    # 5. collection_seek_request -> exact Swift wire shape, no source_locator
+    seek = _bridge_call(
+        server, "collection_seek_request", {"collection_id": col_id, "selection_id": selection_id}
+    )
+    assert seek["status"] == "OK", seek
+    res = seek["result"]
+    assert res["status"] == "OK"
+    assert res["resolution_state"] == "AUTHORIZED_AT_RESOLUTION_TIME"
+    assert "source_locator" not in res
+    req = res["seek_request"]
+    assert req["selection_kind"] == "WINDOW"
+    assert req["occurrence_id"] == binding["occurrence_id"]
+    assert req["source_revision_id"] == binding["source_revision_id"]
+    assert req["target_pts"] == window["start_pts"]
+    assert req["end_pts_exclusive"] == window["end_pts_exclusive"]
+    assert req["timebase_num"] == window["timebase_num"]
+    assert req["timebase_den"] == window["timebase_den"]
+    return col_id, selection_id
+
+
+def _assert_bridge_collection_restart_and_stale_detection(
+    server2, env: dict, col_id: str, selection_id: str
+) -> None:
+    listed2 = _bridge_call(server2, "collection_list", {"limit": 20, "offset": 0})
+    assert listed2["status"] == "OK", listed2
+    assert any(c["collection_id"] == col_id for c in listed2["result"]["collections"])
+
+    refs2 = _bridge_call(
+        server2, "collection_list_references", {"collection_id": col_id, "limit": 20, "offset": 0}
+    )
+    assert refs2["status"] == "OK", refs2
+    assert [r["selection_id"] for r in refs2["result"]["references"]] == [selection_id]
+
+    seek2 = _bridge_call(
+        server2, "collection_seek_request", {"collection_id": col_id, "selection_id": selection_id}
+    )
+    assert seek2["status"] == "OK", seek2
+    assert seek2["result"]["resolution_state"] == "AUTHORIZED_AT_RESOLUTION_TIME"
+
+    # 7. Stale reference detection after source drift -> fail closed
+    env["clip"].write_bytes(env["clip"].read_bytes() + b"drifted")
+    stale_seek = _bridge_call(
+        server2, "collection_seek_request", {"collection_id": col_id, "selection_id": selection_id}
+    )
+    assert stale_seek["status"] == "UNAVAILABLE", stale_seek
+    assert stale_seek["result"] == {
+        "status": "UNAVAILABLE",
+        "error_code": "SOURCE_SEEK_UNAVAILABLE",
+        "source_locator": None,
+    }
+
+    # 8. collection_remove_window
+    removed = _bridge_call(
+        server2, "collection_remove_window", {"collection_id": col_id, "selection_id": selection_id}
+    )
+    assert removed["status"] == "OK", removed
+    refs3 = _bridge_call(
+        server2, "collection_list_references", {"collection_id": col_id, "limit": 20, "offset": 0}
+    )
+    assert refs3["result"]["references"] == []
+
+
 def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Defect A2: BridgeServer collections CRUD, personal-library hit persistence,
     Swift-compatible seek_request wire shape, restart persistence, and stale detection."""
     env = _build_sealed_generated_library(tmp_path, monkeypatch)
-    state = env["state"]
-    service = env["service"]
-    window = env["window"]
-    binding = env["binding"]
-    col_db = state / "collections.sqlite3"
 
-    def _open_bridge():
-        verifier = DeliveryWindowReferenceVerifier(service)
-        store = CollectionStore(col_db, window_reference_verifier=verifier)
-        ws = PersonalCollectionWorkspace(store, service, verifier)
-        preview = PersonalPreviewService(state)
-        srv = BridgeServer(
-            object(),
-            library_management=service,
-            personal_workspace=ws,
-            personal_preview_service=preview,
-        )
-        return srv, ws, store
-
-    server, _ws, _store = _open_bridge()
+    server, _ws, _store = _open_rc02_collection_bridge(env)
     try:
-        # 1. collection_create
-        created = _bridge_call(server, "collection_create", {"title": "Saved Ballet Moments"})
-        assert created["status"] == "OK", created
-        col_id = created["result"]["collection"]["collection_id"]
-
-        # 2. collection_list & collection_detail
-        listed = _bridge_call(server, "collection_list", {"limit": 20, "offset": 0})
-        assert listed["status"] == "OK", listed
-        assert any(c["collection_id"] == col_id for c in listed["result"]["collections"])
-
-        detail = _bridge_call(server, "collection_detail", {"collection_id": col_id})
-        assert detail["status"] == "OK", detail
-        assert detail["result"]["collection"]["collection_id"] == col_id
-        assert detail["result"]["selections"] == []
-
-        # 3. collection_add_window with exact VIPDesktopApp.swift personal-library hit payload
-        swift_hit = {
-            "library_id": env["library_id"],
-            "generation": env["generation"],
-            "occurrence_id": binding["occurrence_id"],
-            "window_fingerprint": window["window_fingerprint"],
-            "score": 0.91,
-            "start_pts": window["start_pts"],
-            "end_pts_exclusive": window["end_pts_exclusive"],
-            "timebase_num": window["timebase_num"],
-            "timebase_den": window["timebase_den"],
-        }
-        added = _bridge_call(
-            server,
-            "collection_add_window",
-            {"collection_id": col_id, "hit": swift_hit},
-        )
-        assert added["status"] == "OK", added
-        ref = added["result"]["reference"]
-        assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
-        assert set(ref["hit_key"]) == _HIT_KEY_FIELDS
-        selection_id = ref["selection_id"]
-
-        # 4. collection_list_references
-        refs = _bridge_call(
-            server,
-            "collection_list_references",
-            {"collection_id": col_id, "limit": 20, "offset": 0},
-        )
-        assert refs["status"] == "OK", refs
-        assert len(refs["result"]["references"]) == 1
-        assert refs["result"]["references"][0]["selection_id"] == selection_id
-
-        # 5. collection_seek_request -> exact Swift wire shape, no source_locator
-        seek = _bridge_call(
-            server,
-            "collection_seek_request",
-            {"collection_id": col_id, "selection_id": selection_id},
-        )
-        assert seek["status"] == "OK", seek
-        res = seek["result"]
-        assert res["status"] == "OK"
-        assert res["resolution_state"] == "AUTHORIZED_AT_RESOLUTION_TIME"
-        assert "source_locator" not in res
-        req = res["seek_request"]
-        assert req["selection_kind"] == "WINDOW"
-        assert req["occurrence_id"] == binding["occurrence_id"]
-        assert req["source_revision_id"] == binding["source_revision_id"]
-        assert req["target_pts"] == window["start_pts"]
-        assert req["end_pts_exclusive"] == window["end_pts_exclusive"]
-        assert req["timebase_num"] == window["timebase_num"]
-        assert req["timebase_den"] == window["timebase_den"]
+        col_id, selection_id = _assert_bridge_collection_crud_and_seek(server, env)
     finally:
         server.close()
 
-    # 6. Persistence across restart
-    server2, _ws2, _store2 = _open_bridge()
+    # 6. Persistence across restart, stale detection, and removal
+    server2, _ws2, _store2 = _open_rc02_collection_bridge(env)
     try:
-        listed2 = _bridge_call(server2, "collection_list", {"limit": 20, "offset": 0})
-        assert listed2["status"] == "OK", listed2
-        assert any(c["collection_id"] == col_id for c in listed2["result"]["collections"])
-
-        refs2 = _bridge_call(
-            server2,
-            "collection_list_references",
-            {"collection_id": col_id, "limit": 20, "offset": 0},
-        )
-        assert refs2["status"] == "OK", refs2
-        assert [r["selection_id"] for r in refs2["result"]["references"]] == [selection_id]
-
-        seek2 = _bridge_call(
-            server2,
-            "collection_seek_request",
-            {"collection_id": col_id, "selection_id": selection_id},
-        )
-        assert seek2["status"] == "OK", seek2
-        assert seek2["result"]["resolution_state"] == "AUTHORIZED_AT_RESOLUTION_TIME"
-
-        # 7. Stale reference detection after source drift -> fail closed
-        env["clip"].write_bytes(env["clip"].read_bytes() + b"drifted")
-        stale_seek = _bridge_call(
-            server2,
-            "collection_seek_request",
-            {"collection_id": col_id, "selection_id": selection_id},
-        )
-        assert stale_seek["status"] == "UNAVAILABLE", stale_seek
-        assert stale_seek["result"] == {
-            "status": "UNAVAILABLE",
-            "error_code": "SOURCE_SEEK_UNAVAILABLE",
-            "source_locator": None,
-        }
-
-        # 8. collection_remove_window
-        removed = _bridge_call(
-            server2,
-            "collection_remove_window",
-            {"collection_id": col_id, "selection_id": selection_id},
-        )
-        assert removed["status"] == "OK", removed
-        refs3 = _bridge_call(
-            server2,
-            "collection_list_references",
-            {"collection_id": col_id, "limit": 20, "offset": 0},
-        )
-        assert refs3["result"]["references"] == []
+        _assert_bridge_collection_restart_and_stale_detection(server2, env, col_id, selection_id)
     finally:
         server2.close()
         env["jobs"].close()
