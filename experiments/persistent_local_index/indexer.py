@@ -828,7 +828,7 @@ def remove_source_location(
                         (source_sha256,),
                     )
                     conn.execute(
-                        "UPDATE samples SET active=0 WHERE source_sha256=?",
+                        "UPDATE samples SET active=0 WHERE source_sha256=? AND active=1",
                         (source_sha256,),
                     )
             return LocationRemovalResult(source_path, True, source_sha256, superseded)
@@ -871,17 +871,32 @@ def _supersede_unreferenced_objects(conn, current_sha256: str) -> None:
     An old digest stays active (and its rows stay searchable) as long as some
     currently active source location still refers to it.
     """
-    conn.execute(
-        "UPDATE source_objects SET state='SUPERSEDED', active=0"
-        " WHERE state='COMPLETE' AND active=1"
-        "   AND source_sha256 NOT IN (SELECT source_sha256 FROM source_locations)"
-        "   AND source_sha256 != ?",
-        (current_sha256,),
-    )
-    conn.execute(
-        "UPDATE samples SET active=0 WHERE source_sha256 IN"
-        " (SELECT source_sha256 FROM source_objects WHERE active=0)"
-    )
+    newly_superseded = [
+        str(row[0])
+        for row in conn.execute(
+            "SELECT source_sha256 FROM source_objects"
+            " WHERE state='COMPLETE' AND active=1"
+            "   AND source_sha256 NOT IN (SELECT source_sha256 FROM source_locations)"
+            "   AND source_sha256 != ?",
+            (current_sha256,),
+        ).fetchall()
+    ]
+    if not newly_superseded:
+        return
+    chunk_size = 500
+    for offset in range(0, len(newly_superseded), chunk_size):
+        batch = tuple(newly_superseded[offset : offset + chunk_size])
+        placeholders = ",".join("?" * len(batch))
+        conn.execute(
+            f"UPDATE source_objects SET state='SUPERSEDED', active=0"
+            f" WHERE state='COMPLETE' AND active=1 AND source_sha256 IN ({placeholders})",
+            batch,
+        )
+        conn.execute(
+            f"UPDATE samples SET active=0"
+            f" WHERE active=1 AND source_sha256 IN ({placeholders})",
+            batch,
+        )
 
 
 def _publish_thumbnails(
