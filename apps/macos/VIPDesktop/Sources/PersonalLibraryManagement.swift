@@ -1,0 +1,808 @@
+import AppKit
+import AVKit
+import SwiftUI
+
+struct ManagedLibraryEnvelope: Decodable {
+    let protocol_version: Int
+    let request_id, status: String
+    let error_code: String?
+    let result: ManagedLibraryReply?
+}
+
+struct ManagedLibraryReply: Decodable {
+    struct Item: Decodable, Identifiable {
+        let library_id: String
+        let name: String
+        var id: String { library_id }
+    }
+    struct Hit: Decodable, Identifiable {
+        let occurrence_id, window_fingerprint: String
+        let score: Double
+        let stream_index: Int?
+        let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
+        let source_revision_id: String?
+        let relative_path: String?
+        var id: String { occurrence_id + window_fingerprint }
+    }
+    struct CatalogSource: Decodable, Identifiable {
+        let occurrence_id, source_revision_id, relative_path, index_state: String
+        var id: String { occurrence_id }
+    }
+    struct SourceSample: Decodable, Identifiable {
+        let window_fingerprint: String
+        let expected_ordinal, stream_index: Int
+        let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
+        var id: String { window_fingerprint }
+    }
+    let items: [CatalogSource]?
+    let samples: [SourceSample]?
+    let occurrence_id, source_revision_id: String?
+    let offset: Int?
+    let hits: [Hit]?
+    let status: String
+    let libraries: [Item]?
+    let library_id, state, job_id, coverage, availability: String?
+    let completed, total, included, excluded: Int?
+    let can_index: Bool?
+    let generation, source_path, error_code: String?
+    let source_pts, stream_start_pts: Int64?
+    let relative_pts, timebase_num, timebase_den: Int64?
+
+    func validateStatus(for key: String) throws {
+        guard status == "OK", library_id == key, let state,
+              ["IDLE", "PREPARING", "QUEUED", "RUNNING", "CANCELLING", "CANCELLED", "FAILED",
+               "COMPLETE", "INTERRUPTED_UNCERTAIN"].contains(state),
+              let completed, let total, completed >= 0, completed <= total,
+              state == "IDLE" ? (job_id == nil && total == 0) : (job_id?.isEmpty == false && (state == "PREPARING" ? total == 0 : total > 0)),
+              state != "COMPLETE" || completed == total,
+              let availability, ["AVAILABLE", "OFFLINE"].contains(availability),
+              let coverage, ["COMPLETE", "PARTIAL", "INVALID", "UNPUBLISHED"].contains(coverage),
+              coverage != "PARTIAL" || (excluded ?? 0) > 0 else { throw BridgeError.invalidPayload }
+    }
+    var mayStart: Bool {
+        can_index == true && availability == "AVAILABLE" &&
+            ["IDLE", "COMPLETE", "FAILED", "CANCELLED"].contains(state ?? "")
+    }
+    var mayCancel: Bool { state == "PREPARING" || state == "RUNNING" || state == "QUEUED" }
+    var summary: String {
+        var parts = [state == "INTERRUPTED_UNCERTAIN" ? "Indexing interrupted. Waiting for worker confirmation."
+                     : (state ?? "Idle").capitalized]
+        if availability == "OFFLINE" { parts.append("Folder offline. Reconnect or relink it.") }
+        if coverage == "INVALID" { parts.append("Index verification failed.") }
+        if coverage == "UNPUBLISHED" { parts.append("No published index.") }
+        if coverage == "PARTIAL" { parts.append("Partial coverage") }
+        if let included { parts.append("\(included) indexed") }
+        if let excluded { parts.append("\(excluded) excluded") }
+        if let error_code {
+            parts.append(error_code.replacingOccurrences(of: "_", with: " ").capitalized)
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
+func decodeManagedLibraryReply(_ data: Data, requestID: String) throws -> ManagedLibraryReply {
+    guard let envelope = try? JSONDecoder().decode(ManagedLibraryEnvelope.self, from: data),
+          envelope.protocol_version == 1, envelope.request_id == requestID else {
+        throw BridgeError.invalidPayload
+    }
+    guard let result = envelope.result else {
+        if ["ERROR", "UNAVAILABLE"].contains(envelope.status) {
+            throw BridgeError.operationFailure(envelope.error_code ?? envelope.status)
+        }
+        throw BridgeError.invalidPayload
+    }
+    guard envelope.status == "OK", result.status == "OK" else {
+        if ["ERROR", "UNAVAILABLE"].contains(envelope.status),
+           result.status == envelope.status {
+            throw BridgeError.operationFailure(result.error_code ?? envelope.error_code ?? envelope.status)
+        }
+        throw BridgeError.invalidPayload
+    }
+    return result
+}
+
+struct PersonalPreviewCache {
+    static let maximumConcurrentRequests = 3
+    static let maximumIncomingBytes = 2 * 1_024 * 1_024
+    static let maximumDecodedBytes = 16 * 1_024 * 1_024 - maximumConcurrentRequests * maximumIncomingBytes
+    private(set) var library = ""
+    private(set) var generation: String?
+    private(set) var images: [String: NSImage] = [:]
+    private(set) var decodedBytes = 0
+    private var insertionOrder: [String] = []
+
+    mutating func sync(library: String, generation: String?) -> Bool {
+        guard self.library != library || self.generation != generation else { return false }
+        self.library = library
+        self.generation = generation
+        images.removeAll()
+        decodedBytes = 0
+        insertionOrder = []
+        return true
+    }
+
+    mutating func store(_ image: NSImage, for hitID: String, library: String, generation: String?) {
+        guard self.library == library, self.generation == generation else { return }
+        let cost = Self.decodedCost(image)
+        guard cost > 0, cost <= Self.maximumDecodedBytes else { return }
+        if let previous = images.removeValue(forKey: hitID) {
+            decodedBytes = max(0, decodedBytes - Self.decodedCost(previous))
+        }
+        insertionOrder.removeAll { $0 == hitID }
+        while decodedBytes + cost > Self.maximumDecodedBytes, !insertionOrder.isEmpty {
+            let oldest = insertionOrder.removeFirst()
+            if let evicted = images.removeValue(forKey: oldest) {
+                decodedBytes = max(0, decodedBytes - Self.decodedCost(evicted))
+            }
+        }
+        images[hitID] = image
+        decodedBytes += cost
+        insertionOrder.append(hitID)
+    }
+
+    mutating func clear() {
+        library = ""
+        generation = nil
+        images.removeAll()
+        decodedBytes = 0
+        insertionOrder = []
+    }
+
+    static func decodedCost(_ image: NSImage) -> Int {
+        var total = 0
+        for representation in image.representations where representation.pixelsWide > 0 && representation.pixelsHigh > 0 {
+            let (pixels, overflow) = representation.pixelsWide.multipliedReportingOverflow(by: representation.pixelsHigh)
+            guard !overflow else { return maximumDecodedBytes + 1 }
+            let (bytes, byteOverflow) = pixels.multipliedReportingOverflow(by: 4)
+            guard !byteOverflow else { return maximumDecodedBytes + 1 }
+            let (sum, sumOverflow) = total.addingReportingOverflow(bytes)
+            guard !sumOverflow else { return maximumDecodedBytes + 1 }
+            total = sum
+        }
+        if total > 0 { return total }
+        let width = max(1, Int(image.size.width.rounded(.up)))
+        let height = max(1, Int(image.size.height.rounded(.up)))
+        let (pixels, overflow) = width.multipliedReportingOverflow(by: height)
+        guard !overflow else { return maximumDecodedBytes + 1 }
+        let (bytes, byteOverflow) = pixels.multipliedReportingOverflow(by: 4)
+        return byteOverflow ? maximumDecodedBytes + 1 : bytes
+    }
+}
+
+func formatSavedCollectionReference(library: String, generation: String?, hit: ManagedLibraryReply.Hit) -> String {
+    let gen = generation ?? "unknown"
+    return "\(library):\(gen):\(hit.occurrence_id):\(hit.window_fingerprint):\(hit.start_pts)-\(hit.end_pts_exclusive)@\(hit.timebase_num)/\(hit.timebase_den)"
+}
+
+struct PersonalLibraryManagementView: View {
+    @ObservedObject var model: DiscoveryModel
+    @State private var presentationState = PersonalDiscoveryState()
+    @State private var libraries: [ManagedLibraryReply.Item] = []
+    @State private var selection = ""
+    @State private var detail: ManagedLibraryReply?
+    @State private var busy = false
+    @State private var player: AVPlayer?
+    @State private var message = ""
+    @State private var statusObservation = PersonalStatusObservation()
+    @State private var previewCache = PersonalPreviewCache()
+    @State private var previewStates: [String: PersonalPreviewCardState] = [:]
+    @State private var collectionMessage = ""
+    @State private var newCollectionTitle = ""
+    @State private var selectedCollectionID = ""
+    @State private var visiblePreviewIDs: Set<String> = []
+    @State private var pendingPreviewIDs: [String] = []
+    @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
+    @State private var previewTasks: [String: Task<Void, Never>] = [:]
+    @State private var previewInFlightCount = 0
+
+    private enum Destination: String, CaseIterable, Identifiable {
+        case discover = "Discover", library = "Library", collections = "Collections"
+        case index = "Index & System", settings = "Settings"
+        var id: Self { self }
+    }
+
+    @State private var destination: Destination = .discover
+    @State private var showsFocus = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Label("VIP", systemImage: "film.stack")
+                    .font(.headline)
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.trailing, 4)
+                Picker("Browse layout", selection: $model.workspacePresentation.layout) {
+                    ForEach(WorkspaceLayout.allCases) { layout in
+                        Text(layout.rawValue).tag(layout)
+                    }
+                }
+                .pickerStyle(.menu)
+                .fixedSize()
+                ForEach(Destination.allCases) { target in
+                    Button {
+                        destination = target
+                    } label: {
+                        Text(target.rawValue)
+                            .font(.subheadline.weight(destination == target ? .semibold : .regular))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(destination == target ? Color.accentColor.opacity(0.16) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 7))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(destination == target ? .isSelected : [])
+                }
+                Spacer(minLength: 8)
+                Text("LOCAL · PERSONAL")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Color(nsColor: .controlBackgroundColor))
+            Divider()
+            ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if destination == .discover || destination == .library {
+                    WorkspaceBrowseControls(presentation: $model.workspacePresentation)
+                }
+                if destination == .settings {
+                    PersonalSettingsContent(presentation: $model.workspacePresentation,
+                        runtimeRelease: discoveryWorkspace.map(runtimeRelease(at:)) ?? "Unavailable",
+                        registeredLibraryCount: libraries.count,
+                        selectedLibraryName: libraries.first(where: { $0.id == selection })?.name,
+                        coverage: detail?.coverage, completedWindows: detail?.completed,
+                        totalWindows: detail?.total)
+                }
+                if destination == .discover || destination == .library || destination == .index {
+                    HStack {
+                        if destination == .library {
+                            Button("Add folder…") { choose(.library_create) }
+                        }
+                        Button("Refresh libraries") { request(.library_list) }
+                        if !libraries.isEmpty {
+                            Picker("Library", selection: $selection) {
+                                ForEach(libraries) { Text($0.name).tag($0.id) }
+                            }.onChange(of: selection) { _, _ in
+                                _ = statusObservation.beginRequest()
+                                presentationState.selectLibrary(selection)
+                                cancelPreviewWork()
+                                previewStates = [:]
+                                _ = previewCache.sync(library: selection, generation: nil)
+                                player?.pause(); player = nil
+                                detail = nil
+                                if !busy && !selection.isEmpty { request(.library_status) }
+                            }
+                        }
+                    }.disabled(busy || model.isWorking)
+                }
+                if let detail, detail.library_id == selection {
+                    if ["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
+                        if destination == .discover {
+                            HStack {
+                                TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
+                                    if $0 != presentationState.query {
+                                        player?.pause(); player = nil
+                                        presentationState.setQuery($0)
+                                    }
+                                })).textFieldStyle(.roundedBorder)
+                                Button("Find moments") { request(.library_search) }
+                                    .disabled(presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }.disabled(busy || model.isWorking)
+                        }
+                        if destination == .library, let generation = detail.generation {
+                            PersonalSourceBrowser(model: model, libraryID: selection, generation: generation,
+                                display: model.workspacePresentation.display, images: previewCache.images,
+                                states: previewStates, onVisible: enqueuePreviewIfNeeded,
+                                onHidden: previewDidDisappear)
+                                .id(generation + model.workspacePresentation.display.rawValue)
+                        } else if destination == .discover {
+                            AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
+                                if model.workspacePresentation.layout == .research {
+                                    PersonalResearchResults(
+                                        model: model, libraryID: selection,
+                                        generation: presentationState.generation ?? "",
+                                        query: presentationState.query, hits: presentationState.hits,
+                                        selected: presentationState.selectedHit,
+                                        previewImages: previewCache.images, previewStates: previewStates,
+                                        onPreviewVisible: enqueuePreviewIfNeeded,
+                                        onPreviewHidden: previewDidDisappear,
+                                        onSelect: selectResearchHit,
+                                        onPlay: play,
+                                        onSave: saveToCollection
+                                    )
+                                } else {
+                                    PersonalDiscoveryResults(
+                                        hits: presentationState.hits, presentation: model.workspacePresentation,
+                                        selected: presentationState.selectedHit, hasSearched: presentationState.generation != nil,
+                                        previewImages: previewCache.images,
+                                        previewStates: previewStates,
+                                        onPreviewVisible: enqueuePreviewIfNeeded,
+                                        onPreviewHidden: previewDidDisappear,
+                                        onSelect: { hitID in
+                                            if hitID != presentationState.selectedHit {
+                                                player?.pause(); player = nil
+                                                presentationState.selectHit(hitID)
+                                            }
+                                        },
+                                        onPlay: { hit in
+                                            presentationState.selectHit(hit.id)
+                                            play(hit)
+                                        },
+                                        onSaveToCollection: { hit in
+                                            presentationState.selectHit(hit.id)
+                                            saveToCollection(hit)
+                                        })
+                                }
+                            } inspection: {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("Inspector").font(.headline)
+                                    if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
+                                        Text("Candidate window").font(.subheadline.weight(.medium))
+                                        Button("Focus") { showsFocus = true }
+                                            .disabled(previewCache.images[hit.id] == nil)
+                                        Text("Occurrence \(hit.occurrence_id)")
+                                        Text("Generation \(presentationState.generation ?? "Unavailable")").font(.caption.monospaced())
+                                        Text("PTS \(hit.start_pts)–\(hit.end_pts_exclusive) · \(hit.timebase_num)/\(hit.timebase_den)")
+                                            .font(.caption.monospaced())
+                                    }
+                                }.padding(12)
+                            }.frame(height: 300).disabled(busy || model.isWorking)
+                        }
+                        if let player { VideoPlayer(player: player).frame(height: 320) }
+                    }
+                    if destination == .index || destination == .library || destination == .discover {
+                        Text(detail.summary).font(.callout)
+                        if let total = detail.total, total > 0 {
+                            ProgressView(value: Double(detail.completed ?? 0), total: Double(total)) {
+                                Text("\(detail.completed ?? 0) of \(total) windows")
+                            }
+                        }
+                    }
+                    if destination == .library || destination == .index {
+                        HStack {
+                            let retry = detail.state == "FAILED" || detail.state == "CANCELLED"
+                            Button(retry ? "Retry" : "Index folder") {
+                                request(retry ? .library_retry : .library_index)
+                            }.disabled(!detail.mayStart)
+                            Button("Cancel indexing") { request(.library_cancel) }.disabled(!detail.mayCancel)
+                            Button("Relink folder…") { choose(.library_relink) }
+                                .disabled(detail.mayCancel || detail.state == "CANCELLING" ||
+                                          detail.state == "INTERRUPTED_UNCERTAIN")
+                        }.disabled(busy || model.isWorking)
+                    }
+                }
+                if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
+                if destination == .collections {
+                    CollectionsWorkspaceView(model: model).frame(minHeight: 420)
+                }
+                if destination == .discover {
+                    DisclosureGroup("Save to collection") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                TextField("New collection title", text: $newCollectionTitle)
+                                    .textFieldStyle(.roundedBorder)
+                                Button("Create Collection") {
+                                    createCollection()
+                                }
+                                .disabled(newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }.disabled(busy || model.isWorking)
+                            HStack {
+                                Button("Reload Collections") {
+                                    collectionMessage = ""
+                                    model.loadCollections()
+                                }
+                                if let selectedHit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
+                                    Button("Save Selected Hit") {
+                                        saveToCollection(selectedHit)
+                                    }
+                                    .disabled(selectedCollectionID.isEmpty)
+                                }
+                            }.disabled(busy || model.isWorking)
+                            if !model.collections.isEmpty {
+                                Picker("Collection", selection: $selectedCollectionID) {
+                                    Text("Select a collection").tag("")
+                                    ForEach(model.collections, id: \.collection_id) { collection in
+                                        Text(collection.title).tag(collection.collection_id)
+                                    }
+                                }
+                                .onChange(of: selectedCollectionID) { _, newValue in
+                                    if let collection = model.collections.first(where: { $0.collection_id == newValue }) {
+                                        model.openCollection(collection)
+                                    }
+                                }
+                            }
+                            if let error = model.personalCollectionError, !error.isEmpty {
+                                Text(error).font(.caption).foregroundStyle(.red)
+                            } else if !collectionMessage.isEmpty {
+                                Text(collectionMessage).font(.caption).foregroundStyle(.secondary)
+                            } else if !model.status.isEmpty {
+                                Text(model.status).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $showsFocus) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Text("Focus").font(.title2)
+                        Spacer()
+                        Button("Back to results") { showsFocus = false }.keyboardShortcut(.cancelAction)
+                    }
+                    if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
+                        let localSamples = ResearchResultProjection.orderedCandidateLocalSamples(
+                            presentationState.hits, selectedOccurrenceID: hit.occurrence_id,
+                            selectedStreamIndex: hit.stream_index)
+                        let selectedIndex = localSamples.firstIndex(where: { $0.id == hit.id }) ?? 0
+                        if let image = previewCache.images[hit.id] {
+                            Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 430)
+                                .accessibilityLabel("Selected cached candidate sample")
+                        } else {
+                            Text(previewStates[hit.id]?.accessibilityDescription ?? "Loading selected sample preview…")
+                                .frame(maxWidth: .infinity, minHeight: 180)
+                        }
+                        let sourceLabel = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
+                        Text("\(sourceLabel) · candidate-local indexed samples")
+                            .font(.subheadline.weight(.medium))
+                        Text(verbatim: SourceTimingFormatting.windowSummary(
+                            startPTS: hit.start_pts, endPTSExclusive: hit.end_pts_exclusive,
+                            timebaseNumerator: hit.timebase_num, timebaseDenominator: hit.timebase_den,
+                            evidenceClass: "MATCHED")).font(.caption.monospaced())
+                        if localSamples.isEmpty {
+                            Text("Chronological sample order unavailable.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else {
+                        HStack {
+                            Button("Previous sample") {
+                                if let index = ResearchFocusPresentation.steppedSampleIndex(
+                                    current: selectedIndex, delta: -1, count: localSamples.count) {
+                                    selectResearchHit(localSamples[index].id)
+                                }
+                            }.disabled(ResearchFocusPresentation.steppedSampleIndex(
+                                current: selectedIndex, delta: -1, count: localSamples.count) == selectedIndex)
+                            Button("Next sample") {
+                                if let index = ResearchFocusPresentation.steppedSampleIndex(
+                                    current: selectedIndex, delta: 1, count: localSamples.count) {
+                                    selectResearchHit(localSamples[index].id)
+                                }
+                            }.disabled(ResearchFocusPresentation.steppedSampleIndex(
+                                current: selectedIndex, delta: 1, count: localSamples.count) == selectedIndex)
+                            Text(hit.stream_index == nil ? "Sample stream identity unavailable" :
+                                "Candidate-local samples · selected \(selectedIndex + 1) of \(localSamples.count)")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        ScrollView(.horizontal) {
+                            LazyHStack(alignment: .top, spacing: 10) {
+                                ForEach(localSamples) { sample in
+                                    Button { selectResearchHit(sample.id) } label: {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            if let preview = previewCache.images[sample.id] {
+                                                Image(nsImage: preview).resizable().scaledToFit()
+                                                    .frame(width: 150, height: 86)
+                                            } else {
+                                                Text(previewStates[sample.id]?.accessibilityDescription ?? "Cached sample unavailable")
+                                                    .font(.caption).frame(width: 150, height: 86)
+                                            }
+                                            Text(verbatim: SourceTimingFormatting.windowSummary(
+                                                startPTS: sample.start_pts, endPTSExclusive: sample.end_pts_exclusive,
+                                                timebaseNumerator: sample.timebase_num, timebaseDenominator: sample.timebase_den,
+                                                evidenceClass: "MATCHED"))
+                                                .font(.caption2.monospaced()).lineLimit(2)
+                                        }
+                                        .padding(4)
+                                        .background(sample.id == hit.id ? Color.accentColor.opacity(0.16) : Color.clear,
+                                                    in: RoundedRectangle(cornerRadius: 7))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Select candidate sample at PTS \(sample.start_pts)")
+                                    .onAppear { enqueuePreviewIfNeeded(sample) }
+                                }
+                            }.padding(.vertical, 4)
+                        }.frame(height: 124)
+                        }
+                        Button("Play original") {
+                            showsFocus = false
+                            play(hit)
+                        }
+                    } else {
+                        Text("Cached visual unavailable.").foregroundStyle(.secondary)
+                    }
+                }.padding(24).frame(minWidth: 520, minHeight: 340)
+            }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+        .frame(minWidth: WorkspacePresentation.minimumWindowWidth,
+               minHeight: WorkspacePresentation.minimumWindowHeight)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
+        .onChange(of: destination) { _, target in
+            player?.pause()
+            player = nil
+            if target == .collections { model.loadCollections() }
+        }
+        .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
+        .onDisappear {
+            _ = statusObservation.beginRequest()
+            cancelPreviewWork()
+            player?.pause(); player = nil
+            previewCache.clear(); previewStates = [:]
+        }
+    }
+
+    private func runtimeRelease(at workspace: String) -> String {
+        let pointer = URL(fileURLWithPath: workspace).appendingPathComponent("runtime/current")
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: pointer.path) else {
+            return "Unavailable"
+        }
+        return URL(fileURLWithPath: target).lastPathComponent
+    }
+
+    private var browsingSourceWindows: Bool {
+        destination == .library
+    }
+
+    private var previewGeneration: String? {
+        browsingSourceWindows ? detail?.generation : presentationState.generation
+    }
+
+    private func enqueuePreviewIfNeeded(_ hit: ManagedLibraryReply.Hit) {
+        let id = hit.id
+        guard let generation = previewGeneration, !selection.isEmpty else { return }
+        if previewCache.sync(library: selection, generation: generation) {
+            previewStates = [:]
+            cancelPreviewWork()
+        }
+        visiblePreviewIDs.insert(id)
+        if previewCache.images[id] != nil {
+            previewStates[id] = .available
+            return
+        }
+        if previewTasks[id] != nil { return }
+        guard previewStates[id] == nil || previewStates[id] == .notRequested else { return }
+        previewStates[id] = .loading
+        pendingPreviewHits[id] = hit
+        if !pendingPreviewIDs.contains(id) { pendingPreviewIDs.append(id) }
+        drainPreviewQueue()
+    }
+
+    private func previewDidDisappear(_ id: String) {
+        visiblePreviewIDs.remove(id)
+        pendingPreviewHits[id] = nil
+        pendingPreviewIDs.removeAll { $0 == id }
+        previewTasks[id]?.cancel()
+        if previewCache.images[id] == nil { previewStates[id] = .notRequested }
+        drainPreviewQueue()
+    }
+
+    private func drainPreviewQueue() {
+        while previewInFlightCount < PersonalPreviewCache.maximumConcurrentRequests, !pendingPreviewIDs.isEmpty {
+            let id = pendingPreviewIDs.removeFirst()
+            guard visiblePreviewIDs.contains(id), let hit = pendingPreviewHits.removeValue(forKey: id),
+                  let generation = previewGeneration else { continue }
+            let library = selection
+            previewInFlightCount += 1
+            previewTasks[id] = Task { @MainActor in
+                let result = await model.fetchPersonalPreviewImage(
+                    libraryID: library, generationID: generation, hit: hit, profile: "CARD"
+                )
+                let cancelled = Task.isCancelled
+                previewTasks[id] = nil
+                previewInFlightCount = max(0, previewInFlightCount - 1)
+                let current = selection == library && previewGeneration == generation
+                if !cancelled && current && visiblePreviewIDs.contains(id) {
+                    switch result {
+                    case .available(let image):
+                        previewCache.store(image, for: id, library: library, generation: generation)
+                        previewStates[id] = .available
+                    case .unavailable:
+                        previewStates[id] = .unavailable
+                    case .failed(let code):
+                        previewStates[id] = .failed(code)
+                    }
+                } else if visiblePreviewIDs.contains(id) {
+                    previewStates[id] = .notRequested
+                    if current { enqueuePreviewIfNeeded(hit) }
+                }
+                drainPreviewQueue()
+            }
+        }
+    }
+
+    private func cancelPreviewWork() {
+        previewTasks.values.forEach { $0.cancel() }
+        pendingPreviewIDs = []
+        pendingPreviewHits = [:]
+        visiblePreviewIDs = []
+    }
+
+    private func createCollection() {
+        let title = newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        collectionMessage = ""
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                let created = try await model.createPersonalCollection(title: title)
+                selectedCollectionID = created.collection_id
+                newCollectionTitle = ""
+                collectionMessage = "Created collection \"\(created.title)\"."
+            } catch {
+                collectionMessage = personalLibraryErrorMessage(error)
+            }
+        }
+    }
+
+    private func saveToCollection(_ hit: ManagedLibraryReply.Hit) {
+        guard let generation = presentationState.generation else { return }
+        guard !selectedCollectionID.isEmpty else {
+            let ref = formatSavedCollectionReference(library: selection, generation: generation, hit: hit)
+            collectionMessage = "Select or create a collection first. Reference: \(ref)"
+            return
+        }
+        let targetCollectionID = selectedCollectionID
+        let library = selection
+        collectionMessage = ""
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                let saved = try await model.savePersonalHitToCollection(
+                    collectionID: targetCollectionID,
+                    libraryID: library,
+                    generationID: generation,
+                    hit: hit
+                )
+                collectionMessage = "Saved to \"\(saved.title)\"."
+            } catch {
+                collectionMessage = personalLibraryErrorMessage(error)
+            }
+        }
+    }
+
+    private func play(_ hit: ManagedLibraryReply.Hit) {
+        player?.pause()
+        player = nil
+        guard let generation = presentationState.generation else { return }
+        let library = selection
+        busy = true
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                let reply = try await model.manageLibrary(.library_playback, [
+                    "library_id": library, "occurrence_id": hit.occurrence_id,
+                    "window_fingerprint": hit.window_fingerprint, "generation": generation])
+                guard let path = reply.source_path, let pts = reply.relative_pts, pts >= 0,
+                      let n = reply.timebase_num, let d = reply.timebase_den,
+                      let offset = sourcePTSAsCMTime(pts: Int(pts), timebaseNumerator: Int(n),
+                                                     timebaseDenominator: Int(d)) else { throw BridgeError.invalidPayload }
+                let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+                guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+                    throw BridgeError.invalidPayload
+                }
+                let segments = try await track.load(.segments)
+                let target: CMTime
+                if let sourcePTS = reply.source_pts, let streamStartPTS = reply.stream_start_pts {
+                    let (relativePTS, overflow) = sourcePTS.subtractingReportingOverflow(streamStartPTS)
+                    guard !overflow, relativePTS == pts,
+                          let presentationTime = sourcePTSAsCMTime(
+                            pts: Int(sourcePTS), timebaseNumerator: Int(n), timebaseDenominator: Int(d)
+                          ),
+                          let mapped = PlaybackController.mapPresentationTimeToTarget(
+                            presentationTime, trackSegments: segments
+                          ) else { throw BridgeError.invalidPayload }
+                    target = mapped
+                } else {
+                    // RC02 response compatibility: retain its established
+                    // source-coordinate path for old bridge runtimes.
+                    guard let mapped = PlaybackController.mapSourceOffsetToTarget(offset, trackSegments: segments) else {
+                        throw BridgeError.invalidPayload
+                    }
+                    target = mapped
+                }
+                let next = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+                guard await PlaybackController.seekWhenReady(player: next, to: target) else {
+                    throw BridgeError.invalidPayload
+                }
+                guard selection == library,
+                      presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
+                player = next
+                next.play()
+            } catch {
+                message = "Could not verify or play this source. Refresh the library and search again."
+            }
+        }
+    }
+
+    private func selectResearchHit(_ hitID: String) {
+        guard hitID != presentationState.selectedHit else { return }
+        player?.pause(); player = nil
+        presentationState.selectHit(hitID)
+    }
+
+    private func choose(_ operation: BridgeOperation) {
+        let panel = NSOpenPanel()
+        if let fixture = generatedQualificationFixture(in: ProcessInfo.processInfo.environment) {
+            panel.directoryURL = URL(fileURLWithPath: fixture)
+        }
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+        if panel.runModal() == .OK, let url = panel.url { request(operation, path: url.path) }
+    }
+
+    private func observeStatus(library: String, job: String?, token: UUID) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(650))
+            guard statusObservation.matches(token, library: library, job: job,
+                currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
+            do {
+                let current = try await model.manageLibrary(.library_status, ["library_id": library])
+                try current.validateStatus(for: library)
+                guard statusObservation.matches(token, library: library, job: job,
+                    currentLibrary: selection, currentJob: detail?.job_id), !busy,
+                    current.job_id == job else { return }
+                detail = current
+                if ["PREPARING", "RUNNING", "QUEUED", "CANCELLING"].contains(current.state ?? "") {
+                    observeStatus(library: library, job: job, token: token)
+                }
+            } catch {
+                guard statusObservation.matches(token, library: library, job: job,
+                    currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
+                message = personalLibraryErrorMessage(error)
+            }
+        }
+    }
+
+    private func request(_ operation: BridgeOperation, path: String? = nil) {
+        guard !busy else { return }
+        busy = true
+        let statusToken = statusObservation.beginRequest()
+        message = ""
+        var args: [String: Any] = [:]
+        presentationState.selectLibrary(selection)
+        let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
+        if operation == .library_search {
+            args["query"] = presentationState.query
+            args["top_k"] = 10
+        }
+        if let path { args["path"] = path }
+        if operation.allowedArguments.contains("library_id") { args["library_id"] = selection }
+        if operation.allowedArguments.contains("job_id") { args["job_id"] = detail?.job_id }
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                let result = try await model.manageLibrary(operation, args)
+                if let searchToken, let generationID = result.generation {
+                    let found = result.hits ?? []
+                    if presentationState.accept(searchToken, generation: generationID, hits: found) {
+                        let previouslyVisible = visiblePreviewIDs
+                        cancelPreviewWork()
+                        previewStates = [:]
+                        _ = previewCache.sync(library: selection, generation: generationID)
+                        for hit in found where previouslyVisible.contains(hit.id) {
+                            enqueuePreviewIfNeeded(hit)
+                        }
+                    }
+                }
+                let listing = operation == .library_list ? result : try await model.manageLibrary(.library_list, [:])
+                libraries = listing.libraries ?? []
+                let key = result.library_id ?? selection
+                selection = libraries.contains { $0.id == key } ? key : libraries.first?.id ?? ""
+                guard !selection.isEmpty else { detail = nil; return }
+                let current = try await model.manageLibrary(.library_status, ["library_id": selection])
+                try current.validateStatus(for: selection)
+                detail = current
+                if current.state == "PREPARING" || current.state == "RUNNING" || current.state == "QUEUED" || current.state == "CANCELLING" {
+                    observeStatus(library: selection, job: current.job_id, token: statusToken)
+                }
+            } catch {
+                message = personalLibraryErrorMessage(error)
+            }
+        }
+    }
+}
