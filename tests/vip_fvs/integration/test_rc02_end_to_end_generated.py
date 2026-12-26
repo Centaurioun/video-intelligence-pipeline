@@ -520,7 +520,7 @@ def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> No
             original_query="blue square",
             original_rank=1,
             score=0.95,
-            evidence_class="VISUALLY_OBSERVED",
+            evidence_class="MATCHED",
         )
         # Verify DeliveryWindowReferenceVerifier fails closed on source revision drift
         drifted_window = {
@@ -878,6 +878,39 @@ def _build_sealed_generated_library(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     }
 
 
+def _build_swift_personal_hit(env: dict, *, score: float = 0.91) -> dict:
+    window = env["window"]
+    binding = env["binding"]
+    return {
+        "library_id": env["library_id"],
+        "generation": env["generation"],
+        "occurrence_id": binding["occurrence_id"],
+        "window_fingerprint": window["window_fingerprint"],
+        "score": score,
+        "start_pts": window["start_pts"],
+        "end_pts_exclusive": window["end_pts_exclusive"],
+        "timebase_num": window["timebase_num"],
+        "timebase_den": window["timebase_den"],
+        "evidence_class": "MATCHED",
+    }
+
+
+def _assert_seek_request_matches_window(seek: dict, binding: dict, window: dict) -> None:
+    assert seek["status"] == "OK", seek
+    res = seek["result"]
+    assert res["status"] == "OK"
+    assert res["resolution_state"] == "AUTHORIZED_AT_RESOLUTION_TIME"
+    assert "source_locator" not in res
+    req = res["seek_request"]
+    assert req["selection_kind"] == "WINDOW"
+    assert req["occurrence_id"] == binding["occurrence_id"]
+    assert req["source_revision_id"] == binding["source_revision_id"]
+    assert req["target_pts"] == window["start_pts"]
+    assert req["end_pts_exclusive"] == window["end_pts_exclusive"]
+    assert req["timebase_num"] == window["timebase_num"]
+    assert req["timebase_den"] == window["timebase_den"]
+
+
 def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -921,26 +954,16 @@ def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
         assert detail["result"]["selections"] == []
 
         # 3. collection_add_window with exact VIPDesktopApp.swift personal-library hit payload
-        swift_hit = {
-            "library_id": env["library_id"],
-            "generation": env["generation"],
-            "occurrence_id": binding["occurrence_id"],
-            "window_fingerprint": window["window_fingerprint"],
-            "score": 0.91,
-            "start_pts": window["start_pts"],
-            "end_pts_exclusive": window["end_pts_exclusive"],
-            "timebase_num": window["timebase_num"],
-            "timebase_den": window["timebase_den"],
-        }
         added = _bridge_call(
             server,
             "collection_add_window",
-            {"collection_id": col_id, "hit": swift_hit},
+            {"collection_id": col_id, "hit": _build_swift_personal_hit(env)},
         )
         assert added["status"] == "OK", added
         ref = added["result"]["reference"]
         assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
         assert set(ref["hit_key"]) == _HIT_KEY_FIELDS
+        assert ref["evidence_class"] == "MATCHED"
         selection_id = ref["selection_id"]
 
         # 4. collection_list_references
@@ -952,6 +975,7 @@ def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
         assert refs["status"] == "OK", refs
         assert len(refs["result"]["references"]) == 1
         assert refs["result"]["references"][0]["selection_id"] == selection_id
+        assert refs["result"]["references"][0]["evidence_class"] == "MATCHED"
 
         # 5. collection_seek_request -> exact Swift wire shape, no source_locator
         seek = _bridge_call(
@@ -959,19 +983,7 @@ def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
             "collection_seek_request",
             {"collection_id": col_id, "selection_id": selection_id},
         )
-        assert seek["status"] == "OK", seek
-        res = seek["result"]
-        assert res["status"] == "OK"
-        assert res["resolution_state"] == "AUTHORIZED_AT_RESOLUTION_TIME"
-        assert "source_locator" not in res
-        req = res["seek_request"]
-        assert req["selection_kind"] == "WINDOW"
-        assert req["occurrence_id"] == binding["occurrence_id"]
-        assert req["source_revision_id"] == binding["source_revision_id"]
-        assert req["target_pts"] == window["start_pts"]
-        assert req["end_pts_exclusive"] == window["end_pts_exclusive"]
-        assert req["timebase_num"] == window["timebase_num"]
-        assert req["timebase_den"] == window["timebase_den"]
+        _assert_seek_request_matches_window(seek, binding, window)
     finally:
         server.close()
 

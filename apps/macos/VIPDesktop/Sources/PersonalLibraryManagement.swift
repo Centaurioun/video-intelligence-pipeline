@@ -22,7 +22,34 @@ struct ManagedLibraryReply: Decodable {
         let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
         let source_revision_id: String?
         let relative_path: String?
+        let evidence_class: String?
         var id: String { occurrence_id + window_fingerprint }
+
+        init(
+            occurrence_id: String,
+            window_fingerprint: String,
+            score: Double,
+            stream_index: Int? = nil,
+            start_pts: Int64,
+            end_pts_exclusive: Int64,
+            timebase_num: Int64,
+            timebase_den: Int64,
+            source_revision_id: String? = nil,
+            relative_path: String? = nil,
+            evidence_class: String? = nil
+        ) {
+            self.occurrence_id = occurrence_id
+            self.window_fingerprint = window_fingerprint
+            self.score = score
+            self.stream_index = stream_index
+            self.start_pts = start_pts
+            self.end_pts_exclusive = end_pts_exclusive
+            self.timebase_num = timebase_num
+            self.timebase_den = timebase_den
+            self.source_revision_id = source_revision_id
+            self.relative_path = relative_path
+            self.evidence_class = evidence_class
+        }
     }
     struct CatalogSource: Decodable, Identifiable {
         let occurrence_id, source_revision_id, relative_path, index_state: String

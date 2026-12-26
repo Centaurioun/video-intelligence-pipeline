@@ -4026,4 +4026,128 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(validatedShortTmpDir(from: ["TMPDIR": "/tmp"]), "/tmp")
     }
 
+    func testManagedLibraryReplyHitDecodesOptionalEvidenceClass() throws {
+        let withEvidenceClass = Data(#"""
+        {
+            "occurrence_id": "occ-personal-1",
+            "window_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "score": 0.91,
+            "stream_index": 0,
+            "start_pts": 1000,
+            "end_pts_exclusive": 2000,
+            "timebase_num": 1,
+            "timebase_den": 1000,
+            "source_revision_id": "rev-personal-1",
+            "relative_path": "clip.mp4",
+            "evidence_class": "MATCHED"
+        }
+        """#.utf8)
+        let decodedWith = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: withEvidenceClass)
+        XCTAssertEqual(decodedWith.occurrence_id, "occ-personal-1")
+        XCTAssertEqual(decodedWith.evidence_class, "MATCHED")
+
+        let withoutEvidenceClass = Data(#"""
+        {
+            "occurrence_id": "occ-personal-2",
+            "window_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "score": 0.85,
+            "stream_index": 0,
+            "start_pts": 2000,
+            "end_pts_exclusive": 3000,
+            "timebase_num": 1,
+            "timebase_den": 1000,
+            "source_revision_id": "rev-personal-2",
+            "relative_path": "clip2.mp4"
+        }
+        """#.utf8)
+        let decodedWithout = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: withoutEvidenceClass)
+        XCTAssertEqual(decodedWithout.occurrence_id, "occ-personal-2")
+        XCTAssertNil(decodedWithout.evidence_class)
+    }
+
+    func testSavedWindowReferenceDecoderPreservesPersonalMatchedAndRejectsInvalidEvidenceClass() throws {
+        var record = savedWindowReferenceRecord()
+        var hitKey = try XCTUnwrap(record["hit_key"] as? [String: Any])
+        hitKey["query_id"] = "personal:lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        record["hit_key"] = hitKey
+        record["evidence_class"] = "MATCHED"
+
+        let reference = try JSONDecoder().decode(
+            BridgeSavedWindowReference.self,
+            from: JSONSerialization.data(withJSONObject: record)
+        )
+        XCTAssertEqual(reference.hit_key.queryID, "personal:lib_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+        XCTAssertEqual(reference.evidence_class, "MATCHED")
+
+        var invalid = record
+        invalid["evidence_class"] = "NOT_OBSERVED"
+        XCTAssertThrowsError(try JSONDecoder().decode(
+            BridgeSavedWindowReference.self,
+            from: JSONSerialization.data(withJSONObject: invalid)
+        ))
+    }
+
+    @MainActor
+    func testSavePersonalHitToCollectionForwardsEvidenceClassOrDefaultsToMatched() async throws {
+        let child = ControlledBridgeChild()
+        let collectionPayload: [String: Any] = [
+            "collection_id": "col-personal-1",
+            "title": "Personal Saves",
+            "created_at": "2026-12-14T00:00:00Z",
+            "updated_at": "2026-12-14T00:00:00Z",
+        ]
+        child.setResponseSequence([
+            [try wireFrame(["status": "OK", "collection": collectionPayload])],
+            [try wireFrame(["status": "OK", "collection": collectionPayload])],
+        ])
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+
+        let matchedHit = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-1",
+            window_fingerprint: String(repeating: "a", count: 64),
+            score: 0.9,
+            stream_index: 0,
+            start_pts: 1000,
+            end_pts_exclusive: 2000,
+            timebase_num: 1,
+            timebase_den: 1000,
+            source_revision_id: "rev-1",
+            relative_path: "clip.mp4",
+            evidence_class: "MATCHED"
+        )
+        _ = try await model.savePersonalHitToCollection(
+            collectionID: "col-personal-1",
+            libraryID: "lib-1",
+            generationID: String(repeating: "b", count: 64),
+            hit: matchedHit
+        )
+
+        let omittedEvidenceHit = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-2",
+            window_fingerprint: String(repeating: "c", count: 64),
+            score: 0.8,
+            stream_index: 0,
+            start_pts: 2000,
+            end_pts_exclusive: 3000,
+            timebase_num: 1,
+            timebase_den: 1000,
+            source_revision_id: "rev-2",
+            relative_path: "clip2.mp4"
+        )
+        _ = try await model.savePersonalHitToCollection(
+            collectionID: "col-personal-1",
+            libraryID: "lib-1",
+            generationID: String(repeating: "b", count: 64),
+            hit: omittedEvidenceHit
+        )
+
+        XCTAssertEqual(child.requests.count, 2)
+        for request in child.requests {
+            XCTAssertEqual(request["operation"] as? String, "collection_add_window")
+            let arguments = try XCTUnwrap(request["arguments"] as? [String: Any])
+            let hit = try XCTUnwrap(arguments["hit"] as? [String: Any])
+            XCTAssertEqual(hit["evidence_class"] as? String, "MATCHED")
+        }
+    }
+
 }
