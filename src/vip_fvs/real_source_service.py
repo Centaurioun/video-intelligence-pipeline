@@ -97,22 +97,16 @@ def resume_multi_source_reconciliation(
     Those writers retain responsibility for reconciling uncommitted vector tails.
     """
     from .multi_source_recovery import start_or_resume
-    from .multi_source_index import (
-        _bind_completed_manifest,
-        _index_root_write_lock,
-        index_multi_source_manifest,
-    )
+    from .multi_source_index import _bind_completed_manifest, _index_root_write_lock, index_multi_source_manifest
     from .source_adapter import MultiSourceManifest
     from persistent_local_index.indexer import remove_source_location
-
     spec = engine.build_generation_spec(semantic_space)
 
     def index_entry(entry: Any) -> Any:
         body = {"locator": str(entry.source_path), "revision_id": entry.revision_id, "source_sha256": entry.source_sha256}
         digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        one = MultiSourceManifest((entry,), digest)
         result = index_multi_source_manifest(
-            one, index_root=Path(index_root), engine=engine,
+            MultiSourceManifest((entry,), digest), index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
             authorize_source=authorize_source, _defer_manifest_binding=True,
         )
@@ -125,16 +119,9 @@ def resume_multi_source_reconciliation(
             journal_path, previous_manifest, current_manifest,
             generation_id=spec.generation_id, space_id=spec.space_id,
         )
-        # Delegate each indexed entry through the same accepted one-entry manifest
-        # operation used by C03. It performs writer-tail reconciliation itself.
-        journal.run(
-            index_entry,
-            lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
-        )
+        journal.run(index_entry, lambda loc: remove_source_location(Path(index_root), spec, Path(loc)))
         if all(item.state == "COMPLETE" for item in journal.operations):
-            _bind_completed_manifest(
-                current_manifest, index_root, spec.generation_id, spec.space_id,
-            )
+            _bind_completed_manifest(current_manifest, index_root, spec.generation_id, spec.space_id)
         return journal
 
 

@@ -31,8 +31,9 @@ def _held_lock_counts() -> dict[tuple[int, int], int]:
 
 
 def _validate_path_segments(path: Path, error_type: type[Exception], code: str) -> None:
-    raw_text = os.fspath(path)
-    if "\x00" in raw_text or ".." in path.parts:
+    if "\x00" in os.fspath(path):
+        raise error_type(code)
+    if ".." in path.parts:
         raise error_type(code)
 
 
@@ -43,32 +44,44 @@ def _validate_leaf_path(path: Path, error_type: type[Exception], code: str) -> s
     return path.name
 
 
-def _lstat_or_mkdir_part(
+def _try_lstat_part(
     parent_fd: int, part: str, error_type: type[Exception], code: str
-) -> os.stat_result:
+) -> os.stat_result | None:
     try:
         return os.lstat(part, dir_fd=parent_fd)
     except FileNotFoundError:
-        pass
+        return None
     except OSError as exc:
         raise error_type(f"{code}: {exc}") from exc
+
+
+def _mkdir_part(parent_fd: int, part: str, error_type: type[Exception], code: str) -> None:
     try:
         os.mkdir(part, 0o755, dir_fd=parent_fd)
     except FileExistsError:
         pass
     except OSError as exc:
         raise error_type(f"{code}: {exc}") from exc
-    try:
-        return os.lstat(part, dir_fd=parent_fd)
-    except OSError as exc:
-        raise error_type(f"{code}: {exc}") from exc
+
+
+def _lstat_or_mkdir_part(
+    parent_fd: int, part: str, error_type: type[Exception], code: str
+) -> os.stat_result:
+    info = _try_lstat_part(parent_fd, part, error_type, code)
+    if info is not None:
+        return info
+    _mkdir_part(parent_fd, part, error_type, code)
+    created = _try_lstat_part(parent_fd, part, error_type, code)
+    if created is None:
+        raise error_type(code)
+    return created
 
 
 def _open_or_create_dir_part(
     parent_fd: int, part: str, error_type: type[Exception], code: str
 ) -> int:
     info = _lstat_or_mkdir_part(parent_fd, part, error_type, code)
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+    if not stat.S_ISDIR(info.st_mode):
         raise error_type(code)
     try:
         return os.open(part, _DIR_OPEN_FLAGS, dir_fd=parent_fd)
@@ -76,16 +89,22 @@ def _open_or_create_dir_part(
         raise error_type(f"{code}: {exc}") from exc
 
 
-def _ensure_dir_nofollow(dir_path: Path, error_type: type[Exception], code: str) -> int:
-    _validate_path_segments(dir_path, error_type, code)
-    abs_dir = Path(
-        os.path.normpath((Path.cwd() / dir_path) if not dir_path.is_absolute() else dir_path)
-    )
-    parts = _macos_system_root_parts(abs_dir)
+def _resolve_abs_dir(dir_path: Path) -> Path:
+    base = dir_path if dir_path.is_absolute() else (Path.cwd() / dir_path)
+    return Path(os.path.normpath(base))
+
+
+def _open_root_dir(error_type: type[Exception], code: str) -> int:
     try:
-        fd = os.open(os.sep, _DIR_OPEN_FLAGS)
+        return os.open(os.sep, _DIR_OPEN_FLAGS)
     except OSError as exc:
         raise error_type(f"{code}: {exc}") from exc
+
+
+def _ensure_dir_nofollow(dir_path: Path, error_type: type[Exception], code: str) -> int:
+    _validate_path_segments(dir_path, error_type, code)
+    parts = _macos_system_root_parts(_resolve_abs_dir(dir_path))
+    fd = _open_root_dir(error_type, code)
     try:
         for part in parts[1:]:
             child = _open_or_create_dir_part(fd, part, error_type, code)
@@ -98,20 +117,18 @@ def _ensure_dir_nofollow(dir_path: Path, error_type: type[Exception], code: str)
 
 
 def _assert_regular_stat(info: os.stat_result, error_type: type[Exception], code: str) -> None:
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+    if not stat.S_ISREG(info.st_mode):
+        raise error_type(code)
+    if info.st_nlink != 1:
         raise error_type(code)
 
 
 def _assert_optional_regular_at(
     parent_fd: int, name: str, error_type: type[Exception], code: str
 ) -> None:
-    try:
-        info = os.lstat(name, dir_fd=parent_fd)
-    except FileNotFoundError:
-        return
-    except OSError as exc:
-        raise error_type(f"{code}: {exc}") from exc
-    _assert_regular_stat(info, error_type, code)
+    info = _try_lstat_part(parent_fd, name, error_type, code)
+    if info is not None:
+        _assert_regular_stat(info, error_type, code)
 
 
 def _open_lockfile_at(
@@ -130,6 +147,28 @@ def _open_lockfile_at(
         os.close(fd)
         raise
     return fd, (info.st_dev, info.st_ino)
+
+
+def _unlock_and_close(fd: int, *, suppress_errors: bool = False) -> None:
+    try:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    except OSError:
+        if not suppress_errors:
+            raise
+    finally:
+        os.close(fd)
+
+
+def _acquire_exclusive_flock(fd: int, error_type: type[Exception], code: str) -> None:
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        _assert_regular_stat(os.fstat(fd), error_type, code)
+    except OSError as exc:
+        _unlock_and_close(fd, suppress_errors=True)
+        raise error_type(f"{code}: {exc}") from exc
+    except BaseException:
+        _unlock_and_close(fd, suppress_errors=True)
+        raise
 
 
 @contextmanager
@@ -152,27 +191,13 @@ def exclusive_file_lock(
         finally:
             counts[lock_key] -= 1
         return
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        _assert_regular_stat(os.fstat(fd), error_type, code)
-    except BaseException as exc:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_UN)
-        except OSError:
-            pass
-        os.close(fd)
-        if isinstance(exc, OSError):
-            raise error_type(f"{code}: {exc}") from exc
-        raise
+    _acquire_exclusive_flock(fd, error_type, code)
     counts[lock_key] = 1
     try:
         yield
     finally:
         counts.pop(lock_key, None)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_UN)
-        finally:
-            os.close(fd)
+        _unlock_and_close(fd)
 
 
 def _create_temp_file_at(
@@ -190,6 +215,20 @@ def _create_temp_file_at(
     raise error_type(f"{code}: temporary file retries exhausted")
 
 
+def _write_temp_bytes(fd: int, payload: bytes) -> None:
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(payload)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def _unlink_quietly_at(parent_fd: int, name: str) -> None:
+    try:
+        os.unlink(name, dir_fd=parent_fd)
+    except FileNotFoundError:
+        pass
+
+
 def atomic_write_regular_file(
     target: Path, payload: bytes, *, error_type: type[Exception], code: str
 ) -> None:
@@ -201,10 +240,7 @@ def atomic_write_regular_file(
         _assert_optional_regular_at(parent_fd, leaf_name, error_type, code)
         fd, tmp_name = _create_temp_file_at(parent_fd, leaf_name, error_type, code)
         try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(payload)
-                stream.flush()
-                os.fsync(stream.fileno())
+            _write_temp_bytes(fd, payload)
             os.replace(tmp_name, leaf_name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
             tmp_name = ""
             os.fsync(parent_fd)
@@ -212,8 +248,5 @@ def atomic_write_regular_file(
             raise error_type(f"{code}: {exc}") from exc
     finally:
         if tmp_name:
-            try:
-                os.unlink(tmp_name, dir_fd=parent_fd)
-            except FileNotFoundError:
-                pass
+            _unlink_quietly_at(parent_fd, tmp_name)
         os.close(parent_fd)

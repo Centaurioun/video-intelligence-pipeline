@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from types import SimpleNamespace
+from typing import Callable
 
 import pytest
 
@@ -91,102 +92,89 @@ class _TrackingEngine:
                 self.active -= 1
 
 
-def test_start_or_resume_refuses_symlinks_hardlinks_non_regular_and_symlink_parent(tmp_path: Path) -> None:
+def _tamper_symlink_parent(target: Path) -> Path:
+    real_parent = target.parent / f"real_{target.stem}"
+    real_parent.mkdir()
+    sym_parent = target.parent / f"sym_{target.stem}"
+    sym_parent.symlink_to(real_parent)
+    return sym_parent / target.name
+
+
+def _tamper_path(target: Path, mode: str, seed: Path) -> Path:
+    if mode == "symlink_parent":
+        return _tamper_symlink_parent(target)
+    actions = {
+        "symlink": lambda: target.symlink_to(seed),
+        "dangling": lambda: target.symlink_to(target.parent / "missing_target.json"),
+        "hardlink": lambda: os.link(seed, target),
+        "directory": target.mkdir,
+    }
+    actions[mode]()
+    return target
+
+
+def _run_concurrent(worker: Callable[[int], object], count: int = 4) -> None:
+    with ThreadPoolExecutor(max_workers=count) as pool:
+        futs = [pool.submit(worker, idx) for idx in range(count)]
+        for fut in futs:
+            fut.result()
+
+
+def _read_binding(index_root: Path) -> dict[str, object]:
+    raw = (index_root / multi_source_index._MANIFEST_BINDING).read_text(encoding="utf-8")
+    return json.loads(raw)
+
+
+@pytest.mark.parametrize("mode", ["symlink", "dangling", "hardlink", "directory", "symlink_parent"])
+def test_start_or_resume_refuses_tampered_journal_path(tmp_path: Path, mode: str) -> None:
     old, new = _pair()
     seed = tmp_path / "seed.json"
     start_or_resume(seed, old, new, generation_id="g", space_id="s")
-
-    symlink_journal = tmp_path / "sym_journal.json"
-    symlink_journal.symlink_to(seed)
+    target = _tamper_path(tmp_path / f"case_{mode}.json", mode, seed)
     with pytest.raises(JournalRefusal):
-        start_or_resume(symlink_journal, old, new, generation_id="g", space_id="s")
-
-    dangling_journal = tmp_path / "dangling_journal.json"
-    dangling_journal.symlink_to(tmp_path / "missing_target.json")
-    with pytest.raises(JournalRefusal):
-        start_or_resume(dangling_journal, old, new, generation_id="g", space_id="s")
-
-    hardlink_journal = tmp_path / "hardlink_journal.json"
-    os.link(seed, hardlink_journal)
-    with pytest.raises(JournalRefusal):
-        start_or_resume(hardlink_journal, old, new, generation_id="g", space_id="s")
-
-    dir_journal = tmp_path / "dir_journal.json"
-    dir_journal.mkdir()
-    with pytest.raises(JournalRefusal):
-        start_or_resume(dir_journal, old, new, generation_id="g", space_id="s")
-
-    real_parent = tmp_path / "real_parent"
-    real_parent.mkdir()
-    sym_parent = tmp_path / "sym_parent"
-    sym_parent.symlink_to(real_parent)
-    with pytest.raises(JournalRefusal):
-        start_or_resume(sym_parent / "journal.json", old, new, generation_id="g", space_id="s")
+        start_or_resume(target, old, new, generation_id="g", space_id="s")
 
 
-def test_start_or_resume_refuses_oversized_journal_and_tampered_lockfile(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    old, new = _pair()
-    journal_path = tmp_path / "oversized.json"
-    start_or_resume(journal_path, old, new, generation_id="g", space_id="s")
-
-    monkeypatch.setattr(multi_source_recovery, "_MAX_JOURNAL_BYTES", 32)
-    with pytest.raises(JournalRefusal):
-        start_or_resume(journal_path, old, new, generation_id="g", space_id="s")
-
-    monkeypatch.undo()
-    decoy = tmp_path / "decoy.lock"
-    decoy.write_bytes(b"")
-    sym_lock_journal = tmp_path / "sym_lock.json"
-    (tmp_path / ".sym_lock.json.lock").symlink_to(decoy)
-    with pytest.raises(JournalRefusal):
-        start_or_resume(sym_lock_journal, old, new, generation_id="g", space_id="s")
-
-    hard_lock_journal = tmp_path / "hard_lock.json"
-    os.link(decoy, tmp_path / ".hard_lock.json.lock")
-    with pytest.raises(JournalRefusal):
-        start_or_resume(hard_lock_journal, old, new, generation_id="g", space_id="s")
-
-
-def test_persist_refuses_symlinks_hardlinks_non_regular_and_symlink_parent(tmp_path: Path) -> None:
+@pytest.mark.parametrize("mode", ["symlink", "hardlink", "directory", "symlink_parent"])
+def test_persist_refuses_tampered_journal_path(tmp_path: Path, mode: str) -> None:
     old, new = _pair()
     journal_path = tmp_path / "journal.json"
     journal = start_or_resume(journal_path, old, new, generation_id="g", space_id="s")
     decoy = tmp_path / "decoy.json"
     decoy.write_bytes(b"{}")
-
     journal_path.unlink()
-    journal_path.symlink_to(decoy)
+    journal.path = _tamper_path(journal_path, mode, decoy)
     with pytest.raises(JournalRefusal):
         journal._persist()
 
-    journal_path.unlink()
-    os.link(decoy, journal_path)
-    with pytest.raises(JournalRefusal):
-        journal._persist()
 
-    journal_path.unlink()
-    journal_path.mkdir()
+def test_start_or_resume_refuses_oversized_journal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old, new = _pair()
+    journal_path = tmp_path / "oversized.json"
+    start_or_resume(journal_path, old, new, generation_id="g", space_id="s")
+    monkeypatch.setattr(multi_source_recovery, "_MAX_JOURNAL_BYTES", 32)
     with pytest.raises(JournalRefusal):
-        journal._persist()
+        start_or_resume(journal_path, old, new, generation_id="g", space_id="s")
 
-    real_parent = tmp_path / "real_dir"
-    real_parent.mkdir()
-    sym_parent = tmp_path / "sym_dir"
-    sym_parent.symlink_to(real_parent)
-    journal.path = sym_parent / "journal.json"
+
+@pytest.mark.parametrize("mode", ["symlink", "hardlink"])
+def test_start_or_resume_refuses_tampered_journal_lockfile(tmp_path: Path, mode: str) -> None:
+    old, new = _pair()
+    decoy = tmp_path / "decoy.lock"
+    decoy.write_bytes(b"")
+    journal_path = tmp_path / f"lock_{mode}.json"
+    _tamper_path(tmp_path / f".{journal_path.name}.lock", mode, decoy)
     with pytest.raises(JournalRefusal):
-        journal._persist()
+        start_or_resume(journal_path, old, new, generation_id="g", space_id="s")
 
 
 def test_persist_raises_journal_refusal_on_parent_dir_fsync_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     old, new = _pair()
-    journal_path = tmp_path / "journal.json"
-    journal = start_or_resume(journal_path, old, new, generation_id="g", space_id="s")
-
+    journal = start_or_resume(tmp_path / "journal.json", old, new, generation_id="g", space_id="s")
     real_fsync = os.fsync
     dir_fsync_attempted = False
 
@@ -203,92 +191,56 @@ def test_persist_raises_journal_refusal_on_parent_dir_fsync_failure(
     assert dir_fsync_attempted is True
 
 
-def test_binding_lockfile_link_checks_in_index_root_validation(tmp_path: Path) -> None:
+@pytest.mark.parametrize("mode", ["symlink", "hardlink", "directory"])
+def test_binding_lockfile_link_checks_in_index_root_validation(tmp_path: Path, mode: str) -> None:
     decoy = tmp_path / "decoy"
     decoy.write_bytes(b"")
-
-    sym_root = tmp_path / "sym_root"
-    sym_root.mkdir()
-    (sym_root / multi_source_index._MANIFEST_BINDING_LOCK).symlink_to(decoy)
+    root = tmp_path / f"root_{mode}"
+    root.mkdir()
+    _tamper_path(root / multi_source_index._MANIFEST_BINDING_LOCK, mode, decoy)
     with pytest.raises(ValueError, match="MULTI_SOURCE_INDEX_BINDING_INVALID"):
-        multi_source_index._validate_index_root_nofollow(sym_root)
-
-    hard_root = tmp_path / "hard_root"
-    hard_root.mkdir()
-    os.link(decoy, hard_root / multi_source_index._MANIFEST_BINDING_LOCK)
+        multi_source_index._validate_index_root_nofollow(root)
+    payload = {
+        "schema_version": multi_source_index._MANIFEST_BINDING_SCHEMA,
+        "manifest_digest": "a" * 64,
+        "generation_id": "g",
+        "space_id": "s",
+    }
     with pytest.raises(ValueError, match="MULTI_SOURCE_INDEX_BINDING_INVALID"):
-        multi_source_index._persist_manifest_binding(
-            hard_root,
-            {
-                "schema_version": multi_source_index._MANIFEST_BINDING_SCHEMA,
-                "manifest_digest": "a" * 64,
-                "generation_id": "g",
-                "space_id": "s",
-            },
-        )
-
-    dir_root = tmp_path / "dir_root"
-    dir_root.mkdir()
-    (dir_root / multi_source_index._MANIFEST_BINDING_LOCK).mkdir()
-    with pytest.raises(ValueError, match="MULTI_SOURCE_INDEX_BINDING_INVALID"):
-        multi_source_index._validate_index_root_nofollow(dir_root)
+        multi_source_index._persist_manifest_binding(root, payload)
 
 
-def test_concurrent_index_multi_source_manifest_serializes_cleanly(tmp_path: Path) -> None:
-    manifest_a = _real_manifest(tmp_path, "clip_a.bin", b"alpha-bytes")
-    manifest_b = _real_manifest(tmp_path, "clip_b.bin", b"beta-bytes")
-    idx_root = tmp_path / "idx_index"
-    engine = _TrackingEngine()
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        futs = [
-            pool.submit(
-                multi_source_index.index_multi_source_manifest,
-                manifest_a if i % 2 == 0 else manifest_b,
-                index_root=idx_root,
-                engine=engine,
-                semantic_space=object(),
-                image_embedder=lambda _p: None,
-                authorize_source=lambda _e: True,
-            )
-            for i in range(4)
-        ]
-        for fut in futs:
-            fut.result()
-    assert engine.max_active == 1
-    binding = json.loads((idx_root / multi_source_index._MANIFEST_BINDING).read_text(encoding="utf-8"))
-    assert binding["schema_version"] == multi_source_index._MANIFEST_BINDING_SCHEMA
-
-
-def test_concurrent_reconcile_multi_source_index_serializes_cleanly(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("entrypoint", ["index", "reconcile"])
+def test_concurrent_index_and_reconcile_serialize_cleanly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, entrypoint: str
 ) -> None:
     import persistent_local_index.indexer as indexer
 
     monkeypatch.setattr(indexer, "remove_source_location", lambda *_args: SimpleNamespace(removed=True))
-    manifest_a = _real_manifest(tmp_path, "clip_a.bin", b"alpha-bytes")
-    manifest_b = _real_manifest(tmp_path, "clip_b.bin", b"beta-bytes")
-    empty = _Manifest("empty")
-    rec_root = tmp_path / "idx_reconcile"
+    manifests = (
+        _real_manifest(tmp_path, "clip_a.bin", b"alpha-bytes"),
+        _real_manifest(tmp_path, "clip_b.bin", b"beta-bytes"),
+    )
+    idx_root = tmp_path / f"idx_{entrypoint}"
     engine = _TrackingEngine()
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        futs = [
-            pool.submit(
-                multi_source_lifecycle.reconcile_multi_source_index,
-                empty,
-                manifest_a if i % 2 == 0 else manifest_b,
-                index_root=rec_root,
-                engine=engine,
-                semantic_space=object(),
-                image_embedder=lambda _p: None,
-                authorize_source=lambda _e: True,
-            )
-            for i in range(4)
-        ]
-        for fut in futs:
-            fut.result()
+    empty = _Manifest("empty")
+
+    def invoke(idx: int) -> object:
+        current = manifests[idx % 2]
+        kwargs = {
+            "index_root": idx_root,
+            "engine": engine,
+            "semantic_space": object(),
+            "image_embedder": lambda _p: None,
+            "authorize_source": lambda _e: True,
+        }
+        if entrypoint == "index":
+            return multi_source_index.index_multi_source_manifest(current, **kwargs)
+        return multi_source_lifecycle.reconcile_multi_source_index(empty, current, **kwargs)
+
+    _run_concurrent(invoke)
     assert engine.max_active == 1
-    binding = json.loads((rec_root / multi_source_index._MANIFEST_BINDING).read_text(encoding="utf-8"))
-    assert binding["schema_version"] == multi_source_index._MANIFEST_BINDING_SCHEMA
+    assert _read_binding(idx_root)["schema_version"] == multi_source_index._MANIFEST_BINDING_SCHEMA
 
 
 def test_concurrent_resume_multi_source_reconciliation_serializes_cleanly(
@@ -302,30 +254,24 @@ def test_concurrent_resume_multi_source_reconciliation_serializes_cleanly(
     res_root = tmp_path / "idx_resume"
     journal_path = tmp_path / "resume_journal.json"
     engine = _TrackingEngine()
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        futs = [
-            pool.submit(
-                resume_multi_source_reconciliation,
-                journal_path,
-                empty,
-                manifest_a,
-                index_root=res_root,
-                engine=engine,
-                semantic_space=object(),
-                image_embedder=lambda _p: None,
-                authorize_source=lambda _e: True,
-            )
-            for _ in range(4)
-        ]
-        for fut in futs:
-            fut.result()
+    _run_concurrent(
+        lambda _idx: resume_multi_source_reconciliation(
+            journal_path,
+            empty,
+            manifest_a,
+            index_root=res_root,
+            engine=engine,
+            semantic_space=object(),
+            image_embedder=lambda _p: None,
+            authorize_source=lambda _e: True,
+        )
+    )
     assert engine.max_active == 1
     assert engine.calls == 1
     saved_journal = json.loads(journal_path.read_text(encoding="utf-8"))
     assert saved_journal["schema"] == multi_source_recovery.SCHEMA
     assert all(op["state"] == "COMPLETE" for op in saved_journal["operations"])
-    binding = json.loads((res_root / multi_source_index._MANIFEST_BINDING).read_text(encoding="utf-8"))
-    assert binding["manifest_digest"] == manifest_a.manifest_digest
+    assert _read_binding(res_root)["manifest_digest"] == manifest_a.manifest_digest
 
 
 def test_multiprocess_journal_and_binding_locking_serializes_cleanly(tmp_path: Path) -> None:
@@ -378,6 +324,6 @@ def test_multiprocess_journal_and_binding_locking_serializes_cleanly(tmp_path: P
     saved_journal = json.loads(journal_path.read_text(encoding="utf-8"))
     assert saved_journal["schema"] == multi_source_recovery.SCHEMA
     assert all(op["state"] == "COMPLETE" for op in saved_journal["operations"])
-    saved_binding = json.loads((index_root / multi_source_index._MANIFEST_BINDING).read_text(encoding="utf-8"))
+    saved_binding = _read_binding(index_root)
     assert saved_binding["schema_version"] == multi_source_index._MANIFEST_BINDING_SCHEMA
     assert saved_binding["space_id"] in {"s-0", "s-1", "s-2"}

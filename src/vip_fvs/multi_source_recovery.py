@@ -258,6 +258,77 @@ class MultiSourceRunJournal:
             return self
 
 
+def _assert_saved_operation_identity(saved: dict[str, Any], derived: OperationRecord) -> None:
+    expected_dict = derived.to_dict()
+    if any(saved[key] != expected_dict[key] for key in _OP_KEYS - {"state", "error"}):
+        raise ValueError("operation identity mismatch")
+    if saved["state"] not in {"PENDING", "COMPLETE", "FAILED", "DEFERRED"}:
+        raise ValueError("invalid operation state")
+
+
+def _validate_saved_operation(saved: Any, derived: OperationRecord) -> OperationRecord:
+    if not isinstance(saved, dict):
+        raise ValueError("operation closed schema mismatch")
+    if set(saved) != _OP_KEYS:
+        raise ValueError("operation closed schema mismatch")
+    _assert_saved_operation_identity(saved, derived)
+    return OperationRecord(**saved)
+
+
+def _assert_journal_envelope(raw: Any, identity: tuple[str, str, str, str]) -> Any:
+    if not isinstance(raw, dict):
+        raise ValueError("closed schema mismatch")
+    if set(raw) != _TOP_KEYS or raw.get("schema") != SCHEMA:
+        raise ValueError("closed schema mismatch")
+    saved_id = (
+        raw["previous_manifest_digest"], raw["current_manifest_digest"],
+        raw["generation_id"], raw["space_id"],
+    )
+    if saved_id != identity:
+        raise JournalRefusal("journal identity mismatch")
+    return raw["operations"]
+
+
+def _decode_journal_operations(
+    raw_bytes: bytes,
+    expected: Sequence[OperationRecord],
+    identity: tuple[str, str, str, str],
+) -> list[OperationRecord]:
+    raw_ops = _assert_journal_envelope(json.loads(raw_bytes.decode("utf-8")), identity)
+    if not isinstance(raw_ops, list) or len(raw_ops) != len(expected):
+        raise ValueError("operation set mismatch")
+    return [_validate_saved_operation(saved, derived) for saved, derived in zip(raw_ops, expected)]
+
+
+def _parse_journal_operations(
+    raw_bytes: bytes,
+    expected: Sequence[OperationRecord],
+    identity: tuple[str, str, str, str],
+) -> list[OperationRecord]:
+    try:
+        return _decode_journal_operations(raw_bytes, expected, identity)
+    except JournalRefusal:
+        raise
+    except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
+        raise JournalRefusal(f"invalid journal: {exc}") from exc
+
+
+def _load_or_init_operations(
+    target: Path,
+    expected: list[OperationRecord],
+    identity: tuple[str, str, str, str],
+) -> tuple[list[OperationRecord], bool]:
+    try:
+        raw_bytes = _read_regular_file_bytes(
+            target, max_bytes=_MAX_JOURNAL_BYTES, code_prefix="JOURNAL"
+        )
+    except FileNotFoundError:
+        return expected, True
+    except (OSError, ValueError) as exc:
+        raise JournalRefusal(f"invalid journal: {exc}") from exc
+    return _parse_journal_operations(raw_bytes, expected, identity), False
+
+
 def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation_id: str, space_id: str,
                     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
                     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
@@ -266,7 +337,8 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
     """Load only a closed, exact-input journal or atomically create one."""
     target = Path(path)
     old_digest, new_digest = previous.manifest_digest, current.manifest_digest
-    if not all(isinstance(value, str) and value for value in (old_digest, new_digest, generation_id, space_id)):
+    identity = (old_digest, new_digest, generation_id, space_id)
+    if not all(isinstance(value, str) and value for value in identity):
         raise JournalRefusal("manifest, generation, and space identities are required")
     plan = plan_multi_source_reconciliation(previous, current)
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
@@ -290,43 +362,13 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
             schema_version=getattr(current, "schema_version", None),
         )
         _preflight_source_bytes(current.entries, authorize_source)
-    expected = []
-    for item in plan.operations:
-        payload = _operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)
-        expected.append(OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload))
+    expected = [
+        OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload)
+        for item in plan.operations
+        for payload in [_operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)]
+    ]
     with _journal_write_lock(target):
-        created = False
-        try:
-            raw_bytes = _read_regular_file_bytes(
-                target, max_bytes=_MAX_JOURNAL_BYTES, code_prefix="JOURNAL"
-            )
-        except FileNotFoundError:
-            operations = expected
-            created = True
-        except (OSError, ValueError) as exc:
-            raise JournalRefusal(f"invalid journal: {exc}") from exc
-        else:
-            try:
-                raw = json.loads(raw_bytes.decode("utf-8"))
-                if not isinstance(raw, dict) or set(raw) != _TOP_KEYS or raw.get("schema") != SCHEMA:
-                    raise ValueError("closed schema mismatch")
-                if (raw["previous_manifest_digest"], raw["current_manifest_digest"], raw["generation_id"], raw["space_id"]) != (old_digest, new_digest, generation_id, space_id):
-                    raise JournalRefusal("journal identity mismatch")
-                if not isinstance(raw["operations"], list) or len(raw["operations"]) != len(expected):
-                    raise ValueError("operation set mismatch")
-                operations = []
-                for saved, derived in zip(raw["operations"], expected):
-                    if not isinstance(saved, dict) or set(saved) != _OP_KEYS:
-                        raise ValueError("operation closed schema mismatch")
-                    if any(saved[key] != derived.to_dict()[key] for key in _OP_KEYS - {"state", "error"}):
-                        raise ValueError("operation identity mismatch")
-                    if saved["state"] not in {"PENDING", "COMPLETE", "FAILED", "DEFERRED"}:
-                        raise ValueError("invalid operation state")
-                    operations.append(OperationRecord(**saved))
-            except JournalRefusal:
-                raise
-            except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
-                raise JournalRefusal(f"invalid journal: {exc}") from exc
+        operations, created = _load_or_init_operations(target, expected, identity)
         journal = MultiSourceRunJournal(
             target, old_digest, new_digest, generation_id, space_id, operations, previous, current,
             synthetic_attestations, synthetic_authorizations, authorize_source,
