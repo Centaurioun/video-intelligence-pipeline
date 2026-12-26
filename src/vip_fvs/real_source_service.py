@@ -95,8 +95,10 @@ def resume_multi_source_reconciliation(
     Those writers retain responsibility for reconciling uncommitted vector tails.
     """
     from persistent_local_index.indexer import remove_source_location
-    from .multi_source_index import _bind_completed_manifest, _locked_binding_transaction, index_multi_source_manifest
-    from .multi_source_recovery import start_or_resume
+    from .multi_source_index import (
+        _bind_completed_manifest, _locked_reconciliation_transaction, index_multi_source_manifest,
+    )
+    from .multi_source_recovery import _load_completed_journal, start_or_resume
     from .source_adapter import MultiSourceManifest
 
     spec = engine.build_generation_spec(semantic_space)
@@ -114,19 +116,29 @@ def resume_multi_source_reconciliation(
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
         return result.results[0]
 
-    with _locked_binding_transaction(
-        index_root, journal_path=journal_path,
+    with _locked_reconciliation_transaction(
+        index_root, previous_manifest, current_manifest, spec.generation_id, spec.space_id,
+        journal_path=journal_path,
         expected_binding_epoch=expected_binding_epoch, expected_manifest_digest=expected_manifest_digest,
-    ) as (tracked_epoch, tracked_digest):
+    ) as transition:
+        if transition.already_bound and previous_manifest.manifest_digest != current_manifest.manifest_digest:
+            completed = _load_completed_journal(
+                journal_path, previous_manifest, current_manifest,
+                generation_id=spec.generation_id, space_id=spec.space_id,
+            )
+            if completed is None:
+                raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
+            return completed
         journal = start_or_resume(
             journal_path, previous_manifest, current_manifest,
             generation_id=spec.generation_id, space_id=spec.space_id,
         )
         journal.run(index_entry, lambda locator: remove_source_location(Path(index_root), spec, Path(locator)))
-        if all(item.state == "COMPLETE" for item in journal.operations):
+        if not transition.already_bound and all(item.state == "COMPLETE" for item in journal.operations):
             _bind_completed_manifest(
                 current_manifest, index_root, spec.generation_id, spec.space_id,
-                expected_binding_epoch=tracked_epoch, expected_manifest_digest=tracked_digest,
+                expected_binding_epoch=transition.expected_binding_epoch,
+                expected_manifest_digest=transition.expected_manifest_digest,
             )
         return journal
 

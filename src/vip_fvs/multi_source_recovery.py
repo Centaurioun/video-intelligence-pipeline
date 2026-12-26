@@ -315,6 +315,47 @@ class MultiSourceRunJournal:
         return self
 
 
+def _expected_operations(plan: Any) -> list[OperationRecord]:
+    expected = []
+    for item in plan.operations:
+        payload = _operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)
+        expected.append(OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload))
+    return expected
+
+
+def _load_completed_journal(
+    path: str | Path,
+    previous: Any,
+    current: Any,
+    *,
+    generation_id: str,
+    space_id: str,
+) -> MultiSourceRunJournal | None:
+    """Load an existing completed journal without creating or mutating it."""
+    target = Path(path)
+    old_digest, new_digest = previous.manifest_digest, current.manifest_digest
+    if not all(isinstance(value, str) and value for value in (old_digest, new_digest, generation_id, space_id)):
+        raise JournalRefusal("manifest, generation, and space identities are required")
+    expected = _expected_operations(plan_multi_source_reconciliation(previous, current))
+    with _journal_lock(target):
+        try:
+            raw_bytes = read_regular_file_bytes(
+                target, max_bytes=DEFAULT_MAX_JOURNAL_BYTES, code_prefix="JOURNAL"
+            )
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError) as exc:
+            raise JournalRefusal(f"invalid journal: {exc}") from exc
+        operations = _parse_journal_operations(
+            raw_bytes, expected, (old_digest, new_digest, generation_id, space_id)
+        )
+        if not all(item.state == "COMPLETE" for item in operations):
+            return None
+        return MultiSourceRunJournal(
+            target, old_digest, new_digest, generation_id, space_id, operations, previous, current
+        )
+
+
 def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation_id: str, space_id: str,
                     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
                     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
@@ -347,10 +388,7 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
             schema_version=getattr(current, "schema_version", None),
         )
         _preflight_source_bytes(current.entries, authorize_source)
-    expected = []
-    for item in plan.operations:
-        payload = _operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)
-        expected.append(OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload))
+    expected = _expected_operations(plan)
     with _journal_lock(target):
         operations, needs_persist = _load_or_initialize_operations(
             target, expected, (old_digest, new_digest, generation_id, space_id)

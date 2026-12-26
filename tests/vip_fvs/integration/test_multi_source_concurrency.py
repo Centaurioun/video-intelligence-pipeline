@@ -77,23 +77,41 @@ def _worker_hold_lock(index_root_str: str, journal_str: str, hold_seconds: float
     queue.put((start, end))
 
 
-def _worker_resume(index_root_str: str, journal_str: str, media_root_str: str, queue) -> None:
+@dataclass(frozen=True)
+class _ResumeWorkerSpec:
+    index_root: str
+    journal_path: str
+    prev_path: str
+    prev_rev: str
+    curr_path: str
+    curr_rev: str
+
+
+def _worker_resume(spec: _ResumeWorkerSpec, queue) -> None:
+    import persistent_local_index.indexer as pli_indexer
+
+    pli_indexer.remove_source_location = lambda *_args, **_kwargs: SimpleNamespace(removed=True)
     try:
-        empty = SimpleNamespace(entries=(), manifest_digest="0" * 64)
-        current = _manifest_for_existing(Path(media_root_str) / "clip_resume.mp4", "rev-resume")
+        previous = _manifest_for_existing(Path(spec.prev_path), spec.prev_rev)
+        current = _manifest_for_existing(Path(spec.curr_path), spec.curr_rev)
         journal = resume_multi_source_reconciliation(
-            Path(journal_str),
-            empty,
+            Path(spec.journal_path),
+            previous,
             current,
-            index_root=Path(index_root_str),
+            index_root=Path(spec.index_root),
             engine=_ProcessStubEngine(delay_seconds=0.05),
             semantic_space=object(),
             image_embedder=lambda _paths: None,
             authorize_source=lambda _entry: True,
         )
-        queue.put(("ok", len(journal.operations), all(op.state == "COMPLETE" for op in journal.operations)))
+        queue.put((
+            spec.curr_rev,
+            "ok",
+            current.manifest_digest,
+            all(op.state == "COMPLETE" for op in journal.operations),
+        ))
     except Exception as exc:  # noqa: BLE001
-        queue.put(("err", f"{type(exc).__name__}:{exc}"))
+        queue.put((spec.curr_rev, "err", f"{type(exc).__name__}:{exc}", False))
 
 
 def _run_index_or_reconcile(spec: _WorkerSpec, current: MultiSourceManifest) -> None:
@@ -109,7 +127,7 @@ def _run_index_or_reconcile(spec: _WorkerSpec, current: MultiSourceManifest) -> 
     if spec.mode == "index":
         multi_source_index.index_multi_source_manifest(current, **common)
         return
-    prev = SimpleNamespace(entries=(), manifest_digest="0" * 64)
+    prev = _manifest_for_existing(Path(spec.media_root) / "seed.mp4", "rev-seed")
     multi_source_lifecycle.reconcile_multi_source_index(prev, current, **common)
 
 
@@ -146,16 +164,19 @@ def test_multiprocess_state_lock_mutual_exclusion(tmp_path: Path) -> None:
         assert first[1] <= second[0] + 1e-4
 
 
-def test_multiprocess_concurrent_resume_reconcile_and_index_no_corruption_or_stale_overwrite(
+def test_multiprocess_distinct_concurrent_successors_allow_at_most_one_commit(
     tmp_path: Path,
 ) -> None:
+    """Two concurrent writers proposing distinct successors from the same authoritative
+    predecessor: at most one commits at epoch 2; the other refuses before creating its
+    journal and leaves the committed binding intact."""
     ctx = multiprocessing.get_context("spawn")
     index_root, media_root = tmp_path / "index", tmp_path / "media"
     media_root.mkdir()
-    journal_path = tmp_path / "shared_journal.json"
-    (media_root / "clip_resume.mp4").write_bytes(b"resume-bytes")
-
     seed = _make_manifest(media_root, "seed.mp4", b"seed-bytes", "rev-seed")
+    cand_a = _make_manifest(media_root, "cand_a.mp4", b"bytes-a", "rev-a")
+    cand_b = _make_manifest(media_root, "cand_b.mp4", b"bytes-b", "rev-b")
+
     multi_source_index.index_multi_source_manifest(
         seed,
         index_root=index_root,
@@ -166,29 +187,92 @@ def test_multiprocess_concurrent_resume_reconcile_and_index_no_corruption_or_sta
     )
     assert multi_source_index._read_manifest_binding(index_root)["binding_epoch"] == 1
 
-    resume_q, ops_q = ctx.Queue(), ctx.Queue()
-    rec_spec = _WorkerSpec("reconcile", str(index_root), str(media_root), "rec.mp4", "rev-rec")
-    idx_spec = _WorkerSpec("index", str(index_root), str(media_root), "idx.mp4", "rev-idx")
-    resume_args = (str(index_root), str(journal_path), str(media_root), resume_q)
+    journal_a = tmp_path / "journal_a.json"
+    journal_b = tmp_path / "journal_b.json"
+    out_q = ctx.Queue()
+    spec_a = _ResumeWorkerSpec(
+        str(index_root), str(journal_a),
+        str(media_root / "seed.mp4"), "rev-seed",
+        str(media_root / "cand_a.mp4"), "rev-a",
+    )
+    spec_b = _ResumeWorkerSpec(
+        str(index_root), str(journal_b),
+        str(media_root / "seed.mp4"), "rev-seed",
+        str(media_root / "cand_b.mp4"), "rev-b",
+    )
     _run_and_join([
-        ctx.Process(target=_worker_resume, args=resume_args),
-        ctx.Process(target=_worker_resume, args=resume_args),
-        ctx.Process(target=_worker_index_or_reconcile, args=(rec_spec, ops_q)),
-        ctx.Process(target=_worker_index_or_reconcile, args=(idx_spec, ops_q)),
+        ctx.Process(target=_worker_resume, args=(spec_a, out_q)),
+        ctx.Process(target=_worker_resume, args=(spec_b, out_q)),
     ])
 
-    assert [resume_q.get(timeout=5.0) for _ in range(2)] == [("ok", 1, True), ("ok", 1, True)]
-    ops_results = [ops_q.get(timeout=5.0) for _ in range(2)]
-    assert [item[1] for item in ops_results] == ["ok", "ok"], ops_results
-
-    journal_doc = json.loads(journal_path.read_text(encoding="utf-8"))
-    assert len(journal_doc["operations"]) == 1
-    assert journal_doc["operations"][0]["state"] == "COMPLETE"
+    results = [out_q.get(timeout=5.0) for _ in range(2)]
+    winners = [item for item in results if item[1] == "ok"]
+    losers = [item for item in results if item[1] == "err"]
+    assert len(winners) == 1, results
+    assert len(losers) == 1, results
+    assert winners[0][3] is True
+    assert "MULTI_SOURCE_BINDING_EPOCH_CONFLICT" in losers[0][2]
 
     binding = multi_source_index._read_manifest_binding(index_root)
     assert binding is not None
     assert binding["schema_version"] == multi_source_index._MANIFEST_BINDING_SCHEMA_V2
-    assert binding["binding_epoch"] == 5
+    assert binding["binding_epoch"] == 2
+    assert binding["manifest_digest"] == winners[0][2]
+
+    winner_journal = journal_a if winners[0][0] == "rev-a" else journal_b
+    loser_journal = journal_b if winners[0][0] == "rev-a" else journal_a
+    assert not loser_journal.exists()
+    winner_doc = json.loads(winner_journal.read_text(encoding="utf-8"))
+    assert all(op["state"] == "COMPLETE" for op in winner_doc["operations"])
+    assert cand_a.manifest_digest != cand_b.manifest_digest
+
+
+def test_multiprocess_concurrent_identical_idempotent_resume_and_explicit_stale_cas(
+    tmp_path: Path,
+) -> None:
+    """Two concurrent writers executing the same transition on the same journal converge
+    idempotently to a single epoch increment; an explicit stale CAS writer still refuses."""
+    ctx = multiprocessing.get_context("spawn")
+    index_root, media_root = tmp_path / "index", tmp_path / "media"
+    media_root.mkdir()
+    journal_path = tmp_path / "shared_journal.json"
+    seed = _make_manifest(media_root, "seed.mp4", b"seed-bytes", "rev-seed")
+    target = _make_manifest(media_root, "clip_resume.mp4", b"resume-bytes", "rev-resume")
+
+    multi_source_index.index_multi_source_manifest(
+        seed,
+        index_root=index_root,
+        engine=_ProcessStubEngine(delay_seconds=0.0),
+        semantic_space=object(),
+        image_embedder=lambda _paths: None,
+        authorize_source=lambda _entry: True,
+    )
+    assert multi_source_index._read_manifest_binding(index_root)["binding_epoch"] == 1
+
+    resume_q = ctx.Queue()
+    resume_spec = _ResumeWorkerSpec(
+        str(index_root), str(journal_path),
+        str(media_root / "seed.mp4"), "rev-seed",
+        str(media_root / "clip_resume.mp4"), "rev-resume",
+    )
+    _run_and_join([
+        ctx.Process(target=_worker_resume, args=(resume_spec, resume_q)),
+        ctx.Process(target=_worker_resume, args=(resume_spec, resume_q)),
+    ])
+
+    outcomes = [resume_q.get(timeout=5.0) for _ in range(2)]
+    assert outcomes == [
+        ("rev-resume", "ok", target.manifest_digest, True),
+        ("rev-resume", "ok", target.manifest_digest, True),
+    ]
+    journal_doc = json.loads(journal_path.read_text(encoding="utf-8"))
+    assert all(op["state"] == "COMPLETE" for op in journal_doc["operations"])
+
+    binding = multi_source_index._read_manifest_binding(index_root)
+    assert binding is not None
+    assert binding["schema_version"] == multi_source_index._MANIFEST_BINDING_SCHEMA_V2
+    assert binding["binding_epoch"] == 2
+    assert binding["manifest_digest"] == target.manifest_digest
 
     stale_q = ctx.Queue()
     stale_spec = _WorkerSpec("index", str(index_root), str(media_root), "stale.mp4", "rev-stale", 1)

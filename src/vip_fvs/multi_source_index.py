@@ -345,6 +345,93 @@ def _snapshot_binding_cas(
     return current["binding_epoch"], current["manifest_digest"]
 
 
+@dataclass(frozen=True)
+class _BindingTransitionPlan:
+    """Validated predecessor and CAS decision captured under MultiSourceStateLock."""
+
+    expected_binding_epoch: Any
+    expected_manifest_digest: Any
+    already_bound: bool = False
+
+
+def _binding_matches_identity(
+    binding: Mapping[str, Any] | None,
+    manifest_digest: Any,
+    generation_id: str,
+    space_id: str,
+) -> bool:
+    if binding is None or not isinstance(manifest_digest, str) or not manifest_digest:
+        return False
+    return (
+        binding["manifest_digest"] == manifest_digest
+        and binding["generation_id"] == generation_id
+        and binding["space_id"] == space_id
+    )
+
+
+def _plan_reconciliation_transition(
+    index_root: str | Path,
+    previous: Any,
+    current: Any,
+    generation_id: str,
+    space_id: str,
+    *,
+    expected_binding_epoch: Any = _UNSET,
+    expected_manifest_digest: Any = _UNSET,
+) -> _BindingTransitionPlan:
+    """Validate explicit CAS and authoritative predecessor state under lock."""
+    current_binding = _read_manifest_binding(index_root)
+    _verify_binding_cas(
+        current_binding,
+        expected_binding_epoch=expected_binding_epoch,
+        expected_manifest_digest=expected_manifest_digest,
+    )
+    if current_binding is None:
+        if getattr(previous, "entries", ()):
+            raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
+        return _BindingTransitionPlan(None, None, already_bound=False)
+    curr_digest = getattr(current, "manifest_digest", None)
+    if _binding_matches_identity(current_binding, curr_digest, generation_id, space_id):
+        return _BindingTransitionPlan(
+            current_binding["binding_epoch"],
+            current_binding["manifest_digest"],
+            already_bound=True,
+        )
+    prev_digest = getattr(previous, "manifest_digest", None)
+    if not _binding_matches_identity(current_binding, prev_digest, generation_id, space_id):
+        raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
+    return _BindingTransitionPlan(
+        current_binding["binding_epoch"],
+        current_binding["manifest_digest"],
+        already_bound=False,
+    )
+
+
+@contextmanager
+def _locked_reconciliation_transaction(
+    index_root: str | Path,
+    previous: Any,
+    current: Any,
+    generation_id: str,
+    space_id: str,
+    *,
+    journal_path: str | Path | None = None,
+    expected_binding_epoch: Any = _UNSET,
+    expected_manifest_digest: Any = _UNSET,
+) -> Iterator[_BindingTransitionPlan]:
+    """Acquire canonical locks and validate predecessor + CAS before side effects."""
+    with MultiSourceStateLock(index_root=index_root, journal_path=journal_path):
+        yield _plan_reconciliation_transition(
+            index_root,
+            previous,
+            current,
+            generation_id,
+            space_id,
+            expected_binding_epoch=expected_binding_epoch,
+            expected_manifest_digest=expected_manifest_digest,
+        )
+
+
 @contextmanager
 def _locked_binding_transaction(
     index_root: str | Path,
@@ -433,6 +520,32 @@ def _bind_completed_manifest(
             expected_binding_epoch=expected_binding_epoch,
             expected_manifest_digest=expected_manifest_digest,
         )
+
+
+def _maybe_bind_completed_manifest(
+    manifest: MultiSourceManifest,
+    index_root: str | Path,
+    generation_id: str,
+    space_id: str,
+    *,
+    expected_binding_epoch: Any,
+    expected_manifest_digest: Any,
+) -> None:
+    current_binding = _read_manifest_binding(index_root)
+    if (
+        current_binding is not None
+        and current_binding["binding_epoch"] == expected_binding_epoch
+        and _binding_matches_identity(current_binding, manifest.manifest_digest, generation_id, space_id)
+    ):
+        return
+    _bind_completed_manifest(
+        manifest,
+        index_root,
+        generation_id,
+        space_id,
+        expected_binding_epoch=expected_binding_epoch,
+        expected_manifest_digest=expected_manifest_digest,
+    )
 
 
 def _preflight_batch(
@@ -721,7 +834,7 @@ def index_multi_source_manifest(
             item.error is None and item.disposition in {"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"}
             for item in result.results
         ):
-            _bind_completed_manifest(
+            _maybe_bind_completed_manifest(
                 manifest, index_root, generation_id, space_id,
                 expected_binding_epoch=tracked_epoch,
                 expected_manifest_digest=tracked_digest,

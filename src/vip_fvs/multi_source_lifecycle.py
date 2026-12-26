@@ -201,7 +201,7 @@ def reconcile_multi_source_index(
     """Bind reconciliation to the accepted H3-C02 and H3-B02 APIs."""
     from persistent_local_index.indexer import remove_source_location
     from .multi_source_index import (
-        _bind_completed_manifest, _locked_binding_transaction,
+        _bind_completed_manifest, _locked_reconciliation_transaction,
         _preflight_source_bytes, index_multi_source_manifest,
     )
 
@@ -228,18 +228,20 @@ def reconcile_multi_source_index(
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
         return outcome.results[0]
 
-    with _locked_binding_transaction(
-        index_root, expected_binding_epoch=expected_binding_epoch, expected_manifest_digest=expected_manifest_digest,
-    ) as (tracked_epoch, tracked_digest):
+    with _locked_reconciliation_transaction(
+        index_root, previous, current, spec.generation_id, spec.space_id,
+        expected_binding_epoch=expected_binding_epoch, expected_manifest_digest=expected_manifest_digest,
+    ) as transition:
         result = reconcile_multi_source_manifests(
             previous, current, index_entry=index_entry,
             remove_location=lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
             generation_id=spec.generation_id, space_id=spec.space_id,
         )
-        if _is_reconciliation_bindable(result):
+        if not transition.already_bound and _is_reconciliation_bindable(result):
             _bind_completed_manifest(
                 current, index_root, spec.generation_id, spec.space_id,
-                expected_binding_epoch=tracked_epoch, expected_manifest_digest=tracked_digest,
+                expected_binding_epoch=transition.expected_binding_epoch,
+                expected_manifest_digest=transition.expected_manifest_digest,
             )
         return result
 

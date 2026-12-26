@@ -450,3 +450,151 @@ def test_recovery_refuses_symlink_hardlink_oversized_and_parent_fsync_failure(
     monkeypatch.setattr(os, "fsync", fail_second_fsync)
     with pytest.raises(multi_source_recovery.JournalRefusal, match="dir fsync EIO"):
         journal.run(lambda _e: "INDEXED", lambda _loc: None)
+
+
+def test_resume_predecessor_validation_initial_successor_stale_omitted_cas_and_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Covers initial binding, valid successor, stale predecessor with omitted CAS,
+    explicit stale CAS, and repeated idempotent resume/retry."""
+    monkeypatch.setattr(
+        "persistent_local_index.indexer.remove_source_location",
+        lambda *_args: SimpleNamespace(removed=True),
+    )
+    index_root = tmp_path / "index"
+    empty = SimpleNamespace(entries=(), manifest_digest="0" * 64)
+    m1 = _make_manifest(tmp_path, "m1.mp4", b"clip-1", "r1")
+    m2 = _make_manifest(tmp_path, "m2.mp4", b"clip-2", "r2")
+    m_stale = _make_manifest(tmp_path, "m_stale.mp4", b"clip-stale", "r-stale")
+    indexed_paths: list[Path] = []
+    engine = _StubEngine(on_index=indexed_paths.append)
+    common = {
+        "index_root": index_root,
+        "engine": engine,
+        "semantic_space": object(),
+        "image_embedder": lambda _paths: None,
+        "authorize_source": lambda _entry: True,
+    }
+
+    # 1. Initial binding from empty predecessor with omitted CAS -> epoch 1.
+    j_init = tmp_path / "j_init.json"
+    res_init = resume_multi_source_reconciliation(j_init, empty, m1, **common)
+    assert all(op.state == "COMPLETE" for op in res_init.operations)
+    b1 = multi_source_index._read_manifest_binding(index_root)
+    assert b1 is not None and b1["binding_epoch"] == 1 and b1["manifest_digest"] == m1.manifest_digest
+
+    # 2. Valid successor transition m1 -> m2 with omitted CAS -> epoch 2.
+    j_succ = tmp_path / "j_succ.json"
+    res_succ = resume_multi_source_reconciliation(j_succ, m1, m2, **common)
+    assert all(op.state == "COMPLETE" for op in res_succ.operations)
+    b2 = multi_source_index._read_manifest_binding(index_root)
+    assert b2 is not None and b2["binding_epoch"] == 2 and b2["manifest_digest"] == m2.manifest_digest
+
+    # 3. Stale predecessor after newer commit with omitted CAS -> refused BEFORE journal creation.
+    j_stale = tmp_path / "j_stale.json"
+    calls_before = len(indexed_paths)
+    with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
+        resume_multi_source_reconciliation(j_stale, m1, m_stale, **common)
+    assert not j_stale.exists()
+    assert len(indexed_paths) == calls_before
+    assert multi_source_index._read_manifest_binding(index_root) == b2
+
+    # 4. Explicit stale CAS on otherwise-valid predecessor -> refused BEFORE journal creation.
+    j_stale_cas = tmp_path / "j_stale_cas.json"
+    with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
+        resume_multi_source_reconciliation(
+            j_stale_cas, m2, m_stale, **common,
+            expected_binding_epoch=1, expected_manifest_digest=m1.manifest_digest,
+        )
+    assert not j_stale_cas.exists()
+    assert len(indexed_paths) == calls_before
+    assert multi_source_index._read_manifest_binding(index_root) == b2
+
+    # 5. Repeated valid resume/retry of already-completed journal -> idempotent, epoch unchanged.
+    j_succ_bytes = j_succ.read_bytes()
+    res_retry = resume_multi_source_reconciliation(j_succ, m1, m2, **common)
+    assert all(op.state == "COMPLETE" for op in res_retry.operations)
+    assert j_succ.read_bytes() == j_succ_bytes
+    assert len(indexed_paths) == calls_before
+    assert multi_source_index._read_manifest_binding(index_root) == b2
+
+    # 6. Stale predecessor with brand-new journal targeting current binding -> refused without creating journal.
+    j_unproven = tmp_path / "j_unproven.json"
+    with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
+        resume_multi_source_reconciliation(j_unproven, empty, m2, **common)
+    assert not j_unproven.exists()
+    assert multi_source_index._read_manifest_binding(index_root) == b2
+
+
+def test_reconcile_and_resume_refuse_aba_identity_change_and_preserve_interrupted_recovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ABA check: same manifest_digest with changed generation_id/space_id must refuse;
+    legitimate interrupted recovery must remain resumable until superseded."""
+    monkeypatch.setattr(
+        "persistent_local_index.indexer.remove_source_location",
+        lambda *_args: SimpleNamespace(removed=True),
+    )
+    index_root = tmp_path / "index"
+    m1 = _make_manifest(tmp_path, "a1.mp4", b"bytes-a1", "r1")
+    m2 = _make_manifest(tmp_path, "a2.mp4", b"bytes-a2", "r2")
+    m3 = _make_manifest(tmp_path, "a3.mp4", b"bytes-a3", "r3")
+
+    # Seed binding with generation_id="gen-2", space_id="space-1".
+    multi_source_index.index_multi_source_manifest(
+        m1, index_root=index_root, engine=_StubEngine(generation_id="gen-2", space_id="space-1"),
+        semantic_space=object(), image_embedder=lambda _p: None, authorize_source=lambda _e: True,
+    )
+    b_gen2 = multi_source_index._read_manifest_binding(index_root)
+    assert b_gen2 is not None and b_gen2["binding_epoch"] == 1
+
+    # Caller with same manifest_digest m1 but different generation_id="gen-1" must refuse (ABA guard).
+    j_aba = tmp_path / "j_aba.json"
+    with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
+        resume_multi_source_reconciliation(
+            j_aba, m1, m2, index_root=index_root,
+            engine=_StubEngine(generation_id="gen-1", space_id="space-1"),
+            semantic_space=object(), image_embedder=lambda _p: None, authorize_source=lambda _e: True,
+        )
+    assert not j_aba.exists()
+    with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
+        multi_source_lifecycle.reconcile_multi_source_index(
+            m1, m2, index_root=index_root,
+            engine=_StubEngine(generation_id="gen-1", space_id="space-1"),
+            semantic_space=object(), image_embedder=lambda _p: None, authorize_source=lambda _e: True,
+        )
+    assert multi_source_index._read_manifest_binding(index_root) == b_gen2
+
+    # Interrupted recovery on matching identity ("gen-2", "space-1"): first attempt fails mid-run.
+    j_recover = tmp_path / "j_recover.json"
+    def fail_once(_path: Path) -> None:
+        raise RuntimeError("simulated interruption")
+
+    with pytest.raises(RuntimeError, match="simulated interruption"):
+        resume_multi_source_reconciliation(
+            j_recover, m1, m2, index_root=index_root,
+            engine=_StubEngine(on_index=fail_once, generation_id="gen-2", space_id="space-1"),
+            semantic_space=object(), image_embedder=lambda _p: None, authorize_source=lambda _e: True,
+        )
+    assert j_recover.exists()
+    assert multi_source_index._read_manifest_binding(index_root) == b_gen2
+
+    # Legitimate resume after interruption succeeds with omitted CAS args and advances to epoch 2.
+    resumed = resume_multi_source_reconciliation(
+        j_recover, m1, m2, index_root=index_root,
+        engine=_StubEngine(generation_id="gen-2", space_id="space-1"),
+        semantic_space=object(), image_embedder=lambda _p: None, authorize_source=lambda _e: True,
+    )
+    assert all(op.state == "COMPLETE" for op in resumed.operations)
+    b_m2 = multi_source_index._read_manifest_binding(index_root)
+    assert b_m2 is not None and b_m2["binding_epoch"] == 2 and b_m2["manifest_digest"] == m2.manifest_digest
+
+    # Reconcile stale predecessor m1 -> m3 after m2 committed refuses without mutating binding.
+    with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
+        multi_source_lifecycle.reconcile_multi_source_index(
+            m1, m3, index_root=index_root,
+            engine=_StubEngine(generation_id="gen-2", space_id="space-1"),
+            semantic_space=object(), image_embedder=lambda _p: None, authorize_source=lambda _e: True,
+        )
+    assert multi_source_index._read_manifest_binding(index_root) == b_m2
+
