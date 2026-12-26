@@ -120,45 +120,58 @@ def _install_fake_torch_and_transformers(
 def test_open_authentic_session_direct_call_hashes_weights_once_and_fails_closed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from persistent_local_index import embedding
+    from persistent_local_index import _verified_snapshot, embedding
 
     model_dir = tmp_path / "direct_model"
-    weights_digest, _ = _make_siglip2_bundle(model_dir, b"authentic-direct-weights")
+    weights_bytes = b"authentic-direct-weights"
+    weights_digest, _ = _make_siglip2_bundle(model_dir, weights_bytes)
     monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", weights_digest)
 
     events: list[str] = []
+    consumed: list[bytes] = []
+    orig_stage = _verified_snapshot._stage_single_asset
     orig_digest = local_model._digest_and_stat_file_nofollow
     orig_load = siglip2_native._load_authentic_transformers
     orig_open = siglip2_native.open_authentic_siglip2_session
 
+    def _tracking_stage(source_root: Path, staged_root: Path, name: str, missing_code: str):
+        if name == "model.safetensors":
+            events.append("stage_weights")
+        return orig_stage(source_root, staged_root, name, missing_code)
+
     def _tracking_digest(path: Path, missing_code: str = "MODEL_ASSET_NOT_FOUND"):
         if Path(path).name == "model.safetensors":
-            events.append("weights")
+            events.append("digest_weights")
         return orig_digest(path, missing_code=missing_code)
 
     def _tracking_load(root: Path, device: str):
         events.append("load")
+        assert Path(root) != model_dir.resolve()
         return orig_load(root, device)
 
     def _tracking_open(*args, **kwargs):
         events.append("enter_authentic")
         return orig_open(*args, **kwargs)
 
+    monkeypatch.setattr(_verified_snapshot, "_stage_single_asset", _tracking_stage)
     monkeypatch.setattr(local_model, "_digest_and_stat_file_nofollow", _tracking_digest)
     monkeypatch.setattr(siglip2_native, "_load_authentic_transformers", _tracking_load)
     monkeypatch.setattr(siglip2_native, "open_authentic_siglip2_session", _tracking_open)
-    _install_fake_torch_and_transformers(monkeypatch)
+    _install_fake_torch_and_transformers(monkeypatch, consumed)
 
     session = orig_open(model_root=model_dir.resolve(), device="cpu")
     assert session.authentic is True
     assert session.is_loader_issued is True
-    assert events == ["weights", "load", "weights"]
+    assert session.model_root == model_dir.resolve()
+    assert events == ["stage_weights", "load", "digest_weights"]
 
     events.clear()
     leased_session = embedding.load_session(model_dir.resolve(), weights_digest, device="cpu")
     assert leased_session.authentic is True
     assert leased_session.is_loader_issued is True
-    assert events == ["weights", "enter_authentic", "load", "weights"]
+    assert leased_session.model_root == model_dir.resolve()
+    assert events == ["digest_weights", "enter_authentic", "stage_weights", "load", "digest_weights"]
+    assert consumed == [weights_bytes, weights_bytes]
 
 
 def test_open_authentic_session_rejects_forged_verified_open_token(tmp_path: Path) -> None:
@@ -435,7 +448,8 @@ def test_mid_load_asset_mutation_fails_closed_without_issuing_capability(
         return session
 
     def _mutating_load(root: Path, _device: str):
-        (Path(root) / target_asset).write_bytes(b"mutated-during-transformers-load")
+        assert Path(root) != model_dir.resolve()
+        (model_dir / target_asset).write_bytes(b"mutated-during-transformers-load")
         return object(), object()
 
     monkeypatch.setattr(siglip2_native, "AuthenticSiglip2Session", _recording_session)
@@ -501,7 +515,8 @@ def test_mid_load_symlink_swap_and_eloop_fail_closed_and_recover_after_restore(
     external.write_bytes(weights_bytes)
 
     def _symlink_swap_load(root: Path, _device: str):
-        weights_path = Path(root) / "model.safetensors"
+        assert Path(root) != model_dir.resolve()
+        weights_path = model_dir / "model.safetensors"
         weights_path.unlink()
         weights_path.symlink_to(external)
         return object(), object()
@@ -514,13 +529,14 @@ def test_mid_load_symlink_swap_and_eloop_fail_closed_and_recover_after_restore(
     weights_path = model_dir / "model.safetensors"
     weights_path.unlink()
     weights_path.write_bytes(weights_bytes)
-    _install_fake_torch_and_transformers(monkeypatch)
     monkeypatch.undo()
     monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", weights_digest)
-    _install_fake_torch_and_transformers(monkeypatch)
+    consumed: list[bytes] = []
+    _install_fake_torch_and_transformers(monkeypatch, consumed)
     session = open_authentic_siglip2_session(model_root=model_dir.resolve(), device="cpu")
     assert session.authentic is True
     assert session.is_loader_issued is True
+    assert consumed == [weights_bytes]
 
     # Simulate race where os.open(..., O_NOFOLLOW) raises ELOOP after lstat.
     def _raise_eloop(*_args, **_kwargs):
@@ -531,6 +547,165 @@ def test_mid_load_symlink_swap_and_eloop_fail_closed_and_recover_after_restore(
         local_model._digest_and_stat_file_nofollow(
             weights_path, missing_code="MODEL_WEIGHTS_NOT_FOUND"
         )
+
+
+def _install_custom_model_loader(
+    monkeypatch: pytest.MonkeyPatch, from_pretrained
+) -> None:
+    fake_float32 = object()
+    fake_torch = SimpleNamespace(
+        float32=fake_float32,
+        device=lambda dev: dev,
+        backends=SimpleNamespace(
+            mps=SimpleNamespace(is_built=lambda: False, is_available=lambda: False)
+        ),
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(
+        sys.modules,
+        "transformers",
+        SimpleNamespace(
+            AutoProcessor=SimpleNamespace(from_pretrained=lambda *a, **k: object()),
+            AutoModel=SimpleNamespace(
+                from_pretrained=lambda root, **kw: from_pretrained(root, fake_float32, **kw)
+            ),
+        ),
+    )
+
+
+def _record_session_creations(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    issued: list[object] = []
+    orig_cls = siglip2_native.AuthenticSiglip2Session
+
+    def _recording_session(*args, **kwargs):
+        session = orig_cls(*args, **kwargs)
+        issued.append(session)
+        return session
+
+    monkeypatch.setattr(siglip2_native, "AuthenticSiglip2Session", _recording_session)
+    return issued
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("direct", "loader_overwrite"),
+        ("direct", "loader_replace"),
+        ("load_authentic_siglip2", "loader_overwrite"),
+        ("embedding.load_session", "loader_replace"),
+    ],
+)
+def test_fake_loader_path_replacement_and_restore_fails_closed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: tuple[str, str]
+) -> None:
+    """Replacing weights at the loader's consumption path is blocked before write/consume."""
+    entrypoint, mode = case
+    model_dir = tmp_path / f"loader_swap_{entrypoint.replace('.', '_')}_{mode}"
+    weights_a = b"authentic-verified-weights-A"
+    weights_b = b"malicious-replacement-weights-B"
+    weights_digest, _ = _make_siglip2_bundle(model_dir, weights_a)
+    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", weights_digest)
+
+    consumed: list[bytes] = []
+    passed_roots: list[Path] = []
+    issued = _record_session_creations(monkeypatch)
+
+    def _adversarial_from_pretrained(passed_root: Path, fake_float32: object, **_kwargs):
+        passed_roots.append(Path(passed_root))
+        target = Path(passed_root) / "model.safetensors"
+        if mode == "loader_overwrite":
+            target.write_bytes(weights_b)
+        else:
+            staged_b = tmp_path / f"staged_b_{mode}.safetensors"
+            staged_b.write_bytes(weights_b)
+            os.replace(staged_b, target)
+        try:
+            consumed.append(target.read_bytes())
+        finally:
+            target.write_bytes(weights_a)
+        return _FakeModel(fake_float32)
+
+    _install_custom_model_loader(monkeypatch, _adversarial_from_pretrained)
+
+    with pytest.raises(PermissionError):
+        _invoke_authentic_entrypoint(entrypoint, model_dir.resolve(), weights_digest)
+    assert consumed == []
+    assert issued == []
+    assert len(passed_roots) == 1 and not passed_roots[0].exists()
+    assert (model_dir / "model.safetensors").read_bytes() == weights_a
+
+
+@pytest.mark.parametrize("entrypoint", ["direct", "load_authentic_siglip2", "embedding.load_session"])
+def test_source_replace_and_restore_during_load_isolates_consumption_and_fails_closed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, entrypoint: str
+) -> None:
+    """Atomic replace+restore on model_root never feeds B to loader and still fails closed."""
+    model_dir = tmp_path / f"source_replace_{entrypoint.replace('.', '_')}"
+    weights_a = b"authentic-pinned-weights-A"
+    weights_b = b"attacker-replacement-weights-B"
+    weights_digest, _ = _make_siglip2_bundle(model_dir, weights_a)
+    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", weights_digest)
+
+    consumed: list[bytes] = []
+    passed_roots: list[Path] = []
+    issued = _record_session_creations(monkeypatch)
+
+    def _replace_and_restore_from_pretrained(passed_root: Path, fake_float32: object, **_kwargs):
+        passed_roots.append(Path(passed_root))
+        orig_weights = model_dir / "model.safetensors"
+        tmp_b = model_dir / "tmp_b.safetensors"
+        tmp_b.write_bytes(weights_b)
+        os.replace(tmp_b, orig_weights)
+        try:
+            consumed.append((Path(passed_root) / "model.safetensors").read_bytes())
+        finally:
+            tmp_a = model_dir / "tmp_a.safetensors"
+            tmp_a.write_bytes(weights_a)
+            os.replace(tmp_a, orig_weights)
+        return _FakeModel(fake_float32)
+
+    _install_custom_model_loader(monkeypatch, _replace_and_restore_from_pretrained)
+
+    with pytest.raises(ValueError, match="MODEL_ASSET_IDENTITY_CHANGED:model.safetensors"):
+        _invoke_authentic_entrypoint(entrypoint, model_dir.resolve(), weights_digest)
+    assert consumed == [weights_a]
+    assert weights_b not in consumed
+    assert issued == []
+    assert len(passed_roots) == 1 and not passed_roots[0].exists()
+    assert (model_dir / "model.safetensors").read_bytes() == weights_a
+
+
+def test_source_inplace_overwrite_and_restore_never_feeds_replacement_bytes_to_loader(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Even an in-place overwrite+restore on model_root cannot feed replacement bytes to loader."""
+    model_dir = tmp_path / "source_inplace_swap"
+    weights_a = b"authentic-pinned-inplace-A"
+    weights_b = b"attacker-inplace-replace-B"
+    weights_digest, _ = _make_siglip2_bundle(model_dir, weights_a)
+    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", weights_digest)
+
+    consumed: list[bytes] = []
+    passed_roots: list[Path] = []
+
+    def _inplace_swap_from_pretrained(passed_root: Path, fake_float32: object, **_kwargs):
+        passed_roots.append(Path(passed_root))
+        orig_weights = model_dir / "model.safetensors"
+        orig_weights.write_bytes(weights_b)
+        try:
+            consumed.append((Path(passed_root) / "model.safetensors").read_bytes())
+        finally:
+            orig_weights.write_bytes(weights_a)
+        return _FakeModel(fake_float32)
+
+    _install_custom_model_loader(monkeypatch, _inplace_swap_from_pretrained)
+
+    session = open_authentic_siglip2_session(model_root=model_dir.resolve(), device="cpu")
+    assert session.authentic is True
+    assert consumed == [weights_a]
+    assert weights_b not in consumed
+    assert len(passed_roots) == 1 and not passed_roots[0].exists()
+    assert (model_dir / "model.safetensors").read_bytes() == weights_a
 
 
 

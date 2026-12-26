@@ -368,21 +368,16 @@ def _resolve_authentic_processor_digests(
     return asset_digests, processor_digest, digest_image_preprocessing_assets(root)
 
 
-def _build_authentic_siglip2_base_profile_inner(
+def _assemble_siglip2_base_profile(
     root: Path,
-    *,
-    device_backend: str = "pytorch-cpu",
-    precision_policy: tuple[str, int] = ("siglip2-fp32-compute-fp32-output", 1),
-    verified_weights_sha256: str | None = None,
+    device_backend: str,
+    precision_policy: tuple[str, int],
+    digests: tuple[str, Sequence[tuple[str, str]], str, str],
 ) -> ModelProfile:
     precision_policy_id, precision_policy_version = precision_policy
     if precision_policy_id != "siglip2-fp32-compute-fp32-output":
         raise ValueError("SIGLIP2_PRECISION_POLICY_UNSUPPORTED")
-    weights_sha256 = _resolve_authentic_weights_sha256(root, verified_weights_sha256)
-    asset_digests, processor_digest, image_preprocessing_digest = (
-        _resolve_authentic_processor_digests(root)
-    )
-
+    weights_sha256, asset_digests, processor_digest, image_preprocessing_digest = digests
     profile = ModelProfile(
         profile_id="vip-v2-siglip2-base-224",
         model_id="google/siglip2-base-patch16-224",
@@ -405,6 +400,25 @@ def _build_authentic_siglip2_base_profile_inner(
     )
     validate_model_profile(profile)
     return profile
+
+
+def _build_authentic_siglip2_base_profile_inner(
+    root: Path,
+    *,
+    device_backend: str = "pytorch-cpu",
+    precision_policy: tuple[str, int] = ("siglip2-fp32-compute-fp32-output", 1),
+    verified_weights_sha256: str | None = None,
+) -> ModelProfile:
+    weights_sha256 = _resolve_authentic_weights_sha256(root, verified_weights_sha256)
+    asset_digests, processor_digest, image_preprocessing_digest = (
+        _resolve_authentic_processor_digests(root)
+    )
+    return _assemble_siglip2_base_profile(
+        root,
+        device_backend,
+        precision_policy,
+        (weights_sha256, asset_digests, processor_digest, image_preprocessing_digest),
+    )
 
 
 def build_authentic_siglip2_base_profile(
@@ -570,16 +584,67 @@ class AuthenticSiglip2Session:
         return self.encode_texts(texts)
 
 
-def _verify_verified_open_profile_match(
-    profile: ModelProfile, root: Path, verified_weights_sha256: str
-) -> None:
-    from .local_model import _digest_processor_assets_nofollow, _weights_stat_identity
+def _open_verified_snapshot_and_profile(
+    root: Path, device: str, verified_weights_sha256: str | None
+) -> tuple[Any, ModelProfile]:
+    from ._verified_snapshot import build_verified_model_snapshot, verify_snapshot_digests
     from .model_space import SIGLIP2_BASE_PROCESSOR_ASSETS
 
-    _weights_stat_identity(root / "model.safetensors")
+    expected = (
+        (PINNED_SIGLIP2_BASE_WEIGHTS_SHA256, verified_weights_sha256)
+        if verified_weights_sha256 is not None
+        else (PINNED_SIGLIP2_BASE_WEIGHTS_SHA256,)
+    )
+    snapshot = verify_snapshot_digests(
+        build_verified_model_snapshot(root, SIGLIP2_BASE_PROCESSOR_ASSETS), expected
+    )
+    try:
+        device_backend = "pytorch-mps" if device == "mps" else "pytorch-cpu"
+        profile = _assemble_siglip2_base_profile(
+            root,
+            device_backend,
+            ("siglip2-fp32-compute-fp32-output", 1),
+            (
+                snapshot.weights_record.sha256,
+                snapshot.processor_asset_digests(),
+                snapshot.processor_digest,
+                snapshot.asset_digest("preprocessor_config.json"),
+            ),
+        )
+    except BaseException:
+        snapshot.close()
+        raise
+    return snapshot, profile
+
+
+def _verify_authentic_session_assets(
+    profile: ModelProfile, root: Path, verified_weights_sha256: str | None
+) -> Any:
+    if verified_weights_sha256 is not None:
+        from ._verified_snapshot import build_verified_model_snapshot, verify_snapshot_digests
+        from .model_space import SIGLIP2_BASE_PROCESSOR_ASSETS
+
+        return verify_snapshot_digests(
+            build_verified_model_snapshot(root, SIGLIP2_BASE_PROCESSOR_ASSETS),
+            (profile.weights_sha256, verified_weights_sha256, PINNED_SIGLIP2_BASE_WEIGHTS_SHA256),
+            profile.processor_digest,
+        )
+    return _validate_authentic_local_assets(profile, root)
+
+
+def _revalidate_authentic_session_assets(profile: ModelProfile, root: Path) -> None:
+    from .local_model import (
+        _digest_and_stat_file_nofollow,
+        _digest_processor_assets_nofollow,
+    )
+    from .model_space import SIGLIP2_BASE_PROCESSOR_ASSETS
+
+    weights_sha256, _ = _digest_and_stat_file_nofollow(
+        root / "model.safetensors", missing_code="MODEL_WEIGHTS_NOT_FOUND"
+    )
     if (
-        profile.weights_sha256 != verified_weights_sha256
-        or verified_weights_sha256 != PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
+        weights_sha256 != profile.weights_sha256
+        or weights_sha256 != PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
     ):
         raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
     if (
@@ -587,25 +652,6 @@ def _verify_verified_open_profile_match(
         != profile.processor_digest
     ):
         raise ValueError("MODEL_PROCESSOR_DIGEST_MISMATCH")
-
-
-def _verify_authentic_session_assets(
-    profile: ModelProfile,
-    root: Path,
-    verified_weights_sha256: str | None,
-    profile_was_none: bool,
-) -> None:
-    if profile_was_none:
-        _verify_verified_open_profile_match(profile, root, profile.weights_sha256)
-        return
-    if verified_weights_sha256 is not None:
-        _verify_verified_open_profile_match(profile, root, verified_weights_sha256)
-        return
-    _validate_authentic_local_assets(profile, root)
-
-
-def _revalidate_authentic_session_assets(profile: ModelProfile, root: Path) -> None:
-    _validate_authentic_local_assets(profile, root)
 
 
 def _load_authentic_transformers(root: Path, device: str) -> tuple[Any, Any]:
@@ -638,6 +684,8 @@ def open_authentic_siglip2_session(
     asset digests, and explicit device availability (cpu or mps) without silent fallback.
     Loads AutoProcessor and AutoModel with local_files_only=True and trust_remote_code=False.
     """
+    from ._verified_snapshot import run_loader_in_verified_snapshot
+
     device = require_device(device)
     root = Path(model_root)
     if not root.is_absolute():
@@ -648,15 +696,22 @@ def open_authentic_siglip2_session(
     verified_weights_sha256 = _consume_session_verified_open_weights(
         _verified_open, root, device
     )
-    profile_was_none = profile is None
-    profile = _validate_authentic_open_profile(
-        profile, root, device, verified_weights_sha256=verified_weights_sha256
+    if profile is not None:
+        profile = _validate_authentic_open_profile(
+            profile, root, device, verified_weights_sha256=verified_weights_sha256
+        )
+        snapshot = _verify_authentic_session_assets(profile, root, verified_weights_sha256)
+    else:
+        snapshot, profile = _open_verified_snapshot_and_profile(
+            root, device, verified_weights_sha256
+        )
+
+    processor, model = run_loader_in_verified_snapshot(
+        snapshot,
+        root,
+        lambda load_root: _load_authentic_transformers(load_root, device),
+        lambda: _revalidate_authentic_session_assets(profile, root),
     )
-    _verify_authentic_session_assets(
-        profile, root, verified_weights_sha256, profile_was_none
-    )
-    processor, model = _load_authentic_transformers(root, device)
-    _revalidate_authentic_session_assets(profile, root)
 
     runtime_identity = f"siglip2-base-native-authentic:{profile.frozen_revision}:{device}"
     return AuthenticSiglip2Session(
@@ -715,26 +770,15 @@ def _validate_profile_device(profile: ModelProfile, device: str) -> None:
         raise ValueError(f"SIGLIP2_DEVICE_PROFILE_MISMATCH:{device}!={expected}")
 
 
-def _validate_authentic_local_assets(profile: ModelProfile, root: Path) -> None:
-    from .local_model import (
-        _digest_and_stat_file_nofollow,
-        _digest_processor_assets_nofollow,
-    )
+def _validate_authentic_local_assets(profile: ModelProfile, root: Path) -> Any:
+    from ._verified_snapshot import build_verified_model_snapshot, verify_snapshot_digests
     from .model_space import SIGLIP2_BASE_PROCESSOR_ASSETS
 
-    weights_sha256, _ = _digest_and_stat_file_nofollow(
-        root / "model.safetensors", missing_code="MODEL_WEIGHTS_NOT_FOUND"
+    return verify_snapshot_digests(
+        build_verified_model_snapshot(root, SIGLIP2_BASE_PROCESSOR_ASSETS),
+        (profile.weights_sha256, PINNED_SIGLIP2_BASE_WEIGHTS_SHA256),
+        profile.processor_digest,
     )
-    if (
-        weights_sha256 != profile.weights_sha256
-        or weights_sha256 != PINNED_SIGLIP2_BASE_WEIGHTS_SHA256
-    ):
-        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
-    if (
-        _digest_processor_assets_nofollow(root, SIGLIP2_BASE_PROCESSOR_ASSETS)
-        != profile.processor_digest
-    ):
-        raise ValueError("MODEL_PROCESSOR_DIGEST_MISMATCH")
 
 
 def load_authentic_siglip2(model_root: Path, device: str) -> AuthenticSiglip2Session:
