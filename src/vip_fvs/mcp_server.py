@@ -1,0 +1,689 @@
+"""Official MCP stdio adapter for bounded VIP discovery."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+from contextlib import asynccontextmanager
+import json
+import logging
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+from mcp.server import Server
+from mcp.server.stdio import stdio_server
+import mcp.types as types
+
+from .mcp_tools import build_product_handlers
+
+# The pinned MCP SDK serializes the aliased JSON field as ``inputSchema`` but
+# exposes it as ``input_schema`` in Python. Keep the existing adapter's public
+# camelCase access compatible with the SDK model without changing wire output.
+if not hasattr(types.Tool, "inputSchema"):
+    types.Tool.inputSchema = property(lambda self: self.input_schema)
+
+
+_FILTER_PROPERTIES = {
+    "codec": {"type": "string"},
+    "min_width": {"type": "integer", "minimum": 1},
+    "max_width": {"type": "integer", "minimum": 1},
+    "min_height": {"type": "integer", "minimum": 1},
+    "max_height": {"type": "integer", "minimum": 1},
+    "stream_index": {"type": "integer", "minimum": 0},
+}
+_FILTER_SCHEMA = {"type": "object", "properties": _FILTER_PROPERTIES,
+                  "additionalProperties": False}
+_TOP_K = {"type": "integer", "minimum": 1, "maximum": 100}
+_READ_ONLY = types.ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
+_LOGGER = logging.getLogger(__name__)
+_MAX_QUERY_BYTES = 1024
+_MAX_ID_BYTES = 256
+_ID_ARGUMENT_KEYS = frozenset({"library_id", "candidate_ref", "reference_id"})
+_PERSONAL_LIBRARY_TOOLS = frozenset({"library_list", "library_status", "library_search"})
+_IMAGE_REFERENCE_PERMISSION_CODES = frozenset({
+    "IMAGE_REFERENCE_DISABLED",
+    "REFERENCE_UNKNOWN_OR_EXPIRED",
+    "REFERENCE_MODALITY_MISMATCH",
+})
+_IMAGE_REFERENCE_EXTRA_VALUE_CODES = frozenset({"REFERENCE_ADMISSION_FAILED", "INVALID_TOP_K"})
+_TOOLS = (
+    types.Tool(name="library_list", description="List authorized personal libraries.", inputSchema={
+        "type": "object", "properties": {}, "required": [], "additionalProperties": False},
+        annotations=_READ_ONLY),
+    types.Tool(name="library_status", description="Check job progress and verified coverage.", inputSchema={
+        "type": "object", "properties": {"library_id": {"type": "string"}},
+        "required": ["library_id"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="library_search", description="Search an authorized library by ID.", inputSchema={
+        "type": "object", "properties": {"library_id": {"type": "string"},
+        "query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["library_id", "query"], "additionalProperties": False},
+        annotations=_READ_ONLY),
+    types.Tool(name="search", description="Search the trusted local VIP index.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K,
+        "metadata_filter": _FILTER_SCHEMA}, "required": ["query"], "additionalProperties": False},
+        annotations=_READ_ONLY),
+    types.Tool(name="search_intelligence", description="Expand terminology and search the trusted local VIP index.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K,
+        "per_query_top_k": _TOP_K, "metadata_filter": _FILTER_SCHEMA},
+        "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="similarity", description="Find similar moments or videos in the trusted local VIP index.", inputSchema={
+        "type": "object", "properties": {"candidate_ref": {"type": "string"},
+        "mode": {"type": "string", "enum": ["MOMENT", "VIDEO"]}, "top_k": _TOP_K},
+        "required": ["candidate_ref", "mode"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="candidate_detail", description="Resolve a candidate reference from this server session.", inputSchema={
+        "type": "object", "properties": {"candidate_ref": {"type": "string"}},
+        "required": ["candidate_ref"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_hybrid", description="Run trusted hybrid dense and FTS5 lexical POINT search.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K,
+        "per_query_top_k": _TOP_K}, "required": ["query"], "additionalProperties": False},
+        annotations=_READ_ONLY),
+    types.Tool(name="search_video", description="Search admitted ordered-video windows.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_video_v2", description="Search through the selected supervised local V2 session.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_personal_local", description="Search the already authorized Personal Local generation.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_personal_local_library", description="Search the already authorized Personal Local library snapshot.", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_actual_pilot_video", description="Search the explicitly configured local video index (personal or historical pilot mode).", inputSchema={
+        "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["query"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_by_image", description="Find POINT candidates for a registered image reference.", inputSchema={
+        "type": "object", "properties": {"reference_id": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["reference_id"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="search_by_video", description="Find VIDEO_WINDOW candidates for a registered video reference.", inputSchema={
+        "type": "object", "properties": {"reference_id": {"type": "string"}, "top_k": _TOP_K},
+        "required": ["reference_id"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="inspect_visual_evidence", description="Inspect bounded candidate-bound native-PTS visual evidence.", inputSchema={
+        "type": "object",
+        "properties": {
+            "candidates": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 4},
+            "include_images": {"type": "boolean"},
+            "request_source_context_preview": {"type": ["string", "null"]},
+        },
+        "required": ["candidates"],
+        "additionalProperties": False,
+    }, annotations=_READ_ONLY),
+)
+
+
+def _valid_arguments(name: str, args: object) -> bool:
+    if type(args) is not dict:
+        return False
+    schemas = {tool.name: tool.inputSchema for tool in _TOOLS}
+    schema = schemas.get(name)
+    if schema is None or set(args) - set(schema["properties"]):
+        return False
+    if not set(schema["required"]).issubset(args):
+        return False
+    for key, value in args.items():
+        if key == "metadata_filter":
+            if type(value) is not dict or set(value) - set(_FILTER_PROPERTIES):
+                return False
+            if any(type(item) is not str for field, item in value.items()
+                   if field == "codec"):
+                return False
+            if any(type(item) is not int or item < _FILTER_PROPERTIES[field].get("minimum", 0)
+                   for field, item in value.items() if field != "codec"):
+                return False
+        elif key in {"top_k", "per_query_top_k"}:
+            if type(value) is not int or not 1 <= value <= 100:
+                return False
+        elif key == "mode":
+            if type(value) is not str or value not in {"MOMENT", "VIDEO"}:
+                return False
+        elif key == "candidates":
+            if type(value) is not list or not (1 <= len(value) <= 4) or any(type(item) is not dict for item in value):
+                return False
+        elif key == "include_images":
+            if type(value) is not bool:
+                return False
+        elif key == "request_source_context_preview":
+            if value is not None and type(value) is not str:
+                return False
+        elif key == "query":
+            if type(value) is not str or len(value.encode("utf-8")) > _MAX_QUERY_BYTES:
+                return False
+        elif key in _ID_ARGUMENT_KEYS:
+            if type(value) is not str or len(value.encode("utf-8")) > _MAX_ID_BYTES:
+                return False
+        elif type(value) is not str:
+            return False
+    return True
+
+
+def _enabled_tool_specs(handlers: dict[str, Any]) -> tuple[types.Tool, ...]:
+    """Return only tools whose trusted startup handlers were constructed."""
+    return tuple(tool for tool in _TOOLS if tool.name in handlers)
+
+
+_SUPPORTED_HISTORY_TRANSPORT = "single_peer_stdio"
+
+
+def _make_server(
+    handlers: dict[str, Any],
+    *,
+    session_transport: str | None = None,
+    personal_local_search_session: object | None = None,
+    personal_local_library_search_session: object | None = None,
+    actual_pilot_retrieval_session: object | None = None,
+) -> Server:
+    """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
+    active_handlers = dict(handlers)
+    if session_transport != _SUPPORTED_HISTORY_TRANSPORT:
+        active_handlers.pop("search_by_video", None)
+        inspector = active_handlers.get("inspect_visual_evidence")
+        disable_refresh = getattr(inspector, "set_video_history_refresh", None)
+        if callable(disable_refresh):
+            disable_refresh(None)
+    enabled_tools = list(_enabled_tool_specs(active_handlers))
+    discovery_lock = asyncio.Lock()
+
+    async def list_tools(_request_context: Any, _params: types.PaginatedRequestParams | None) -> types.ListToolsResult:
+        return types.ListToolsResult(tools=list(enabled_tools))
+
+    async def call_tool(_request_context: Any, params: types.CallToolRequestParams) -> types.CallToolResult:
+        name = params.name
+        args_dict = params.arguments if params.arguments is not None else {}
+        if name not in active_handlers:
+            return types.CallToolResult(
+                content=_json_result({"status": "ERROR", "error_code": "MCP_TOOL_UNKNOWN"}),
+                isError=True,
+            )
+        if not _valid_arguments(name, args_dict):
+            return types.CallToolResult(
+                content=_json_result({"status": "ERROR", "error_code": "MCP_ARGUMENTS_INVALID"}),
+                isError=True,
+            )
+        async with discovery_lock:
+            handler = active_handlers[name]
+            discard = getattr(handler, "discard_session_history", None)
+            if callable(discard):
+                discard()
+            content, is_err = _invoke_handler(handler, args_dict, tool_name=name)
+            commit = getattr(handler, "commit_session_history", None)
+            if not is_err and callable(commit):
+                try:
+                    commit()
+                except Exception:
+                    _LOGGER.warning("commit_session_history failed for tool %s", name, exc_info=True)
+            return types.CallToolResult(content=content, isError=is_err)
+
+    @asynccontextmanager
+    async def lifespan(_server: Server):
+        try:
+            yield None
+        finally:
+            close = getattr(personal_local_search_session, "close", None)
+            if callable(close):
+                close()
+            close_library = getattr(personal_local_library_search_session, "close", None)
+            if callable(close_library):
+                close_library()
+            close_actual_pilot = getattr(actual_pilot_retrieval_session, "close", None)
+            if callable(close_actual_pilot):
+                close_actual_pilot()
+
+    return Server(
+        "vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool,
+        lifespan=lifespan,
+        get_tool_input_schema=lambda name: next(
+            (tool.inputSchema for tool in enabled_tools if tool.name == name), None
+        ),
+    )
+
+
+def _json_result(value: object, *, is_error: bool = False) -> list[types.TextContent]:
+    return [types.TextContent(
+        type="text",
+        text=json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
+    )]
+
+
+def _unexpected_error_result() -> tuple[list[types.TextContent], bool]:
+    return _json_result(
+        {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []},
+    ), True
+
+
+_PERSONAL_MCP_ERROR_CODES_FALLBACK = frozenset({
+    "LIBRARY_SCOPE_DENIED",
+    "LIBRARY_NOT_FOUND",
+    "LIBRARY_QUERY_INVALID",
+    "LIBRARY_QUERY_TOO_LONG",
+    "LIBRARY_CLIENT_PROFILE_MISMATCH",
+    "LIBRARY_INDEX_PROFILE_MISMATCH",
+    "BRIDGE_ARGUMENTS_INVALID",
+})
+
+
+def _personal_library_refusal_code(exc_type: type[BaseException], code: str) -> str | None:
+    try:
+        from .personal_delivery import _PERSONAL_MCP_ERROR_CODES as personal_codes
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"vip_fvs.personal_delivery", "personal_delivery"}:
+            raise
+        personal_codes = _PERSONAL_MCP_ERROR_CODES_FALLBACK
+
+    if exc_type is KeyError:
+        return code if code == "LIBRARY_NOT_FOUND" else None
+    if exc_type is ValueError and code != "LIBRARY_NOT_FOUND":
+        return code if code in personal_codes else None
+    return None
+
+
+def _image_reference_refusal_code(exc_type: type[BaseException], code: str) -> str | None:
+    if exc_type is PermissionError:
+        return code if code in _IMAGE_REFERENCE_PERMISSION_CODES else None
+    if exc_type is ValueError:
+        from .reference_admission import _ALLOWED_PUBLIC_ERROR_CODES
+
+        allowed = _ALLOWED_PUBLIC_ERROR_CODES | _IMAGE_REFERENCE_EXTRA_VALUE_CODES
+        return code if code in allowed else None
+    return None
+
+
+def _project_public_refusal_code(exc: Exception, *, tool_name: str | None) -> str | None:
+    """Project intentional public refusal exceptions using governed domain contracts."""
+    if len(exc.args) != 1 or type(exc.args[0]) is not str:
+        return None
+    code = exc.args[0]
+    if tool_name in _PERSONAL_LIBRARY_TOOLS:
+        return _personal_library_refusal_code(type(exc), code)
+    if tool_name == "search_by_image":
+        return _image_reference_refusal_code(type(exc), code)
+    return None
+
+
+def _extract_bundle_budget(bundle: object) -> int | None:
+    if not isinstance(bundle, dict):
+        return None
+    budget = bundle.get("budget")
+    max_resp = budget.get("max_serialized_response_bytes") if isinstance(budget, dict) else None
+    return max_resp if type(max_resp) is int and max_resp > 0 else None
+
+
+def _build_image_contents(images: object) -> list[types.ImageContent] | None:
+    if not isinstance(images, (list, tuple)):
+        return None
+    result: list[types.ImageContent] = []
+    for img in images:
+        if not isinstance(img, dict):
+            return None
+        data_b64 = img.get("data_base64")
+        mime_type = img.get("mime_type")
+        if type(data_b64) is not str or type(mime_type) is not str:
+            return None
+        result.append(types.ImageContent(type="image", data=data_b64, mimeType=mime_type))
+    return result
+
+
+def _format_visual_bundle(
+    payload: dict[str, Any],
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    max_resp = _extract_bundle_budget(payload["bundle"])
+    image_items = _build_image_contents(payload["images"])
+    if max_resp is None or image_items is None:
+        return _unexpected_error_result()
+    bundle_text = json.dumps(payload["bundle"], ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    content: list[types.TextContent | types.ImageContent] = [
+        types.TextContent(type="text", text=bundle_text),
+        *image_items,
+    ]
+    envelope_bytes = len(
+        json.dumps(
+            [item.model_dump(mode="json") for item in content],
+            ensure_ascii=False,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode("utf-8")
+    )
+    if envelope_bytes > max_resp:
+        return _json_result(
+            {"status": "ERROR", "error_code": "VISUAL_RAG_BUDGET_EXCEEDED", "candidates": []},
+        ), True
+    return content, False
+
+
+def _serialize_handler_payload(
+    payload: object,
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    if not isinstance(payload, dict):
+        return _unexpected_error_result()
+    if payload.get("status") == "ERROR":
+        error_code = payload.get("error_code")
+        if type(error_code) is not str or not error_code.strip():
+            return _unexpected_error_result()
+        return _json_result(payload), True
+    if "bundle" in payload and "images" in payload:
+        return _format_visual_bundle(payload)
+    return _json_result(payload), False
+
+
+def _invoke_handler(
+    handler: Any,
+    arguments: dict[str, Any],
+    *,
+    tool_name: str | None = None,
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    try:
+        payload = handler(**arguments)
+    except Exception as exc:
+        code = _project_public_refusal_code(exc, tool_name=tool_name)
+        if code is not None:
+            return _json_result({"status": "ERROR", "error_code": code}), True
+        return _unexpected_error_result()
+    try:
+        return _serialize_handler_payload(payload)
+    except Exception:
+        return _unexpected_error_result()
+
+
+def _build_server(
+    args: argparse.Namespace,
+    *,
+    video_reference_context: object | None = None,
+    local_v2_session: object | None = None,
+    personal_local_search_session: object | None = None,
+    personal_local_library_search_session: object | None = None,
+    personal_local_library_search_executor: object | None = None,
+    actual_pilot_retrieval_session: object | None = None,
+) -> Server:
+    from .cli import (
+        _load_cli_video_reference_context,
+        _product_runtime,
+        _validate_cli_dir_nofollow,
+        _validate_cli_input_file_nofollow,
+    )
+    from .semantic_index import PersistentLocalSemanticIndexEngine
+    from .source_adapter import load_multi_source_manifest
+
+    manifest_path = Path(args.manifest)
+    index_root = Path(args.index_root)
+    profile_path = Path(args.model_profile_json) if args.model_profile_json else None
+    source_manifests = tuple(Path(p) for p in (getattr(args, "source_manifest_json", ()) or ()))
+    _validate_cli_input_file_nofollow(manifest_path, "MANIFEST")
+    _validate_cli_dir_nofollow(index_root, "INDEX_ROOT")
+    if profile_path is not None:
+        _validate_cli_input_file_nofollow(profile_path, "MODEL_PROFILE")
+    for sm_path in source_manifests:
+        _validate_cli_input_file_nofollow(sm_path, "SOURCE_MANIFEST")
+
+    video_cfg_path = getattr(args, "video_config_json", None) or os.environ.get("VIP_FVS_VIDEO_CONFIG")
+    hybrid_config_path = getattr(args, "hybrid_config_json", None)
+    visual_rag_config_path = getattr(args, "visual_rag_config_json", None)
+    image_reference_config_path = getattr(args, "image_reference_config_json", None)
+    if video_cfg_path:
+        _validate_cli_input_file_nofollow(Path(video_cfg_path), "VIDEO_CONFIG")
+    if hybrid_config_path:
+        _validate_cli_input_file_nofollow(Path(hybrid_config_path), "HYBRID_CONFIG")
+    if visual_rag_config_path:
+        _validate_cli_input_file_nofollow(Path(visual_rag_config_path), "VISUAL_RAG_CONFIG")
+    if image_reference_config_path:
+        _validate_cli_input_file_nofollow(Path(image_reference_config_path), "IMAGE_REFERENCE_CONFIG")
+
+    from .trusted_discovery_context import (
+        load_trusted_video_config,
+        resolve_process_local_real_eg2_bundle,
+        validate_real_eg2_startup_flags,
+    )
+
+    from .actual_pilot_search_transport import (
+        build_actual_pilot_video_search_handler,
+        validate_actual_pilot_retrieval_ambiguity,
+    )
+    actual_pilot_selected = validate_actual_pilot_retrieval_ambiguity(args)
+    local_v2_selected = bool(getattr(args, "local_v2_selected", False))
+    if local_v2_selected and any(getattr(args, name, None) is not None for name in (
+        "real_eg2_model_root", "real_eg2_receipt_json", "expected_real_eg2_receipt_sha256",
+    )):
+        raise ValueError("LOCAL_V2_AND_LEGACY_REAL_EG2_ARE_AMBIGUOUS")
+    real_eg2_cfg = validate_real_eg2_startup_flags(
+        model_root=getattr(args, "real_eg2_model_root", None),
+        receipt_path=getattr(args, "real_eg2_receipt_json", None),
+        expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
+    )
+    legacy_fake_embedder = (
+        (bool(args.fake_embedder) or local_v2_selected or actual_pilot_selected)
+        if hasattr(args, "fake_embedder")
+        else (real_eg2_cfg is None)
+    )
+    if legacy_fake_embedder and real_eg2_cfg is not None:
+        raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
+    if not legacy_fake_embedder and real_eg2_cfg is None:
+        raise ValueError("RUNTIME_MODE_REQUIRED")
+    if real_eg2_cfg is not None and profile_path is not None:
+        raise ValueError("FAKE_AND_REAL_EG2_MODE_AMBIGUOUS")
+    hybrid_runtime = None
+    real_video_runtime = None
+    if real_eg2_cfg is not None:
+        bundle = resolve_process_local_real_eg2_bundle(real_eg2_cfg)
+        runtime = bundle.point_local_runtime()
+        hybrid_runtime = bundle.point_runtime
+        real_video_runtime = bundle.video_runtime
+    else:
+        runtime, _ = _product_runtime(argparse.Namespace(
+            fake_embedder=True, model_profile_json=profile_path, model_root=None,
+            model_identity=None, model_revision=None, weights_sha256=None,
+            pilot_authorization=None, output_root=None,
+            image_reference_mode=False,
+        ), index_operation=False)
+    resolved_video_reference_context = (
+        video_reference_context
+        if video_reference_context is not None
+        else getattr(args, "video_reference_context", None)
+    )
+    if (resolved_video_reference_context is None and real_eg2_cfg is None
+            and legacy_fake_embedder and getattr(runtime, "fake", False)):
+        resolved_video_reference_context = _load_cli_video_reference_context()
+    active_generation_spec = None
+    semantic_space = runtime.semantic_space
+    video_config = (
+        load_trusted_video_config(video_cfg_path, real_eg2_runtime=real_video_runtime)
+        if video_cfg_path
+        else None
+    )
+    from .video_reference_session import VideoReferenceSessionHistory
+
+    video_session_history = VideoReferenceSessionHistory()
+    handlers = build_product_handlers(
+        video_config=video_config,
+        hybrid_runtime=hybrid_runtime,
+        index_root=index_root,
+        manifest=load_multi_source_manifest(manifest_path),
+        runtime=runtime,
+        semantic_space=semantic_space,
+        engine=PersistentLocalSemanticIndexEngine(),
+        expected_attestation_sha256=getattr(args, "expected_attestation_sha256", None),
+        allow_verified_multi_occurrence_attribution=bool(
+            getattr(args, "attribute_verified_occurrences", False)
+        ),
+        source_manifest_paths=source_manifests,
+        hybrid_config_path=getattr(args, "hybrid_config_json", None),
+        visual_rag_config=getattr(args, "visual_rag_config_json", None),
+        image_reference_config=getattr(args, "image_reference_config_json", None),
+        active_generation_spec=active_generation_spec,
+        session_history={},
+        video_reference_context=resolved_video_reference_context,
+        video_reference_session_history=video_session_history,
+        local_v2_session=local_v2_session,
+        personal_local_search_session=personal_local_search_session,
+        personal_local_library_search_session=personal_local_library_search_session,
+        personal_local_library_search_executor=personal_local_library_search_executor,
+    )
+    if actual_pilot_retrieval_session is not None:
+        handlers["search_actual_pilot_video"] = build_actual_pilot_video_search_handler(
+            actual_pilot_retrieval_session,
+        )
+    return _make_server(
+        handlers, session_transport=_SUPPORTED_HISTORY_TRANSPORT,
+        personal_local_search_session=personal_local_search_session,
+        personal_local_library_search_session=personal_local_library_search_session,
+        actual_pilot_retrieval_session=actual_pilot_retrieval_session,
+    )
+
+
+def _open_personal_local_library_search_from_transport_args(args: object):
+    """Compatibility wrapper for the shared reopen-only transport opener."""
+    try:
+        from .personal_local_search_transport import (
+            open_personal_local_library_search_from_transport_args,
+        )
+    except ModuleNotFoundError as exc:
+        if exc.name not in {
+            "vip_fvs.personal_local_search_transport",
+            "personal_local_search_transport",
+        }:
+            raise
+        lib_fields = (
+            "personal_local_library_search_authorization_record",
+            "expected_personal_local_library_search_authorization_sha256",
+            "personal_local_library_model_root",
+            "personal_local_library_model_revision",
+            "personal_local_library_weights_sha256",
+            "personal_local_library_processor_digest",
+            "personal_local_model_owner_socket",
+            "personal_local_model_owner_release_json",
+        )
+        if all(getattr(args, name, None) is None for name in lib_fields):
+            return None, None
+        raise
+
+    return open_personal_local_library_search_from_transport_args(args)
+
+
+async def _serve(server: Server) -> None:
+    async with stdio_server() as (read_stream, write_stream):
+        await server.run(read_stream, write_stream, server.create_initialization_options())
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", required=True)
+    parser.add_argument("--index-root", required=True)
+    parser.add_argument("--fake-embedder", action="store_true", default=False,
+                        help="require deterministic synthetic runtime; models are never loaded")
+    parser.add_argument("--real-eg2-model-root", default=None)
+    parser.add_argument("--real-eg2-receipt-json", default=None)
+    parser.add_argument("--expected-real-eg2-receipt-sha256", default=None)
+    parser.add_argument("--model-profile-json",
+                        help="trusted local synthetic profile used to bind the index")
+    parser.add_argument("--source-manifest-json", action="append", default=[])
+    parser.add_argument("--attribute-verified-occurrences", action="store_true", default=False)
+    parser.add_argument("--expected-attestation-sha256", default=None)
+    parser.add_argument("--hybrid-config-json", default=None)
+    parser.add_argument("--image-reference-config-json", default=None)
+    parser.add_argument("--video-config-json", default=None)
+    parser.add_argument("--visual-rag-config-json", default=None)
+    try:
+        from .local_v2_session import add_local_v2_startup_arguments, open_local_v2_from_transport_args
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"vip_fvs.local_v2_session", "local_v2_session"}:
+            raise
+
+        def add_local_v2_startup_arguments(p: object) -> None:
+            p.add_argument("--local-v2-selected", action="store_true", default=False)
+            p.add_argument("--local-v2-config", default=None)
+            p.add_argument("--expected-local-v2-config-sha256", default=None)
+
+        def open_local_v2_from_transport_args(parsed: object):
+            if (
+                not getattr(parsed, "local_v2_selected", False)
+                and getattr(parsed, "local_v2_config", None) is None
+                and getattr(parsed, "expected_local_v2_config_sha256", None) is None
+            ):
+                return None
+            raise ModuleNotFoundError("No module named 'vip_fvs.local_v2_session'", name="vip_fvs.local_v2_session")
+
+    try:
+        from .personal_local_search_transport import (
+            add_personal_local_library_search_startup_arguments,
+            add_personal_local_search_startup_arguments,
+            open_personal_local_search_from_transport_args,
+        )
+    except ModuleNotFoundError as exc:
+        if exc.name not in {
+            "vip_fvs.personal_local_search_transport",
+            "personal_local_search_transport",
+        }:
+            raise
+
+        def add_personal_local_search_startup_arguments(p: object) -> None:
+            p.add_argument("--personal-local-search-session-authorization", default=None)
+            p.add_argument("--expected-personal-local-search-session-authorization-sha256", default=None)
+            p.add_argument("--personal-local-search-startup", default=None)
+            p.add_argument("--personal-local-search-completion", default=None)
+
+        def add_personal_local_library_search_startup_arguments(p: object) -> None:
+            p.add_argument("--personal-local-library-search-authorization-record", default=None)
+            p.add_argument("--expected-personal-local-library-search-authorization-sha256", default=None)
+            p.add_argument("--personal-local-library-model-root", default=None)
+            p.add_argument("--personal-local-library-model-revision", default=None)
+            p.add_argument("--personal-local-library-weights-sha256", default=None)
+            p.add_argument("--personal-local-library-processor-digest", default=None)
+            p.add_argument("--personal-local-model-owner-socket", default=None)
+            p.add_argument("--personal-local-model-owner-release-json", default=None)
+
+        def open_personal_local_search_from_transport_args(parsed: object):
+            fields = (
+                "personal_local_search_session_authorization",
+                "expected_personal_local_search_session_authorization_sha256",
+                "personal_local_search_startup",
+                "personal_local_search_completion",
+            )
+            if all(getattr(parsed, name, None) is None for name in fields):
+                return None
+            raise ModuleNotFoundError(
+                "No module named 'vip_fvs.personal_local_search_transport'",
+                name="vip_fvs.personal_local_search_transport",
+            )
+
+    from .actual_pilot_search_transport import (
+        add_actual_pilot_retrieval_startup_arguments,
+        open_actual_pilot_retrieval_from_transport_args,
+    )
+    add_local_v2_startup_arguments(parser)
+    add_personal_local_search_startup_arguments(parser)
+    add_personal_local_library_search_startup_arguments(parser)
+    add_actual_pilot_retrieval_startup_arguments(parser)
+    args = parser.parse_args(argv)
+    local_v2_session = None
+    personal_local_search_session = None
+    personal_local_library_search_session = None
+    actual_pilot_retrieval_session = None
+    try:
+        local_v2_session = open_local_v2_from_transport_args(args)
+        personal_local_search_session = open_personal_local_search_from_transport_args(args)
+        (personal_local_library_search_session,
+         personal_local_library_search_executor) = _open_personal_local_library_search_from_transport_args(args)
+        actual_pilot_retrieval_session = open_actual_pilot_retrieval_from_transport_args(args)
+        asyncio.run(_serve(_build_server(
+            args, local_v2_session=local_v2_session,
+            personal_local_search_session=personal_local_search_session,
+            personal_local_library_search_session=personal_local_library_search_session,
+            personal_local_library_search_executor=personal_local_library_search_executor,
+            actual_pilot_retrieval_session=actual_pilot_retrieval_session,
+        )))
+        return 0
+    except Exception:
+        sys.stderr.write("MCP_SERVER_STARTUP_FAILED\n")
+        sys.stderr.flush()
+        return 2
+    finally:
+        if local_v2_session is not None:
+            local_v2_session.close()
+        if personal_local_search_session is not None:
+            personal_local_search_session.close()
+        if personal_local_library_search_session is not None:
+            personal_local_library_search_session.close()
+        if actual_pilot_retrieval_session is not None:
+            actual_pilot_retrieval_session.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

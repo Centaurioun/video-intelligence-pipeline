@@ -1,0 +1,334 @@
+"""Shared-service parity tests for W3 MCP tools (video + hybrid point retrieval)."""
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from tests.vip_fvs.integration.test_video_serving import _persist_admitted_synthetic_revision
+from tests.vip_fvs.integration.test_w2_trust_challenges import _setup_fixture
+from vip_fvs.mcp_tools import build_product_handlers
+from vip_fvs.point_metadata_snapshot import (
+    build_point_metadata_snapshot,
+    materialize_point_lexical_sidecar,
+)
+from vip_fvs.source_adapter import MultiSourceManifest, _canonical_manifest_bytes, _manifest_body
+
+
+def test_w3_mcp_hybrid_point_parity_with_cli_and_shared_service(monkeypatch, capsys, tmp_path):
+    import vip_fvs.cli as cli
+
+    context, scope, records, _paths, m_dig, _att = _setup_fixture(tmp_path, schema_version=1)
+    sm_doc = {
+        "records": list(context.inventory_payloads[0].source_records),
+        "revision_ids": [scope.revision_id],
+    }
+    sm_bytes = _canonical_manifest_bytes(sm_doc)
+    import hashlib
+    from gate0.identity import opaque_id
+
+    sm_digest = hashlib.sha256(sm_bytes).hexdigest()
+    source_manifest_path = tmp_path / "source_manifest.json"
+    source_manifest_path.write_bytes(sm_bytes)
+
+    sm_artifact_id = opaque_id("artifact", {"type": "source_manifest.json", "digest": sm_digest})
+    bound_entry = replace(
+        context.manifest.entries[0],
+        inventory_artifact_id=sm_artifact_id,
+        inventory_payload_digest=sm_digest,
+    )
+    bound_entries = (bound_entry,)
+    bound_manifest_body = _manifest_body(bound_entries)
+    bound_manifest_digest = hashlib.sha256(_canonical_manifest_bytes(bound_manifest_body)).hexdigest()
+    bound_manifest_body["manifest_digest"] = bound_manifest_digest
+    bound_manifest = MultiSourceManifest(bound_entries, bound_manifest_digest)
+    from vip_fvs.multi_source_index import _manifest_binding, _persist_manifest_binding
+
+    _persist_manifest_binding(
+        context.index_root,
+        _manifest_binding(bound_manifest, scope.generation_id, scope.semantic_space_id),
+    )
+    context = replace(context, manifest=bound_manifest)
+
+    snapshot = build_point_metadata_snapshot(scope, records, manifest_digest=bound_manifest_digest)
+    sidecar_dir = tmp_path / "sidecars"
+    sidecar_path = sidecar_dir / "points.fts5.sqlite"
+    materialize_point_lexical_sidecar(
+        context,
+        snapshot,
+        expected_snapshot_sha256=snapshot.snapshot_digest,
+        sidecar_path=sidecar_path,
+        storage_root=sidecar_dir,
+    )
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_bytes(_canonical_manifest_bytes(bound_manifest_body))
+
+    handlers = build_product_handlers(
+        index_root=context.index_root,
+        manifest=bound_manifest,
+        runtime=context.runtime,
+        semantic_space=context.semantic_space,
+        engine=context.engine,
+        allow_verified_multi_occurrence_attribution=True,
+        source_manifest_paths=(source_manifest_path,),
+        point_metadata_snapshot=snapshot,
+        expected_point_snapshot_sha256=snapshot.snapshot_digest,
+        derived_storage_root=sidecar_dir,
+        point_sidecar_path=sidecar_path,
+    )
+    assert "search_hybrid" in handlers
+    mcp_out = handlers["search_hybrid"](query="arabesque", top_k=5, per_query_top_k=2)
+
+    # Compare with CLI output
+    hybrid_cfg = tmp_path / "hybrid_trust.json"
+    hybrid_cfg.write_text(
+        json.dumps({
+            "expected_snapshot_sha256": snapshot.snapshot_digest,
+            "derived_storage_root": str(sidecar_dir),
+            "sidecar_path": str(sidecar_path),
+            "snapshot": {
+                "schema_id": snapshot.schema_id,
+                "manifest_digest": snapshot.manifest_digest,
+                "expected_attestation_sha256": snapshot.expected_attestation_sha256,
+                "snapshot_digest": snapshot.snapshot_digest,
+                "scope": scope.__dict__,
+                "records": [r.__dict__ for r in snapshot.records],
+            },
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("VIP_FVS_HYBRID_CONFIG", str(hybrid_cfg))
+    monkeypatch.setattr(cli, "_product_runtime", lambda *_a, **_kw: (context.runtime, None))
+    rc = cli.main([
+        "query-multi",
+        "--manifest", str(manifest_path),
+        "--source-manifest-json", str(source_manifest_path),
+        "--attribute-verified-occurrences",
+        "--index-root", str(context.index_root),
+        "--query", "arabesque",
+        "--top-k", "5",
+        "--per-query-top-k", "2",
+        "--hybrid",
+    ])
+    assert rc == 0
+    cli_out = json.loads(capsys.readouterr().out)
+
+    assert mcp_out["status"] == cli_out["status"] == "HYBRID"
+    assert mcp_out["representation_kind"] == cli_out["representation_kind"] == "POINT"
+    assert mcp_out["metadata_snapshot_id"] == cli_out["metadata_snapshot_id"]
+    assert len(mcp_out["candidates"]) == len(cli_out["candidates"]) == 3
+    for mcp_cand, cli_cand in zip(mcp_out["candidates"], cli_out["candidates"]):
+        assert mcp_cand["source_revision_id"] == cli_cand["source_revision_id"]
+        assert mcp_cand["occurrence_id"] == cli_cand["occurrence_id"]
+        assert mcp_cand["source_sample_pts"] == cli_cand["source_sample_pts"]
+        assert mcp_cand["source_timebase_num"] == cli_cand["source_timebase_num"]
+        assert mcp_cand["source_timebase_den"] == cli_cand["source_timebase_den"]
+        assert mcp_cand["selected_stream_index"] == cli_cand["selected_stream_index"]
+        assert mcp_cand["channel_ranks"] == cli_cand["channel_ranks"]
+        assert mcp_cand["evidence_class"] == cli_cand["evidence_class"] == "MATCHED"
+        assert mcp_cand["binding_eligible"] is cli_cand["binding_eligible"] is False
+
+
+def test_search_mcp_projects_availability_evidence_without_changing_retrieval(tmp_path):
+    from vip_fvs.discovery_service import DiscoveryRequest, discover
+    from vip_fvs.mcp_tools import build_search_tool
+
+    context, scope, _records, _paths, _manifest_digest, _attestation = _setup_fixture(
+        tmp_path, schema_version=1,
+    )
+    for evidence, public_state in (
+        ("AVAILABLE", "AVAILABLE"),
+        ("UNAVAILABLE", "UNAVAILABLE"),
+        ("NOT_OBSERVED", "UNKNOWN"),
+    ):
+        evidence_context = replace(
+            context, source_availability_by_revision={scope.revision_id: evidence},
+        )
+        direct = discover(DiscoveryRequest(query="arabesque", top_k=5), context=evidence_context)
+        projected = build_search_tool(evidence_context)("arabesque", top_k=5)
+        assert projected["status"] == direct.status
+        assert len(projected["candidates"]) == len(direct.candidates)
+        for actual, public in zip(direct.candidates, projected["candidates"]):
+            assert public["rank"] == actual.rank
+            assert public["source_availability"] == public_state
+            assert public["source_availability_evidence"] == actual.source_availability == evidence
+
+
+def test_authorized_missing_original_is_observed_without_changing_direct_or_mcp_results(tmp_path):
+    from dataclasses import replace
+    from vip_fvs.discovery_service import DiscoveryRequest, discover, resolve_candidate_reference
+    from vip_fvs.mcp_tools import build_search_tool
+    from vip_fvs.source_playback_policy import SourcePlaybackAuthorization
+
+    context, scope, _records, _paths, _manifest_digest, _attestation = _setup_fixture(
+        tmp_path, schema_version=1,
+    )
+    original = context.manifest.entries[0].source_path
+    retained_generated_source = tmp_path / "retained-generated-source.bin"
+    original.rename(retained_generated_source)
+    assert retained_generated_source.is_file() and not original.exists()
+
+    egress_digest = "2" * 64
+    policy = SourcePlaybackAuthorization(
+        policy_decision_id="synthetic_playback_policy",
+        revision_scope=(scope.revision_id,), purpose="SOURCE_PLAYBACK",
+        sensitivity_consent="SYNTHETIC", allowed_artifact_types=("source_media",),
+        provider_model_boundary="LOCAL_ONLY", retention_class="SOURCE_REFERENCE",
+        expires_at="2099-01-01T00:00:00Z", revocation_ref=None,
+        egress_manifest_digest=egress_digest, decision="ALLOW", effective_at_use=True,
+    )
+    authorized = replace(
+        context,
+        source_playback_policy_resolver=lambda revision_id: policy if revision_id == scope.revision_id else None,
+        source_playback_egress_manifest_digest=egress_digest,
+    )
+    direct = discover(DiscoveryRequest(query="arabesque", top_k=5), context=authorized)
+    projected = build_search_tool(authorized)("arabesque", top_k=5)
+
+    assert direct.candidates
+    assert direct.candidates[0].source_availability == "UNAVAILABLE"
+    assert projected["status"] == direct.status
+    assert len(projected["candidates"]) == len(direct.candidates)
+    for actual, public in zip(direct.candidates, projected["candidates"]):
+        assert public["rank"] == actual.rank
+        assert public["source_availability"] == "UNAVAILABLE"
+        assert public["source_availability_evidence"] == "UNAVAILABLE"
+        direct_hit = resolve_candidate_reference(authorized, actual.candidate_ref).candidate
+        mcp_hit = resolve_candidate_reference(authorized, public["candidate_ref"]).candidate
+        assert (direct_hit.revision_id, direct_hit.occurrence_id, direct_hit.source_sample_pts,
+                direct_hit.source_timebase_num, direct_hit.source_timebase_den,
+                direct_hit.selected_stream_index) == (
+            mcp_hit.revision_id, mcp_hit.occurrence_id, mcp_hit.source_sample_pts,
+            mcp_hit.source_timebase_num, mcp_hit.source_timebase_den,
+            mcp_hit.selected_stream_index,
+        )
+        assert not any("path" in key.lower() or "locator" in key.lower() or "playback" in key.lower()
+                       for key in public)
+    assert retained_generated_source.is_file()
+
+
+def test_authorized_accessibility_does_not_claim_currentness_or_grant_playback(tmp_path):
+    from dataclasses import replace
+    from vip_fvs.discovery_service import DiscoveryRequest, discover, resolve_candidate_source_playback
+    from vip_fvs.source_playback_policy import SourcePlaybackAuthorization
+
+    context, scope, _records, _paths, _manifest_digest, _attestation = _setup_fixture(
+        tmp_path, schema_version=1,
+    )
+    egress_digest = "2" * 64
+    policy = SourcePlaybackAuthorization(
+        policy_decision_id="synthetic_playback_policy",
+        revision_scope=(scope.revision_id,), purpose="SOURCE_PLAYBACK",
+        sensitivity_consent="SYNTHETIC", allowed_artifact_types=("source_media",),
+        provider_model_boundary="LOCAL_ONLY", retention_class="SOURCE_REFERENCE",
+        expires_at="2099-01-01T00:00:00Z", revocation_ref=None,
+        egress_manifest_digest=egress_digest, decision="ALLOW", effective_at_use=True,
+    )
+    authorized = replace(
+        context,
+        source_playback_policy_resolver=lambda revision_id: policy if revision_id == scope.revision_id else None,
+        source_playback_egress_manifest_digest=egress_digest,
+    )
+    first = discover(DiscoveryRequest(query="arabesque", top_k=5), context=authorized)
+    assert first.candidates and first.candidates[0].source_availability == "AVAILABLE"
+    original = context.manifest.entries[0].source_path
+    retained_generated_source = tmp_path / "retained-original-source.bin"
+    original.rename(retained_generated_source)
+    original.write_bytes(b"changed generated source bytes")
+
+    changed = discover(DiscoveryRequest(query="arabesque", top_k=5), context=authorized)
+    assert changed.candidates and changed.candidates[0].source_availability == "AVAILABLE"
+    assert [candidate.rank for candidate in changed.candidates] == [candidate.rank for candidate in first.candidates]
+    assert retained_generated_source.is_file()
+    with pytest.raises(ValueError, match="SOURCE_PLAYBACK_UNAVAILABLE"):
+        resolve_candidate_source_playback(authorized, changed.candidates[0].candidate_ref)
+
+
+def test_unauthorized_source_availability_is_not_probed(tmp_path, monkeypatch):
+    from vip_fvs.discovery_service import DiscoveryRequest, discover
+    from vip_fvs.mcp_tools import build_search_tool
+
+    context, scope, _records, _paths, _manifest_digest, _attestation = _setup_fixture(
+        tmp_path, schema_version=1,
+    )
+    import vip_fvs.source_adapter as source_adapter
+
+    probes = []
+
+    def forbidden_probe(_path):
+        probes.append(_path)
+        raise AssertionError("unauthorized source availability probe")
+
+    monkeypatch.setattr(source_adapter, "_observe_source_availability_nofollow", forbidden_probe)
+    direct = discover(DiscoveryRequest(query="arabesque", top_k=5), context=context)
+    projected = build_search_tool(context)("arabesque", top_k=5)
+
+    assert not probes
+    assert direct.candidates and direct.candidates[0].source_availability == "NOT_OBSERVED"
+    assert projected["candidates"][0]["source_availability"] == "UNKNOWN"
+    assert projected["candidates"][0]["source_availability_evidence"] == "NOT_OBSERVED"
+
+
+def test_w3_mcp_video_serving_parity_with_cli(capsys, tmp_path):
+    import vip_fvs.cli as cli
+    from vip_fvs.local_semantic import fake_text_embedder, resolve_synthetic_eg2_runtime
+
+    index_root = tmp_path / "video_index"
+    profile, identity, trust = _persist_admitted_synthetic_revision(index_root)
+    runtime = resolve_synthetic_eg2_runtime(
+        profile=profile,
+        text_encoder=fake_text_embedder,
+        video_encoder=lambda _windows: None,
+    )
+
+    from tests.vip_fvs.integration.test_w2_trust_challenges import _setup_fixture
+
+    pt_dir = tmp_path / "pt"
+    pt_dir.mkdir(parents=True, exist_ok=True)
+    context, _scope, _records, _paths, _m_dig, _att = _setup_fixture(pt_dir, schema_version=1)
+    handlers = build_product_handlers(
+        index_root=context.index_root,
+        manifest=context.manifest,
+        runtime=context.runtime,
+        semantic_space=context.semantic_space,
+        engine=context.engine,
+        video_config={
+            "index_root": index_root,
+            "generation_id": identity.video_generation_id,
+            "revision_id": identity.video_revision_id,
+            "admission_receipt_sha256": trust.admission_receipt_sha256,
+            "runtime": runtime,
+        },
+    )
+    assert "search_video" in handlers
+    mcp_out = handlers["search_video"](query="a dancer turns", top_k=5)
+
+    rc = cli.main([
+        "query-video",
+        "--query", "a dancer turns",
+        "--index-root", str(index_root),
+        "--generation-id", identity.video_generation_id,
+        "--revision-id", identity.video_revision_id,
+        "--admission-receipt-sha256", trust.admission_receipt_sha256,
+        "--runtime-profile", profile.profile_id,
+    ])
+    assert rc == 0
+    cli_out = json.loads(capsys.readouterr().out)
+
+    assert mcp_out["status"] == cli_out["status"] == "OK"
+    assert mcp_out["representation_kind"] == cli_out["representation_kind"] == "VIDEO_WINDOW"
+    assert mcp_out["generation_id"] == cli_out["generation_id"]
+    assert mcp_out["revision_id"] == cli_out["revision_id"]
+    assert len(mcp_out["hits"]) == len(cli_out["hits"])
+    for mcp_hit, cli_hit in zip(mcp_out["hits"], cli_out["hits"]):
+        assert mcp_hit["source_sha256"] == cli_hit["source_sha256"]
+        assert mcp_hit["stream_index"] == cli_hit["stream_index"]
+        assert mcp_hit["start_pts"] == cli_hit["start_pts"]
+        assert mcp_hit["end_pts_exclusive"] == cli_hit["end_pts_exclusive"]
+        assert mcp_hit["timebase_num"] == cli_hit["timebase_num"]
+        assert mcp_hit["timebase_den"] == cli_hit["timebase_den"]
+        assert mcp_hit["window_fingerprint"] == cli_hit["window_fingerprint"]
+        assert mcp_hit["evidence_class"] == cli_hit["evidence_class"] == "MATCHED"
+        assert mcp_hit["binding_eligible"] is cli_hit["binding_eligible"] is False
