@@ -263,7 +263,12 @@ class DeliveryService(LibraryManagement):
 def resolve_playback(root, occurrence, revision, window, *, stage: Path | None = None):
     import subprocess
     from .personal_production import (
-        _assert_source_stable, _open_pinned_source, _stage_verified_copy, stream_timing,
+        _assert_source_stable,
+        _open_pinned_source,
+        _record_dev_fd_fallback,
+        _stage_verified_copy,
+        _verify_fd_sha256,
+        stream_timing,
     )
     rel = window.get("relative_path")
     if not isinstance(rel, str) or not rel:
@@ -275,20 +280,44 @@ def resolve_playback(root, occurrence, revision, window, *, stage: Path | None =
     fd, before = _open_pinned_source(path)
     copy_dir = None
     try:
-        probe_target = path
+        expected_sha256 = window.get("source_sha256")
         if stage is not None:
-            expected_sha256 = window.get("source_sha256")
             if not isinstance(expected_sha256, str) or not expected_sha256:
                 raise ValueError("STALE_PLAYBACK_SOURCE")
-            copy_dir, copy_path = _stage_verified_copy(fd, stage, expected_sha256)
-            staged_stat = os.lstat(copy_path)
-            if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
-                raise ValueError("INVALID_STAGING_FILE")
-            probe_target = copy_path
-        raw = subprocess.check_output([os.environ["VIP_FFPROBE"], "-v", "error",
-            "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
-            "-select_streams", "V:0", "-show_entries", "stream=index,time_base,start_pts,duration_ts",
-            "-of", "json", str(probe_target)], timeout=15)
+            _verify_fd_sha256(fd, expected_sha256)
+        elif isinstance(expected_sha256, str) and expected_sha256:
+            _verify_fd_sha256(fd, expected_sha256)
+
+        def run_probe(target: str, pass_fd: bool) -> bytes:
+            kwargs = {"pass_fds": (fd,)} if pass_fd else {}
+            if pass_fd:
+                os.lseek(fd, 0, os.SEEK_SET)
+            return subprocess.check_output(
+                [
+                    os.environ["VIP_FFPROBE"], "-v", "error",
+                    "-protocol_whitelist", "file",
+                    "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
+                    "-select_streams", "V:0",
+                    "-show_entries", "stream=index,time_base,start_pts,duration_ts",
+                    "-of", "json", target,
+                ],
+                timeout=15,
+                **kwargs,
+            )
+
+        try:
+            raw = run_probe(f"/dev/fd/{fd}", True)
+        except subprocess.CalledProcessError:
+            if stage is not None:
+                _record_dev_fd_fallback("resolve_playback")
+                copy_dir, copy_path = _stage_verified_copy(fd, stage, expected_sha256)
+                staged_stat = os.lstat(copy_path)
+                if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
+                    raise ValueError("INVALID_STAGING_FILE")
+                raw = run_probe(str(copy_path), False)
+            else:
+                raw = run_probe(str(path), False)
+
         stream, = json.loads(raw)["streams"]
         tb, start, end = stream_timing(stream)
         if (stream["index"] != window["stream_index"] or not start <= window["start_pts"] < end

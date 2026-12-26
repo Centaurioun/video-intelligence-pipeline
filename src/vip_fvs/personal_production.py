@@ -160,6 +160,48 @@ def _assert_source_stable(fd: int, expected: tuple[int, int, int, int]) -> None:
         raise ValueError("SOURCE_REVISION_CHANGED")
 
 
+_DEV_FD_FALLBACK_LOCK = None
+_DEV_FD_FALLBACK_COUNTS: dict[str, int] = {}
+
+
+def _record_dev_fd_fallback(operation: str) -> int:
+    """Increment and log a structured counter when /dev/fd/{fd} falls back to staging."""
+    import logging
+    import threading
+
+    global _DEV_FD_FALLBACK_LOCK
+    if _DEV_FD_FALLBACK_LOCK is None:
+        _DEV_FD_FALLBACK_LOCK = threading.Lock()
+    with _DEV_FD_FALLBACK_LOCK:
+        count = _DEV_FD_FALLBACK_COUNTS.get(operation, 0) + 1
+        _DEV_FD_FALLBACK_COUNTS[operation] = count
+    logging.getLogger(__name__).warning(
+        "dev_fd_fallback_triggered operation=%s fallback_count=%d",
+        operation,
+        count,
+    )
+    return count
+
+
+def _verify_fd_sha256(fd: int, expected_sha256: str) -> None:
+    """Verify full streaming SHA-256 on a pinned FD in memory and rewind to offset 0."""
+    import hashlib
+    import os
+
+    if not isinstance(expected_sha256, str) or not expected_sha256:
+        raise ValueError("SOURCE_REVISION_CHANGED")
+    os.lseek(fd, 0, os.SEEK_SET)
+    digest = hashlib.sha256()
+    while True:
+        chunk = os.read(fd, 1 << 20)
+        if not chunk:
+            break
+        digest.update(chunk)
+    if digest.hexdigest() != expected_sha256:
+        raise ValueError("SOURCE_REVISION_CHANGED")
+    os.lseek(fd, 0, os.SEEK_SET)
+
+
 def _stage_verified_copy(fd: int, stage: Path, expected_sha256: str):
     import hashlib
     import os
@@ -522,31 +564,39 @@ def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_
         declared.append(dict(inventory_ordinal=ordinal, occurrence_id=entry.occurrence_id,
                               source_revision_id=entry.source_revision_id,
                               source_sha256=entry.sha256, authorization_ref=reference))
-    for members in groups.values():
-        first = members[0]
-        for member in members[1:]:
-            verify_source_revision(root, member)
-        for window in decode_windows(root, first, stage, cancelled):
-            temporal = {k: getattr(window, k) for k in ("stream_index", "start_pts",
-                        "end_pts_exclusive", "timebase_num", "timebase_den")}
-            fingerprint = ordered_video_window_fingerprint(window)
-            bindings = []
-            for member in members:
-                binding = dict(occurrence_id=member.occurrence_id,
-                               source_revision_id=member.source_revision_id,
-                               authorization_ref=reference)
-                binding["temporal_binding_sha256"] = temporal_binding_sha256(
-                    window_fingerprint=fingerprint, source_sha256=member.sha256,
-                    **binding, **temporal)
-                bindings.append(binding)
-            expected.append(dict(expected_ordinal=len(expected), window_fingerprint=fingerprint,
-                                 source_sha256=first.sha256, construction_id=CONSTRUCTION,
-                                 sampling_policy_id=SAMPLING, sampling_policy_version=1,
-                                 occurrence_bindings=tuple(bindings), **temporal))
-            units.append(VideoWindowUnit(first, window, tuple(bindings)))
-            if preview_sink is not None and window.frames:
-                frame = window.frames[0]
-                raw = frame.payload.read() if hasattr(frame.payload, "read") else frame.payload
-                preview_sink(entry=first, window=window, frame=frame, raw_bytes=raw)
+    from contextlib import nullcontext
+
+    batch_ctx = (
+        preview_sink.batch_write()
+        if preview_sink is not None and callable(getattr(preview_sink, "batch_write", None))
+        else nullcontext()
+    )
+    with batch_ctx:
+        for members in groups.values():
+            first = members[0]
+            for member in members[1:]:
+                verify_source_revision(root, member)
+            for window in decode_windows(root, first, stage, cancelled):
+                temporal = {k: getattr(window, k) for k in ("stream_index", "start_pts",
+                            "end_pts_exclusive", "timebase_num", "timebase_den")}
+                fingerprint = ordered_video_window_fingerprint(window)
+                bindings = []
+                for member in members:
+                    binding = dict(occurrence_id=member.occurrence_id,
+                                   source_revision_id=member.source_revision_id,
+                                   authorization_ref=reference)
+                    binding["temporal_binding_sha256"] = temporal_binding_sha256(
+                        window_fingerprint=fingerprint, source_sha256=member.sha256,
+                        **binding, **temporal)
+                    bindings.append(binding)
+                expected.append(dict(expected_ordinal=len(expected), window_fingerprint=fingerprint,
+                                     source_sha256=first.sha256, construction_id=CONSTRUCTION,
+                                     sampling_policy_id=SAMPLING, sampling_policy_version=1,
+                                     occurrence_bindings=tuple(bindings), **temporal))
+                units.append(VideoWindowUnit(first, window, tuple(bindings)))
+                if preview_sink is not None and window.frames:
+                    frame = window.frames[0]
+                    raw = frame.payload.read() if hasattr(frame.payload, "read") else frame.payload
+                    preview_sink(entry=first, window=window, frame=frame, raw_bytes=raw)
     return VideoBuildSpec(*production_profile(), tuple(declared), tuple(expected),
                           qualification_mode="PERSONAL_LOCAL"), tuple(units)

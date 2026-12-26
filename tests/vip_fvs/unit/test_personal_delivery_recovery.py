@@ -177,9 +177,11 @@ def test_resolve_playback_o1_hardlink_and_stage(tmp_path: Path, monkeypatch: pyt
     }).encode()
 
     seen_cmd = []
+    seen_kwargs = []
 
-    def fake_check_output(cmd, timeout=15):
+    def fake_check_output(cmd, timeout=15, **kwargs):
         seen_cmd.append(cmd)
+        seen_kwargs.append(kwargs)
         return probe_out
 
     monkeypatch.setenv("VIP_FFPROBE", "/usr/bin/false")
@@ -209,7 +211,9 @@ def test_resolve_playback_o1_hardlink_and_stage(tmp_path: Path, monkeypatch: pyt
         "timebase_den": 1000,
     }
     assert len(seen_cmd) == 1
-    assert str(stage_dir) in seen_cmd[0][-1]
+    assert seen_cmd[0][-1].startswith("/dev/fd/")
+    assert len(seen_kwargs[0].get("pass_fds", ())) == 1
+    assert list(stage_dir.iterdir()) == []
 
 
 def test_resolve_playback_refuses_symlink(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
