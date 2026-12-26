@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -119,25 +120,45 @@ def _install_fake_torch_and_transformers(
 def test_open_authentic_session_direct_call_hashes_weights_once_and_fails_closed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    from persistent_local_index import embedding
+
     model_dir = tmp_path / "direct_model"
     weights_digest, _ = _make_siglip2_bundle(model_dir, b"authentic-direct-weights")
     monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", weights_digest)
 
-    weight_hash_calls: list[str] = []
-    orig_digest_file = model_space.digest_file
+    events: list[str] = []
+    orig_digest = local_model._digest_and_stat_file_nofollow
+    orig_load = siglip2_native._load_authentic_transformers
+    orig_open = siglip2_native.open_authentic_siglip2_session
 
-    def _counting_digest(path: Path) -> str:
+    def _tracking_digest(path: Path, missing_code: str = "MODEL_ASSET_NOT_FOUND"):
         if Path(path).name == "model.safetensors":
-            weight_hash_calls.append(Path(path).name)
-        return orig_digest_file(path)
+            events.append("weights")
+        return orig_digest(path, missing_code=missing_code)
 
-    monkeypatch.setattr(model_space, "digest_file", _counting_digest)
+    def _tracking_load(root: Path, device: str):
+        events.append("load")
+        return orig_load(root, device)
+
+    def _tracking_open(*args, **kwargs):
+        events.append("enter_authentic")
+        return orig_open(*args, **kwargs)
+
+    monkeypatch.setattr(local_model, "_digest_and_stat_file_nofollow", _tracking_digest)
+    monkeypatch.setattr(siglip2_native, "_load_authentic_transformers", _tracking_load)
+    monkeypatch.setattr(siglip2_native, "open_authentic_siglip2_session", _tracking_open)
     _install_fake_torch_and_transformers(monkeypatch)
 
-    session = open_authentic_siglip2_session(model_root=model_dir.resolve(), device="cpu")
+    session = orig_open(model_root=model_dir.resolve(), device="cpu")
     assert session.authentic is True
     assert session.is_loader_issued is True
-    assert weight_hash_calls == ["model.safetensors"]
+    assert events == ["weights", "load", "weights"]
+
+    events.clear()
+    leased_session = embedding.load_session(model_dir.resolve(), weights_digest, device="cpu")
+    assert leased_session.authentic is True
+    assert leased_session.is_loader_issued is True
+    assert events == ["weights", "enter_authentic", "load", "weights"]
 
 
 def test_open_authentic_session_rejects_forged_verified_open_token(tmp_path: Path) -> None:
@@ -374,5 +395,141 @@ def test_live_verified_open_lease_rejects_mismatched_target_operation_and_double
                 model_root=root_a.resolve(), device="cpu", _verified_open=swapped_token
             )
     assert consumed == [weights_a]
+
+
+def _invoke_authentic_entrypoint(entrypoint: str, root: Path, digest: str):
+    from persistent_local_index import embedding
+
+    if entrypoint == "direct":
+        return open_authentic_siglip2_session(model_root=root, device="cpu")
+    if entrypoint == "load_authentic_siglip2":
+        return siglip2_native.load_authentic_siglip2(root, "cpu")
+    return embedding.load_session(root, digest, device="cpu")
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("direct", "model.safetensors", "MODEL_WEIGHTS_DIGEST_MISMATCH"),
+        ("direct", "tokenizer_config.json", "MODEL_PROCESSOR_DIGEST_MISMATCH"),
+        ("load_authentic_siglip2", "model.safetensors", "MODEL_WEIGHTS_DIGEST_MISMATCH"),
+        ("load_authentic_siglip2", "config.json", "MODEL_PROCESSOR_DIGEST_MISMATCH"),
+        ("embedding.load_session", "model.safetensors", "MODEL_WEIGHTS_DIGEST_MISMATCH"),
+        ("embedding.load_session", "preprocessor_config.json", "MODEL_PROCESSOR_DIGEST_MISMATCH"),
+    ],
+)
+def test_mid_load_asset_mutation_fails_closed_without_issuing_capability(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: tuple[str, str, str]
+) -> None:
+    entrypoint, target_asset, expected_error = case
+    model_dir = tmp_path / f"mid_load_{entrypoint.replace('.', '_')}_{target_asset}"
+    weights_digest, _ = _make_siglip2_bundle(model_dir, b"authentic-mid-load-weights")
+    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", weights_digest)
+
+    issued_sessions: list[object] = []
+    orig_cls = siglip2_native.AuthenticSiglip2Session
+
+    def _recording_session(*args, **kwargs):
+        session = orig_cls(*args, **kwargs)
+        issued_sessions.append(session)
+        return session
+
+    def _mutating_load(root: Path, _device: str):
+        (Path(root) / target_asset).write_bytes(b"mutated-during-transformers-load")
+        return object(), object()
+
+    monkeypatch.setattr(siglip2_native, "AuthenticSiglip2Session", _recording_session)
+    monkeypatch.setattr(siglip2_native, "_load_authentic_transformers", _mutating_load)
+
+    with pytest.raises(ValueError, match=expected_error):
+        _invoke_authentic_entrypoint(entrypoint, model_dir.resolve(), weights_digest)
+    assert issued_sessions == []
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("direct", "symlink", "MODEL_ASSET_SYMLINK_REFUSED"),
+        ("direct", "hardlink", "MODEL_ASSET_HARDLINK_REFUSED"),
+        ("embedding.load_session", "symlink", "MODEL_ASSET_SYMLINK_REFUSED"),
+        ("embedding.load_session", "hardlink", "MODEL_ASSET_HARDLINK_REFUSED"),
+    ],
+)
+def test_symlink_or_hardlink_weights_refused_before_transformers_load(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: tuple[str, str, str]
+) -> None:
+    entrypoint, link_kind, expected_error = case
+    model_dir = tmp_path / f"link_{entrypoint.replace('.', '_')}_{link_kind}"
+    weights_bytes = b"authentic-link-test-weights"
+    weights_digest, _ = _make_siglip2_bundle(model_dir, weights_bytes)
+    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", weights_digest)
+
+    weights_path = model_dir / "model.safetensors"
+    if link_kind == "symlink":
+        external = tmp_path / f"external_{entrypoint}_{link_kind}.safetensors"
+        external.write_bytes(weights_bytes)
+        weights_path.unlink()
+        weights_path.symlink_to(external)
+    else:
+        os.link(weights_path, tmp_path / f"alias_{entrypoint}_{link_kind}.safetensors")
+
+    load_calls: list[tuple[Path, str]] = []
+    monkeypatch.setattr(
+        siglip2_native,
+        "_load_authentic_transformers",
+        lambda root, device: load_calls.append((root, device)) or (object(), object()),
+    )
+
+    with pytest.raises(ValueError, match=expected_error):
+        _invoke_authentic_entrypoint(entrypoint, model_dir.resolve(), weights_digest)
+    assert load_calls == []
+
+
+def test_mid_load_symlink_swap_and_eloop_fail_closed_and_recover_after_restore(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import errno
+
+    model_dir = tmp_path / "mid_load_symlink_recovery"
+    weights_bytes = b"authentic-recoverable-weights"
+    weights_digest, _ = _make_siglip2_bundle(model_dir, weights_bytes)
+    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", weights_digest)
+
+    external = tmp_path / "external_same_bytes.safetensors"
+    external.write_bytes(weights_bytes)
+
+    def _symlink_swap_load(root: Path, _device: str):
+        weights_path = Path(root) / "model.safetensors"
+        weights_path.unlink()
+        weights_path.symlink_to(external)
+        return object(), object()
+
+    monkeypatch.setattr(siglip2_native, "_load_authentic_transformers", _symlink_swap_load)
+    with pytest.raises(ValueError, match="MODEL_ASSET_SYMLINK_REFUSED:model.safetensors"):
+        open_authentic_siglip2_session(model_root=model_dir.resolve(), device="cpu")
+
+    # Restore valid regular file and confirm clean recovery.
+    weights_path = model_dir / "model.safetensors"
+    weights_path.unlink()
+    weights_path.write_bytes(weights_bytes)
+    _install_fake_torch_and_transformers(monkeypatch)
+    monkeypatch.undo()
+    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", weights_digest)
+    _install_fake_torch_and_transformers(monkeypatch)
+    session = open_authentic_siglip2_session(model_root=model_dir.resolve(), device="cpu")
+    assert session.authentic is True
+    assert session.is_loader_issued is True
+
+    # Simulate race where os.open(..., O_NOFOLLOW) raises ELOOP after lstat.
+    def _raise_eloop(*_args, **_kwargs):
+        raise OSError(errno.ELOOP, "Too many levels of symbolic links")
+
+    monkeypatch.setattr(local_model.os, "open", _raise_eloop)
+    with pytest.raises(ValueError, match="MODEL_ASSET_SYMLINK_REFUSED:model.safetensors"):
+        local_model._digest_and_stat_file_nofollow(
+            weights_path, missing_code="MODEL_WEIGHTS_NOT_FOUND"
+        )
+
+
 
 

@@ -81,11 +81,12 @@ def require_device(device: str) -> str:
 
 
 def _digest_file(path: Path) -> str:
-    hasher = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            hasher.update(chunk)
-    return hasher.hexdigest()
+    from .local_model import _digest_and_stat_file_nofollow
+
+    digest, _ = _digest_and_stat_file_nofollow(
+        path, missing_code="MODEL_WEIGHTS_NOT_FOUND"
+    )
+    return digest
 
 
 def _load_adapter(model_root: Path, expected_weights_sha256: str):
@@ -111,8 +112,6 @@ def _verify_session_weights(
     if _get_active_verified_open() is not None:
         raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
     weights = model_root / "model.safetensors"
-    if not weights.is_file():
-        raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
     stat_before = _weights_stat_identity(weights)
     if _digest_file(weights) != expected_weights_sha256:
         raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")

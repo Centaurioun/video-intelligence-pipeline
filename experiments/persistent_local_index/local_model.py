@@ -9,22 +9,28 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import errno
 import hashlib
 import inspect
 import json
 import os
 import re
+import stat
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterator, Mapping
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
 from .model_space import (
     PROCESSOR_ASSETS,
     SIGLIP2_BASE_PROCESSOR_ASSETS,
     V1_PROCESSOR_ASSETS,
+    canonical_json,
     digest_processor_assets,
 )
+
+_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
@@ -63,9 +69,82 @@ class _VerifiedOpenContext:
     _lease: _VerifiedOpenLeaseState | None = field(default=None, repr=False, compare=False)
 
 
-def _weights_stat_identity(path: Path) -> tuple[int, int, int, int, int]:
-    st = os.stat(path)
+def _assert_regular_single_link_stat(
+    st: os.stat_result, path: Path
+) -> tuple[int, int, int, int, int]:
+    if stat.S_ISLNK(st.st_mode):
+        raise ValueError(f"MODEL_ASSET_SYMLINK_REFUSED:{path.name}")
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError(f"MODEL_ASSET_NOT_REGULAR:{path.name}")
+    if st.st_nlink != 1:
+        raise ValueError(f"MODEL_ASSET_HARDLINK_REFUSED:{path.name}")
     return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+def _lstat_regular_single_link(
+    path: Path, missing_code: str = "MODEL_ASSET_NOT_FOUND"
+) -> tuple[int, int, int, int, int]:
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError as exc:
+        raise ValueError(missing_code) from exc
+    except OSError as exc:
+        raise ValueError(f"MODEL_ASSET_UNREADABLE:{path.name}") from exc
+    return _assert_regular_single_link_stat(st, path)
+
+
+def _weights_stat_identity(path: Path) -> tuple[int, int, int, int, int]:
+    return _lstat_regular_single_link(Path(path), missing_code="MODEL_WEIGHTS_NOT_FOUND")
+
+
+def _open_regular_file_nofollow(path: Path, missing_code: str) -> int:
+    try:
+        return os.open(os.fspath(path), os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC)
+    except FileNotFoundError as exc:
+        raise ValueError(missing_code) from exc
+    except OSError as exc:
+        if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)}:
+            raise ValueError(f"MODEL_ASSET_SYMLINK_REFUSED:{path.name}") from exc
+        raise ValueError(f"MODEL_ASSET_UNREADABLE:{path.name}") from exc
+
+
+def _digest_and_stat_file_nofollow(
+    path: Path, missing_code: str = "MODEL_ASSET_NOT_FOUND"
+) -> tuple[str, tuple[int, int, int, int, int]]:
+    target = Path(path)
+    _lstat_regular_single_link(target, missing_code=missing_code)
+    fd = _open_regular_file_nofollow(target, missing_code)
+    try:
+        stat_before = _assert_regular_single_link_stat(os.fstat(fd), target)
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        hasher = hashlib.sha256()
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            hasher.update(chunk)
+    stat_after = _lstat_regular_single_link(target, missing_code=missing_code)
+    if stat_after != stat_before:
+        raise ValueError(f"MODEL_ASSET_IDENTITY_CHANGED:{target.name}")
+    return hasher.hexdigest(), stat_after
+
+
+def _digest_processor_assets_nofollow(
+    model_root: Path, asset_names: Sequence[str]
+) -> str:
+    root = Path(model_root)
+    items = [
+        {
+            "name": name,
+            "sha256": _digest_and_stat_file_nofollow(
+                root / name, missing_code=f"PROCESSOR_ASSET_MISSING:{name}"
+            )[0],
+        }
+        for name in sorted(asset_names)
+    ]
+    payload = canonical_json({"identity_mapping": "vip-processor-assets-v1", "assets": items})
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _get_active_verified_open() -> Any:

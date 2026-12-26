@@ -636,3 +636,76 @@ def test_caller_constructed_authentic_session_has_no_loader_capability(tmp_path:
     )
     assert session.authentic is True
     assert session.is_loader_issued is False
+
+
+def _make_authentic_synthetic_root(root: Path, weights: bytes) -> str:
+    from persistent_local_index import model_space
+
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "model.safetensors").write_bytes(weights)
+    for name in model_space.SIGLIP2_BASE_PROCESSOR_ASSETS:
+        (root / name).write_bytes(f"synthetic:{name}".encode())
+    return hashlib.sha256(weights).hexdigest()
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("model.safetensors", "MODEL_WEIGHTS_DIGEST_MISMATCH"),
+        ("config.json", "MODEL_PROCESSOR_DIGEST_MISMATCH"),
+    ],
+)
+def test_open_authentic_session_revalidates_after_transformers_load(
+    monkeypatch, tmp_path: Path, case: tuple[str, str]
+):
+    from persistent_local_index import siglip2_native
+
+    target_asset, expected_error = case
+    model_dir = tmp_path / f"post_load_{target_asset}"
+    digest = _make_authentic_synthetic_root(model_dir, b"authentic-post-load-weights")
+    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", digest)
+
+    def _mutating_load(root: Path, _device: str):
+        (Path(root) / target_asset).write_bytes(b"tampered-mid-load")
+        return object(), object()
+
+    monkeypatch.setattr(siglip2_native, "_load_authentic_transformers", _mutating_load)
+
+    with pytest.raises(ValueError, match=expected_error):
+        open_authentic_siglip2_session(model_root=model_dir.resolve(), device="cpu")
+
+
+@pytest.mark.parametrize("link_kind", ["symlink", "hardlink"])
+def test_open_authentic_session_rejects_linked_weights_before_load(
+    monkeypatch, tmp_path: Path, link_kind: str
+):
+    import os
+    from persistent_local_index import siglip2_native
+
+    model_dir = tmp_path / f"linked_{link_kind}"
+    weights_bytes = b"authentic-linked-weights"
+    digest = _make_authentic_synthetic_root(model_dir, weights_bytes)
+    monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", digest)
+
+    weights_path = model_dir / "model.safetensors"
+    if link_kind == "symlink":
+        target = tmp_path / "external_weights.safetensors"
+        target.write_bytes(weights_bytes)
+        weights_path.unlink()
+        weights_path.symlink_to(target)
+        expected_error = "MODEL_ASSET_SYMLINK_REFUSED"
+    else:
+        os.link(weights_path, tmp_path / "hardlink_weights.safetensors")
+        expected_error = "MODEL_ASSET_HARDLINK_REFUSED"
+
+    load_calls: list[tuple[Path, str]] = []
+    monkeypatch.setattr(
+        siglip2_native,
+        "_load_authentic_transformers",
+        lambda root, device: load_calls.append((root, device)) or (object(), object()),
+    )
+
+    with pytest.raises(ValueError, match=expected_error):
+        siglip2_native.load_authentic_siglip2(model_dir.resolve(), "cpu")
+    assert load_calls == []
+
