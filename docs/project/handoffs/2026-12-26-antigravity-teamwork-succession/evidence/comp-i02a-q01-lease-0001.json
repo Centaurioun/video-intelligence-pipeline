@@ -1,0 +1,17 @@
+{
+  "attempt_budget": 1,
+  "attempts_used": 1,
+  "attempts_used_before_run": 0,
+  "authorization": "VIP-COMPLETION-RUL-013 refined by VIP-COMPLETION-RUL-014",
+  "candidate_commit": "e1f41b043b684b537605b9bd81bc954fb0f5770e",
+  "candidate_tree": "127ee1de38380e1df00bdf8be6facebf020bf49f",
+  "exclusive_scope": [
+    "one Q01 execution attempt for tests/vip_fvs/unit/test_personal_library_registry.py",
+    "campaign scratch /Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0001"
+  ],
+  "receipt": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02a-q01-receipt-0001.md",
+  "run_id": "COMP-I02A-Q01-0001",
+  "state": "RELEASED_AFTER_ONE_IMPORT_COLLECTION_ERROR",
+  "worktree": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/comp-i02a",
+  "writer": "Controller / current Codex session 01a2b0b4-3bfb-7ed0-943a-68fb38c89de5"
+}

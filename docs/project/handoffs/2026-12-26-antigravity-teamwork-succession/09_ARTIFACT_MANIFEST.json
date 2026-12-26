@@ -289,9 +289,10 @@
     "VIP-COMPLETION-OWNER-DIRECTIVE-002",
     "VIP-COMPLETION-OWNER-DIRECTIVE-002A"
   ],
-  "pinned_rc03_contribution": {
+  "rc03_source_ref": {
+    "branch": "codex/vip-rc03-rc02-preserving-figma-integration",
     "commit": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
-    "qualification": "pinned contribution baseline; not a claim about current moving branch tip",
+    "qualification": "pinned contribution baseline and current observed remote tip at receipt time",
     "tree": "3f1c7ba818cb37867ff4d153a2f0643fa822a26c"
   },
   "remote_artifacts": [
@@ -396,9 +397,19 @@
       "sha256": "764c293667aafa1ab393f85341871d4964814c041674f49656268ef54c98e9cc"
     },
     {
+      "bytes": 876,
+      "path": "evidence/comp-i02a-q01-lease-0001.json",
+      "sha256": "32859a5b62c7222b47fbb82b138dd6a8967420d3b5a10c701827e0c7c8a7a04a"
+    },
+    {
       "bytes": 3659,
       "path": "evidence/comp-i02a-q01-prep-0001.md",
       "sha256": "137107ebee5206de49556a4381fc8817a2caec97b7dbd823829439569a0d5eb3"
+    },
+    {
+      "bytes": 3932,
+      "path": "evidence/comp-i02a-q01-prep-addendum-0001.md",
+      "sha256": "a241cbdb03b7d004b215d8d6c994f92dcbafcb0edef34f0742901fc21dab9b1b"
     },
     {
       "bytes": 6719,
@@ -521,6 +532,11 @@
       "sha256": "915d5bbe1b5f4b45aebb6c864bea173fa2348a90d04d74fb9fc4eae79f2bd1e0"
     },
     {
+      "bytes": 29236,
+      "path": "evidence/exchange-register.jsonl",
+      "sha256": "fed9bdacb44a55ccc5e1b9de0b352ea734c15c6f131128ef0bb802f24d9807a2"
+    },
+    {
       "bytes": 638,
       "path": "evidence/i02b1-r01-green-0001.command-record.txt",
       "sha256": "6dc09be65c3a385d8f37a851903ab0970b996ffb4ea2a03668206485f8e8c7ea"
@@ -599,6 +615,31 @@
       "bytes": 4932,
       "path": "evidence/l02-first-slice-plan-0001.md",
       "sha256": "434994d5539fe0d9cefb6bdb5946829978484a93b319c3ebf63139c9fb641fbe"
+    },
+    {
+      "bytes": 923,
+      "path": "evidence/q01-run-0001.command-record.txt",
+      "sha256": "88e2c1467a44c3b6c8119fa942a498c153393a9ecc83ef48d4b718a5762cf174"
+    },
+    {
+      "bytes": 1539,
+      "path": "evidence/q01-run-0001.stdout.txt",
+      "sha256": "35b17709a001db903a5b4015316de67e5177cced3d27b4a1b809b7ac74a671b8"
+    },
+    {
+      "bytes": 741,
+      "path": "evidence/q01-run-0002.command-record.txt",
+      "sha256": "b825077e2c8dec2fd4e8c16ea9e003a77ffda6d9d5e2f09d82dbb118efe1f48a"
+    },
+    {
+      "bytes": 86,
+      "path": "evidence/q01-run-0002.stderr.txt",
+      "sha256": "70e8694f1858802388625aa24e06f4567fe4b27e667ee5370d3a0554ee7924ff"
+    },
+    {
+      "bytes": 185,
+      "path": "evidence/q01-run-0002.stdout.txt",
+      "sha256": "bd877fef4a6118d6eda9eabe71e1ea79bfce44eb75dd2942c7e0c3bf52e269b5"
     },
     {
       "bytes": 5210,

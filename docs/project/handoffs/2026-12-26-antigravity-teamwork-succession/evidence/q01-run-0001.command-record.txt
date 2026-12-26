@@ -1,0 +1,27 @@
+Controller-recorded command from the execution tool invocation (not a post-run system shell audit log):
+
+WT=/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/comp-i02a
+PY=/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python
+SCRATCH=/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0001
+cd "$WT" || exit 1
+/bin/zsh -c '
+  ulimit -t 60 || exit 1
+  exec /opt/homebrew/bin/timeout \
+    --signal=TERM \
+    --kill-after=5s \
+    115s \
+    /usr/bin/env -i \
+      PATH=/opt/homebrew/bin:/usr/bin:/bin \
+      PYTHONDONTWRITEBYTECODE=1 \
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+      PYTHONNOUSERSITE=1 \
+      PYTHONPATH="$1/src" \
+      "$2" -m pytest \
+        -q \
+        -p no:cacheprovider \
+        --basetemp="$3" \
+        "$1/tests/vip_fvs/unit/test_personal_library_registry.py"
+' q01 "$WT" "$PY" "$SCRATCH"
+status=$?
+printf 'Q01_EXIT_CODE=%s\n' "$status"
+exit "$status"
