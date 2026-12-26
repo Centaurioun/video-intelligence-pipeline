@@ -794,6 +794,102 @@ def build_visual_evidence_tool(
     return inspect_visual_evidence_tool
 
 
+def _first_present(mapping: Mapping[str, object], primary: str, fallback: str) -> object:
+    value = mapping.get(primary)
+    return mapping.get(fallback) if value is None else value
+
+
+def _record_point_retrieval_candidate(
+    session_history: dict[str | tuple[str, str], dict[str, object]],
+    *,
+    query: str,
+    idx: int,
+    cand: object,
+    point_generation_id: str | None,
+    point_semantic_space_id: str | None,
+) -> None:
+    if not isinstance(cand, Mapping):
+        return
+    key = cand.get("point_key")
+    if not isinstance(key, str) or not key:
+        return
+    _store_session_retrieval_history(session_history, key, {
+        "generation_id": cand.get("generation_id") or point_generation_id,
+        "semantic_space_id": cand.get("semantic_space_id") or point_semantic_space_id,
+        "point_key": key,
+        "source_revision_id": cand.get("source_revision_id"),
+        "occurrence_id": cand.get("occurrence_id"),
+        "selected_stream_index": cand.get("selected_stream_index"),
+        "source_sample_pts": cand.get("source_sample_pts"),
+        "timebase_num": _first_present(cand, "timebase_num", "source_timebase_num"),
+        "timebase_den": _first_present(cand, "timebase_den", "source_timebase_den"),
+        "original_query": query,
+        "rank": cand.get("rank", idx),
+        "rrf_score": _first_present(cand, "rrf_score", "score"),
+        "dense_score": cand.get("dense_score"),
+        "channel_ranks": cand.get("channel_ranks", ()),
+        "exact_term_matches": cand.get("exact_term_matches", ()),
+        "exact_term_provenance": cand.get("exact_term_provenance", ()),
+    })
+
+
+def _single_occurrence_binding(occ_bindings: object) -> Mapping[str, object] | None:
+    if not isinstance(occ_bindings, (list, tuple)) or len(occ_bindings) != 1:
+        return None
+    first = occ_bindings[0]
+    return first if isinstance(first, Mapping) else None
+
+
+def _resolve_video_hit_history_identity(
+    hit: Mapping[str, object],
+    window_fingerprint: str,
+) -> tuple[str | tuple[str, str], str | None, object, object]:
+    occ_bindings = hit.get("occurrence_bindings", ())
+    single_binding = _single_occurrence_binding(occ_bindings)
+    fallback_rev = single_binding.get("source_revision_id") if single_binding is not None else None
+    occ_id = hit.get("occurrence_id")
+    if not isinstance(occ_id, str) or not occ_id:
+        occ_id = single_binding.get("occurrence_id") if single_binding is not None else None
+    if isinstance(occ_id, str) and occ_id:
+        src_rev_id = hit.get("source_revision_id") or fallback_rev
+        return (window_fingerprint, occ_id), occ_id, src_rev_id, occ_bindings
+    return window_fingerprint, None, None, occ_bindings
+
+
+def _record_video_retrieval_hit(
+    session_history: dict[str | tuple[str, str], dict[str, object]],
+    *,
+    query: str,
+    idx: int,
+    hit: object,
+) -> None:
+    if not isinstance(hit, Mapping):
+        return
+    window_fingerprint = hit.get("window_fingerprint")
+    if not isinstance(window_fingerprint, str) or not window_fingerprint:
+        return
+    history_key, occ_id, src_rev_id, occ_bindings = _resolve_video_hit_history_identity(
+        hit, window_fingerprint
+    )
+    _store_session_retrieval_history(session_history, history_key, {
+        "generation_id": hit.get("generation_id"),
+        "index_revision_id": hit.get("revision_id"),
+        "video_space_id": hit.get("video_space_id"),
+        "profile_fingerprint": hit.get("profile_fingerprint"),
+        "window_fingerprint": window_fingerprint,
+        "source_revision_id": src_rev_id,
+        "occurrence_id": occ_id,
+        "occurrence_bindings": occ_bindings,
+        "original_query": query,
+        "rank": hit.get("rank", idx),
+        "rrf_score": None,
+        "dense_score": hit.get("score"),
+        "channel_ranks": (("VIDEO_DENSE", hit.get("rank", idx)),),
+        "exact_term_matches": (),
+        "exact_term_provenance": (),
+    })
+
+
 def _record_session_retrieval_hits(
     session_history: dict[str | tuple[str, str], dict[str, object]],
     *,
@@ -806,88 +902,16 @@ def _record_session_retrieval_hits(
     if status in {"ERROR", "UNAVAILABLE", "NO_MATCH", "ABSTAIN"}:
         return
     for idx, cand in enumerate(response.get("candidates", ()), start=1):
-        if not isinstance(cand, Mapping):
-            continue
-        key = cand.get("point_key")
-        if not isinstance(key, str) or not key:
-            continue
-        tb_num = cand.get("timebase_num")
-        if tb_num is None:
-            tb_num = cand.get("source_timebase_num")
-        tb_den = cand.get("timebase_den")
-        if tb_den is None:
-            tb_den = cand.get("source_timebase_den")
-        rrf_score = cand.get("rrf_score")
-        if rrf_score is None:
-            rrf_score = cand.get("score")
-        _store_session_retrieval_history(session_history, key, {
-            "generation_id": cand.get("generation_id") or point_generation_id,
-            "semantic_space_id": cand.get("semantic_space_id") or point_semantic_space_id,
-            "point_key": key,
-            "source_revision_id": cand.get("source_revision_id"),
-            "occurrence_id": cand.get("occurrence_id"),
-            "selected_stream_index": cand.get("selected_stream_index"),
-            "source_sample_pts": cand.get("source_sample_pts"),
-            "timebase_num": tb_num,
-            "timebase_den": tb_den,
-            "original_query": query,
-            "rank": cand.get("rank", idx),
-            "rrf_score": rrf_score,
-            "dense_score": cand.get("dense_score"),
-            "channel_ranks": cand.get("channel_ranks", ()),
-            "exact_term_matches": cand.get("exact_term_matches", ()),
-            "exact_term_provenance": cand.get("exact_term_provenance", ()),
-        })
-    for idx, hit in enumerate(response.get("hits", ()), start=1):
-        if not isinstance(hit, Mapping):
-            continue
-        window_fingerprint = hit.get("window_fingerprint")
-        if not isinstance(window_fingerprint, str) or not window_fingerprint:
-            continue
-        occ_bindings = hit.get("occurrence_bindings", ())
-        single_binding = (
-            occ_bindings[0]
-            if isinstance(occ_bindings, (list, tuple))
-            and len(occ_bindings) == 1
-            and isinstance(occ_bindings[0], Mapping)
-            else None
+        _record_point_retrieval_candidate(
+            session_history,
+            query=query,
+            idx=idx,
+            cand=cand,
+            point_generation_id=point_generation_id,
+            point_semantic_space_id=point_semantic_space_id,
         )
-        direct_occ_id = hit.get("occurrence_id")
-        if isinstance(direct_occ_id, str) and direct_occ_id:
-            occ_id: str | None = direct_occ_id
-            src_rev_id = hit.get("source_revision_id") or (
-                single_binding.get("source_revision_id") if single_binding is not None else None
-            )
-            history_key: str | tuple[str, str] = (window_fingerprint, occ_id)
-        elif (
-            single_binding is not None
-            and isinstance(single_binding.get("occurrence_id"), str)
-            and single_binding["occurrence_id"]
-        ):
-            occ_id = single_binding["occurrence_id"]
-            src_rev_id = hit.get("source_revision_id") or single_binding.get("source_revision_id")
-            history_key = (window_fingerprint, occ_id)
-        else:
-            occ_id = None
-            src_rev_id = None
-            history_key = window_fingerprint
-        _store_session_retrieval_history(session_history, history_key, {
-            "generation_id": hit.get("generation_id"),
-            "index_revision_id": hit.get("revision_id"),
-            "video_space_id": hit.get("video_space_id"),
-            "profile_fingerprint": hit.get("profile_fingerprint"),
-            "window_fingerprint": window_fingerprint,
-            "source_revision_id": src_rev_id,
-            "occurrence_id": occ_id,
-            "occurrence_bindings": occ_bindings,
-            "original_query": query,
-            "rank": hit.get("rank", idx),
-            "rrf_score": None,
-            "dense_score": hit.get("score"),
-            "channel_ranks": (("VIDEO_DENSE", hit.get("rank", idx)),),
-            "exact_term_matches": (),
-            "exact_term_provenance": (),
-        })
+    for idx, hit in enumerate(response.get("hits", ()), start=1):
+        _record_video_retrieval_hit(session_history, query=query, idx=idx, hit=hit)
 
 
 def _store_session_retrieval_history(

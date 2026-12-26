@@ -155,16 +155,52 @@ def test_production_encoder_contract(monkeypatch, tmp_path):
         prod.open_encoder(ProductionConfig("PERSONAL_LOCAL", tmp_path))
 
 
+def _assert_duplicate_occurrence_hit(result):
+    assert len(result["hits"]) == 1
+    hit = result["hits"][0]
+    assert hit["binding_eligible"] is False
+    assert hit["occurrence_id"] is None
+    assert hit["source_revision_id"] is None
+    assert hit["relative_path"] == ""
+    assert len(hit["occurrence_bindings"]) == 2
+    assert len({b["occurrence_id"] for b in hit["occurrence_bindings"]}) == 2
+
+
+def _assert_reuse_and_invalidation(index, root, inventory, jobs, job_id, source):
+    from vip_fvs.personal_library_inventory import scan_inventory
+    from vip_fvs.personal_library_publication import reuse_current
+
+    pending = jobs.begin_preparation(root.library_id)
+    assert reuse_current(index, root, inventory, jobs, pending)
+    assert jobs.get(pending.job_id).state == "COMPLETE"
+    assert jobs.checkpoint_refs(pending.job_id) == jobs.checkpoint_refs(job_id)
+    pending = jobs.begin_preparation(root.library_id)
+    (source / "new.mp4").write_bytes(b"changed")
+    assert not reuse_current(index, root, scan_inventory(root), jobs, pending)
+    assert jobs.get(pending.job_id).state == "PREPARING"
+
+
 def test_profile_duplicate_occurrences_and_revalidation(tmp_path, monkeypatch):
     import shutil
-    for tool in ("ffmpeg", "ffprobe"):
-        monkeypatch.setenv("VIP_" + tool.upper(), shutil.which(tool))
-    import shutil
     import subprocess
+    import tempfile
     from dataclasses import replace
+    from pathlib import Path
     from vip_fvs import personal_production as prod
     from vip_fvs.personal_library_inventory import InventoryRoot, scan_inventory
-    from persistent_local_index.video_persistence import build_video_identity
+    from persistent_local_index.video_persistence import (
+        build_video_identity,
+        open_video_revision,
+        video_revision_paths,
+    )
+    from vip_fvs.personal_model_controller import PersonalModelController
+    from vip_fvs.personal_library_indexing import live_index_execution, execute_video_index_job, finish_video_index_job
+    from vip_fvs.personal_library_jobs import JobStore
+    from vip_fvs.personal_library_publication import publish, completed_generation, search
+    from vip_fvs.personal_model_client import PersonalModelExecutionClient
+
+    for tool in ("ffmpeg", "ffprobe"):
+        monkeypatch.setenv("VIP_" + tool.upper(), shutil.which(tool))
     source = tmp_path / "source"
     source.mkdir()
     clip = source / "a.mp4"
@@ -181,16 +217,8 @@ def test_profile_duplicate_occurrences_and_revalidation(tmp_path, monkeypatch):
     assert identity.generation["qualification_mode"] == "PERSONAL_LOCAL"
     with pytest.raises(ValueError):
         prod.validate_identity(replace(identity, policy=dict(identity.policy, preprocessing_id="other")))
-    # Temporary test double only. Never install or retain these vectors.
-    from vip_fvs.personal_model_controller import PersonalModelController
-    from vip_fvs.personal_library_indexing import live_index_execution, execute_video_index_job, finish_video_index_job
-    from vip_fvs.personal_library_jobs import JobStore
-    from vip_fvs.personal_library_publication import publish, completed_generation, search
-    from vip_fvs.personal_model_client import PersonalModelExecutionClient
-    from persistent_local_index.video_persistence import video_revision_paths, open_video_revision
-    import tempfile
-    from pathlib import Path
 
+    # Temporary test double only. Never install or retain these vectors.
     class Stub:
         def request(self, request, *, timeout):
             return {"kind": "result", "result": {"vectors": [[1.] + [0.] * 767]}}
@@ -214,29 +242,13 @@ def test_profile_duplicate_occurrences_and_revalidation(tmp_path, monkeypatch):
             publish(index, root, inventory, jobs, job.job_id, identity, expected_current=None)
             client = PersonalModelExecutionClient(socket, release, client_id="query")
             try:
-                result = search(index, key, jobs, client, "example", top_k=5)
-                assert len(result["hits"]) == 1
-                hit = result["hits"][0]
-                assert hit["binding_eligible"] is False
-                assert hit["occurrence_id"] is None
-                assert hit["source_revision_id"] is None
-                assert hit["relative_path"] == ""
-                assert len(hit["occurrence_bindings"]) == 2
-                assert len({b["occurrence_id"] for b in hit["occurrence_bindings"]}) == 2
+                _assert_duplicate_occurrence_hit(search(index, key, jobs, client, "example", top_k=5))
             finally:
                 client.close()
         finally:
             controller.close()
     assert completed_generation(index, key, jobs)[1].video_space_id == identity.video_space_id
-    from vip_fvs.personal_library_publication import reuse_current
-    pending = jobs.begin_preparation(key)
-    assert reuse_current(index, root, inventory, jobs, pending)
-    assert jobs.get(pending.job_id).state == "COMPLETE"
-    assert jobs.checkpoint_refs(pending.job_id) == jobs.checkpoint_refs(job.job_id)
-    pending = jobs.begin_preparation(key)
-    (source / "new.mp4").write_bytes(b"changed")
-    assert not reuse_current(index, root, scan_inventory(root), jobs, pending)
-    assert jobs.get(pending.job_id).state == "PREPARING"
+    _assert_reuse_and_invalidation(index, root, inventory, jobs, job.job_id, source)
     jobs.close()
 
 

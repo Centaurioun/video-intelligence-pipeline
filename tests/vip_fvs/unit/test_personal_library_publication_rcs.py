@@ -89,63 +89,62 @@ def test_matrix_returns_read_only_cached_array(tmp_path):
             pub._GENERATION_CACHE.pop(key, None)
 
 
-def test_search_norm_tolerance_atol_1e6(tmp_path):
+def _inv_entry(occ_id, rev_id, relative_path, sha_char):
+    return {
+        "occurrence_id": occ_id,
+        "source_revision_id": rev_id,
+        "relative_path": relative_path,
+        "source_sha256": sha_char * 64,
+    }
+
+
+def _window_entry(window_fingerprint, expected_ordinal, start_pts, occurrence_bindings):
+    return {
+        "window_fingerprint": window_fingerprint,
+        "expected_ordinal": expected_ordinal,
+        "stream_index": 0,
+        "start_pts": start_pts,
+        "end_pts_exclusive": start_pts + 100,
+        "timebase_num": 1,
+        "timebase_den": 30,
+        "occurrence_bindings": occurrence_bindings,
+    }
+
+
+def _search_fixture(sha_char, suffix, declared_inventory, expected_coverage):
     from types import SimpleNamespace
 
-    matrix = np.array([[1.0, 0.0], [0.0, 1.0]], dtype="<f4")
-    matrix.setflags(write=False)
-
     manifest = SimpleNamespace(
-        sha256="b" * 64,
+        sha256=sha_char * 64,
         coverage_state="COMPLETE",
         excluded_occurrences=(),
     )
     identity = SimpleNamespace(
         generation={"qualification_mode": "SYNTHETIC"},
-        video_generation_id="gen-1",
-        video_revision_id="rev-1",
-        video_space_id="space-1",
-        video_policy_id="policy-1",
-        runtime_identity="rt-1",
-        declared_inventory=(
-            {
-                "occurrence_id": "occ-1",
-                "source_revision_id": "srev-1",
-                "relative_path": "a.mp4",
-                "source_sha256": "1" * 64,
-            },
-            {
-                "occurrence_id": "occ-2",
-                "source_revision_id": "srev-2",
-                "relative_path": "b.mp4",
-                "source_sha256": "2" * 64,
-            },
+        video_generation_id=f"gen-{suffix}",
+        video_revision_id=f"rev-{suffix}",
+        video_space_id=f"space-{suffix}",
+        video_policy_id=f"policy-{suffix}",
+        runtime_identity=f"rt-{suffix}",
+        declared_inventory=declared_inventory,
+        expected_coverage=expected_coverage,
+    )
+    return manifest, identity
+
+
+def test_search_norm_tolerance_atol_1e6(tmp_path):
+    matrix = np.array([[1.0, 0.0], [0.0, 1.0]], dtype="<f4")
+    matrix.setflags(write=False)
+    manifest, identity = _search_fixture(
+        "b",
+        "1",
+        (
+            _inv_entry("occ-1", "srev-1", "a.mp4", "1"),
+            _inv_entry("occ-2", "srev-2", "b.mp4", "2"),
         ),
-        expected_coverage=(
-            {
-                "window_fingerprint": "wf-2",
-                "expected_ordinal": 0,
-                "stream_index": 0,
-                "start_pts": 0,
-                "end_pts_exclusive": 100,
-                "timebase_num": 1,
-                "timebase_den": 30,
-                "occurrence_bindings": (
-                    {"occurrence_id": "occ-1", "source_revision_id": "srev-1"},
-                ),
-            },
-            {
-                "window_fingerprint": "wf-1",
-                "expected_ordinal": 1,
-                "stream_index": 0,
-                "start_pts": 100,
-                "end_pts_exclusive": 200,
-                "timebase_num": 1,
-                "timebase_den": 30,
-                "occurrence_bindings": (
-                    {"occurrence_id": "occ-2", "source_revision_id": "srev-2"},
-                ),
-            },
+        (
+            _window_entry("wf-2", 0, 0, ({"occurrence_id": "occ-1", "source_revision_id": "srev-1"},)),
+            _window_entry("wf-1", 1, 100, ({"occurrence_id": "occ-2", "source_revision_id": "srev-2"},)),
         ),
     )
 
@@ -183,130 +182,41 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         assert hit["binding_eligible"] is True
         assert isinstance(hit["score"], float)
         assert hit["rank"] == 1
-        assert hit["occurrence_bindings"] == [
-            {
-                "occurrence_id": "occ-2",
-                "source_revision_id": "srev-2",
-                "relative_path": "b.mp4",
-                "source_sha256": "2" * 64,
-            }
-        ]
+        assert hit["occurrence_bindings"] == [_inv_entry("occ-2", "srev-2", "b.mp4", "2")]
 
 
 def test_search_ranks_unique_windows_without_duplicate_crowding_and_nests_sorted_bindings(tmp_path):
-    from types import SimpleNamespace
-
     # Row 0 (high score, 2 duplicate copies), Row 1 (tied lower score, ordinal 5),
     # Row 2 (tied lower score, ordinal 2, same fingerprint prefix tie-break test),
     # Row 3 (single occurrence, highest score).
-    matrix = np.array(
-        [
-            [0.8, 0.6],
-            [0.6, 0.8],
-            [0.6, 0.8],
-            [1.0, 0.0],
-        ],
-        dtype="<f4",
-    )
+    matrix = np.array([[0.8, 0.6], [0.6, 0.8], [0.6, 0.8], [1.0, 0.0]], dtype="<f4")
     matrix.setflags(write=False)
-
-    manifest = SimpleNamespace(
-        sha256="c" * 64,
-        coverage_state="COMPLETE",
-        excluded_occurrences=(),
+    tie_bindings = (
+        {"occurrence_id": "occ-c2", "source_revision_id": "srev-c2"},
+        {"occurrence_id": "occ-c1", "source_revision_id": "srev-c1"},
     )
-    identity = SimpleNamespace(
-        generation={"qualification_mode": "SYNTHETIC"},
-        video_generation_id="gen-dup",
-        video_revision_id="rev-dup",
-        video_space_id="space-dup",
-        video_policy_id="policy-dup",
-        runtime_identity="rt-dup",
-        declared_inventory=(
-            {
-                "occurrence_id": "occ-b",
-                "source_revision_id": "srev-b",
-                "relative_path": "copy_b.mp4",
-                "source_sha256": "a" * 64,
-            },
-            {
-                "occurrence_id": "occ-a",
-                "source_revision_id": "srev-a",
-                "relative_path": "copy_a.mp4",
-                "source_sha256": "a" * 64,
-            },
-            {
-                "occurrence_id": "occ-c1",
-                "source_revision_id": "srev-c1",
-                "relative_path": "tie_1.mp4",
-                "source_sha256": "b" * 64,
-            },
-            {
-                "occurrence_id": "occ-c2",
-                "source_revision_id": "srev-c2",
-                "relative_path": "tie_2.mp4",
-                "source_sha256": "b" * 64,
-            },
-            {
-                "occurrence_id": "occ-solo",
-                "source_revision_id": "srev-solo",
-                "relative_path": "solo.mp4",
-                "source_sha256": "d" * 64,
-            },
+    manifest, identity = _search_fixture(
+        "c",
+        "dup",
+        (
+            _inv_entry("occ-b", "srev-b", "copy_b.mp4", "a"),
+            _inv_entry("occ-a", "srev-a", "copy_a.mp4", "a"),
+            _inv_entry("occ-c1", "srev-c1", "tie_1.mp4", "b"),
+            _inv_entry("occ-c2", "srev-c2", "tie_2.mp4", "b"),
+            _inv_entry("occ-solo", "srev-solo", "solo.mp4", "d"),
         ),
-        expected_coverage=(
-            {
-                "window_fingerprint": "wf-dup",
-                "expected_ordinal": 0,
-                "stream_index": 0,
-                "start_pts": 0,
-                "end_pts_exclusive": 100,
-                "timebase_num": 1,
-                "timebase_den": 30,
-                # Intentionally unsorted to verify deterministic sorting.
-                "occurrence_bindings": (
+        (
+            # Intentionally unsorted to verify deterministic sorting.
+            _window_entry(
+                "wf-dup", 0, 0,
+                (
                     {"occurrence_id": "occ-b", "source_revision_id": "srev-b"},
                     {"occurrence_id": "occ-a", "source_revision_id": "srev-a"},
                 ),
-            },
-            {
-                "window_fingerprint": "wf-tie",
-                "expected_ordinal": 5,
-                "stream_index": 0,
-                "start_pts": 100,
-                "end_pts_exclusive": 200,
-                "timebase_num": 1,
-                "timebase_den": 30,
-                "occurrence_bindings": (
-                    {"occurrence_id": "occ-c2", "source_revision_id": "srev-c2"},
-                    {"occurrence_id": "occ-c1", "source_revision_id": "srev-c1"},
-                ),
-            },
-            {
-                "window_fingerprint": "wf-tie",
-                "expected_ordinal": 2,
-                "stream_index": 0,
-                "start_pts": 200,
-                "end_pts_exclusive": 300,
-                "timebase_num": 1,
-                "timebase_den": 30,
-                "occurrence_bindings": (
-                    {"occurrence_id": "occ-c2", "source_revision_id": "srev-c2"},
-                    {"occurrence_id": "occ-c1", "source_revision_id": "srev-c1"},
-                ),
-            },
-            {
-                "window_fingerprint": "wf-solo",
-                "expected_ordinal": 3,
-                "stream_index": 0,
-                "start_pts": 300,
-                "end_pts_exclusive": 400,
-                "timebase_num": 1,
-                "timebase_den": 30,
-                "occurrence_bindings": (
-                    {"occurrence_id": "occ-solo", "source_revision_id": "srev-solo"},
-                ),
-            },
+            ),
+            _window_entry("wf-tie", 5, 100, tie_bindings),
+            _window_entry("wf-tie", 2, 200, tie_bindings),
+            _window_entry("wf-solo", 3, 300, ({"occurrence_id": "occ-solo", "source_revision_id": "srev-solo"},)),
         ),
     )
 
@@ -330,14 +240,7 @@ def test_search_ranks_unique_windows_without_duplicate_crowding_and_nests_sorted
     assert solo_hit["source_revision_id"] == "srev-solo"
     assert solo_hit["relative_path"] == "solo.mp4"
     assert solo_hit["source_sha256"] == "d" * 64
-    assert solo_hit["occurrence_bindings"] == [
-        {
-            "occurrence_id": "occ-solo",
-            "source_revision_id": "srev-solo",
-            "relative_path": "solo.mp4",
-            "source_sha256": "d" * 64,
-        }
-    ]
+    assert solo_hit["occurrence_bindings"] == [_inv_entry("occ-solo", "srev-solo", "solo.mp4", "d")]
 
     dup_hit = res["hits"][1]
     assert dup_hit["binding_eligible"] is False
@@ -346,17 +249,7 @@ def test_search_ranks_unique_windows_without_duplicate_crowding_and_nests_sorted
     assert dup_hit["relative_path"] == ""
     assert dup_hit["source_sha256"] == "a" * 64
     assert dup_hit["occurrence_bindings"] == [
-        {
-            "occurrence_id": "occ-a",
-            "source_revision_id": "srev-a",
-            "relative_path": "copy_a.mp4",
-            "source_sha256": "a" * 64,
-        },
-        {
-            "occurrence_id": "occ-b",
-            "source_revision_id": "srev-b",
-            "relative_path": "copy_b.mp4",
-            "source_sha256": "a" * 64,
-        },
+        _inv_entry("occ-a", "srev-a", "copy_a.mp4", "a"),
+        _inv_entry("occ-b", "srev-b", "copy_b.mp4", "a"),
     ]
 
