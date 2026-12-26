@@ -7,6 +7,7 @@ the returned bundle contains no editorial decision or edit plan.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 import hashlib
 import json
 import math
@@ -382,9 +383,11 @@ def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     is contributed per qualifying frame.  A malformed earlier alias is skipped
     rather than masking a later valid one, and no float/DTS value is ever coerced.
 
-    Order and duplicate multiplicity are preserved deliberately: repeated
-    presentation observations are evidence and must survive the projection.
-    Packets and a top-level ``pts_ticks`` key are never consulted here.
+    Ticks are returned in ascending presentation order with duplicate
+    multiplicity preserved deliberately: repeated presentation observations are
+    evidence and must survive the projection (Root G §3.2(7), matching
+    ``real_preview_verifier._evidence_facts``).  Packets and a top-level
+    ``pts_ticks`` key are never consulted here.
     """
     payload = probe.ffprobe_json
     try:
@@ -416,7 +419,7 @@ def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
             if tick is not None:
                 ticks.append(tick)
                 break
-    return tuple(ticks)
+    return tuple(sorted(ticks))
 
 
 def _locator_timebase(hit: Any, probe: RealSourceProbeBinding) -> None:
@@ -447,7 +450,17 @@ def _source_pts_interval(hit: Any, probe: RealSourceProbeBinding) -> dict[str, A
     following = tuple(tick for tick in observed if tick > pts)
     if not following:
         raise _refuse("SOURCE_PTS_INTERVAL_NOT_OBSERVED")
-    return {"start": pts, "end": following[0], "time_domain": "source_pts", "endpoint_semantics": "half_open"}
+    return {"start": pts, "end": min(following), "time_domain": "source_pts", "endpoint_semantics": "half_open"}
+
+
+def _display_presentation(source_pts: Mapping[str, Any], tb: Mapping[str, int]) -> dict[str, Any]:
+    """Project an exact source PTS interval into display-only presentation seconds."""
+    timebase = Fraction(tb["num"], tb["den"])
+    return {
+        "display_only": True,
+        "start_seconds": float(Fraction(source_pts["start"]) * timebase),
+        "end_seconds": float(Fraction(source_pts["end"]) * timebase),
+    }
 
 
 def _measured_timebase(authoritative: Mapping[str, Any]) -> dict[str, int]:
@@ -793,7 +806,7 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                         "index_ref": str(request.index_root), "index_digest": _sha(str(request.index_root)),
                         "input_digest": probe.source_sha256},
         "candidate": candidate, "refinement": refinement,
-        "presentation": {"display_only": True, "start_seconds": 0.0, "end_seconds": 1.0},
+        "presentation": _display_presentation(source_pts, tb),
         "dependency_digest": "0" * 64, "decision": None,
     }
     bundle = ReviewBundle.create(payload, run_id=request.attempt_id, bundle_id=payload["bundle_id"], created_at=payload["created_at"])
