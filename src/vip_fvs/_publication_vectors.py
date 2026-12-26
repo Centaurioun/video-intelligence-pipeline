@@ -96,7 +96,6 @@ def materialize_hits(identity: Any, scores: Any, rows: Any) -> list[dict[str, An
         window = identity.expected_coverage[row]
         score_val = float(scores[row])
         bindings = window["occurrence_bindings"]
-        binding_eligible = (len(bindings) == 1)
         for binding in bindings:
             occ_id = binding["occurrence_id"]
             inv = inventory_by_occ.get(occ_id, {})
@@ -118,7 +117,7 @@ def materialize_hits(identity: Any, scores: Any, rows: Any) -> list[dict[str, An
                 "relative_path": inv.get("relative_path", ""),
                 "source_sha256": inv.get("source_sha256", ""),
                 "evidence_class": "MATCHED",
-                "binding_eligible": binding_eligible,
+                "binding_eligible": False,
             })
     return raw_hits
 
