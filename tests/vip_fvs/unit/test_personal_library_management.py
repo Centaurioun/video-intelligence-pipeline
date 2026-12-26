@@ -253,12 +253,7 @@ def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
     assert captured == {"library_id": key, "query": "dance", "top_k": 10}
 
 
-def test_library_catalog_embeds_first_ordered_preview_sample_for_indexed_sources(management, monkeypatch):
-    import vip_fvs.personal_library_management as management_module
-
-    service, folder = management
-    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
-    generation = "b" * 64
+def _preview_sample_generation_fixture(generation: str):
     manifest = SimpleNamespace(sha256=generation, included_occurrence_ids=("occ-1",))
     inventory = SimpleNamespace(entries=(
         SimpleNamespace(
@@ -301,6 +296,16 @@ def test_library_catalog_embeds_first_ordered_preview_sample_for_indexed_sources
             },
         ),
     )
+    return manifest, identity, inventory
+
+
+def test_library_catalog_embeds_first_ordered_preview_sample_for_indexed_sources(management, monkeypatch):
+    import vip_fvs.personal_library_management as management_module
+
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    generation = "b" * 64
+    manifest, identity, inventory = _preview_sample_generation_fixture(generation)
     monkeypatch.setattr(
         management_module,
         "completed_generation_with_inventory",

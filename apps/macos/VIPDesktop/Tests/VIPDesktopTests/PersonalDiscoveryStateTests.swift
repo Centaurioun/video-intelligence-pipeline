@@ -184,14 +184,13 @@ extension PersonalDiscoveryStateTests {
 
     func testRequestPolicySkipsPostRequestRefreshForReadOnlyLibrarySearchOnly() {
         XCTAssertFalse(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_search))
-        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_list))
-        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_status))
-        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_create))
-        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_relink))
-        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_index))
-        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_retry))
-        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_cancel))
-        XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: .library_reconcile))
+        let refreshingOperations: [BridgeOperation] = [
+            .library_list, .library_status, .library_create, .library_relink,
+            .library_index, .library_retry, .library_cancel, .library_reconcile,
+        ]
+        for operation in refreshingOperations {
+            XCTAssertTrue(PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: operation))
+        }
     }
 
     func testMakePersonalPlaybackFailureCoversAllBackendLibraryPlaybackCodes() {

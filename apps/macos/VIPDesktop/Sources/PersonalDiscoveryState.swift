@@ -105,8 +105,9 @@ struct PersonalStatusPollBackoff: Equatable {
     private(set) var lastSnapshot: Snapshot?
 
     init(state: String? = nil, completed: Int? = nil, total: Int? = nil) {
-        if state != nil || completed != nil || total != nil {
-            lastSnapshot = Snapshot(state: state, completed: completed, total: total)
+        let snapshot = Snapshot(state: state, completed: completed, total: total)
+        if snapshot != Snapshot(state: nil, completed: nil, total: nil) {
+            lastSnapshot = snapshot
         }
     }
 
