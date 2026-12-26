@@ -155,21 +155,30 @@ def _should_retry_mps_budget(ctx: _IndexContext, exc: PersonalModelExecutionErro
     return payload_count > 1 or ctx.effective_batch_size > 1
 
 
+def _record_mps_budget_retry(ctx: _IndexContext) -> None:
+    ctx.effective_batch_size = 1
+    if ctx.diagnostics is not None:
+        ctx.diagnostics["mps_budget_retries"] = ctx.diagnostics.get("mps_budget_retries", 0) + 1
+
+
+def _transition_failed_embed_job(ctx: _IndexContext, exc: PersonalModelExecutionError) -> None:
+    if ctx.job_store.get_header(ctx.job_id).state != "RUNNING":
+        return
+    if exc.code in {"QUEUE_FULL", "RELEASE_MISMATCH", "MPS_BUDGET_EXCEEDED"}:
+        ctx.job_store.transition(ctx.job_id, "FAILED", error_code=exc.code)
+    else:
+        ctx.job_store.transition(ctx.job_id, "INTERRUPTED_UNCERTAIN")
+
+
 def _handle_embed_error(
     ctx: _IndexContext,
     exc: PersonalModelExecutionError,
     payload_count: int,
 ) -> bool:
     if _should_retry_mps_budget(ctx, exc, payload_count):
-        ctx.effective_batch_size = 1
-        if ctx.diagnostics is not None:
-            ctx.diagnostics["mps_budget_retries"] = ctx.diagnostics.get("mps_budget_retries", 0) + 1
+        _record_mps_budget_retry(ctx)
         return True
-    if ctx.job_store.get_header(ctx.job_id).state == "RUNNING":
-        if exc.code in {"QUEUE_FULL", "RELEASE_MISMATCH", "MPS_BUDGET_EXCEEDED"}:
-            ctx.job_store.transition(ctx.job_id, "FAILED", error_code=exc.code)
-        else:
-            ctx.job_store.transition(ctx.job_id, "INTERRUPTED_UNCERTAIN")
+    _transition_failed_embed_job(ctx, exc)
     return False
 
 
