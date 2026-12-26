@@ -41,7 +41,7 @@ struct ManagedLibraryReply: Decodable {
     let hits: [Hit]?
     let status: String
     let libraries: [Item]?
-    let library_id, state, job_id, coverage, availability: String?
+    let library_id, state, job_id, execution_id, coverage, availability: String?
     let completed, total, included, excluded: Int?
     let can_index: Bool?
     let generation, source_path, error_code: String?
@@ -64,6 +64,7 @@ struct ManagedLibraryReply: Decodable {
             ["IDLE", "COMPLETE", "FAILED", "CANCELLED"].contains(state ?? "")
     }
     var mayCancel: Bool { state == "PREPARING" || state == "RUNNING" || state == "QUEUED" }
+    var mayReconcile: Bool { state == "INTERRUPTED_UNCERTAIN" && job_id?.isEmpty == false }
     var summary: String {
         var parts = [state == "INTERRUPTED_UNCERTAIN" ? "Indexing interrupted. Waiting for worker confirmation."
                      : (state ?? "Idle").capitalized]
@@ -174,16 +175,135 @@ func formatSavedCollectionReference(library: String, generation: String?, hit: M
     return "\(library):\(gen):\(hit.occurrence_id):\(hit.window_fingerprint):\(hit.start_pts)-\(hit.end_pts_exclusive)@\(hit.timebase_num)/\(hit.timebase_den)"
 }
 
+@MainActor
+final class PersonalLibraryManagementModel: ObservableObject {
+    typealias ManageHandler = @MainActor (BridgeOperation, [String: Any]) async throws -> ManagedLibraryReply
+
+    @Published var libraries: [ManagedLibraryReply.Item] = []
+    @Published var selection = ""
+    @Published var detail: ManagedLibraryReply?
+    @Published var busy = false
+    @Published var message = ""
+
+    private var statusObservation = PersonalStatusObservation()
+    private let manageHandler: ManageHandler?
+
+    init(
+        libraries: [ManagedLibraryReply.Item] = [],
+        selection: String = "",
+        detail: ManagedLibraryReply? = nil,
+        manageHandler: ManageHandler? = nil
+    ) {
+        self.libraries = libraries
+        self.selection = selection
+        self.detail = detail
+        self.manageHandler = manageHandler
+    }
+
+    func invalidateStatusObservation() {
+        _ = statusObservation.beginRequest()
+    }
+
+    func clearDetail() {
+        detail = nil
+    }
+
+    @discardableResult
+    func reconcileInterruptedJob(using handler: ManageHandler? = nil) async -> Bool {
+        await perform(.library_reconcile, using: handler)
+    }
+
+    @discardableResult
+    func perform(
+        _ operation: BridgeOperation,
+        path: String? = nil,
+        query: String? = nil,
+        using handler: ManageHandler? = nil,
+        onSearchResult: (@MainActor (ManagedLibraryReply) -> Void)? = nil
+    ) async -> Bool {
+        guard !busy, let manage = handler ?? manageHandler else { return false }
+        if operation == .library_reconcile {
+            guard !selection.isEmpty,
+                  let currentDetail = detail,
+                  currentDetail.library_id == selection,
+                  currentDetail.mayReconcile,
+                  let jobID = currentDetail.job_id,
+                  !jobID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                message = "No interrupted job is available to reconcile."
+                return false
+            }
+        }
+        busy = true
+        defer { busy = false }
+        let statusToken = statusObservation.beginRequest()
+        message = ""
+        var args: [String: Any] = [:]
+        if operation == .library_search {
+            args["query"] = query ?? ""
+            args["top_k"] = 10
+        }
+        if let path { args["path"] = path }
+        if operation.allowedArguments.contains("library_id") { args["library_id"] = selection }
+        if operation.allowedArguments.contains("job_id") { args["job_id"] = detail?.job_id }
+        if operation.allowedArguments.contains("execution_id"),
+           let executionID = detail?.execution_id?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !executionID.isEmpty {
+            args["execution_id"] = executionID
+        }
+        do {
+            let result = try await manage(operation, args)
+            onSearchResult?(result)
+            let listing = operation == .library_list ? result : try await manage(.library_list, [:])
+            libraries = listing.libraries ?? []
+            let key = result.library_id ?? selection
+            selection = libraries.contains { $0.id == key } ? key : libraries.first?.id ?? ""
+            guard !selection.isEmpty else {
+                detail = nil
+                return true
+            }
+            let current = try await manage(.library_status, ["library_id": selection])
+            try current.validateStatus(for: selection)
+            detail = current
+            if current.state == "PREPARING" || current.state == "RUNNING" || current.state == "QUEUED" || current.state == "CANCELLING" {
+                observeStatus(library: selection, job: current.job_id, token: statusToken, using: manage)
+            }
+            return true
+        } catch {
+            message = personalLibraryErrorMessage(error)
+            return false
+        }
+    }
+
+    func observeStatus(library: String, job: String?, token: UUID, using handler: ManageHandler? = nil) {
+        guard let manage = handler ?? manageHandler else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(650))
+            guard statusObservation.matches(token, library: library, job: job,
+                currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
+            do {
+                let current = try await manage(.library_status, ["library_id": library])
+                try current.validateStatus(for: library)
+                guard statusObservation.matches(token, library: library, job: job,
+                    currentLibrary: selection, currentJob: detail?.job_id), !busy,
+                    current.job_id == job else { return }
+                detail = current
+                if ["PREPARING", "RUNNING", "QUEUED", "CANCELLING"].contains(current.state ?? "") {
+                    observeStatus(library: library, job: job, token: token, using: manage)
+                }
+            } catch {
+                guard statusObservation.matches(token, library: library, job: job,
+                    currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
+                message = personalLibraryErrorMessage(error)
+            }
+        }
+    }
+}
+
 struct PersonalLibraryManagementView: View {
     @ObservedObject var model: DiscoveryModel
+    @StateObject private var libraryModel = PersonalLibraryManagementModel()
     @State private var presentationState = PersonalDiscoveryState()
-    @State private var libraries: [ManagedLibraryReply.Item] = []
-    @State private var selection = ""
-    @State private var detail: ManagedLibraryReply?
-    @State private var busy = false
     @State private var player: AVPlayer?
-    @State private var message = ""
-    @State private var statusObservation = PersonalStatusObservation()
     @State private var previewCache = PersonalPreviewCache()
     @State private var previewStates: [String: PersonalPreviewCardState] = [:]
     @State private var collectionMessage = ""
@@ -249,10 +369,10 @@ struct PersonalLibraryManagementView: View {
                 if destination == .settings {
                     PersonalSettingsContent(presentation: $model.workspacePresentation,
                         runtimeRelease: discoveryWorkspace.map(runtimeRelease(at:)) ?? "Unavailable",
-                        registeredLibraryCount: libraries.count,
-                        selectedLibraryName: libraries.first(where: { $0.id == selection })?.name,
-                        coverage: detail?.coverage, completedWindows: detail?.completed,
-                        totalWindows: detail?.total)
+                        registeredLibraryCount: libraryModel.libraries.count,
+                        selectedLibraryName: libraryModel.libraries.first(where: { $0.id == libraryModel.selection })?.name,
+                        coverage: libraryModel.detail?.coverage, completedWindows: libraryModel.detail?.completed,
+                        totalWindows: libraryModel.detail?.total)
                 }
                 if destination == .discover || destination == .library || destination == .index {
                     HStack {
@@ -260,23 +380,23 @@ struct PersonalLibraryManagementView: View {
                             Button("Add folder…") { choose(.library_create) }
                         }
                         Button("Refresh libraries") { request(.library_list) }
-                        if !libraries.isEmpty {
-                            Picker("Library", selection: $selection) {
-                                ForEach(libraries) { Text($0.name).tag($0.id) }
-                            }.onChange(of: selection) { _, _ in
-                                _ = statusObservation.beginRequest()
-                                presentationState.selectLibrary(selection)
+                        if !libraryModel.libraries.isEmpty {
+                            Picker("Library", selection: $libraryModel.selection) {
+                                ForEach(libraryModel.libraries) { Text($0.name).tag($0.id) }
+                            }.onChange(of: libraryModel.selection) { _, _ in
+                                libraryModel.invalidateStatusObservation()
+                                presentationState.selectLibrary(libraryModel.selection)
                                 cancelPreviewWork()
                                 previewStates = [:]
-                                _ = previewCache.sync(library: selection, generation: nil)
+                                _ = previewCache.sync(library: libraryModel.selection, generation: nil)
                                 player?.pause(); player = nil
-                                detail = nil
-                                if !busy && !selection.isEmpty { request(.library_status) }
+                                libraryModel.clearDetail()
+                                if !libraryModel.busy && !libraryModel.selection.isEmpty { request(.library_status) }
                             }
                         }
-                    }.disabled(busy || model.isWorking)
+                    }.disabled(libraryModel.busy || model.isWorking)
                 }
-                if let detail, detail.library_id == selection {
+                if let detail = libraryModel.detail, detail.library_id == libraryModel.selection {
                     if ["COMPLETE", "PARTIAL"].contains(detail.coverage ?? "") {
                         if destination == .discover {
                             HStack {
@@ -288,10 +408,10 @@ struct PersonalLibraryManagementView: View {
                                 })).textFieldStyle(.roundedBorder)
                                 Button("Find moments") { request(.library_search) }
                                     .disabled(presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            }.disabled(busy || model.isWorking)
+                            }.disabled(libraryModel.busy || model.isWorking)
                         }
                         if destination == .library, let generation = detail.generation {
-                            PersonalSourceBrowser(model: model, libraryID: selection, generation: generation,
+                            PersonalSourceBrowser(model: model, libraryID: libraryModel.selection, generation: generation,
                                 display: model.workspacePresentation.display, images: previewCache.images,
                                 states: previewStates, onVisible: enqueuePreviewIfNeeded,
                                 onHidden: previewDidDisappear)
@@ -300,7 +420,7 @@ struct PersonalLibraryManagementView: View {
                             AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
                                 if model.workspacePresentation.layout == .research {
                                     PersonalResearchResults(
-                                        model: model, libraryID: selection,
+                                        model: model, libraryID: libraryModel.selection,
                                         generation: presentationState.generation ?? "",
                                         query: presentationState.query, hits: presentationState.hits,
                                         selected: presentationState.selectedHit,
@@ -347,7 +467,7 @@ struct PersonalLibraryManagementView: View {
                                             .font(.caption.monospaced())
                                     }
                                 }.padding(12)
-                            }.frame(height: 300).disabled(busy || model.isWorking)
+                            }.frame(height: 300).disabled(libraryModel.busy || model.isWorking)
                         }
                         if let player { VideoPlayer(player: player).frame(height: 320) }
                     }
@@ -366,13 +486,18 @@ struct PersonalLibraryManagementView: View {
                                 request(retry ? .library_retry : .library_index)
                             }.disabled(!detail.mayStart)
                             Button("Cancel indexing") { request(.library_cancel) }.disabled(!detail.mayCancel)
+                            if detail.state == "INTERRUPTED_UNCERTAIN" {
+                                Button("Reconcile interrupted job") {
+                                    request(.library_reconcile)
+                                }.disabled(!detail.mayReconcile)
+                            }
                             Button("Relink folder…") { choose(.library_relink) }
                                 .disabled(detail.mayCancel || detail.state == "CANCELLING" ||
                                           detail.state == "INTERRUPTED_UNCERTAIN")
-                        }.disabled(busy || model.isWorking)
+                        }.disabled(libraryModel.busy || model.isWorking)
                     }
                 }
-                if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
+                if !libraryModel.message.isEmpty { Text(libraryModel.message).foregroundStyle(.secondary) }
                 if destination == .collections {
                     CollectionsWorkspaceView(model: model).frame(minHeight: 420)
                 }
@@ -386,7 +511,7 @@ struct PersonalLibraryManagementView: View {
                                     createCollection()
                                 }
                                 .disabled(newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            }.disabled(busy || model.isWorking)
+                            }.disabled(libraryModel.busy || model.isWorking)
                             HStack {
                                 Button("Reload Collections") {
                                     collectionMessage = ""
@@ -398,7 +523,7 @@ struct PersonalLibraryManagementView: View {
                                     }
                                     .disabled(selectedCollectionID.isEmpty)
                                 }
-                            }.disabled(busy || model.isWorking)
+                            }.disabled(libraryModel.busy || model.isWorking)
                             if !model.collections.isEmpty {
                                 Picker("Collection", selection: $selectedCollectionID) {
                                     Text("Select a collection").tag("")
@@ -525,7 +650,7 @@ struct PersonalLibraryManagementView: View {
         }
         .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
         .onDisappear {
-            _ = statusObservation.beginRequest()
+            libraryModel.invalidateStatusObservation()
             cancelPreviewWork()
             player?.pause(); player = nil
             previewCache.clear(); previewStates = [:]
@@ -545,13 +670,13 @@ struct PersonalLibraryManagementView: View {
     }
 
     private var previewGeneration: String? {
-        browsingSourceWindows ? detail?.generation : presentationState.generation
+        browsingSourceWindows ? libraryModel.detail?.generation : presentationState.generation
     }
 
     private func enqueuePreviewIfNeeded(_ hit: ManagedLibraryReply.Hit) {
         let id = hit.id
-        guard let generation = previewGeneration, !selection.isEmpty else { return }
-        if previewCache.sync(library: selection, generation: generation) {
+        guard let generation = previewGeneration, !libraryModel.selection.isEmpty else { return }
+        if previewCache.sync(library: libraryModel.selection, generation: generation) {
             previewStates = [:]
             cancelPreviewWork()
         }
@@ -582,7 +707,7 @@ struct PersonalLibraryManagementView: View {
             let id = pendingPreviewIDs.removeFirst()
             guard visiblePreviewIDs.contains(id), let hit = pendingPreviewHits.removeValue(forKey: id),
                   let generation = previewGeneration else { continue }
-            let library = selection
+            let library = libraryModel.selection
             previewInFlightCount += 1
             previewTasks[id] = Task { @MainActor in
                 let result = await model.fetchPersonalPreviewImage(
@@ -591,7 +716,7 @@ struct PersonalLibraryManagementView: View {
                 let cancelled = Task.isCancelled
                 previewTasks[id] = nil
                 previewInFlightCount = max(0, previewInFlightCount - 1)
-                let current = selection == library && previewGeneration == generation
+                let current = libraryModel.selection == library && previewGeneration == generation
                 if !cancelled && current && visiblePreviewIDs.contains(id) {
                     switch result {
                     case .available(let image):
@@ -622,9 +747,9 @@ struct PersonalLibraryManagementView: View {
         let title = newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
         collectionMessage = ""
-        busy = true
+        libraryModel.busy = true
         Task { @MainActor in
-            defer { busy = false }
+            defer { libraryModel.busy = false }
             do {
                 let created = try await model.createPersonalCollection(title: title)
                 selectedCollectionID = created.collection_id
@@ -639,16 +764,16 @@ struct PersonalLibraryManagementView: View {
     private func saveToCollection(_ hit: ManagedLibraryReply.Hit) {
         guard let generation = presentationState.generation else { return }
         guard !selectedCollectionID.isEmpty else {
-            let ref = formatSavedCollectionReference(library: selection, generation: generation, hit: hit)
+            let ref = formatSavedCollectionReference(library: libraryModel.selection, generation: generation, hit: hit)
             collectionMessage = "Select or create a collection first. Reference: \(ref)"
             return
         }
         let targetCollectionID = selectedCollectionID
-        let library = selection
+        let library = libraryModel.selection
         collectionMessage = ""
-        busy = true
+        libraryModel.busy = true
         Task { @MainActor in
-            defer { busy = false }
+            defer { libraryModel.busy = false }
             do {
                 let saved = try await model.savePersonalHitToCollection(
                     collectionID: targetCollectionID,
@@ -667,10 +792,10 @@ struct PersonalLibraryManagementView: View {
         player?.pause()
         player = nil
         guard let generation = presentationState.generation else { return }
-        let library = selection
-        busy = true
+        let library = libraryModel.selection
+        libraryModel.busy = true
         Task { @MainActor in
-            defer { busy = false }
+            defer { libraryModel.busy = false }
             do {
                 let reply = try await model.manageLibrary(.library_playback, [
                     "library_id": library, "occurrence_id": hit.occurrence_id,
@@ -707,12 +832,12 @@ struct PersonalLibraryManagementView: View {
                 guard await PlaybackController.seekWhenReady(player: next, to: target) else {
                     throw BridgeError.invalidPayload
                 }
-                guard selection == library,
+                guard libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
                 player = next
                 next.play()
             } catch {
-                message = "Could not verify or play this source. Refresh the library and search again."
+                libraryModel.message = "Could not verify or play this source. Refresh the library and search again."
             }
         }
     }
@@ -735,73 +860,30 @@ struct PersonalLibraryManagementView: View {
         if panel.runModal() == .OK, let url = panel.url { request(operation, path: url.path) }
     }
 
-    private func observeStatus(library: String, job: String?, token: UUID) {
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(650))
-            guard statusObservation.matches(token, library: library, job: job,
-                currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
-            do {
-                let current = try await model.manageLibrary(.library_status, ["library_id": library])
-                try current.validateStatus(for: library)
-                guard statusObservation.matches(token, library: library, job: job,
-                    currentLibrary: selection, currentJob: detail?.job_id), !busy,
-                    current.job_id == job else { return }
-                detail = current
-                if ["PREPARING", "RUNNING", "QUEUED", "CANCELLING"].contains(current.state ?? "") {
-                    observeStatus(library: library, job: job, token: token)
-                }
-            } catch {
-                guard statusObservation.matches(token, library: library, job: job,
-                    currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
-                message = personalLibraryErrorMessage(error)
-            }
-        }
-    }
-
     private func request(_ operation: BridgeOperation, path: String? = nil) {
-        guard !busy else { return }
-        busy = true
-        let statusToken = statusObservation.beginRequest()
-        message = ""
-        var args: [String: Any] = [:]
-        presentationState.selectLibrary(selection)
+        guard !libraryModel.busy else { return }
+        presentationState.selectLibrary(libraryModel.selection)
         let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
-        if operation == .library_search {
-            args["query"] = presentationState.query
-            args["top_k"] = 10
-        }
-        if let path { args["path"] = path }
-        if operation.allowedArguments.contains("library_id") { args["library_id"] = selection }
-        if operation.allowedArguments.contains("job_id") { args["job_id"] = detail?.job_id }
+        let query = presentationState.query
         Task { @MainActor in
-            defer { busy = false }
-            do {
-                let result = try await model.manageLibrary(operation, args)
+            _ = await libraryModel.perform(
+                operation,
+                path: path,
+                query: query,
+                using: model.manageLibrary
+            ) { result in
                 if let searchToken, let generationID = result.generation {
                     let found = result.hits ?? []
                     if presentationState.accept(searchToken, generation: generationID, hits: found) {
                         let previouslyVisible = visiblePreviewIDs
                         cancelPreviewWork()
                         previewStates = [:]
-                        _ = previewCache.sync(library: selection, generation: generationID)
+                        _ = previewCache.sync(library: libraryModel.selection, generation: generationID)
                         for hit in found where previouslyVisible.contains(hit.id) {
                             enqueuePreviewIfNeeded(hit)
                         }
                     }
                 }
-                let listing = operation == .library_list ? result : try await model.manageLibrary(.library_list, [:])
-                libraries = listing.libraries ?? []
-                let key = result.library_id ?? selection
-                selection = libraries.contains { $0.id == key } ? key : libraries.first?.id ?? ""
-                guard !selection.isEmpty else { detail = nil; return }
-                let current = try await model.manageLibrary(.library_status, ["library_id": selection])
-                try current.validateStatus(for: selection)
-                detail = current
-                if current.state == "PREPARING" || current.state == "RUNNING" || current.state == "QUEUED" || current.state == "CANCELLING" {
-                    observeStatus(library: selection, job: current.job_id, token: statusToken)
-                }
-            } catch {
-                message = personalLibraryErrorMessage(error)
             }
         }
     }

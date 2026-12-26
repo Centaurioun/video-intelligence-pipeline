@@ -3924,14 +3924,30 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     func testLibraryReconcileAndLibraryCatalogContracts() throws {
+        XCTAssertEqual(BridgeOperation.library_reconcile.requiredArguments, ["library_id", "job_id"])
+        XCTAssertEqual(BridgeOperation.library_reconcile.allowedArguments, ["library_id", "job_id", "execution_id"])
+
         let reconcileData = try BridgeRequestContract.encode(
             requestID: "req-reconcile", operation: "library_reconcile",
             arguments: ["library_id": "lib-1", "job_id": "job-1"]
         )
         XCTAssertFalse(reconcileData.isEmpty)
+        let reconcileWithExecutionID = try BridgeRequestContract.encode(
+            requestID: "req-reconcile-exec", operation: "library_reconcile",
+            arguments: ["library_id": "lib-1", "job_id": "job-1", "execution_id": "exec-1"]
+        )
+        XCTAssertFalse(reconcileWithExecutionID.isEmpty)
         XCTAssertThrowsError(try BridgeRequestContract.encode(
             requestID: "req-reconcile-missing-job", operation: "library_reconcile",
             arguments: ["library_id": "lib-1"]
+        ))
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "req-reconcile-empty-exec", operation: "library_reconcile",
+            arguments: ["library_id": "lib-1", "job_id": "job-1", "execution_id": "   "]
+        ))
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "req-reconcile-nonstring-exec", operation: "library_reconcile",
+            arguments: ["library_id": "lib-1", "job_id": "job-1", "execution_id": 42]
         ))
         XCTAssertThrowsError(try BridgeRequestContract.encode(
             requestID: "req-reconcile-bad", operation: "library_reconcile",
