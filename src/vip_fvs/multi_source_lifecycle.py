@@ -128,10 +128,24 @@ def reconcile_multi_source_manifests(
     for op in added_or_changed:
         try:
             detail = index_entry(op.current_entry)
-            disposition = getattr(detail, "disposition", detail if isinstance(detail, str) else "SUCCEEDED")
-            ok = disposition not in {"FAILED", "REFUSED"}
+            disposition = getattr(detail, "disposition", detail if isinstance(detail, str) else None)
+            result_error = getattr(detail, "error", None)
+            if isinstance(disposition, str) and disposition in {
+                "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE",
+            } and result_error is None:
+                result_disposition = disposition
+                ok = True
+            elif disposition in {"FAILED", "REFUSED"}:
+                result_disposition = disposition
+                ok = False
+            elif disposition in {"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"}:
+                result_disposition = "FAILED:INDEX_RESULT_ERROR"
+                ok = False
+            else:
+                result_disposition = "FAILED:UNKNOWN_INDEX_DISPOSITION"
+                ok = False
             indexed[op.locator] = ok
-            outcomes.append(OperationDisposition(op.locator, op.kind, str(disposition)))
+            outcomes.append(OperationDisposition(op.locator, op.kind, result_disposition))
         except Exception as exc:  # isolate independent operations
             indexed[op.locator] = False
             outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
@@ -185,7 +199,10 @@ def reconcile_multi_source_index(
 ) -> MultiSourceReconciliationResult:
     """Bind reconciliation to the accepted H3-C02 and H3-B02 APIs."""
     from persistent_local_index.indexer import remove_source_location
-    from .multi_source_index import _bind_completed_manifest, index_multi_source_manifest
+    from .multi_source_index import (
+        _ValidatedRecoveryContext, _bind_completed_manifest,
+        _check_manifest_binding, index_multi_source_manifest,
+    )
     from .source_adapter import MultiSourceManifest
 
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
@@ -209,6 +226,12 @@ def reconcile_multi_source_index(
         _preflight_source_bytes(current.entries, authorize_source)
 
     spec = engine.build_generation_spec(semantic_space)
+    _check_manifest_binding(index_root, previous, spec.generation_id, spec.space_id)
+    recovery_context = _ValidatedRecoveryContext(
+        index_root=Path(index_root), previous_manifest=previous,
+        current_manifest=current, generation_id=spec.generation_id,
+        space_id=spec.space_id,
+    )
     if opted_in:
         # Generation setup is caller-controlled and may change a bound source.
         # Revalidate the full current batch before indexing or removals begin.
@@ -233,6 +256,7 @@ def reconcile_multi_source_index(
             one, index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
             authorize_source=authorize_source, _defer_manifest_binding=True,
+            _recovery_context=recovery_context,
         )
         if len(outcome.results) != 1:
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
