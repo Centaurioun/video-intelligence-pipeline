@@ -1,9 +1,13 @@
 """Regression tests for staged-byte custody under same-account filesystem attacks."""
 from __future__ import annotations
 
+import errno
+import fcntl
 import hashlib
+import mmap
 import os
 from pathlib import Path
+import sys
 
 import numpy as np
 import pytest
@@ -351,6 +355,7 @@ def test_unlinked_fd_fallback_enforces_custody_and_blocks_tamper(
     tmp_path: Path, monkeypatch,
 ):
     monkeypatch.setattr(snapshot_custody, "_supports_sealed_memfd", lambda: False)
+    monkeypatch.setattr(snapshot_custody.sys, "platform", "darwin")
     source = tmp_path / "fallback_a.mp4"
     source.write_bytes(_BYTES_A)
     index_root = tmp_path / "index"
@@ -404,3 +409,175 @@ def test_media_fd_subprocess_kwargs_and_synthetic_container_custody(tmp_path: Pa
     _replace_staged_pathname(snap_file, _BYTES_A, "replace_symlink")
     with pytest.raises(ValueError, match="VERIFIED_SNAPSHOT_SYMLINK_REFUSED"):
         read_source_bytes_and_observation(source, snapshot)
+
+
+def _assert_eperm(operation) -> None:
+    with pytest.raises(OSError) as exc_info:
+        operation()
+    assert exc_info.value.errno == errno.EPERM
+
+
+def _assert_retained_memfd_mutations_refused(rfd: int) -> None:
+    _assert_eperm(lambda: os.pwrite(rfd, _BYTES_B_SAME_LEN, 0))
+    _assert_eperm(lambda: os.ftruncate(rfd, 4))
+    _assert_eperm(lambda: os.ftruncate(rfd, len(_BYTES_A) + 16))
+    _assert_eperm(lambda: fcntl.fcntl(rfd, fcntl.F_ADD_SEALS, fcntl.F_SEAL_WRITE))
+
+
+def _close_fds(fds: list[int]) -> None:
+    for fd in fds:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
+def _assert_all_retained_refused(retained_fds: list[int]) -> None:
+    for rfd in retained_fds:
+        _assert_retained_memfd_mutations_refused(rfd)
+
+
+def _hook_memfd_capture(monkeypatch, retained_fds: list[int]) -> None:
+    real_create = snapshot_custody.os.memfd_create
+
+    def capture_memfd(name: str, flags: int = 0) -> int:
+        fd = real_create(name, flags)
+        retained_fds.append(os.dup(fd))
+        retained_fds.append(os.open(f"/proc/self/fd/{fd}", os.O_RDWR | os.O_CLOEXEC))
+        return fd
+
+    monkeypatch.setattr(snapshot_custody.os, "memfd_create", capture_memfd)
+
+
+def _hook_probe_seal_attack(monkeypatch, retained_fds: list[int]) -> list[int]:
+    real_probe = persistent_indexer.probe_stream
+    observed_seals: list[int] = []
+
+    def probe_attack(path: Path):
+        observed_seals.append(fcntl.fcntl(int(Path(path).name), fcntl.F_GET_SEALS))
+        _assert_all_retained_refused(retained_fds)
+        return real_probe(path)
+
+    monkeypatch.setattr(persistent_indexer, "probe_stream", probe_attack)
+    return observed_seals
+
+
+def _hook_sample_seal_attack(monkeypatch, retained_fds: list[int]) -> None:
+    real_sample = persistent_indexer.sample_one_pass
+
+    def sample_attack(path: Path, interval: float, staging_dir: Path):
+        _assert_all_retained_refused(retained_fds)
+        return real_sample(path, interval, staging_dir)
+
+    monkeypatch.setattr(persistent_indexer, "sample_one_pass", sample_attack)
+
+
+def _install_retained_memfd_hooks(monkeypatch, retained_fds: list[int]) -> list[int]:
+    _hook_memfd_capture(monkeypatch, retained_fds)
+    _hook_sample_seal_attack(monkeypatch, retained_fds)
+    return _hook_probe_seal_attack(monkeypatch, retained_fds)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux memfd sealing qualification")
+def test_linux_memfd_seals_block_retained_writable_descriptors(tmp_path: Path, monkeypatch):
+    source = tmp_path / "linux_sealed_a.mp4"
+    source.write_bytes(_BYTES_A)
+    index_root = tmp_path / "index"
+    harness, embed_payloads = _wrap_embed_recorder(_persistent_harness(monkeypatch, index_root=index_root))
+    retained_fds: list[int] = []
+    observed_seals = _install_retained_memfd_hooks(monkeypatch, retained_fds)
+    required = fcntl.F_SEAL_SEAL | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_GROW | fcntl.F_SEAL_WRITE
+    try:
+        result = _run_manifest((_entry(source, "rev-linux-seal", _BYTES_A),), index_root, harness)
+    finally:
+        _close_fds(retained_fds)
+
+    assert result.results[0].disposition == "INDEXED"
+    assert len(retained_fds) == 2
+    assert len(observed_seals) == 1 and (observed_seals[0] & required) == required
+    assert [kind for kind, _p, _b in harness[3]] == ["probe", "sample"]
+    assert all(payload == _BYTES_A for _k, _p, payload in harness[3])
+    assert embed_payloads == [b"synthetic frame derived from:" + _BYTES_A]
+    state = _snapshot_db_state(index_root, harness[1])
+    sha_a = hashlib.sha256(_BYTES_A).hexdigest()
+    assert state["objects"] == [(sha_a, "COMPLETE", 1, 0, 1)]
+    assert np.allclose(state["vectors"], _expected_vector(_BYTES_A))
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux memfd sealing qualification")
+def test_linux_memfd_sealing_refuses_active_writable_shared_mapping_without_fallback(
+    tmp_path: Path, monkeypatch,
+):
+    source = tmp_path / "linux_mmap_a.mp4"
+    source.write_bytes(_BYTES_A)
+    index_root = tmp_path / "index"
+    harness, embed_payloads = _wrap_embed_recorder(_persistent_harness(monkeypatch, index_root=index_root))
+    fallback_called: list[bool] = []
+    active_maps: list[mmap.mmap] = []
+    real_lock = snapshot_custody._lock_custody_fd
+
+    def map_before_seal(dst_fd: int, use_memfd: bool):
+        active_maps.append(mmap.mmap(dst_fd, len(_BYTES_A), mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE))
+        return real_lock(dst_fd, use_memfd)
+
+    monkeypatch.setattr(snapshot_custody, "_lock_custody_fd", map_before_seal)
+    monkeypatch.setattr(snapshot_custody, "_allocate_unlinked_fd", lambda: fallback_called.append(True))
+    try:
+        result = _run_manifest((_entry(source, "rev-linux-mmap", _BYTES_A),), index_root, harness)
+    finally:
+        for mapping in active_maps:
+            mapping.close()
+
+    assert result.results[0].disposition == "FAILED"
+    assert "VERIFIED_SNAPSHOT_SEAL_FAILED" in (result.results[0].error or "")
+    assert fallback_called == []
+    assert harness[3] == []
+    assert embed_payloads == []
+    _assert_empty_generation(_snapshot_db_state(index_root, harness[1]))
+
+
+def _inject_linux_seal_failure(monkeypatch, mode: str) -> None:
+    if mode == "unavailable":
+        monkeypatch.setattr(snapshot_custody, "_supports_sealed_memfd", lambda: False)
+        return
+    if mode == "add_seals_oserror":
+        monkeypatch.setattr(
+            snapshot_custody.fcntl, "fcntl", lambda *_a: (_ for _ in ()).throw(OSError(errno.EINVAL, "seal-err"))
+        )
+        return
+    real_fcntl = snapshot_custody.fcntl.fcntl
+
+    def partial_seals(fd, op, arg=0):
+        if op == snapshot_custody._F_GET_SEALS:
+            return fcntl.F_SEAL_WRITE
+        return real_fcntl(fd, op, arg)
+
+    monkeypatch.setattr(snapshot_custody.fcntl, "fcntl", partial_seals)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux memfd sealing qualification")
+@pytest.mark.parametrize("case", [
+    ("unavailable", "VERIFIED_SNAPSHOT_SEAL_UNAVAILABLE"),
+    ("add_seals_oserror", "VERIFIED_SNAPSHOT_SEAL_FAILED"),
+    ("incomplete_seals", "VERIFIED_SNAPSHOT_SEAL_BROKEN"),
+])
+def test_linux_seal_establishment_failure_never_falls_back(
+    tmp_path: Path, monkeypatch, case: tuple[str, str],
+):
+    mode, expected_code = case
+    source = tmp_path / f"linux_fail_{mode}.mp4"
+    source.write_bytes(_BYTES_A)
+    index_root = tmp_path / "index"
+    harness, embed_payloads = _wrap_embed_recorder(_persistent_harness(monkeypatch, index_root=index_root))
+    fallback_called: list[bool] = []
+    monkeypatch.setattr(snapshot_custody, "_allocate_unlinked_fd", lambda: fallback_called.append(True))
+    _inject_linux_seal_failure(monkeypatch, mode)
+
+    result = _run_manifest((_entry(source, f"rev-{mode}", _BYTES_A),), index_root, harness)
+
+    assert result.results[0].disposition == "FAILED"
+    assert expected_code in (result.results[0].error or "")
+    assert fallback_called == []
+    assert harness[3] == []
+    assert embed_payloads == []
+    _assert_empty_generation(_snapshot_db_state(index_root, harness[1]))

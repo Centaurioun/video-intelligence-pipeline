@@ -25,6 +25,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import sys
 import tempfile
 from typing import Iterator
 
@@ -165,6 +166,8 @@ def _allocate_custody_fd() -> tuple[int, bool]:
     if _supports_sealed_memfd():
         fd = os.memfd_create("vip-verified-snapshot", _MFD_ALLOW_SEALING | _MFD_CLOEXEC)
         return fd, True
+    if sys.platform.startswith("linux"):
+        raise ValueError("VERIFIED_SNAPSHOT_SEAL_UNAVAILABLE")
     return _allocate_unlinked_fd(), False
 
 
@@ -199,10 +202,20 @@ def _stream_and_verify_to_fd(
     return copied
 
 
+def _require_immutable_seals(fd: int) -> None:
+    seals = fcntl.fcntl(fd, _F_GET_SEALS)
+    if (seals & _ALL_IMMUTABLE_SEALS) != _ALL_IMMUTABLE_SEALS:
+        raise ValueError("VERIFIED_SNAPSHOT_SEAL_BROKEN")
+
+
 def _lock_custody_fd(dst_fd: int, use_memfd: bool) -> tuple[int, ...]:
     os.lseek(dst_fd, 0, os.SEEK_SET)
     if use_memfd:
-        fcntl.fcntl(dst_fd, _F_ADD_SEALS, _ALL_IMMUTABLE_SEALS)
+        try:
+            fcntl.fcntl(dst_fd, _F_ADD_SEALS, _ALL_IMMUTABLE_SEALS)
+            _require_immutable_seals(dst_fd)
+        except OSError as exc:
+            raise ValueError("VERIFIED_SNAPSHOT_SEAL_FAILED") from exc
         return ()
     os.fchmod(dst_fd, 0o400)
     return _stat_fingerprint(os.fstat(dst_fd))
@@ -239,9 +252,7 @@ class VerifiedSnapshotCustody:
         os.lseek(self.fd, 0, os.SEEK_SET)
 
     def _verify_sealed_memfd(self) -> None:
-        seals = fcntl.fcntl(self.fd, _F_GET_SEALS)
-        if (seals & _ALL_IMMUTABLE_SEALS) != _ALL_IMMUTABLE_SEALS:
-            raise ValueError("VERIFIED_SNAPSHOT_SEAL_BROKEN")
+        _require_immutable_seals(self.fd)
         if os.fstat(self.fd).st_size != self.size_bytes:
             raise ValueError("VERIFIED_SNAPSHOT_SIZE_MISMATCH")
 
