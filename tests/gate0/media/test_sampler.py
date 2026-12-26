@@ -15,7 +15,8 @@ def test_presentation_order_selects_first_satisfying_frame_for_vfr_and_b_frames(
     rows = sample_targets(REV, frames, window_count=1)
     selected = {row.tick: row.selected_frame_id for row in rows if row.selected_frame_id}
     assert selected[0] == "f0"
-    assert selected[1] == "f3"
+    assert selected[1] == "f1"
+    assert selected[2] == "f3"
 
 
 def test_equal_pts_uses_decoder_ordinal_then_source_identity_and_missing_tie_fails():

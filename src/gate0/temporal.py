@@ -9,17 +9,43 @@ from gate0.adapters.decoder import DecodedFrame
 from gate0.inventory import RevisionRef
 
 
-@dataclass(frozen=True, order=True)
+def _is_strict_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+@dataclass(frozen=True)
 class Rational:
     numerator: int
     denominator: int
 
     def __post_init__(self) -> None:
-        if not isinstance(self.numerator, int) or not isinstance(self.denominator, int) or self.denominator <= 0:
+        if not _is_strict_int(self.numerator) or not _is_strict_int(self.denominator):
+            raise ValueError("rational numerator and denominator must be integers")
+        if self.denominator <= 0:
             raise ValueError("rational denominator must be positive")
         divisor = gcd(abs(self.numerator), self.denominator)
         object.__setattr__(self, "numerator", self.numerator // divisor)
         object.__setattr__(self, "denominator", self.denominator // divisor)
+
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, Rational):
+            return NotImplemented
+        return self.numerator * other.denominator < other.numerator * self.denominator
+
+    def __le__(self, other: object) -> bool:
+        if not isinstance(other, Rational):
+            return NotImplemented
+        return self.numerator * other.denominator <= other.numerator * self.denominator
+
+    def __gt__(self, other: object) -> bool:
+        if not isinstance(other, Rational):
+            return NotImplemented
+        return self.numerator * other.denominator > other.numerator * self.denominator
+
+    def __ge__(self, other: object) -> bool:
+        if not isinstance(other, Rational):
+            return NotImplemented
+        return self.numerator * other.denominator >= other.numerator * self.denominator
 
 
 @dataclass(frozen=True)
@@ -30,6 +56,8 @@ class Window:
 
 
 def build_windows(window_count: int, *, duration: int | float | None = None, window_seconds: int = 4) -> tuple[Window, ...]:
+    if not _is_strict_int(window_count) or not _is_strict_int(window_seconds):
+        raise ValueError("invalid window count or duration")
     if window_count < 0 or window_seconds <= 0:
         raise ValueError("invalid window count or duration")
     count = window_count
@@ -44,12 +72,22 @@ def normalized_pts(raw_pts_ticks: int, origin_pts_ticks: int, time_base_num: int
     return Rational((raw_pts_ticks - origin_pts_ticks) * time_base_num, time_base_den)
 
 
-def target_in_window(relative_pts: Rational, target_offset: Rational, window_index: int) -> bool:
+def target_in_window(
+    relative_pts: Rational,
+    target_offset: Rational,
+    window_index: int,
+    window_seconds: int = 4,
+) -> bool:
     """Apply the literal half-open predicate in normalized window coordinates."""
+    if not _is_strict_int(window_seconds) or window_seconds <= 0:
+        raise ValueError("window_seconds must be positive")
     if window_index < 0:
         return False
     # Inputs are relative to this window; target is target_offset (typically t/2).
-    return target_offset.numerator * relative_pts.denominator <= relative_pts.numerator * target_offset.denominator and relative_pts.numerator < 4 * relative_pts.denominator
+    return (
+        target_offset <= relative_pts
+        and relative_pts.numerator < window_seconds * relative_pts.denominator
+    )
 
 
 def _wire_rational(value: Rational) -> dict[str, int]:
@@ -101,48 +139,84 @@ class SampleTarget:
         return out
 
 
-def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, window_count: int = 1, duration: int | float | None = None, origin_pts_ticks: int | None = None, interval_id: str = "interval_0") -> tuple[SampleTarget, ...]:
+def _presentation_sort_key(frame: DecodedFrame) -> tuple[int, bool, int, bool, str]:
+    assert frame.raw_pts_ticks is not None
+    return (
+        frame.raw_pts_ticks,
+        frame.decoder_ordinal is None,
+        0 if frame.decoder_ordinal is None else frame.decoder_ordinal,
+        not frame.source_frame_identity,
+        frame.source_frame_identity or "",
+    )
+
+
+def _ordered_valid_frames(sequence: Sequence[DecodedFrame]) -> tuple[tuple[DecodedFrame, ...], bool]:
+    valid = [
+        frame for frame in sequence
+        if frame.raw_pts_ticks is not None and frame.time_base_num > 0 and frame.time_base_den > 0
+    ]
+    time_bases = {(frame.time_base_num, frame.time_base_den) for frame in valid}
+    if len(time_bases) > 1:
+        return (), True
+    return tuple(sorted(valid, key=_presentation_sort_key)), False
+
+
+def _select_frame_for_target(
+    ordered_frames: Sequence[DecodedFrame],
+    origin_pts_ticks: int,
+    window: Window,
+    target: Rational,
+) -> tuple[tuple[DecodedFrame, Rational] | None, bool]:
+    window_seconds = window.end - window.start
+    for frame in ordered_frames:
+        assert frame.raw_pts_ticks is not None
+        pts = normalized_pts(frame.raw_pts_ticks, origin_pts_ticks, frame.time_base_num, frame.time_base_den)
+        relative = Rational(pts.numerator - window.start * pts.denominator, pts.denominator)
+        if target_in_window(relative, target, window.index, window_seconds=window_seconds):
+            if frame.decoder_ordinal is None and not frame.source_frame_identity:
+                return None, True
+            return (frame, pts), False
+    return None, False
+
+
+def sample_targets(
+    revision: RevisionRef,
+    frames: Iterable[DecodedFrame],
+    *,
+    window_count: int = 1,
+    duration: int | float | None = None,
+    origin_pts_ticks: int | None = None,
+    interval_id: str = "interval_0",
+    window_seconds: int = 4,
+) -> tuple[SampleTarget, ...]:
     sequence = tuple(frames)
-    valid = [f for f in sequence if f.raw_pts_ticks is not None and f.time_base_num > 0 and f.time_base_den > 0]
-    time_bases = {(f.time_base_num, f.time_base_den) for f in sequence if f.raw_pts_ticks is not None and f.time_base_num > 0 and f.time_base_den > 0}
-    mixed_time_base = len(time_bases) > 1
-    if origin_pts_ticks is None and valid:
-        origin_pts_ticks = valid[0].raw_pts_ticks
-    origin_pts_ticks = origin_pts_ticks or 0
-    windows = build_windows(window_count, duration=duration)
+    ordered, mixed_time_base = _ordered_valid_frames(sequence)
+    if origin_pts_ticks is None:
+        resolved_origin = ordered[0].raw_pts_ticks if ordered else 0
+        assert resolved_origin is not None
+    else:
+        resolved_origin = origin_pts_ticks
+    has_missing_pts = any(frame.raw_pts_ticks is None for frame in sequence)
+    windows = build_windows(window_count, duration=duration, window_seconds=window_seconds)
     rows: list[SampleTarget] = []
     for window in windows:
+        # Window identity is scoped by source revision: a run spans several
+        # sources, so a bare "window_0" would collide across revisions and
+        # violate the window_sample_manifest (window_id, tick) uniqueness
+        # rule that the artifact contract enforces.
+        window_id = f"{revision.revision_id}_window_{window.index}"
         for tick in range(8):
             target = Rational(tick, 2)
-            selected: tuple[DecodedFrame, Rational] | None = None
-            bad_tie = False
-            for frame in sequence:
-                if frame.raw_pts_ticks is None:
-                    continue
-                if frame.time_base_num <= 0 or frame.time_base_den <= 0:
-                    continue
-                pts = normalized_pts(frame.raw_pts_ticks, origin_pts_ticks, frame.time_base_num, frame.time_base_den)
-                relative = Rational(pts.numerator - window.start * pts.denominator, pts.denominator)
-                if target_in_window(relative, target, window.index):
-                    if frame.decoder_ordinal is None and not frame.source_frame_identity:
-                        bad_tie = True
-                        break
-                    selected = (frame, pts)
-                    break
             target_id = f"{revision.revision_id}_w{window.index}_t{tick}"
-            # Window identity is scoped by source revision: a run spans several
-            # sources, so a bare "window_0" would collide across revisions and
-            # violate the window_sample_manifest (window_id, tick) uniqueness
-            # rule that the artifact contract enforces.
-            window_id = f"{revision.revision_id}_window_{window.index}"
             if mixed_time_base:
                 rows.append(SampleTarget(target_id, window_id, interval_id, tick, target, None, None, "MIXED_TIME_BASE", "FAILED", stream_index=revision.selected_stream_index))
                 continue
+            selected, bad_tie = _select_frame_for_target(ordered, resolved_origin, window, target)
             if bad_tie:
                 rows.append(SampleTarget(target_id, window_id, interval_id, tick, target, None, None, "MISSING_TIE_EVIDENCE", "FAILED", stream_index=revision.selected_stream_index))
                 continue
             if selected is None:
-                pts_status = "MISSING_PTS" if any(frame.raw_pts_ticks is None for frame in sequence) else "NO_COVERAGE"
+                pts_status = "MISSING_PTS" if has_missing_pts else "NO_COVERAGE"
                 rows.append(SampleTarget(target_id, window_id, interval_id, tick, target, None, None, pts_status, "FAILED", stream_index=revision.selected_stream_index))
                 continue
             frame, pts = selected
