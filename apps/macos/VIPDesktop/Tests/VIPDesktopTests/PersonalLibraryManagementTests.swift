@@ -395,7 +395,13 @@ extension PersonalLibraryManagementTests {
         {"occurrence_id":"occ-1","window_fingerprint":"fp-1","score":0.9,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
         """.utf8))
         do {
-            _ = try await model.savePersonalHitToCollection(collectionID: "", libraryID: "lib-1", generationID: "g1", hit: hit)
+            _ = try await model.savePersonalHitToCollection(collectionID: "", libraryID: "lib-1", generationID: "g1", query: "ballet leap", hit: hit)
+            XCTFail("Expected invalidArguments error")
+        } catch {
+            XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.invalidArguments))
+        }
+        do {
+            _ = try await model.savePersonalHitToCollection(collectionID: "col-1", libraryID: "lib-1", generationID: "g1", query: "   ", hit: hit)
             XCTFail("Expected invalidArguments error")
         } catch {
             XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.invalidArguments))

@@ -921,26 +921,13 @@ def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
         assert detail["result"]["selections"] == []
 
         # 3. collection_add_window with exact VIPDesktopApp.swift personal-library hit payload
-        swift_hit = {
-            "library_id": env["library_id"],
-            "generation": env["generation"],
-            "occurrence_id": binding["occurrence_id"],
-            "window_fingerprint": window["window_fingerprint"],
-            "score": 0.91,
-            "start_pts": window["start_pts"],
-            "end_pts_exclusive": window["end_pts_exclusive"],
-            "timebase_num": window["timebase_num"],
-            "timebase_den": window["timebase_den"],
-        }
-        added = _bridge_call(
-            server,
-            "collection_add_window",
-            {"collection_id": col_id, "hit": swift_hit},
-        )
+        swift_hit = _make_swift_collection_hit(env, query="ballet leap", score=0.91)
+        added = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": swift_hit})
         assert added["status"] == "OK", added
         ref = added["result"]["reference"]
         assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
         assert set(ref["hit_key"]) == _HIT_KEY_FIELDS
+        _assert_canonical_hit_key_provenance(ref, "ballet leap", env)
         selection_id = ref["selection_id"]
 
         # 4. collection_list_references
@@ -1279,3 +1266,130 @@ def test_personal_catalog_real_surface_isolated_read_only(tmp_path, monkeypatch)
     monkeypatch.setattr(bridge_mod, "run_stdio", inspect)
     delivery_mod.run_surface("desktop", state, config=None, allowed=folder)
     assert hashes() == before
+
+
+def _make_swift_collection_hit(env: dict, *, query: str, score: float) -> dict:
+    window = env["window"]
+    binding = env["binding"]
+    return {
+        "library_id": env["library_id"],
+        "generation": env["generation"],
+        "query": query,
+        "occurrence_id": binding["occurrence_id"],
+        "window_fingerprint": window["window_fingerprint"],
+        "score": score,
+        "start_pts": window["start_pts"],
+        "end_pts_exclusive": window["end_pts_exclusive"],
+        "timebase_num": window["timebase_num"],
+        "timebase_den": window["timebase_den"],
+    }
+
+
+def _assert_canonical_hit_key_provenance(ref: dict, query_text: str, env: dict) -> None:
+    from vip_fvs.personal_library_publication import compatibility_digest, completed_generation
+
+    expected_query_sha = hashlib.sha256(query_text.encode("utf-8")).hexdigest()
+    assert ref["original_query"] == query_text
+    assert ref["hit_key"]["query_sha256"] == expected_query_sha
+    assert ref["hit_key"]["query_id"] == f"q-{expected_query_sha[:16]}"
+    assert ref["hit_key"]["snapshot_sha256"] == env["generation"]
+    _m, loaded_identity = completed_generation(env["state"] / "index", env["library_id"], env["jobs"])
+    assert ref["hit_key"]["generation_id"] == loaded_identity.video_generation_id
+    assert ref["hit_key"]["compatibility_sha256"] == compatibility_digest(loaded_identity)
+
+
+def _search_top_hit_for_parity(env: dict, monkeypatch: pytest.MonkeyPatch, query_text: str) -> tuple[dict, dict]:
+    from vip_fvs import personal_library_publication as pub, personal_model_client
+    from vip_fvs.personal_production import production_release
+
+    manifest, loaded_identity = pub.completed_generation(
+        env["state"] / "index", env["library_id"], env["jobs"]
+    )
+    dim = int(pub._matrix(env["state"] / "index", manifest, loaded_identity).shape[1])
+
+    class _DimUnitClient:
+        _release = production_release()
+
+        def embed_texts(self, texts, timeout=10):
+            return [[1.0] + [0.0] * (dim - 1)]
+
+    monkeypatch.setattr(personal_model_client, "PersonalModelExecutionClient", _DimUnitClient)
+    search_result = pub.search(
+        env["state"] / "index", env["library_id"], env["jobs"], _DimUnitClient(), query_text, top_k=5
+    )
+    assert search_result["hits"]
+    return search_result, search_result["hits"][0]
+
+
+def _patch_next_generation_for_seek(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+    from vip_fvs import personal_library_publication as pub
+
+    orig_completed = pub.completed_generation
+
+    def _next_gen_completed(index, lid, jobs):
+        m, ident = orig_completed(index, lid, jobs)
+        next_manifest = SimpleNamespace(
+            sha256="f" * 64,
+            coverage_state=m.coverage_state,
+            excluded_occurrences=m.excluded_occurrences,
+            included_occurrence_ids=m.included_occurrence_ids,
+        )
+        next_identity = SimpleNamespace(
+            video_generation_id="gen-successor-002",
+            video_revision_id=ident.video_revision_id,
+            expected_coverage=ident.expected_coverage,
+        )
+        return next_manifest, next_identity
+
+    monkeypatch.setattr(pub, "completed_generation", _next_gen_completed)
+
+
+def test_rc03_collection_hitkey_search_parity_and_cross_generation_seek(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Saved personal collection HitKey matches search() provenance exactly and survives cross-generation seek."""
+    env = _build_sealed_generated_library(tmp_path, monkeypatch)
+    query_text = "ballet leap"
+    search_result, top_hit = _search_top_hit_for_parity(env, monkeypatch, query_text)
+    verifier = DeliveryWindowReferenceVerifier(env["service"])
+    store = CollectionStore(env["state"] / "collections.sqlite3", window_reference_verifier=verifier)
+    ws = PersonalCollectionWorkspace(store, env["service"], verifier)
+    server = BridgeServer(object(), library_management=env["service"], personal_workspace=ws)
+    try:
+        col_id = _bridge_call(server, "collection_create", {"title": "Parity Check"})["result"]["collection"]["collection_id"]
+        hit_payload = {
+            "library_id": env["library_id"],
+            "generation": search_result["generation"],
+            "query": f"  {query_text}  ",
+            "query_id": search_result["query_id"],
+            "generation_id": search_result["generation_id"],
+            "compatibility_sha256": search_result["compatibility_sha256"],
+            "occurrence_id": top_hit["occurrence_id"],
+            "window_fingerprint": top_hit["window_fingerprint"],
+            "score": top_hit["score"],
+            "start_pts": top_hit["start_pts"],
+            "end_pts_exclusive": top_hit["end_pts_exclusive"],
+            "timebase_num": top_hit["timebase_num"],
+            "timebase_den": top_hit["timebase_den"],
+        }
+        added = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": hit_payload})
+        assert added["status"] == "OK", added
+        ref = added["result"]["reference"]
+        assert ref["original_query"] == query_text
+        for field in ("query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256", "generation_id", "revision_id"):
+            assert ref["hit_key"][field] == search_result[field]
+
+        _patch_next_generation_for_seek(monkeypatch)
+        seek = _bridge_call(
+            server, "collection_seek_request", {"collection_id": col_id, "selection_id": ref["selection_id"]}
+        )
+        assert seek["status"] == "OK", seek
+        assert seek["result"]["resolution_state"] == "AUTHORIZED_AT_RESOLUTION_TIME"
+        assert seek["result"]["seek_request"]["occurrence_id"] == top_hit["occurrence_id"]
+        assert seek["result"]["seek_request"]["source_revision_id"] == top_hit["source_revision_id"]
+    finally:
+        server.close()
+        env["jobs"].close()
+        env["registry"].close()
+

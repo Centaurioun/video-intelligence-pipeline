@@ -2803,8 +2803,10 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func savePersonalHitToCollection(collectionID: String, libraryID: String,
-                                     generationID: String, hit: ManagedLibraryReply.Hit) async throws -> BridgeCollection {
-        guard !collectionID.isEmpty, !libraryID.isEmpty, !generationID.isEmpty else {
+                                     generationID: String, query: String,
+                                     hit: ManagedLibraryReply.Hit) async throws -> BridgeCollection {
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !collectionID.isEmpty, !libraryID.isEmpty, !generationID.isEmpty, !trimmedQuery.isEmpty else {
             let error = BridgeError.invalidArguments
             personalCollectionError = personalLibraryErrorMessage(error)
             throw error
@@ -2814,6 +2816,7 @@ final class DiscoveryModel: ObservableObject {
         let hitPayload: [String: Any] = [
             "library_id": libraryID,
             "generation": generationID,
+            "query": trimmedQuery,
             "occurrence_id": hit.occurrence_id,
             "window_fingerprint": hit.window_fingerprint,
             "score": hit.score,
