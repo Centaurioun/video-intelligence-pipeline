@@ -1178,6 +1178,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_multi_source_occurrence_cache.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_pilot_authorization.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

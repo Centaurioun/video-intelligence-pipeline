@@ -62,11 +62,15 @@ class _FakeEngine:
     def index_source(self, *args, **kwargs):
         raise AssertionError("not used")
 
-    def query(self, index_root, live_spec, texts, text_embedder, *, top_k):
+    def _return_hits(self, args, kwargs):
+        texts = kwargs["texts"] if "texts" in kwargs else args[2]
         return {t: self._hits for t in texts}
 
-    def query_multi_locations(self, index_root, live_spec, texts, text_embedder, *, top_k):
-        return {t: self._hits for t in texts}
+    def query(self, *args, **kwargs):
+        return self._return_hits(args, kwargs)
+
+    def query_multi_locations(self, *args, **kwargs):
+        return self._return_hits(args, kwargs)
 
 
 def _build_v1_fixture(tmp_path: Path):
