@@ -981,3 +981,142 @@ def test_retrieve_multi_source_opt_in_attestation_forwards_digest_to_multi_locat
     assert len(res.candidates) == 1
     assert res.candidates[0].occurrence_id == "occ_1"
 
+
+def test_retrieve_multi_source_native_temporal_evidence_qualification(tmp_path: Path) -> None:
+    p1, b1, m_v1_1, rt, spec = _make_single_source_attestation_fixture(tmp_path)
+    entry = m_v1_1.entries[0]
+    assert entry.occurrence_id is not None
+    valid_evidence = multi_source_retrieval.NativeTemporalEvidence(
+        start_pts=10,
+        end_pts_exclusive=40,
+        timebase_num=1,
+        timebase_den=25,
+        source_revision_id=b1.revision_id,
+        source_sha256=b1.source_sha256,
+        occurrence_id=entry.occurrence_id,
+        stream_index=0,
+        generation_id=spec.generation_id,
+        space_id=spec.space_id,
+        provenance="RETRIEVAL_WINDOW",
+    )
+    bad_evidence = multi_source_retrieval.NativeTemporalEvidence(
+        start_pts=40,
+        end_pts_exclusive=40,
+        timebase_num=1,
+        timebase_den=25,
+        source_revision_id=b1.revision_id,
+        source_sha256=b1.source_sha256,
+        occurrence_id=entry.occurrence_id,
+        stream_index=0,
+        generation_id=spec.generation_id,
+        space_id=spec.space_id,
+        provenance="RETRIEVAL_WINDOW",
+    )
+
+    class _IntervalEngine:
+        def __init__(self, evidence: object) -> None:
+            self._evidence = evidence
+
+        def build_generation_spec(self, _space):
+            return spec
+
+        def query(self, *args, **kwargs):
+            hit = SimpleNamespace(
+                query="red", rank=1, score=0.9, row_id=0,
+                source_path=str(p1), source_sha256=b1.source_sha256,
+                pts=10, timebase_num=1, timebase_den=25,
+                timestamp_human="00:00:00.400", thumbnail_path=None,
+                thumbnail_status="MISSING", stream_index=0,
+                temporal_interval_evidence=self._evidence,
+            )
+            return {"red": (hit,)}
+
+    ok = multi_source_retrieval.retrieve_multi_source(
+        tmp_path / "no_idx", m_v1_1, "red",
+        runtime=rt, semantic_space=rt.semantic_space,
+        engine=_IntervalEngine(valid_evidence), top_k=1,
+    )
+    cand = ok.candidates[0]
+    assert cand.candidate_type == "INTERVAL"
+    assert cand.interval_availability == "AVAILABLE"
+    assert cand.interval_start_pts == 10
+    assert cand.interval_end_pts_exclusive == 40
+    assert cand.interval_timebase_num == 1
+    assert cand.interval_timebase_den == 25
+    assert cand.interval_provenance == "RETRIEVAL_WINDOW"
+
+    rejected = multi_source_retrieval.retrieve_multi_source(
+        tmp_path / "no_idx", m_v1_1, "red",
+        runtime=rt, semantic_space=rt.semantic_space,
+        engine=_IntervalEngine(bad_evidence), top_k=1,
+    )
+    bad_cand = rejected.candidates[0]
+    assert bad_cand.candidate_type == "POINT"
+    assert bad_cand.interval_availability == "UNAVAILABLE"
+    assert bad_cand.interval_start_pts is None
+
+
+def test_retrieve_multi_source_metadata_filter_and_coverage(tmp_path: Path) -> None:
+    p1, b1, m_v1_1, rt, spec = _make_single_source_attestation_fixture(tmp_path)
+
+    class _NoFilterEngine:
+        def build_generation_spec(self, _space):
+            return spec
+
+        def query(self, *args, **kwargs):
+            return {"red": ()}
+
+    with pytest.raises(ValueError, match="FILTERED_QUERY_PATH_REQUIRED"):
+        multi_source_retrieval.retrieve_multi_source(
+            tmp_path / "no_idx", m_v1_1, "red",
+            runtime=rt, semantic_space=rt.semantic_space,
+            engine=_NoFilterEngine(), top_k=1, metadata_filter=object(),
+        )
+
+    class _FilteredEngine:
+        def __init__(self) -> None:
+            self.seen_filters: list[object] = []
+
+        def build_generation_spec(self, _space):
+            return spec
+
+        def query_multi_locations(
+            self, _root, _spec, texts, _embedder, *, top_k,
+            metadata_filter=None, coverage_out=None, expected_attestation_sha256=None,
+        ):
+            self.seen_filters.append((metadata_filter, expected_attestation_sha256))
+            if coverage_out is not None:
+                coverage_out.append(SimpleNamespace(state="PARTIAL", unknown_rows=3))
+            hit = SimpleNamespace(
+                query="red", rank=1, score=0.9, row_id=0,
+                registered_locations=(str(p1),), source_sha256=b1.source_sha256,
+                pts=10, timebase_num=1, timebase_den=25,
+                timestamp_human="00:00:00.400", thumbnail_path=None,
+                thumbnail_status="MISSING", stream_index=0,
+            )
+            return {t: (hit,) for t in texts}
+
+    filt = {"codec": "h264"}
+    eng = _FilteredEngine()
+    res = multi_source_retrieval.retrieve_multi_source(
+        tmp_path / "no_idx", m_v1_1, "red",
+        runtime=rt, semantic_space=rt.semantic_space, engine=eng,
+        top_k=1, metadata_filter=filt, expected_attestation_sha256="a" * 64,
+    )
+    assert eng.seen_filters == [(filt, "a" * 64)]
+    assert res.metadata_filter_state == "PARTIAL"
+    assert res.metadata_unknown_rows == 3
+    assert len(res.candidates) == 1
+
+
+def test_observe_source_availability_nofollow(tmp_path: Path) -> None:
+    regular = tmp_path / "clip.mp4"
+    regular.write_bytes(b"ok")
+    missing = tmp_path / "missing.mp4"
+    link = tmp_path / "link.mp4"
+    link.symlink_to(regular)
+
+    assert source_adapter._observe_source_availability_nofollow(regular) == "AVAILABLE"
+    assert source_adapter._observe_source_availability_nofollow(missing) == "UNAVAILABLE"
+    assert source_adapter._observe_source_availability_nofollow(link) == "NOT_OBSERVED"
+
