@@ -1223,3 +1223,59 @@ def test_9_a4_library_playback_enriches_relative_path_and_fails_closed_on_drift(
             store.close()
         env["jobs"].close()
         env["registry"].close()
+
+
+def test_personal_catalog_real_surface_isolated_read_only(tmp_path, monkeypatch):
+    """Use a sealed generated library and the actual desktop construction path."""
+    import hashlib
+    import json
+    from vip_fvs import bridge as bridge_mod, personal_delivery as delivery_mod, personal_model_client
+
+    fixture = _build_sealed_generated_library(tmp_path, monkeypatch)
+    state, folder = fixture["state"], fixture["lib_dir"]
+    other = tmp_path / "other"
+    other.mkdir()
+    other_key = fixture["service"].desktop("library_create", {"path": str(other)})["library_id"]
+    fixture["registry"].close()
+    fixture["jobs"].close()
+
+    class Client:
+        def __init__(self, *_a, **_kw):
+            pass
+        def close(self):
+            pass
+    monkeypatch.setattr(personal_model_client, "PersonalModelExecutionClient", Client)
+    monkeypatch.setattr(delivery_mod, "ensure_owner", lambda *_a, **_kw: None)
+    def hashes():
+        return {str(path.relative_to(state)): hashlib.sha256(path.read_bytes()).hexdigest()
+                for path in (state / "index").rglob("*") if path.is_file() and not path.is_symlink()}
+    before = hashes()
+    def inspect(server):
+        def call(operation, **arguments):
+            return json.loads(server.handle_line(json.dumps({
+                "protocol_version": 1, "request_id": "catalog", "operation": operation,
+                "arguments": arguments,
+            }).encode()))
+        status = call("media_status")
+        assert status["status"] == "OK"
+        assert status["result"]["declared_count"] == 1
+        catalog = call("media_catalog", filter={"text": "clip"}, limit=50, offset=0)
+        assert catalog["status"] == "OK"
+        item, = catalog["result"]["items"]
+        assert item["label"] == "clip.mp4"
+        assert item["index_state"] == "INDEXED"
+        assert item["presence_state"] == "UNKNOWN"
+        assert item["preview_state"] == "UNKNOWN"
+        assert item["source_key"]["occurrence_id"] == fixture["binding"]["occurrence_id"]
+        assert call("media_catalog", filter={"text": "absent"}, limit=1, offset=0)["result"]["items"] == []
+        assert call("library_status", library_id=other_key)["status"] != "OK"
+        assert all(item["library_id"] != other_key for item in call("library_list")["result"]["libraries"])
+        fixture_wire = json.loads((Path(__file__).resolve().parents[2] /
+                                   "fixtures/personal_catalog_surface_v1.json").read_text())
+        assert set(catalog["result"]) == set(fixture_wire["catalog"]["result"])
+        assert set(status["result"]) == set(fixture_wire["status"]["result"])
+        unsupported = call("media_manifest", scope={"kind": "SOURCE", "source": item["source_key"]})
+        assert unsupported["status"] in ("ERROR", "UNAVAILABLE")
+    monkeypatch.setattr(bridge_mod, "run_stdio", inspect)
+    delivery_mod.run_surface("desktop", state, config=None, allowed=folder)
+    assert hashes() == before

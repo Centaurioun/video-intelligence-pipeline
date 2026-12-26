@@ -24,7 +24,7 @@ struct ManagedLibraryReply: Decodable {
         let relative_path: String?
         var id: String { occurrence_id + window_fingerprint }
     }
-    struct CatalogSource: Decodable, Identifiable {
+    struct CatalogSource: Decodable, Identifiable, Equatable {
         let occurrence_id, source_revision_id, relative_path, index_state: String
         var id: String { occurrence_id }
     }
@@ -396,6 +396,53 @@ func formatSavedCollectionReference(library: String, generation: String?, hit: M
     return "\(library):\(gen):\(hit.occurrence_id):\(hit.window_fingerprint):\(hit.start_pts)-\(hit.end_pts_exclusive)@\(hit.timebase_num)/\(hit.timebase_den)"
 }
 
+struct PersonalPlaybackFailureBanner: View {
+    let failure: PersonalPlaybackFailure
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("Playback unavailable")
+                            .font(.subheadline.weight(.semibold))
+                        Text(verbatim: failure.code)
+                            .font(.caption.monospaced().weight(.medium))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.red.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
+                    }
+                    Text(failure.summary)
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(failure.recoveryHint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(failure.accessibilityDescription)
+            Spacer(minLength: 8)
+            Button("Dismiss", action: onDismiss)
+                .buttonStyle(.borderless)
+                .font(.caption)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.red.opacity(0.3), lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+    }
+}
+
 struct PersonalLibraryManagementView: View {
     @ObservedObject var model: DiscoveryModel
     @State private var presentationState = PersonalDiscoveryState()
@@ -404,6 +451,7 @@ struct PersonalLibraryManagementView: View {
     @State private var detail: ManagedLibraryReply?
     @State private var busy = false
     @State private var player: AVPlayer?
+    @State private var playbackFailure: PersonalPlaybackFailure?
     @State private var message = ""
     private struct PreviewTaskHandle {
         let token: UUID
@@ -492,6 +540,7 @@ struct PersonalLibraryManagementView: View {
                                 previewLifecycle.states = [:]
                                 _ = previewLifecycle.cache.sync(library: selection, generation: nil)
                                 player?.pause(); player = nil
+                                playbackFailure = nil
                                 detail = nil
                                 if !busy && !selection.isEmpty { request(.library_status) }
                             }
@@ -505,6 +554,7 @@ struct PersonalLibraryManagementView: View {
                                 TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
                                     if $0 != presentationState.query {
                                         player?.pause(); player = nil
+                                        playbackFailure = nil
                                         presentationState.setQuery($0)
                                     }
                                 })).textFieldStyle(.roundedBorder)
@@ -587,6 +637,9 @@ struct PersonalLibraryManagementView: View {
                             }.frame(height: 300).disabled(busy || model.isWorking)
                         }
                         if let player { VideoPlayer(player: player).frame(height: 320) }
+                        if let failure = playbackFailure {
+                            PersonalPlaybackFailureBanner(failure: failure, onDismiss: { playbackFailure = nil })
+                        }
                     }
                     if destination == .index || destination == .library || destination == .discover {
                         Text(detail.summary).font(.callout)
@@ -766,6 +819,7 @@ struct PersonalLibraryManagementView: View {
         .onChange(of: destination) { _, target in
             player?.pause()
             player = nil
+            playbackFailure = nil
             if target == .collections { model.loadCollections() }
         }
         .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
@@ -773,6 +827,7 @@ struct PersonalLibraryManagementView: View {
             _ = statusObservation.beginRequest()
             cancelAllPreviewTasks()
             player?.pause(); player = nil
+            playbackFailure = nil
             previewLifecycle.clear()
         }
     }
@@ -908,6 +963,7 @@ struct PersonalLibraryManagementView: View {
     private func play(_ hit: ManagedLibraryReply.Hit) {
         player?.pause()
         player = nil
+        playbackFailure = nil
         guard let generation = presentationState.generation else { return }
         let library = selection
         busy = true
@@ -917,13 +973,16 @@ struct PersonalLibraryManagementView: View {
                 let reply = try await model.manageLibrary(.library_playback, [
                     "library_id": library, "occurrence_id": hit.occurrence_id,
                     "window_fingerprint": hit.window_fingerprint, "generation": generation])
-                guard let path = reply.source_path, let pts = reply.relative_pts, pts >= 0,
+                guard let path = reply.source_path, !path.isEmpty,
+                      let pts = reply.relative_pts, pts >= 0,
                       let n = reply.timebase_num, let d = reply.timebase_den,
                       let offset = sourcePTSAsCMTime(pts: Int(pts), timebaseNumerator: Int(n),
-                                                     timebaseDenominator: Int(d)) else { throw BridgeError.invalidPayload }
+                                                     timebaseDenominator: Int(d)) else {
+                    throw PersonalPlaybackVerificationError.invalidPayload
+                }
                 let asset = AVURLAsset(url: URL(fileURLWithPath: path))
                 guard let track = try await asset.loadTracks(withMediaType: .video).first else {
-                    throw BridgeError.invalidPayload
+                    throw PersonalPlaybackVerificationError.missingVideoTrack
                 }
                 let segments = try await track.load(.segments)
                 let target: CMTime
@@ -932,29 +991,31 @@ struct PersonalLibraryManagementView: View {
                     guard !overflow, relativePTS == pts,
                           let presentationTime = sourcePTSAsCMTime(
                             pts: Int(sourcePTS), timebaseNumerator: Int(n), timebaseDenominator: Int(d)
-                          ),
-                          let mapped = PlaybackController.mapPresentationTimeToTarget(
-                            presentationTime, trackSegments: segments
-                          ) else { throw BridgeError.invalidPayload }
-                    target = mapped
+                          ) else {
+                        throw PersonalPlaybackVerificationError.coordinateMismatch
+                    }
+                    target = try PlaybackController.mapPresentationTimeToTargetResult(
+                        presentationTime, trackSegments: segments
+                    ).get()
                 } else {
                     // RC02 response compatibility: retain its established
                     // source-coordinate path for old bridge runtimes.
-                    guard let mapped = PlaybackController.mapSourceOffsetToTarget(offset, trackSegments: segments) else {
-                        throw BridgeError.invalidPayload
-                    }
-                    target = mapped
+                    target = try PlaybackController.mapSourceOffsetToTargetResult(
+                        offset, trackSegments: segments
+                    ).get()
                 }
                 let next = AVPlayer(playerItem: AVPlayerItem(asset: asset))
-                guard await PlaybackController.seekWhenReady(player: next, to: target) else {
-                    throw BridgeError.invalidPayload
-                }
+                let seekResult = await PlaybackController.seekWhenReadyResult(player: next, to: target)
+                try seekResult.get()
                 guard selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
+                playbackFailure = nil
                 player = next
                 next.play()
             } catch {
-                message = "Could not verify or play this source. Refresh the library and search again."
+                guard selection == library,
+                      presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
+                playbackFailure = makePersonalPlaybackFailure(error)
             }
         }
     }
@@ -963,6 +1024,7 @@ struct PersonalLibraryManagementView: View {
         guard hitID != presentationState.selectedHit else { return }
         if stopPlayback {
             player?.pause(); player = nil
+            playbackFailure = nil
         }
         presentationState.selectHit(hitID)
         let cancelledIDs = previewLifecycle.selectionDidChange(to: presentationState.selectedHit)
@@ -1020,6 +1082,8 @@ struct PersonalLibraryManagementView: View {
         presentationState.selectLibrary(selection)
         let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
         if operation == .library_search {
+            player?.pause(); player = nil
+            playbackFailure = nil
             args["query"] = presentationState.query
             args["top_k"] = 10
         }
