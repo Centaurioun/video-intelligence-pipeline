@@ -7,7 +7,6 @@ the returned bundle contains no editorial decision or edit plan.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from fractions import Fraction
 import hashlib
 import json
 import math
@@ -18,10 +17,15 @@ from typing import Any, Mapping
 
 import gate3.authority as _gate3_authority
 
-from .ffprobe_frame_rows import (
-    FfprobePayloadShapeError,
-    normalized_frame_rows,
-    normalized_packet_rows,
+from ._real_source_temporal import (
+    RealSourcePreparationRefusal,
+    _display_presentation,
+    _frame_presentation_pts,
+    _locator_timebase,
+    _observed_pts,
+    _refuse,
+    _source_pts_interval,
+    _value,
 )
 from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
                                SyntheticPreflightContext, require_synthetic_preflight)
@@ -32,10 +36,6 @@ from .real_source_probe import (DEFAULT_PROBE_TIMEOUT_SECONDS, RealSourceProbeBi
 from .refinement_adapter import refine_retrieval_candidate
 from .review_bundle import ReviewBundle, save_review_bundle
 from .source_snapshot import SourceSnapshotStore, VerifiedSourceSnapshot
-
-
-class RealSourcePreparationRefusal(RuntimeError):
-    """Fail-closed refusal before a real-source bundle is published."""
 
 
 @dataclass(frozen=True)
@@ -142,14 +142,6 @@ def _sha(value: Any) -> str:
 
 def _source_sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _value(value: Any, name: str, default: Any = None) -> Any:
-    return value.get(name, default) if isinstance(value, Mapping) else getattr(value, name, default)
-
-
-def _refuse(reason: str) -> RealSourcePreparationRefusal:
-    return RealSourcePreparationRefusal(reason)
 
 
 def _loaded_authorization_record_digest(auth: Any) -> str:
@@ -319,147 +311,6 @@ def _candidate_from_hit(hit: Any, probe: RealSourceProbeBinding, attempt_id: str
         "evidence_class": "MATCHED", "binding_eligible": False,
         "assertion_digest": _sha({"source": source_sha, "rank": rank, "score": score, "pts": pts}),
         "semantic_interval": interval,
-    }
-
-
-def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
-    """Return a broad observed-timestamp inventory for diagnostics only.
-
-    This helper deliberately unions every explicit presentation alias with packet
-    ``pts`` so callers can report what the probe saw.  It is **not** endpoint
-    authority: exact source-PTS endpoints come only from
-    :func:`_frame_presentation_pts`, which reads measured frame presentation
-    evidence of the selected stream.  A tick that appears here only because a
-    packet carried it must never become an exact edit boundary.
-    """
-    payload = probe.ffprobe_json
-    values: list[Any] = []
-
-    def as_tick(value: Any) -> int | None:
-        # ffprobe emits timestamp fields as JSON strings in some output modes;
-        # accept only lossless integer forms and never coerce floats/DTS.
-        if isinstance(value, int) and not isinstance(value, bool):
-            return value
-        if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-            return int(value.strip())
-        return None
-
-    if isinstance(payload, Mapping):
-        pts_ticks = payload.get("pts_ticks")
-        if isinstance(pts_ticks, (list, tuple)) and payload.get("stream_index") == probe.selected_stream_index:
-            values.extend(pts_ticks)
-    # The payload layout (legacy arrays or ffprobe-9 ``packets_and_frames``) is
-    # resolved in one place; a malformed/ambiguous layout is a fail-closed
-    # error, never an empty inventory.
-    for rows, fields in (
-        (normalized_frame_rows(payload), ("best_effort_timestamp", "pts", "pkt_pts")),
-        (normalized_packet_rows(payload), ("pts",)),
-    ):
-        for item in rows:
-            stream_index = item.get("stream_index")
-            if stream_index is None:
-                continue
-            try:
-                if int(stream_index) != probe.selected_stream_index:
-                    continue
-            except (TypeError, ValueError):
-                continue
-            # Frames prefer best_effort_timestamp, which is ffprobe's
-            # presentation-order timestamp; packets use pts.  The other
-            # explicit presentation aliases are retained for injected probe
-            # contracts and older ffprobe versions.
-            values.extend(item.get(field) for field in fields)
-    ticks = sorted({tick for value in values if (tick := as_tick(value)) is not None})
-    return tuple(ticks)
-
-
-def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
-    """Return the authoritative frame-presentation ticks for the selected stream.
-
-    Exact source-PTS endpoint authority comes only from measured frame records
-    of the selected stream.  Per frame the presentation aliases are inspected in
-    this order: ``best_effort_timestamp`` -> ``pts`` -> ``pkt_pts``; the first
-    alias holding a valid lossless presentation tick is used and exactly one tick
-    is contributed per qualifying frame.  A malformed earlier alias is skipped
-    rather than masking a later valid one, and no float/DTS value is ever coerced.
-
-    Ticks are returned in ascending presentation order with duplicate
-    multiplicity preserved deliberately: repeated presentation observations are
-    evidence and must survive the projection (Root G §3.2(7), matching
-    ``real_preview_verifier._evidence_facts``).  Packets and a top-level
-    ``pts_ticks`` key are never consulted here.
-    """
-    payload = probe.ffprobe_json
-    try:
-        frames = normalized_frame_rows(payload)
-    except FfprobePayloadShapeError as exc:
-        # An unreadable payload and an absent one are the same missing endpoint
-        # evidence at this boundary; neither may fall through as "measured".
-        raise _refuse("SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED") from exc
-
-    def as_tick(value: Any) -> int | None:
-        if isinstance(value, int) and not isinstance(value, bool):
-            return value
-        if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-            return int(value.strip())
-        return None
-
-    ticks: list[int] = []
-    for item in frames:
-        stream_index = item.get("stream_index")
-        if stream_index is None:
-            continue
-        try:
-            if int(stream_index) != probe.selected_stream_index:
-                continue
-        except (TypeError, ValueError):
-            continue
-        for field in ("best_effort_timestamp", "pts", "pkt_pts"):
-            tick = as_tick(item.get(field))
-            if tick is not None:
-                ticks.append(tick)
-                break
-    return tuple(sorted(ticks))
-
-
-def _locator_timebase(hit: Any, probe: RealSourceProbeBinding) -> None:
-    """Refuse unless the locator timebase is exact-rationally equivalent to the probe.
-
-    A locator ``pts`` may only be interpreted as a source tick when the locator
-    declares the same tick unit as the measured probe.  Comparison is exact
-    integer cross-multiplication; no float, nominal FPS, or seconds conversion is
-    used, and no rescaling of the locator tick is performed.
-    """
-    locator_num = _value(hit, "timebase_num", None)
-    locator_den = _value(hit, "timebase_den", None)
-    for value in (locator_num, locator_den):
-        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
-            raise _refuse("SOURCE_LOCATOR_TIMEBASE_INVALID")
-    if locator_num * probe.timebase_den != probe.timebase_num * locator_den:
-        raise _refuse("SOURCE_LOCATOR_TIMEBASE_MISMATCH")
-
-
-def _source_pts_interval(hit: Any, probe: RealSourceProbeBinding) -> dict[str, Any]:
-    _locator_timebase(hit, probe)
-    observed = _frame_presentation_pts(probe)
-    if not observed:
-        raise _refuse("SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED")
-    pts = _value(hit, "pts", None)
-    if not isinstance(pts, int) or isinstance(pts, bool) or pts not in observed:
-        raise _refuse("SOURCE_PTS_NOT_OBSERVED")
-    following = tuple(tick for tick in observed if tick > pts)
-    if not following:
-        raise _refuse("SOURCE_PTS_INTERVAL_NOT_OBSERVED")
-    return {"start": pts, "end": min(following), "time_domain": "source_pts", "endpoint_semantics": "half_open"}
-
-
-def _display_presentation(source_pts: Mapping[str, Any], tb: Mapping[str, int]) -> dict[str, Any]:
-    """Project an exact source PTS interval into display-only presentation seconds."""
-    timebase = Fraction(tb["num"], tb["den"])
-    return {
-        "display_only": True,
-        "start_seconds": float(Fraction(source_pts["start"]) * timebase),
-        "end_seconds": float(Fraction(source_pts["end"]) * timebase),
     }
 
 
