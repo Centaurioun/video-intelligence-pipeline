@@ -183,3 +183,88 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         assert hit["binding_eligible"] is True
         assert isinstance(hit["score"], float)
         assert hit["rank"] == 1
+
+
+def _occurrence_entry(occ_id: str, srev_id: str, rel_path: str, sha_char: str) -> dict[str, str]:
+    return {
+        "occurrence_id": occ_id,
+        "source_revision_id": srev_id,
+        "relative_path": rel_path,
+        "source_sha256": sha_char * 64,
+    }
+
+
+def _window_entry(
+    wf: str,
+    ordinal: int,
+    bindings: tuple[tuple[str, str], ...],
+) -> dict[str, object]:
+    return {
+        "window_fingerprint": wf,
+        "expected_ordinal": ordinal,
+        "stream_index": 0,
+        "start_pts": ordinal * 100,
+        "end_pts_exclusive": (ordinal + 1) * 100,
+        "timebase_num": 1,
+        "timebase_den": 30,
+        "occurrence_bindings": tuple(
+            {"occurrence_id": occ_id, "source_revision_id": srev_id}
+            for occ_id, srev_id in bindings
+        ),
+    }
+
+
+def _duplicate_crowding_fixture():
+    from types import SimpleNamespace
+
+    matrix = np.array([[1.0, 0.0], [0.8, 0.6], [0.0, 1.0]], dtype="<f4")
+    matrix.setflags(write=False)
+    manifest = SimpleNamespace(sha256="c" * 64, coverage_state="COMPLETE", excluded_occurrences=())
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_generation_id="gen-dup",
+        video_revision_id="rev-dup",
+        video_space_id="space-dup",
+        video_policy_id="policy-dup",
+        runtime_identity="rt-dup",
+        declared_inventory=(
+            _occurrence_entry("occ-a1", "srev-a1", "copy1/clip.mp4", "1"),
+            _occurrence_entry("occ-a2", "srev-a2", "copy2/clip.mp4", "1"),
+            _occurrence_entry("occ-b1", "srev-b1", "distinct/b.mp4", "2"),
+            _occurrence_entry("occ-c1", "srev-c1", "distinct/c.mp4", "3"),
+        ),
+        expected_coverage=(
+            _window_entry("wf-a", 0, (("occ-a2", "srev-a2"), ("occ-a1", "srev-a1"))),
+            _window_entry("wf-b", 1, (("occ-b1", "srev-b1"),)),
+            _window_entry("wf-c", 2, (("occ-c1", "srev-c1"),)),
+        ),
+    )
+    return matrix, manifest, identity
+
+
+def test_search_window_budget_top_k_prevents_duplicate_crowding(tmp_path):
+    matrix, manifest, identity = _duplicate_crowding_fixture()
+
+    class QueryClient:
+        def embed_texts(self, texts, timeout=10):
+            return [[1.0, 0.0]]
+
+    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
+         patch.object(pub, "_matrix", return_value=matrix):
+        res = pub.search(tmp_path, "lib-dup", None, QueryClient(), "duplicate check", top_k=2)
+
+    hits = res["hits"]
+    assert [(h["window_fingerprint"], h["occurrence_id"], h["rank"]) for h in hits] == [
+        ("wf-a", "occ-a1", 1),
+        ("wf-a", "occ-a2", 1),
+        ("wf-b", "occ-b1", 2),
+    ]
+    assert [h["binding_eligible"] for h in hits] == [False, False, True]
+    assert [h["relative_path"] for h in hits] == [
+        "copy1/clip.mp4",
+        "copy2/clip.mp4",
+        "distinct/b.mp4",
+    ]
+    assert hits[0]["source_sha256"] == "1" * 64
+    assert hits[2]["source_sha256"] == "2" * 64
+

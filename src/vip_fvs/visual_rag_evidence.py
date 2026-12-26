@@ -256,15 +256,43 @@ def _verify_image_bytes(
         raise ValueError("VISUAL_EVIDENCE_IMAGE_MISMATCH")
 
 
+def _session_history_keys(resolved: ResolvedCandidate) -> tuple[str | tuple[str, str], ...]:
+    cand = resolved.identity
+    if isinstance(cand, PointCandidateIdentity):
+        return (cand.point_key,)
+    occ_id = resolved.authoritative_occurrence_id
+    if isinstance(occ_id, str) and occ_id:
+        return ((cand.window_fingerprint, occ_id), cand.window_fingerprint)
+    return (cand.window_fingerprint,)
+
+
+def _matching_session_entries(
+    resolved: ResolvedCandidate,
+    session_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None,
+) -> tuple[Mapping[str, Any], ...]:
+    if session_history is None:
+        return ()
+    return tuple(session_history[k] for k in _session_history_keys(resolved) if k in session_history)
+
+
+def _lookup_session_history(
+    resolved: ResolvedCandidate,
+    session_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None,
+) -> tuple[Mapping[str, Any] | None, bool]:
+    entries = _matching_session_entries(resolved, session_history)
+    if any(e.get("retrieval_history_status") == "AMBIGUOUS" for e in entries):
+        return None, True
+    return next(iter(entries), None), False
+
+
 def _retrieval_evidence_block(
     resolved: ResolvedCandidate,
-    session_history: Mapping[str, Mapping[str, Any]] | None,
+    session_history: Mapping[str | tuple[str, str], Mapping[str, Any]] | None,
 ) -> tuple[dict[str, Any], bool]:
     """Build retrieval provenance strictly from trusted session history matching full identity (R63-05)."""
     cand = resolved.identity
-    key = cand.point_key if isinstance(cand, PointCandidateIdentity) else cand.window_fingerprint
-    hist = session_history.get(key) if session_history is not None else None
-    if hist is not None and hist.get("retrieval_history_status") == "AMBIGUOUS":
+    hist, is_ambiguous = _lookup_session_history(resolved, session_history)
+    if is_ambiguous:
         return (
             {
                 "evidence_class": None,

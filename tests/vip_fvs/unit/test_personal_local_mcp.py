@@ -404,3 +404,149 @@ def test_mcp_aggregate_startup_reopens_only_pinned_authorization(monkeypatch, tm
     assert captured["open"] == (authorization_raw, authorization_sha256)
     assert captured["executor"]["state_root"] == state_root
     assert captured["executor"]["loader_request"]["direct_modality_identity"] == identity
+
+
+def _resolved_video_candidate(
+    window_fingerprint: str,
+    occurrence_id: str,
+    source_revision_id: str,
+):
+    from vip_fvs.visual_rag_contracts import (
+        RationalTimebase,
+        ResolvedCandidate,
+        VideoWindowCandidateIdentity,
+    )
+
+    ident = VideoWindowCandidateIdentity(
+        generation_id="1" * 64,
+        revision_id="12345678-1234-4123-8123-123456789abc",
+        video_space_id="2" * 64,
+        profile_fingerprint="3" * 64,
+        window_fingerprint=window_fingerprint,
+        source_sha256="4" * 64,
+        selected_stream_index=0,
+        start_pts=0,
+        end_pts_exclusive=90,
+        timebase=RationalTimebase(1, 30),
+        occurrence_id=occurrence_id,
+    )
+    return ResolvedCandidate(
+        identity=ident,
+        authoritative_source_revision_id=source_revision_id,
+        authoritative_occurrence_id=occurrence_id,
+        trusted_coordinate_domain="SYNTHETIC_PTS",
+    )
+
+
+def test_record_session_retrieval_hits_compound_key_for_sibling_flat_hits():
+    from vip_fvs.mcp_tools import _record_session_retrieval_hits
+    from vip_fvs.visual_rag_evidence import _retrieval_evidence_block
+
+    wf = "a" * 64
+    base_hit = {
+        "generation_id": "1" * 64,
+        "revision_id": "12345678-1234-4123-8123-123456789abc",
+        "video_space_id": "2" * 64,
+        "profile_fingerprint": "3" * 64,
+        "window_fingerprint": wf,
+        "score": 0.92,
+        "rank": 1,
+    }
+    response = {
+        "status": "OK",
+        "hits": [
+            {**base_hit, "occurrence_id": "occ-1", "source_revision_id": "srev-1"},
+            {**base_hit, "occurrence_id": "occ-2", "source_revision_id": "srev-2"},
+        ],
+    }
+    session_history: dict[str | tuple[str, str], dict[str, object]] = {}
+    _record_session_retrieval_hits(session_history, query="sunset beach", response=response)
+
+    assert (wf, "occ-1") in session_history
+    assert (wf, "occ-2") in session_history
+    assert wf not in session_history
+    assert session_history[(wf, "occ-1")].get("retrieval_history_status") != "AMBIGUOUS"
+    assert session_history[(wf, "occ-2")].get("retrieval_history_status") != "AMBIGUOUS"
+
+    ev1, ok1 = _retrieval_evidence_block(
+        _resolved_video_candidate(wf, "occ-1", "srev-1"), session_history,
+    )
+    ev2, ok2 = _retrieval_evidence_block(
+        _resolved_video_candidate(wf, "occ-2", "srev-2"), session_history,
+    )
+    assert ok1 is True and ev1["retrieval_history_status"] == "AVAILABLE"
+    assert ev1["original_query"] == "sunset beach" and ev1["rank"] == 1
+    assert ok2 is True and ev2["retrieval_history_status"] == "AVAILABLE"
+    assert ev2["original_query"] == "sunset beach" and ev2["rank"] == 1
+
+
+def test_session_history_compound_key_fail_closed_ambiguous_and_window_fallback():
+    from vip_fvs.mcp_tools import _record_session_retrieval_hits
+    from vip_fvs.visual_rag_evidence import _retrieval_evidence_block
+
+    wf = "b" * 64
+    base_hit = {
+        "generation_id": "1" * 64,
+        "revision_id": "12345678-1234-4123-8123-123456789abc",
+        "video_space_id": "2" * 64,
+        "profile_fingerprint": "3" * 64,
+        "window_fingerprint": wf,
+        "score": 0.9,
+        "rank": 1,
+    }
+    session_history: dict[str | tuple[str, str], dict[str, object]] = {}
+    _record_session_retrieval_hits(
+        session_history,
+        query="first query",
+        response={"status": "OK", "hits": [
+            {**base_hit, "occurrence_id": "occ-1", "source_revision_id": "srev-1"},
+            {**base_hit, "occurrence_id": "occ-2", "source_revision_id": "srev-2"},
+        ]},
+    )
+    # Conflicting record for (wf, "occ-1") permanently marks only (wf, "occ-1") AMBIGUOUS.
+    _record_session_retrieval_hits(
+        session_history,
+        query="conflicting query",
+        response={"status": "OK", "hits": [
+            {**base_hit, "occurrence_id": "occ-1", "source_revision_id": "srev-1"},
+        ]},
+    )
+    assert session_history[(wf, "occ-1")] == {"retrieval_history_status": "AMBIGUOUS"}
+    ev1, ok1 = _retrieval_evidence_block(
+        _resolved_video_candidate(wf, "occ-1", "srev-1"), session_history,
+    )
+    ev2, ok2 = _retrieval_evidence_block(
+        _resolved_video_candidate(wf, "occ-2", "srev-2"), session_history,
+    )
+    assert ok1 is False and ev1["retrieval_history_status"] == "AMBIGUOUS"
+    assert ok2 is True and ev2["retrieval_history_status"] == "AVAILABLE"
+
+    # If the window fallback entry is AMBIGUOUS, lookup fails closed even when compound entry exists.
+    session_history[wf] = {"retrieval_history_status": "AMBIGUOUS"}
+    ev2_amb, ok2_amb = _retrieval_evidence_block(
+        _resolved_video_candidate(wf, "occ-2", "srev-2"), session_history,
+    )
+    assert ok2_amb is False and ev2_amb["retrieval_history_status"] == "AMBIGUOUS"
+
+    # Window-level hit without top-level occurrence_id falls back to window_fingerprint key.
+    wf_legacy = "c" * 64
+    legacy_history: dict[str | tuple[str, str], dict[str, object]] = {}
+    _record_session_retrieval_hits(
+        legacy_history,
+        query="window level query",
+        response={"status": "OK", "hits": [{
+            **base_hit,
+            "window_fingerprint": wf_legacy,
+            "occurrence_bindings": (
+                {"occurrence_id": "occ-w1", "source_revision_id": "srev-w1"},
+                {"occurrence_id": "occ-w2", "source_revision_id": "srev-w2"},
+            ),
+        }]},
+    )
+    assert wf_legacy in legacy_history
+    ev_w2, ok_w2 = _retrieval_evidence_block(
+        _resolved_video_candidate(wf_legacy, "occ-w2", "srev-w2"), legacy_history,
+    )
+    assert ok_w2 is True and ev_w2["retrieval_history_status"] == "AVAILABLE"
+    assert ev_w2["original_query"] == "window level query"
+
