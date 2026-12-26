@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import hashlib
+import json
 import os
 from pathlib import Path
 import stat
@@ -120,8 +121,14 @@ def _stable_file_digest(directory_fd: int, name: str, observed: os.stat_result) 
         os.close(fd)
 
 
-def _revision(namespace: uuid.UUID, digest: str, metadata: os.stat_result) -> str:
-    return _id("rev", namespace, f"{digest}:{metadata.st_size}:{metadata.st_mtime_ns}")
+def _revision(namespace: uuid.UUID, occurrence_id: str, digest: str,
+              metadata: os.stat_result) -> str:
+    identity = json.dumps(
+        [occurrence_id, digest, metadata.st_size, metadata.st_mtime_ns],
+        ensure_ascii=True,
+        separators=(",", ":"),
+    )
+    return _id("rev", namespace, identity)
 
 
 def scan_inventory(root: InventoryRoot, *, previous: InventorySnapshot | None = None) -> InventorySnapshot:
@@ -197,11 +204,13 @@ def scan_inventory(root: InventoryRoot, *, previous: InventorySnapshot | None = 
                 issues.append(InventoryIssue(relative, "UNSUPPORTED_FORMAT"))
                 continue
             previous_entry = old_by_path.get(relative)
+            occurrence_id = (previous_entry.occurrence_id if previous_entry else
+                             _id("occ", namespace, "path:" + relative))
             current_stat = _stat_key(metadata)
             if previous is not None and previous_entry is not None and old_stats.get(relative) == current_stat:
                 digest = previous_entry.sha256
-                revision_id = previous_entry.source_revision_id
                 final_metadata = metadata
+                revision_id = _revision(namespace, occurrence_id, digest, final_metadata)
                 stat_map[relative] = current_stat
             else:
                 try:
@@ -214,9 +223,7 @@ def scan_inventory(root: InventoryRoot, *, previous: InventorySnapshot | None = 
                     issues.append(InventoryIssue(relative, str(exc)))
                     continue
                 stat_map[relative] = _stat_key(final_metadata)
-                revision_id = _revision(namespace, digest, final_metadata)
-            occurrence_id = (previous_entry.occurrence_id if previous_entry else
-                             _id("occ", namespace, "path:" + relative))
+                revision_id = _revision(namespace, occurrence_id, digest, final_metadata)
             content_id = _id("cnt", namespace, "sha256:" + digest)
             relocation = None
             candidates = old_by_digest.get(digest, [])
@@ -335,7 +342,8 @@ def verify_source_revision(root: InventoryRoot, expected: InventoryEntry) -> Inv
             ns = uuid.uuid5(uuid.NAMESPACE_URL, root.library_id)
             if (not os.path.samestat(after, current) or digest != expected.sha256
                     or after.st_ctime_ns != current.st_ctime_ns
-                    or _revision(ns, digest, current) != expected.source_revision_id):
+                    or _revision(ns, expected.occurrence_id, digest, current)
+                    != expected.source_revision_id):
                 raise InventoryError("SOURCE_REVISION_CHANGED")
             for parent, name, opened in reversed(chain):
                 if not os.path.samestat(opened, os.stat(name, dir_fd=parent, follow_symlinks=False)):
