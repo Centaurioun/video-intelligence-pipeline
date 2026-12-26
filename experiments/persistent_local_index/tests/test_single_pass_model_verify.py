@@ -2,11 +2,11 @@
 
 Covers:
 - Exact SHA-256 call counts (2 total: 1 pre-open + 1 post-open TOCTOU) for V1 and SigLIP2.
-- 1 MiB streaming SHA-256 in Gate-0 LocalSiglipEmbeddingAdapter.load_cpu (no read_bytes()).
+- 1 MiB streaming SHA-256 in V1 adapter loading (no read_bytes()).
 - Fail-closed standalone callers and forged-receipt rejection.
 - Mid-open TOCTOU mutation raising MODEL_IDENTITY_CHANGED_DURING_OPEN.
-- Lazy embedder factory in index_inputs / _cmd_index (0 loads on SKIPPED_UNCHANGED / V1 REUSED_DUPLICATE;
-  1 load on Schema-v2 REUSED_DUPLICATE needing finalize_generation_receipt).
+- Lazy embedder factory in index_inputs / _cmd_index (0 loads on SKIPPED_UNCHANGED;
+  1 load on REUSED_DUPLICATE / Schema-v2 finalize_generation_receipt).
 - Lazy zero-arg thunk in _cmd_query / query_generation for V1 (0 loads on invalid generation).
 """
 from __future__ import annotations
@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import shutil
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -44,31 +45,40 @@ from persistent_local_index.storage import (
 _REV_40 = "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
 
 
-def _make_v1_bundle(root: Path, *, revision: str = _REV_40, weights: bytes = b"v1-weights") -> tuple[Path, str, str]:
-    root.mkdir(parents=True, exist_ok=True)
-    for name in V1_PROCESSOR_ASSETS:
-        (root / name).write_bytes(f"v1-asset:{name}".encode("utf-8"))
-    (root / "revision.txt").write_text(revision, encoding="utf-8")
-    (root / "model.safetensors").write_bytes(weights)
-    w_digest = hashlib.sha256(weights).hexdigest()
-    p_digest = digest_processor_assets(root)
-    return root.resolve(), w_digest, p_digest
-
-
-def _make_siglip2_bundle(
-    root: Path, *, revision: str = _REV_40, weights: bytes = b"siglip2-weights"
+def _make_model_bundle(
+    root: Path,
+    *,
+    assets: tuple[str, ...],
+    prefix: str,
+    weights: bytes,
 ) -> tuple[Path, str, str]:
     root.mkdir(parents=True, exist_ok=True)
-    for name in SIGLIP2_BASE_PROCESSOR_ASSETS:
-        (root / name).write_bytes(f"siglip2-asset:{name}".encode("utf-8"))
-    (root / "revision.txt").write_text(revision, encoding="utf-8")
+    for name in assets:
+        (root / name).write_bytes(f"{prefix}-asset:{name}".encode("utf-8"))
+    (root / "revision.txt").write_text(_REV_40, encoding="utf-8")
     (root / "model.safetensors").write_bytes(weights)
     w_digest = hashlib.sha256(weights).hexdigest()
-    p_digest = digest_processor_assets(root, asset_names=SIGLIP2_BASE_PROCESSOR_ASSETS)
+    asset_names = None if assets == V1_PROCESSOR_ASSETS else assets
+    p_digest = digest_processor_assets(root, asset_names=asset_names)
     return root.resolve(), w_digest, p_digest
 
 
-def _install_fake_torch_and_transformers(monkeypatch):
+def _make_v1_bundle(root: Path) -> tuple[Path, str, str]:
+    return _make_model_bundle(
+        root, assets=V1_PROCESSOR_ASSETS, prefix="v1", weights=b"v1-weights"
+    )
+
+
+def _make_siglip2_bundle(root: Path) -> tuple[Path, str, str]:
+    return _make_model_bundle(
+        root,
+        assets=SIGLIP2_BASE_PROCESSOR_ASSETS,
+        prefix="siglip2",
+        weights=b"siglip2-weights",
+    )
+
+
+def _install_fake_torch_and_transformers(monkeypatch) -> None:
     class _FakeParam:
         def __init__(self, dtype):
             self.dtype = dtype
@@ -91,7 +101,9 @@ def _install_fake_torch_and_transformers(monkeypatch):
     fake_torch = SimpleNamespace(
         float32="fp32",
         device=lambda d: d,
-        backends=SimpleNamespace(mps=SimpleNamespace(is_built=lambda: False, is_available=lambda: False)),
+        backends=SimpleNamespace(
+            mps=SimpleNamespace(is_built=lambda: False, is_available=lambda: False)
+        ),
     )
     fake_transformers = SimpleNamespace(
         SiglipModel=_FakeLoader,
@@ -103,6 +115,77 @@ def _install_fake_torch_and_transformers(monkeypatch):
     monkeypatch.setitem(sys.modules, "transformers", fake_transformers)
 
 
+def _forbid_weights_read_bytes(monkeypatch) -> None:
+    orig_read_bytes = Path.read_bytes
+
+    def guarded_read_bytes(self: Path) -> bytes:
+        if self.name == "model.safetensors":
+            raise AssertionError("unbuffered weights.read_bytes() must not be called")
+        return orig_read_bytes(self)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+
+
+def _install_weights_hash_spy(monkeypatch, *, include_model_space: bool = False) -> list[str]:
+    hash_calls: list[str] = []
+    targets = [
+        (local_model, "_sha256", "local_model"),
+        (embedding, "_digest_file", "embedding"),
+    ]
+    if include_model_space:
+        targets.append((model_space, "digest_file", "model_space"))
+
+    for module, attr, label in targets:
+        orig_fn = getattr(module, attr)
+
+        def _wrap(p: Path, _orig=orig_fn, _label=label) -> str:
+            if p.name == "model.safetensors":
+                hash_calls.append(_label)
+            return _orig(p)
+
+        monkeypatch.setattr(module, attr, _wrap)
+    return hash_calls
+
+
+def _forged_receipt(
+    root: Path, w_digest: str, p_digest: str, *, processor_assets: tuple[str, ...] | None = None
+) -> local_model.VerifiedModelArtifacts:
+    return local_model.VerifiedModelArtifacts(
+        model_root=root,
+        weights_sha256=w_digest,
+        processor_digest=p_digest,
+        image_preprocessing_digest="a" * 64,
+        frozen_revision=_REV_40,
+        processor_assets=processor_assets,
+    )
+
+
+def _write_video(tmp_path: Path, payload: bytes) -> Path:
+    video = tmp_path / "media" / "clip.mp4"
+    video.parent.mkdir(parents=True, exist_ok=True)
+    video.write_bytes(payload)
+    return video
+
+
+def _make_v1_space(
+    *,
+    weights_sha256: str = "a" * 64,
+    processor_digest: str = "b" * 64,
+    image_preprocessing_digest: str = "c" * 64,
+) -> SemanticSpace:
+    return SemanticSpace(
+        model_identity="google/siglip-base-patch16-224",
+        frozen_revision=_REV_40,
+        weights_sha256=weights_sha256,
+        processor_digest=processor_digest,
+        image_preprocessing_digest=image_preprocessing_digest,
+        text_preprocessing_contract="padding=max_length",
+        embedding_dim=EMBEDDING_DIM,
+        dtype="float32",
+        normalization="l2",
+    )
+
+
 # ---------------------------------------------------------------------------
 # 1. Exact SHA-256 hash counts (2 total: pre-open + post-open TOCTOU)
 # ---------------------------------------------------------------------------
@@ -111,30 +194,8 @@ def _install_fake_torch_and_transformers(monkeypatch):
 def test_v1_open_local_model_hashes_weights_exactly_twice(monkeypatch, tmp_path: Path):
     root, w_digest, p_digest = _make_v1_bundle(tmp_path / "v1-model")
     _install_fake_torch_and_transformers(monkeypatch)
-
-    hash_calls: list[str] = []
-    orig_local_sha = local_model._sha256
-    orig_embed_sha = embedding._digest_file
-    orig_read_bytes = Path.read_bytes
-
-    def count_local(p: Path) -> str:
-        if p.name == "model.safetensors":
-            hash_calls.append("local_model")
-        return orig_local_sha(p)
-
-    def count_embed(p: Path) -> str:
-        if p.name == "model.safetensors":
-            hash_calls.append("embedding")
-        return orig_embed_sha(p)
-
-    def guarded_read_bytes(self: Path) -> bytes:
-        if self.name == "model.safetensors":
-            raise AssertionError("unbuffered weights.read_bytes() must not be called")
-        return orig_read_bytes(self)
-
-    monkeypatch.setattr(local_model, "_sha256", count_local)
-    monkeypatch.setattr(embedding, "_digest_file", count_embed)
-    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
+    _forbid_weights_read_bytes(monkeypatch)
+    hash_calls = _install_weights_hash_spy(monkeypatch)
 
     spec = local_model.LocalModelSpec(root, w_digest, p_digest, _REV_40, device="cpu")
     handle = local_model.open_local_model(
@@ -152,30 +213,7 @@ def test_siglip2_open_local_model_hashes_weights_exactly_twice(monkeypatch, tmp_
     root, w_digest, p_digest = _make_siglip2_bundle(tmp_path / "siglip2-model")
     _install_fake_torch_and_transformers(monkeypatch)
     monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", w_digest)
-
-    hash_calls: list[str] = []
-    orig_local_sha = local_model._sha256
-    orig_embed_sha = embedding._digest_file
-    orig_ms_sha = model_space.digest_file
-
-    def count_local(p: Path) -> str:
-        if p.name == "model.safetensors":
-            hash_calls.append("local_model")
-        return orig_local_sha(p)
-
-    def count_embed(p: Path) -> str:
-        if p.name == "model.safetensors":
-            hash_calls.append("embedding")
-        return orig_embed_sha(p)
-
-    def count_ms(p: Path) -> str:
-        if p.name == "model.safetensors":
-            hash_calls.append("model_space")
-        return orig_ms_sha(p)
-
-    monkeypatch.setattr(local_model, "_sha256", count_local)
-    monkeypatch.setattr(embedding, "_digest_file", count_embed)
-    monkeypatch.setattr(model_space, "digest_file", count_ms)
+    hash_calls = _install_weights_hash_spy(monkeypatch, include_model_space=True)
 
     spec = local_model.LocalModelSpec(
         root,
@@ -197,25 +235,17 @@ def test_siglip2_open_local_model_hashes_weights_exactly_twice(monkeypatch, tmp_
 
 
 # ---------------------------------------------------------------------------
-# 2. Gate-0 streaming SHA-256 & standalone fail-closed / forged receipt checks
+# 2. Streaming SHA-256 & standalone fail-closed / forged receipt checks
 # ---------------------------------------------------------------------------
 
 
-def test_v1_load_adapter_streams_without_read_bytes_and_rejects_forged_receipt(monkeypatch, tmp_path: Path):
+def test_v1_load_adapter_streams_without_read_bytes_and_rejects_forged_receipt(
+    monkeypatch, tmp_path: Path
+):
     root, w_digest, p_digest = _make_v1_bundle(tmp_path / "v1-stream")
     _install_fake_torch_and_transformers(monkeypatch)
+    _forbid_weights_read_bytes(monkeypatch)
 
-    # Ensure Path.read_bytes is never called on model.safetensors
-    orig_read_bytes = Path.read_bytes
-
-    def guarded_read_bytes(self: Path) -> bytes:
-        if self.name == "model.safetensors":
-            raise AssertionError("unbuffered weights.read_bytes() must not be called")
-        return orig_read_bytes(self)
-
-    monkeypatch.setattr(Path, "read_bytes", guarded_read_bytes)
-
-    # Standalone call works via 1 MiB streaming and fails closed on mismatch
     adapter = embedding._load_adapter(root, expected_weights_sha256=w_digest)
     assert adapter.asset_identity is not None
     assert adapter.asset_identity.weights_sha256 == w_digest
@@ -223,14 +253,7 @@ def test_v1_load_adapter_streams_without_read_bytes_and_rejects_forged_receipt(m
     with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
         embedding._load_adapter(root, expected_weights_sha256="0" * 64)
 
-    # Forged (non-boundary-issued) receipt must fail closed
-    forged = local_model.VerifiedModelArtifacts(
-        model_root=root,
-        weights_sha256=w_digest,
-        processor_digest=p_digest,
-        image_preprocessing_digest="a" * 64,
-        frozen_revision=_REV_40,
-    )
+    forged = _forged_receipt(root, w_digest, p_digest)
     with pytest.raises(ValueError, match="MODEL_VERIFIED_ARTIFACTS_INVALID"):
         embedding._load_adapter(
             root, expected_weights_sha256=w_digest, verified_artifacts=forged
@@ -244,33 +267,28 @@ def test_standalone_load_session_and_siglip2_fail_closed_without_boundary_receip
     _install_fake_torch_and_transformers(monkeypatch)
     monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", w_digest)
 
-    # Direct load_session without receipt hashes and fails closed on mismatch
     with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
         embedding.load_session(root, "0" * 64, device="cpu")
 
-    # Direct load_session rejects forged receipt
-    forged = local_model.VerifiedModelArtifacts(
-        model_root=root,
-        weights_sha256=w_digest,
-        processor_digest=p_digest,
-        image_preprocessing_digest="a" * 64,
-        frozen_revision=_REV_40,
-        processor_assets=SIGLIP2_BASE_PROCESSOR_ASSETS,
+    forged = _forged_receipt(
+        root, w_digest, p_digest, processor_assets=SIGLIP2_BASE_PROCESSOR_ASSETS
     )
     with pytest.raises(ValueError, match="MODEL_VERIFIED_ARTIFACTS_INVALID"):
         embedding.load_session(root, w_digest, device="cpu", verified_artifacts=forged)
 
-    # Direct open_authentic_siglip2_session rejects forged receipt
     with pytest.raises(ValueError, match="MODEL_VERIFIED_ARTIFACTS_INVALID"):
         siglip2_native.open_authentic_siglip2_session(
             model_root=root, device="cpu", verified_artifacts=forged
         )
 
-    # Direct open_authentic_siglip2_session with profile and mutated weights fails closed
-    profile = siglip2_native.build_authentic_siglip2_base_profile(root, device_backend="pytorch-cpu")
+    profile = siglip2_native.build_authentic_siglip2_base_profile(
+        root, device_backend="pytorch-cpu"
+    )
     (root / "model.safetensors").write_bytes(b"tampered")
     with pytest.raises(ValueError, match="MODEL_WEIGHTS_DIGEST_MISMATCH"):
-        siglip2_native.open_authentic_siglip2_session(profile=profile, model_root=root, device="cpu")
+        siglip2_native.open_authentic_siglip2_session(
+            profile=profile, model_root=root, device="cpu"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -303,15 +321,10 @@ def test_open_local_model_mid_open_mutation_raises_identity_changed(
 
 
 def _seed_complete_source(
-    index_root: Path,
-    spec,
-    video_path: Path,
-    *,
-    v2: bool = False,
+    index_root: Path, spec, video_path: Path, *, v2: bool = False
 ) -> tuple[object, str]:
-    generation = open_or_create_generation(
-        index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT if v2 else None
-    )
+    permit = _V2_WRITE_PERMIT if v2 else None
+    generation = open_or_create_generation(index_root, spec, _v2_write_permit=permit)
     source_sha = hashlib.sha256(video_path.read_bytes()).hexdigest()
     vec = np.ones((1, EMBEDDING_DIM), dtype=np.float32)
     vec /= np.linalg.norm(vec)
@@ -323,7 +336,7 @@ def _seed_complete_source(
         timestamp_human="00:00:00.000",
         thumbnail_stage_path=generation.staging / "thumb.jpg",
     )
-    conn = connect_db(generation, _v2_write_permit=_V2_WRITE_PERMIT if v2 else None)
+    conn = connect_db(generation, _v2_write_permit=permit)
     try:
         append_source_segment(
             generation,
@@ -344,7 +357,7 @@ def _seed_complete_source(
             normalized_vectors=vec,
             expected_dim=EMBEDDING_DIM,
             stream_index=0,
-            _v2_write_permit=_V2_WRITE_PERMIT if v2 else None,
+            _v2_write_permit=permit,
         )
         with conn:
             conn.execute(
@@ -364,22 +377,9 @@ def _seed_complete_source(
 
 
 def test_index_inputs_lazy_factory_zero_loads_on_v1_skipped_and_reused_duplicate(tmp_path: Path):
-    video = tmp_path / "media" / "clip.mp4"
-    video.parent.mkdir(parents=True)
-    video.write_bytes(b"synthetic-mp4-bytes")
+    video = _write_video(tmp_path, b"synthetic-mp4-bytes")
     index_root = tmp_path / "index"
-    space = SemanticSpace(
-        model_identity="google/siglip-base-patch16-224",
-        frozen_revision=_REV_40,
-        weights_sha256="a" * 64,
-        processor_digest="b" * 64,
-        image_preprocessing_digest="c" * 64,
-        text_preprocessing_contract="padding=max_length",
-        embedding_dim=EMBEDDING_DIM,
-        dtype="float32",
-        normalization="l2",
-    )
-    spec = build_generation_spec(space)
+    spec = build_generation_spec(_make_v1_space())
     _seed_complete_source(index_root, spec, video)
 
     factory_calls = 0
@@ -391,14 +391,11 @@ def test_index_inputs_lazy_factory_zero_loads_on_v1_skipped_and_reused_duplicate
             AssertionError("duplicate must not embed frames")
         )
 
-    # 100% SKIPPED_UNCHANGED -> 0 model loads
     summary_skip = index_inputs(video, index_root, spec, lazy_factory)
     assert summary_skip.skipped == 1
     assert summary_skip.indexed == 0
     assert factory_calls == 0
 
-    # REUSED_DUPLICATE writes a new location to SQLite -> validates model startup once,
-    # without embedding any frames.
     dup = video.parent / "clip_copy.mp4"
     shutil.copy2(video, dup)
     summary_dup = index_inputs(dup, index_root, spec, lazy_factory)
@@ -407,16 +404,14 @@ def test_index_inputs_lazy_factory_zero_loads_on_v1_skipped_and_reused_duplicate
     assert factory_calls == 1
 
 
-def test_index_inputs_lazy_factory_v2_skips_load_when_unchanged_and_loads_once_on_reused_duplicate(
-    monkeypatch, tmp_path: Path
-):
-    from persistent_local_index import generation_provenance
-
-    root, w_digest, p_digest = _make_siglip2_bundle(tmp_path / "siglip2-v2")
+def _build_v2_session_and_spec(monkeypatch, tmp_path: Path) -> tuple[object, object]:
+    root, w_digest, _p_digest = _make_siglip2_bundle(tmp_path / "siglip2-v2")
     _install_fake_torch_and_transformers(monkeypatch)
     monkeypatch.setattr(siglip2_native, "PINNED_SIGLIP2_BASE_WEIGHTS_SHA256", w_digest)
 
-    profile = siglip2_native.build_authentic_siglip2_base_profile(root, device_backend="pytorch-cpu")
+    profile = siglip2_native.build_authentic_siglip2_base_profile(
+        root, device_backend="pytorch-cpu"
+    )
     session = siglip2_native.AuthenticSiglip2Session(
         profile=profile,
         runtime_identity=f"siglip2-base-native-authentic:{_REV_40}:cpu",
@@ -439,14 +434,17 @@ def test_index_inputs_lazy_factory_v2_skips_load_when_unchanged_and_loads_once_o
         normalization="l2",
     )
     spec = build_generation_spec(space, schema_version=2, provenance_contract_version=1)
+    return session, spec
 
-    video = tmp_path / "media" / "clip.mp4"
-    video.parent.mkdir(parents=True)
-    video.write_bytes(b"synthetic-v2-mp4-bytes")
+
+def _build_attested_v2_fixture(monkeypatch, tmp_path: Path) -> SimpleNamespace:
+    from persistent_local_index import generation_provenance
+
+    session, spec = _build_v2_session_and_spec(monkeypatch, tmp_path)
+    video = _write_video(tmp_path, b"synthetic-v2-mp4-bytes")
     index_root = tmp_path / "index"
     generation, _sha = _seed_complete_source(index_root, spec, video, v2=True)
 
-    # Finalize initial v2 receipt so we have a valid base attestation
     conn = connect_db(generation, _v2_write_permit=_V2_WRITE_PERMIT)
     try:
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
@@ -461,11 +459,8 @@ def test_index_inputs_lazy_factory_v2_skips_load_when_unchanged_and_loads_once_o
         base_attestation_sha256=None,
         execution_authorization_ref="auth-ref-01",
     )
-
     (generation.root.parent / ".creation.lock").touch()
     generation.lock.touch()
-
-    from dataclasses import asdict
 
     _, receipt_sha = generation_provenance._canonical_digest(asdict(initial_receipt))
     attestation_sha = generation_provenance.write_generation_review_attestation(
@@ -474,22 +469,34 @@ def test_index_inputs_lazy_factory_v2_skips_load_when_unchanged_and_loads_once_o
         reviewer_identity="unit-test-reviewer",
         finding="approved-initial-v2-fixture",
     )
+    return SimpleNamespace(
+        generation=generation,
+        spec=spec,
+        session=session,
+        video=video,
+        index_root=index_root,
+        attestation_sha=attestation_sha,
+    )
 
+
+def test_index_inputs_lazy_factory_v2_skips_load_when_unchanged_and_loads_once_on_reused_duplicate(
+    monkeypatch, tmp_path: Path
+):
+    from persistent_local_index import generation_provenance
+
+    fixture = _build_attested_v2_fixture(monkeypatch, tmp_path)
     factory_calls = 0
 
     def lazy_v2_factory():
         nonlocal factory_calls
         factory_calls += 1
-        return session
+        return fixture.session
 
-    # Copy clean attested generation for the REUSED_DUPLICATE sub-case so the
-    # mocked SKIPPED_UNCHANGED sub-case does not alter its SQLite digest.
     index_root_dup = tmp_path / "index_dup"
-    shutil.copytree(index_root, index_root_dup)
+    shutil.copytree(fixture.index_root, index_root_dup)
 
-    # Pure SKIPPED_UNCHANGED: artifacts unchanged -> 0 model loads
     prior_verified = generation_provenance.verify_generation_attestation(
-        generation, attestation_sha
+        fixture.generation, fixture.attestation_sha
     )
     monkeypatch.setattr(
         generation_provenance,
@@ -501,27 +508,25 @@ def test_index_inputs_lazy_factory_v2_skips_load_when_unchanged_and_loads_once_o
         ),
     )
     summary_skip = index_inputs(
-        video,
-        index_root,
-        spec,
+        fixture.video,
+        fixture.index_root,
+        fixture.spec,
         lazy_v2_factory,
-        base_attestation_sha256=attestation_sha,
+        base_attestation_sha256=fixture.attestation_sha,
         execution_authorization_ref="auth-ref-01",
     )
     assert summary_skip.skipped == 1
     assert factory_calls == 0
 
-    # Schema-v2 REUSED_DUPLICATE adds a new location path -> artifact_set changes ->
-    # finalize_generation_receipt materializes session exactly once.
     monkeypatch.undo()
-    dup = video.parent / "clip_dup.mp4"
-    shutil.copy2(video, dup)
+    dup = fixture.video.parent / "clip_dup.mp4"
+    shutil.copy2(fixture.video, dup)
     summary_dup = index_inputs(
         dup,
         index_root_dup,
-        spec,
+        fixture.spec,
         lazy_v2_factory,
-        base_attestation_sha256=attestation_sha,
+        base_attestation_sha256=fixture.attestation_sha,
         execution_authorization_ref="auth-ref-02",
     )
     assert summary_dup.reused == 1
@@ -534,28 +539,18 @@ def test_index_inputs_lazy_factory_v2_skips_load_when_unchanged_and_loads_once_o
 
 
 def test_v1_cmd_query_defers_model_load_until_generation_validated(monkeypatch, tmp_path: Path):
-    root, w_digest, _p_digest = _make_v1_bundle(tmp_path / "v1-query-model")
+    root, w_digest, p_digest = _make_v1_bundle(tmp_path / "v1-query-model")
     index_root = tmp_path / "index"
-    space = SemanticSpace(
-        model_identity="google/siglip-base-patch16-224",
-        frozen_revision=_REV_40,
+    space = _make_v1_space(
         weights_sha256=w_digest,
-        processor_digest=digest_processor_assets(root),
+        processor_digest=p_digest,
         image_preprocessing_digest=hashlib.sha256(
             (root / "preprocessor_config.json").read_bytes()
         ).hexdigest(),
-        text_preprocessing_contract="padding=max_length",
-        embedding_dim=EMBEDDING_DIM,
-        dtype="float32",
-        normalization="l2",
     )
     spec = build_generation_spec(space)
-    video = tmp_path / "media" / "clip.mp4"
-    video.parent.mkdir(parents=True)
-    video.write_bytes(b"synthetic-v1-query-corrupt")
+    video = _write_video(tmp_path, b"synthetic-v1-query-corrupt")
     generation, _sha = _seed_complete_source(index_root, spec, video)
-    # Truncate vectors.f32 below committed_vector_bytes so open_generation_for_query
-    # fails during generation validation before text model weights can load.
     generation.vectors.write_bytes(b"short")
 
     text_loads = 0
@@ -582,22 +577,9 @@ def test_v1_cmd_query_defers_model_load_until_generation_validated(monkeypatch, 
 
 
 def test_v1_query_generation_accepts_zero_arg_lazy_thunk(tmp_path: Path):
-    video = tmp_path / "media" / "clip.mp4"
-    video.parent.mkdir(parents=True)
-    video.write_bytes(b"synthetic-v1-query")
+    video = _write_video(tmp_path, b"synthetic-v1-query")
     index_root = tmp_path / "index"
-    space = SemanticSpace(
-        model_identity="google/siglip-base-patch16-224",
-        frozen_revision=_REV_40,
-        weights_sha256="a" * 64,
-        processor_digest="b" * 64,
-        image_preprocessing_digest="c" * 64,
-        text_preprocessing_contract="padding=max_length",
-        embedding_dim=EMBEDDING_DIM,
-        dtype="float32",
-        normalization="l2",
-    )
-    spec = build_generation_spec(space)
+    spec = build_generation_spec(_make_v1_space())
     _seed_complete_source(index_root, spec, video)
 
     thunk_calls = 0

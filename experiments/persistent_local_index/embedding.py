@@ -91,21 +91,7 @@ def _digest_file(path: Path) -> str:
 _LOAD_SESSION_VERIFIED_CAPABILITY = object()
 
 
-def _load_adapter(
-    model_root: Path,
-    expected_weights_sha256: str,
-    *,
-    verified_artifacts: Any = None,
-    _session_verified_token: object | None = None,
-):
-    """Load the real local V1 adapter using 1 MiB streaming or boundary receipt.
-
-    Kept as a seam so tests can intercept it.  Constructs Gate-0's
-    ``LocalSiglipEmbeddingAdapter`` directly so the frozen ``src/gate0/`` tree
-    remains untouched while avoiding unbuffered ``weights.read_bytes()`` and
-    redundant weight hashing.
-    """
-    import os
+def _import_gate0_siglip_types() -> tuple[Any, Any]:
     import sys
 
     repository_root = Path(__file__).resolve().parents[2]
@@ -114,6 +100,10 @@ def _load_adapter(
         sys.path.insert(0, source_root)
     from gate0.adapters.siglip_local import LocalSiglipEmbeddingAdapter, SiglipAssetIdentity
 
+    return LocalSiglipEmbeddingAdapter, SiglipAssetIdentity
+
+
+def _validate_adapter_weights_path(model_root: Path) -> tuple[Path, Path]:
     root = Path(model_root)
     if not root.is_absolute():
         raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
@@ -122,27 +112,44 @@ def _load_adapter(
     weights = root / "model.safetensors"
     if not weights.is_file():
         raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
+    return root, weights
 
-    revision = ""
-    processor_digest = "NOT_OBSERVED"
-    preprocessing_digest = "NOT_OBSERVED"
+
+def _identity_from_verified_artifacts(
+    root: Path, expected_weights_sha256: str, verified_artifacts: Any
+) -> tuple[str, str, str, str]:
+    from .local_model import is_boundary_verified_artifacts
+
+    if not is_boundary_verified_artifacts(verified_artifacts, model_root=root):
+        raise ValueError("MODEL_VERIFIED_ARTIFACTS_INVALID")
+    if verified_artifacts.weights_sha256 != expected_weights_sha256:
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    return (
+        str(verified_artifacts.weights_sha256),
+        str(verified_artifacts.frozen_revision),
+        str(verified_artifacts.processor_digest),
+        str(verified_artifacts.image_preprocessing_digest),
+    )
+
+
+def _resolve_adapter_identity(
+    root: Path,
+    expected_weights_sha256: str,
+    verified_artifacts: Any,
+    session_verified_token: object | None,
+) -> tuple[str, str, str, str]:
     if verified_artifacts is not None:
-        from .local_model import is_boundary_verified_artifacts
+        return _identity_from_verified_artifacts(root, expected_weights_sha256, verified_artifacts)
+    if session_verified_token is _LOAD_SESSION_VERIFIED_CAPABILITY:
+        return expected_weights_sha256, "", "NOT_OBSERVED", "NOT_OBSERVED"
+    digest = _digest_file(root / "model.safetensors")
+    if digest != expected_weights_sha256:
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+    return digest, "", "NOT_OBSERVED", "NOT_OBSERVED"
 
-        if not is_boundary_verified_artifacts(verified_artifacts, model_root=root):
-            raise ValueError("MODEL_VERIFIED_ARTIFACTS_INVALID")
-        if verified_artifacts.weights_sha256 != expected_weights_sha256:
-            raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
-        digest = str(verified_artifacts.weights_sha256)
-        revision = str(verified_artifacts.frozen_revision)
-        processor_digest = str(verified_artifacts.processor_digest)
-        preprocessing_digest = str(verified_artifacts.image_preprocessing_digest)
-    elif _session_verified_token is _LOAD_SESSION_VERIFIED_CAPABILITY:
-        digest = expected_weights_sha256
-    else:
-        digest = _digest_file(weights)
-        if digest != expected_weights_sha256:
-            raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+
+def _load_siglip_transformers_cpu(root: Path) -> tuple[Any, Any]:
+    import os
 
     # Offline flags are an explicit loading invariant, not a fallback.
     os.environ["HF_HUB_OFFLINE"] = "1"
@@ -159,11 +166,34 @@ def _load_adapter(
     )
     model = model.to("cpu")
     model.eval()
-    return LocalSiglipEmbeddingAdapter(
+    return model, processor
+
+
+def _load_adapter(
+    model_root: Path,
+    expected_weights_sha256: str,
+    *,
+    verified_artifacts: Any = None,
+    _session_verified_token: object | None = None,
+):
+    """Load the real local V1 adapter using 1 MiB streaming or boundary receipt.
+
+    Kept as a seam so tests can intercept it.  Constructs Gate-0's
+    ``LocalSiglipEmbeddingAdapter`` directly so the frozen ``src/gate0/`` tree
+    remains untouched while avoiding unbuffered ``weights.read_bytes()`` and
+    redundant weight hashing.
+    """
+    adapter_cls, identity_cls = _import_gate0_siglip_types()
+    root, _weights = _validate_adapter_weights_path(model_root)
+    digest, revision, processor_digest, preprocessing_digest = _resolve_adapter_identity(
+        root, expected_weights_sha256, verified_artifacts, _session_verified_token
+    )
+    model, processor = _load_siglip_transformers_cpu(root)
+    return adapter_cls(
         model,
         processor,
         device="cpu",
-        asset_identity=SiglipAssetIdentity(
+        asset_identity=identity_cls(
             str(root), revision, digest, processor_digest, preprocessing_digest, EMBEDDING_DIM
         ),
     )
@@ -237,13 +267,69 @@ def _move_adapter_to_mps(adapter: Any, device: str) -> None:
     adapter.device = "mps"
 
 
+def _validate_session_verified_artifacts(
+    model_root: Path, expected_weights_sha256: str, verified_artifacts: Any
+) -> None:
+    from .local_model import _get_active_verified_open, is_boundary_verified_artifacts
+
+    if _get_active_verified_open() is not None:
+        raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
+    if not (model_root / "model.safetensors").is_file():
+        raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
+    if not is_boundary_verified_artifacts(verified_artifacts, model_root=model_root):
+        raise ValueError("MODEL_VERIFIED_ARTIFACTS_INVALID")
+    if verified_artifacts.weights_sha256 != expected_weights_sha256:
+        raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
+
+
+def _open_v1_session(
+    model_root: Path,
+    expected_weights_sha256: str,
+    device: str,
+    verified_artifacts: Any = None,
+) -> LocalSiglipSession:
+    if verified_artifacts is not None:
+        adapter = _load_adapter(
+            model_root, expected_weights_sha256, verified_artifacts=verified_artifacts
+        )
+    elif _load_adapter is _DEFAULT_LOAD_ADAPTER:
+        adapter = _load_adapter(
+            model_root,
+            expected_weights_sha256,
+            _session_verified_token=_LOAD_SESSION_VERIFIED_CAPABILITY,
+        )
+    else:
+        adapter = _load_adapter(model_root, expected_weights_sha256)
+    _move_adapter_to_mps(adapter, device)
+    return LocalSiglipSession(adapter=adapter, device=device, dimension=EMBEDDING_DIM)
+
+
+def _load_session_with_verified_artifacts(
+    model_root: Path,
+    expected_weights_sha256: str,
+    device: str,
+    verified_options: tuple[Any, Any],
+) -> LocalSiglipSession | Any:
+    profile, verified_artifacts = verified_options
+    _validate_session_verified_artifacts(model_root, expected_weights_sha256, verified_artifacts)
+    if _is_siglip2_session_target(model_root, expected_weights_sha256, profile):
+        from .siglip2_native import open_authentic_siglip2_session
+
+        return open_authentic_siglip2_session(
+            profile=profile,
+            model_root=model_root,
+            device=device,
+            verified_artifacts=verified_artifacts,
+        )
+    return _open_v1_session(model_root, expected_weights_sha256, device, verified_artifacts)
+
+
 def load_session(
     model_root: Path,
     expected_weights_sha256: str,
     *,
     device: str,
-    profile: Any = None,
-    verified_artifacts: Any = None,
+    **options: Any,
 ) -> LocalSiglipSession | Any:
     """Load the frozen local model for an explicitly requested device.
 
@@ -257,36 +343,18 @@ def load_session(
     model_root / profile / weights indicate SigLIP2 Base, while preserving
     existing V1 LocalSiglipSession and Gate-0 adapter loading.
     """
+    profile = options.pop("profile", None)
+    verified_artifacts = options.pop("verified_artifacts", None)
+    if options:
+        raise TypeError(f"Unexpected keyword argument(s): {', '.join(sorted(options))}")
     device = require_device(device)
     model_root = Path(model_root)
     if not model_root.is_absolute():
         raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
     if verified_artifacts is not None:
-        from .local_model import _get_active_verified_open, is_boundary_verified_artifacts
-
-        if _get_active_verified_open() is not None:
-            raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
-        weights = model_root / "model.safetensors"
-        if not weights.is_file():
-            raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
-        if not is_boundary_verified_artifacts(verified_artifacts, model_root=model_root):
-            raise ValueError("MODEL_VERIFIED_ARTIFACTS_INVALID")
-        if verified_artifacts.weights_sha256 != expected_weights_sha256:
-            raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
-        if _is_siglip2_session_target(model_root, expected_weights_sha256, profile):
-            from .siglip2_native import open_authentic_siglip2_session
-
-            return open_authentic_siglip2_session(
-                profile=profile,
-                model_root=model_root,
-                device=device,
-                verified_artifacts=verified_artifacts,
-            )
-        adapter = _load_adapter(
-            model_root, expected_weights_sha256, verified_artifacts=verified_artifacts
+        return _load_session_with_verified_artifacts(
+            model_root, expected_weights_sha256, device, (profile, verified_artifacts)
         )
-        _move_adapter_to_mps(adapter, device)
-        return LocalSiglipSession(adapter=adapter, device=device, dimension=EMBEDDING_DIM)
 
     weights_stat = _verify_session_weights(model_root, expected_weights_sha256)
     if _is_siglip2_session_target(model_root, expected_weights_sha256, profile):
@@ -299,16 +367,7 @@ def load_session(
             weights_stat=weights_stat,
         )
         return _open_siglip2_session(target, profile)
-    if _load_adapter is _DEFAULT_LOAD_ADAPTER:
-        adapter = _load_adapter(
-            model_root,
-            expected_weights_sha256,
-            _session_verified_token=_LOAD_SESSION_VERIFIED_CAPABILITY,
-        )
-    else:
-        adapter = _load_adapter(model_root, expected_weights_sha256)
-    _move_adapter_to_mps(adapter, device)
-    return LocalSiglipSession(adapter=adapter, device=device, dimension=EMBEDDING_DIM)
+    return _open_v1_session(model_root, expected_weights_sha256, device)
 
 
 def _pooled_rows(output) -> np.ndarray:

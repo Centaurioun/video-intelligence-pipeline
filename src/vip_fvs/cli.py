@@ -1001,6 +1001,48 @@ def _validate_product_runtime_identity(args: Any, runtime: Any) -> None:
         raise ValueError("LOCAL_RUNTIME_IDENTITY_MISMATCH")
 
 
+def _resolve_fake_product_runtime(
+    args: Any, authorization_path: Any, output_root: Any, profile_path: Any
+) -> tuple[Any, None]:
+    real_inputs = (
+        getattr(args, "model_root", None),
+        getattr(args, "model_identity", None),
+        getattr(args, "model_revision", None),
+        getattr(args, "weights_sha256", None),
+        authorization_path,
+        output_root,
+    )
+    if any(real_inputs):
+        raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
+    runtime = _fake_profile_runtime(profile_path) if profile_path else _fake_runtime()
+    if not runtime.fake:
+        raise ValueError("EXPLICIT_FAKE_RUNTIME_REQUIRED")
+    return runtime, None
+
+
+def _authorize_real_product_runtime(
+    args: Any, authorization_path: Any, *, index_operation: bool
+) -> Any:
+    authorization = _load_product_authorization(authorization_path)
+    if authorization is not None:
+        _apply_authorized_model_defaults(args, authorization)
+    model_contract = _require_product_model_inputs(args, index_operation=index_operation)
+    if authorization is None:
+        return None
+    if index_operation:
+        _validate_index_product_authorization(args, authorization, model_contract)
+    else:
+        _validate_query_product_authorization(args, authorization, model_contract)
+    return authorization
+
+
+def _open_real_product_runtime(args: Any) -> Any:
+    if _real_runtime is _DEFAULT_REAL_RUNTIME:
+        verified_model = _validate_real_model_space_with_artifacts(args)
+        return _lazy_real_runtime(args, verified_model)
+    return _real_runtime(args)
+
+
 def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     """Resolve an explicit fake runtime or a fully specified local one."""
     authorization_path = getattr(args, "pilot_authorization", None)
@@ -1009,29 +1051,12 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     if profile_path and not args.fake_embedder:
         raise ValueError("MODEL_PROFILE_JSON_REQUIRES_EXPLICIT_FAKE_MODE")
     if args.fake_embedder:
-        if any((getattr(args, "model_root", None), getattr(args, "model_identity", None),
-                getattr(args, "model_revision", None), getattr(args, "weights_sha256", None),
-                authorization_path, output_root)):
-            raise ValueError("FAKE_AND_REAL_MODE_INPUTS_ARE_AMBIGUOUS")
-        runtime = _fake_profile_runtime(profile_path) if profile_path else _fake_runtime()
-        if not runtime.fake:
-            raise ValueError("EXPLICIT_FAKE_RUNTIME_REQUIRED")
-        return runtime, None
+        return _resolve_fake_product_runtime(args, authorization_path, output_root, profile_path)
 
-    authorization = _load_product_authorization(authorization_path)
-    if authorization is not None:
-        _apply_authorized_model_defaults(args, authorization)
-    model_contract = _require_product_model_inputs(args, index_operation=index_operation)
-    if authorization is not None:
-        if index_operation:
-            _validate_index_product_authorization(args, authorization, model_contract)
-        else:
-            _validate_query_product_authorization(args, authorization, model_contract)
-    if _real_runtime is _DEFAULT_REAL_RUNTIME:
-        verified_spec, verified_space, verified_artifacts = _validate_real_model_space_with_artifacts(args)
-        runtime = _lazy_real_runtime(args, (verified_spec, verified_space, verified_artifacts))
-    else:
-        runtime = _real_runtime(args)
+    authorization = _authorize_real_product_runtime(
+        args, authorization_path, index_operation=index_operation
+    )
+    runtime = _open_real_product_runtime(args)
     _validate_product_runtime_identity(args, runtime)
     return runtime, authorization
 
@@ -1220,6 +1245,37 @@ def _lazy_real_runtime(args: Any, verified_model: tuple[Any, Any, Any]) -> Any:
     )
 
 
+def _preverify_prepare_model(
+    args: Any, owner_authorization: Any
+) -> tuple[Any, ...] | None:
+    from ._prepare_real_helpers import require_prepare_semantic_space_authorization
+
+    if _validate_real_model_space is not _DEFAULT_VALIDATE_REAL_MODEL_SPACE:
+        verified_spec, semantic_space = _validate_real_model_space(args)
+        require_prepare_semantic_space_authorization(args, owner_authorization, semantic_space)
+        return (verified_spec, semantic_space)
+    if _real_runtime is _DEFAULT_REAL_RUNTIME or Path(args.model_root).resolve(strict=False).is_dir():
+        verified_spec, semantic_space, verified_artifacts = _validate_real_model_space_with_artifacts(args)
+        require_prepare_semantic_space_authorization(args, owner_authorization, semantic_space)
+        return (verified_spec, semantic_space, verified_artifacts)
+    return None
+
+
+def _open_authorized_prepare_runtime(args: Any, owner_authorization: Any) -> Any:
+    from ._prepare_real_helpers import require_prepare_semantic_space_authorization
+
+    verified_model = _preverify_prepare_model(args, owner_authorization)
+    if verified_model is not None and _real_runtime is _DEFAULT_REAL_RUNTIME:
+        runtime = _real_runtime(args, verified_model=verified_model)
+    else:
+        runtime = _real_runtime(args)
+    if verified_model is None:
+        require_prepare_semantic_space_authorization(args, owner_authorization, runtime.semantic_space)
+    elif runtime.semantic_space != verified_model[1]:
+        raise SystemExit("PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:SEMANTIC_SPACE_RUNTIME_MISMATCH")
+    return runtime
+
+
 def _prepare_real(
     args: Any, *, synthetic_preflight: SyntheticPreflightContext | None = None,
     admission_bindings: Sequence[AdmissionBinding] | None = None,
@@ -1229,30 +1285,12 @@ def _prepare_real(
         capture_or_load_prepare_snapshot,
         guard_prepare_real_preflight,
         load_and_check_prepare_authorization,
-        require_prepare_semantic_space_authorization,
     )
 
     guard_prepare_real_preflight(args, synthetic_preflight, admission_bindings)
     owner_authorization = load_and_check_prepare_authorization(args)
     preverified_snapshot = capture_or_load_prepare_snapshot(args, owner_authorization)
-    verified_model: tuple[Any, ...] | None = None
-    if _validate_real_model_space is not _DEFAULT_VALIDATE_REAL_MODEL_SPACE:
-        verified_spec, semantic_space = _validate_real_model_space(args)
-        require_prepare_semantic_space_authorization(args, owner_authorization, semantic_space)
-        verified_model = (verified_spec, semantic_space)
-    elif _real_runtime is _DEFAULT_REAL_RUNTIME or Path(args.model_root).resolve(strict=False).is_dir():
-        verified_spec, semantic_space, verified_artifacts = _validate_real_model_space_with_artifacts(args)
-        require_prepare_semantic_space_authorization(args, owner_authorization, semantic_space)
-        verified_model = (verified_spec, semantic_space, verified_artifacts)
-    if verified_model is not None and _real_runtime is _DEFAULT_REAL_RUNTIME:
-        runtime = _real_runtime(args, verified_model=verified_model)
-    else:
-        runtime = _real_runtime(args)
-    if verified_model is not None:
-        if runtime.semantic_space != verified_model[1]:
-            raise SystemExit("PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:SEMANTIC_SPACE_RUNTIME_MISMATCH")
-    else:
-        require_prepare_semantic_space_authorization(args, owner_authorization, runtime.semantic_space)
+    runtime = _open_authorized_prepare_runtime(args, owner_authorization)
     request = build_prepare_real_request(
         args, owner_authorization, runtime, preverified_snapshot
     )
