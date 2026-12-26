@@ -282,13 +282,11 @@ def test_generation_cache_lru_eviction_bounds_size_and_closes_memmap_fds(tmp_pat
         assert len(list(fd_dir.iterdir())) <= baseline_fds
 
 
-def test_search_argpartition_exact_parity_with_ties_and_multi_binding(tmp_path):
+def _build_tie_parity_fixture(tmp_path, *, n_rows: int = 200, dim: int = 16):
     from types import SimpleNamespace
 
     rng = np.random.default_rng(42)
-    n_rows, dim = 200, 16
     raw_vecs = rng.normal(size=(n_rows, dim)).astype("<f4")
-    # Force exact ties across several rows at high score
     q = np.zeros(dim, dtype=np.float64)
     q[0] = 1.0
     for tied_row in (5, 42, 99, 150, 199):
@@ -299,8 +297,11 @@ def test_search_argpartition_exact_parity_with_ties_and_multi_binding(tmp_path):
     vec_path = tmp_path / "vectors.bin"
     raw = raw_vecs.tobytes()
     vec_path.write_bytes(raw)
-    sha = hashlib.sha256(raw).hexdigest()
-    artifact = SimpleNamespace(kind="vectors", relative_path="vectors.bin", sha256=sha)
+    artifact = SimpleNamespace(
+        kind="vectors",
+        relative_path="vectors.bin",
+        sha256=hashlib.sha256(raw).hexdigest(),
+    )
     manifest = SimpleNamespace(
         library_id="lib-tie",
         sha256="d" * 64,
@@ -317,16 +318,8 @@ def test_search_argpartition_exact_parity_with_ties_and_multi_binding(tmp_path):
         }
         for i in range(n_rows)
     )
-    expected_coverage = []
-    for i in range(n_rows):
-        if i == 42:
-            bindings = (
-                {"occurrence_id": "occ-042", "source_revision_id": "srev-042"},
-                {"occurrence_id": "occ-043", "source_revision_id": "srev-043"},
-            )
-        else:
-            bindings = ({"occurrence_id": f"occ-{i:03d}", "source_revision_id": f"srev-{i:03d}"},)
-        expected_coverage.append({
+    expected_coverage = tuple(
+        {
             "window_fingerprint": f"wf-{n_rows - i:04d}",
             "expected_ordinal": i,
             "stream_index": 0,
@@ -334,8 +327,17 @@ def test_search_argpartition_exact_parity_with_ties_and_multi_binding(tmp_path):
             "end_pts_exclusive": (i + 1) * 30,
             "timebase_num": 1,
             "timebase_den": 30,
-            "occurrence_bindings": bindings,
-        })
+            "occurrence_bindings": (
+                (
+                    {"occurrence_id": "occ-042", "source_revision_id": "srev-042"},
+                    {"occurrence_id": "occ-043", "source_revision_id": "srev-043"},
+                )
+                if i == 42
+                else ({"occurrence_id": f"occ-{i:03d}", "source_revision_id": f"srev-{i:03d}"},)
+            ),
+        }
+        for i in range(n_rows)
+    )
     identity = SimpleNamespace(
         generation={"qualification_mode": "SYNTHETIC"},
         video_generation_id="gen-tie",
@@ -344,8 +346,31 @@ def test_search_argpartition_exact_parity_with_ties_and_multi_binding(tmp_path):
         video_policy_id="policy-tie",
         runtime_identity="rt-tie",
         declared_inventory=declared_inventory,
-        expected_coverage=tuple(expected_coverage),
+        expected_coverage=expected_coverage,
     )
+    return raw_vecs, q, vec_path, manifest, identity
+
+
+def _brute_force_reference_hits(raw_vecs, q, expected_coverage, top_k: int):
+    ref_lengths = np.linalg.norm(raw_vecs.astype(np.float64), axis=1)
+    ref_scores = np.clip((raw_vecs.astype(np.float64) @ q) / (ref_lengths * np.linalg.norm(q)), -1.0, 1.0)
+    ref_hits = [
+        (
+            -float(ref_scores[row]),
+            win["window_fingerprint"],
+            b["occurrence_id"],
+            b["source_revision_id"],
+            len(win["occurrence_bindings"]) == 1,
+        )
+        for row, win in enumerate(expected_coverage)
+        for b in win["occurrence_bindings"]
+    ]
+    ref_hits.sort()
+    return ref_hits[:top_k]
+
+
+def test_search_argpartition_exact_parity_with_ties_and_multi_binding(tmp_path):
+    raw_vecs, q, vec_path, manifest, identity = _build_tie_parity_fixture(tmp_path)
 
     class FixedClient:
         def embed_texts(self, texts, timeout=10):
@@ -366,26 +391,12 @@ def test_search_argpartition_exact_parity_with_ties_and_multi_binding(tmp_path):
     try:
         with patch.object(pub, "completed_generation", return_value=(manifest, identity)):
             res = pub.search(tmp_path, "lib-tie", None, FixedClient(), "query", top_k=5)
-        # Reference full-float64 naive calculation
-        ref_lengths = np.linalg.norm(raw_vecs.astype(np.float64), axis=1)
-        ref_scores = np.clip((raw_vecs.astype(np.float64) @ q) / (ref_lengths * np.linalg.norm(q)), -1.0, 1.0)
-        ref_hits = []
-        for row in range(n_rows):
-            win = expected_coverage[row]
-            for b in win["occurrence_bindings"]:
-                ref_hits.append((
-                    -float(ref_scores[row]),
-                    win["window_fingerprint"],
-                    b["occurrence_id"],
-                    b["source_revision_id"],
-                    len(win["occurrence_bindings"]) == 1,
-                ))
-        ref_hits.sort()
+        expected_keys = _brute_force_reference_hits(raw_vecs, q, identity.expected_coverage, top_k=5)
         actual_keys = [
             (-h["score"], h["window_fingerprint"], h["occurrence_id"], h["source_revision_id"], h["binding_eligible"])
             for h in res["hits"]
         ]
-        assert actual_keys == ref_hits[:5]
+        assert actual_keys == expected_keys
         assert [h["rank"] for h in res["hits"]] == [1, 2, 3, 4, 5]
     finally:
         with pub._GENERATION_CACHE_LOCK:

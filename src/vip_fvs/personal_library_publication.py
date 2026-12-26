@@ -69,31 +69,38 @@ def _cache_put(cache_key: tuple[str, str, str], entry: dict[str, Any]) -> None:
             _release_cache_entry(evicted)
 
 
+def _stat_tuple(meta: os.stat_result) -> tuple[int, int, int, int, int]:
+    return (meta.st_dev, meta.st_ino, meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns)
+
+
+def _stream_fd_sha256(fd: int, limit: int) -> tuple[str, int]:
+    digest = hashlib.sha256()
+    total = 0
+    while True:
+        block = os.read(fd, min(_STREAM_CHUNK_BYTES, limit + 1 - total))
+        if not block:
+            return digest.hexdigest(), total
+        total += len(block)
+        if total > limit:
+            raise ValueError("PUBLICATION_METADATA")
+        digest.update(block)
+
+
 def _hash_file_streaming(path: Path, limit: int = 1_000_000_000) -> tuple[str, int, tuple[int, int, int, int, int]]:
     if path.resolve(strict=True) != path.absolute():
         raise ValueError("PUBLICATION_LINK")
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         before = os.fstat(fd)
-        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > limit:
+        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
             raise ValueError("PUBLICATION_METADATA")
-        digest = hashlib.sha256()
-        total = 0
-        while True:
-            remaining = limit + 1 - total
-            block = os.read(fd, min(_STREAM_CHUNK_BYTES, remaining))
-            if not block:
-                break
-            total += len(block)
-            if total > limit:
-                raise ValueError("PUBLICATION_METADATA")
-            digest.update(block)
-        after = os.fstat(fd)
-        before_stat = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
-        after_stat = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
-        if before_stat != after_stat or total != before.st_size:
+        if before.st_size > limit:
+            raise ValueError("PUBLICATION_METADATA")
+        sha256_hex, total = _stream_fd_sha256(fd, limit)
+        before_stat = _stat_tuple(before)
+        if before_stat != _stat_tuple(os.fstat(fd)) or total != before.st_size:
             raise ValueError("PUBLICATION_CHANGED")
-        return digest.hexdigest(), total, before_stat
+        return sha256_hex, total, before_stat
     finally:
         os.close(fd)
 
@@ -190,8 +197,7 @@ def _current(directory):
     return _digest(_read(directory / "current", 64).decode("ascii"))
 
 
-def _generation_with_stats(index, snapshot, generation, revision, job_id):
-    paths = video_revision_paths(index, generation, revision)
+def _collect_generation_artifacts(index, paths):
     artifacts = []
     artifact_stats: dict[str, tuple[int, int, int, int, int]] = {}
     for kind in ("manifest", "database", "vectors", "finalization_intent", "seal_receipt"):
@@ -200,6 +206,12 @@ def _generation_with_stats(index, snapshot, generation, revision, job_id):
         artifacts.append(dict(artifact_id=kind, kind=kind, relative_path=str(path.relative_to(index)),
                               sha256=sha256_hex, byte_count=byte_count))
         artifact_stats[kind] = fstat_tup
+    return artifacts, artifact_stats
+
+
+def _generation_with_stats(index, snapshot, generation, revision, job_id):
+    paths = video_revision_paths(index, generation, revision)
+    artifacts, artifact_stats = _collect_generation_artifacts(index, paths)
     identity = _identity_from_persisted(paths, generation, revision)
     if identity.generation["qualification_mode"] != "SYNTHETIC":
         from .personal_production import validate_identity
@@ -378,21 +390,61 @@ def publish(index, root, inventory, jobs, job_id, identity, *, expected_current)
         return manifest
 
 
-def _matrix(index, manifest, identity):
+def _cached_matrix_if_fresh(cache_key, vec_path):
+    with _GENERATION_CACHE_LOCK:
+        cached = _GENERATION_CACHE.get(cache_key)
+        if cached is None or cached.get("matrix") is None:
+            return None
+        try:
+            if _fstat_tuple(vec_path) == cached["artifact_stats"]["vectors"]:
+                _GENERATION_CACHE.move_to_end(cache_key)
+                return cached["matrix"]
+        except (OSError, ValueError, KeyError):
+            return None
+    return None
+
+
+def _open_verified_memmap(vec_path, byte_count, row_count, pre_stat):
     import numpy as np
 
+    if row_count == 0:
+        if byte_count != 0:
+            raise ValueError("VECTOR_CHANGED")
+        matrix = np.empty((0, 0), dtype="<f4")
+        matrix.setflags(write=False)
+        return matrix, np.empty((0,), dtype=np.float64)
+    if byte_count <= 0 or byte_count % (4 * row_count) != 0:
+        raise ValueError("VECTOR_CHANGED")
+    dim = byte_count // (4 * row_count)
+    matrix = np.memmap(vec_path, dtype="<f4", mode="r", shape=(row_count, dim))
+    if _fstat_tuple(vec_path) != pre_stat:
+        _close_memmap(matrix)
+        raise ValueError("VECTOR_CHANGED")
+    return matrix, _compute_row_norms(matrix)
+
+
+def _store_cached_matrix(cache_key, matrix, row_norms, pre_stat):
+    with _GENERATION_CACHE_LOCK:
+        cached = _GENERATION_CACHE.get(cache_key)
+        if cached is None:
+            return
+        old_matrix = cached.get("matrix")
+        if old_matrix is not None and old_matrix is not matrix:
+            _close_memmap(old_matrix)
+        cached["matrix"] = matrix
+        cached["row_norms"] = row_norms
+        if isinstance(cached.get("artifact_stats"), dict):
+            cached["artifact_stats"]["vectors"] = pre_stat
+        _GENERATION_CACHE.move_to_end(cache_key)
+
+
+def _matrix(index, manifest, identity):
     artifact = next(a for a in manifest.artifacts if a.kind == "vectors")
     vec_path = index.resolve() / artifact.relative_path
     cache_key = (str(index.resolve()), manifest.library_id, manifest.sha256)
-    with _GENERATION_CACHE_LOCK:
-        cached = _GENERATION_CACHE.get(cache_key)
-        if cached is not None and cached.get("matrix") is not None:
-            try:
-                if _fstat_tuple(vec_path) == cached["artifact_stats"]["vectors"]:
-                    _GENERATION_CACHE.move_to_end(cache_key)
-                    return cached["matrix"]
-            except (OSError, ValueError, KeyError):
-                pass
+    cached_matrix = _cached_matrix_if_fresh(cache_key, vec_path)
+    if cached_matrix is not None:
+        return cached_matrix
     try:
         sha256_hex, byte_count, pre_stat = _hash_file_streaming(vec_path, 1_000_000_000)
     except ValueError as exc:
@@ -401,33 +453,8 @@ def _matrix(index, manifest, identity):
         raise
     if sha256_hex != artifact.sha256:
         raise ValueError("VECTOR_CHANGED")
-    row_count = len(identity.expected_coverage)
-    if row_count == 0:
-        if byte_count != 0:
-            raise ValueError("VECTOR_CHANGED")
-        matrix = np.empty((0, 0), dtype="<f4")
-        matrix.setflags(write=False)
-        row_norms = np.empty((0,), dtype=np.float64)
-    else:
-        if byte_count <= 0 or byte_count % (4 * row_count) != 0:
-            raise ValueError("VECTOR_CHANGED")
-        dim = byte_count // (4 * row_count)
-        matrix = np.memmap(vec_path, dtype="<f4", mode="r", shape=(row_count, dim))
-        if _fstat_tuple(vec_path) != pre_stat:
-            _close_memmap(matrix)
-            raise ValueError("VECTOR_CHANGED")
-        row_norms = _compute_row_norms(matrix)
-    with _GENERATION_CACHE_LOCK:
-        cached = _GENERATION_CACHE.get(cache_key)
-        if cached is not None:
-            old_matrix = cached.get("matrix")
-            if old_matrix is not None and old_matrix is not matrix:
-                _close_memmap(old_matrix)
-            cached["matrix"] = matrix
-            cached["row_norms"] = row_norms
-            if isinstance(cached.get("artifact_stats"), dict):
-                cached["artifact_stats"]["vectors"] = pre_stat
-            _GENERATION_CACHE.move_to_end(cache_key)
+    matrix, row_norms = _open_verified_memmap(vec_path, byte_count, len(identity.expected_coverage), pre_stat)
+    _store_cached_matrix(cache_key, matrix, row_norms, pre_stat)
     return matrix
 
 
@@ -466,12 +493,7 @@ def validate_library_query(query, top_k):
         raise ValueError("LIBRARY_QUERY_TOO_LONG")
 
 
-def search(index, library_id, jobs, client, query, *, top_k):
-    """Rank profile-bound sealed windows using the shared CP04 text client."""
-    import numpy as np
-
-    validate_library_query(query, top_k)
-    manifest, identity = completed_generation(index, library_id, jobs)
+def _validate_search_client(identity, client):
     if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
         from .personal_production import production_release
         from .personal_model_client import PersonalModelExecutionClient
@@ -479,81 +501,103 @@ def search(index, library_id, jobs, client, query, *, top_k):
             raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
     elif getattr(getattr(client, "_release", None), "production_images", False):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
-    matrix = _matrix(index, manifest, identity)
-    pinned_entry = None
-    cached_norms = None
-    cache_key = (str(index.resolve()), library_id, manifest.sha256)
+
+
+def _pin_cached_matrix(cache_key, matrix):
     with _GENERATION_CACHE_LOCK:
         cached = _GENERATION_CACHE.get(cache_key)
         if cached is not None and cached.get("matrix") is matrix:
             cached["in_use"] = cached.get("in_use", 0) + 1
-            pinned_entry = cached
-            cached_norms = cached.get("row_norms")
-    try:
-        text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
-        text_norm = float(np.linalg.norm(text))
-        if (text.shape != (1, matrix.shape[1]) or not np.isfinite(text).all()
-                or not np.isclose(text_norm, 1.0, atol=1e-6)):
-            raise ValueError("QUERY_VECTOR_INVALID")
-        lengths = cached_norms if cached_norms is not None else _compute_row_norms(matrix)
-        if not np.isfinite(lengths).all() or np.any(lengths == 0):
-            raise ValueError("LIBRARY_VECTOR_INVALID")
-        n_rows = matrix.shape[0]
-        text_vec = text[0]
-        dots = np.empty(n_rows, dtype=np.float64)
-        for start in range(0, n_rows, _SEARCH_CHUNK_ROWS):
-            end = min(start + _SEARCH_CHUNK_ROWS, n_rows)
-            dots[start:end] = np.asarray(matrix[start:end], dtype=np.float64) @ text_vec
-        scores = np.clip(dots / (lengths * text_norm), -1.0, 1.0)
-    finally:
-        if pinned_entry is not None:
-            with _GENERATION_CACHE_LOCK:
-                pinned_entry["in_use"] = max(0, pinned_entry.get("in_use", 1) - 1)
-                if pinned_entry.get("evicted") and pinned_entry["in_use"] == 0:
-                    evicted_matrix = pinned_entry.get("matrix")
-                    pinned_entry["matrix"] = None
-                    pinned_entry["row_norms"] = None
-                    _close_memmap(evicted_matrix)
-    inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
+            return cached, cached.get("row_norms")
+    return None, None
+
+
+def _unpin_cached_matrix(pinned_entry):
+    if pinned_entry is None:
+        return
+    with _GENERATION_CACHE_LOCK:
+        pinned_entry["in_use"] = max(0, pinned_entry.get("in_use", 1) - 1)
+        if pinned_entry.get("evicted") and pinned_entry["in_use"] == 0:
+            evicted_matrix = pinned_entry.get("matrix")
+            pinned_entry["matrix"] = None
+            pinned_entry["row_norms"] = None
+            _close_memmap(evicted_matrix)
+
+
+def _embed_query_vector(client, query, expected_dim):
+    import numpy as np
+
+    text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
+    text_norm = float(np.linalg.norm(text))
+    invalid_shape = text.shape != (1, expected_dim)
+    if invalid_shape or not np.isfinite(text).all() or not np.isclose(text_norm, 1.0, atol=1e-6):
+        raise ValueError("QUERY_VECTOR_INVALID")
+    return text[0], text_norm
+
+
+def _chunked_cosine_scores(matrix, text_vec, text_norm, lengths):
+    import numpy as np
+
+    n_rows = matrix.shape[0]
+    dots = np.empty(n_rows, dtype=np.float64)
+    for start in range(0, n_rows, _SEARCH_CHUNK_ROWS):
+        end = min(start + _SEARCH_CHUNK_ROWS, n_rows)
+        dots[start:end] = np.asarray(matrix[start:end], dtype=np.float64) @ text_vec
+    return np.clip(dots / (lengths * text_norm), -1.0, 1.0)
+
+
+def _select_candidate_rows(scores, expected_coverage, top_k):
+    import numpy as np
+
+    n_rows = len(scores)
     if n_rows <= top_k:
-        candidate_rows = range(n_rows)
-    else:
-        kth_idx = np.argpartition(-scores, top_k - 1)[top_k - 1]
-        threshold = scores[kth_idx]
-        candidate_rows = np.flatnonzero(scores >= threshold).tolist()
-        candidate_bindings = sum(len(identity.expected_coverage[r]["occurrence_bindings"]) for r in candidate_rows)
-        if candidate_bindings < top_k:
-            candidate_rows = range(n_rows)
+        return range(n_rows)
+    kth_idx = np.argpartition(-scores, top_k - 1)[top_k - 1]
+    threshold = scores[kth_idx]
+    candidate_rows = np.flatnonzero(scores >= threshold).tolist()
+    candidate_bindings = sum(len(expected_coverage[r]["occurrence_bindings"]) for r in candidate_rows)
+    if candidate_bindings < top_k:
+        return range(n_rows)
+    return candidate_rows
+
+
+def _build_search_hit(identity, window, row, score_val, binding, inventory_by_occ, binding_eligible):
+    occ_id = binding["occurrence_id"]
+    inv = inventory_by_occ.get(occ_id, {})
+    return {
+        "score": score_val,
+        "generation_id": identity.video_generation_id,
+        "revision_id": identity.video_revision_id,
+        "video_space_id": identity.video_space_id,
+        "window_fingerprint": window["window_fingerprint"],
+        "expected_ordinal": window.get("expected_ordinal", row),
+        "vector_row_id": row,
+        "stream_index": window["stream_index"],
+        "start_pts": window["start_pts"],
+        "end_pts_exclusive": window["end_pts_exclusive"],
+        "timebase_num": window["timebase_num"],
+        "timebase_den": window["timebase_den"],
+        "occurrence_id": occ_id,
+        "source_revision_id": binding["source_revision_id"],
+        "relative_path": inv.get("relative_path", ""),
+        "source_sha256": inv.get("source_sha256", ""),
+        "evidence_class": "MATCHED",
+        "binding_eligible": binding_eligible,
+    }
+
+
+def _materialize_search_hits(identity, scores, candidate_rows, top_k):
+    inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
     raw_hits = []
     for row in candidate_rows:
         window = identity.expected_coverage[row]
         score_val = float(scores[row])
         bindings = window["occurrence_bindings"]
-        binding_eligible = (len(bindings) == 1)
+        binding_eligible = len(bindings) == 1
         for binding in bindings:
-            occ_id = binding["occurrence_id"]
-            src_rev_id = binding["source_revision_id"]
-            inv = inventory_by_occ.get(occ_id, {})
-            raw_hits.append({
-                "score": score_val,
-                "generation_id": identity.video_generation_id,
-                "revision_id": identity.video_revision_id,
-                "video_space_id": identity.video_space_id,
-                "window_fingerprint": window["window_fingerprint"],
-                "expected_ordinal": window.get("expected_ordinal", row),
-                "vector_row_id": row,
-                "stream_index": window["stream_index"],
-                "start_pts": window["start_pts"],
-                "end_pts_exclusive": window["end_pts_exclusive"],
-                "timebase_num": window["timebase_num"],
-                "timebase_den": window["timebase_den"],
-                "occurrence_id": occ_id,
-                "source_revision_id": src_rev_id,
-                "relative_path": inv.get("relative_path", ""),
-                "source_sha256": inv.get("source_sha256", ""),
-                "evidence_class": "MATCHED",
-                "binding_eligible": binding_eligible,
-            })
+            raw_hits.append(_build_search_hit(
+                identity, window, row, score_val, binding, inventory_by_occ, binding_eligible
+            ))
     raw_hits.sort(key=lambda h: (
         -h["score"],
         h["window_fingerprint"],
@@ -563,8 +607,30 @@ def search(index, library_id, jobs, client, query, *, top_k):
     hits = raw_hits[:top_k]
     for rank, h in enumerate(hits, start=1):
         h["rank"] = rank
+    return hits
+
+
+def search(index, library_id, jobs, client, query, *, top_k):
+    """Rank profile-bound sealed windows using the shared CP04 text client."""
+    import numpy as np
+
+    validate_library_query(query, top_k)
+    manifest, identity = completed_generation(index, library_id, jobs)
+    _validate_search_client(identity, client)
+    matrix = _matrix(index, manifest, identity)
+    cache_key = (str(index.resolve()), library_id, manifest.sha256)
+    pinned_entry, cached_norms = _pin_cached_matrix(cache_key, matrix)
+    try:
+        text_vec, text_norm = _embed_query_vector(client, query, matrix.shape[1])
+        lengths = cached_norms if cached_norms is not None else _compute_row_norms(matrix)
+        if not np.isfinite(lengths).all() or np.any(lengths == 0):
+            raise ValueError("LIBRARY_VECTOR_INVALID")
+        scores = _chunked_cosine_scores(matrix, text_vec, text_norm, lengths)
+    finally:
+        _unpin_cached_matrix(pinned_entry)
+    candidate_rows = _select_candidate_rows(scores, identity.expected_coverage, top_k)
+    hits = _materialize_search_hits(identity, scores, candidate_rows, top_k)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
-    query_id = f"q-{query_sha256[:16]}"
     compatibility_sha256 = hashlib.sha256(
         canonical_bytes({
             "video_space_id": identity.video_space_id,
@@ -577,7 +643,7 @@ def search(index, library_id, jobs, client, query, *, top_k):
         generation_id=identity.video_generation_id,
         revision_id=identity.video_revision_id,
         library_id=library_id,
-        query_id=query_id,
+        query_id=f"q-{query_sha256[:16]}",
         query_sha256=query_sha256,
         snapshot_sha256=manifest.sha256,
         compatibility_sha256=compatibility_sha256,

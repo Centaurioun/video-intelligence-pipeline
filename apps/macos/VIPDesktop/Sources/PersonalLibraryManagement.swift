@@ -785,6 +785,17 @@ struct PersonalLibraryManagementView: View {
         }
     }
 
+    private func resumeActiveStatusIfNeeded(for status: ManagedLibraryReply?, token: UUID) {
+        guard let current = status, current.library_id == selection,
+              PersonalLibraryRequestPolicy.isActiveJobState(current.state) else { return }
+        let backoff = PersonalStatusPollBackoff(
+            state: current.state,
+            completed: current.completed,
+            total: current.total
+        )
+        observeStatus(library: selection, job: current.job_id, token: token, backoff: backoff)
+    }
+
     private func request(_ operation: BridgeOperation, path: String? = nil) {
         guard !busy else { return }
         busy = true
@@ -817,15 +828,7 @@ struct PersonalLibraryManagementView: View {
                     }
                 }
                 if !PersonalLibraryRequestPolicy.requiresPostRequestRefresh(for: operation) {
-                    if let current = detail, current.library_id == selection,
-                       PersonalLibraryRequestPolicy.isActiveJobState(current.state) {
-                        let backoff = PersonalStatusPollBackoff(
-                            state: current.state,
-                            completed: current.completed,
-                            total: current.total
-                        )
-                        observeStatus(library: selection, job: current.job_id, token: statusToken, backoff: backoff)
-                    }
+                    resumeActiveStatusIfNeeded(for: detail, token: statusToken)
                     return
                 }
                 let listing = operation == .library_list ? result : try await model.manageLibrary(.library_list, [:])
@@ -836,14 +839,7 @@ struct PersonalLibraryManagementView: View {
                 let current = try await model.manageLibrary(.library_status, ["library_id": selection])
                 try current.validateStatus(for: selection)
                 detail = current
-                if PersonalLibraryRequestPolicy.isActiveJobState(current.state) {
-                    let backoff = PersonalStatusPollBackoff(
-                        state: current.state,
-                        completed: current.completed,
-                        total: current.total
-                    )
-                    observeStatus(library: selection, job: current.job_id, token: statusToken, backoff: backoff)
-                }
+                resumeActiveStatusIfNeeded(for: current, token: statusToken)
             } catch {
                 message = personalLibraryErrorMessage(error)
             }
