@@ -666,6 +666,7 @@ struct PersonalLibraryManagementView: View {
     private func play(_ hit: ManagedLibraryReply.Hit) {
         player?.pause()
         player = nil
+        message = ""
         guard let generation = presentationState.generation else { return }
         let library = selection
         busy = true
@@ -678,41 +679,60 @@ struct PersonalLibraryManagementView: View {
                 guard let path = reply.source_path, let pts = reply.relative_pts, pts >= 0,
                       let n = reply.timebase_num, let d = reply.timebase_den,
                       let offset = sourcePTSAsCMTime(pts: Int(pts), timebaseNumerator: Int(n),
-                                                     timebaseDenominator: Int(d)) else { throw BridgeError.invalidPayload }
-                let asset = AVURLAsset(url: URL(fileURLWithPath: path))
-                guard let track = try await asset.loadTracks(withMediaType: .video).first else {
-                    throw BridgeError.invalidPayload
+                                                     timebaseDenominator: Int(d)) else {
+                    throw PersonalPlaybackError.invalidReplyPayload
                 }
-                let segments = try await track.load(.segments)
+                let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+                let tracks: [AVAssetTrack]
+                do {
+                    tracks = try await asset.loadTracks(withMediaType: .video)
+                } catch {
+                    throw PersonalPlaybackError.assetLoadFailed
+                }
+                guard let track = tracks.first else {
+                    throw PersonalPlaybackError.missingVideoTrack
+                }
+                let segments: [AVAssetTrackSegment]
+                do {
+                    segments = try await track.load(.segments)
+                } catch {
+                    throw PersonalPlaybackError.assetLoadFailed
+                }
                 let target: CMTime
                 if let sourcePTS = reply.source_pts, let streamStartPTS = reply.stream_start_pts {
                     let (relativePTS, overflow) = sourcePTS.subtractingReportingOverflow(streamStartPTS)
                     guard !overflow, relativePTS == pts,
                           let presentationTime = sourcePTSAsCMTime(
                             pts: Int(sourcePTS), timebaseNumerator: Int(n), timebaseDenominator: Int(d)
-                          ),
-                          let mapped = PlaybackController.mapPresentationTimeToTarget(
-                            presentationTime, trackSegments: segments
-                          ) else { throw BridgeError.invalidPayload }
+                          ) else {
+                        throw PersonalPlaybackError.timestampCoordinateMismatch
+                    }
+                    guard let mapped = PlaybackController.mapPresentationTimeToTarget(
+                        presentationTime, trackSegments: segments
+                    ) else {
+                        throw PersonalPlaybackError.editListMappingRefused
+                    }
                     target = mapped
                 } else {
                     // RC02 response compatibility: retain its established
                     // source-coordinate path for old bridge runtimes.
                     guard let mapped = PlaybackController.mapSourceOffsetToTarget(offset, trackSegments: segments) else {
-                        throw BridgeError.invalidPayload
+                        throw PersonalPlaybackError.legacyEditListMappingRefused
                     }
                     target = mapped
                 }
                 let next = AVPlayer(playerItem: AVPlayerItem(asset: asset))
                 guard await PlaybackController.seekWhenReady(player: next, to: target) else {
-                    throw BridgeError.invalidPayload
+                    throw PersonalPlaybackError.playerSeekFailed
                 }
                 guard selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
                 player = next
                 next.play()
             } catch {
-                message = "Could not verify or play this source. Refresh the library and search again."
+                guard selection == library &&
+                      presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
+                message = personalPlaybackErrorMessage(error)
             }
         }
     }

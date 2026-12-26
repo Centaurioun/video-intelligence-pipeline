@@ -164,4 +164,82 @@ extension PersonalDiscoveryStateTests {
         let cancelledResult = await cancelledTask.value
         guard case .unavailable = cancelledResult else { return XCTFail("Cancelled preview request must be unavailable.") }
     }
+
+    func testPersonalPlaybackErrorMessageFormatsBackendPlaybackRefusalCodes() {
+        let codes = [
+            "LIBRARY_OFFLINE",
+            "STALE_PLAYBACK_GENERATION",
+            "STALE_PLAYBACK_SOURCE",
+            "PLAYBACK_NOT_FOUND",
+            "INVALID_PLAYBACK_ARGUMENTS",
+            "PLAYBACK_TIMING_MISMATCH",
+        ]
+        var messages: [String] = []
+        for code in codes {
+            let formatted = personalPlaybackErrorMessage(BridgeError.operationFailure(code))
+            XCTAssertFalse(formatted.isEmpty, "Message for \(code) must not be empty.")
+            XCTAssertTrue(formatted.contains(code), "Message for \(code) must preserve the exact backend code.")
+            XCTAssertNotEqual(formatted, personalLibraryErrorMessage(BridgeError.operationFailure(code)),
+                              "Known playback refusal \(code) must provide playback-specific guidance.")
+            messages.append(formatted)
+        }
+        XCTAssertEqual(Set(messages).count, codes.count, "Each backend playback refusal code must produce distinct guidance.")
+        XCTAssertTrue(personalPlaybackErrorMessage(BridgeError.operationFailure("LIBRARY_OFFLINE")).localizedCaseInsensitiveContains("reconnect"))
+        XCTAssertTrue(personalPlaybackErrorMessage(BridgeError.operationFailure("STALE_PLAYBACK_GENERATION")).localizedCaseInsensitiveContains("refresh"))
+    }
+
+    func testPersonalPlaybackErrorCasesProduceDistinctMessagesFromInvalidPayload() {
+        let invalidPayloadMessage = personalLibraryErrorMessage(BridgeError.invalidPayload)
+        let messages = PersonalPlaybackError.allCases.map { personalPlaybackErrorMessage($0) }
+        for message in messages {
+            XCTAssertFalse(message.isEmpty)
+            XCTAssertNotEqual(message, invalidPayloadMessage)
+        }
+        XCTAssertEqual(Set(messages).count, PersonalPlaybackError.allCases.count,
+                       "Every PersonalPlaybackError case must produce a distinct message.")
+    }
+
+    func testPersonalPlaybackErrorMessageDelegatesUnknownCodesAndTransportErrors() {
+        let unknownCode = BridgeError.operationFailure("CUSTOM_BACKEND_CODE")
+        XCTAssertEqual(personalPlaybackErrorMessage(unknownCode), personalLibraryErrorMessage(unknownCode))
+
+        let delegatedErrors: [BridgeError] = [
+            .processExited,
+            .notRunning,
+            .invalidPayload,
+            .transportUncertain("eof"),
+            .lifecycleUnresolved,
+        ]
+        for error in delegatedErrors {
+            XCTAssertEqual(personalPlaybackErrorMessage(error), personalLibraryErrorMessage(error))
+        }
+    }
+
+    func testPersonalPlaybackErrorMessageSanitizesUnsafeCodesAndUnknownErrors() {
+        let unsafeInputs = [
+            "",
+            "/Users/private/Movies/clip.mov",
+            "lowercase_code",
+            "BAD CODE WITH SPACES",
+            String(repeating: "A", count: 65),
+        ]
+        for unsafe in unsafeInputs {
+            let formatted = personalPlaybackErrorMessage(BridgeError.operationFailure(unsafe))
+            XCTAssertTrue(formatted.contains("OPERATION_FAILED"),
+                          "Unsafe code '\(unsafe)' must sanitize to OPERATION_FAILED.")
+            if !unsafe.isEmpty {
+                XCTAssertFalse(formatted.contains(unsafe),
+                               "Unsafe code '\(unsafe)' must never leak into user-facing text.")
+            }
+        }
+
+        let osError = NSError(
+            domain: NSCocoaErrorDomain,
+            code: 260,
+            userInfo: [NSLocalizedDescriptionKey: "The file /Users/private/secret.mov could not be opened."]
+        )
+        let osMessage = personalPlaybackErrorMessage(osError)
+        XCTAssertFalse(osMessage.contains("/Users/private/secret.mov"))
+        XCTAssertEqual(osMessage, personalLibraryErrorMessage(osError))
+    }
 }
