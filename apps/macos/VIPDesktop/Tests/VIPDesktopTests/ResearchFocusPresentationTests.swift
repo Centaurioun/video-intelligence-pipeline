@@ -202,79 +202,60 @@ final class ResearchFocusPresentationTests: XCTestCase {
         XCTAssertEqual(state.status, .loading)
     }
 
-    func testTargetedSourceContextRejectsMalformedGenerationMismatchAndMissingReplies() throws {
+    private func assertRejectedCatalogReply(
+        _ reply: ManagedLibraryReply,
+        for targetHit: ManagedLibraryReply.Hit,
+        expectedStatus: ResearchSourceContextStatus
+    ) throws {
+        var state = ResearchSourceContextState()
+        let context = try XCTUnwrap(state.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: targetHit))
+        state.applyReply(reply, for: targetHit, context: context, taskCancelled: false)
+        XCTAssertNil(state.cachedSource(for: targetHit))
+        XCTAssertEqual(state.displayedStatus(for: targetHit), expectedStatus)
+        XCTAssertTrue(state.displayedStatus(for: targetHit).allowsRetry)
+        XCTAssertNotEqual(state.displayedStatus(for: targetHit).message, "Source context loaded.")
+    }
+
+    func testTargetedSourceContextRejectsMalformedReplies() throws {
         let targetHit = hit("w-1", occurrenceID: "occ-1500", startPTS: 10, sourceRevisionID: "rev-1500")
 
-        // Malformed offset != 0 transitions to unavailable with retry instead of stalling on loading
-        var offsetState = ResearchSourceContextState()
-        let offsetContext = try XCTUnwrap(offsetState.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: targetHit))
-        offsetState.applyReply(try catalogReply(offset: 1), for: targetHit, context: offsetContext, taskCancelled: false)
-        XCTAssertNil(offsetState.cachedSource(for: targetHit))
-        XCTAssertEqual(offsetState.displayedStatus(for: targetHit), .unavailable)
-        XCTAssertTrue(offsetState.displayedStatus(for: targetHit).allowsRetry)
-        XCTAssertNotEqual(offsetState.displayedStatus(for: targetHit).message, "Source context loaded.")
+        try assertRejectedCatalogReply(try catalogReply(offset: 1), for: targetHit, expectedStatus: .unavailable)
+        try assertRejectedCatalogReply(try catalogReply(items: nil), for: targetHit, expectedStatus: .unavailable)
+        try assertRejectedCatalogReply(try catalogReply(libraryID: "lib-other"), for: targetHit, expectedStatus: .unavailable)
+    }
 
-        // Missing items array (nil) transitions to unavailable with retry
-        var nilItemsState = ResearchSourceContextState()
-        let nilItemsContext = try XCTUnwrap(nilItemsState.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: targetHit))
-        nilItemsState.applyReply(try catalogReply(items: nil), for: targetHit, context: nilItemsContext, taskCancelled: false)
-        XCTAssertEqual(nilItemsState.displayedStatus(for: targetHit), .unavailable)
-        XCTAssertTrue(nilItemsState.displayedStatus(for: targetHit).allowsRetry)
+    func testTargetedSourceContextRejectsMismatchedOccurrenceAndRevisionReplies() throws {
+        let targetHit = hit("w-1", occurrenceID: "occ-1500", startPTS: 10, sourceRevisionID: "rev-1500")
 
-        // Wrong library_id transitions to unavailable with retry
-        var wrongLibraryState = ResearchSourceContextState()
-        let wrongLibraryContext = try XCTUnwrap(wrongLibraryState.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: targetHit))
-        wrongLibraryState.applyReply(try catalogReply(libraryID: "lib-other"), for: targetHit, context: wrongLibraryContext, taskCancelled: false)
-        XCTAssertEqual(wrongLibraryState.displayedStatus(for: targetHit), .unavailable)
-        XCTAssertTrue(wrongLibraryState.displayedStatus(for: targetHit).allowsRetry)
-
-        // Generation mismatch clears cache and transitions to generationMismatch with retry
-        var genState = ResearchSourceContextState()
-        let genContext = try XCTUnwrap(genState.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: targetHit))
-        genState.applyReply(try catalogReply(generation: "gen-2"), for: targetHit, context: genContext, taskCancelled: false)
-        XCTAssertEqual(genState.displayedStatus(for: targetHit), .generationMismatch)
-        XCTAssertTrue(genState.displayedStatus(for: targetHit).allowsRetry)
-
-        // Empty items transitions to notFound with retry
-        var emptyState = ResearchSourceContextState()
-        let emptyContext = try XCTUnwrap(emptyState.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: targetHit))
-        emptyState.applyReply(try catalogReply(total: 0, items: []), for: targetHit, context: emptyContext, taskCancelled: false)
-        XCTAssertEqual(emptyState.displayedStatus(for: targetHit), .notFound)
-        XCTAssertTrue(emptyState.displayedStatus(for: targetHit).allowsRetry)
-
-        // Revision mismatch refuses to bind stale source and transitions to notFound with retry
-        var staleRevisionState = ResearchSourceContextState()
-        let staleRevisionContext = try XCTUnwrap(staleRevisionState.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: targetHit))
-        staleRevisionState.applyReply(try catalogReply(items: [[
+        let staleRevisionReply = try catalogReply(items: [[
             "occurrence_id": "occ-1500",
             "source_revision_id": "rev-old",
             "relative_path": "clips/source_1500.mp4",
             "index_state": "INDEXED",
-        ]]), for: targetHit, context: staleRevisionContext, taskCancelled: false)
-        XCTAssertNil(staleRevisionState.cachedSource(for: targetHit))
-        XCTAssertEqual(staleRevisionState.displayedStatus(for: targetHit), .notFound)
-        XCTAssertTrue(staleRevisionState.displayedStatus(for: targetHit).allowsRetry)
+        ]])
+        try assertRejectedCatalogReply(staleRevisionReply, for: targetHit, expectedStatus: .notFound)
 
-        // Wrong occurrence_id transitions to unavailable with retry
-        var wrongOccState = ResearchSourceContextState()
-        let wrongOccContext = try XCTUnwrap(wrongOccState.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: targetHit))
-        wrongOccState.applyReply(try catalogReply(items: [[
+        let wrongOccurrenceReply = try catalogReply(items: [[
             "occurrence_id": "occ-9999",
             "source_revision_id": "rev-1500",
             "relative_path": "clips/other.mp4",
             "index_state": "INDEXED",
-        ]]), for: targetHit, context: wrongOccContext, taskCancelled: false)
-        XCTAssertEqual(wrongOccState.displayedStatus(for: targetHit), .unavailable)
-        XCTAssertTrue(wrongOccState.displayedStatus(for: targetHit).allowsRetry)
+        ]])
+        try assertRejectedCatalogReply(wrongOccurrenceReply, for: targetHit, expectedStatus: .unavailable)
+    }
 
-        // Bridge error transitions to unavailable with retry
+    func testTargetedSourceContextHandlesGenerationMismatchEmptyAndFailure() throws {
+        let targetHit = hit("w-1", occurrenceID: "occ-1500", startPTS: 10, sourceRevisionID: "rev-1500")
+
+        try assertRejectedCatalogReply(try catalogReply(generation: "gen-2"), for: targetHit, expectedStatus: .generationMismatch)
+        try assertRejectedCatalogReply(try catalogReply(total: 0, items: []), for: targetHit, expectedStatus: .notFound)
+
         var failureState = ResearchSourceContextState()
         let failureContext = try XCTUnwrap(failureState.beginLookup(libraryID: "lib-1", generation: "gen-1", hit: targetHit))
         failureState.applyFailure(context: failureContext, taskCancelled: false)
         XCTAssertEqual(failureState.displayedStatus(for: targetHit), .unavailable)
         XCTAssertTrue(failureState.displayedStatus(for: targetHit).allowsRetry)
 
-        // No status ever produces the contradictory "Source context loaded." fallback copy
         for status in [ResearchSourceContextStatus.loading, .loaded, .generationMismatch, .unavailable, .notFound] {
             XCTAssertNotEqual(status.message, "Source context loaded.")
         }
