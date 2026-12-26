@@ -16,11 +16,16 @@ import stat
 import tempfile
 from typing import Callable, Mapping, Sequence, Any
 
-from .semantic_index import ImageEmbedder, SemanticIndexEngine, SemanticSpace, VerifiedSourceSnapshot
+from .semantic_index import (
+    ImageEmbedder,
+    SemanticIndexEngine,
+    SemanticSpace,
+    VerifiedSourceSnapshot,
+    ensure_verified_snapshot_engine,
+)
 from ._snapshot_staging import (
     cleanup_staged_snapshot,
     stage_verified_source_snapshot,
-    supports_verified_snapshot_kwarg,
 )
 from .source_adapter import (
     MultiSourceManifest,
@@ -521,8 +526,7 @@ def index_multi_source_manifest(
         )
         _preflight_source_bytes(manifest.entries, authorize_source)
 
-    if not supports_verified_snapshot_kwarg(engine.index_source):
-        raise ValueError("ENGINE_VERIFIED_SNAPSHOT_UNSUPPORTED")
+    ensure_verified_snapshot_engine(engine)
 
     spec = engine.build_generation_spec(semantic_space)
     if opted_in:
