@@ -12,6 +12,12 @@ from typing import Literal, Sequence
 
 from gate0.inventory import InventoryPayload
 from . import local_semantic
+from ._attestation_dispatch import (
+    EngineQueryRequest,
+    invoke_engine_query,
+    invoke_multi_location_query,
+    validate_expected_attestation_sha256,
+)
 from .multi_source_index import _check_manifest_binding
 from .reels_contracts import (
     MULTI_SOURCE_HIT_STREAM_MISMATCH,
@@ -202,13 +208,11 @@ def retrieve_multi_source(
     ``engine.query_multi_locations`` (falling back to ``engine.query`` on fake
     3-method engines) and executes 6-way provenance-verified attribution.
 
-    ``expected_attestation_sha256`` is enforced only on the
-    ``engine.query_multi_locations`` path and fails closed on other paths:
-    supplying a non-None digest raises
-    ``ValueError("ATTESTATION_REQUIRES_MULTI_LOCATION_QUERY")`` when
-    ``allow_verified_multi_occurrence_attribution`` is False and
-    ``ValueError("ENGINE_ATTESTATION_UNSUPPORTED")`` when
-    ``engine.query_multi_locations`` is absent or not callable.
+    When ``expected_attestation_sha256`` is supplied, it is validated as
+    canonical lowercase SHA-256 and forwarded fail-closed without digest-less
+    retry. ``PersistentLocalSemanticIndexEngine`` enforces it through
+    ``verify_generation_attestation`` before encoding or scoring; an arbitrary
+    injected engine that accepts the keyword or ``**kwargs`` may ignore it.
     """
     if not isinstance(manifest, MultiSourceManifest):
         raise TypeError("manifest must be MultiSourceManifest")
@@ -222,6 +226,7 @@ def retrieve_multi_source(
         raise ValueError("SEMANTIC_SPACE_RUNTIME_MISMATCH")
     if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
         raise ValueError("INVALID_TOP_K")
+    validate_expected_attestation_sha256(expected_attestation_sha256)
     texts = [query] if isinstance(query, str) else list(query)
     if not texts or any(not isinstance(text, str) or not text.strip() for text in texts):
         raise ValueError("NO_QUERIES")
@@ -251,13 +256,17 @@ def retrieve_multi_source(
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
     _check_manifest_binding(root_path, manifest, generation_id, space_id)
+    query_request = EngineQueryRequest(
+        root_path=root_path,
+        spec=spec,
+        texts=texts,
+        text_embedder=runtime.text_embedder,
+        top_k=top_k,
+        expected_attestation_sha256=expected_attestation_sha256,
+    )
 
     if not allow_verified_multi_occurrence_attribution:
-        if expected_attestation_sha256 is not None:
-            raise ValueError("ATTESTATION_REQUIRES_MULTI_LOCATION_QUERY")
-        by_query = engine.query(
-            root_path, spec, texts, runtime.text_embedder, top_k=top_k
-        )
+        by_query = invoke_engine_query(engine.query, query_request)
         candidates: list[MultiSourceRetrievalCandidate] = []
         for text in texts:
             if text not in by_query:
@@ -319,27 +328,7 @@ def retrieve_multi_source(
         )
 
     # Opt-in 6-way provenance-verified attribution
-    query_multi = getattr(engine, "query_multi_locations", None)
-    if callable(query_multi):
-        if expected_attestation_sha256 is not None:
-            by_query = query_multi(
-                root_path,
-                spec,
-                texts,
-                runtime.text_embedder,
-                top_k=top_k,
-                expected_attestation_sha256=expected_attestation_sha256,
-            )
-        else:
-            by_query = query_multi(
-                root_path, spec, texts, runtime.text_embedder, top_k=top_k
-            )
-    else:
-        if expected_attestation_sha256 is not None:
-            raise ValueError("ENGINE_ATTESTATION_UNSUPPORTED")
-        by_query = engine.query(
-            root_path, spec, texts, runtime.text_embedder, top_k=top_k
-        )
+    by_query = invoke_multi_location_query(engine, query_request)
 
     all_candidates: list[MultiSourceRetrievalCandidate] = []
     for text in texts:

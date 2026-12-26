@@ -894,7 +894,7 @@ def test_retrieve_multi_source_attestation_fails_closed_without_multi_location_q
         def index_source(self, *args, **kwargs):
             raise AssertionError
 
-        def query(self, *args, **kwargs):
+        def query(self, index_root, live_spec, texts, text_embedder, *, top_k):
             self.query_calls += 1
             raise AssertionError("engine.query must not be called")
 
@@ -919,9 +919,9 @@ def test_retrieve_multi_source_attestation_fails_closed_without_multi_location_q
             return {t: (hit,) for t in texts}
 
     # 1. Default path (allow_verified_multi_occurrence_attribution=False) must fail closed
-    # before calling engine.query, even on a 4-method engine.
+    # before calling engine.query when engine.query lacks expected_attestation_sha256.
     default_spy_3 = _ThreeMethodSpyEngine()
-    with pytest.raises(ValueError, match="ATTESTATION_REQUIRES_MULTI_LOCATION_QUERY"):
+    with pytest.raises(ValueError, match="ENGINE_ATTESTATION_UNSUPPORTED"):
         multi_source_retrieval.retrieve_multi_source(
             tmp_path / "no_idx",
             m_v1_1,
@@ -936,7 +936,7 @@ def test_retrieve_multi_source_attestation_fails_closed_without_multi_location_q
     assert default_spy_3.query_calls == 0
 
     default_spy_4 = _FourMethodSpyEngine()
-    with pytest.raises(ValueError, match="ATTESTATION_REQUIRES_MULTI_LOCATION_QUERY"):
+    with pytest.raises(ValueError, match="ENGINE_ATTESTATION_UNSUPPORTED"):
         multi_source_retrieval.retrieve_multi_source(
             tmp_path / "no_idx",
             m_v1_1,

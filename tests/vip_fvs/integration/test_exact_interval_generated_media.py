@@ -9,9 +9,11 @@ import json
 import subprocess
 from pathlib import Path
 
+from tests.vip_fvs.tool_paths import resolve_ffmpeg, resolve_ffprobe
 
-FFMPEG = Path("/opt/homebrew/bin/ffmpeg")
-FFPROBE = Path("/opt/homebrew/bin/ffprobe")
+
+FFMPEG = resolve_ffmpeg()
+FFPROBE = resolve_ffprobe()
 
 
 def test_generated_nonkeyframe_interval_preserves_exact_output_ticks(tmp_path: Path):
