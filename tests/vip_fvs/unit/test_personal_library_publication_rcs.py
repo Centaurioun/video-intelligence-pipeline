@@ -185,7 +185,7 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         assert hit["rank"] == 1
 
 
-def _make_cache_entry(manifest, identity, stat_tuple, matrix=None, row_norms=None):
+def _make_cache_entry(manifest, identity, stat_tuple):
     return {
         "manifest": manifest,
         "identity": identity,
@@ -194,8 +194,8 @@ def _make_cache_entry(manifest, identity, stat_tuple, matrix=None, row_norms=Non
         "current_stat": None,
         "record_stat": None,
         "artifact_stats": {"vectors": stat_tuple},
-        "matrix": matrix,
-        "row_norms": row_norms,
+        "matrix": None,
+        "row_norms": None,
     }
 
 

@@ -62,19 +62,30 @@ def _evict_excess_entries(max_entries: int, protected_key: tuple[str, str, str] 
         _GENERATION_CACHE.pop(victim, None)
 
 
-def _evict_excess_matrix_bytes(max_bytes: int, protected_key: tuple[str, str, str] | None) -> None:
-    total_bytes = sum(_entry_matrix_bytes(e) for e in _GENERATION_CACHE.values())
-    if total_bytes <= max_bytes:
-        return
-    for key in list(_GENERATION_CACHE):
-        if total_bytes <= max_bytes:
-            break
-        if key != protected_key and _entry_matrix_bytes(_GENERATION_CACHE[key]) > 0:
-            total_bytes -= _entry_matrix_bytes(_GENERATION_CACHE.pop(key))
-    if total_bytes > max_bytes and protected_key in _GENERATION_CACHE:
-        entry = _GENERATION_CACHE[protected_key]
+def _matrix_eviction_candidates(protected_key: tuple[str, str, str] | None) -> list[tuple[str, str, str]]:
+    return [
+        key for key, entry in _GENERATION_CACHE.items()
+        if key != protected_key and _entry_matrix_bytes(entry) > 0
+    ]
+
+
+def _drop_protected_matrix(protected_key: tuple[str, str, str] | None) -> None:
+    entry = _GENERATION_CACHE.get(protected_key) if protected_key is not None else None
+    if entry is not None:
         entry["matrix"] = None
         entry["row_norms"] = None
+
+
+def _evict_excess_matrix_bytes(max_bytes: int, protected_key: tuple[str, str, str] | None) -> None:
+    total_bytes = sum(map(_entry_matrix_bytes, _GENERATION_CACHE.values()))
+    if total_bytes <= max_bytes:
+        return
+    for key in _matrix_eviction_candidates(protected_key):
+        if total_bytes <= max_bytes:
+            return
+        total_bytes -= _entry_matrix_bytes(_GENERATION_CACHE.pop(key))
+    if total_bytes > max_bytes:
+        _drop_protected_matrix(protected_key)
 
 
 def _cache_evict_to_limits(protected_key: tuple[str, str, str] | None = None) -> None:
@@ -256,6 +267,25 @@ def _collect_artifacts_once(index: Path, paths) -> tuple[list[dict[str, Any]], d
     return artifacts, artifact_stats
 
 
+def _covered_occurrence_ids(identity) -> set[str]:
+    return {
+        binding["occurrence_id"]
+        for window in identity.expected_coverage
+        for binding in window["occurrence_bindings"]
+    }
+
+
+def _validate_sealed_members(identity, snapshot) -> list[str]:
+    members = {
+        m["occurrence_id"]: (m["source_revision_id"], m["source_sha256"])
+        for m in identity.declared_inventory
+    }
+    expected = {e.occurrence_id: (e.source_revision_id, e.sha256) for e in snapshot.entries}
+    if set(members) != _covered_occurrence_ids(identity) or members != expected:
+        raise ValueError("SEALED_SOURCE_MISMATCH")
+    return sorted(members)
+
+
 def _generation_with_stats(index, snapshot, generation, revision, job_id):
     paths = video_revision_paths(index, generation, revision)
     artifacts, artifact_stats = _collect_artifacts_once(index, paths)
@@ -264,12 +294,7 @@ def _generation_with_stats(index, snapshot, generation, revision, job_id):
         from .personal_production import validate_identity
         validate_identity(identity)
     _validate_seal_payload(paths, identity, json.loads(_read(paths.seal_receipt)))
-    members = {m["occurrence_id"]: (m["source_revision_id"], m["source_sha256"])
-               for m in identity.declared_inventory}
-    covered = {b["occurrence_id"] for w in identity.expected_coverage for b in w["occurrence_bindings"]}
-    if (set(members) != covered or members != {
-            e.occurrence_id: (e.source_revision_id, e.sha256) for e in snapshot.entries}):
-        raise ValueError("SEALED_SOURCE_MISMATCH")
+    included_occurrence_ids = _validate_sealed_members(identity, snapshot)
     exclusions = [dict(occurrence_id=inventory_issue_occurrence_id(snapshot, i), reason_code=i.code)
                   for i in snapshot.issues]
     digest = inventory_snapshot_sha256(snapshot)
@@ -278,7 +303,7 @@ def _generation_with_stats(index, snapshot, generation, revision, job_id):
         generation_id=f"{generation}/{revision}/{digest}/{job_id}", library_id=snapshot.library_id,
         inventory_id=snapshot.library_id, inventory_revision_id=digest, inventory_sha256=digest,
         inventory_state="VERIFIED", coverage_state="PARTIAL" if exclusions else "COMPLETE",
-        included_occurrence_ids=sorted(members), excluded_occurrences=exclusions, artifacts=artifacts))
+        included_occurrence_ids=included_occurrence_ids, excluded_occurrences=exclusions, artifacts=artifacts))
     manifest = validate_library_generation_manifest(
         raw, expected_sha256=hashlib.sha256(raw).hexdigest(), inventory=snapshot)
     return manifest, identity, artifact_stats
@@ -502,30 +527,31 @@ def _validated_row_norms(matrix, *, chunk_rows: int = _VECTOR_CHUNK_ROWS):
     return norms
 
 
-def _matrix(index, manifest, identity):
-    import numpy as np
+def _valid_cached_matrix(cached: dict[str, Any], vec_path: Path):
+    try:
+        if _fstat_tuple(vec_path) != cached["artifact_stats"]["vectors"]:
+            return None
+        if cached.get("row_norms") is None:
+            cached["row_norms"] = _validated_row_norms(cached["matrix"])
+        return cached["matrix"]
+    except (OSError, ValueError, KeyError):
+        return None
 
-    artifact = next(a for a in manifest.artifacts if a.kind == "vectors")
-    vec_path = index.resolve() / artifact.relative_path
-    cache_key = (str(index.resolve()), manifest.library_id, manifest.sha256)
+
+def _cached_matrix_hit(cache_key: tuple[str, str, str], vec_path: Path):
     with _GENERATION_CACHE_LOCK:
         cached = _GENERATION_CACHE.get(cache_key)
-        if cached is not None and cached.get("matrix") is not None:
-            try:
-                if _fstat_tuple(vec_path) == cached["artifact_stats"]["vectors"]:
-                    if cached.get("row_norms") is None:
-                        cached["row_norms"] = _validated_row_norms(cached["matrix"])
-                    _cache_touch(cache_key)
-                    return cached["matrix"]
-            except (OSError, ValueError, KeyError):
-                pass
-            _GENERATION_CACHE.pop(cache_key, None)
-    raw = _read(vec_path, 1_000_000_000)
-    if hashlib.sha256(raw).hexdigest() != artifact.sha256:
-        raise ValueError("VECTOR_CHANGED")
-    matrix = np.frombuffer(raw, dtype="<f4").reshape(len(identity.expected_coverage), -1).copy()
-    matrix.setflags(write=False)
-    row_norms = _validated_row_norms(matrix)
+        if cached is None or cached.get("matrix") is None:
+            return None
+        matrix = _valid_cached_matrix(cached, vec_path)
+        if matrix is not None:
+            _cache_touch(cache_key)
+            return matrix
+        _GENERATION_CACHE.pop(cache_key, None)
+        return None
+
+
+def _cache_store_matrix(cache_key: tuple[str, str, str], matrix, row_norms) -> None:
     with _GENERATION_CACHE_LOCK:
         cached = _GENERATION_CACHE.get(cache_key)
         if cached is not None:
@@ -533,6 +559,24 @@ def _matrix(index, manifest, identity):
             cached["row_norms"] = row_norms
             _cache_touch(cache_key)
             _cache_evict_to_limits(protected_key=cache_key)
+
+
+def _matrix(index, manifest, identity):
+    import numpy as np
+
+    artifact = next(a for a in manifest.artifacts if a.kind == "vectors")
+    vec_path = index.resolve() / artifact.relative_path
+    cache_key = (str(index.resolve()), manifest.library_id, manifest.sha256)
+    cached_matrix = _cached_matrix_hit(cache_key, vec_path)
+    if cached_matrix is not None:
+        return cached_matrix
+    raw = _read(vec_path, 1_000_000_000)
+    if hashlib.sha256(raw).hexdigest() != artifact.sha256:
+        raise ValueError("VECTOR_CHANGED")
+    matrix = np.frombuffer(raw, dtype="<f4").reshape(len(identity.expected_coverage), -1).copy()
+    matrix.setflags(write=False)
+    row_norms = _validated_row_norms(matrix)
+    _cache_store_matrix(cache_key, matrix, row_norms)
     return matrix
 
 
