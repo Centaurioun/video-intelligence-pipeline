@@ -415,6 +415,8 @@ class _SyntheticContainerSemanticIndexEngine:
         index_root: Path,
         spec: model_space.GenerationSpec,
         image_embedder: Any,
+        *,
+        expected_source_sha256: str | None = None,
     ) -> Any:
         from persistent_local_index import search as pli_search
         from persistent_local_index.indexer import SourceIndexResult
@@ -422,6 +424,8 @@ class _SyntheticContainerSemanticIndexEngine:
         locator = str(input_path)
         raw_bytes = input_path.read_bytes()
         source_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+        if expected_source_sha256 is not None and source_sha256 != expected_source_sha256:
+            raise ValueError("SOURCE_DIGEST_MISMATCH")
         measured = parse_iso_bmff_timing_bytes(raw_bytes, selected_stream_index=0)
         tb_den = int(measured["media_timescale"])
         pts_ticks = tuple(int(x) for x in measured["pts_ticks"])

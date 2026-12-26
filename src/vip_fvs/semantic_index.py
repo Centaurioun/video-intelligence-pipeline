@@ -10,7 +10,10 @@ from persistent_local_index import indexer, model_space, search
 from persistent_local_index.indexer import IndexSummary
 from persistent_local_index.model_space import GenerationSpec, SemanticSpace
 from persistent_local_index.search import LocatedSearchHit, SearchHit
-from ._attestation_dispatch import validate_expected_attestation_sha256
+from ._attestation_dispatch import (
+    validate_expected_attestation_sha256,
+    validate_expected_source_sha256,
+)
 
 
 ImageEmbedder = Callable[[Sequence[Path]], np.ndarray]
@@ -30,7 +33,8 @@ class SemanticIndexEngine(Protocol):
 
     def index_source(
         self, input_path: Path, index_root: Path, spec: GenerationSpec,
-        image_embedder: ImageEmbedder,
+        image_embedder: ImageEmbedder, *,
+        expected_source_sha256: str | None = None,
     ) -> IndexSummary: ...
 
     def query(
@@ -54,8 +58,15 @@ class PersistentLocalSemanticIndexEngine:
 
     def index_source(
         self, input_path: Path, index_root: Path, spec: GenerationSpec,
-        image_embedder: ImageEmbedder,
+        image_embedder: ImageEmbedder, *,
+        expected_source_sha256: str | None = None,
     ) -> IndexSummary:
+        if expected_source_sha256 is not None:
+            validate_expected_source_sha256(expected_source_sha256)
+            return indexer.index_inputs(
+                input_path, index_root, spec, image_embedder,
+                expected_source_sha256=expected_source_sha256,
+            )
         return indexer.index_inputs(input_path, index_root, spec, image_embedder)
 
     def query(

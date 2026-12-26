@@ -38,6 +38,12 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
+from persistent_local_index._source_snapshot import (
+    copy_verified_snapshot,
+    hash_regular_file_nofollow,
+    validate_expected_source_sha256,
+    validate_pinned_single_input,
+)
 from persistent_local_index.media import (
     make_thumbnail,
     probe_stream,
@@ -192,25 +198,15 @@ def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
 def _copy_source_snapshot(
     locator: Path, snapshot: Path
 ) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
-    """Capture bytes privately and record metadata observed around that copy."""
+    """Capture bytes privately via O_NOFOLLOW single-link fd and record observation."""
     locator = Path(locator)
     snapshot = Path(snapshot)
-    before = _source_stat_fingerprint(locator)
-    snapshot.parent.mkdir(parents=True, exist_ok=True)
-    with locator.open("rb") as source, snapshot.open("wb") as destination:
-        shutil.copyfileobj(source, destination, length=1024 * 1024)
-        destination.flush()
-        os.fsync(destination.fileno())
-    after = _source_stat_fingerprint(locator)
-    if after != before:
-        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
-
-    source_sha256 = sha256_file(snapshot)
+    source_sha256, before = copy_verified_snapshot(locator, snapshot)
     observation = _LocatorObservation(
         source_path=locator,
         source_sha256=source_sha256,
-        last_observed_size=after[2],
-        last_observed_mtime_ns=after[3],
+        last_observed_size=before[2],
+        last_observed_mtime_ns=before[3],
         last_observed_at=_utc_now(),
     )
     return observation, before
@@ -256,8 +252,10 @@ def index_one_source(
     image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], Callable[[Sequence[Path]], np.ndarray]],
     *,
     _v2_write_permit: object | None = None,
+    expected_source_sha256: str | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
+    expected_source_sha256 = validate_expected_source_sha256(expected_source_sha256)
     lazy_factory = _is_zero_arg_factory(image_embedder)
     if spec.schema_version == 2:
         if lazy_factory:
@@ -283,6 +281,8 @@ def index_one_source(
         observation, initial_fingerprint = _copy_source_snapshot(
             video, staging / "source.snapshot"
         )
+        if expected_source_sha256 is not None and observation.source_sha256 != expected_source_sha256:
+            raise ValueError("SOURCE_DIGEST_MISMATCH")
         source_sha256 = observation.source_sha256
         snapshot = staging / "source.snapshot"
 
@@ -593,6 +593,7 @@ def _record_failure(generation: GenerationPaths, video: Path, source_sha256: str
 
 def _unchanged_inputs(
     input_path: Path, index_root: Path, spec: GenerationSpec, base_attestation_sha256: str | None,
+    *, expected_source_sha256: str | None = None,
 ) -> tuple[SourceIndexResult, ...] | None:
     """Return a read-only no-op result while holding the existing generation locks."""
     paths = generation_paths(index_root / "generations" / spec.generation_id)
@@ -627,12 +628,10 @@ def _unchanged_inputs(
             results = []
             for video in discover_inputs(input_path):
                 try:
-                    before = _source_stat_fingerprint(video)
-                    digest = sha256_file(video)
-                    after = _source_stat_fingerprint(video)
-                except OSError:
+                    digest, after = hash_regular_file_nofollow(video)
+                except (OSError, ValueError):
                     return None
-                if before != after:
+                if expected_source_sha256 is not None and digest != expected_source_sha256:
                     return None
                 row = conn.execute(
                     "SELECT o.row_start, o.row_end, l.last_observed_size, l.last_observed_mtime_ns"
@@ -657,8 +656,11 @@ def index_inputs(
     *,
     base_attestation_sha256: str | None = None,
     execution_authorization_ref: str | None = None,
+    expected_source_sha256: str | None = None,
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
+    expected_source_sha256 = validate_expected_source_sha256(expected_source_sha256)
+    validate_pinned_single_input(Path(input_path), expected_source_sha256)
     authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
     lazy_factory = _is_zero_arg_factory(image_embedder)
     cached_session: object | None = None
@@ -698,11 +700,18 @@ def index_inputs(
         raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
 
     if lazy_factory:
-        unchanged = _unchanged_inputs(Path(input_path), Path(index_root), spec, base_attestation_sha256)
+        unchanged = _unchanged_inputs(
+            Path(input_path), Path(index_root), spec, base_attestation_sha256,
+            expected_source_sha256=expected_source_sha256,
+        )
         if unchanged is not None:
             return IndexSummary(spec.generation_id, 0, len(unchanged), 0, 0, unchanged)
         # Refusal must precede generation creation, schema writes and failure records.
         source_embedder = _materialize_embedder()
+
+    discovered = discover_inputs(input_path)
+    if expected_source_sha256 is not None and len(discovered) != 1:
+        raise ValueError("EXPECTED_SOURCE_SHA256_REQUIRES_SINGLE_FILE")
 
     with _index_generation_lock(
         Path(index_root), spec, session=cached_session if authentic_v2 else None,
@@ -724,8 +733,9 @@ def index_inputs(
             index_one_source(
                 video, generation, spec, source_embedder,
                 _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
+                expected_source_sha256=expected_source_sha256,
             )
-            for video in discover_inputs(input_path)
+            for video in discovered
         )
         if authentic_v2 and not any(result.disposition == "FAILED" for result in results):
             conn = connect_db(

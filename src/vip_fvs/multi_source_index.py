@@ -16,6 +16,11 @@ import stat
 import tempfile
 from typing import Callable, Mapping, Sequence, Any
 
+from ._attestation_dispatch import (
+    EngineIndexRequest,
+    invoke_engine_index_source,
+    supports_expected_source_kwarg,
+)
 from .semantic_index import ImageEmbedder, SemanticIndexEngine, SemanticSpace
 from .source_adapter import (
     MultiSourceManifest,
@@ -398,6 +403,34 @@ def _summary_entry(summary):
     return summary
 
 
+def _evaluate_indexed_summary(
+    entry: SourceManifestEntry,
+    indexed: Any,
+    *,
+    opted_in: bool,
+) -> MultiSourceEntryResult:
+    disposition = getattr(indexed, "disposition", None)
+    if not isinstance(disposition, str) or not disposition:
+        raise ValueError("ENGINE_DISPOSITION_MISSING")
+    if disposition == "FAILED":
+        return _entry_result(entry, "FAILED", error=getattr(indexed, "error", None))
+    observed_digest = getattr(indexed, "source_sha256", None)
+    if observed_digest != entry.source_sha256:
+        if opted_in:
+            raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
+        return _entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
+    source_path = getattr(indexed, "path", str(entry.source_path))
+    if str(source_path) != str(entry.source_path):
+        raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
+    return _entry_result(
+        entry,
+        disposition,
+        row_start=getattr(indexed, "row_start", None),
+        row_end=getattr(indexed, "row_end", None),
+        error=getattr(indexed, "error", None),
+    )
+
+
 def index_multi_source_manifest(
     manifest: MultiSourceManifest,
     *,
@@ -451,27 +484,25 @@ def index_multi_source_manifest(
     if not isinstance(space_id, str) or not space_id:
         raise ValueError("ENGINE_SPACE_ID_MISSING")
     _validate_generation_tree_nofollow(index_root, generation_id)
+    if not supports_expected_source_kwarg(engine.index_source):
+        raise ValueError("ENGINE_SOURCE_DIGEST_UNSUPPORTED")
 
     results: list[MultiSourceEntryResult] = []
     for entry in manifest.entries:
         if opted_in:
             # Authorization and digest checks were completed for the whole batch.
             try:
-                summary = engine.index_source(Path(entry.source_path), Path(index_root), spec, image_embedder)
-                indexed = _summary_entry(summary)
-                disposition = getattr(indexed, "disposition", None)
-                if not isinstance(disposition, str) or not disposition:
-                    raise ValueError("ENGINE_DISPOSITION_MISSING")
-                observed_digest = getattr(indexed, "source_sha256", None)
-                if observed_digest != entry.source_sha256:
-                    raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
-                source_path = getattr(indexed, "path", str(entry.source_path))
-                if str(source_path) != str(entry.source_path):
-                    raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
-                results.append(_entry_result(entry, disposition,
-                    row_start=getattr(indexed, "row_start", None),
-                    row_end=getattr(indexed, "row_end", None),
-                    error=getattr(indexed, "error", None)))
+                summary = invoke_engine_index_source(
+                    engine.index_source,
+                    EngineIndexRequest(
+                        input_path=Path(entry.source_path),
+                        index_root=Path(index_root),
+                        spec=spec,
+                        image_embedder=image_embedder,
+                        expected_source_sha256=entry.source_sha256,
+                    ),
+                )
+                results.append(_evaluate_indexed_summary(entry, _summary_entry(summary), opted_in=True))
             except Exception as exc:  # noqa: BLE001 - preserve ordered batch result
                 results.append(_entry_result(entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"))
             continue
@@ -506,33 +537,17 @@ def index_multi_source_manifest(
             continue
 
         try:
-            summary = engine.index_source(
-                path, Path(index_root), spec, image_embedder
+            summary = invoke_engine_index_source(
+                engine.index_source,
+                EngineIndexRequest(
+                    input_path=path,
+                    index_root=Path(index_root),
+                    spec=spec,
+                    image_embedder=image_embedder,
+                    expected_source_sha256=entry.source_sha256,
+                ),
             )
-            indexed = _summary_entry(summary)
-            disposition = getattr(indexed, "disposition", None)
-            if not isinstance(disposition, str) or not disposition:
-                raise ValueError("ENGINE_DISPOSITION_MISSING")
-            observed_digest = getattr(indexed, "source_sha256", None)
-            if observed_digest != entry.source_sha256:
-                results.append(_entry_result(
-                    entry,
-                    "REFUSED",
-                    error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX",
-                ))
-                continue
-            row_start = getattr(indexed, "row_start", None)
-            row_end = getattr(indexed, "row_end", None)
-            source_path = getattr(indexed, "path", str(path))
-            if str(source_path) != str(path):
-                raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
-            results.append(_entry_result(
-                entry,
-                disposition,
-                row_start=row_start,
-                row_end=row_end,
-                error=getattr(indexed, "error", None),
-            ))
+            results.append(_evaluate_indexed_summary(entry, _summary_entry(summary), opted_in=False))
         except Exception as exc:  # noqa: BLE001 - isolate independent source errors
             results.append(_entry_result(
                 entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
