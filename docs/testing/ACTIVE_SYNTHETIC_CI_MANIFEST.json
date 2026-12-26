@@ -59,7 +59,7 @@
   "dedicated_workflows": {
     ".github/workflows/gate0-broad-synthetic-regressions.yml": {
       "covered_prefix": "tests/gate0/",
-      "expected_command": "python -m pytest -q tests/gate0"
+      "expected_command": "python -m pytest -q -rs tests/gate0"
     },
     ".github/workflows/gate2-receipt-report-regressions.yml": {
       "covered_prefix": "tests/gate2/",
@@ -82,14 +82,14 @@
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/integration/test_inventory_policy.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/integration/test_media_end_to_end.py",
@@ -101,63 +101,63 @@
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/integration/test_synthetic_acceptance.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/integration/test_synthetic_end_to_end.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/integration/test_verifier.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/integration/test_verifier_dispatch.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/integration/test_verifier_payload_schema.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/integration/test_verifier_semantic_closure.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/integration/test_verifier_window_arm_integrity.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/media/test_authorized_local_d1_declaration.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/media/test_bounded_process.py",
@@ -169,14 +169,14 @@
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/media/test_pts.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/media/test_real_decode.py",
@@ -193,7 +193,7 @@
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/media/test_source_integrity.py",
@@ -205,280 +205,280 @@
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/media/test_wire_status_vocabulary.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_arms.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_authorized_local_d1_label_seams.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_authorized_local_d1_model_seam.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_authorized_local_d1_refusal.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_canonical_json.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_config.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_config_freeze_d1.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_editor_and_gold_loader_conformance_d1.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_evidence_boundary.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_evidence_constants.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_evidence_projection.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_evidence_s8.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_evidence_seal.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_failure_retention.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_h3_a04_governing_core_v101.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_h3_adopted_core_atlas_index.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_h3_c05_governing_core_v102.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_identity.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_launcher_attestation.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_metrics_decision.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_ranking.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_review_isolation.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_reviewer_envelope_d1.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_reviewer_input_binding_d1.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_reviewer_query_window_membership.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_rollback.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_run_state.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_schema_failure_ledger.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_schema_gold_events.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_schema_manifest_documents.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_schema_metrics_ids.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_schema_ranked_candidates.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_schema_run_manifest.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_schema_window_samples.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_schemas.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_split_labels.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_verify_gate0_d2_inputs.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate0/unit/test_window_identity.py",
       "tier": "linux-dedicated-workflow",
       "shard": null,
       "workflow": ".github/workflows/gate0-broad-synthetic-regressions.yml",
-      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q tests/gate0); audited here without duplicate execution."
+      "rationale": "Executed on Python 3.11 and 3.14 by dedicated directory-level workflow gate0-broad-synthetic-regressions.yml (python -m pytest -q -rs tests/gate0); audited here without duplicate execution."
     },
     {
       "test_path": "tests/gate1/compat/integration/test_generated_three_arm_compat.py",
@@ -722,6 +722,12 @@
       "test_path": "tests/scripts/test_contract_transition_ledger_schema.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/scripts/test_ffmpeg_ci_workflow_contract.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts",
+      "rationale": "Pure-Python workflow-contract tests and subprocess probes use temporary stub or empty PATH values; they verify FFmpeg provisioning and skip-guard behavior without requiring real FFmpeg or media decoding."
     },
     {
       "test_path": "tests/scripts/test_preflight_remaining_work_launch.py",
