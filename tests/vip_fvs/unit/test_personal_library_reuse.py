@@ -44,9 +44,34 @@ def test_d02_library_rename_does_not_change_content_artifact_key(tmp_path):
         (root.path / "before.mp4").rename(root.path / "after.mp4")
         after = scan_inventory(root).entries[0]
         assert before.relative_path != after.relative_path
-        assert before.source_revision_id == after.source_revision_id
-        assert _source_plan(revision=before.source_revision_id, sha=before.sha256).compatibility_key == \
-            _source_plan(revision=after.source_revision_id, sha=after.sha256).compatibility_key
+        assert before.occurrence_id != after.occurrence_id
+        assert before.content_id == after.content_id
+        assert before.sha256 == after.sha256
+        assert before.source_revision_id != after.source_revision_id
+        probe_profile = _sha("probe-v1")
+        before_probe = build_artifact_plan(ArtifactKind.SOURCE_PROBE, {
+            "source_revision_id": before.source_revision_id,
+            "source_sha256": before.sha256,
+            "probe_profile_sha256": probe_profile,
+        })
+        after_probe = build_artifact_plan(ArtifactKind.SOURCE_PROBE, {
+            "source_revision_id": after.source_revision_id,
+            "source_sha256": after.sha256,
+            "probe_profile_sha256": probe_profile,
+        })
+        assert before_probe.compatibility_key != after_probe.compatibility_key
+        projection = _sha("occurrence-projection-v1")
+        before_index = build_artifact_plan(ArtifactKind.SEARCH_INDEX, {
+            "embedding_keys": (_sha(f"{before.content_id}:{before.sha256}"),),
+            "index_schema_id": "vip-index-v1",
+            "occurrence_projection_sha256": projection,
+        })
+        after_index = build_artifact_plan(ArtifactKind.SEARCH_INDEX, {
+            "embedding_keys": (_sha(f"{after.content_id}:{after.sha256}"),),
+            "index_schema_id": "vip-index-v1",
+            "occurrence_projection_sha256": projection,
+        })
+        assert before_index.compatibility_key == after_index.compatibility_key
     finally:
         (root.path / "after.mp4").unlink(missing_ok=True)
         root.path.rmdir()
@@ -67,9 +92,34 @@ def test_d03_verified_relocation_does_not_change_artifact_key(tmp_path):
         relocated_snapshot = scan_inventory(new_root, previous=old_snapshot)
         after = relocated_snapshot.entries[0]
         assert after.relocation_candidate_for == before.occurrence_id
-        assert before.source_revision_id == after.source_revision_id
-        assert _source_plan(revision=before.source_revision_id, sha=before.sha256).compatibility_key == \
-            _source_plan(revision=after.source_revision_id, sha=after.sha256).compatibility_key
+        assert before.occurrence_id != after.occurrence_id
+        assert before.content_id == after.content_id
+        assert before.sha256 == after.sha256
+        assert before.source_revision_id != after.source_revision_id
+        probe_profile = _sha("probe-v1")
+        before_probe = build_artifact_plan(ArtifactKind.SOURCE_PROBE, {
+            "source_revision_id": before.source_revision_id,
+            "source_sha256": before.sha256,
+            "probe_profile_sha256": probe_profile,
+        })
+        after_probe = build_artifact_plan(ArtifactKind.SOURCE_PROBE, {
+            "source_revision_id": after.source_revision_id,
+            "source_sha256": after.sha256,
+            "probe_profile_sha256": probe_profile,
+        })
+        assert before_probe.compatibility_key != after_probe.compatibility_key
+        projection = _sha("occurrence-projection-v1")
+        before_index = build_artifact_plan(ArtifactKind.SEARCH_INDEX, {
+            "embedding_keys": (_sha(f"{before.content_id}:{before.sha256}"),),
+            "index_schema_id": "vip-index-v1",
+            "occurrence_projection_sha256": projection,
+        })
+        after_index = build_artifact_plan(ArtifactKind.SEARCH_INDEX, {
+            "embedding_keys": (_sha(f"{after.content_id}:{after.sha256}"),),
+            "index_schema_id": "vip-index-v1",
+            "occurrence_projection_sha256": projection,
+        })
+        assert before_index.compatibility_key == after_index.compatibility_key
     finally:
         (new_root.path / "after.mp4").unlink(missing_ok=True)
         new_root.path.rmdir()
