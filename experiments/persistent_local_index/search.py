@@ -247,6 +247,9 @@ def _validate_query_arguments(
     return matrix, query_vector
 
 
+_NATIVE_FLOAT32 = np.dtype(np.float32)
+
+
 def _score_inputs(matrix: np.ndarray, query_vector: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Validate score geometry and convert the query to float32."""
     matrix = np.asarray(matrix)
@@ -283,13 +286,67 @@ def _scores_for(matrix: np.ndarray, query_vector: np.ndarray) -> np.ndarray:
     """Compute exact float32 cosine scores and promote them to float64."""
     with np.errstate(over="ignore", invalid="ignore"):
         matrix, query_f32 = _score_inputs(matrix, query_vector)
-        if matrix.dtype == np.dtype(np.float32):
+        if matrix.dtype == _NATIVE_FLOAT32:
             scores = _native_float32_scores(matrix, query_f32)
         else:
             scores = _converted_tile_scores(matrix, query_f32)
         if not np.isfinite(scores).all():
             raise ValueError("SCORES_NONFINITE")
     return scores.astype(np.float64)
+
+
+def _scores_for_batch(
+    matrix: np.ndarray,
+    query_matrix: np.ndarray,
+    *,
+    allow_sgemm: bool = False,
+) -> list[np.ndarray]:
+    """Compute per-query exact cosine score arrays for a batch of queries.
+
+    Defaults to iterating zero-copy :func:`_scores_for` (``sgemv``) so scores
+    and boundary tie-breaking remain bit-for-bit identical to :func:`exact_top_k`
+    even when host BLAS ``sgemm`` introduces 1-ULP blocking differences.
+    Callers that explicitly opt into ``allow_sgemm=True`` use zero-copy (or
+    row-tiled) matrix-matrix multiplication ``matrix_f32 @ query_matrix_f32.T``.
+    """
+    queries = np.asarray(query_matrix)
+    if queries.ndim == 1:
+        queries = queries.reshape(1, -1)
+    query_count = int(queries.shape[0])
+    if query_count == 0:
+        return []
+    if query_count == 1 or not allow_sgemm:
+        return [_scores_for(matrix, queries[index]) for index in range(query_count)]
+
+    with np.errstate(over="ignore", invalid="ignore"):
+        matrix = np.asarray(matrix)
+        if matrix.ndim != 2:
+            raise ValueError(f"VECTOR_SHAPE:{matrix.shape}")
+        if queries.ndim != 2 or queries.shape[1] != matrix.shape[1]:
+            raise ValueError(f"QUERY_SHAPE:{queries.shape}!={matrix.shape[1]}")
+        if matrix.dtype.kind not in "fiu" or queries.dtype.kind not in "fiu":
+            raise ValueError("VECTOR_DTYPE_INVALID")
+        queries_f32 = np.asarray(queries, dtype=np.float32)
+        if not np.isfinite(queries_f32).all():
+            raise ValueError("QUERY_NONFINITE")
+
+        row_count = int(matrix.shape[0])
+        if row_count == 0:
+            return [np.empty(0, dtype=np.float64) for _ in range(query_count)]
+
+        if matrix.dtype == _NATIVE_FLOAT32:
+            batch = matrix @ queries_f32.T
+        else:
+            batch = np.empty((row_count, query_count), dtype=np.float32)
+            for start in range(0, row_count, _SCORE_TILE_ROWS):
+                end = min(start + _SCORE_TILE_ROWS, row_count)
+                tile = np.asarray(matrix[start:end], dtype=np.float32)
+                batch[start:end, :] = tile @ queries_f32.T
+                del tile
+        if not np.isfinite(batch).all():
+            raise ValueError("SCORES_NONFINITE")
+    batch_f64 = batch.astype(np.float64)
+    return [np.ascontiguousarray(batch_f64[:, index]) for index in range(query_count)]
 
 
 def exact_top_k_indexed(
@@ -479,22 +536,19 @@ def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
     )
 
 
-def fetch_sample_metadata(
-    generation: GenerationPaths, committed_rows: int, row_ids: Sequence[int], *, immutable: bool = False
+def _fetch_sample_metadata_from_conn(
+    conn: sqlite3.Connection,
+    generation: GenerationPaths,
+    committed_rows: int,
+    row_ids: Sequence[int],
+    *,
+    immutable: bool = False,
 ) -> dict[int, SampleMeta]:
-    """Fetch full metadata for an explicit, bounded set of committed row ids.
-
-    This is the only metadata reader on the query path.  Rows that are not
-    requested are never selected, never deserialized, and never turned into
-    Python objects.  Row ids outside the committed prefix are ignored, matching
-    the reference path's "unknown rows are unsearchable" rule.
-    """
     wanted = sorted(
         {int(row_id) for row_id in row_ids if 0 <= int(row_id) < committed_rows}
     )
     if not wanted:
         return {}
-    conn = connect_db(generation, readonly=True, immutable=immutable)
     in_tx = False
     try:
         if not immutable:
@@ -517,8 +571,46 @@ def fetch_sample_metadata(
                 conn.execute("ROLLBACK")
             except sqlite3.Error:
                 pass
-        conn.close()
     return {int(row["row_id"]): _sample_meta_from_row(generation, row) for row in rows}
+
+
+def fetch_sample_metadata(
+    generation: GenerationPaths, committed_rows: int, row_ids: Sequence[int], *, immutable: bool = False
+) -> dict[int, SampleMeta]:
+    """Fetch full metadata for an explicit, bounded set of committed row ids.
+
+    This is the only metadata reader on the query path.  Rows that are not
+    requested are never selected, never deserialized, and never turned into
+    Python objects.  Row ids outside the committed prefix are ignored, matching
+    the reference path's "unknown rows are unsearchable" rule.
+    """
+    wanted = sorted(
+        {int(row_id) for row_id in row_ids if 0 <= int(row_id) < committed_rows}
+    )
+    if not wanted:
+        return {}
+    conn = connect_db(generation, readonly=True, immutable=immutable)
+    try:
+        return _fetch_sample_metadata_from_conn(
+            conn, generation, committed_rows, wanted, immutable=immutable
+        )
+    finally:
+        conn.close()
+
+
+def _load_active_row_mask_from_conn(
+    conn: sqlite3.Connection, committed_rows: int
+) -> np.ndarray:
+    mask = np.zeros(committed_rows, dtype=bool)
+    if committed_rows == 0:
+        return mask
+    rows = conn.execute(
+        "SELECT row_id FROM samples WHERE row_id < ? AND active=1",
+        (committed_rows,),
+    ).fetchall()
+    if rows:
+        mask[np.fromiter((int(row[0]) for row in rows), dtype=np.int64, count=len(rows))] = True
+    return mask
 
 
 def load_active_row_mask(
@@ -530,20 +622,13 @@ def load_active_row_mask(
     scan needs, so the query path never has to build a full metadata map to know
     which vectors may win.
     """
-    mask = np.zeros(committed_rows, dtype=bool)
     if committed_rows == 0:
-        return mask
+        return np.zeros(0, dtype=bool)
     conn = connect_db(generation, readonly=True, immutable=immutable)
     try:
-        rows = conn.execute(
-            "SELECT row_id FROM samples WHERE row_id < ? AND active=1",
-            (committed_rows,),
-        ).fetchall()
+        return _load_active_row_mask_from_conn(conn, committed_rows)
     finally:
         conn.close()
-    if rows:
-        mask[np.fromiter((int(row[0]) for row in rows), dtype=np.int64, count=len(rows))] = True
-    return mask
 
 
 def open_generation_for_query(
@@ -721,9 +806,7 @@ def _query_generation_locked(
         committed_rows = int(matrix.shape[0])
         # Pass 1: score each query ONCE and keep only the row ids that could be
         # returned (winning rows plus any tie straddling the Top-K cut).
-        scores_per_query = [
-            _scores_for(matrix, query_matrix[index]) for index in range(len(queries))
-        ]
+        scores_per_query = _scores_for_batch(matrix, query_matrix)
         selected_per_query = [
             _select_candidate_rows(scores_per_query[index], active_mask, top_k)
             for index in range(len(queries))
@@ -1145,14 +1228,14 @@ def _located_sample_meta_from_row(
     )
 
 
-def fetch_located_sample_metadata(
+def _fetch_located_sample_metadata_from_conn(
+    conn: sqlite3.Connection,
     generation: GenerationPaths,
     committed_rows: int,
     row_ids: Sequence[int],
     *,
     immutable: bool = False,
 ) -> dict[int, LocatedSampleMeta]:
-    """Fetch read-only located metadata with full source_objects and location verification."""
     if type(committed_rows) is not int or committed_rows < 0:
         raise ValueError(f"INVALID_COMMITTED_ROWS:{committed_rows}")
     wanted = sorted(
@@ -1165,7 +1248,6 @@ def fetch_located_sample_metadata(
     if not wanted:
         return {}
 
-    conn = _connect_db_ro_guarded(generation, immutable=immutable)
     in_tx = False
     try:
         if not immutable:
@@ -1217,26 +1299,47 @@ def fetch_located_sample_metadata(
                 conn.execute("ROLLBACK")
             except sqlite3.Error:
                 pass
+
+
+def fetch_located_sample_metadata(
+    generation: GenerationPaths,
+    committed_rows: int,
+    row_ids: Sequence[int],
+    *,
+    immutable: bool = False,
+) -> dict[int, LocatedSampleMeta]:
+    """Fetch read-only located metadata with full source_objects and location verification."""
+    if type(committed_rows) is not int or committed_rows < 0:
+        raise ValueError(f"INVALID_COMMITTED_ROWS:{committed_rows}")
+    wanted = sorted(
+        {
+            int(row_id)
+            for row_id in row_ids
+            if type(row_id) is int and 0 <= row_id < committed_rows
+        }
+    )
+    if not wanted:
+        return {}
+
+    conn = _connect_db_ro_guarded(generation, immutable=immutable)
+    try:
+        return _fetch_located_sample_metadata_from_conn(
+            conn, generation, committed_rows, wanted, immutable=immutable
+        )
+    finally:
         conn.close()
 
 
 def _load_active_row_mask_guarded(
     generation: GenerationPaths, committed_rows: int, *, immutable: bool = False
 ) -> np.ndarray:
-    mask = np.zeros(committed_rows, dtype=bool)
     if committed_rows == 0:
-        return mask
+        return np.zeros(0, dtype=bool)
     conn = _connect_db_ro_guarded(generation, immutable=immutable)
     try:
-        rows = conn.execute(
-            "SELECT row_id FROM samples WHERE row_id < ? AND active=1",
-            (committed_rows,),
-        ).fetchall()
+        return _load_active_row_mask_from_conn(conn, committed_rows)
     finally:
         conn.close()
-    if rows:
-        mask[np.fromiter((int(row[0]) for row in rows), dtype=np.int64, count=len(rows))] = True
-    return mask
 
 
 def _raise_if_sibling_space_conflicts_guarded(
@@ -1467,9 +1570,7 @@ def _query_generation_with_locations_locked(
             )
 
         immutable = live_spec.schema_version == 2
-        scores_per_query = [
-            _scores_for(matrix, query_matrix[index]) for index in range(len(queries))
-        ]
+        scores_per_query = _scores_for_batch(matrix, query_matrix)
         selected_per_query = [
             _select_candidate_rows(scores_per_query[index], active_mask, top_k)
             for index in range(len(queries))
@@ -1577,3 +1678,533 @@ def query_generation_with_locations(
             return _query_generation_with_locations_locked(
                 index_root, live_spec, texts, text_embedder, top_k=top_k  # type: ignore[arg-type]
             )
+
+
+# --------------------------------------------------------------------------
+# Reusable read-only search session
+# --------------------------------------------------------------------------
+
+_FileIdentity = tuple[int, int, int, int]
+
+
+def _capture_file_identity(
+    path: Path, *, guarded: bool, required: bool, code: str
+) -> _FileIdentity | None:
+    if guarded:
+        if required:
+            info = _assert_regular_single_link(path, code)
+        else:
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                return None
+            except OSError as exc:
+                raise ValueError(f"INDEX_FILE_UNREADABLE:{code}:{path}") from exc
+            if stat.S_ISLNK(info.st_mode):
+                raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError(f"INDEX_NOT_REGULAR:{code}:{path}")
+            if info.st_nlink != 1:
+                raise ValueError(f"INDEX_HARDLINK_REFUSED:{code}:{path}")
+    else:
+        try:
+            info = path.stat()
+        except FileNotFoundError as exc:
+            if required:
+                raise ValueError(f"INDEX_FILE_MISSING:{code}:{path}") from exc
+            return None
+        except OSError as exc:
+            raise ValueError(f"INDEX_FILE_UNREADABLE:{code}:{path}") from exc
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+
+
+class ReadOnlySearchSession:
+    """Context-managed read-only search session reusing memmap, mask, and SQLite.
+
+    Supports both standard (``located=False`` -> :class:`SearchHit`) and located
+    (``located=True`` -> :class:`LocatedSearchHit`) query modes.
+
+    At open time, pins ``generation_id``, ``space_id`` compatibility,
+    ``committed_rows``, ``committed_bytes``, and file identities
+    ``(st_dev, st_ino, st_size, st_mtime_ns)`` for ``manifest.json``,
+    ``index.sqlite``, optional ``index.sqlite-wal``, and ``vectors.f32`` (plus
+    ``PRAGMA data_version`` for non-immutable ``schema_version != 2``
+    databases).  Before every query, freshness is re-verified; on any change or
+    generation rotation the session fails closed (raising
+    ``ValueError("SEARCH_SESSION_STALE:...")``) unless ``reload_on_change=True``
+    is requested, in which case handles are cleanly closed and reopened.
+    """
+
+    def __init__(
+        self,
+        index_root: Path,
+        live_spec: GenerationSpec,
+        *,
+        located: bool = False,
+        expected_attestation_sha256: str | None = None,
+        reload_on_change: bool = False,
+        attestation_verifier: Callable[[GenerationPaths, str], object] | None = None,
+    ) -> None:
+        self._index_root = Path(index_root)
+        self._live_spec = live_spec
+        self._located = bool(located)
+        self._expected_attestation_sha256 = expected_attestation_sha256
+        self._reload_on_change = bool(reload_on_change)
+        self._attestation_verifier = attestation_verifier
+
+        self._generation: GenerationPaths | None = None
+        self._conn: sqlite3.Connection | None = None
+        self._vector_handle = None
+        self._matrix: np.ndarray | None = None
+        self._active_mask: np.ndarray | None = None
+        self._root_lock: WriterLock | None = None
+        self._gen_lock: WriterLock | None = None
+
+        self._committed_rows: int = 0
+        self._committed_bytes: int = 0
+        self._manifest_identity: _FileIdentity | None = None
+        self._database_identity: _FileIdentity | None = None
+        self._database_wal_identity: _FileIdentity | None = None
+        self._vectors_identity: _FileIdentity | None = None
+        self._data_version: int | None = None
+        self._closed: bool = False
+
+        self._open()
+
+    @property
+    def generation(self) -> GenerationPaths:
+        if self._generation is None:
+            raise ValueError("SEARCH_SESSION_CLOSED")
+        return self._generation
+
+    @property
+    def generation_id(self) -> str:
+        return self._live_spec.generation_id
+
+    @property
+    def space_id(self) -> str:
+        return self._live_spec.space_id
+
+    @property
+    def committed_rows(self) -> int:
+        return self._committed_rows
+
+    @property
+    def committed_bytes(self) -> int:
+        return self._committed_bytes
+
+    @property
+    def located(self) -> bool:
+        return self._located
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def __enter__(self) -> "ReadOnlySearchSession":
+        if self._closed:
+            raise ValueError("SEARCH_SESSION_CLOSED")
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        self.close()
+
+    def _release_resources(self) -> None:
+        matrix = self._matrix
+        self._matrix = None
+        self._active_mask = None
+        if isinstance(matrix, np.memmap):
+            mm = getattr(matrix, "_mmap", None)
+            if mm is not None:
+                try:
+                    mm.close()
+                except Exception:
+                    pass
+        handle = self._vector_handle
+        self._vector_handle = None
+        if handle is not None:
+            try:
+                handle.close()
+            except Exception:
+                pass
+        conn = self._conn
+        self._conn = None
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+        gen_lock = self._gen_lock
+        self._gen_lock = None
+        root_lock = self._root_lock
+        self._root_lock = None
+        try:
+            if gen_lock is not None:
+                gen_lock.__exit__(None, None, None)
+        finally:
+            if root_lock is not None:
+                root_lock.__exit__(None, None, None)
+
+    def close(self) -> None:
+        if not self._closed:
+            try:
+                self._release_resources()
+            finally:
+                self._closed = True
+
+    def _open(self) -> None:
+        index_root = self._index_root
+        live_spec = self._live_spec
+        immutable = live_spec.schema_version == 2
+        requires_attestation = immutable or self._expected_attestation_sha256 is not None
+
+        if requires_attestation and self._expected_attestation_sha256 is None:
+            raise ValueError("GENERATION_ATTESTATION_REQUIRED")
+
+        try:
+            if self._located:
+                generation = _validate_generation_tree_links(index_root, live_spec)
+            else:
+                generation = _generation_paths(index_root, live_spec)
+
+            if requires_attestation:
+                creation_lock = index_root / "generations" / ".creation.lock"
+                if self._located:
+                    _assert_optional_regular_single_link(creation_lock, "CREATION_LOCK")
+                    _assert_optional_regular_single_link(generation.lock, "WRITER_LOCK")
+                if immutable:
+                    root_lock = WriterLock.existing_shared(creation_lock)
+                    root_lock.__enter__()
+                    self._root_lock = root_lock
+                gen_lock = WriterLock.existing_shared(generation.lock)
+                gen_lock.__enter__()
+                self._gen_lock = gen_lock
+
+                verifier = self._attestation_verifier
+                if verifier is None:
+                    from persistent_local_index.generation_provenance import (
+                        verify_generation_attestation,
+                    )
+                    verifier = verify_generation_attestation
+                verifier(generation, self._expected_attestation_sha256)  # type: ignore[arg-type]
+
+            if self._located:
+                try:
+                    manifest_lstat = generation.manifest.lstat()
+                except FileNotFoundError as exc:
+                    _raise_if_sibling_space_conflicts_guarded(index_root, live_spec)
+                    raise ValueError(f"MANIFEST_MISSING:{generation.manifest}") from exc
+                if (
+                    stat.S_ISLNK(manifest_lstat.st_mode)
+                    or not stat.S_ISREG(manifest_lstat.st_mode)
+                    or manifest_lstat.st_nlink != 1
+                ):
+                    raise ValueError(f"INDEX_LINK_REFUSED:MANIFEST:{generation.manifest}")
+                with _open_readonly_binary_nofollow(generation.manifest, "MANIFEST") as fh:
+                    manifest = json.loads(fh.read().decode("utf-8"))
+                manifest_id = (
+                    manifest_lstat.st_dev,
+                    manifest_lstat.st_ino,
+                    manifest_lstat.st_size,
+                    manifest_lstat.st_mtime_ns,
+                )
+            else:
+                if not generation.manifest.is_file():
+                    _raise_if_sibling_space_conflicts(index_root, live_spec)
+                    raise ValueError(f"MANIFEST_MISSING:{generation.manifest}")
+                manifest = load_manifest(generation.manifest)
+                manifest_id = _capture_file_identity(
+                    generation.manifest, guarded=False, required=True, code="MANIFEST"
+                )
+
+            validate_manifest_compatibility(manifest, live_spec)
+
+            if self._located:
+                conn = _connect_db_ro_guarded(generation, immutable=immutable)
+            else:
+                conn = connect_db(generation, readonly=True, immutable=immutable)
+                conn.execute("PRAGMA query_only=ON")
+            self._conn = conn
+
+            committed_rows, committed_bytes = read_committed_counts(conn)
+            require_committed_geometry(
+                committed_rows, committed_bytes, live_spec.space.embedding_dim * 4
+            )
+            mirror = read_manifest_committed_rows(manifest)
+            if mirror > committed_rows:
+                raise ValueError(
+                    f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
+                )
+
+            if committed_bytes > 0:
+                vectors_id = _capture_file_identity(
+                    generation.vectors, guarded=self._located, required=True, code="VECTORS"
+                )
+                physical = vectors_id[2] if vectors_id is not None else 0
+            else:
+                vectors_id = _capture_file_identity(
+                    generation.vectors, guarded=self._located, required=False, code="VECTORS"
+                )
+                physical = vectors_id[2] if vectors_id is not None else 0
+            if physical < committed_bytes:
+                raise ValueError(
+                    f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
+                )
+
+            columns = live_spec.space.embedding_dim
+            if committed_rows == 0:
+                self._matrix = np.zeros((0, columns), dtype=np.float32)
+                self._active_mask = np.zeros(0, dtype=bool)
+                self._vector_handle = None
+            else:
+                if self._located:
+                    handle = _open_readonly_binary_nofollow(generation.vectors, "VECTORS")
+                else:
+                    handle = generation.vectors.open("rb")
+                self._vector_handle = handle
+                self._matrix = np.memmap(
+                    handle, dtype="<f4", mode="r", shape=(committed_rows, columns)
+                )
+                self._active_mask = _load_active_row_mask_from_conn(conn, committed_rows)
+
+            database_id = _capture_file_identity(
+                generation.database, guarded=self._located, required=True, code="DATABASE"
+            )
+            database_wal_id = _capture_file_identity(
+                Path(f"{generation.database}-wal"),
+                guarded=self._located,
+                required=False,
+                code="DATABASE_WAL",
+            )
+            self._generation = generation
+            self._committed_rows = committed_rows
+            self._committed_bytes = committed_bytes
+            self._manifest_identity = manifest_id
+            self._database_identity = database_id
+            self._database_wal_identity = database_wal_id
+            self._vectors_identity = vectors_id
+            self._data_version = (
+                None if immutable else int(conn.execute("PRAGMA data_version").fetchone()[0])
+            )
+            self._closed = False
+        except BaseException:
+            self._release_resources()
+            raise
+
+    def _detect_stale_reason(self) -> str | None:
+        generation = self._generation
+        if generation is None or self._conn is None:
+            return "SESSION_UNINITIALIZED"
+
+        try:
+            if self._located:
+                _validate_generation_tree_links(self._index_root, self._live_spec)
+            manifest_id = _capture_file_identity(
+                generation.manifest, guarded=self._located, required=True, code="MANIFEST"
+            )
+            if manifest_id != self._manifest_identity:
+                return "MANIFEST_CHANGED"
+            database_id = _capture_file_identity(
+                generation.database, guarded=self._located, required=True, code="DATABASE"
+            )
+            if database_id != self._database_identity:
+                return "DATABASE_CHANGED"
+            database_wal_id = _capture_file_identity(
+                Path(f"{generation.database}-wal"),
+                guarded=self._located,
+                required=False,
+                code="DATABASE_WAL",
+            )
+            if database_wal_id != self._database_wal_identity:
+                return "DATABASE_WAL_CHANGED"
+            vectors_id = _capture_file_identity(
+                generation.vectors,
+                guarded=self._located,
+                required=self._committed_bytes > 0,
+                code="VECTORS",
+            )
+            if vectors_id != self._vectors_identity:
+                return "VECTORS_CHANGED"
+        except ValueError as exc:
+            return f"FILE_CHECK_FAILED:{exc}"
+
+        if self._live_spec.schema_version != 2:
+            current_version = int(self._conn.execute("PRAGMA data_version").fetchone()[0])
+            if current_version != self._data_version:
+                return "DATABASE_DATA_VERSION_CHANGED"
+            committed_rows, committed_bytes = read_committed_counts(self._conn)
+            if (committed_rows, committed_bytes) != (
+                self._committed_rows,
+                self._committed_bytes,
+            ):
+                return "COMMITTED_COUNTS_CHANGED"
+        return None
+
+    def _ensure_fresh(self) -> None:
+        if self._closed:
+            raise ValueError("SEARCH_SESSION_CLOSED")
+        stale_reason = self._detect_stale_reason()
+        if stale_reason is None:
+            return
+        if not self._reload_on_change:
+            raise ValueError(f"SEARCH_SESSION_STALE:{stale_reason}")
+        self._release_resources()
+        self._open()
+
+    def query(
+        self,
+        texts: Sequence[str],
+        text_embedder: Callable[[Sequence[str]], np.ndarray],
+        *,
+        top_k: int,
+        allow_sgemm: bool = False,
+    ) -> dict[str, tuple[SearchHit, ...]] | dict[str, tuple[LocatedSearchHit, ...]]:
+        """Execute one or more text queries against the open read-only session."""
+        if self._located:
+            if type(top_k) is not int or top_k < 1:
+                raise ValueError(f"INVALID_TOP_K:{top_k}")
+        elif top_k < 1:
+            raise ValueError(f"INVALID_TOP_K:{top_k}")
+
+        queries = [str(text) for text in texts]
+        if not queries:
+            raise ValueError("NO_QUERIES")
+
+        self._ensure_fresh()
+        assert self._generation is not None
+        assert self._conn is not None
+        assert self._matrix is not None
+        assert self._active_mask is not None
+
+        generation = self._generation
+        conn = self._conn
+        matrix = self._matrix
+        active_mask = self._active_mask
+        committed_rows = self._committed_rows
+        immutable = self._live_spec.schema_version == 2
+
+        if self._located and committed_rows == 0:
+            return {query_text: () for query_text in queries}
+
+        query_matrix = np.asarray(text_embedder(queries))
+        if query_matrix.ndim == 1:
+            query_matrix = query_matrix.reshape(1, -1)
+        if query_matrix.shape[0] != len(queries):
+            raise ValueError(
+                f"QUERY_EMBED_COUNT_MISMATCH:{query_matrix.shape[0]}!={len(queries)}"
+            )
+        expected_dim = self._live_spec.space.embedding_dim
+        if query_matrix.shape[1] != expected_dim:
+            raise ValueError(
+                f"QUERY_DIMENSION_MISMATCH:{query_matrix.shape[1]}!={expected_dim}"
+            )
+
+        if committed_rows == 0:
+            return {query_text: () for query_text in queries}
+
+        scores_per_query = _scores_for_batch(matrix, query_matrix, allow_sgemm=allow_sgemm)
+        selected_per_query = [
+            _select_candidate_rows(scores_per_query[index], active_mask, top_k)
+            for index in range(len(queries))
+        ]
+        union: set[int] = set()
+        for row_ids in selected_per_query:
+            union.update(row_ids)
+
+        if self._located:
+            located_metadata = _fetch_located_sample_metadata_from_conn(
+                conn, generation, committed_rows, sorted(union), immutable=immutable
+            )
+            fetched = set(union)
+
+            def cached_located_fetch(row_ids: Sequence[int]) -> Mapping[int, LocatedSampleMeta]:
+                missing = sorted(set(row_ids) - fetched)
+                if missing:
+                    located_metadata.update(
+                        _fetch_located_sample_metadata_from_conn(
+                            conn, generation, committed_rows, missing, immutable=immutable
+                        )
+                    )
+                    fetched.update(missing)
+                return {
+                    row_id: located_metadata[row_id]
+                    for row_id in row_ids
+                    if row_id in located_metadata
+                }
+
+            located_results: dict[str, tuple[LocatedSearchHit, ...]] = {}
+            for index, query_text in enumerate(queries):
+                hits = _exact_top_k_located_indexed(
+                    matrix,
+                    query_matrix[index],
+                    active_mask,
+                    cached_located_fetch,
+                    top_k,
+                    scores=scores_per_query[index],
+                )
+                located_results[query_text] = tuple(
+                    LocatedSearchHit(
+                        query=query_text,
+                        rank=hit.rank,
+                        score=hit.score,
+                        row_id=hit.row_id,
+                        source_path=hit.source_path,
+                        registered_locations=hit.registered_locations,
+                        source_sha256=hit.source_sha256,
+                        pts=hit.pts,
+                        timebase_num=hit.timebase_num,
+                        timebase_den=hit.timebase_den,
+                        timestamp_human=hit.timestamp_human,
+                        thumbnail_path=hit.thumbnail_path,
+                        thumbnail_status=hit.thumbnail_status,
+                        stream_index=hit.stream_index,
+                    )
+                    for hit in hits
+                )
+            return located_results
+
+        metadata = _fetch_sample_metadata_from_conn(
+            conn, generation, committed_rows, sorted(union), immutable=immutable
+        )
+        fetched = set(union)
+
+        def cached_fetch(row_ids: Sequence[int]) -> Mapping[int, SampleMeta]:
+            missing = sorted(set(row_ids) - fetched)
+            if missing:
+                metadata.update(
+                    _fetch_sample_metadata_from_conn(
+                        conn, generation, committed_rows, missing, immutable=immutable
+                    )
+                )
+                fetched.update(missing)
+            return _metadata_lookup(metadata)(row_ids)
+
+        results: dict[str, tuple[SearchHit, ...]] = {}
+        for index, query_text in enumerate(queries):
+            hits = exact_top_k_indexed(
+                matrix,
+                query_matrix[index],
+                active_mask,
+                cached_fetch,
+                top_k,
+                scores=scores_per_query[index],
+            )
+            results[query_text] = tuple(
+                SearchHit(
+                    query=query_text,
+                    rank=hit.rank,
+                    score=hit.score,
+                    row_id=hit.row_id,
+                    source_path=hit.source_path,
+                    source_sha256=hit.source_sha256,
+                    pts=hit.pts,
+                    timebase_num=hit.timebase_num,
+                    timebase_den=hit.timebase_den,
+                    timestamp_human=hit.timestamp_human,
+                    thumbnail_path=hit.thumbnail_path,
+                    thumbnail_status=hit.thumbnail_status,
+                    stream_index=hit.stream_index,
+                )
+                for hit in hits
+            )
+        return results

@@ -737,3 +737,38 @@ def _fixed_query():
 
 def _metadata_lookup(metadata):
     return search._metadata_lookup(metadata)
+
+
+def test_read_only_search_session_reuses_mask_and_bounds_materialization(
+    monkeypatch, tmp_path: Path
+):
+    index_root, spec, _ = _synthetic_index(tmp_path, active_from=COMMITTED_ROWS - 5)
+    mask_loads: list[int] = []
+    real_mask_loader = search._load_active_row_mask_from_conn
+
+    def counting_mask_loader(conn, committed_rows):
+        mask_loads.append(committed_rows)
+        return real_mask_loader(conn, committed_rows)
+
+    built_meta: list[int] = []
+    real_meta = search.SampleMeta
+
+    def counting_meta(*args, **kwargs):
+        built_meta.append(1)
+        return real_meta(*args, **kwargs)
+
+    monkeypatch.setattr(search, "_load_active_row_mask_from_conn", counting_mask_loader)
+    monkeypatch.setattr(search, "SampleMeta", counting_meta)
+
+    with search.ReadOnlySearchSession(index_root, spec) as session:
+        assert len(mask_loads) == 1
+        first = session.query(["q1", "q2"], _fixed_query(), top_k=TOP_K)
+        second = session.query(["q3"], _fixed_query(), top_k=TOP_K)
+        # Active mask is loaded once at session open, never rebuilt per query.
+        assert len(mask_loads) == 1
+        assert len(first["q1"]) == TOP_K
+        assert len(second["q3"]) == TOP_K
+        assert all(hit.row_id < COMMITTED_ROWS - 5 for hit in first["q1"])
+        assert len(built_meta) <= 4 * TOP_K
+        assert len(built_meta) < COMMITTED_ROWS // 2
+
