@@ -54,20 +54,28 @@ class _FakeTensor:
         return list(self._values)
 
 
+def _is_bounded_truncation(kwargs: dict[str, object]) -> bool:
+    if kwargs.get("truncation") is not True:
+        return False
+    max_length = kwargs.get("max_length")
+    return isinstance(max_length, int) and max_length <= 64
+
+
 class _RecordingProcessor:
     def __init__(self, *, reject_long_without_truncation: bool = False):
         self.calls: list[dict[str, object]] = []
         self.reject_long_without_truncation = reject_long_without_truncation
 
+    def _check_text_length(self, kwargs: dict[str, object]) -> None:
+        text = kwargs.get("text")
+        if not self.reject_long_without_truncation or not isinstance(text, str):
+            return
+        if len(text.split()) > 64 and not _is_bounded_truncation(kwargs):
+            raise ValueError("Sequence length exceeds 64 tokens without truncation")
+
     def __call__(self, **kwargs):
         self.calls.append(dict(kwargs))
-        text = kwargs.get("text")
-        if self.reject_long_without_truncation and isinstance(text, str):
-            tokens = text.split()
-            max_length = kwargs.get("max_length")
-            truncation = kwargs.get("truncation", False)
-            if len(tokens) > 64 and not (truncation is True and isinstance(max_length, int) and max_length <= 64):
-                raise ValueError("Sequence length exceeds 64 tokens without truncation")
+        self._check_text_length(kwargs)
         return {"input_ids": [1, 2, 3]}
 
 
@@ -106,9 +114,8 @@ def _write_synthetic_bundle(
     (bundle / "model.safetensors").write_bytes(weights_bytes)
     weights_sha256 = hashlib.sha256(weights_bytes).hexdigest()
     for name in asset_names:
-        if name in omit:
-            continue
-        (bundle / name).write_bytes(f"synthetic-content:{name}\n".encode("utf-8"))
+        if name not in omit:
+            (bundle / name).write_bytes(f"synthetic-content:{name}\n".encode("utf-8"))
     return bundle, weights_sha256
 
 
@@ -116,11 +123,25 @@ def _expected_processor_digest(bundle: Path, asset_names: tuple[str, ...]) -> st
     hasher = hashlib.sha256()
     for name in sorted(asset_names):
         file_sha = hashlib.sha256((bundle / name).read_bytes()).hexdigest()
-        hasher.update(name.encode("utf-8"))
-        hasher.update(b"\0")
-        hasher.update(file_sha.encode("ascii"))
-        hasher.update(b"\n")
+        hasher.update(f"{name}\0{file_sha}\n".encode("utf-8"))
     return hasher.hexdigest()
+
+
+def _expected_preprocessing_digest(bundle: Path) -> str:
+    return hashlib.sha256((bundle / "preprocessor_config.json").read_bytes()).hexdigest()
+
+
+def _make_fake_loader(
+    call_log: list[tuple[tuple[object, ...], dict[str, object]]],
+    return_value: object,
+):
+    class _FakeLoader:
+        @classmethod
+        def from_pretrained(cls, *args, **kwargs):
+            call_log.append((args, dict(kwargs)))
+            return return_value
+
+    return _FakeLoader
 
 
 def _install_fake_transformers(
@@ -134,24 +155,21 @@ def _install_fake_transformers(
         "processor": [],
     }
     proc = processor or _RecordingProcessor()
-
-    class _FakeSiglipModel:
-        @classmethod
-        def from_pretrained(cls, *args, **kwargs):
-            calls["model"].append((args, dict(kwargs)))
-            return model
-
-    class _FakeSiglipProcessor:
-        @classmethod
-        def from_pretrained(cls, *args, **kwargs):
-            calls["processor"].append((args, dict(kwargs)))
-            return proc
-
     fake_module = ModuleType("transformers")
-    fake_module.SiglipModel = _FakeSiglipModel
-    fake_module.SiglipProcessor = _FakeSiglipProcessor
+    fake_module.SiglipModel = _make_fake_loader(calls["model"], model)
+    fake_module.SiglipProcessor = _make_fake_loader(calls["processor"], proc)
     monkeypatch.setitem(sys.modules, "transformers", fake_module)
     return calls
+
+
+def _expected_text_processor_call(text: str, max_length: int) -> dict[str, object]:
+    return {
+        "text": text,
+        "padding": "max_length",
+        "max_length": max_length,
+        "truncation": True,
+        "return_tensors": "pt",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -175,9 +193,7 @@ def test_load_cpu_computes_v1_processor_and_preprocessing_digests_and_dimension(
     assert adapter.asset_identity.revision == "rev-synthetic-1"
     assert adapter.asset_identity.weights_sha256 == weights_sha
     assert adapter.asset_identity.processor_digest == _expected_processor_digest(bundle, V1_PROCESSOR_ASSETS)
-    assert adapter.asset_identity.preprocessing_digest == hashlib.sha256(
-        (bundle / "preprocessor_config.json").read_bytes()
-    ).hexdigest()
+    assert adapter.asset_identity.preprocessing_digest == _expected_preprocessing_digest(bundle)
     assert adapter.asset_identity.processor_digest != "NOT_OBSERVED"
     assert adapter.asset_identity.preprocessing_digest != "NOT_OBSERVED"
     assert adapter.asset_identity.dimension == 1152
@@ -210,18 +226,25 @@ def test_load_cpu_supports_tokenizer_model_asset_family(
     assert adapter.asset_identity.processor_digest == _expected_processor_digest(
         bundle, TOKENIZER_MODEL_PROCESSOR_ASSETS
     )
-    assert adapter.asset_identity.preprocessing_digest == hashlib.sha256(
-        (bundle / "preprocessor_config.json").read_bytes()
-    ).hexdigest()
+    assert adapter.asset_identity.preprocessing_digest == _expected_preprocessing_digest(bundle)
     assert adapter.asset_identity.dimension == 1024
 
 
-@pytest.mark.parametrize("missing_asset", V1_PROCESSOR_ASSETS)
-def test_load_cpu_fails_closed_when_v1_processor_asset_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, missing_asset: str
+@pytest.mark.parametrize(
+    ("asset_names", "missing_asset"),
+    [
+        *((V1_PROCESSOR_ASSETS, asset) for asset in V1_PROCESSOR_ASSETS),
+        *((TOKENIZER_MODEL_PROCESSOR_ASSETS, asset) for asset in ("config.json", "preprocessor_config.json", "tokenizer.json")),
+    ],
+)
+def test_load_cpu_fails_closed_when_processor_asset_missing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    asset_names: tuple[str, ...],
+    missing_asset: str,
 ) -> None:
     bundle, weights_sha = _write_synthetic_bundle(
-        tmp_path, asset_names=V1_PROCESSOR_ASSETS, omit={missing_asset}
+        tmp_path, asset_names=asset_names, omit={missing_asset}
     )
     fake_model = _FakeModel(config=SimpleNamespace(projection_dim=768))
     calls = _install_fake_transformers(monkeypatch, model=fake_model)
@@ -233,47 +256,33 @@ def test_load_cpu_fails_closed_when_v1_processor_asset_missing(
     assert calls["processor"] == []
 
 
-@pytest.mark.parametrize("missing_asset", ("config.json", "preprocessor_config.json", "tokenizer.json"))
-def test_load_cpu_fails_closed_when_tokenizer_model_family_asset_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, missing_asset: str
-) -> None:
-    bundle, weights_sha = _write_synthetic_bundle(
-        tmp_path, asset_names=TOKENIZER_MODEL_PROCESSOR_ASSETS, omit={missing_asset}
-    )
-    fake_model = _FakeModel(config=SimpleNamespace(projection_dim=768))
-    calls = _install_fake_transformers(monkeypatch, model=fake_model)
-
-    with pytest.raises(ValueError, match=f"^PROCESSOR_ASSET_MISSING:{missing_asset}$"):
-        LocalSiglipEmbeddingAdapter.load_cpu(bundle, expected_weights_sha256=weights_sha)
-
-    assert calls["model"] == []
-    assert calls["processor"] == []
-
-
+@pytest.mark.parametrize(
+    ("config", "expected_dimension"),
+    [
+        (SimpleNamespace(text_config=SimpleNamespace(hidden_size=1024)), 1024),
+        (
+            SimpleNamespace(
+                projection_dim=None,
+                text_config=SimpleNamespace(hidden_size=None),
+                vision_config=SimpleNamespace(hidden_size=512),
+            ),
+            512,
+        ),
+    ],
+)
 def test_load_cpu_resolves_dimension_from_text_or_vision_config_fallbacks(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    config: SimpleNamespace,
+    expected_dimension: int,
 ) -> None:
     bundle, weights_sha = _write_synthetic_bundle(tmp_path)
+    _install_fake_transformers(monkeypatch, model=_FakeModel(config=config))
 
-    text_fallback_model = _FakeModel(
-        config=SimpleNamespace(text_config=SimpleNamespace(hidden_size=1024))
-    )
-    _install_fake_transformers(monkeypatch, model=text_fallback_model)
-    adapter_text = LocalSiglipEmbeddingAdapter.load_cpu(bundle, expected_weights_sha256=weights_sha)
-    assert adapter_text.asset_identity is not None
-    assert adapter_text.asset_identity.dimension == 1024
+    adapter = LocalSiglipEmbeddingAdapter.load_cpu(bundle, expected_weights_sha256=weights_sha)
 
-    vision_fallback_model = _FakeModel(
-        config=SimpleNamespace(
-            projection_dim=None,
-            text_config=SimpleNamespace(hidden_size=None),
-            vision_config=SimpleNamespace(hidden_size=512),
-        )
-    )
-    _install_fake_transformers(monkeypatch, model=vision_fallback_model)
-    adapter_vision = LocalSiglipEmbeddingAdapter.load_cpu(bundle, expected_weights_sha256=weights_sha)
-    assert adapter_vision.asset_identity is not None
-    assert adapter_vision.asset_identity.dimension == 512
+    assert adapter.asset_identity is not None
+    assert adapter.asset_identity.dimension == expected_dimension
 
 
 @pytest.mark.parametrize(
@@ -306,23 +315,14 @@ def test_load_cpu_fails_closed_when_dimension_unresolved(
 
 def test_embed_text_passes_truncation_and_default_max_length_without_model_config() -> None:
     processor = _RecordingProcessor(reject_long_without_truncation=True)
-    model = _FakeModel(include_config=False)
-    adapter = LocalSiglipEmbeddingAdapter(model, processor)
+    adapter = LocalSiglipEmbeddingAdapter(_FakeModel(include_config=False), processor)
 
     long_query = " ".join(f"token{i}" for i in range(90))
     result = adapter.embed("text", long_query)
 
     assert result.status == "SUCCESS"
     assert result.vector == (0.5, 0.25, -0.5)
-    assert processor.calls == [
-        {
-            "text": long_query,
-            "padding": "max_length",
-            "max_length": 64,
-            "truncation": True,
-            "return_tensors": "pt",
-        }
-    ]
+    assert processor.calls == [_expected_text_processor_call(long_query, 64)]
 
 
 def test_embed_text_uses_model_config_max_position_embeddings() -> None:
@@ -332,31 +332,25 @@ def test_embed_text_uses_model_config_max_position_embeddings() -> None:
     )
     adapter = LocalSiglipEmbeddingAdapter(model, processor)
 
-    result = adapter.embed("text", "a ballet rehearsal in a sunlit studio")
+    query = "a ballet rehearsal in a sunlit studio"
+    result = adapter.embed("text", query)
 
     assert result.status == "SUCCESS"
-    assert processor.calls == [
-        {
-            "text": "a ballet rehearsal in a sunlit studio",
-            "padding": "max_length",
-            "max_length": 128,
-            "truncation": True,
-            "return_tensors": "pt",
-        }
-    ]
+    assert processor.calls == [_expected_text_processor_call(query, 128)]
 
 
-def test_embed_text_falls_back_to_64_on_invalid_max_position_embeddings() -> None:
-    for bad_value in (None, 0, -16, True):
-        processor = _RecordingProcessor()
-        model = _FakeModel(
-            config=SimpleNamespace(text_config=SimpleNamespace(max_position_embeddings=bad_value))
-        )
-        adapter = LocalSiglipEmbeddingAdapter(model, processor)
-        result = adapter.embed("text", "hello")
-        assert result.status == "SUCCESS"
-        assert processor.calls[0]["max_length"] == 64
-        assert processor.calls[0]["truncation"] is True
+@pytest.mark.parametrize("bad_value", [None, 0, -16, True])
+def test_embed_text_falls_back_to_64_on_invalid_max_position_embeddings(bad_value: object) -> None:
+    processor = _RecordingProcessor()
+    model = _FakeModel(
+        config=SimpleNamespace(text_config=SimpleNamespace(max_position_embeddings=bad_value))
+    )
+    adapter = LocalSiglipEmbeddingAdapter(model, processor)
+
+    result = adapter.embed("text", "hello")
+
+    assert result.status == "SUCCESS"
+    assert processor.calls == [_expected_text_processor_call("hello", 64)]
 
 
 def test_adapter_enforces_cpu_only() -> None:
