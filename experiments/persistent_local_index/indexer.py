@@ -38,6 +38,11 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
+from persistent_local_index._snapshot_handoff import (
+    VerifiedSourceSnapshot,
+    prepare_verified_snapshot_entry,
+    validate_verified_snapshot_for_inputs,
+)
 from persistent_local_index.media import (
     make_thumbnail,
     probe_stream,
@@ -249,6 +254,59 @@ def _validate_v2_source_embedder(
         raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
 
 
+def _prepare_source_snapshot(
+    video: Path,
+    staging: Path,
+    verified_snapshot: VerifiedSourceSnapshot | None,
+) -> tuple[_LocatorObservation, tuple[int, int, int, int, int] | None, Path]:
+    if verified_snapshot is not None:
+        observation = _LocatorObservation(
+            source_path=verified_snapshot.source_path,
+            source_sha256=verified_snapshot.source_sha256,
+            last_observed_size=verified_snapshot.last_observed_size,
+            last_observed_mtime_ns=verified_snapshot.last_observed_mtime_ns,
+            last_observed_at=verified_snapshot.last_observed_at,
+        )
+        return observation, None, verified_snapshot.snapshot_path
+    snapshot = staging / "source.snapshot"
+    observation, initial_fingerprint = _copy_source_snapshot(video, snapshot)
+    return observation, initial_fingerprint, snapshot
+
+
+def _maybe_recheck_locator(
+    observation: _LocatorObservation,
+    initial_fingerprint: tuple[int, int, int, int, int] | None,
+) -> None:
+    if initial_fingerprint is not None:
+        _check_locator_for_change_detection(observation, initial_fingerprint)
+
+
+def _format_index_error(exc: Exception) -> str:
+    error = f"{type(exc).__name__}:{exc}"
+    return error[:497] + "..." if len(error) > 500 else error
+
+
+def _resolve_index_inputs(
+    input_path: Path,
+    verified_snapshot: VerifiedSourceSnapshot | None,
+) -> Sequence[Path]:
+    if verified_snapshot is not None:
+        return (Path(input_path),)
+    return discover_inputs(input_path)
+
+
+def _checkpoint_v2_wal(generation: GenerationPaths) -> None:
+    conn = connect_db(generation, _v2_write_permit=_V2_WRITE_PERMIT)
+    try:
+        busy, frames, checkpointed = conn.execute(
+            "PRAGMA wal_checkpoint(TRUNCATE)"
+        ).fetchone()
+        if busy or (frames >= 0 and checkpointed != frames):
+            raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
+    finally:
+        conn.close()
+
+
 def index_one_source(
     video: Path,
     generation: GenerationPaths,
@@ -256,8 +314,11 @@ def index_one_source(
     image_embedder: Callable[[Sequence[Path]], np.ndarray] | Callable[[], Callable[[Sequence[Path]], np.ndarray]],
     *,
     _v2_write_permit: object | None = None,
+    verified_snapshot: VerifiedSourceSnapshot | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
+    video = Path(video)
+    failure_size_path = prepare_verified_snapshot_entry(video, verified_snapshot)
     lazy_factory = _is_zero_arg_factory(image_embedder)
     if spec.schema_version == 2:
         if lazy_factory:
@@ -273,18 +334,16 @@ def index_one_source(
         elif not callable(image_embedder):
             raise ValueError("ENCODER_FACTORY_INVALID_RESULT")
         lazy_factory = False
-    video = Path(video)
     display_path = str(video)
     source_sha256 = ""
     staging = generation.staging / f"source-{uuid.uuid4().hex[:12]}"
     try:
         row_width_bytes = _row_width_bytes(spec)
         staging.mkdir(parents=True, exist_ok=True)
-        observation, initial_fingerprint = _copy_source_snapshot(
-            video, staging / "source.snapshot"
+        observation, initial_fingerprint, snapshot = _prepare_source_snapshot(
+            video, staging, verified_snapshot
         )
         source_sha256 = observation.source_sha256
-        snapshot = staging / "source.snapshot"
 
         conn = connect_db(
             generation,
@@ -320,7 +379,7 @@ def index_one_source(
                     _validate_v2_source_embedder(spec, image_embedder(), _v2_write_permit)
                 # This bounded recheck detects changes observed before association.
                 # A change after it and before SQLite commit remains possible.
-                _check_locator_for_change_detection(observation, initial_fingerprint)
+                _maybe_recheck_locator(observation, initial_fingerprint)
                 if spec.schema_version != 2 or not unchanged_location:
                     with conn:
                         _upsert_location(conn, observation)
@@ -365,7 +424,7 @@ def index_one_source(
         try:
             # The external recheck is change detection only, not an atomic
             # binding between the locator and the SQLite commit.
-            _check_locator_for_change_detection(observation, initial_fingerprint)
+            _maybe_recheck_locator(observation, initial_fingerprint)
             _mark_in_progress(conn, snapshot, source_sha256, stream)
             reconcile_vector_tail(
                 generation, conn, row_width_bytes,
@@ -392,14 +451,11 @@ def index_one_source(
         return SourceIndexResult(display_path, source_sha256, "INDEXED", row_start, row_end, None)
     except Exception as exc:  # noqa: BLE001 - a per-source failure must not abort the run
         try:
-            _record_failure(generation, video, source_sha256, exc)
+            _record_failure(generation, failure_size_path, source_sha256, exc)
         except Exception:  # failure recording must not replace the source failure
             pass
-        error = f"{type(exc).__name__}:{exc}"
-        if len(error) > 500:
-            error = error[:497] + "..."
         return SourceIndexResult(
-            display_path, source_sha256, "FAILED", None, None, error
+            display_path, source_sha256, "FAILED", None, None, _format_index_error(exc)
         )
     finally:
         shutil.rmtree(staging, ignore_errors=True)
@@ -657,8 +713,10 @@ def index_inputs(
     *,
     base_attestation_sha256: str | None = None,
     execution_authorization_ref: str | None = None,
+    verified_snapshot: VerifiedSourceSnapshot | None = None,
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
+    validate_verified_snapshot_for_inputs(Path(input_path), verified_snapshot)
     authentic_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
     lazy_factory = _is_zero_arg_factory(image_embedder)
     cached_session: object | None = None
@@ -698,9 +756,10 @@ def index_inputs(
         raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
 
     if lazy_factory:
-        unchanged = _unchanged_inputs(Path(input_path), Path(index_root), spec, base_attestation_sha256)
-        if unchanged is not None:
-            return IndexSummary(spec.generation_id, 0, len(unchanged), 0, 0, unchanged)
+        if verified_snapshot is None:
+            unchanged = _unchanged_inputs(Path(input_path), Path(index_root), spec, base_attestation_sha256)
+            if unchanged is not None:
+                return IndexSummary(spec.generation_id, 0, len(unchanged), 0, 0, unchanged)
         # Refusal must precede generation creation, schema writes and failure records.
         source_embedder = _materialize_embedder()
 
@@ -720,26 +779,17 @@ def index_inputs(
         finally:
             conn.close()
 
+        inputs = _resolve_index_inputs(input_path, verified_snapshot)
         results = tuple(
             index_one_source(
                 video, generation, spec, source_embedder,
                 _v2_write_permit=_V2_WRITE_PERMIT if authentic_v2 else None,
+                verified_snapshot=verified_snapshot,
             )
-            for video in discover_inputs(input_path)
+            for video in inputs
         )
         if authentic_v2 and not any(result.disposition == "FAILED" for result in results):
-            conn = connect_db(
-                generation,
-                _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-            )
-            try:
-                busy, frames, checkpointed = conn.execute(
-                    "PRAGMA wal_checkpoint(TRUNCATE)"
-                ).fetchone()
-                if busy or (frames >= 0 and checkpointed != frames):
-                    raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
-            finally:
-                conn.close()
+            _checkpoint_v2_wal(generation)
             from persistent_local_index.generation_provenance import finalize_generation_receipt
             from persistent_local_index.generation_provenance import artifact_set
             unchanged = bool(prior_attestation) and (

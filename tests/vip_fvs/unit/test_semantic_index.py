@@ -69,3 +69,37 @@ def test_product_callers_do_not_import_engine_modules_directly(module):
         elif isinstance(node, ast.Import):
             imports.extend(alias.name for alias in node.names if alias.name in forbidden)
     assert imports == []
+
+
+def test_verified_snapshot_forwarded_through_semantic_index_and_retrieval_adapter(
+    tmp_path: Path, monkeypatch,
+):
+    from vip_fvs import retrieval_adapter
+
+    snap_file = tmp_path / "source.snapshot"
+    snap_file.write_bytes(b"verified-bytes")
+    snapshot = semantic_index.VerifiedSourceSnapshot(
+        snapshot_path=snap_file,
+        source_path=tmp_path / "orig.mp4",
+        source_sha256="a" * 64,
+        last_observed_size=14,
+        last_observed_mtime_ns=123456,
+        last_observed_at="2026-01-01T00:00:00+00:00",
+    )
+    calls = []
+
+    def fake_index_inputs(path, root, spec, embedder, **kwargs):
+        calls.append((path, root, spec, embedder, kwargs))
+        return "ok"
+
+    monkeypatch.setattr(semantic_index.indexer, "index_inputs", fake_index_inputs)
+    engine = semantic_index.PersistentLocalSemanticIndexEngine()
+    assert engine.index_source(
+        snapshot.source_path, tmp_path / "idx", "spec", "emb", verified_snapshot=snapshot
+    ) == "ok"
+    assert retrieval_adapter._DefaultFvsSemanticIndexEngine().index_source(
+        snapshot.source_path, tmp_path / "idx", "spec", "emb", verified_snapshot=snapshot
+    ) == "ok"
+    assert len(calls) == 2
+    assert all(call[4] == {"verified_snapshot": snapshot} for call in calls)
+

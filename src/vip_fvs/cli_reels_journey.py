@@ -410,17 +410,16 @@ class _SyntheticContainerSemanticIndexEngine:
         return model_space.build_generation_spec(space)
 
     def index_source(
-        self,
-        input_path: Path,
-        index_root: Path,
-        spec: model_space.GenerationSpec,
-        image_embedder: Any,
+        self, input_path: Path, index_root: Path, spec: model_space.GenerationSpec,
+        image_embedder: Any, *, verified_snapshot: Any = None,
     ) -> Any:
-        from persistent_local_index import search as pli_search
         from persistent_local_index.indexer import SourceIndexResult
+        from ._snapshot_staging import read_source_bytes_and_observation
 
         locator = str(input_path)
-        raw_bytes = input_path.read_bytes()
+        raw_bytes, observed_size, observed_mtime_ns = read_source_bytes_and_observation(
+            input_path, verified_snapshot
+        )
         source_sha256 = hashlib.sha256(raw_bytes).hexdigest()
         measured = parse_iso_bmff_timing_bytes(raw_bytes, selected_stream_index=0)
         tb_den = int(measured["media_timescale"])
@@ -430,7 +429,6 @@ class _SyntheticContainerSemanticIndexEngine:
         paths = storage.open_or_create_generation(Path(index_root), spec)
         dim = int(spec.space.embedding_dim)
         row_width = dim * 4
-        stat_info = input_path.stat()
 
         with storage.WriterLock(paths.lock):
             conn = storage.connect_db(paths)
@@ -450,7 +448,7 @@ class _SyntheticContainerSemanticIndexEngine:
                             "INSERT OR REPLACE INTO source_locations "
                             "(path, source_sha256, last_observed_size, last_observed_mtime_ns, last_observed_at) "
                             "VALUES (?, ?, ?, ?, ?)",
-                            (locator, source_sha256, stat_info.st_size, stat_info.st_mtime_ns, _POLICY_TIMESTAMP),
+                            (locator, source_sha256, observed_size, observed_mtime_ns, _POLICY_TIMESTAMP),
                         )
                     return SourceIndexResult(
                         locator,
@@ -488,7 +486,7 @@ class _SyntheticContainerSemanticIndexEngine:
                         "VALUES (?, ?, 0, 'synt', 64, 48, 1, ?, ?, NULL, 'COMPLETE', ?, ?, 1)",
                         (
                             source_sha256,
-                            stat_info.st_size,
+                            observed_size,
                             tb_den,
                             float(measured["duration_ts"]) / float(tb_den),
                             row_start,
@@ -499,7 +497,7 @@ class _SyntheticContainerSemanticIndexEngine:
                         "INSERT OR REPLACE INTO source_locations "
                         "(path, source_sha256, last_observed_size, last_observed_mtime_ns, last_observed_at) "
                         "VALUES (?, ?, ?, ?, ?)",
-                        (locator, source_sha256, stat_info.st_size, stat_info.st_mtime_ns, _POLICY_TIMESTAMP),
+                        (locator, source_sha256, observed_size, observed_mtime_ns, _POLICY_TIMESTAMP),
                     )
                     for offset, pts in enumerate(selected_pts):
                         row_id = row_start + offset

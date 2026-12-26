@@ -26,6 +26,7 @@ from vip_fvs.semantic_index import (
     SearchHit,
     SemanticIndexEngine,
     SemanticSpace,
+    VerifiedSourceSnapshot,
 )
 
 _FAKE_EMBEDDING_DIM = 768
@@ -120,13 +121,21 @@ def fake_semantic_space() -> SemanticSpace:
     )
 
 
-def index_inputs(input_path, index_root, spec, image_embedder):
+def index_inputs(
+    input_path, index_root, spec, image_embedder, *,
+    verified_snapshot: VerifiedSourceSnapshot | None = None,
+):
     """Compatibility hook delegating indexing through the stable engine seam.
 
     Existing synthetic FVS integration fixtures patch this module-level call
     point to avoid media I/O.  The implementation still lives behind
     ``SemanticIndexEngine``; this wrapper carries no engine details.
     """
+    if verified_snapshot is not None:
+        return PersistentLocalSemanticIndexEngine().index_source(
+            input_path, index_root, spec, image_embedder,
+            verified_snapshot=verified_snapshot,
+        )
     return PersistentLocalSemanticIndexEngine().index_source(
         input_path, index_root, spec, image_embedder
     )
@@ -150,7 +159,15 @@ def query_generation(
 class _DefaultFvsSemanticIndexEngine(PersistentLocalSemanticIndexEngine):
     """Default engine with compatibility call points for synthetic fixtures."""
 
-    def index_source(self, input_path, index_root, spec, image_embedder):
+    def index_source(
+        self, input_path, index_root, spec, image_embedder, *,
+        verified_snapshot: VerifiedSourceSnapshot | None = None,
+    ):
+        if verified_snapshot is not None:
+            return index_inputs(
+                input_path, index_root, spec, image_embedder,
+                verified_snapshot=verified_snapshot,
+            )
         return index_inputs(input_path, index_root, spec, image_embedder)
 
     def query(

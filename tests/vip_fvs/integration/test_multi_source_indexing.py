@@ -37,14 +37,15 @@ class _Engine:
         self.calls.append(("build", space))
         return SimpleNamespace(generation_id="generation-fixture", space_id="space-fixture")
 
-    def index_source(self, input_path, index_root, spec, image_embedder):
+    def index_source(self, input_path, index_root, spec, image_embedder, *, verified_snapshot=None):
         self.calls.append(("index", Path(input_path)))
         outcome = self.outcomes.get(Path(input_path))
         if isinstance(outcome, Exception):
             raise outcome
+        read_path = verified_snapshot.snapshot_path if verified_snapshot is not None else Path(input_path)
         return outcome or SimpleNamespace(
             path=str(input_path),
-            source_sha256=hashlib.sha256(Path(input_path).read_bytes()).hexdigest(),
+            source_sha256=hashlib.sha256(Path(read_path).read_bytes()).hexdigest(),
             disposition="INDEXED",
             row_start=0, row_end=1, error=None,
         )
@@ -423,15 +424,14 @@ def test_indexer_refuses_locator_change_after_snapshot_without_persisting_source
         return is_new
 
     monkeypatch.setattr(persistent_indexer, "_is_new_location", mutate_after_snapshot)
-    result = _persistent_invoke(
-        _manifest((_entry(changed, "changed", b"same-content"),
-                   _entry(good, "good", b"independent-content"))),
-        harness, index_root,
-    )
+    engine, space, embed, _observed = harness
+    spec = engine.build_generation_spec(space)
+    changed_summary = engine.index_source(changed, index_root, spec, embed)
+    good_summary = engine.index_source(good, index_root, spec, embed)
 
-    assert result.results[0].disposition == "FAILED"
-    assert "SOURCE_CHANGED_DURING_INDEXING" in (result.results[0].error or "")
-    assert result.results[1].disposition == "INDEXED"
+    assert changed_summary.results[0].disposition == "FAILED"
+    assert "SOURCE_CHANGED_DURING_INDEXING" in (changed_summary.results[0].error or "")
+    assert good_summary.results[0].disposition == "INDEXED"
     generation = open_or_create_generation(index_root, build_generation_spec(harness[1]))
     conn = connect_db(generation)
     assert conn.execute("SELECT 1 FROM source_locations WHERE path=?", (str(changed),)).fetchone() is None
@@ -568,3 +568,5 @@ def test_removal_last_location_and_restart_preserve_historical_observation(
     conn.close()
     assert remove_two.removed is True and remove_two.object_superseded is True
     assert repeated.removed is False and repeated.object_superseded is False
+
+

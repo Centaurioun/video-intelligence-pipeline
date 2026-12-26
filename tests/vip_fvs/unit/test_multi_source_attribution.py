@@ -600,7 +600,7 @@ def test_index_multi_source_manifest_refuses_symlinked_index_root_before_any_wri
         def build_generation_spec(self, space):
             return model_space.build_generation_spec(space)
 
-        def index_source(self, input_path, index_root, spec, image_embedder):
+        def index_source(self, input_path, index_root, spec, image_embedder, *, verified_snapshot=None):
             self.index_source_calls += 1
             gen_dir = Path(index_root) / "generations" / spec.generation_id
             gen_dir.mkdir(parents=True, exist_ok=True)

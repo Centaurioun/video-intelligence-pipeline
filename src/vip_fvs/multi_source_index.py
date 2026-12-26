@@ -16,7 +16,17 @@ import stat
 import tempfile
 from typing import Callable, Mapping, Sequence, Any
 
-from .semantic_index import ImageEmbedder, SemanticIndexEngine, SemanticSpace
+from .semantic_index import (
+    ImageEmbedder,
+    SemanticIndexEngine,
+    SemanticSpace,
+    VerifiedSourceSnapshot,
+    ensure_verified_snapshot_engine,
+)
+from ._snapshot_staging import (
+    cleanup_staged_snapshot,
+    stage_verified_source_snapshot,
+)
 from .source_adapter import (
     MultiSourceManifest,
     SourceManifestEntry,
@@ -398,6 +408,84 @@ def _summary_entry(summary):
     return summary
 
 
+@dataclass(frozen=True)
+class _IndexRunContext:
+    index_root: Path
+    spec: object
+    image_embedder: ImageEmbedder
+    engine: SemanticIndexEngine
+
+
+def _staging_failure_result(
+    entry: SourceManifestEntry,
+    exc: Exception,
+    *,
+    opted_in: bool,
+) -> MultiSourceEntryResult:
+    if isinstance(exc, ValueError):
+        code = str(exc)
+        if code == "SOURCE_DIGEST_MISMATCH":
+            return _entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH")
+        if opted_in:
+            return _entry_result(entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}")
+        if code in {"SOURCE_SYMLINK_REFUSED", "SOURCE_HARDLINK_REFUSED", "SOURCE_UNREADABLE"}:
+            return _entry_result(entry, "FAILED", error="SOURCE_NOT_REGULAR_FILE")
+        return _entry_result(entry, "FAILED", error=f"SOURCE_UNREADABLE:{code}")
+    if opted_in:
+        return _entry_result(entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}")
+    return _entry_result(entry, "FAILED", error=f"SOURCE_UNREADABLE:{type(exc).__name__}")
+
+
+def _interpret_index_summary(
+    entry: SourceManifestEntry,
+    summary: object,
+    *,
+    opted_in: bool,
+) -> MultiSourceEntryResult:
+    indexed = _summary_entry(summary)
+    disposition = getattr(indexed, "disposition", None)
+    if not isinstance(disposition, str) or not disposition:
+        raise ValueError("ENGINE_DISPOSITION_MISSING")
+    if getattr(indexed, "source_sha256", None) != entry.source_sha256:
+        if opted_in:
+            raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
+        return _entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
+    source_path = getattr(indexed, "path", str(entry.source_path))
+    if str(source_path) != str(entry.source_path):
+        raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
+    return _entry_result(
+        entry,
+        disposition,
+        row_start=getattr(indexed, "row_start", None),
+        row_end=getattr(indexed, "row_end", None),
+        error=getattr(indexed, "error", None),
+    )
+
+
+def _index_verified_entry(
+    entry: SourceManifestEntry,
+    ctx: _IndexRunContext,
+    *,
+    opted_in: bool,
+) -> MultiSourceEntryResult:
+    path = Path(entry.source_path)
+    try:
+        snapshot = stage_verified_source_snapshot(path, expected_sha256=entry.source_sha256)
+    except (ValueError, OSError) as exc:
+        return _staging_failure_result(entry, exc, opted_in=opted_in)
+
+    try:
+        summary = ctx.engine.index_source(
+            path, ctx.index_root, ctx.spec, ctx.image_embedder,
+            verified_snapshot=snapshot,
+        )
+        return _interpret_index_summary(entry, summary, opted_in=opted_in)
+    except Exception as exc:  # noqa: BLE001 - isolate independent source errors
+        return _entry_result(entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}")
+    finally:
+        cleanup_staged_snapshot(snapshot)
+
+
 def index_multi_source_manifest(
     manifest: MultiSourceManifest,
     *,
@@ -438,6 +526,8 @@ def index_multi_source_manifest(
         )
         _preflight_source_bytes(manifest.entries, authorize_source)
 
+    ensure_verified_snapshot_engine(engine)
+
     spec = engine.build_generation_spec(semantic_space)
     if opted_in:
         # Generation setup is caller controlled. Recheck the complete batch
@@ -452,28 +542,17 @@ def index_multi_source_manifest(
         raise ValueError("ENGINE_SPACE_ID_MISSING")
     _validate_generation_tree_nofollow(index_root, generation_id)
 
+    run_ctx = _IndexRunContext(
+        index_root=Path(index_root),
+        spec=spec,
+        image_embedder=image_embedder,
+        engine=engine,
+    )
     results: list[MultiSourceEntryResult] = []
     for entry in manifest.entries:
         if opted_in:
             # Authorization and digest checks were completed for the whole batch.
-            try:
-                summary = engine.index_source(Path(entry.source_path), Path(index_root), spec, image_embedder)
-                indexed = _summary_entry(summary)
-                disposition = getattr(indexed, "disposition", None)
-                if not isinstance(disposition, str) or not disposition:
-                    raise ValueError("ENGINE_DISPOSITION_MISSING")
-                observed_digest = getattr(indexed, "source_sha256", None)
-                if observed_digest != entry.source_sha256:
-                    raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
-                source_path = getattr(indexed, "path", str(entry.source_path))
-                if str(source_path) != str(entry.source_path):
-                    raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
-                results.append(_entry_result(entry, disposition,
-                    row_start=getattr(indexed, "row_start", None),
-                    row_end=getattr(indexed, "row_end", None),
-                    error=getattr(indexed, "error", None)))
-            except Exception as exc:  # noqa: BLE001 - preserve ordered batch result
-                results.append(_entry_result(entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"))
+            results.append(_index_verified_entry(entry, run_ctx, opted_in=True))
             continue
         try:
             authorized = authorize_source(entry)
@@ -485,58 +564,7 @@ def index_multi_source_manifest(
         if authorized is not True:
             results.append(_entry_result(entry, "REFUSED", error="SOURCE_USE_NOT_AUTHORIZED"))
             continue
-
-        path = entry.source_path
-        try:
-            actual_digest = _digest_file(path)
-        except ValueError as exc:
-            code = str(exc)
-            if code in {"SOURCE_SYMLINK_REFUSED", "SOURCE_HARDLINK_REFUSED", "SOURCE_UNREADABLE"}:
-                results.append(_entry_result(entry, "FAILED", error="SOURCE_NOT_REGULAR_FILE"))
-            else:
-                results.append(_entry_result(entry, "FAILED", error=f"SOURCE_UNREADABLE:{code}"))
-            continue
-        except OSError as exc:
-            results.append(_entry_result(
-                entry, "FAILED", error=f"SOURCE_UNREADABLE:{type(exc).__name__}"
-            ))
-            continue
-        if actual_digest != entry.source_sha256:
-            results.append(_entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH"))
-            continue
-
-        try:
-            summary = engine.index_source(
-                path, Path(index_root), spec, image_embedder
-            )
-            indexed = _summary_entry(summary)
-            disposition = getattr(indexed, "disposition", None)
-            if not isinstance(disposition, str) or not disposition:
-                raise ValueError("ENGINE_DISPOSITION_MISSING")
-            observed_digest = getattr(indexed, "source_sha256", None)
-            if observed_digest != entry.source_sha256:
-                results.append(_entry_result(
-                    entry,
-                    "REFUSED",
-                    error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX",
-                ))
-                continue
-            row_start = getattr(indexed, "row_start", None)
-            row_end = getattr(indexed, "row_end", None)
-            source_path = getattr(indexed, "path", str(path))
-            if str(source_path) != str(path):
-                raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
-            results.append(_entry_result(
-                entry,
-                disposition,
-                row_start=row_start,
-                row_end=row_end,
-                error=getattr(indexed, "error", None),
-            ))
-        except Exception as exc:  # noqa: BLE001 - isolate independent source errors
-            results.append(_entry_result(
-                entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"
-            ))
+        results.append(_index_verified_entry(entry, run_ctx, opted_in=False))
 
     result = MultiSourceIndexResult(
         manifest_digest=manifest.manifest_digest,
@@ -556,5 +584,6 @@ __all__ = [
     "MultiSourceEntryResult",
     "MultiSourceIndexResult",
     "SourceUseAuthorizer",
+    "VerifiedSourceSnapshot",
     "index_multi_source_manifest",
 ]
