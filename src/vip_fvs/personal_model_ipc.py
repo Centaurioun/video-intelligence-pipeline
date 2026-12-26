@@ -175,6 +175,65 @@ class LifecycleState(str, Enum):
     FAILED = "FAILED"
 
 
+def _validate_production_frame(decoded: bytes, *, skip_pixel_validation: bool) -> None:
+    if skip_pixel_validation:
+        from .personal_production import validate_png_structure
+        validate_png_structure(decoded)
+    else:
+        from .personal_production import parse_png
+        parse_png(decoded).close()
+
+
+def _decode_validated_frame(encoded: object, *, frame_limit: int) -> bytes:
+    if type(encoded) is not str or len(encoded) > ((frame_limit + 2) // 3) * 4:
+        raise ValueError("video frame payload is invalid")
+    try:
+        decoded = base64.b64decode(encoded, validate=True)
+    except (ValueError, base64.binascii.Error) as exc:
+        raise ValueError("video frame payload is invalid") from exc
+    if not decoded or len(decoded) > frame_limit or base64.b64encode(decoded).decode("ascii") != encoded:
+        raise ValueError("video frame payload is invalid")
+    return decoded
+
+
+def _validate_single_video_frames(
+    video: object,
+    *,
+    limits: tuple[int, int],
+    production: bool,
+    skip_pixel_validation: bool,
+) -> int:
+    frame_limit, max_frames = limits
+    if type(video) is not tuple or not 1 <= len(video) <= max_frames:
+        raise ValueError("video frame batch is invalid")
+    total = 0
+    for encoded in video:
+        decoded = _decode_validated_frame(encoded, frame_limit=frame_limit)
+        total += len(decoded)
+        if production:
+            _validate_production_frame(decoded, skip_pixel_validation=skip_pixel_validation)
+    return total
+
+
+def _validate_video_payloads(
+    video_payloads: object,
+    *,
+    production: bool,
+    skip_pixel_validation: bool,
+) -> None:
+    if type(video_payloads) is not tuple or len(video_payloads) > MAX_VIDEOS_PER_REQUEST:
+        raise ValueError("video batch is invalid")
+    limits = ((1 << 20) if production else MAX_FRAME_PAYLOAD_BYTES, 4 if production else MAX_FRAMES_PER_VIDEO)
+    batch_limit = (4 << 20) if production else MAX_VIDEO_PAYLOAD_BYTES
+    decoded_total = 0
+    for video in video_payloads:
+        decoded_total += _validate_single_video_frames(
+            video, limits=limits, production=production, skip_pixel_validation=skip_pixel_validation,
+        )
+        if decoded_total > batch_limit:
+            raise ValueError("video payload batch is too large")
+
+
 @dataclass(frozen=True)
 class Request:
     request_id: str
@@ -186,6 +245,7 @@ class Request:
     target_request_id: str | None = None
     cancellation_capability: str | None = field(default=None, repr=False)
     video_payloads: tuple[tuple[str, ...], ...] = field(default=(), repr=False)
+    skip_pixel_validation: bool = field(default=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         try:
@@ -212,31 +272,11 @@ class Request:
                 raise ValueError("text is invalid") from exc
             if encoded_len > MAX_TEXT_BYTES:
                 raise ValueError("PERSONAL_MODEL_TEXT_TOO_LONG")
-        if type(self.video_payloads) is not tuple or len(self.video_payloads) > MAX_VIDEOS_PER_REQUEST:
-            raise ValueError("video batch is invalid")
-        production = self.release.production_images
-        if production and len(self.video_payloads) > 1:
-            raise ValueError("ONE_WINDOW_REQUIRED")
-        frame_limit = (1 << 20) if production else MAX_FRAME_PAYLOAD_BYTES
-        decoded_total = 0
-        for video in self.video_payloads:
-            if type(video) is not tuple or not 1 <= len(video) <= (4 if production else MAX_FRAMES_PER_VIDEO):
-                raise ValueError("video frame batch is invalid")
-            for encoded in video:
-                if type(encoded) is not str or len(encoded) > ((frame_limit + 2) // 3) * 4:
-                    raise ValueError("video frame payload is invalid")
-                try:
-                    decoded = base64.b64decode(encoded, validate=True)
-                except (ValueError, base64.binascii.Error) as exc:
-                    raise ValueError("video frame payload is invalid") from exc
-                if not decoded or len(decoded) > frame_limit or base64.b64encode(decoded).decode("ascii") != encoded:
-                    raise ValueError("video frame payload is invalid")
-                decoded_total += len(decoded)
-                if production:
-                    from .personal_production import parse_png
-                    parse_png(decoded).close()
-                if decoded_total > (4 << 20 if production else MAX_VIDEO_PAYLOAD_BYTES):
-                    raise ValueError("video payload batch is too large")
+        _validate_video_payloads(
+            self.video_payloads,
+            production=self.release.production_images,
+            skip_pixel_validation=self.skip_pixel_validation,
+        )
         if self.operation is Operation.EMBED_TEXTS and not self.texts:
             raise ValueError("EMBED_TEXTS requires text")
         if self.operation is Operation.EMBED_VIDEOS and not self.video_payloads:

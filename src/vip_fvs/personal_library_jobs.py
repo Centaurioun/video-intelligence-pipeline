@@ -30,6 +30,16 @@ class JobError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class JobHeader:
+    job_id: str
+    library_id: str
+    state: str
+    total_units: int
+    execution_id: str | None
+    error_code: str | None
+
+
+@dataclass(frozen=True)
 class JobRecord:
     job_id: str
     library_id: str
@@ -226,14 +236,31 @@ class JobStore:
             (library_id,)).fetchone()
         return self.get(row[0]) if row else None
 
+    @staticmethod
+    def _validate_job_row(row: tuple | None) -> tuple:
+        if row is None:
+            raise KeyError("JOB_NOT_FOUND")
+        if row[2] not in _STATES:
+            raise JobError("JOB_RECORD_INVALID")
+        if type(row[3]) is not int or row[3] <= 0:
+            raise JobError("JOB_RECORD_INVALID")
+        return row
+
+    @staticmethod
+    def _is_nonempty_str(value: object) -> bool:
+        return isinstance(value, str) and bool(value)
+
+    def get_header(self, job_id: str) -> JobHeader:
+        row = self._db.execute(
+            "SELECT job_id,library_id,state,total_units,execution_id,error_code FROM jobs WHERE job_id=?",
+            (job_id,),
+        ).fetchone()
+        return JobHeader(*self._validate_job_row(row))
+
     def get(self, job_id: str) -> JobRecord:
         row = self._db.execute("SELECT job_id,library_id,state,total_units,execution_id,error_code FROM jobs WHERE job_id=?",
                                (job_id,)).fetchone()
-        if row is None:
-            raise KeyError("JOB_NOT_FOUND")
-        if row[2] not in _STATES or type(row[3]) is not int or row[3] <= 0:
-            raise JobError("JOB_RECORD_INVALID")
-        return self._record(row)
+        return self._record(self._validate_job_row(row))
 
     def checkpoint_refs(self, job_id: str) -> dict[str, str]:
         return dict(self._db.execute(
@@ -280,6 +307,47 @@ class JobStore:
             self._db.execute("UPDATE jobs SET state=?,execution_id=?,error_code=?,updated_at=CURRENT_TIMESTAMP WHERE job_id=?",
                              (state, execution_id, error_code, job_id))
         return self.get(job_id)
+
+    def _require_running_job_locked(self, job_id: str) -> None:
+        row = self._db.execute("SELECT state,total_units FROM jobs WHERE job_id=?", (job_id,)).fetchone()
+        if row is None:
+            raise KeyError("JOB_NOT_FOUND")
+        if row[0] != "RUNNING":
+            raise JobError("JOB_CHECKPOINT_STATE_INVALID")
+
+    def _has_matching_checkpoint_locked(self, job_id: str, unit_id: str, artifact_ref: str) -> bool:
+        existing = self._db.execute(
+            "SELECT artifact_ref FROM job_checkpoints WHERE job_id=? AND unit_id=?",
+            (job_id, unit_id),
+        ).fetchone()
+        if existing is None:
+            return False
+        if existing[0] != artifact_ref:
+            raise JobError("JOB_CHECKPOINT_CONFLICT")
+        return True
+
+    def _require_declared_unit_locked(self, job_id: str, unit_id: str) -> None:
+        declared = self._db.execute(
+            "SELECT 1 FROM job_units WHERE job_id=? AND unit_id=?",
+            (job_id, unit_id),
+        ).fetchone()
+        if declared is None:
+            raise JobError("JOB_CHECKPOINT_UNDECLARED_UNIT")
+
+    def checkpoint_unit(self, job_id: str, unit_id: str, *, artifact_ref: str) -> bool:
+        """Record one unit checkpoint in O(1) without scanning all job_checkpoints."""
+        if not self._is_nonempty_str(unit_id) or not self._is_nonempty_str(artifact_ref):
+            raise JobError("JOB_CHECKPOINT_INVALID")
+        with self._transaction():
+            self._require_running_job_locked(job_id)
+            if self._has_matching_checkpoint_locked(job_id, unit_id, artifact_ref):
+                return False
+            self._require_declared_unit_locked(job_id, unit_id)
+            self._db.execute(
+                "INSERT INTO job_checkpoints(job_id,unit_id,artifact_ref) VALUES(?,?,?)",
+                (job_id, unit_id, artifact_ref),
+            )
+        return True
 
     def checkpoint(self, job_id: str, unit_id: str, *, artifact_ref: str) -> JobRecord:
         if not isinstance(unit_id, str) or not unit_id or not isinstance(artifact_ref, str) or not artifact_ref:

@@ -1,15 +1,19 @@
 """Personal library production-only authority and frame preparation."""
 from dataclasses import dataclass
-import io
 from pathlib import Path
-import struct
-import zlib
 
-from PIL import Image
-
-FRAME_PROFILE = "vip-rgb8-png-lanczos-fit512-no-upscale-level6-v1"
-FRAME_LIMIT = 1 << 20
-WINDOW_LIMIT = 4 * FRAME_LIMIT
+from .personal_production_helpers import (
+    FRAME_LIMIT,
+    FRAME_PROFILE,
+    WINDOW_LIMIT as WINDOW_LIMIT,
+    _DETERMINISTIC_INPUT_ERRORS as _DETERMINISTIC_INPUT_ERRORS,
+    _handle_worker_exception,
+    infer,
+    parse_png,
+    prepare_png,
+    validate_png_structure as validate_png_structure,
+    validate_window as validate_window,
+)
 
 
 @dataclass(frozen=True)
@@ -24,67 +28,16 @@ class ProductionConfig:
             raise ValueError("LOCAL_MODEL_DIRECTORY_REQUIRED")
 
 
-def prepare_png(data: bytes) -> bytes:
-    """Convert one private decoder output without carrying PNG metadata."""
-    with Image.open(io.BytesIO(data), formats=["PNG"]) as source:
-        if source.width * source.height > 32_000_000 or source.is_animated:
-            raise ValueError("INVALID_SOURCE_DIMENSIONS")
-        rgb = source.convert("RGB")
-        rgb.info.clear()
-        rgb.thumbnail((512, 512), Image.Resampling.LANCZOS, reducing_gap=None)
-        out = io.BytesIO()
-        rgb.save(out, format="PNG", compress_level=6)
-        return out.getvalue()
+def _open_staged_fd(path: Path) -> int:
+    import errno
+    import os
 
-
-def parse_png(data: bytes) -> Image.Image:
-    """Accept only the non-interlaced, metadata-free RGB8 encoder profile."""
-    if (type(data) is not bytes or not 57 <= len(data) <= FRAME_LIMIT
-            or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"):
-        raise ValueError("INVALID_FRAME")
-    width, height = struct.unpack_from(">II", data, 16)
-    if not (1 <= width <= 512 and 1 <= height <= 512 and data[24:29] == b"\x08\x02\0\0\0"):
-        raise ValueError("INVALID_FRAME_PROFILE")
-    pos = 8
-    compressed = bytearray()
-    while pos + 12 <= len(data):
-        length, kind = struct.unpack_from(">I4s", data, pos)
-        end = pos + 8 + length
-        if (end + 4 > len(data)
-                or zlib.crc32(data[pos+4:end]) != struct.unpack_from(">I", data, end)[0]):
-            raise ValueError("INVALID_CHUNK")
-        if kind == b"IDAT":
-            compressed.extend(data[pos+8:end])
-        elif kind == b"IEND" and length == 0 and end + 4 == len(data):
-            break
-        elif pos != 8:
-            raise ValueError("UNSUPPORTED_CHUNK")
-        pos = end + 4
-    else:
-        raise ValueError("INCOMPLETE_FRAME")
-    expected = height * (width * 3 + 1)
-    decoder = zlib.decompressobj()
     try:
-        raw = decoder.decompress(compressed, expected + 1)
-        if len(raw) != expected or not decoder.eof or decoder.unused_data:
-            raise ValueError("INVALID_FRAME_LENGTH")
-        image = Image.open(io.BytesIO(data), formats=["PNG"])
-        image.load()
-        return image
-    except (OSError, zlib.error) as error:
-        raise ValueError("INVALID_PIXELS") from error
-
-
-def validate_window(frames):
-    if type(frames) not in (tuple, list) or not 1 <= len(frames) <= 4:
-        raise ValueError("INVALID_FRAME_COUNT")
-    if any(type(p) is not bytes or len(p) > FRAME_LIMIT for p in frames):
-        raise ValueError("INVALID_FRAME_BYTES")
-    if sum(map(len, frames)) > WINDOW_LIMIT:
-        raise ValueError("INVALID_WINDOW_BYTES")
-    for payload in frames:
-        parse_png(payload).close()
-    return tuple(frames)
+        return os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError("INVALID_STAGING_FILE") from exc
+        raise
 
 
 @dataclass(frozen=True)
@@ -97,7 +50,7 @@ class StagedFrame:
         import os
         import stat
 
-        fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        fd = _open_staged_fd(self.path)
         with os.fdopen(fd, "rb") as stream:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid():
@@ -192,7 +145,51 @@ def _stage_verified_copy(fd: int, stage: Path, expected_sha256: str):
         raise
 
 
-def decode_windows(root, entry, stage: Path, cancelled=lambda: False):
+def _resolve_decode_scratch_stage(stage: Path, frame_cache) -> Path:
+    import os
+
+    scratch_stage = frame_cache.tmp_dir if frame_cache is not None else stage
+    if (scratch_stage.resolve() != scratch_stage
+            or scratch_stage.stat().st_uid != os.getuid()
+            or scratch_stage.stat().st_mode & 0o077):
+        raise ValueError("PRIVATE_STAGE_REQUIRED")
+    return scratch_stage
+
+
+def _resolve_decode_limit(stage: Path, frame_cache) -> int:
+    if frame_cache is not None:
+        return min(512, max(1, frame_cache.max_bytes // FRAME_LIMIT))
+    return sample_budget(stage)
+
+
+def _stage_frame_to_dir(stage: Path, data: bytes, digest: str) -> StagedFrame:
+    target = stage / digest
+    if not target.exists():
+        with target.open("xb") as output:
+            output.write(data)
+    staged = StagedFrame(target, digest)
+    staged.read()
+    return staged
+
+
+def _stage_decoded_frame(data: bytes, digest: str, stage: Path, cache_ctx: tuple) -> tuple[StagedFrame, bool]:
+    frame_cache, cancelled = cache_ctx
+    if frame_cache is not None:
+        return frame_cache.stage_frame_bytes(data, digest, pin=True, cancelled=cancelled), True
+    return _stage_frame_to_dir(stage, data, digest), False
+
+
+def _cleanup_decode_resources(source_fd: int, stage_copy_dir, frame_cache, pinned_digests: list[str]) -> None:
+    import os
+
+    if frame_cache is not None and pinned_digests:
+        frame_cache.unpin_frames(pinned_digests)
+    if stage_copy_dir is not None:
+        stage_copy_dir.cleanup()
+    os.close(source_fd)
+
+
+def decode_windows(root, entry, stage: Path, cancelled=lambda: False, *, frame_cache=None):
     """Sample every two seconds. Window ends use next sample or stream duration ticks."""
     import hashlib
     import json
@@ -206,18 +203,18 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False):
 
     if cancelled():
         raise InterruptedError
-    if stage.resolve() != stage or stage.stat().st_uid != os.getuid() or stage.stat().st_mode & 0o077:
-        raise ValueError("PRIVATE_STAGE_REQUIRED")
+    scratch_stage = _resolve_decode_scratch_stage(stage, frame_cache)
     try:
         verify_source_revision(root, entry)
     except InventoryError as error:
         raise ValueError("SOURCE_REVISION_CHANGED") from error
     path = root.path / entry.relative_path
-    if not path.is_relative_to(root.path) or ".." in path.parts or stage.is_relative_to(root.path):
+    if not path.is_relative_to(root.path) or ".." in path.parts or scratch_stage.is_relative_to(root.path):
         raise ValueError("INVALID_PATH")
     options = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts"]
     source_fd, stat_before = _open_pinned_source(path)
     stage_copy_dir = None
+    pinned_digests: list[str] = []
     try:
         use_fd = True
         input_target = f"/dev/fd/{source_fd}"
@@ -237,7 +234,7 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False):
         try:
             probe = run_probe(input_target, True)
         except subprocess.CalledProcessError:
-            stage_copy_dir, copy_path = _stage_verified_copy(source_fd, stage, entry.sha256)
+            stage_copy_dir, copy_path = _stage_verified_copy(source_fd, scratch_stage, entry.sha256)
             use_fd = False
             input_target = str(copy_path)
             probe = run_probe(input_target, False)
@@ -246,7 +243,7 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False):
         if stream["width"] * stream["height"] > 32_000_000:
             raise ValueError("SOURCE_TOO_LARGE")
         tb, start, end = stream_timing(stream)
-        limit = sample_budget(stage)
+        limit = _resolve_decode_limit(stage, frame_cache)
         index = int(stream["index"])
         policy = SAMPLING
         frames = []
@@ -280,12 +277,12 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False):
                         process.wait()
             return process.returncode, log
 
-        with tempfile.TemporaryDirectory(dir=stage) as tmp:
+        with tempfile.TemporaryDirectory(dir=scratch_stage) as tmp:
             returncode, log = run_decode(tmp, input_target, use_fd)
             if returncode and use_fd:
                 for leftover in Path(tmp).glob("*.png"):
                     leftover.unlink()
-                stage_copy_dir, copy_path = _stage_verified_copy(source_fd, stage, entry.sha256)
+                stage_copy_dir, copy_path = _stage_verified_copy(source_fd, scratch_stage, entry.sha256)
                 use_fd = False
                 input_target = str(copy_path)
                 returncode, log = run_decode(tmp, input_target, False)
@@ -307,12 +304,9 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False):
                 image.unlink()
                 parse_png(data).close()
                 digest = hashlib.sha256(data).hexdigest()
-                target = stage / digest
-                if not target.exists():
-                    with target.open("xb") as output:
-                        output.write(data)
-                staged = StagedFrame(target, digest)
-                staged.read()
+                staged, was_pinned = _stage_decoded_frame(data, digest, stage, (frame_cache, cancelled))
+                if was_pinned:
+                    pinned_digests.append(digest)
                 frames.append(OrderedVideoFrame(f"{index}-{tick}", tick, digest, staged))
         _assert_source_stable(source_fd, stat_before)
         verify_source_revision(root, entry)
@@ -322,9 +316,7 @@ def decode_windows(root, entry, stage: Path, cancelled=lambda: False):
                                         policy, 1, tuple(frames[i:i+4]))
                      for i in range(0, len(frames), 4))
     finally:
-        if stage_copy_dir is not None:
-            stage_copy_dir.cleanup()
-        os.close(source_fd)
+        _cleanup_decode_resources(source_fd, stage_copy_dir, frame_cache, pinned_digests)
 
 
 def guard_mps(mps, *, initialize=False):
@@ -375,75 +367,6 @@ def open_encoder(config: ProductionConfig):
     return model
 
 
-_DETERMINISTIC_INPUT_ERRORS = frozenset({
-    "INVALID_PROTOCOL",
-    "INVALID_TEXT",
-    "PERSONAL_MODEL_TEXT_TOO_LONG",
-    "INVALID_VIDEO",
-    "INVALID_FRAME",
-    "INVALID_FRAME_PROFILE",
-    "INVALID_CHUNK",
-    "UNSUPPORTED_CHUNK",
-    "INCOMPLETE_FRAME",
-    "INVALID_FRAME_LENGTH",
-    "INVALID_PIXELS",
-    "UNSUPPORTED_OPERATION",
-})
-
-
-def infer(model, request):
-    import base64
-    import numpy as np
-    from .personal_model_ipc import MAX_TEXT_BYTES
-
-    if type(request) is not dict or request.get("protocol_version") != 1:
-        raise ValueError("INVALID_PROTOCOL")
-    opts = dict(convert_to_numpy=True, normalize_embeddings=False, show_progress_bar=False)
-    texts = request.get("texts")
-    if request.get("operation") == "EMBED_TEXTS":
-        if type(texts) is not list or not 1 <= len(texts) <= 128 or "video_payloads" in request:
-            raise ValueError("INVALID_TEXT")
-        for t in texts:
-            if type(t) is not str or not t:
-                raise ValueError("INVALID_TEXT")
-            try:
-                encoded_len = len(t.encode("utf-8", "strict"))
-            except UnicodeError as error:
-                raise ValueError("INVALID_TEXT") from error
-            if encoded_len > MAX_TEXT_BYTES:
-                raise ValueError("PERSONAL_MODEL_TEXT_TOO_LONG")
-        count = len(texts)
-        result = model.encode_query(texts, prompt_name="Retrieval-query", batch_size=1, **opts)
-    elif request.get("operation") == "EMBED_VIDEOS":
-        videos = request.get("video_payloads")
-        if (texts != [] or type(videos) is not list or len(videos) != 1
-                or type(videos[0]) is not list or not 1 <= len(videos[0]) <= 4):
-            raise ValueError("INVALID_VIDEO")
-        count = 1
-        frames = []
-        try:
-            for value in videos[0]:
-                if type(value) is not str or len(value) > ((FRAME_LIMIT + 2) // 3) * 4:
-                    raise ValueError("INVALID_FRAME")
-                frames.append(parse_png(base64.b64decode(value, validate=True)))
-            options = dict(do_sample_frames=False, max_frames=len(frames),
-                           max_soft_tokens=140, add_timestamps=False)
-            result = model.encode([{"video": frames}], processing_kwargs={"video": options},
-                                  prompt_name=None, **opts)
-        finally:
-            for frame in frames:
-                frame.close()
-    else:
-        raise ValueError("UNSUPPORTED_OPERATION")
-    vectors = np.asarray(result, dtype=np.float32)
-    if vectors.shape != (count, 768) or not np.isfinite(vectors).all():
-        raise ValueError("INVALID_EG2_VECTOR")
-    norms = np.linalg.norm(vectors.astype(np.float64), axis=1, keepdims=True)
-    if np.any(norms <= 0):
-        raise ValueError("INVALID_EG2_NORM")
-    return (vectors / norms).astype(np.float32).tolist()
-
-
 def production_worker(connection, config: ProductionConfig):
     """WorkerGuardian invokes this target after acquiring its worker lock."""
     model = open_encoder(config)
@@ -458,15 +381,9 @@ def production_worker(connection, config: ProductionConfig):
             vectors = infer(model, request)
             torch.mps.synchronize()
             guard_mps(torch.mps)
-        except ValueError as error:
-            code = str(error)
-            if code in _DETERMINISTIC_INPUT_ERRORS:
-                connection.send({"kind": "error", "seq": request.get("seq"), "code": code})
+        except Exception as error:
+            if _handle_worker_exception(connection, request, error, torch.mps):
                 continue
-            connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
-            return
-        except Exception:
-            connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
             return
         connection.send({"kind": "result", "result": {"vectors": vectors}})
         del request
@@ -506,47 +423,112 @@ def validate_identity(identity):
         raise ValueError("INVALID_PERSONAL_PROFILE")
 
 
-def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_sink=None):
-    from persistent_local_index.video_persistence import VideoBuildSpec, temporal_binding_sha256
-    from .personal_library_indexing import VideoWindowUnit
-    from .eg2_runtime import ordered_video_window_fingerprint
-    from .personal_library_inventory import verify_source_revision
+def _try_load_cached_bundle(frame_cache, source_sha256: str):
+    if frame_cache is None:
+        return None
+    from .personal_frame_cache import FrameBundleSpec
 
-    if not inventory.entries or inventory.library_id != root.library_id:
-        raise ValueError("INVALID_SOURCE_INVENTORY")
-    declared, expected, units = [], [], []
+    spec = FrameBundleSpec(source_sha256, SAMPLING, FRAME_PROFILE)
+    try:
+        return frame_cache.load_bundle(spec, verify_frames=True)
+    except ValueError as error:
+        if str(error) != "STAGING_DIGEST_MISMATCH":
+            raise
+        frame_cache.invalidate_corrupt_bundle(source_sha256, SAMPLING, FRAME_PROFILE)
+        return None
+
+
+def _load_or_decode_cached_windows(root, first, stage, cache_ctx: tuple):
+    cancelled, frame_cache = cache_ctx
+    decoded = _try_load_cached_bundle(frame_cache, first.sha256)
+    if decoded is not None:
+        return decoded
+    decoded = decode_windows(root, first, stage, cancelled, frame_cache=frame_cache)
+    if frame_cache is not None:
+        from .personal_frame_cache import BundleStoreOptions, FrameBundleSpec
+
+        spec = FrameBundleSpec(first.sha256, SAMPLING, FRAME_PROFILE)
+        frame_cache.store_bundle(spec, decoded, BundleStoreOptions(cancelled=cancelled))
+    return decoded
+
+
+def _group_inventory_entries(inventory, reference: str) -> tuple[list[dict], dict]:
+    declared = []
     groups = {}
-    reference = "personal-selected-root-" + root.library_id
     for ordinal, entry in enumerate(inventory.entries):
         groups.setdefault(entry.sha256, []).append(entry)
         declared.append(dict(inventory_ordinal=ordinal, occurrence_id=entry.occurrence_id,
-                              source_revision_id=entry.source_revision_id,
-                              source_sha256=entry.sha256, authorization_ref=reference))
-    for members in groups.values():
-        first = members[0]
-        for member in members[1:]:
+                             source_revision_id=entry.source_revision_id,
+                             source_sha256=entry.sha256, authorization_ref=reference))
+    return declared, groups
+
+
+def _verify_group_revisions(root, members) -> None:
+    from .personal_library_inventory import InventoryError, verify_source_revision
+
+    try:
+        for member in members:
             verify_source_revision(root, member)
-        for window in decode_windows(root, first, stage, cancelled):
-            temporal = {k: getattr(window, k) for k in ("stream_index", "start_pts",
-                        "end_pts_exclusive", "timebase_num", "timebase_den")}
-            fingerprint = ordered_video_window_fingerprint(window)
-            bindings = []
-            for member in members:
-                binding = dict(occurrence_id=member.occurrence_id,
-                               source_revision_id=member.source_revision_id,
-                               authorization_ref=reference)
-                binding["temporal_binding_sha256"] = temporal_binding_sha256(
-                    window_fingerprint=fingerprint, source_sha256=member.sha256,
-                    **binding, **temporal)
-                bindings.append(binding)
-            expected.append(dict(expected_ordinal=len(expected), window_fingerprint=fingerprint,
-                                 source_sha256=first.sha256, construction_id=CONSTRUCTION,
-                                 sampling_policy_id=SAMPLING, sampling_policy_version=1,
-                                 occurrence_bindings=tuple(bindings), **temporal))
-            units.append(VideoWindowUnit(first, window, tuple(bindings)))
-            if preview_sink is not None and window.frames:
-                frame = window.frames[0]
-                raw = frame.payload.read() if hasattr(frame.payload, "read") else frame.payload
-                preview_sink(entry=first, window=window, frame=frame, raw_bytes=raw)
+    except InventoryError as error:
+        raise ValueError("SOURCE_REVISION_CHANGED") from error
+
+
+def _build_window_bindings(members, fingerprint: str, reference: str, temporal: dict) -> tuple[dict, ...]:
+    from persistent_local_index.video_persistence import temporal_binding_sha256
+
+    bindings = []
+    for member in members:
+        binding = dict(occurrence_id=member.occurrence_id,
+                       source_revision_id=member.source_revision_id,
+                       authorization_ref=reference)
+        binding["temporal_binding_sha256"] = temporal_binding_sha256(
+            window_fingerprint=fingerprint, source_sha256=member.sha256,
+            **binding, **temporal)
+        bindings.append(binding)
+    return tuple(bindings)
+
+
+def _emit_window_preview(preview_sink, first, window) -> None:
+    if preview_sink is None or not window.frames:
+        return
+    frame = window.frames[0]
+    raw = frame.payload.read() if hasattr(frame.payload, "read") else frame.payload
+    preview_sink(entry=first, window=window, frame=frame, raw_bytes=raw)
+
+
+def _append_group_windows(members, decoded, reference: str, sinks: tuple) -> None:
+    from .eg2_runtime import ordered_video_window_fingerprint
+    from .personal_library_indexing import VideoWindowUnit
+
+    expected, units, preview_sink = sinks
+    first = members[0]
+    for window in decoded:
+        temporal = {k: getattr(window, k) for k in ("stream_index", "start_pts",
+                    "end_pts_exclusive", "timebase_num", "timebase_den")}
+        fingerprint = ordered_video_window_fingerprint(window)
+        bindings = _build_window_bindings(members, fingerprint, reference, temporal)
+        expected.append(dict(expected_ordinal=len(expected), window_fingerprint=fingerprint,
+                             source_sha256=first.sha256, construction_id=CONSTRUCTION,
+                             sampling_policy_id=SAMPLING, sampling_policy_version=1,
+                             occurrence_bindings=bindings, **temporal))
+        units.append(VideoWindowUnit(first, window, bindings))
+        _emit_window_preview(preview_sink, first, window)
+
+
+def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_sink=None, frame_cache=None):
+    from persistent_local_index.video_persistence import VideoBuildSpec
+
+    if not inventory.entries or inventory.library_id != root.library_id:
+        raise ValueError("INVALID_SOURCE_INVENTORY")
+    reference = "personal-selected-root-" + root.library_id
+    declared, groups = _group_inventory_entries(inventory, reference)
+    expected, units = [], []
+    sinks = (expected, units, preview_sink)
+    for members in groups.values():
+        if cancelled():
+            raise InterruptedError
+        _verify_group_revisions(root, members)
+        decoded = _load_or_decode_cached_windows(root, members[0], stage, (cancelled, frame_cache))
+        _append_group_windows(members, decoded, reference, sinks)
     return VideoBuildSpec(*production_profile(), tuple(declared), tuple(expected),
                           qualification_mode="PERSONAL_LOCAL"), tuple(units)
