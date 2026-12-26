@@ -878,6 +878,79 @@ def _build_sealed_generated_library(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     }
 
 
+def _swift_hit_payload(env: dict) -> dict:
+    window = env["window"]
+    return {
+        "library_id": env["library_id"],
+        "generation": env["generation"],
+        "occurrence_id": env["binding"]["occurrence_id"],
+        "window_fingerprint": window["window_fingerprint"],
+        "score": 0.91,
+        "start_pts": window["start_pts"],
+        "end_pts_exclusive": window["end_pts_exclusive"],
+        "timebase_num": window["timebase_num"],
+        "timebase_den": window["timebase_den"],
+    }
+
+
+def _assert_unverified_window_add(server: BridgeServer, col_id: str, hit: dict) -> None:
+    resp = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": hit})
+    assert resp["status"] == "ERROR", resp
+    code = resp.get("error_code") or (resp.get("result") or {}).get("error_code")
+    assert code == "COLLECTION_WINDOW_REFERENCE_UNVERIFIED", resp
+
+
+def _stage_search_receipt_for_window(server: BridgeServer, env: dict, query: str) -> str:
+    from vip_fvs.personal_model_client import PersonalModelExecutionClient
+    from vip_fvs.personal_production import production_release
+
+    class _SearchStubWorker:
+        def request(self, _request, *, timeout):
+            return {"kind": "result", "result": {"vectors": [[1.0] + [0.0] * 767]}}
+
+    service = env["service"]
+    window = env["window"]
+    binding = env["binding"]
+    release = production_release()
+    with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
+        sock_path = Path(sock_dir) / "s.sock"
+        controller = PersonalModelController(sock_path, _SearchStubWorker(), release)
+        search_client = PersonalModelExecutionClient(sock_path, release, client_id="test_7_search")
+        try:
+            service.client = search_client
+            searched = _bridge_call(
+                server,
+                "library_search",
+                {"library_id": env["library_id"], "query": query, "top_k": 5},
+            )
+            assert searched["status"] == "OK", searched
+            matched_hit = next(
+                h for h in searched["result"]["hits"]
+                if h["occurrence_id"] == binding["occurrence_id"]
+                and h["window_fingerprint"] == window["window_fingerprint"]
+            )
+            return matched_hit["search_receipt"]
+        finally:
+            service.client = None
+            search_client.close()
+            controller.close()
+
+
+def _assert_canonical_hit_key_provenance(env: dict, ref: dict, query: str) -> None:
+    from vip_fvs.personal_library_publication import compatibility_digest, completed_generation
+
+    assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
+    assert set(ref["hit_key"]) == _HIT_KEY_FIELDS
+    manifest, sealed_identity = completed_generation(env["state"] / "index", env["library_id"], env["jobs"])
+    expected_q_sha = hashlib.sha256(query.encode("utf-8")).hexdigest()
+    assert ref["original_query"] == query
+    assert ref["hit_key"]["query_sha256"] == expected_q_sha
+    assert ref["hit_key"]["query_id"] == f"q-{expected_q_sha[:16]}"
+    assert ref["hit_key"]["snapshot_sha256"] == manifest.sha256
+    assert ref["hit_key"]["generation_id"] == sealed_identity.video_generation_id
+    assert ref["hit_key"]["compatibility_sha256"] == compatibility_digest(sealed_identity)
+
+
 def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -921,77 +994,14 @@ def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
         assert detail["result"]["selections"] == []
 
         # 3. collection_add_window with exact VIPDesktopApp.swift personal-library hit payload
-        swift_hit = {
-            "library_id": env["library_id"],
-            "generation": env["generation"],
-            "occurrence_id": binding["occurrence_id"],
-            "window_fingerprint": window["window_fingerprint"],
-            "score": 0.91,
-            "start_pts": window["start_pts"],
-            "end_pts_exclusive": window["end_pts_exclusive"],
-            "timebase_num": window["timebase_num"],
-            "timebase_den": window["timebase_den"],
-        }
-        # Unstaged payload without query fails closed (no synthetic query fabrication)
-        unstaged = _bridge_call(
-            server,
-            "collection_add_window",
-            {"collection_id": col_id, "hit": swift_hit},
-        )
-        assert unstaged["status"] == "ERROR", unstaged
-        unstaged_code = unstaged.get("error_code") or (unstaged.get("result") or {}).get("error_code")
-        assert unstaged_code == "COLLECTION_WINDOW_REFERENCE_UNVERIFIED", unstaged
-
-        # Stage search provenance via library_search, then save exact Swift hit payload (no 'query')
-        from vip_fvs.personal_library_publication import compatibility_digest, completed_generation
-        from vip_fvs.personal_model_client import PersonalModelExecutionClient
-        from vip_fvs.personal_production import production_release
-
-        class _SearchStubWorker:
-            def request(self, _request, *, timeout):
-                return {"kind": "result", "result": {"vectors": [[1.0] + [0.0] * 767]}}
-
-        release = production_release()
-        with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
-            sock_path = Path(sock_dir) / "s.sock"
-            controller = PersonalModelController(sock_path, _SearchStubWorker(), release)
-            search_client = PersonalModelExecutionClient(sock_path, release, client_id="test_7_search")
-            try:
-                service.client = search_client
-                searched = _bridge_call(
-                    server,
-                    "library_search",
-                    {"library_id": env["library_id"], "query": "ballet leap", "top_k": 5},
-                )
-                assert searched["status"] == "OK", searched
-                matched_hit = next(
-                    h for h in searched["result"]["hits"]
-                    if h["occurrence_id"] == binding["occurrence_id"]
-                    and h["window_fingerprint"] == window["window_fingerprint"]
-                )
-                swift_hit["search_receipt"] = matched_hit["search_receipt"]
-            finally:
-                service.client = None
-                search_client.close()
-                controller.close()
-
-        added = _bridge_call(
-            server,
-            "collection_add_window",
-            {"collection_id": col_id, "hit": swift_hit},
-        )
+        swift_hit = _swift_hit_payload(env)
+        # Unstaged payload without search_receipt fails closed; staged search binds canonical HitKey
+        _assert_unverified_window_add(server, col_id, swift_hit)
+        swift_hit["search_receipt"] = _stage_search_receipt_for_window(server, env, "ballet leap")
+        added = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": swift_hit})
         assert added["status"] == "OK", added
         ref = added["result"]["reference"]
-        assert set(ref) == _SAVED_WINDOW_REFERENCE_KEYS
-        assert set(ref["hit_key"]) == _HIT_KEY_FIELDS
-        manifest, sealed_identity = completed_generation(state / "index", env["library_id"], env["jobs"])
-        expected_q_sha = hashlib.sha256(b"ballet leap").hexdigest()
-        assert ref["original_query"] == "ballet leap"
-        assert ref["hit_key"]["query_sha256"] == expected_q_sha
-        assert ref["hit_key"]["query_id"] == f"q-{expected_q_sha[:16]}"
-        assert ref["hit_key"]["snapshot_sha256"] == manifest.sha256
-        assert ref["hit_key"]["generation_id"] == sealed_identity.video_generation_id
-        assert ref["hit_key"]["compatibility_sha256"] == compatibility_digest(sealed_identity)
+        _assert_canonical_hit_key_provenance(env, ref, "ballet leap")
         selection_id = ref["selection_id"]
 
         # 4. collection_list_references

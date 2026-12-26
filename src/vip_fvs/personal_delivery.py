@@ -311,24 +311,46 @@ class DeliveryService(LibraryManagement):
                             )
             raise ValueError("PLAYBACK_NOT_FOUND")
         result = super().desktop(operation, arguments)
-        if operation == "library_search" and isinstance(result, dict) and result.get("status") == "OK":
-            self._stage_search_result(arguments["query"], result)
-        if operation == "library_cancel" and "job_id" in arguments:
-            with self._active_lock:
-                live = self._active_live.get(arguments["job_id"])
-            if live is not None and getattr(live, "library_id", None) == arguments.get("library_id"):
-                active_req = getattr(getattr(live, "client", None), "active_request_id", None)
-                if active_req is not None:
-                    try:
-                        live.cancel_request(active_req)
-                    except PersonalModelExecutionError as exc:
-                        if exc.code != "CLIENT_CLOSED":
-                            raise
-        if operation == "library_status":
-            job = self.jobs.latest(arguments["library_id"])
-            if job and job.error_code:
-                result["error_code"] = job.error_code
+        return self._finalize_desktop_result(operation, arguments, result)
+
+    def _finalize_desktop_result(self, operation, arguments, result):
+        if operation == "library_search":
+            self._maybe_stage_search_result(arguments, result)
+        elif operation == "library_cancel":
+            self._cancel_active_live_request(arguments)
+        elif operation == "library_status":
+            self._attach_latest_job_error(arguments, result)
         return result
+
+    def _maybe_stage_search_result(self, arguments, result) -> None:
+        if isinstance(result, dict) and result.get("status") == "OK":
+            self._stage_search_result(arguments["query"], result)
+
+    def _find_active_live_for_cancel(self, arguments):
+        job_id = arguments.get("job_id")
+        if job_id is None:
+            return None
+        with self._active_lock:
+            live = self._active_live.get(job_id)
+        if live is None or getattr(live, "library_id", None) != arguments.get("library_id"):
+            return None
+        return live
+
+    def _cancel_active_live_request(self, arguments) -> None:
+        live = self._find_active_live_for_cancel(arguments)
+        active_req = getattr(getattr(live, "client", None), "active_request_id", None)
+        if active_req is None:
+            return
+        try:
+            live.cancel_request(active_req)
+        except PersonalModelExecutionError as exc:
+            if exc.code != "CLIENT_CLOSED":
+                raise
+
+    def _attach_latest_job_error(self, arguments, result) -> None:
+        job = self.jobs.latest(arguments["library_id"])
+        if job and job.error_code:
+            result["error_code"] = job.error_code
 
     def start(self, item):
         source = InventoryRoot.create(Path(item.root_path), item.library_id)
@@ -594,15 +616,22 @@ def _open_owner_log(path: Path):
     return os.fdopen(fd, "ab")
 
 
+def _binding_matches_hit_key(binding: dict, hit_key: object) -> bool:
+    return (
+        binding.get("occurrence_id") == hit_key.occurrence_id
+        and binding.get("source_revision_id") == hit_key.source_revision_id
+    )
+
+
+def _window_has_hit_binding(window: dict, hit_key: object) -> bool:
+    if window.get("window_fingerprint") != hit_key.window_fingerprint:
+        return False
+    return any(_binding_matches_hit_key(b, hit_key) for b in window.get("occurrence_bindings", ()))
+
+
 def _identity_has_window_binding(identity: object, hit_key: object) -> bool:
-    for window in getattr(identity, "expected_coverage", ()) or ():
-        if window.get("window_fingerprint") != hit_key.window_fingerprint:
-            continue
-        for binding in window.get("occurrence_bindings", ()):
-            if (binding.get("occurrence_id") == hit_key.occurrence_id
-                    and binding.get("source_revision_id") == hit_key.source_revision_id):
-                return True
-    return False
+    coverage = getattr(identity, "expected_coverage", ()) or ()
+    return any(_window_has_hit_binding(window, hit_key) for window in coverage)
 
 
 def _resolve_personal_library_id(service: DeliveryService, hit_key: object) -> str | None:

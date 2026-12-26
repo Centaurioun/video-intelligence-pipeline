@@ -33,13 +33,14 @@ def _error_code(resp: dict) -> str | None:
     return resp.get("error_code") or (resp.get("result") or {}).get("error_code")
 
 
-def _make_window(occ_id: str, rev_id: str, wf: str, ordinal: int, start_pts: int, end_pts: int) -> dict:
+def _make_window(occ_id: str, rev_id: str, wf: str, ordinal: int) -> dict:
+    start_pts = ordinal * 9000
     return {
         "window_fingerprint": wf,
         "expected_ordinal": ordinal,
         "stream_index": 0,
         "start_pts": start_pts,
-        "end_pts_exclusive": end_pts,
+        "end_pts_exclusive": start_pts + 9000,
         "timebase_num": 1,
         "timebase_den": 9000,
         "occurrence_bindings": ({"occurrence_id": occ_id, "source_revision_id": rev_id},),
@@ -51,11 +52,9 @@ def _make_generation(
     manifest_sha: str,
     generation_id: str,
     space_id: str = "space_v1",
-    policy_id: str = "policy_v1",
-    runtime_identity: str = "runtime_v1",
 ) -> tuple[SimpleNamespace, SimpleNamespace, SimpleNamespace]:
-    w1 = _make_window("occ_001", "srev_001", "b" * 64, 0, 0, 9000)
-    w2 = _make_window("occ_002", "srev_002", "d" * 64, 1, 9000, 18000)
+    w1 = _make_window("occ_001", "srev_001", "b" * 64, 0)
+    w2 = _make_window("occ_002", "srev_002", "d" * 64, 1)
     manifest = SimpleNamespace(
         sha256=manifest_sha,
         coverage_state="COMPLETE",
@@ -67,8 +66,8 @@ def _make_generation(
         video_generation_id=generation_id,
         video_revision_id="rev_001",
         video_space_id=space_id,
-        video_policy_id=policy_id,
-        runtime_identity=runtime_identity,
+        video_policy_id="policy_v1",
+        runtime_identity="runtime_v1",
         declared_inventory=(
             {"occurrence_id": "occ_001", "source_revision_id": "srev_001", "relative_path": "a.mp4", "source_sha256": "3" * 64},
             {"occurrence_id": "occ_002", "source_revision_id": "srev_002", "relative_path": "b.mp4", "source_sha256": "4" * 64},
