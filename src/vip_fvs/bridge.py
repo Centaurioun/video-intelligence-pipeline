@@ -450,53 +450,9 @@ class BridgeServer:
                 arguments.get("metadata_filter"),
             )
         if operation == "search_hybrid":
-            if type(arguments.get("query")) is not str:
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            top_k = arguments.get("top_k", 10)
-            per_query_top_k = arguments.get("per_query_top_k", 10)
-            if type(top_k) is not int or type(per_query_top_k) is not int:
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            if self._search_hybrid is None:
-                return {"status": "UNAVAILABLE", "error_code": "HYBRID_SEARCH_UNCONFIGURED", "candidates": []}
-            res = self._search_hybrid(
-                query=arguments["query"],
-                top_k=top_k,
-                per_query_top_k=per_query_top_k,
-            )
-            from .mcp_tools import _record_session_retrieval_hits
-            pt_snap = getattr(self._context, "point_metadata_snapshot", None)
-            pt_scope = getattr(pt_snap, "scope", None)
-            _record_session_retrieval_hits(
-                self._session_history,
-                query=arguments["query"],
-                response=res,
-                point_generation_id=getattr(pt_scope, "generation_id", None),
-                point_semantic_space_id=getattr(pt_scope, "semantic_space_id", None),
-            )
-            return _normalize_bridge_operation(res, operation)
+            return self._dispatch_search_hybrid(arguments)
         if operation == "search_video":
-            if type(arguments.get("query")) is not str:
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            top_k = arguments.get("top_k", 10)
-            if type(top_k) is not int:
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            if self._search_video is None:
-                return {"status": "UNAVAILABLE", "error_code": "VIDEO_SEARCH_UNCONFIGURED", "hits": []}
-            res = self._search_video(
-                query=arguments["query"],
-                top_k=top_k,
-            )
-            from .mcp_tools import _record_session_retrieval_hits
-            pt_snap = getattr(self._context, "point_metadata_snapshot", None)
-            pt_scope = getattr(pt_snap, "scope", None)
-            _record_session_retrieval_hits(
-                self._session_history,
-                query=arguments["query"],
-                response=res,
-                point_generation_id=getattr(pt_scope, "generation_id", None),
-                point_semantic_space_id=getattr(pt_scope, "semantic_space_id", None),
-            )
-            return _normalize_bridge_operation(res, operation)
+            return self._dispatch_search_video(arguments)
         if operation == "search_video_v2":
             if type(arguments.get("query")) is not str:
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
@@ -587,16 +543,7 @@ class BridgeServer:
                     res = {**res, "media_accept_snapshot": snapshot}
             return res
         if operation == "search_by_image":
-            reference_id = arguments.get("reference_id")
-            top_k = arguments.get("top_k", 10)
-            if type(reference_id) is not str or type(top_k) is not int or not 1 <= top_k <= 100:
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            if self._search_by_image is None:
-                return {"status": "UNAVAILABLE", "error_code": "IMAGE_REFERENCE_DISABLED", "hits": []}
-            return _normalize_bridge_operation(
-                self._search_by_image(reference_id=reference_id, top_k=top_k),
-                operation,
-            )
+            return self._dispatch_search_by_image(arguments)
         if operation == "search_by_video":
             reference_id = arguments.get("reference_id")
             top_k = arguments.get("top_k", 10)
@@ -692,13 +639,72 @@ class BridgeServer:
             return result
         if operation == "index_manager_reconcile":
             return self._desktop(lambda ws: ws.reconcile_index())
+        return self._dispatch_similarity(arguments)
+
+    def _record_point_retrieval_hits(self, query: str, response: dict[str, Any]) -> None:
+        from .mcp_tools import _record_session_retrieval_hits
+        pt_snap = getattr(self._context, "point_metadata_snapshot", None)
+        pt_scope = getattr(pt_snap, "scope", None)
+        _record_session_retrieval_hits(
+            self._session_history,
+            query=query,
+            response=response,
+            point_generation_id=getattr(pt_scope, "generation_id", None),
+            point_semantic_space_id=getattr(pt_scope, "semantic_space_id", None),
+        )
+
+    def _dispatch_search_hybrid(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        if type(arguments.get("query")) is not str:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        top_k = arguments.get("top_k", 10)
+        per_query_top_k = arguments.get("per_query_top_k", 10)
+        if type(top_k) is not int or type(per_query_top_k) is not int:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if self._search_hybrid is None:
+            return {"status": "UNAVAILABLE", "error_code": "HYBRID_SEARCH_UNCONFIGURED", "candidates": []}
+        res = self._search_hybrid(
+            query=arguments["query"],
+            top_k=top_k,
+            per_query_top_k=per_query_top_k,
+        )
+        self._record_point_retrieval_hits(arguments["query"], res)
+        return _normalize_bridge_operation(res, "search_hybrid")
+
+    def _dispatch_search_video(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        if type(arguments.get("query")) is not str:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        top_k = arguments.get("top_k", 10)
+        if type(top_k) is not int:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if self._search_video is None:
+            return {"status": "UNAVAILABLE", "error_code": "VIDEO_SEARCH_UNCONFIGURED", "hits": []}
+        res = self._search_video(
+            query=arguments["query"],
+            top_k=top_k,
+        )
+        self._record_point_retrieval_hits(arguments["query"], res)
+        return _normalize_bridge_operation(res, "search_video")
+
+    def _dispatch_search_by_image(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        reference_id = arguments.get("reference_id")
+        top_k = arguments.get("top_k", 10)
+        if type(reference_id) is not str or type(top_k) is not int or not 1 <= top_k <= 100:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if self._search_by_image is None:
+            return {"status": "UNAVAILABLE", "error_code": "IMAGE_REFERENCE_DISABLED", "hits": []}
+        return _normalize_bridge_operation(
+            self._search_by_image(reference_id=reference_id, top_k=top_k),
+            "search_by_image",
+        )
+
+    def _dispatch_similarity(self, arguments: dict[str, Any]) -> dict[str, Any]:
         if set(arguments) - _SIMILARITY_FIELDS or not {"candidate_ref", "mode"} <= set(arguments):
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         return _normalize_bridge_operation(
             self._similarity(
                 arguments["candidate_ref"], arguments["mode"], arguments.get("top_k", 5)
             ),
-            operation,
+            "similarity",
         )
 
     def _desktop(self, operation: Any) -> dict[str, Any]:
