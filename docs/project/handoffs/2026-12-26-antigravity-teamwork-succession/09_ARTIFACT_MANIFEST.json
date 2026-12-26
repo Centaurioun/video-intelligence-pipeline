@@ -302,9 +302,9 @@
   },
   "remote_artifacts": [
     {
-      "bytes": 4182,
+      "bytes": 4217,
       "path": "00_EXECUTIVE_HANDOFF.md",
-      "sha256": "b5ed973cb31a381454d08792607f2983e5a70572c94216bd459f0a165b781867"
+      "sha256": "8f23c15f106490c618457702469592f3027382be8ae360aa86672249994e5413"
     },
     {
       "bytes": 4546,

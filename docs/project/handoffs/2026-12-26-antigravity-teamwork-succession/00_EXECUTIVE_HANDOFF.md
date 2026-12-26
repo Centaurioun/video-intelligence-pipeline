@@ -4,7 +4,7 @@
 **Controller:** `VIP-COMP-ORCH-01`  
 **Owner directive:** `VIP-COMPLETION-OWNER-DIRECTIVE-002` (controlled quiescence), supplemented by `002A` (dual local/remote durability and Draft PR).  
 **Latest observed Architect ruling:** `VIP-COMPLETION-RUL-020`.  
-**Handoff time:** 2026-12-26 UTC; exact creation time appears in `09_ARTIFACT_MANIFEST.json`.
+**Handoff date:** 2026-12-26 UTC. Final remote verification is recorded in Draft PR #520 and the local post-publication receipt.
 
 ## Purpose and authority
 
