@@ -73,6 +73,9 @@ class SemanticSpace:
     embedding_dim: int
     dtype: str
     normalization: str
+    device_backend: str | None = None
+    precision_policy_id: str | None = None
+    precision_policy_version: int | None = None
 
 
 @dataclass(frozen=True)
@@ -186,9 +189,18 @@ def digest_image_preprocessing_assets(model_root: Path) -> str:
 # --------------------------------------------------------------------------
 
 
+def _space_payload(space: SemanticSpace) -> dict[str, object]:
+    """Serialize a SemanticSpace, omitting None optional V2 fields to preserve V1 hashes."""
+    payload = asdict(space)
+    for field in _V2_SPACE_FIELDS:
+        if payload[field] is None:
+            del payload[field]
+    return payload
+
+
 def semantic_space_id(space: SemanticSpace) -> str:
     """Deterministic 64-hex identity of a semantic space."""
-    return _sha256_bytes(canonical_json(asdict(space)).encode("utf-8"))
+    return _sha256_bytes(canonical_json(_space_payload(space)).encode("utf-8"))
 
 
 def generation_id_for(
@@ -253,7 +265,7 @@ def build_generation_spec(
 # fail-closed compatibility
 # --------------------------------------------------------------------------
 
-_SPACE_FIELDS: tuple[str, ...] = (
+_BASE_SPACE_FIELDS: tuple[str, ...] = (
     "model_identity",
     "frozen_revision",
     "weights_sha256",
@@ -264,6 +276,14 @@ _SPACE_FIELDS: tuple[str, ...] = (
     "dtype",
     "normalization",
 )
+
+_V2_SPACE_FIELDS: tuple[str, ...] = (
+    "device_backend",
+    "precision_policy_id",
+    "precision_policy_version",
+)
+
+_SPACE_FIELDS: tuple[str, ...] = _BASE_SPACE_FIELDS + _V2_SPACE_FIELDS
 
 
 def assert_same_space(expected: SemanticSpace, live: SemanticSpace) -> None:
@@ -287,7 +307,7 @@ def _manifest_payload(spec: GenerationSpec, committed_rows: int) -> dict[str, ob
         "schema_version": spec.schema_version,
         "generation_id": spec.generation_id,
         "space_id": spec.space_id,
-        "space": asdict(spec.space),
+        "space": _space_payload(spec.space),
         "sampling_policy_id": spec.sampling_policy_id,
         "sampling_policy_version": spec.sampling_policy_version,
         "sampling_interval_seconds": spec.sampling_interval_seconds,
@@ -363,15 +383,17 @@ def load_manifest(path: Path) -> dict[str, object]:
     return payload
 
 
-def validate_manifest_compatibility(
+def _assert_manifest_field_match(field: str, found: object, expected: object) -> None:
+    if found != expected or type(found) is not type(expected):
+        raise ValueError(
+            f"MANIFEST_MISMATCH:{field}:expected={expected!r}:found={found!r}"
+        )
+
+
+def _validate_manifest_scalars(
     manifest: Mapping[str, object], live: GenerationSpec
 ) -> None:
-    """Fail closed naming the first mismatched generation field.
-
-    The manifest is immutable semantic/sampling identity; it is deliberately not
-    an authority for crash recovery or the current append boundary.
-    """
-    scalars: tuple[tuple[str, object], ...] = (
+    scalars: list[tuple[str, object]] = [
         ("schema_version", live.schema_version),
         ("generation_id", live.generation_id),
         ("space_id", live.space_id),
@@ -379,9 +401,9 @@ def validate_manifest_compatibility(
         ("sampling_policy_version", live.sampling_policy_version),
         ("sampling_interval_seconds", live.sampling_interval_seconds),
         ("selected_stream_policy", live.selected_stream_policy),
-    )
+    ]
     if live.provenance_contract_version is not None:
-        scalars += (("provenance_contract_version", live.provenance_contract_version),)
+        scalars.append(("provenance_contract_version", live.provenance_contract_version))
     for field, expected in scalars:
         if field not in manifest:
             raise ValueError(f"MANIFEST_FIELD_MISSING:{field}")
@@ -390,18 +412,54 @@ def validate_manifest_compatibility(
                 f"MANIFEST_MISMATCH:{field}:expected={expected!r}:found={manifest[field]!r}"
             )
 
+
+def _validate_manifest_v2_space_field(
+    space: Mapping[str, object],
+    field: str,
+    expected_value: object,
+    schema_version: int,
+) -> None:
+    found = space.get(field)
+    if schema_version == 2 and found is None:
+        raise ValueError(f"MANIFEST_FIELD_MISSING:space.{field}")
+    if expected_value is not None and field not in space:
+        raise ValueError(f"MANIFEST_FIELD_MISSING:space.{field}")
+    if field in space or expected_value is not None:
+        _assert_manifest_field_match(field, found, expected_value)
+
+
+def validate_manifest_compatibility(
+    manifest: Mapping[str, object], live: GenerationSpec
+) -> None:
+    """Fail closed naming the first mismatched generation field.
+
+    The manifest is immutable semantic/sampling identity; it is deliberately not
+    an authority for crash recovery or the current append boundary.
+    """
+    _validate_manifest_scalars(manifest, live)
     space = manifest.get("space")
     if not isinstance(space, Mapping):
         raise ValueError("MANIFEST_SPACE_NOT_OBJECT")
-    for field in _SPACE_FIELDS:
+    for field in _BASE_SPACE_FIELDS:
         if field not in space:
             raise ValueError(f"MANIFEST_FIELD_MISSING:space.{field}")
-        expected_value = getattr(live.space, field)
-        if space[field] != expected_value:
-            raise ValueError(
-                f"MANIFEST_MISMATCH:{field}:"
-                f"expected={expected_value!r}:found={space[field]!r}"
-            )
+        _assert_manifest_field_match(field, space[field], getattr(live.space, field))
+    for field in _V2_SPACE_FIELDS:
+        _validate_manifest_v2_space_field(
+            space, field, getattr(live.space, field), live.schema_version
+        )
+
+
+def _validate_manifest_space_fields(
+    space_payload: Mapping[str, object], schema_version: int
+) -> None:
+    for field in _BASE_SPACE_FIELDS:
+        if field not in space_payload:
+            raise ValueError(f"MANIFEST_FIELD_MISSING:space.{field}")
+    if schema_version == 2:
+        for field in _V2_SPACE_FIELDS:
+            if space_payload.get(field) is None:
+                raise ValueError(f"MANIFEST_FIELD_MISSING:space.{field}")
 
 
 def generation_spec_from_manifest(manifest: Mapping[str, object]) -> GenerationSpec:
@@ -414,20 +472,24 @@ def generation_spec_from_manifest(manifest: Mapping[str, object]) -> GenerationS
     space_payload = manifest.get("space")
     if not isinstance(space_payload, Mapping):
         raise ValueError("MANIFEST_SPACE_NOT_OBJECT")
-    missing = [field for field in _SPACE_FIELDS if field not in space_payload]
-    if missing:
-        raise ValueError(f"MANIFEST_FIELD_MISSING:space.{missing[0]}")
+    schema_version = int(manifest["schema_version"])
+    _validate_manifest_space_fields(space_payload, schema_version)
+    precision_version = space_payload.get("precision_policy_version")
+    if precision_version is not None and type(precision_version) is not int:
+        raise ValueError("MANIFEST_FIELD_INVALID:space.precision_policy_version")
+    space_values = {field: space_payload.get(field) for field in _SPACE_FIELDS}
+    provenance_version = (
+        int(manifest["provenance_contract_version"])
+        if "provenance_contract_version" in manifest else None
+    )
     return GenerationSpec(
-        schema_version=int(manifest["schema_version"]),
+        schema_version=schema_version,
         generation_id=str(manifest["generation_id"]),
-        space=SemanticSpace(**{field: space_payload[field] for field in _SPACE_FIELDS}),
+        space=SemanticSpace(**space_values),
         space_id=str(manifest["space_id"]),
         sampling_policy_id=str(manifest["sampling_policy_id"]),
         sampling_policy_version=int(manifest["sampling_policy_version"]),
         sampling_interval_seconds=float(manifest["sampling_interval_seconds"]),
         selected_stream_policy=str(manifest["selected_stream_policy"]),
-        provenance_contract_version=(
-            int(manifest["provenance_contract_version"])
-            if "provenance_contract_version" in manifest else None
-        ),
+        provenance_contract_version=provenance_version,
     )

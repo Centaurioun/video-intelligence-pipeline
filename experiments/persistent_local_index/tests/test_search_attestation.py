@@ -1,6 +1,7 @@
 """Attestation verification tests for persistent_local_index.search.query_generation."""
 from __future__ import annotations
 
+from dataclasses import replace
 import hashlib
 from pathlib import Path
 import sqlite3
@@ -72,7 +73,7 @@ def _seed_synthetic_row(paths, spec, *, permit) -> None:
 
 def _build_receipt_payload(paths, spec, artifact_info: tuple) -> dict:
     artifacts, rows, vector_bytes = artifact_info
-    return {
+    payload = {
         "schema_version": spec.schema_version,
         "provenance_contract_version": 1,
         "artifact_revision": 1,
@@ -99,6 +100,11 @@ def _build_receipt_payload(paths, spec, artifact_info: tuple) -> dict:
         "committed_vector_bytes": vector_bytes,
         "artifacts": artifacts,
     }
+    if spec.schema_version == 2:
+        payload["device_backend"] = spec.space.device_backend
+        payload["precision_policy_id"] = spec.space.precision_policy_id
+        payload["precision_policy_version"] = spec.space.precision_policy_version
+    return payload
 
 
 def _write_valid_test_attestation(paths, spec) -> str:
@@ -125,9 +131,17 @@ def _write_valid_test_attestation(paths, spec) -> str:
 
 def _setup_attested_generation(tmp_path: Path, schema_version: int):
     base = make_spec()
+    space = base.space
+    if schema_version == 2:
+        space = replace(
+            space,
+            device_backend="pytorch-cpu",
+            precision_policy_id="siglip2-fp32-compute-fp32-output",
+            precision_policy_version=1,
+        )
     prov_ver = 1 if schema_version == 2 else None
     spec = build_generation_spec(
-        base.space,
+        space,
         sampling_interval_seconds=base.sampling_interval_seconds,
         schema_version=schema_version,
         provenance_contract_version=prov_ver,

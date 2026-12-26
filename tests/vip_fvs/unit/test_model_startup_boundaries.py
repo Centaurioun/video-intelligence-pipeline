@@ -335,6 +335,9 @@ def test_index_inputs_lazy_factory_v2_skips_load_when_unchanged_and_loads_once_o
         embedding_dim=EMBEDDING_DIM,
         dtype="float32",
         normalization="l2",
+        device_backend=profile.device_backend,
+        precision_policy_id=profile.precision_policy_id,
+        precision_policy_version=profile.precision_policy_version,
     )
     spec = build_generation_spec(space, schema_version=2, provenance_contract_version=1)
 

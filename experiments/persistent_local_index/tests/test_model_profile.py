@@ -405,3 +405,28 @@ def test_v2_base_authentic_text_contract_creates_distinct_space():
     space_authentic = profile_semantic_space(authentic)
     assert semantic_space_id(space_synthetic) != semantic_space_id(space_authentic)
     assert space_authentic.text_preprocessing_contract == "siglip2-base-224:text-authentic:v1"
+
+
+def test_profile_semantic_space_keeps_raw_image_digest_and_explicit_v2_fields():
+    from persistent_local_index import model_profile
+
+    assert not hasattr(model_profile, "_effective_image_preprocessing_digest")
+
+    v1 = _profile("vip-v1-siglip-base-224")
+    v1_space = profile_semantic_space(v1)
+    assert v1_space.image_preprocessing_digest == v1.image_preprocessing_digest
+    assert v1_space.device_backend is None
+    assert v1_space.precision_policy_id is None
+    assert v1_space.precision_policy_version is None
+
+    v2_cpu = replace(_profile("vip-v2-siglip2-base-224"), device_backend="pytorch-cpu")
+    v2_mps = replace(_profile("vip-v2-siglip2-base-224"), device_backend="pytorch-mps")
+    cpu_space = profile_semantic_space(v2_cpu)
+    mps_space = profile_semantic_space(v2_mps)
+    assert cpu_space.image_preprocessing_digest == v2_cpu.image_preprocessing_digest
+    assert mps_space.image_preprocessing_digest == v2_mps.image_preprocessing_digest
+    assert cpu_space.device_backend == "pytorch-cpu"
+    assert mps_space.device_backend == "pytorch-mps"
+    assert cpu_space.precision_policy_id == v2_cpu.precision_policy_id
+    assert cpu_space.precision_policy_version == v2_cpu.precision_policy_version
+    assert semantic_space_id(cpu_space) != semantic_space_id(mps_space)

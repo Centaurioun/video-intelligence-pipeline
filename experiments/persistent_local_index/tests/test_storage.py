@@ -743,8 +743,13 @@ def test_v2_partial_generation_is_preserved_and_not_resumed(tmp_path: Path):
 def test_low_level_v2_mutators_require_internal_write_permit(tmp_path: Path):
     import sqlite3
 
-    base = _spec()
-    v2 = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    v2_space = replace(
+        _space(),
+        device_backend="pytorch-cpu",
+        precision_policy_id="siglip2-fp32-compute-fp32-output",
+        precision_policy_version=1,
+    )
+    v2 = build_generation_spec(v2_space, schema_version=2, provenance_contract_version=1)
     paths = open_or_create_generation(
         tmp_path / "idx", v2, _v2_write_permit=_V2_WRITE_PERMIT
     )

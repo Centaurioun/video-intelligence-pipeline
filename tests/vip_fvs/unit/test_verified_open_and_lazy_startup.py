@@ -38,6 +38,9 @@ def _make_generation_spec() -> model_space.GenerationSpec:
         embedding_dim=EMBEDDING_DIM,
         dtype=EMBEDDING_DTYPE,
         normalization="l2",
+        device_backend="pytorch-cpu",
+        precision_policy_id="siglip2-fp32-compute-fp32-output",
+        precision_policy_version=1,
     )
     return build_generation_spec(space, schema_version=2, provenance_contract_version=1)
 

@@ -1,6 +1,7 @@
 """Synthetic adversarial tests for multi-source attestation enforcement and dispatch."""
 from __future__ import annotations
 
+from dataclasses import replace
 import hashlib
 from pathlib import Path
 import re
@@ -31,11 +32,11 @@ from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
 _PUBLIC_ERROR_CODE_RE = re.compile(r"\A[A-Z][A-Z0-9_:-]{0,119}\Z")
 
 
-def _make_runtime(embedder=None) -> CheckedLocalSemanticRuntime:
+def _make_runtime(embedder=None, semantic_space=None) -> CheckedLocalSemanticRuntime:
     return CheckedLocalSemanticRuntime(
         image_embedder=fake_image_embedder,
         text_embedder=embedder or fake_text_embedder,
-        semantic_space=fake_semantic_space(),
+        semantic_space=semantic_space or fake_semantic_space(),
         fake=True,
         runtime_identity="test-adversarial-att",
     )
@@ -82,6 +83,13 @@ def _write_canonical_json(directory: Path, payload: dict) -> str:
 def _seed_attested_index(tmp_path: Path, schema_version: int):
     clip, binding, manifest = _make_manifest(tmp_path)
     space = fake_semantic_space()
+    if schema_version == 2:
+        space = replace(
+            space,
+            device_backend="pytorch-cpu",
+            precision_policy_id="siglip2-fp32-compute-fp32-output",
+            precision_policy_version=1,
+        )
     spec = model_space.build_generation_spec(
         space,
         schema_version=schema_version,
@@ -155,6 +163,10 @@ def _seal_attestation(paths, spec) -> str:
         "source_sha256s": list(generation_provenance._complete_source_hashes(paths)),
         "committed_rows": rows, "committed_vector_bytes": vector_bytes, "artifacts": artifacts,
     }
+    if spec.schema_version == 2:
+        receipt["device_backend"] = spec.space.device_backend
+        receipt["precision_policy_id"] = spec.space.precision_policy_id
+        receipt["precision_policy_version"] = spec.space.precision_policy_version
     receipt_sha = _write_canonical_json(paths.root / "provenance" / "receipts", receipt)
     attestation = {
         "attestation_contract_version": 1, "generation_id": spec.generation_id,
@@ -184,7 +196,7 @@ def _make_hit(src: Path, sha: str) -> SimpleNamespace:
     )
 
 
-def _spy_embedder_and_scorer(monkeypatch):
+def _spy_embedder_and_scorer(monkeypatch, semantic_space=None):
     embed_calls: list[int] = []
     score_calls: list[int] = []
     orig_scores = pli_search._scores_for
@@ -198,7 +210,7 @@ def _spy_embedder_and_scorer(monkeypatch):
         return orig_scores(matrix, query_vec)
 
     monkeypatch.setattr(pli_search, "_scores_for", _scores)
-    return _make_runtime(_embed), embed_calls, score_calls
+    return _make_runtime(_embed, semantic_space=semantic_space), embed_calls, score_calls
 
 
 @pytest.mark.parametrize("schema_version", [1, 2])
@@ -209,7 +221,9 @@ def test_persistent_engine_enforces_attestation_before_scoring_end_to_end(
     index_root, manifest, spec, valid_digest, binding = _seed_attested_index(
         tmp_path, schema_version
     )
-    rt, embed_calls, score_calls = _spy_embedder_and_scorer(monkeypatch)
+    rt, embed_calls, score_calls = _spy_embedder_and_scorer(
+        monkeypatch, semantic_space=spec.space
+    )
     engine = _PinnedSpecPersistentEngine(spec)
     wrong_digest = ("e" if valid_digest[0] != "e" else "0") + valid_digest[1:]
 
@@ -248,11 +262,12 @@ def test_persistent_engine_preserves_v1_no_digest_and_rejects_v2_no_digest(
     v1_root, v1_manifest, v1_spec, _, _ = _seed_attested_index(tmp_path / "v1", 1)
     v2_root, v2_manifest, v2_spec, _, _ = _seed_attested_index(tmp_path / "v2", 2)
     rt, embed_calls, score_calls = _spy_embedder_and_scorer(monkeypatch)
+    v2_rt = replace(rt, semantic_space=v2_spec.space)
 
     with pytest.raises(ValueError, match="GENERATION_ATTESTATION_REQUIRED"):
         multi_source_retrieval.retrieve_multi_source(
             v2_root, v2_manifest, "red",
-            runtime=rt, semantic_space=rt.semantic_space,
+            runtime=v2_rt, semantic_space=v2_rt.semantic_space,
             engine=_PinnedSpecPersistentEngine(v2_spec),
             top_k=1, allow_verified_multi_occurrence_attribution=allow_multi,
             expected_attestation_sha256=None,

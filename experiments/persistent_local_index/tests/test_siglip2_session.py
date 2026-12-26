@@ -636,3 +636,35 @@ def test_caller_constructed_authentic_session_has_no_loader_capability(tmp_path:
     )
     assert session.authentic is True
     assert session.is_loader_issued is False
+
+
+def test_authentic_session_matches_space_validates_explicit_v2_runtime_fields(tmp_path: Path):
+    from dataclasses import replace
+    from persistent_local_index.model_profile import profile_semantic_space
+    from persistent_local_index.siglip2_native import (
+        _AUTHENTIC_SESSION_CAPABILITY,
+        authentic_session_matches_space,
+    )
+
+    profile = replace(
+        _siglip2_profile(device_backend="pytorch-cpu"),
+        precision_policy_id="siglip2-fp32-compute-fp32-output",
+        precision_policy_version=1,
+    )
+    session = AuthenticSiglip2Session(
+        profile=profile,
+        runtime_identity="siglip2-base-native-authentic:test:cpu",
+        model=None,
+        processor=None,
+        device="cpu",
+        model_root=tmp_path,
+        _loader_capability=_AUTHENTIC_SESSION_CAPABILITY,
+    )
+    space = profile_semantic_space(profile)
+    assert authentic_session_matches_space(session, space) is True
+    assert authentic_session_matches_space(session, replace(space, device_backend="pytorch-mps")) is False
+    assert authentic_session_matches_space(session, replace(space, device_backend=None)) is False
+    assert authentic_session_matches_space(
+        session, replace(space, precision_policy_id="siglip2-fp16-compute-fp32-output")
+    ) is False
+    assert authentic_session_matches_space(session, replace(space, precision_policy_version=2)) is False
