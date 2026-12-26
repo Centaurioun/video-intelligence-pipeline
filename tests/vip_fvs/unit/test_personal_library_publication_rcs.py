@@ -203,6 +203,7 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
             pub.search(tmp_path, "lib-1", None, bad_norm_client, "hello", top_k=2)
 
         res = pub.search(tmp_path, "lib-1", None, tie_client, "hello", top_k=2)
+        assert not matrix.flags.writeable
         assert res["generation"] == "b" * 64
         assert res["generation_id"] == "gen-1"
         assert res["revision_id"] == "rev-1"
@@ -510,7 +511,7 @@ def test_search_rejects_unbound_synthetic_client_and_unknown_or_mismatched_modes
         with pytest.raises(ValueError, match="LIBRARY_INDEX_PROFILE_MISMATCH"):
             pub.search(tmp_path, "lib-1", None, ProductionImageClient(), "hello", top_k=1)
 
-    for bad_mode in ("REAL_EG2", "UNKNOWN", None):
+    for bad_mode in ("REAL_EG2", "UNKNOWN", "", None):
         identity = _synthetic_identity(mode=bad_mode)
         with patch.object(pub, "completed_generation", return_value=(manifest, identity)):
             with pytest.raises(ValueError, match="LIBRARY_INDEX_PROFILE_MISMATCH"):
@@ -600,3 +601,17 @@ def test_search_rejects_forged_noncanonical_id_and_self_consistent_altered_space
         with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
             pub.search(tmp_path, "lib-1", None, valid_client, "hello", top_k=1)
     assert valid_client.calls == 0
+
+
+def test_search_rejects_empty_persisted_matrix_preserving_readonly_flag(tmp_path):
+    empty_matrix = np.empty((0, 2), dtype="<f4")
+    empty_matrix.setflags(write=False)
+    manifest = _synthetic_manifest()
+    identity = _synthetic_identity()
+    client = _BoundClient([1.0, 0.0])
+
+    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
+         patch.object(pub, "_matrix", return_value=empty_matrix):
+        with pytest.raises(ValueError, match="LIBRARY_VECTOR_INVALID"):
+            pub.search(tmp_path, "lib-1", None, client, "hello", top_k=1)
+    assert not empty_matrix.flags.writeable
