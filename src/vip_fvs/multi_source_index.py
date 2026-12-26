@@ -204,20 +204,29 @@ def _manifest_binding(
     }
 
 
-def _parse_binding_payload(raw: bytes) -> dict[str, Any]:
+def _load_binding_dict(raw: bytes) -> dict[str, Any]:
     try:
         binding = json.loads(raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
     if not isinstance(binding, dict):
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    return binding
+
+
+def _resolve_binding_schema_epoch(binding: Mapping[str, Any]) -> tuple[str, int]:
     schema_version = binding.get("schema_version")
-    if schema_version == _MANIFEST_BINDING_SCHEMA_V1 and set(binding) == _MANIFEST_BINDING_V1_KEYS:
-        epoch = 0
-    elif schema_version == _MANIFEST_BINDING_SCHEMA_V2 and set(binding) == _MANIFEST_BINDING_V2_KEYS:
-        epoch = _validate_binding_epoch(binding.get("binding_epoch"), min_epoch=0)
-    else:
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    keys = set(binding)
+    if schema_version == _MANIFEST_BINDING_SCHEMA_V1 and keys == _MANIFEST_BINDING_V1_KEYS:
+        return schema_version, 0
+    if schema_version == _MANIFEST_BINDING_SCHEMA_V2 and keys == _MANIFEST_BINDING_V2_KEYS:
+        return schema_version, _validate_binding_epoch(binding.get("binding_epoch"), min_epoch=0)
+    raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+
+
+def _parse_binding_payload(raw: bytes) -> dict[str, Any]:
+    binding = _load_binding_dict(raw)
+    schema_version, epoch = _resolve_binding_schema_epoch(binding)
     if not _has_valid_binding_strings(binding):
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
     return {

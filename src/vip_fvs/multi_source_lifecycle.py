@@ -173,6 +173,48 @@ def reconcile_multi_source_manifests(
 
 from .multi_source_state_lock import CAS_UNSET as _CAS_UNSET
 
+_BINDABLE_DISPOSITIONS = frozenset({
+    "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE",
+    "UNCHANGED", "REMOVED", "ALREADY_ABSENT",
+})
+
+
+def _reconciliation_plan_digest(plan: MultiSourceReconciliationPlan) -> str:
+    plan_body = [
+        {
+            "locator": op.locator,
+            "kind": op.kind,
+            "old_revision": getattr(op.previous_entry, "revision_id", None),
+            "old_digest": getattr(op.previous_entry, "source_sha256", None),
+            "new_revision": getattr(op.current_entry, "revision_id", None),
+            "new_digest": getattr(op.current_entry, "source_sha256", None),
+        }
+        for op in plan.operations
+    ]
+    return hashlib.sha256(
+        json.dumps(plan_body, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def _single_entry_manifest(entry: Any, schema_version: str) -> Any:
+    from .source_adapter import MultiSourceManifest
+
+    body = {
+        "locator": str(entry.source_path),
+        "revision_id": entry.revision_id,
+        "source_sha256": entry.source_sha256,
+    }
+    digest = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    return MultiSourceManifest((entry,), digest, schema_version=schema_version)
+
+
+def _is_reconciliation_bindable(result: MultiSourceReconciliationResult) -> bool:
+    return not result.deferred_removals and all(
+        item.disposition in _BINDABLE_DISPOSITIONS for item in result.dispositions
+    )
+
 
 def reconcile_multi_source_index(
     previous: Any,
@@ -193,27 +235,20 @@ def reconcile_multi_source_index(
     from .multi_source_index import (
         _bind_completed_manifest,
         _locked_binding_transaction,
+        _preflight_batch,
+        _preflight_source_bytes,
         index_multi_source_manifest,
     )
-    from .source_adapter import MultiSourceManifest
 
+    schema_version = getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1")
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
     if opted_in:
-        from .multi_source_index import _preflight_batch, _preflight_source_bytes
-        plan = plan_multi_source_reconciliation(previous, current)
-        plan_body = [{"locator": op.locator, "kind": op.kind,
-                      "old_revision": getattr(op.previous_entry, "revision_id", None),
-                      "old_digest": getattr(op.previous_entry, "source_sha256", None),
-                      "new_revision": getattr(op.current_entry, "revision_id", None),
-                      "new_digest": getattr(op.current_entry, "source_sha256", None)}
-                     for op in plan.operations]
-        plan_digest = hashlib.sha256(json.dumps(plan_body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        plan_digest = _reconciliation_plan_digest(plan_multi_source_reconciliation(previous, current))
         _preflight_batch(
             current.entries, attestations=synthetic_attestations,
             authorizations=synthetic_authorizations, operation="multi-source-reconcile",
             output_root=Path(index_root), manifest_digest=current.manifest_digest,
-            plan_digest=plan_digest,
-            schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
+            plan_digest=plan_digest, schema_version=schema_version,
         )
         _preflight_source_bytes(current.entries, authorize_source)
 
@@ -221,23 +256,12 @@ def reconcile_multi_source_index(
     if opted_in:
         # Generation setup is caller-controlled and may change a bound source.
         # Revalidate the full current batch before indexing or removals begin.
-        from .multi_source_index import _preflight_source_bytes
         _preflight_source_bytes(current.entries, authorize_source)
 
     def index_entry(entry: Any) -> Any:
         # The C02 API consumes a closed manifest snapshot. Preserve the exact
         # entry, and use a deterministic digest for this one-operation view.
-        body = {
-            "locator": str(entry.source_path),
-            "revision_id": entry.revision_id,
-            "source_sha256": entry.source_sha256,
-        }
-        digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        one = MultiSourceManifest(
-            (entry,),
-            digest,
-            schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
-        )
+        one = _single_entry_manifest(entry, schema_version)
         outcome = index_multi_source_manifest(
             one, index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
@@ -259,13 +283,7 @@ def reconcile_multi_source_index(
             generation_id=spec.generation_id,
             space_id=spec.space_id,
         )
-        if not result.deferred_removals and all(
-            item.disposition in {
-                "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE",
-                "UNCHANGED", "REMOVED", "ALREADY_ABSENT",
-            }
-            for item in result.dispositions
-        ):
+        if _is_reconciliation_bindable(result):
             _bind_completed_manifest(
                 current, index_root, spec.generation_id, spec.space_id,
                 expected_binding_epoch=tracked_epoch,

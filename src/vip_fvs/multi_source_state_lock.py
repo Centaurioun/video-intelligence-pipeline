@@ -37,6 +37,9 @@ CAS_UNSET: Any = object()
 _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
 _O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
+_DIR_OPEN_FLAGS = os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC
+_TEMP_OPEN_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_EXCL | _O_NOFOLLOW | _O_CLOEXEC
+_LOCK_OPEN_FLAGS = os.O_CREAT | os.O_RDWR | _O_NOFOLLOW | _O_CLOEXEC
 _LINK_ERRNOS = frozenset({errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)})
 
 _REGISTRY_GUARD = threading.Lock()
@@ -92,18 +95,18 @@ def _lstat_or_mkdir_dir(parent_fd: int, part: str, code_prefix: str) -> os.stat_
         raise ValueError(f"{code_prefix}_DIR_UNAVAILABLE") from exc
 
 
-def _open_dir_component_nofollow(parent_fd: int, part: str, code_prefix: str) -> int:
-    info = _lstat_or_mkdir_dir(parent_fd, part, code_prefix)
+def _assert_dir_mode(info: os.stat_result, code_prefix: str) -> None:
     if stat.S_ISLNK(info.st_mode):
         raise ValueError(f"{code_prefix}_SYMLINK_REFUSED")
     if not stat.S_ISDIR(info.st_mode):
         raise ValueError(f"{code_prefix}_NOT_DIRECTORY")
+
+
+def _open_dir_component_nofollow(parent_fd: int, part: str, code_prefix: str) -> int:
+    info = _lstat_or_mkdir_dir(parent_fd, part, code_prefix)
+    _assert_dir_mode(info, code_prefix)
     try:
-        return os.open(
-            part,
-            os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
-            dir_fd=parent_fd,
-        )
+        return os.open(part, _DIR_OPEN_FLAGS, dir_fd=parent_fd)
     except OSError as exc:
         if exc.errno in _LINK_ERRNOS:
             raise ValueError(f"{code_prefix}_SYMLINK_REFUSED") from exc
@@ -114,7 +117,7 @@ def ensure_dir_nofollow(path: str | Path, *, code_prefix: str = "STATE") -> Path
     """Validate existing path components without following symlinks and create missing dirs."""
     abs_dir = _validate_dir_syntax(path, code_prefix=code_prefix)
     parts = _macos_system_root_parts(abs_dir)
-    fd = os.open(os.sep, os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC)
+    fd = os.open(os.sep, _DIR_OPEN_FLAGS)
     try:
         for part in parts[1:]:
             child = _open_dir_component_nofollow(fd, part, code_prefix)
@@ -161,11 +164,10 @@ def _assert_optional_single_link_regular(
 def _create_temp_file_nofollow(
     parent_fd: int, temp_prefix: str, code_prefix: str
 ) -> tuple[int, str]:
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | _O_NOFOLLOW | _O_CLOEXEC
     for _ in range(10):
         candidate = f"{temp_prefix}{secrets.token_hex(12)}.tmp"
         try:
-            return os.open(candidate, flags, 0o600, dir_fd=parent_fd), candidate
+            return os.open(candidate, _TEMP_OPEN_FLAGS, 0o600, dir_fd=parent_fd), candidate
         except FileExistsError:
             continue
     raise FileExistsError(f"{code_prefix}_TEMP_EXHAUSTED")
@@ -223,12 +225,7 @@ def _journal_lock_path(journal_path: str | Path) -> Path:
 
 def _open_lock_fd_nofollow(parent_fd: int, leaf_name: str) -> int:
     try:
-        return os.open(
-            leaf_name,
-            os.O_CREAT | os.O_RDWR | _O_NOFOLLOW | _O_CLOEXEC,
-            0o600,
-            dir_fd=parent_fd,
-        )
+        return os.open(leaf_name, _LOCK_OPEN_FLAGS, 0o600, dir_fd=parent_fd)
     except OSError as exc:
         if exc.errno in _LINK_ERRNOS:
             raise ValueError("MULTI_SOURCE_LOCK_SYMLINK_REFUSED") from exc
