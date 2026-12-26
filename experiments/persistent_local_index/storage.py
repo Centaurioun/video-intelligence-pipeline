@@ -417,7 +417,14 @@ def _create_regular_artifact(directory_fd: int, name: str, mode: int = 0o600) ->
 
 
 def _validate_existing_artifact(directory_fd: int, name: str) -> bool:
-    """Inspect an existing regular generation artifact through its descriptor."""
+    """Inspect an existing regular generation artifact through its descriptor.
+
+    The caller has already validated the generation directory as effective-user
+    owned, non-group/world-writable and ACL-free. Its private namespace blocks
+    lower-trust users from reaching these names; same-UID mutation is outside
+    this custody claim. Artifacts are additionally required to be regular,
+    singly linked, effective-user owned and ACL-free.
+    """
     try:
         fd = os.open(
             name,
@@ -454,6 +461,13 @@ def _read_protected_manifest(paths: GenerationPaths) -> dict[str, object]:
         os.close(generation_fd)
 
 
+def _validate_generation_id(generation_id: str) -> None:
+    """Require the canonical single-component identity emitted by the schema."""
+    if (not isinstance(generation_id, str) or len(generation_id) != 64
+            or any(char not in "0123456789abcdef" for char in generation_id)):
+        raise ValueError("GENERATION_ID_INVALID")
+
+
 def open_or_create_generation(
     index_root: Path, spec: GenerationSpec, *, _v2_write_permit: object | None = None
 ) -> GenerationPaths:
@@ -461,8 +475,13 @@ def open_or_create_generation(
 
     The index root is explicitly supplied by the operator and is never inferred
     from the source-media tree.  An existing generation whose manifest pins a
-    different generation/space fails closed rather than being reused.
+    different generation/space fails closed rather than being reused. Manifest
+    temp-file replacement and SQLite pathname opens rely on the validated,
+    private generation namespace: its ACL-free 0700 custody prevents a
+    lower-trust user from traversing or replacing those names. Same-UID
+    mutation remains outside the security claim.
     """
+    _validate_generation_id(spec.generation_id)
     if spec.schema_version == 2 and _v2_write_permit is not _V2_WRITE_PERMIT:
         raise ValueError("V2_GENERATION_WRITE_GATE_REQUIRED")
     root_fd, index_root = _open_index_root(index_root, create=True)

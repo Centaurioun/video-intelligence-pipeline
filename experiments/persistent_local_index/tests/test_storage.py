@@ -686,8 +686,27 @@ def test_open_generation_refuses_vectors_hardlink_without_mutating_target(tmp_pa
 
     with pytest.raises(ValueError, match="INDEX_ARTIFACT_UNSAFE:vectors.f32"):
         open_or_create_generation(index_root, spec)
-
     assert sentinel.read_bytes() == original
+
+
+@pytest.mark.parametrize("generation_id", [
+    "..",
+    "../" + "a" * 61,
+    "/" + "a" * 63,
+    "a" * 63 + "/",
+    "A" * 64,
+    "a" * 63,
+])
+def test_invalid_generation_id_is_refused_before_filesystem_access(
+    tmp_path: Path, generation_id: str,
+):
+    index_root = tmp_path / "idx"
+    spec = replace(_spec(), generation_id=generation_id)
+
+    with pytest.raises(ValueError, match="GENERATION_ID_INVALID"):
+        open_or_create_generation(index_root, spec)
+
+    assert not index_root.exists()
 
 
 def test_existing_generation_with_missing_vectors_is_not_reinitialized(tmp_path: Path):
