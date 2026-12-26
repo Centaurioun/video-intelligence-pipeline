@@ -1,10 +1,12 @@
 """SQLite WAL storage, schema validation, corrupt-DB rebuild, and legacy migration for PersonalPreviewCache."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
 import sqlite3
+import uuid
 
 _PREVIEW_DB_SCHEMA_VERSION = 1
 _PREVIEW_DB_REQUIRED_INDEXES = frozenset({
@@ -306,3 +308,125 @@ def migrate_legacy_manifest(
             conn.executemany(INSERT_DERIVATIVE_SQL, rows)
         chmod_db_files_0600(db_path)
     _unlink_regular_quietly(legacy_path)
+
+
+@dataclass(frozen=True)
+class PreviewRecord:
+    derivative_id: str
+    library_id: str
+    generation_id: str
+    profile: str
+    render_sha256: str
+    size_bytes: int
+    rel_path: str
+    last_access_ns: int
+    width: int = 0
+    height: int = 0
+    pts: int = 0
+    timebase_num: int = 1
+    timebase_den: int = 1
+    window_fingerprint: str = ""
+    sample_id: str = ""
+
+
+def atomic_write_0600(target: Path, data: bytes) -> None:
+    """Atomically write bytes to target with 0o600 permissions and fsync."""
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    tmp = target.parent / f".tmp-{uuid.uuid4().hex}"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        view = memoryview(data)
+        while view:
+            written = os.write(fd, view)
+            view = view[written:]
+        os.fsync(fd)
+    except Exception:
+        os.close(fd)
+        _unlink_regular_quietly(tmp)
+        raise
+    else:
+        os.close(fd)
+    os.replace(tmp, target)
+
+
+def record_from_row(row: sqlite3.Row, *, last_access_override: int | None = None) -> PreviewRecord:
+    """Build a PreviewRecord from a SQLite derivatives row."""
+    return PreviewRecord(
+        derivative_id=str(row["derivative_id"]),
+        library_id=str(row["library_id"]),
+        generation_id=str(row["generation_id"]),
+        profile=str(row["profile"]),
+        render_sha256=str(row["render_sha256"]),
+        size_bytes=int(row["size_bytes"]),
+        rel_path=str(row["rel_path"]),
+        last_access_ns=int(last_access_override if last_access_override is not None else row["last_access_ns"]),
+        width=int(row["width"]),
+        height=int(row["height"]),
+        pts=int(row["pts"]),
+        timebase_num=int(row["timebase_num"]),
+        timebase_den=int(row["timebase_den"]),
+        window_fingerprint=str(row["window_fingerprint"]),
+        sample_id=str(row["sample_id"]),
+    )
+
+
+def record_to_db_tuple(rec: PreviewRecord) -> tuple:
+    """Convert a PreviewRecord to a SQLite parameter tuple for INSERT_DERIVATIVE_SQL."""
+    return (
+        rec.derivative_id,
+        rec.library_id,
+        rec.generation_id,
+        rec.profile,
+        rec.render_sha256,
+        rec.size_bytes,
+        rec.rel_path,
+        rec.last_access_ns,
+        rec.width,
+        rec.height,
+        rec.pts,
+        rec.timebase_num,
+        rec.timebase_den,
+        rec.window_fingerprint,
+        rec.sample_id,
+    )
+
+
+def prune_derivatives(
+    conn: sqlite3.Connection,
+    root: Path,
+    max_bytes: int,
+    current_generation: str,
+) -> list[str]:
+    """Deterministically evict derivatives above max_bytes (older gen -> SELECTED LRU -> CARD LRU)."""
+    total = int(conn.execute("SELECT COALESCE(SUM(size_bytes), 0) FROM derivatives").fetchone()[0])
+    if total <= max_bytes:
+        return []
+    rows = conn.execute(
+        """
+        SELECT derivative_id, rel_path, size_bytes
+        FROM derivatives
+        ORDER BY
+            CASE
+                WHEN generation_id != ? THEN 0
+                WHEN profile = 'SELECTED' THEN 1
+                ELSE 2
+            END ASC,
+            last_access_ns ASC,
+            derivative_id ASC
+        """,
+        (current_generation,),
+    ).fetchall()
+    evict_ids: list[str] = []
+    for row in rows:
+        if total <= max_bytes:
+            break
+        dev_id = str(row["derivative_id"])
+        _unlink_regular_quietly(root / str(row["rel_path"]))
+        total -= int(row["size_bytes"])
+        evict_ids.append(dev_id)
+    if evict_ids:
+        conn.executemany(
+            "DELETE FROM derivatives WHERE derivative_id = ?",
+            [(dev_id,) for dev_id in evict_ids],
+        )
+    return evict_ids

@@ -2,28 +2,30 @@
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
-import shutil
 import sqlite3
-import stat
 import subprocess
 import threading
 import time
-import uuid
 
 from PIL import Image
 
+from .personal_preview_extract import extract_raw_png, resolve_extract_source
 from .personal_preview_store import (
     INSERT_DERIVATIVE_SQL,
     UPDATE_ACCESS_NS_SQL,
+    PreviewRecord,
+    atomic_write_0600,
     chmod_db_files_0600,
     migrate_legacy_manifest,
     open_or_rebuild_db,
+    prune_derivatives,
+    record_from_row,
+    record_to_db_tuple,
 )
 
 PREVIEW_CACHE_MAX_BYTES = 256 << 20  # 256 MiB
@@ -103,107 +105,6 @@ def encode_bounded_preview(raw_bytes: bytes, profile: str = "CARD") -> bytes:
         return data
 
 
-@dataclass(frozen=True)
-class PreviewRecord:
-    derivative_id: str
-    library_id: str
-    generation_id: str
-    profile: str
-    render_sha256: str
-    size_bytes: int
-    rel_path: str
-    last_access_ns: int
-    width: int = 0
-    height: int = 0
-    pts: int = 0
-    timebase_num: int = 1
-    timebase_den: int = 1
-    window_fingerprint: str = ""
-    sample_id: str = ""
-
-
-def _record_from_entry(entry: dict) -> PreviewRecord:
-    return PreviewRecord(
-        derivative_id=str(entry["derivative_id"]),
-        library_id=str(entry["library_id"]),
-        generation_id=str(entry["generation_id"]),
-        profile=str(entry["profile"]),
-        render_sha256=str(entry["render_sha256"]),
-        size_bytes=int(entry["size_bytes"]),
-        rel_path=str(entry["rel_path"]),
-        last_access_ns=int(entry.get("last_access_ns", 0)),
-        width=int(entry.get("width", 0)),
-        height=int(entry.get("height", 0)),
-        pts=int(entry.get("pts", 0)),
-        timebase_num=int(entry.get("timebase_num", 1)),
-        timebase_den=int(entry.get("timebase_den", 1)),
-        window_fingerprint=str(entry.get("window_fingerprint", "")),
-        sample_id=str(entry.get("sample_id", "")),
-    )
-
-
-def _atomic_write_0600(target: Path, data: bytes) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    tmp = target.parent / f".tmp-{uuid.uuid4().hex}"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        view = memoryview(data)
-        while view:
-            written = os.write(fd, view)
-            view = view[written:]
-        os.fsync(fd)
-    except Exception:
-        os.close(fd)
-        try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
-        raise
-    else:
-        os.close(fd)
-    os.replace(tmp, target)
-
-
-def _record_from_row(row: sqlite3.Row, *, last_access_override: int | None = None) -> PreviewRecord:
-    return PreviewRecord(
-        derivative_id=str(row["derivative_id"]),
-        library_id=str(row["library_id"]),
-        generation_id=str(row["generation_id"]),
-        profile=str(row["profile"]),
-        render_sha256=str(row["render_sha256"]),
-        size_bytes=int(row["size_bytes"]),
-        rel_path=str(row["rel_path"]),
-        last_access_ns=int(last_access_override if last_access_override is not None else row["last_access_ns"]),
-        width=int(row["width"]),
-        height=int(row["height"]),
-        pts=int(row["pts"]),
-        timebase_num=int(row["timebase_num"]),
-        timebase_den=int(row["timebase_den"]),
-        window_fingerprint=str(row["window_fingerprint"]),
-        sample_id=str(row["sample_id"]),
-    )
-
-
-def _record_to_db_tuple(rec: PreviewRecord) -> tuple:
-    return (
-        rec.derivative_id,
-        rec.library_id,
-        rec.generation_id,
-        rec.profile,
-        rec.render_sha256,
-        rec.size_bytes,
-        rec.rel_path,
-        rec.last_access_ns,
-        rec.width,
-        rec.height,
-        rec.pts,
-        rec.timebase_num,
-        rec.timebase_den,
-        rec.window_fingerprint,
-        rec.sample_id,
-    )
-
-
 class PersonalPreviewCache:
     """Private per-library preview cache stored strictly outside sealed index/."""
 
@@ -273,14 +174,14 @@ class PersonalPreviewCache:
 
     def _persist_derivative_locked(self, rec: PreviewRecord, encoded: bytes) -> None:
         conn = self._ensure_conn_locked()
-        _atomic_write_0600(self.root / rec.rel_path, encoded)
+        atomic_write_0600(self.root / rec.rel_path, encoded)
         self._pending_access_ns.pop(rec.derivative_id, None)
         pending_updates = [(ts, dev_id) for dev_id, ts in self._pending_access_ns.items()]
         with conn:
             if pending_updates:
                 conn.executemany(UPDATE_ACCESS_NS_SQL, pending_updates)
                 self._pending_access_ns.clear()
-            conn.execute(INSERT_DERIVATIVE_SQL, _record_to_db_tuple(rec))
+            conn.execute(INSERT_DERIVATIVE_SQL, record_to_db_tuple(rec))
             if rec.generation_id not in self._generation_order:
                 self._generation_order.append(rec.generation_id)
             self._prune_locked(conn, current_generation=rec.generation_id)
@@ -359,7 +260,7 @@ class PersonalPreviewCache:
                 if target.is_file() and 0 < size_bytes <= PREVIEW_MAX_BYTES:
                     dev_id = str(row["derivative_id"])
                     records.append(
-                        _record_from_row(row, last_access_override=self._pending_access_ns.get(dev_id))
+                        record_from_row(row, last_access_override=self._pending_access_ns.get(dev_id))
                     )
             return records
 
@@ -389,46 +290,9 @@ class PersonalPreviewCache:
             return data
 
     def _prune_locked(self, conn: sqlite3.Connection, *, current_generation: str) -> None:
-        total = int(conn.execute("SELECT COALESCE(SUM(size_bytes), 0) FROM derivatives").fetchone()[0])
-        if total <= self.max_bytes:
-            return
-        # Deterministic eviction order:
-        # 1. Older generations first (oldest access first)
-        # 2. Current generation SELECTED (LRU)
-        # 3. Current generation CARD (LRU)
-        rows = conn.execute(
-            """
-            SELECT derivative_id, rel_path, size_bytes
-            FROM derivatives
-            ORDER BY
-                CASE
-                    WHEN generation_id != ? THEN 0
-                    WHEN profile = 'SELECTED' THEN 1
-                    ELSE 2
-                END ASC,
-                last_access_ns ASC,
-                derivative_id ASC
-            """,
-            (current_generation,),
-        ).fetchall()
-        evict_ids: list[tuple[str]] = []
-        for row in rows:
-            if total <= self.max_bytes:
-                break
-            dev_id = str(row["derivative_id"])
-            target = self.root / str(row["rel_path"])
-            try:
-                target.unlink(missing_ok=True)
-            except OSError:
-                pass
-            total -= int(row["size_bytes"])
+        evicted = prune_derivatives(conn, self.root, self.max_bytes, current_generation)
+        for dev_id in evicted:
             self._pending_access_ns.pop(dev_id, None)
-            evict_ids.append((dev_id,))
-        if evict_ids:
-            conn.executemany(
-                "DELETE FROM derivatives WHERE derivative_id = ?",
-                evict_ids,
-            )
 
 
 class PersonalPreviewService:
@@ -549,100 +413,6 @@ class PersonalPreviewService:
         raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
 
     @staticmethod
-    def _resolve_extract_source(root, entry) -> tuple[Path, str] | None:
-        rel = entry.relative_path
-        if not isinstance(rel, str) or not rel:
-            return None
-        rel_path = Path(rel)
-        if rel_path.is_absolute() or ".." in rel_path.parts:
-            return None
-        ffmpeg = os.environ.get("VIP_FFMPEG") or shutil.which("ffmpeg")
-        if not ffmpeg:
-            return None
-        return root.path / rel_path, ffmpeg
-
-    @staticmethod
-    def _build_ffmpeg_frame_cmd(ffmpeg: str, window: dict, target: str) -> list[str]:
-        start_pts = int(window["start_pts"])
-        tb_num = int(window["timebase_num"])
-        tb_den = int(window["timebase_den"])
-        seek_sec = max(0.0, (start_pts * tb_num) / float(tb_den))
-        stream_idx = int(window["stream_index"])
-        return [
-            ffmpeg, "-v", "error",
-            "-protocol_whitelist", "file",
-            "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
-            "-ss", f"{seek_sec:.6f}",
-            "-i", target,
-            "-map", f"0:{stream_idx}",
-            "-frames:v", "1",
-            "-f", "image2pipe",
-            "-vcodec", "png",
-            "pipe:1",
-        ]
-
-    @staticmethod
-    def _extract_via_staged_fallback(
-        fd: int,
-        stage_dir: Path,
-        expected_sha256: str,
-        build_cmd,
-    ) -> bytes | None:
-        from .personal_production import (
-            _record_staging_metric,
-            _stage_verified_clone_or_copy,
-        )
-
-        copy_dir, copy_path, method = _stage_verified_clone_or_copy(fd, stage_dir, expected_sha256)
-        try:
-            staged_stat = os.lstat(copy_path)
-            if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
-                return None
-            metric = "fclonefileat_fallbacks" if method == "fclonefileat" else "byte_copy_fallbacks"
-            _record_staging_metric(metric)
-            proc = subprocess.run(build_cmd(str(copy_path)), capture_output=True, timeout=15)
-            return proc.stdout if proc.returncode == 0 and proc.stdout else None
-        finally:
-            copy_dir.cleanup()
-
-    def _extract_raw_png(
-        self,
-        path: Path,
-        ffmpeg: str,
-        window: dict,
-        expected_sha256: str,
-    ) -> bytes | None:
-        from .personal_production import (
-            _assert_source_stable,
-            _open_pinned_source,
-            _record_staging_metric,
-            _verify_fd_sha256,
-        )
-
-        stage_dir = self.state / "stage"
-        stage_dir.mkdir(exist_ok=True, mode=0o700)
-        build_cmd = lambda target: self._build_ffmpeg_frame_cmd(ffmpeg, window, target)
-        fd, before = _open_pinned_source(path)
-        try:
-            _verify_fd_sha256(fd, expected_sha256)
-            os.lseek(fd, 0, os.SEEK_SET)
-            proc = subprocess.run(
-                build_cmd(f"/dev/fd/{fd}"),
-                capture_output=True,
-                timeout=15,
-                pass_fds=(fd,),
-            )
-            if proc.returncode == 0 and proc.stdout:
-                raw_png = proc.stdout
-                _record_staging_metric("dev_fd_hits")
-            else:
-                raw_png = self._extract_via_staged_fallback(fd, stage_dir, expected_sha256, build_cmd)
-            _assert_source_stable(fd, before)
-            return raw_png
-        finally:
-            os.close(fd)
-
-    @staticmethod
     def _store_extracted_profiles(
         cache: PersonalPreviewCache,
         spec: tuple,
@@ -680,13 +450,17 @@ class PersonalPreviewService:
         window: dict,
         entry,
     ) -> list[PreviewRecord] | None:
-        resolved = self._resolve_extract_source(root, entry)
+        resolved = resolve_extract_source(root, entry)
         if resolved is None:
             return None
         path, ffmpeg = resolved
         try:
             with cache._semaphore:
-                raw_png = self._extract_raw_png(path, ffmpeg, window, entry.sha256)
+                raw_png = extract_raw_png(
+                    self.state / "stage",
+                    (path, ffmpeg, window, entry.sha256),
+                    subprocess.run,
+                )
         except Exception:
             return None
         if not raw_png:
