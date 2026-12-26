@@ -81,6 +81,15 @@ def _legacy_json_numbers(value: Any) -> Any:
     return value
 
 
+def _normalize_bridge_operation(result: dict[str, Any], operation: str) -> dict[str, Any]:
+    """Return a shallow copy with canonical snake-case bridge operation when already present."""
+    if isinstance(result, dict) and "operation" in result:
+        normalized = dict(result)
+        normalized["operation"] = operation
+        return normalized
+    return result
+
+
 class BridgeServer:
     """Serialize allowlisted operations through one live discovery context."""
 
@@ -464,7 +473,7 @@ class BridgeServer:
                 point_generation_id=getattr(pt_scope, "generation_id", None),
                 point_semantic_space_id=getattr(pt_scope, "semantic_space_id", None),
             )
-            return res
+            return _normalize_bridge_operation(res, operation)
         if operation == "search_video":
             if type(arguments.get("query")) is not str:
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
@@ -487,7 +496,7 @@ class BridgeServer:
                 point_generation_id=getattr(pt_scope, "generation_id", None),
                 point_semantic_space_id=getattr(pt_scope, "semantic_space_id", None),
             )
-            return res
+            return _normalize_bridge_operation(res, operation)
         if operation == "search_video_v2":
             if type(arguments.get("query")) is not str:
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
@@ -584,7 +593,10 @@ class BridgeServer:
                 raise ValueError("BRIDGE_ARGUMENTS_INVALID")
             if self._search_by_image is None:
                 return {"status": "UNAVAILABLE", "error_code": "IMAGE_REFERENCE_DISABLED", "hits": []}
-            return self._search_by_image(reference_id=reference_id, top_k=top_k)
+            return _normalize_bridge_operation(
+                self._search_by_image(reference_id=reference_id, top_k=top_k),
+                operation,
+            )
         if operation == "search_by_video":
             reference_id = arguments.get("reference_id")
             top_k = arguments.get("top_k", 10)
@@ -682,8 +694,11 @@ class BridgeServer:
             return self._desktop(lambda ws: ws.reconcile_index())
         if set(arguments) - _SIMILARITY_FIELDS or not {"candidate_ref", "mode"} <= set(arguments):
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-        return self._similarity(
-            arguments["candidate_ref"], arguments["mode"], arguments.get("top_k", 5)
+        return _normalize_bridge_operation(
+            self._similarity(
+                arguments["candidate_ref"], arguments["mode"], arguments.get("top_k", 5)
+            ),
+            operation,
         )
 
     def _desktop(self, operation: Any) -> dict[str, Any]:

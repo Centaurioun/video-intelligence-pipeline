@@ -38,7 +38,7 @@ class BridgeWireFixtureTests(unittest.TestCase):
     def test_closure_cases_are_unique_single_line_contract_records(self):
         raw = (FIXTURES / "closure-cases.jsonl").read_bytes()
         lines = raw.splitlines(keepends=True)
-        self.assertEqual(len(lines), 9)
+        self.assertEqual(len(lines), 17)
         cases = [json.loads(line) for line in lines]
         names = [case["case"] for case in cases]
         self.assertEqual(len(names), len(set(names)))
@@ -55,10 +55,14 @@ class BridgeWireFixtureTests(unittest.TestCase):
                 else:
                     self.assertIsInstance(result, dict)
                     self.assertIsInstance(result.get("status"), str)
+                    if "operation" in case and "operation" in result:
+                        self.assertEqual(result["operation"], case["operation"])
             else:
                 self.assertIn(case["case"], {
                     "missing-inner-status", "non-string-inner-status", "coded-error-object-result",
                     "search-status-only-success", "error-without-code",
+                    "search-hybrid-unnormalized-operation", "search-video-unnormalized-operation",
+                    "search-by-image-unnormalized-operation", "similarity-unnormalized-operation",
                 })
 
 
