@@ -401,4 +401,191 @@ extension PersonalLibraryManagementTests {
             XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.invalidArguments))
         }
     }
+
+    func testPlaybackControllerPresentationMappingResultReportsEveryRefusalReason() {
+        func segment(_ sourceStart: Int64, _ targetStart: Int64, _ duration: Int64,
+                     targetDuration: Int64? = nil, isEmpty: Bool = false) -> PlaybackSegmentMapping {
+            PlaybackSegmentMapping(
+                isEmpty: isEmpty,
+                source: CMTimeRange(start: CMTime(value: sourceStart, timescale: 1000),
+                                    duration: CMTime(value: duration, timescale: 1000)),
+                target: CMTimeRange(start: CMTime(value: targetStart, timescale: 1000),
+                                    duration: CMTime(value: targetDuration ?? duration, timescale: 1000))
+            )
+        }
+
+        let valid = segment(1000, 0, 1000)
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTargetResult(CMTime(value: -1, timescale: 1000), segments: [valid]),
+            .failure(.invalidTimestamp)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTargetResult(.invalid, segments: [valid]),
+            .failure(.invalidTimestamp)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTargetResult(.indefinite, segments: [valid]),
+            .failure(.invalidTimestamp)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTargetResult(CMTime(value: 500, timescale: 1000), segments: []),
+            .failure(.emptySegments)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTargetResult(
+                CMTime(value: 500, timescale: 1000), segments: [segment(1000, 0, 1000, targetDuration: 0)]
+            ),
+            .failure(.invalidSegmentRange)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTargetResult(
+                CMTime(value: 500, timescale: 1000), segments: [segment(1000, 0, 0, targetDuration: 1000)]
+            ),
+            .failure(.invalidSegmentRange)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTargetResult(
+                CMTime(value: 500, timescale: 1000), segments: [segment(1000, 0, 1000, targetDuration: 900)]
+            ),
+            .failure(.durationMismatch)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTargetResult(
+                CMTime(value: 500, timescale: 1000), segments: [segment(1000, 0, 1000), segment(2000, 1100, 1000)]
+            ),
+            .failure(.timelineGapOrOverlap)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTargetResult(
+                CMTime(value: 500, timescale: 1000), segments: [segment(1000, 0, 1000), segment(2000, 900, 1000)]
+            ),
+            .failure(.timelineGapOrOverlap)
+        )
+        let leadingEmpty = PlaybackSegmentMapping(
+            isEmpty: true,
+            source: CMTimeRange(start: .zero, duration: .zero),
+            target: CMTimeRange(start: .zero, duration: CMTime(value: 1000, timescale: 1000))
+        )
+        let trailingMedia = segment(0, 1000, 1000)
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTargetResult(
+                CMTime(value: 500, timescale: 1000), segments: [leadingEmpty, trailingMedia]
+            ),
+            .failure(.unmappedOrEmptyTarget)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTargetResult(
+                CMTime(value: 2500, timescale: 1000), segments: [leadingEmpty, trailingMedia]
+            ),
+            .failure(.unmappedOrEmptyTarget)
+        )
+        let mapped = PlaybackController.mapPresentationTimeToTargetResult(
+            CMTime(value: 1500, timescale: 1000), segments: [leadingEmpty, trailingMedia]
+        )
+        XCTAssertEqual(mapped, .success(CMTime(value: 1500, timescale: 1000)))
+        XCTAssertEqual(
+            PlaybackController.mapPresentationTimeToTarget(
+                CMTime(value: 1500, timescale: 1000), segments: [leadingEmpty, trailingMedia]
+            ),
+            CMTime(value: 1500, timescale: 1000)
+        )
+    }
+
+    func testPlaybackControllerSourceOffsetMappingResultReportsEveryRefusalReason() {
+        let seg1 = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 0, timescale: 30), duration: CMTime(value: 60, timescale: 30)),
+            target: CMTimeRange(start: CMTime(value: 10, timescale: 30), duration: CMTime(value: 60, timescale: 30))
+        )
+        let emptySeg = PlaybackSegmentMapping(
+            isEmpty: true,
+            source: CMTimeRange(start: CMTime(value: 60, timescale: 30), duration: CMTime(value: 30, timescale: 30)),
+            target: CMTimeRange(start: CMTime(value: 70, timescale: 30), duration: CMTime(value: 30, timescale: 30))
+        )
+        let invalidSeg = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 0, timescale: 30), duration: .zero),
+            target: CMTimeRange(start: CMTime(value: 0, timescale: 30), duration: CMTime(value: 30, timescale: 30))
+        )
+        let warpedSeg = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 0, timescale: 30), duration: CMTime(value: 60, timescale: 30)),
+            target: CMTimeRange(start: CMTime(value: 0, timescale: 30), duration: CMTime(value: 50, timescale: 30))
+        )
+        let gappedSeg = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 65, timescale: 30), duration: CMTime(value: 30, timescale: 30)),
+            target: CMTimeRange(start: CMTime(value: 75, timescale: 30), duration: CMTime(value: 30, timescale: 30))
+        )
+        let overlappingSeg = PlaybackSegmentMapping(
+            isEmpty: false,
+            source: CMTimeRange(start: CMTime(value: 55, timescale: 30), duration: CMTime(value: 30, timescale: 30)),
+            target: CMTimeRange(start: CMTime(value: 65, timescale: 30), duration: CMTime(value: 30, timescale: 30))
+        )
+        let probe = CMTime(value: 30, timescale: 30)
+
+        XCTAssertEqual(
+            PlaybackController.mapSourceOffsetToTargetResult(CMTime(value: -1, timescale: 30), segments: [seg1]),
+            .failure(.invalidTimestamp)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapSourceOffsetToTargetResult(probe, segments: []),
+            .failure(.emptySegments)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapSourceOffsetToTargetResult(probe, segments: [seg1, emptySeg]),
+            .failure(.unmappedOrEmptyTarget)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapSourceOffsetToTargetResult(probe, segments: [invalidSeg]),
+            .failure(.invalidSegmentRange)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapSourceOffsetToTargetResult(probe, segments: [warpedSeg]),
+            .failure(.durationMismatch)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapSourceOffsetToTargetResult(probe, segments: [seg1, gappedSeg]),
+            .failure(.timelineGapOrOverlap)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapSourceOffsetToTargetResult(probe, segments: [seg1, overlappingSeg]),
+            .failure(.timelineGapOrOverlap)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapSourceOffsetToTargetResult(CMTime(value: 90, timescale: 30), segments: [seg1]),
+            .failure(.unmappedOrEmptyTarget)
+        )
+        XCTAssertEqual(
+            PlaybackController.mapSourceOffsetToTargetResult(probe, segments: [seg1]),
+            .success(CMTime(value: 40, timescale: 30))
+        )
+    }
+
+    @MainActor
+    func testPlaybackControllerSeekWhenReadyResultReportsMissingItemCancelledAndFailedItem() async {
+        let emptyPlayer = AVPlayer()
+        let missingResult = await PlaybackController.seekWhenReadyResult(player: emptyPlayer, to: .zero)
+        guard case .failure(.missingPlayerItem) = missingResult else {
+            return XCTFail("Expected .missingPlayerItem, got \(missingResult)")
+        }
+        let missingBool = await PlaybackController.seekWhenReady(player: emptyPlayer, to: .zero)
+        XCTAssertFalse(missingBool)
+
+        let preCancelledTask = Task { @MainActor in
+            let player = AVPlayer()
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await PlaybackController.seekWhenReadyResult(player: player, to: .zero)
+        }
+        let preCancelledResult = await preCancelledTask.value
+        guard case .failure(.cancelled) = preCancelledResult else {
+            return XCTFail("Expected .cancelled, got \(preCancelledResult)")
+        }
+
+        let failingPlayer = AVPlayer(playerItem: AVPlayerItem(url: URL(fileURLWithPath: "/nonexistent/vip-seek-fail.mov")))
+        let failedResult = await PlaybackController.seekWhenReadyResult(player: failingPlayer, to: .zero)
+        guard case .failure(.itemFailed) = failedResult else {
+            return XCTFail("Expected .itemFailed, got \(failedResult)")
+        }
+    }
 }
