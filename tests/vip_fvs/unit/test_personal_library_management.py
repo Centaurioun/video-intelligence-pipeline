@@ -121,6 +121,114 @@ def test_library_catalog_binds_published_generation(management, monkeypatch):
     assert catalog["generation"] == generation
 
 
+def _setup_catalog_bridge(management, monkeypatch, *, count=75):
+    import vip_fvs.personal_library_management as management_module
+    from vip_fvs.bridge import BridgeServer
+
+    service, folder = management
+    bridge = BridgeServer(object(), library_management=service)
+
+    def call(op, **args):
+        request = {
+            "protocol_version": 1,
+            "request_id": "test",
+            "operation": "library_" + op,
+            "arguments": args,
+        }
+        return json.loads(bridge.handle_line(json.dumps(request).encode()))
+
+    key = call("create", path=str(folder))["result"]["library_id"]
+    generation = "b" * 64
+    entries = tuple(
+        SimpleNamespace(
+            occurrence_id=f"occ-{idx:03d}",
+            source_revision_id=f"rev-{idx:03d}",
+            relative_path=f"clips/video_{idx:03d}.mp4",
+            sha256=f"{idx:064x}",
+        )
+        for idx in range(count)
+    )
+    manifest = SimpleNamespace(sha256=generation, included_occurrence_ids=tuple(e.occurrence_id for e in entries[:-1]))
+    inventory = SimpleNamespace(entries=entries)
+    monkeypatch.setattr(management_module, "completed_generation_with_inventory",
+                        lambda *_args: (manifest, object(), inventory))
+    return service, bridge, call, key, generation
+
+
+def test_library_catalog_pagination_and_targeted_occurrence_lookup(management, monkeypatch):
+    _, bridge, call, key, generation = _setup_catalog_bridge(management, monkeypatch)
+    try:
+        page = call("catalog", library_id=key, limit=10, offset=50)
+        assert page["status"] == "OK"
+        assert page["result"]["generation"] == generation
+        assert page["result"]["total"] == 75
+        assert page["result"]["offset"] == 50
+        assert [item["occurrence_id"] for item in page["result"]["items"]] == [f"occ-{i:03d}" for i in range(50, 60)]
+
+        targeted = call("catalog", library_id=key, occurrence_id="occ-074", limit=1, offset=0)
+        assert targeted["status"] == "OK"
+        assert targeted["result"]["generation"] == generation
+        assert targeted["result"]["total"] == 1
+        assert targeted["result"]["offset"] == 0
+        assert targeted["result"]["items"] == [{
+            "occurrence_id": "occ-074",
+            "source_revision_id": "rev-074",
+            "relative_path": "clips/video_074.mp4",
+            "source_sha256": f"{74:064x}",
+            "index_state": "EXCLUDED",
+        }]
+
+        indexed_hit = call("catalog", library_id=key, occurrence_id="occ-060", limit=1, offset=0)
+        assert indexed_hit["status"] == "OK"
+        assert indexed_hit["result"]["total"] == 1
+        assert indexed_hit["result"]["items"][0]["occurrence_id"] == "occ-060"
+        assert indexed_hit["result"]["items"][0]["index_state"] == "INDEXED"
+    finally:
+        bridge.close()
+
+
+def test_library_catalog_targeted_occurrence_missing_and_offset(management, monkeypatch):
+    _, bridge, call, key, generation = _setup_catalog_bridge(management, monkeypatch)
+    try:
+        missing = call("catalog", library_id=key, occurrence_id="occ-missing", limit=1, offset=0)
+        assert missing["status"] == "OK"
+        assert missing["result"]["generation"] == generation
+        assert missing["result"]["items"] == []
+        assert missing["result"]["total"] == 0
+        assert missing["result"]["offset"] == 0
+
+        past_offset = call("catalog", library_id=key, occurrence_id="occ-060", limit=1, offset=1)
+        assert past_offset["status"] == "OK"
+        assert past_offset["result"]["items"] == []
+        assert past_offset["result"]["total"] == 1
+        assert past_offset["result"]["offset"] == 1
+    finally:
+        bridge.close()
+
+
+def test_library_catalog_rejects_invalid_arguments_and_stays_off_mcp(management, monkeypatch):
+    service, bridge, call, key, _ = _setup_catalog_bridge(management, monkeypatch)
+    try:
+        for bad_args in (
+            {"occurrence_id": ""},
+            {"occurrence_id": "   "},
+            {"occurrence_id": None},
+            {"occurrence_id": 123},
+            {"occurrence_id": True},
+            {"occurrence_id": ["occ-060"]},
+            {"occurrence_id": "occ-060", "limit": 0},
+            {"occurrence_id": "occ-060", "limit": 101},
+            {"occurrence_id": "occ-060", "offset": -1},
+        ):
+            resp = call("catalog", library_id=key, **bad_args)
+            assert resp["status"] == "ERROR"
+            assert resp["error_code"] == "BRIDGE_ARGUMENTS_INVALID"
+
+        assert "library_catalog" not in service.mcp_handlers(frozenset({key}))
+    finally:
+        bridge.close()
+
+
 def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
     from vip_fvs import mcp_server
     import vip_fvs.personal_library_management as management_module
