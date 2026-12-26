@@ -156,6 +156,115 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
         exchangeRelease.signal()
     }
 
+    private func applyRequestIDOverride(_ chunks: [Data], requestID: String) -> [Data] {
+        let marker = Data("\"__VIP_REQUEST_ID__\"".utf8)
+        let replacement = Data("\"\(requestID)\"".utf8)
+        return chunks.map { chunk in
+            guard let range = chunk.range(of: marker) else { return chunk }
+            var bytes = chunk
+            bytes.replaceSubrange(range, with: replacement)
+            return bytes
+        }
+    }
+
+    private func defaultOperationFields(for operation: String) -> [String: Any] {
+        let fieldsByOperation: [String: [String: Any]] = [
+            "search": ["candidates": [Any]()],
+            "search_hybrid": ["candidates": [Any]()],
+            "search_video": ["hits": [Any]()],
+            "search_video_v2": ["hits": [Any]()],
+            "search_personal_local": ["hits": [Any]()],
+            "search_by_image": ["hits": [Any]()],
+            "search_by_video": ["hits": [Any]()],
+            "similarity": ["hits": [Any]()],
+            "inspect_visual_evidence": ["bundle": [String: Any](), "images": [Any]()],
+            "candidate_detail": ["candidate": [String: Any]()],
+            "source_playback": [
+                "availability": "AVAILABLE", "source_locator": "/fixture/source.mov",
+                "source_verification_state": "VERIFIED_AT_ADMISSION",
+                "playback_identity_continuity": "NOT_ESTABLISHED",
+            ],
+            "cached_preview": [
+                "availability": "AVAILABLE", "preview_kind": "CONTACT_SHEET", "preview_bytes_base64": "AQ==",
+            ],
+            "cached_preview_identity": [
+                "availability": "AVAILABLE", "preview_kind": "CONTACT_SHEET", "preview_bytes_base64": "AQ==",
+            ],
+            "library": ["sources": [Any](), "total": 0, "offset": 0],
+            "collection_list": ["collections": [Any]()],
+            "collection_detail": ["collection": [String: Any](), "selections": [Any]()],
+            "collection_list_references": ["references": [Any]()],
+            "collection_create": ["collection": [String: Any]()],
+            "collection_rename": ["collection": [String: Any]()],
+            "collection_add_candidate": ["selection": [String: Any]()],
+            "collection_add_window": ["reference": [String: Any]()],
+            "index_manager": [
+                "index_evidence_state": "NOT_VERIFIED", "source_count": 0,
+                "activation_state": "STATUS_ONLY", "mutation_capability": "UNAVAILABLE",
+            ],
+            "index_manager_reconcile": ["operation_count": 0, "complete_count": 0, "deferred_count": 0],
+            "source_identity_playback": [
+                "availability": "AVAILABLE", "source_locator": "/fixture/source.mov",
+                "occurrence_id": "occ-1", "occurrence_identity_state": "VERIFIED",
+                "custody_state": "PRESERVED", "source_revision_id": "rev-1",
+                "playback_identity_continuity": "NOT_ESTABLISHED",
+            ],
+        ]
+        return fieldsByOperation[operation] ?? [:]
+    }
+
+    private func personalLocalLibraryResponsePayload(
+        requestID: String, query: String, queryDigestOverride: String?
+    ) -> [String: Any] {
+        let queryHash = SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
+        return [
+            "query_id": "query-\(requestID)", "snapshot_sha256": String(repeating: "b", count: 64),
+            "query_sha256": queryDigestOverride ?? queryHash, "compatibility_sha256": String(repeating: "c", count: 64),
+            "hits": [[
+                "rank": 1, "score": 0.9, "generation_id": "g", "revision_id": "r", "row_id": 0,
+                "expected_ordinal": 0, "window_fingerprint": "w", "occurrence_id": "o",
+                "source_revision_id": "s", "source_sha256": String(repeating: "a", count: 64),
+                "stream_index": 0, "start_pts": 9_007_199_254_740_993,
+                "end_pts_exclusive": 9_007_199_254_741_993, "timebase_num": 1, "timebase_den": 1000,
+                "processor_receipt": ["processor_id": "fixture"], "policy": ["policy_id": "fixture"],
+                "evidence_class": "MATCHED", "binding_eligible": false,
+            ]],
+        ]
+    }
+
+    private func defaultResponseFrame(
+        operation: String, requestID: String, value: [String: Any],
+        config: BridgeLaunchConfiguration, queryDigestOverride: String?
+    ) throws -> Data {
+        let payload: [String: Any]
+        if operation == "media_accept_snapshot" {
+            payload = [
+                "status": "OK",
+                "query_id": (value["arguments"] as? [String: Any])?["query_id"] ?? "query",
+                "accepted_hit_count": 1,
+            ]
+        } else if operation == "search_personal_local_library",
+                  let arguments = value["arguments"] as? [String: Any],
+                  let query = arguments["query"] as? String {
+            payload = personalLocalLibraryResponsePayload(
+                requestID: requestID, query: query, queryDigestOverride: queryDigestOverride
+            )
+        } else {
+            let wireOperation = BridgeOperation(rawValue: operation)?.expectedPayloadOperation ?? operation
+            var base: [String: Any] = ["status": "OK", "operation": wireOperation, "configuration": config.executable]
+            for (key, fieldValue) in defaultOperationFields(for: operation) {
+                base[key] = fieldValue
+            }
+            if let arguments = value["arguments"] as? [String: Any], let query = arguments["query"] {
+                base["query"] = query
+            }
+            payload = base
+        }
+        return try JSONSerialization.data(withJSONObject: [
+            "protocol_version": 1, "request_id": requestID, "status": "OK", "result": payload,
+        ], options: [.sortedKeys]) + Data([0x0a])
+    }
+
     func writeRequest(_ request: Data, generation expectedGeneration: UUID) throws {
         guard let value = try JSONSerialization.jsonObject(with: request) as? [String: Any],
               let requestID = value["request_id"] as? String,
@@ -180,82 +289,12 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
             nextResponseChunks = nil
         }
         if let responseOverride {
-            responseChunks = responseOverride.map { chunk in
-                let marker = Data("\"__VIP_REQUEST_ID__\"".utf8)
-                let replacement = Data("\"\(requestID)\"".utf8)
-                guard let range = chunk.range(of: marker) else { return chunk }
-                var bytes = chunk
-                bytes.replaceSubrange(range, with: replacement)
-                return bytes
-            }
+            responseChunks = applyRequestIDOverride(responseOverride, requestID: requestID)
         } else {
-            var payload: [String: Any] = ["status": "OK", "operation": operation, "configuration": config.executable]
-            switch operation {
-            case "search", "search_hybrid": payload["candidates"] = []
-            case "search_video", "search_video_v2", "search_personal_local", "search_by_image", "search_by_video", "similarity":
-                payload["hits"] = []
-            case "inspect_visual_evidence": payload["bundle"] = [:]; payload["images"] = []
-            case "candidate_detail": payload["candidate"] = [:]
-            case "source_playback":
-                payload["availability"] = "AVAILABLE"; payload["source_locator"] = "/fixture/source.mov"
-                payload["source_verification_state"] = "VERIFIED_AT_ADMISSION"
-                payload["playback_identity_continuity"] = "NOT_ESTABLISHED"
-            case "cached_preview", "cached_preview_identity":
-                payload["availability"] = "AVAILABLE"; payload["preview_kind"] = "CONTACT_SHEET"
-                payload["preview_bytes_base64"] = "AQ=="
-            case "library": payload["sources"] = []; payload["total"] = 0; payload["offset"] = 0
-            case "collection_list": payload["collections"] = []
-            case "collection_detail": payload["collection"] = [:]; payload["selections"] = []
-            case "collection_list_references": payload["references"] = []
-            case "collection_create", "collection_rename": payload["collection"] = [:]
-            case "collection_add_candidate": payload["selection"] = [:]
-            case "collection_add_window": payload["reference"] = [:]
-            case "collection_remove_selection", "collection_remove_window": break
-            case "media_accept_snapshot":
-                payload["query_id"] = (value["arguments"] as? [String: Any])?["query_id"] ?? "query"
-                payload["accepted_hit_count"] = 1
-            case "index_manager":
-                payload["index_evidence_state"] = "NOT_VERIFIED"; payload["source_count"] = 0
-                payload["activation_state"] = "STATUS_ONLY"; payload["mutation_capability"] = "UNAVAILABLE"
-            case "index_manager_reconcile":
-                payload["operation_count"] = 0; payload["complete_count"] = 0; payload["deferred_count"] = 0
-            case "source_identity_playback":
-                payload["availability"] = "AVAILABLE"; payload["source_locator"] = "/fixture/source.mov"
-                payload["occurrence_id"] = "occ-1"; payload["occurrence_identity_state"] = "VERIFIED"
-                payload["custody_state"] = "PRESERVED"; payload["source_revision_id"] = "rev-1"
-                payload["playback_identity_continuity"] = "NOT_ESTABLISHED"
-            default: break
-            }
-            if let arguments = value["arguments"] as? [String: Any], let query = arguments["query"] {
-                payload["query"] = query
-            }
-            if operation == "media_accept_snapshot" {
-                payload = [
-                    "status": "OK",
-                    "query_id": (value["arguments"] as? [String: Any])?["query_id"] ?? "query",
-                    "accepted_hit_count": 1,
-                ]
-            } else if operation == "search_personal_local_library", let arguments = value["arguments"] as? [String: Any],
-               let query = arguments["query"] as? String {
-                let queryHash = SHA256.hash(data: Data(query.utf8)).map { String(format: "%02x", $0) }.joined()
-                payload = [
-                    "query_id": "query-\(requestID)", "snapshot_sha256": String(repeating: "b", count: 64),
-                    "query_sha256": queryDigestOverride ?? queryHash, "compatibility_sha256": String(repeating: "c", count: 64),
-                    "hits": [[
-                        "rank": 1, "score": 0.9, "generation_id": "g", "revision_id": "r", "row_id": 0,
-                        "expected_ordinal": 0, "window_fingerprint": "w", "occurrence_id": "o",
-                        "source_revision_id": "s", "source_sha256": String(repeating: "a", count: 64),
-                        "stream_index": 0, "start_pts": 9_007_199_254_740_993,
-                        "end_pts_exclusive": 9_007_199_254_741_993, "timebase_num": 1, "timebase_den": 1000,
-                        "processor_receipt": ["processor_id": "fixture"], "policy": ["policy_id": "fixture"],
-                        "evidence_class": "MATCHED", "binding_eligible": false,
-                    ]],
-                ]
-            }
-            let frame = try JSONSerialization.data(withJSONObject: [
-                "protocol_version": 1, "request_id": requestID, "status": "OK", "result": payload,
-            ], options: [.sortedKeys]) + Data([0x0a])
-            responseChunks = [frame]
+            responseChunks = [try defaultResponseFrame(
+                operation: operation, requestID: requestID, value: value,
+                config: config, queryDigestOverride: queryDigestOverride
+            )]
         }
         lock.unlock()
         if failAfterAccepting { throw BridgeError.processExited }
@@ -2679,7 +2718,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("tests/contracts/bridge_wire/closure-cases.jsonl"), encoding: .utf8)
         let lines = fixture.split(whereSeparator: \.isNewline)
-        XCTAssertEqual(lines.count, 9)
+        XCTAssertEqual(lines.count, 18)
         for line in lines {
             let record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
             let shouldPass = try XCTUnwrap(record["valid"] as? Bool)
@@ -4024,6 +4063,95 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertNil(validatedShortTmpDir(from: ["TMPDIR": "relative/tmp"]))
         XCTAssertNil(validatedShortTmpDir(from: ["TMPDIR": "/" + String(repeating: "a", count: 70)]))
         XCTAssertEqual(validatedShortTmpDir(from: ["TMPDIR": "/tmp"]), "/tmp")
+    }
+
+    func testBridgeOperationExpectedPayloadOperationMapping() {
+        XCTAssertEqual(BridgeOperation.search_personal_local_library.expectedPayloadOperation, "personal-local-library-search")
+        XCTAssertEqual(BridgeOperation.search_hybrid.expectedPayloadOperation, "query-point-hybrid")
+        XCTAssertEqual(BridgeOperation.search_video.expectedPayloadOperation, "query-video")
+        XCTAssertEqual(BridgeOperation.search_by_image.expectedPayloadOperation, "search-by-image")
+        XCTAssertEqual(BridgeOperation.similarity.expectedPayloadOperation, "SIMILARITY")
+        XCTAssertEqual(BridgeOperation.search.expectedPayloadOperation, "search")
+    }
+
+    private func makeWireOperationEnvelope(
+        requestID: String,
+        outerStatus: String,
+        innerStatus: String,
+        wireOperation: String?,
+        payloadKey: String
+    ) -> RawBridgeTransportEnvelope {
+        var result: [String: PersonalLocalJSONValue] = [
+            "status": .string(innerStatus),
+            payloadKey: .array([]),
+        ]
+        if let wireOperation {
+            result["operation"] = .string(wireOperation)
+        }
+        return RawBridgeTransportEnvelope(
+            protocol_version: 1,
+            request_id: requestID,
+            status: outerStatus,
+            error_code: nil,
+            result: .object(result)
+        )
+    }
+
+    func testResponseContractAcceptsRealPythonWireOperationLabels() throws {
+        let validCases: [(BridgeOperation, String, String, String, String)] = [
+            (.search_hybrid, "OK", "HYBRID", "query-point-hybrid", "candidates"),
+            (.search_hybrid, "NO_MATCH", "ABSTAIN", "query-point-hybrid", "candidates"),
+            (.search_video, "OK", "OK", "query-video", "hits"),
+            (.search_by_image, "OK", "OK", "search-by-image", "hits"),
+            (.similarity, "OK", "OK", "SIMILARITY", "candidates"),
+        ]
+        for (index, item) in validCases.enumerated() {
+            let (operation, outerStatus, innerStatus, wireOperation, payloadKey) = item
+            let envelope = makeWireOperationEnvelope(
+                requestID: "req-wire-ok-\(index)", outerStatus: outerStatus,
+                innerStatus: innerStatus, wireOperation: wireOperation, payloadKey: payloadKey
+            )
+            XCTAssertNoThrow(
+                try BridgeResponseContract.validate(envelope, operation: operation),
+                "Expected \(operation.rawValue) to accept wire operation \(wireOperation)"
+            )
+            let omitted = makeWireOperationEnvelope(
+                requestID: "req-wire-omitted-\(index)", outerStatus: outerStatus,
+                innerStatus: innerStatus, wireOperation: nil, payloadKey: payloadKey
+            )
+            XCTAssertNoThrow(
+                try BridgeResponseContract.validate(omitted, operation: operation),
+                "Expected \(operation.rawValue) to allow omitted payload operation"
+            )
+        }
+    }
+
+    func testResponseContractRejectsMismatchedPythonWireOperationLabels() throws {
+        let invalidCases: [(BridgeOperation, String, String, String, String)] = [
+            (.search_hybrid, "OK", "HYBRID", "search_hybrid", "candidates"),
+            (.search_hybrid, "OK", "HYBRID", "QUERY-POINT-HYBRID", "candidates"),
+            (.search_video, "OK", "OK", "search_video", "hits"),
+            (.search_video, "OK", "OK", "Query-Video", "hits"),
+            (.search_by_image, "OK", "OK", "search_by_image", "hits"),
+            (.search_by_image, "OK", "OK", "search-by-video", "hits"),
+            (.similarity, "OK", "OK", "similarity", "candidates"),
+            (.similarity, "OK", "OK", "different-operation", "candidates"),
+        ]
+        for (index, item) in invalidCases.enumerated() {
+            let (operation, outerStatus, innerStatus, wrongOperation, payloadKey) = item
+            let envelope = makeWireOperationEnvelope(
+                requestID: "req-wire-bad-\(index)", outerStatus: outerStatus,
+                innerStatus: innerStatus, wireOperation: wrongOperation, payloadKey: payloadKey
+            )
+            XCTAssertThrowsError(
+                try BridgeResponseContract.validate(envelope, operation: operation),
+                "Expected \(operation.rawValue) to reject mismatched wire operation \(wrongOperation)"
+            ) { error in
+                guard case BridgeError.invalidPayload = error else {
+                    return XCTFail("Expected BridgeError.invalidPayload for \(operation.rawValue), got \(error)")
+                }
+            }
+        }
     }
 
 }

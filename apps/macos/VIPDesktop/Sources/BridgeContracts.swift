@@ -160,6 +160,17 @@ enum BridgeOperation: String, CaseIterable {
                              "image_bytes_base64": .string, "image_byte_length": .integer]]
         }
     }
+
+    var expectedPayloadOperation: String {
+        switch self {
+        case .search_personal_local_library: "personal-local-library-search"
+        case .search_hybrid: "query-point-hybrid"
+        case .search_video: "query-video"
+        case .search_by_image: "search-by-image"
+        case .similarity: "SIMILARITY"
+        default: rawValue
+        }
+    }
 }
 
 enum BridgePayloadValueKind {
@@ -312,9 +323,9 @@ enum BridgeResponseContract {
                 guard case .object = scope else { throw BridgeError.invalidPayload }
             }
             if case .string(let payloadOperation)? = object["operation"] {
-                let expectedOperation = operation == .search_personal_local_library
-                    ? "personal-local-library-search" : operation.rawValue
-                guard payloadOperation == expectedOperation else { throw BridgeError.invalidPayload }
+                guard payloadOperation == operation.expectedPayloadOperation else {
+                    throw BridgeError.invalidPayload
+                }
             }
             try validateMediaPayload(operation, object)
         }
