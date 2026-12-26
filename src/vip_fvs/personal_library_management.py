@@ -26,6 +26,66 @@ _OPTIONAL_FIELDS = {
     "library_samples": {"limit", "offset"},
     "library_reconcile": {"execution_id"},
 }
+_SAMPLE_FIELDS = (
+    "window_fingerprint", "expected_ordinal", "stream_index",
+    "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
+)
+
+
+def _window_sample_sort_key(window):
+    return (
+        Fraction(window["start_pts"] * window["timebase_num"], window["timebase_den"]),
+        Fraction(window["end_pts_exclusive"] * window["timebase_num"], window["timebase_den"]),
+        window["expected_ordinal"],
+    )
+
+
+def _window_sample_payload(window):
+    return {field: window[field] for field in _SAMPLE_FIELDS}
+
+
+def _record_window_samples(window, target_keys, first_samples):
+    matching_pairs = [
+        pair
+        for binding in window.get("occurrence_bindings", ())
+        if (pair := (binding["occurrence_id"], binding["source_revision_id"])) in target_keys
+    ]
+    if not matching_pairs:
+        return
+    sort_key = _window_sample_sort_key(window)
+    earlier_pairs = [
+        pair for pair in matching_pairs
+        if pair not in first_samples or sort_key < first_samples[pair][0]
+    ]
+    if not earlier_pairs:
+        return
+    sample_payload = _window_sample_payload(window)
+    for pair in earlier_pairs:
+        first_samples[pair] = (sort_key, sample_payload)
+
+
+def _first_window_samples(identity, target_keys):
+    first_samples = {}
+    for window in getattr(identity, "expected_coverage", ()):
+        _record_window_samples(window, target_keys, first_samples)
+    return first_samples
+
+
+def _attach_catalog_preview_samples(identity, page):
+    if identity is None or not page:
+        return
+    target_keys = {
+        (item["occurrence_id"], item["source_revision_id"])
+        for item in page
+        if item["index_state"] == "INDEXED"
+    }
+    if not target_keys:
+        return
+    first_samples = _first_window_samples(identity, target_keys)
+    for item in page:
+        found = first_samples.get((item["occurrence_id"], item["source_revision_id"]))
+        if item["index_state"] == "INDEXED" and found is not None:
+            item["preview_sample"] = found[1]
 
 
 class LibraryManagement:
@@ -150,8 +210,9 @@ class LibraryManagement:
             offset = args.get("offset", 0)
             items = []
             generation = None
+            identity = None
             try:
-                manifest, _, inventory = completed_generation_with_inventory(self.index, key, self.jobs)
+                manifest, identity, inventory = completed_generation_with_inventory(self.index, key, self.jobs)
             except (FileNotFoundError, ValueError, OSError, TypeError, KeyError):
                 pass
             else:
@@ -166,8 +227,10 @@ class LibraryManagement:
                         index_state="INDEXED" if entry.occurrence_id in included else "EXCLUDED",
                     ))
             total = len(items)
+            page = items[offset:offset + limit]
+            _attach_catalog_preview_samples(identity, page)
             return dict(status="OK", library_id=key, generation=generation,
-                        items=items[offset:offset + limit], total=total, offset=offset)
+                        items=page, total=total, offset=offset)
         if op == "library_samples":
             self.validate_arguments(op, args, values=True)
             limit, offset = args.get("limit", 8), args.get("offset", 0)
