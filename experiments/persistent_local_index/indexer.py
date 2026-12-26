@@ -38,6 +38,13 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
+from persistent_local_index.generation_provenance import (
+    _assert_optional_regular_single_link,
+    _assert_regular_single_link,
+    _connect_db_ro_guarded,
+    _load_manifest_nofollow,
+    _validate_generation_tree_links,
+)
 from persistent_local_index.media import (
     make_thumbnail,
     probe_stream,
@@ -595,15 +602,21 @@ def _unchanged_inputs(
     input_path: Path, index_root: Path, spec: GenerationSpec, base_attestation_sha256: str | None,
 ) -> tuple[SourceIndexResult, ...] | None:
     """Return a read-only no-op result while holding the existing generation locks."""
-    paths = generation_paths(index_root / "generations" / spec.generation_id)
+    index_root = Path(index_root)
+    paths = _validate_generation_tree_links(index_root, spec, allow_missing_root=True)
     if not paths.manifest.is_file() or not paths.lock.is_file():
         return None
     if spec.schema_version == 2 and not base_attestation_sha256:
         return None
-    root_lock = (WriterLock.existing_shared(paths.root.parent / ".creation.lock")
+    creation_lock = paths.root.parent / ".creation.lock"
+    _assert_optional_regular_single_link(creation_lock, "CREATION_LOCK")
+    _assert_optional_regular_single_link(paths.lock, "WRITER_LOCK")
+    root_lock = (WriterLock.existing_shared(creation_lock)
                  if spec.schema_version == 2 else nullcontext())
     with root_lock, WriterLock.existing_shared(paths.lock):
-        validate_manifest_compatibility(load_manifest(paths.manifest), spec)
+        _validate_generation_tree_links(index_root, spec)
+        manifest = _load_manifest_nofollow(paths.manifest)
+        validate_manifest_compatibility(manifest, spec)
         if spec.schema_version == 2:
             from persistent_local_index.generation_provenance import verify_generation_attestation
             verify_generation_attestation(paths, base_attestation_sha256)
@@ -611,14 +624,19 @@ def _unchanged_inputs(
         # the existing writer path instead of treating the main file as current.
         if any(Path(str(paths.database) + suffix).exists() for suffix in ("-wal", "-shm")):
             return None
-        conn = connect_db(paths, readonly=True, immutable=True)
+        conn = _connect_db_ro_guarded(paths, immutable=True)
         try:
             rows, committed_bytes = read_committed_counts(conn)
             require_committed_geometry(rows, committed_bytes, _row_width_bytes(spec))
-            mirror = read_manifest_committed_rows(load_manifest(paths.manifest))
+            mirror = read_manifest_committed_rows(manifest)
             if mirror > rows:
                 raise ValueError(f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{rows}")
-            physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
+            try:
+                paths.vectors.lstat()
+            except FileNotFoundError:
+                physical = 0
+            else:
+                physical = _assert_regular_single_link(paths.vectors, "VECTORS").st_size
             if physical < committed_bytes:
                 raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
             # A stale mirror or excess tail needs the existing repair path.
@@ -783,15 +801,20 @@ def _index_generation_lock(
             return
 
     target = index_root / "generations" / spec.generation_id
+    if trusted_v2:
+        _validate_generation_tree_links(index_root, spec, allow_missing_root=True)
     if target.exists():
         if not (target / "manifest.json").is_file():
             raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
         if not base_attestation_sha256:
             raise ValueError("BASE_ATTESTATION_REQUIRED")
         generations = target.parent
-        root_lock = WriterLock.existing_exclusive(generations / ".creation.lock")
-        root_lock.__enter__()
+        creation_lock = generations / ".creation.lock"
         generation = generation_paths(target)
+        _assert_optional_regular_single_link(creation_lock, "CREATION_LOCK")
+        _assert_optional_regular_single_link(generation.lock, "WRITER_LOCK")
+        root_lock = WriterLock.existing_exclusive(creation_lock)
+        root_lock.__enter__()
         lock = WriterLock.existing_exclusive(generation.lock)
         lock_acquired = False
         try:
@@ -799,6 +822,7 @@ def _index_generation_lock(
             _reject_sibling_generation_with_other_space(generations, spec)
             lock.__enter__()
             lock_acquired = True
+            _validate_generation_tree_links(index_root, spec)
             from persistent_local_index.generation_provenance import verify_generation_attestation
             verified = verify_generation_attestation(generation, base_attestation_sha256)
             opened = _open_generation_after_checks(index_root, spec)
@@ -813,16 +837,23 @@ def _index_generation_lock(
     generations = index_root / "generations"
     _reject_sibling_generation_with_other_space(generations, spec)
     generations.mkdir(parents=True, exist_ok=True)
-    root_lock = WriterLock.blocking_exclusive(generations / ".creation.lock")
+    creation_lock = generations / ".creation.lock"
+    if trusted_v2:
+        _assert_optional_regular_single_link(creation_lock, "CREATION_LOCK")
+    root_lock = WriterLock.blocking_exclusive(creation_lock)
     root_lock.__enter__()
     target_lock = None
     try:
+        if trusted_v2:
+            _validate_generation_tree_links(index_root, spec, allow_missing_root=True)
         if target.exists():
             if trusted_v2 and not (target / "manifest.json").is_file():
                 raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
             if trusted_v2 and not base_attestation_sha256:
                 raise ValueError("BASE_ATTESTATION_REQUIRED")
             generation = generation_paths(target)
+            if trusted_v2:
+                _assert_optional_regular_single_link(generation.lock, "WRITER_LOCK")
             target_lock = (
                 WriterLock.existing_exclusive(generation.lock)
                 if trusted_v2 else WriterLock.blocking_exclusive(generation.lock)
@@ -837,6 +868,7 @@ def _index_generation_lock(
     verified = None
     try:
         if trusted_v2 and target.exists() and base_attestation_sha256:
+            _validate_generation_tree_links(index_root, spec)
             from persistent_local_index.generation_provenance import verify_generation_attestation
             verified = verify_generation_attestation(generation, base_attestation_sha256)
             generation = _open_generation_after_checks(index_root, spec)
