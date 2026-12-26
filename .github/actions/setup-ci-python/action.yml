@@ -1,0 +1,41 @@
+name: Setup CI Python and locked synthetic prerequisites
+description: >-
+  Provision Python, restore the uv cache keyed to uv.lock, and install
+  hash-verified ci-synthetic test prerequisites without model assets.
+
+inputs:
+  python-version:
+    description: Python version to provision (for example '3.11' or '3.14').
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python ${{ inputs.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Set up uv with lockfile-keyed cache
+      uses: astral-sh/setup-uv@v6
+      with:
+        enable-cache: true
+        cache-dependency-glob: uv.lock
+
+    - name: Install hash-verified ci-synthetic dependencies
+      shell: bash
+      run: |
+        set -euo pipefail
+        req_file="${RUNNER_TEMP}/ci-synthetic-requirements.txt"
+        uv export \
+          --locked \
+          --no-emit-project \
+          --no-default-groups \
+          --group ci-synthetic \
+          --format requirements.txt \
+          --output-file "${req_file}"
+        uv pip install \
+          --python "$(command -v python)" \
+          --require-hashes \
+          --no-deps \
+          -r "${req_file}"
