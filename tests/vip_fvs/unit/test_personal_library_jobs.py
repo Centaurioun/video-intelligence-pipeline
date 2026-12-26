@@ -232,3 +232,51 @@ def test_reconcile_interrupted_requires_exact_identity_and_preserves_checkpoints
     assert reconciled.completed_unit_ids == ("unit-1",)
     assert store.checkpoint_refs(job.job_id) == {"unit-1": "artifact-1"}
     store.close()
+
+
+def test_job_store_validates_pragmas_on_startup_and_supports_serialized_cross_thread_reads(
+    tmp_path,
+):
+    import asyncio
+    import sqlite3
+
+    db_path = tmp_path / "jobs.sqlite3"
+    lib_id = "lib_" + "9" * 32
+    initial = JobStore(db_path)
+    job = initial.create_job(lib_id, unit_ids=("unit-1", "unit-2"))
+    initial.close()
+
+    # Corrupt foreign key state directly to verify PRAGMA foreign_key_check runs on startup open
+    bad_db_path = tmp_path / "jobs_bad_fk.sqlite3"
+    bad_initial = JobStore(bad_db_path)
+    bad_initial.close()
+    raw = sqlite3.connect(bad_db_path)
+    raw.execute("PRAGMA foreign_keys=OFF")
+    raw.execute(
+        "INSERT INTO job_units(job_id, unit_id) VALUES('job_orphan', 'unit-orphan')"
+    )
+    raw.commit()
+    raw.close()
+    with pytest.raises(JobError, match="JOB_STORE_CORRUPT"):
+        JobStore(bad_db_path)
+
+    # Open on main thread and read from worker thread (asyncio.to_thread), observing external commits
+    reused = JobStore(db_path)
+    try:
+        first = asyncio.run(asyncio.to_thread(reused.latest, lib_id))
+        assert first is not None and first.job_id == job.job_id and first.state == "QUEUED"
+
+        external = JobStore(db_path)
+        try:
+            external.transition(job.job_id, "RUNNING", execution_id="exec-ext-1")
+            external.checkpoint(job.job_id, "unit-1", artifact_ref="art-1")
+        finally:
+            external.close()
+
+        second = asyncio.run(asyncio.to_thread(reused.latest, lib_id))
+        assert second is not None
+        assert second.state == "RUNNING"
+        assert second.completed_unit_ids == ("unit-1",)
+    finally:
+        reused.close()
+
