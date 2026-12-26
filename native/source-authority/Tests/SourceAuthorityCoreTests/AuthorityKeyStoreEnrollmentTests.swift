@@ -27,13 +27,31 @@ private final class EnrollmentTestHarness {
     var extractedKey = false
     var capturedTermHandler: (@convention(c) (Int32) -> Void)?
 
-    var failInstallOnSignal: Int32?
-    var deleteSucceeds = true
-    var useLiveFlagHooks = false
-    var onConfirm: ((EnrollmentTestHarness) throws -> Void)?
-    var onCreateKey: ((EnrollmentTestHarness) throws -> String)?
-    var onExtractPublicKey: ((EnrollmentTestHarness) throws -> Data)?
-    var onComputeFingerprint: ((EnrollmentTestHarness) throws -> String)?
+    let failInstallOnSignal: Int32?
+    let deleteSucceeds: Bool
+    let useLiveFlagHooks: Bool
+    let onConfirm: ((EnrollmentTestHarness) throws -> Void)?
+    let onCreateKey: ((EnrollmentTestHarness) throws -> String)?
+    let onExtractPublicKey: ((EnrollmentTestHarness) throws -> Data)?
+    let onComputeFingerprint: ((EnrollmentTestHarness) throws -> String)?
+
+    init(
+        failInstallOnSignal: Int32? = nil,
+        deleteSucceeds: Bool = true,
+        useLiveFlagHooks: Bool = false,
+        onConfirm: ((EnrollmentTestHarness) throws -> Void)? = nil,
+        onCreateKey: ((EnrollmentTestHarness) throws -> String)? = nil,
+        onExtractPublicKey: ((EnrollmentTestHarness) throws -> Data)? = nil,
+        onComputeFingerprint: ((EnrollmentTestHarness) throws -> String)? = nil
+    ) {
+        self.failInstallOnSignal = failInstallOnSignal
+        self.deleteSucceeds = deleteSucceeds
+        self.useLiveFlagHooks = useLiveFlagHooks
+        self.onConfirm = onConfirm
+        self.onCreateKey = onCreateKey
+        self.onExtractPublicKey = onExtractPublicKey
+        self.onComputeFingerprint = onComputeFingerprint
+    }
 
     var restoredSignals: [Int32] { restoredEntries.map(\.0) }
     var restoredFlags: [Int32] { restoredEntries.map(\.1) }
@@ -130,6 +148,11 @@ private final class EnrollmentTestHarness {
 
 @Suite(.serialized)
 struct AuthorityKeyStoreEnrollmentTests {
+    private static func signalDuringCreate(_ harness: EnrollmentTestHarness) -> String {
+        harness.terminated = true
+        return "created-key"
+    }
+
     @Test func enrollConfirmsBeforeCreatingKeyAndRestoresHandlersOnSuccess() throws {
         let harness = EnrollmentTestHarness()
         let enrolled = try harness.enroll()
@@ -153,80 +176,69 @@ struct AuthorityKeyStoreEnrollmentTests {
     }
 
     @Test func preCreationCancellationAndSignalCreateNoKey() {
-        let cancelHarness = EnrollmentTestHarness()
-        cancelHarness.onConfirm = { _ in throw AuthorityRefusal.cancelled }
-        cancelHarness.expectRefusal(.cancelled)
-        #expect(!cancelHarness.createdKey)
-
-        let signalHarness = EnrollmentTestHarness()
-        signalHarness.onConfirm = { $0.terminated = true }
-        signalHarness.expectRefusal(.cancelled)
-        #expect(!signalHarness.createdKey)
+        let actions: [(EnrollmentTestHarness) throws -> Void] = [
+            { _ in throw AuthorityRefusal.cancelled },
+            { $0.terminated = true },
+        ]
+        for action in actions {
+            let harness = EnrollmentTestHarness(onConfirm: action)
+            harness.expectRefusal(.cancelled)
+            #expect(!harness.createdKey)
+        }
     }
 
     @Test func signalDuringKeyCreationHandlesFailureAndSuccessRollback() {
-        let failedCreate = EnrollmentTestHarness()
-        failedCreate.onCreateKey = {
+        EnrollmentTestHarness(onCreateKey: {
             $0.terminated = true
             throw AuthorityRefusal.secureEnclaveUnavailable
-        }
-        failedCreate.expectRefusal(.cancelled)
+        }).expectRefusal(.cancelled)
 
-        let createdThenSignalled = EnrollmentTestHarness()
-        createdThenSignalled.onCreateKey = {
-            $0.terminated = true
-            return "created-key"
-        }
+        let createdThenSignalled = EnrollmentTestHarness(onCreateKey: Self.signalDuringCreate)
         createdThenSignalled.expectRefusal(.cancelled, deleted: [EnrollmentTestHarness.sampleKeyReference])
         #expect(!createdThenSignalled.extractedKey)
     }
 
     @Test func signalAndErrorsAfterCreationRollBackKey() {
-        let expectedDeleted = [EnrollmentTestHarness.sampleKeyReference]
+        let deleted = [EnrollmentTestHarness.sampleKeyReference]
 
-        let signalBeforePublish = EnrollmentTestHarness()
-        signalBeforePublish.onComputeFingerprint = {
+        EnrollmentTestHarness(onComputeFingerprint: {
             $0.terminated = true
             return EnrollmentTestHarness.sampleFingerprint
-        }
-        signalBeforePublish.expectRefusal(.cancelled, deleted: expectedDeleted)
+        }).expectRefusal(.cancelled, deleted: deleted)
 
-        let extractError = EnrollmentTestHarness()
-        extractError.onExtractPublicKey = { _ in throw AuthorityRefusal.invalidPublicKey }
-        extractError.expectRefusal(.invalidPublicKey, deleted: expectedDeleted)
+        EnrollmentTestHarness(onExtractPublicKey: { _ in
+            throw AuthorityRefusal.invalidPublicKey
+        }).expectRefusal(.invalidPublicKey, deleted: deleted)
 
-        let deleteFailed = EnrollmentTestHarness()
-        deleteFailed.deleteSucceeds = false
-        deleteFailed.onCreateKey = {
-            $0.terminated = true
-            return "created-key"
-        }
-        deleteFailed.expectRefusal(.keychainFailure, deleted: expectedDeleted)
+        EnrollmentTestHarness(
+            deleteSucceeds: false,
+            onCreateKey: Self.signalDuringCreate
+        ).expectRefusal(.keychainFailure, deleted: deleted)
     }
 
     @Test func sigactionInstallFailureFailsClosedAndRestoresPartialHandlers() {
-        let firstFailed = EnrollmentTestHarness()
-        firstFailed.failInstallOnSignal = SIGTERM
-        firstFailed.expectRefusal(.nativeCryptoFailure, restored: [])
-        #expect(!firstFailed.confirmed && !firstFailed.createdKey)
-
-        let secondFailed = EnrollmentTestHarness()
-        secondFailed.failInstallOnSignal = SIGINT
-        secondFailed.expectRefusal(.nativeCryptoFailure, restored: [SIGTERM])
-        #expect(!secondFailed.confirmed && !secondFailed.createdKey)
-        #expect(secondFailed.restoredFlags == [SIGTERM * 10])
+        let cases: [(signal: Int32, restored: [Int32], flags: [Int32])] = [
+            (SIGTERM, [], []),
+            (SIGINT, [SIGTERM], [SIGTERM * 10]),
+        ]
+        for entry in cases {
+            let harness = EnrollmentTestHarness(failInstallOnSignal: entry.signal)
+            harness.expectRefusal(.nativeCryptoFailure, restored: entry.restored)
+            #expect(!harness.confirmed && !harness.createdKey)
+            #expect(harness.restoredFlags == entry.flags)
+        }
     }
 
     @Test func directCHandlerCallbackSetsAtomicFlagAndTriggersRollback() {
         // Exercises the real `@convention(c)` handler's `sig_atomic_t` flag write via direct
         // synthetic callback invocation; does not prove real OS signal delivery or `/dev/tty` EINTR.
-        let harness = EnrollmentTestHarness()
-        harness.useLiveFlagHooks = true
-        harness.onCreateKey = {
-            $0.capturedTermHandler?(SIGTERM)
-            return "created-key"
-        }
-
+        let harness = EnrollmentTestHarness(
+            useLiveFlagHooks: true,
+            onCreateKey: {
+                $0.capturedTermHandler?(SIGTERM)
+                return "created-key"
+            }
+        )
         harness.expectRefusal(.cancelled, deleted: [EnrollmentTestHarness.sampleKeyReference])
         #expect(!EnrollmentSignalGuard.Hooks.live.hasReceivedSignal())
     }
