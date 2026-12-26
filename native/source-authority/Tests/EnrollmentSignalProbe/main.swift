@@ -6,83 +6,128 @@ import Foundation
 
 nonisolated(unsafe) private var priorSentinelSignal: sig_atomic_t = 0
 
-private let priorSentinelHandler: @convention(c) (Int32) -> Void = { signalNumber in
-    priorSentinelSignal = sig_atomic_t(signalNumber)
-}
-
 private enum ProbeFailure: Error {
     case liveHandlerNotInstalled
     case signalNotObserved
 }
 
 private struct SignalBaseline {
-    let mask: sigset_t
+    let previousThreadMask: sigset_t
+    let enrollmentMask: sigset_t
     let priorTerm: sigaction
     let priorInt: sigaction
 }
 
 private enum SignalInspection {
-    static func handlerAddress(_ action: sigaction) -> UInt {
+    static let priorSentinelHandler: @convention(c) (Int32) -> Void = { signalNumber in
+        priorSentinelSignal = sig_atomic_t(signalNumber)
+    }
+
+    static func handlerIdentity(_ action: sigaction) -> UInt {
+        if (action.sa_flags & SA_SIGINFO) != 0 {
+            guard let sigactionHandler = action.__sigaction_u.__sa_sigaction else { return 0 }
+            return unsafeBitCast(sigactionHandler, to: UInt.self)
+        }
         guard let handler = action.__sigaction_u.__sa_handler else { return 0 }
         return unsafeBitCast(handler, to: UInt.self)
     }
 
     static func configureBaseline() -> SignalBaseline? {
-        guard let mask = unblockTerminationSignals(),
-              let priorTerm = installSentinel(signalNumber: SIGTERM, flags: SA_RESTART),
-              let priorInt = installSentinel(signalNumber: SIGINT, flags: 0) else {
+        guard let masks = unblockTerminationSignals(),
+              let priorTerm = installSentinel(signalNumber: SIGTERM, flags: SA_RESTART, maskedSignal: SIGUSR1),
+              let priorInt = installSentinel(signalNumber: SIGINT, flags: 0, maskedSignal: SIGUSR2) else {
             return nil
         }
-        return SignalBaseline(mask: mask, priorTerm: priorTerm, priorInt: priorInt)
+        return SignalBaseline(
+            previousThreadMask: masks.previous,
+            enrollmentMask: masks.active,
+            priorTerm: priorTerm,
+            priorInt: priorInt
+        )
     }
 
-    static func unblockTerminationSignals() -> sigset_t? {
+    static func unblockTerminationSignals() -> (previous: sigset_t, active: sigset_t)? {
         var unblockSet = sigset_t()
-        _ = sigemptyset(&unblockSet)
-        _ = sigaddset(&unblockSet, SIGTERM)
-        _ = sigaddset(&unblockSet, SIGINT)
-        guard pthread_sigmask(SIG_UNBLOCK, &unblockSet, nil) == 0 else { return nil }
-        var baseline = sigset_t()
-        guard pthread_sigmask(SIG_SETMASK, nil, &baseline) == 0 else { return nil }
-        return areUnblocked(&baseline) ? baseline : nil
+        guard sigemptyset(&unblockSet) == 0,
+              sigaddset(&unblockSet, SIGTERM) == 0,
+              sigaddset(&unblockSet, SIGINT) == 0 else {
+            return nil
+        }
+        var previous = sigset_t()
+        guard pthread_sigmask(SIG_UNBLOCK, &unblockSet, &previous) == 0 else { return nil }
+        var active = sigset_t()
+        guard pthread_sigmask(SIG_SETMASK, nil, &active) == 0 else { return nil }
+        return areUnblocked(&active) ? (previous: previous, active: active) : nil
     }
 
     static func areUnblocked(_ mask: inout sigset_t) -> Bool {
         sigismember(&mask, SIGTERM) == 0 && sigismember(&mask, SIGINT) == 0
     }
 
-    static func installSentinel(signalNumber: Int32, flags: Int32) -> sigaction? {
+    static func signalMasksEqual(_ lhs: sigset_t, _ rhs: sigset_t) -> Bool {
+        var left = lhs
+        var right = rhs
+        for signalNumber in Int32(1)..<NSIG {
+            let inLeft = sigismember(&left, signalNumber)
+            let inRight = sigismember(&right, signalNumber)
+            guard inLeft >= 0, inRight >= 0, inLeft == inRight else {
+                return false
+            }
+        }
+        return true
+    }
+
+    static func installSentinel(
+        signalNumber: Int32,
+        flags: Int32,
+        maskedSignal: Int32
+    ) -> sigaction? {
         var action = sigaction()
-        _ = sigemptyset(&action.sa_mask)
+        guard sigemptyset(&action.sa_mask) == 0,
+              sigaddset(&action.sa_mask, maskedSignal) == 0 else {
+            return nil
+        }
         action.sa_flags = flags
         action.__sigaction_u.__sa_handler = priorSentinelHandler
         guard sigaction(signalNumber, &action, nil) == 0 else { return nil }
         var installed = sigaction()
         guard sigaction(signalNumber, nil, &installed) == 0 else { return nil }
+        var installedMask = installed.sa_mask
+        guard sigismember(&installedMask, maskedSignal) == 1 else { return nil }
         return installed
     }
 
     static func isLiveHandlerInstalled(signalNumber: Int32, prior: sigaction) -> Bool {
         var active = sigaction()
         guard sigaction(signalNumber, nil, &active) == 0 else { return false }
-        let activeAddress = handlerAddress(active)
+        let activeAddress = handlerIdentity(active)
         return (active.sa_flags & SA_RESTART) == 0
+            && (active.sa_flags & SA_SIGINFO) == 0
             && activeAddress != 0
             && activeAddress != 1
-            && activeAddress != handlerAddress(prior)
+            && activeAddress != handlerIdentity(prior)
+            && !signalMasksEqual(active.sa_mask, prior.sa_mask)
     }
 
     static func matchesInstalledAction(signalNumber: Int32, expected: sigaction) -> Bool {
         var current = sigaction()
         guard sigaction(signalNumber, nil, &current) == 0 else { return false }
         return current.sa_flags == expected.sa_flags
-            && handlerAddress(current) == handlerAddress(expected)
+            && handlerIdentity(current) == handlerIdentity(expected)
+            && signalMasksEqual(current.sa_mask, expected.sa_mask)
     }
 
-    static func currentMaskMatches(_ expected: sigset_t) -> Bool {
+    static func currentMaskMatches(_ expected: sigset_t, requireUnblocked: Bool = false) -> Bool {
         var current = sigset_t()
         guard pthread_sigmask(SIG_SETMASK, nil, &current) == 0 else { return false }
-        return current == expected && areUnblocked(&current)
+        guard signalMasksEqual(current, expected) else { return false }
+        return !requireUnblocked || areUnblocked(&current)
+    }
+
+    static func restoreAndVerifyThreadMask(_ expected: sigset_t) -> Bool {
+        var toRestore = expected
+        guard pthread_sigmask(SIG_SETMASK, &toRestore, nil) == 0 else { return false }
+        return currentMaskMatches(expected)
     }
 }
 
@@ -135,6 +180,11 @@ private final class ProbeState {
     func receiptDictionary(refusal: String, baseline: SignalBaseline) -> [String: String] {
         let handlersRestored = SignalInspection.matchesInstalledAction(signalNumber: SIGTERM, expected: baseline.priorTerm)
             && SignalInspection.matchesInstalledAction(signalNumber: SIGINT, expected: baseline.priorInt)
+        let enrollmentMaskPreserved = SignalInspection.currentMaskMatches(
+            baseline.enrollmentMask,
+            requireUnblocked: true
+        )
+        let previousThreadMaskRestored = SignalInspection.restoreAndVerifyThreadMask(baseline.previousThreadMask)
         return [
             "refusal": refusal,
             "confirmed": String(confirmed),
@@ -144,7 +194,8 @@ private final class ProbeState {
             "computedFingerprint": String(computedFingerprint),
             "deletedKeys": deletedKeys.joined(separator: ","),
             "priorHandlersRestored": String(handlersRestored),
-            "signalMaskRestored": String(SignalInspection.currentMaskMatches(baseline.mask)),
+            "signalMaskRestored": String(enrollmentMaskPreserved),
+            "previousThreadMaskRestored": String(previousThreadMaskRestored),
             "liveFlagResetAfterExit": String(!EnrollmentSignalGuard.Hooks.live.hasReceivedSignal()),
             "priorSentinelInvoked": String(priorSentinelSignal != 0),
         ]

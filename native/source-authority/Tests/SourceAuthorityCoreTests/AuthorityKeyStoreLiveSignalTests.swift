@@ -29,6 +29,7 @@ struct AuthorityKeyStoreLiveSignalTests {
             "deletedKeys": "vip.source-authority.owner.00000000-0000-4000-8000-000000000002",
             "priorHandlersRestored": "true",
             "signalMaskRestored": "true",
+            "previousThreadMaskRestored": "true",
             "liveFlagResetAfterExit": "true",
             "priorSentinelInvoked": "false",
         ])
