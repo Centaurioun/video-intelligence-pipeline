@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
-from .multi_source_lifecycle import plan_multi_source_reconciliation
+from .multi_source_lifecycle import _PreflightOptions, plan_multi_source_reconciliation
 from .multi_source_state_lock import (
     DEFAULT_MAX_STATE_BYTES,
     MultiSourceStateLock,
@@ -18,8 +18,10 @@ from .multi_source_state_lock import (
 
 SCHEMA = "vip_fvs.multi_source_run_journal.v1"
 DEFAULT_MAX_JOURNAL_BYTES = DEFAULT_MAX_STATE_BYTES
-_TOP_KEYS = {"schema", "previous_manifest_digest", "current_manifest_digest", "generation_id", "space_id", "operations"}
-_OP_KEYS = {"operation_id", "action", "locator", "old_digest", "old_revision", "new_digest", "new_revision", "state", "error"}
+_TOP_KEYS = frozenset({"schema", "previous_manifest_digest", "current_manifest_digest", "generation_id", "space_id", "operations"})
+_OP_KEYS = frozenset({"operation_id", "action", "locator", "old_digest", "old_revision", "new_digest", "new_revision", "state", "error"})
+_IDENTITY_OP_KEYS = frozenset(_OP_KEYS - {"state", "error"})
+_VALID_OP_STATES = frozenset({"PENDING", "COMPLETE", "FAILED", "DEFERRED"})
 
 
 @contextmanager
@@ -35,14 +37,40 @@ def _journal_lock(path: Path) -> Iterator[MultiSourceStateLock]:
         lock.__exit__(None, None, None)
 
 
+def _operation_identity_matches(saved: Mapping[str, Any], derived: OperationRecord) -> bool:
+    expected = derived.to_dict()
+    return all(saved[key] == expected[key] for key in _IDENTITY_OP_KEYS)
+
+
 def _validate_saved_operation(saved: Any, derived: OperationRecord) -> OperationRecord:
     if not isinstance(saved, dict) or set(saved) != _OP_KEYS:
         raise ValueError("operation closed schema mismatch")
-    if any(saved[key] != derived.to_dict()[key] for key in _OP_KEYS - {"state", "error"}):
+    if not _operation_identity_matches(saved, derived):
         raise ValueError("operation identity mismatch")
-    if saved["state"] not in {"PENDING", "COMPLETE", "FAILED", "DEFERRED"}:
+    if saved["state"] not in _VALID_OP_STATES:
         raise ValueError("invalid operation state")
     return OperationRecord(**saved)
+
+
+def _decode_journal_document(raw_bytes: bytes) -> dict[str, Any]:
+    raw = json.loads(raw_bytes.decode("utf-8"))
+    if not isinstance(raw, dict) or set(raw) != _TOP_KEYS or raw.get("schema") != SCHEMA:
+        raise ValueError("closed schema mismatch")
+    return raw
+
+
+def _verify_journal_document(
+    raw: Mapping[str, Any],
+    expected: Sequence[OperationRecord],
+    identity: tuple[str, str, str, str],
+) -> list[Any]:
+    found = (raw["previous_manifest_digest"], raw["current_manifest_digest"], raw["generation_id"], raw["space_id"])
+    if found != identity:
+        raise JournalRefusal("journal identity mismatch")
+    saved_ops = raw["operations"]
+    if not isinstance(saved_ops, list) or len(saved_ops) != len(expected):
+        raise ValueError("operation set mismatch")
+    return saved_ops
 
 
 def _parse_journal_operations(
@@ -51,18 +79,21 @@ def _parse_journal_operations(
     identity: tuple[str, str, str, str],
 ) -> list[OperationRecord]:
     try:
-        raw = json.loads(raw_bytes.decode("utf-8"))
-        if not isinstance(raw, dict) or set(raw) != _TOP_KEYS or raw.get("schema") != SCHEMA:
-            raise ValueError("closed schema mismatch")
-        found = (raw["previous_manifest_digest"], raw["current_manifest_digest"], raw["generation_id"], raw["space_id"])
-        if found != identity:
-            raise JournalRefusal("journal identity mismatch")
-        if not isinstance(raw["operations"], list) or len(raw["operations"]) != len(expected):
-            raise ValueError("operation set mismatch")
-        return [_validate_saved_operation(saved, derived) for saved, derived in zip(raw["operations"], expected)]
+        raw = _decode_journal_document(raw_bytes)
+        saved_ops = _verify_journal_document(raw, expected, identity)
+        return [_validate_saved_operation(saved, derived) for saved, derived in zip(saved_ops, expected)]
     except JournalRefusal:
         raise
     except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
+        raise JournalRefusal(f"invalid journal: {exc}") from exc
+
+
+def _read_journal_bytes_optional(target: Path) -> bytes | None:
+    try:
+        return read_regular_file_bytes(target, max_bytes=DEFAULT_MAX_JOURNAL_BYTES, code_prefix="JOURNAL")
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
         raise JournalRefusal(f"invalid journal: {exc}") from exc
 
 
@@ -71,14 +102,9 @@ def _load_or_initialize_operations(
     expected: list[OperationRecord],
     identity: tuple[str, str, str, str],
 ) -> tuple[list[OperationRecord], bool]:
-    try:
-        raw_bytes = read_regular_file_bytes(
-            target, max_bytes=DEFAULT_MAX_JOURNAL_BYTES, code_prefix="JOURNAL"
-        )
-    except FileNotFoundError:
+    raw_bytes = _read_journal_bytes_optional(target)
+    if raw_bytes is None:
         return expected, True
-    except (OSError, ValueError) as exc:
-        raise JournalRefusal(f"invalid journal: {exc}") from exc
     return _parse_journal_operations(raw_bytes, expected, identity), False
 
 
@@ -133,29 +159,16 @@ class MultiSourceRunJournal:
     _preflight_output_root: Path | None = field(default=None, repr=False)
 
     def _require_fresh_preflight(self) -> None:
-        opted_in = self._synthetic_attestations is not None or self._synthetic_authorizations is not None
-        if not opted_in:
-            return
-        if self._authorize_source is None or self._preflight_output_root is None:
-            from .corpus_admission import CorpusAdmissionError
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        from .multi_source_index import _preflight_batch, _preflight_source_bytes
-        plan = plan_multi_source_reconciliation(self._previous, self._current)
-        body = [{"locator": op.locator, "kind": op.kind,
-                 "old_revision": getattr(op.previous_entry, "revision_id", None),
-                 "old_digest": getattr(op.previous_entry, "source_sha256", None),
-                 "new_revision": getattr(op.current_entry, "revision_id", None),
-                 "new_digest": getattr(op.current_entry, "source_sha256", None)}
-                for op in plan.operations]
-        plan_digest = hashlib.sha256(_canonical(body)).hexdigest()
-        _preflight_batch(
-            self._current.entries, attestations=self._synthetic_attestations,
-            authorizations=self._synthetic_authorizations, operation="multi-source-reconcile",
-            output_root=self._preflight_output_root,
-            manifest_digest=self._current.manifest_digest, plan_digest=plan_digest,
-            schema_version=getattr(self._current, "schema_version", None),
+        _run_journal_preflight(
+            plan_multi_source_reconciliation(self._previous, self._current),
+            self._current,
+            _PreflightOptions(
+                self._synthetic_attestations,
+                self._synthetic_authorizations,
+                self._authorize_source,
+                self._preflight_output_root,
+            ),
         )
-        _preflight_source_bytes(self._current.entries, self._authorize_source)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -315,6 +328,40 @@ class MultiSourceRunJournal:
         return self
 
 
+def _require_journal_identities(
+    previous: Any, current: Any, generation_id: str, space_id: str
+) -> tuple[str, str, str, str]:
+    identity = (previous.manifest_digest, current.manifest_digest, generation_id, space_id)
+    if not all(isinstance(value, str) and value for value in identity):
+        raise JournalRefusal("manifest, generation, and space identities are required")
+    return identity
+
+
+def _run_journal_preflight(plan: Any, current: Any, options: _PreflightOptions) -> None:
+    if not options.opted_in:
+        return
+    if options.authorize_source is None or options.output_root is None:
+        from .corpus_admission import CorpusAdmissionError
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    from .multi_source_index import _preflight_batch, _preflight_source_bytes
+    body = [
+        {"locator": op.locator, "kind": op.kind,
+         "old_revision": getattr(op.previous_entry, "revision_id", None),
+         "old_digest": getattr(op.previous_entry, "source_sha256", None),
+         "new_revision": getattr(op.current_entry, "revision_id", None),
+         "new_digest": getattr(op.current_entry, "source_sha256", None)}
+        for op in plan.operations
+    ]
+    plan_digest = hashlib.sha256(_canonical(body)).hexdigest()
+    _preflight_batch(
+        current.entries, attestations=options.attestations,
+        authorizations=options.authorizations, operation="multi-source-reconcile",
+        output_root=Path(options.output_root), manifest_digest=current.manifest_digest,
+        plan_digest=plan_digest, schema_version=getattr(current, "schema_version", None),
+    )
+    _preflight_source_bytes(current.entries, options.authorize_source)
+
+
 def _expected_operations(plan: Any) -> list[OperationRecord]:
     expected = []
     for item in plan.operations:
@@ -333,27 +380,16 @@ def _load_completed_journal(
 ) -> MultiSourceRunJournal | None:
     """Load an existing completed journal without creating or mutating it."""
     target = Path(path)
-    old_digest, new_digest = previous.manifest_digest, current.manifest_digest
-    if not all(isinstance(value, str) and value for value in (old_digest, new_digest, generation_id, space_id)):
-        raise JournalRefusal("manifest, generation, and space identities are required")
+    identity = _require_journal_identities(previous, current, generation_id, space_id)
     expected = _expected_operations(plan_multi_source_reconciliation(previous, current))
     with _journal_lock(target):
-        try:
-            raw_bytes = read_regular_file_bytes(
-                target, max_bytes=DEFAULT_MAX_JOURNAL_BYTES, code_prefix="JOURNAL"
-            )
-        except FileNotFoundError:
+        raw_bytes = _read_journal_bytes_optional(target)
+        if raw_bytes is None:
             return None
-        except (OSError, ValueError) as exc:
-            raise JournalRefusal(f"invalid journal: {exc}") from exc
-        operations = _parse_journal_operations(
-            raw_bytes, expected, (old_digest, new_digest, generation_id, space_id)
-        )
+        operations = _parse_journal_operations(raw_bytes, expected, identity)
         if not all(item.state == "COMPLETE" for item in operations):
             return None
-        return MultiSourceRunJournal(
-            target, old_digest, new_digest, generation_id, space_id, operations, previous, current
-        )
+        return MultiSourceRunJournal(target, *identity, operations, previous, current)
 
 
 def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation_id: str, space_id: str,
@@ -363,38 +399,19 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
                     preflight_output_root: str | Path | None = None) -> MultiSourceRunJournal:
     """Load only a closed, exact-input journal or atomically create one."""
     target = Path(path)
-    old_digest, new_digest = previous.manifest_digest, current.manifest_digest
-    if not all(isinstance(value, str) and value for value in (old_digest, new_digest, generation_id, space_id)):
-        raise JournalRefusal("manifest, generation, and space identities are required")
+    identity = _require_journal_identities(previous, current, generation_id, space_id)
     plan = plan_multi_source_reconciliation(previous, current)
-    opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
-    if opted_in:
-        if authorize_source is None or preflight_output_root is None:
-            from .corpus_admission import CorpusAdmissionError
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        from .multi_source_index import _preflight_batch, _preflight_source_bytes
-        body = [{"locator": op.locator, "kind": op.kind,
-                 "old_revision": getattr(op.previous_entry, "revision_id", None),
-                 "old_digest": getattr(op.previous_entry, "source_sha256", None),
-                 "new_revision": getattr(op.current_entry, "revision_id", None),
-                 "new_digest": getattr(op.current_entry, "source_sha256", None)}
-                for op in plan.operations]
-        plan_digest = hashlib.sha256(_canonical(body)).hexdigest()
-        _preflight_batch(
-            current.entries, attestations=synthetic_attestations,
-            authorizations=synthetic_authorizations, operation="multi-source-reconcile",
-            output_root=Path(preflight_output_root), manifest_digest=current.manifest_digest,
-            plan_digest=plan_digest,
-            schema_version=getattr(current, "schema_version", None),
-        )
-        _preflight_source_bytes(current.entries, authorize_source)
+    _run_journal_preflight(
+        plan, current,
+        _PreflightOptions(
+            synthetic_attestations, synthetic_authorizations, authorize_source, preflight_output_root
+        ),
+    )
     expected = _expected_operations(plan)
     with _journal_lock(target):
-        operations, needs_persist = _load_or_initialize_operations(
-            target, expected, (old_digest, new_digest, generation_id, space_id)
-        )
+        operations, needs_persist = _load_or_initialize_operations(target, expected, identity)
         journal = MultiSourceRunJournal(
-            target, old_digest, new_digest, generation_id, space_id, operations, previous, current,
+            target, *identity, operations, previous, current,
             synthetic_attestations, synthetic_authorizations, authorize_source,
             Path(preflight_output_root) if preflight_output_root is not None else None,
         )

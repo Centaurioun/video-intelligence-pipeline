@@ -25,6 +25,7 @@ from .ffprobe_frame_rows import (
 from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
                                SyntheticPreflightContext, require_synthetic_preflight)
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
+from .multi_source_state_lock import CAS_UNSET as _CAS_UNSET
 from persistent_local_index.model_space import semantic_space_id
 from .real_source_probe import (DEFAULT_PROBE_TIMEOUT_SECONDS, RealSourceProbeBinding,
                                 assert_source_unchanged, probe_real_source)
@@ -79,68 +80,31 @@ class RealSourcePreparationResult:
     snapshot: VerifiedSourceSnapshot
 
 
-from .multi_source_state_lock import CAS_UNSET as _CAS_UNSET
-
-
 def resume_multi_source_reconciliation(
     journal_path: str | Path, previous_manifest: Any, current_manifest: Any, *,
     index_root: Path, engine: Any, semantic_space: Any,
     image_embedder: Any, authorize_source: Any,
     expected_binding_epoch: Any = _CAS_UNSET, expected_manifest_digest: Any = _CAS_UNSET,
 ) -> Any:
-    """Resume a manifest pair through the existing SQLite-authoritative writer APIs.
-
-    The journal validates its manifest/generation/space binding before this
-    function invokes the established multi-source index and exact-removal path.
-    Those writers retain responsibility for reconciling uncommitted vector tails.
-    """
-    from persistent_local_index.indexer import remove_source_location
-    from .multi_source_index import (
-        _bind_completed_manifest, _locked_reconciliation_transaction, index_multi_source_manifest,
+    """Resume a manifest pair through the existing SQLite-authoritative writer APIs."""
+    from .multi_source_binding import (
+        BindingCasExpectation,
+        _ResumeReconciliationContext,
+        _run_locked_resume_reconciliation,
     )
-    from .multi_source_recovery import _load_completed_journal, start_or_resume
-    from .source_adapter import MultiSourceManifest
 
-    spec = engine.build_generation_spec(semantic_space)
-
-    def index_entry(entry: Any) -> Any:
-        body = {"locator": str(entry.source_path), "revision_id": entry.revision_id, "source_sha256": entry.source_sha256}
-        digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        one = MultiSourceManifest((entry,), digest)
-        result = index_multi_source_manifest(
-            one, index_root=Path(index_root), engine=engine,
-            semantic_space=semantic_space, image_embedder=image_embedder,
-            authorize_source=authorize_source, _defer_manifest_binding=True,
-        )
-        if len(result.results) != 1:
-            raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
-        return result.results[0]
-
-    with _locked_reconciliation_transaction(
-        index_root, previous_manifest, current_manifest, spec.generation_id, spec.space_id,
+    ctx = _ResumeReconciliationContext(
         journal_path=journal_path,
-        expected_binding_epoch=expected_binding_epoch, expected_manifest_digest=expected_manifest_digest,
-    ) as transition:
-        if transition.already_bound and previous_manifest.manifest_digest != current_manifest.manifest_digest:
-            completed = _load_completed_journal(
-                journal_path, previous_manifest, current_manifest,
-                generation_id=spec.generation_id, space_id=spec.space_id,
-            )
-            if completed is None:
-                raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
-            return completed
-        journal = start_or_resume(
-            journal_path, previous_manifest, current_manifest,
-            generation_id=spec.generation_id, space_id=spec.space_id,
-        )
-        journal.run(index_entry, lambda locator: remove_source_location(Path(index_root), spec, Path(locator)))
-        if not transition.already_bound and all(item.state == "COMPLETE" for item in journal.operations):
-            _bind_completed_manifest(
-                current_manifest, index_root, spec.generation_id, spec.space_id,
-                expected_binding_epoch=transition.expected_binding_epoch,
-                expected_manifest_digest=transition.expected_manifest_digest,
-            )
-        return journal
+        previous_manifest=previous_manifest,
+        current_manifest=current_manifest,
+        index_root=index_root,
+        engine=engine,
+        semantic_space=semantic_space,
+        image_embedder=image_embedder,
+        authorize_source=authorize_source,
+        cas=BindingCasExpectation(expected_binding_epoch, expected_manifest_digest),
+    )
+    return _run_locked_resume_reconciliation(ctx)
 
 
 def _sha(value: Any) -> str:

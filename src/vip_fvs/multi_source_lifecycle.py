@@ -83,16 +83,26 @@ def plan_multi_source_reconciliation(previous: Any, current: Any) -> MultiSource
     return MultiSourceReconciliationPlan(tuple(operations))
 
 
+@dataclass(frozen=True)
+class _PreflightOptions:
+    attestations: Sequence[Mapping[str, Any]] | None = None
+    authorizations: Sequence[Mapping[str, Any]] | None = None
+    authorize_source: Callable[[Any], bool] | None = None
+    output_root: str | Path | None = None
+
+    @property
+    def opted_in(self) -> bool:
+        return self.attestations is not None or self.authorizations is not None
+
+
 def _run_reconciliation_preflight(
-    plan: MultiSourceReconciliationPlan, current: Any, *,
-    attestations: Sequence[Mapping[str, Any]] | None,
-    authorizations: Sequence[Mapping[str, Any]] | None,
-    authorize_source: Callable[[Any], bool] | None,
-    output_root: str | Path | None,
+    plan: MultiSourceReconciliationPlan,
+    current: Any,
+    options: _PreflightOptions,
 ) -> None:
-    if attestations is None and authorizations is None:
+    if not options.opted_in:
         return
-    if authorize_source is None or output_root is None:
+    if options.authorize_source is None or options.output_root is None:
         from .corpus_admission import CorpusAdmissionError
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
     from .multi_source_index import _preflight_batch, _preflight_source_bytes
@@ -106,12 +116,56 @@ def _run_reconciliation_preflight(
     ]
     plan_digest = hashlib.sha256(json.dumps(plan_body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     _preflight_batch(
-        current.entries, attestations=attestations, authorizations=authorizations,
-        operation="multi-source-reconcile", output_root=Path(output_root),
+        current.entries, attestations=options.attestations, authorizations=options.authorizations,
+        operation="multi-source-reconcile", output_root=Path(options.output_root),
         manifest_digest=current.manifest_digest, plan_digest=plan_digest,
         schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
     )
-    _preflight_source_bytes(current.entries, authorize_source)
+    _preflight_source_bytes(current.entries, options.authorize_source)
+
+
+def _execute_index_operations(
+    operations: Sequence[ReconciliationOperation],
+    index_entry: Callable[[Any], Any],
+) -> tuple[dict[str, bool], dict[str, list[str]], list[OperationDisposition]]:
+    indexed: dict[str, bool] = {}
+    replacement_by_digest: dict[str, list[str]] = {}
+    outcomes: list[OperationDisposition] = []
+    for op in operations:
+        if op.current_entry is not None:
+            replacement_by_digest.setdefault(op.current_entry.source_sha256, []).append(op.locator)
+        try:
+            detail = index_entry(op.current_entry)
+            disposition = getattr(detail, "disposition", detail if isinstance(detail, str) else "SUCCEEDED")
+            indexed[op.locator] = disposition not in {"FAILED", "REFUSED"}
+            outcomes.append(OperationDisposition(op.locator, op.kind, str(disposition)))
+        except Exception as exc:  # isolate independent operations
+            indexed[op.locator] = False
+            outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
+    return indexed, replacement_by_digest, outcomes
+
+
+def _execute_removal_operations(
+    removals: Sequence[ReconciliationOperation],
+    indexed: Mapping[str, bool],
+    replacement_by_digest: Mapping[str, Sequence[str]],
+    remove_location: Callable[[str], Any],
+) -> tuple[list[str], list[OperationDisposition]]:
+    deferred: list[str] = []
+    outcomes: list[OperationDisposition] = []
+    for op in removals:
+        replacements = replacement_by_digest.get(op.previous_entry.source_sha256, ())
+        if replacements and not any(indexed.get(loc, False) for loc in replacements):
+            deferred.append(op.locator)
+            outcomes.append(OperationDisposition(op.locator, op.kind, "DEFERRED_REPLACEMENT_FAILED"))
+            continue
+        try:
+            detail = remove_location(op.locator)
+            disposition = "ALREADY_ABSENT" if getattr(detail, "removed", None) is False else "REMOVED"
+            outcomes.append(OperationDisposition(op.locator, op.kind, disposition))
+        except Exception as exc:
+            outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
+    return deferred, outcomes
 
 
 def reconcile_multi_source_manifests(
@@ -131,47 +185,22 @@ def reconcile_multi_source_manifests(
     if not callable(index_entry) or not callable(remove_location):
         raise ValueError("index_entry and remove_location callbacks are required")
     plan = plan_multi_source_reconciliation(previous, current)
-    _run_reconciliation_preflight(
-        plan, current, attestations=synthetic_attestations, authorizations=synthetic_authorizations,
-        authorize_source=authorize_source, output_root=preflight_output_root,
+    preflight = _PreflightOptions(
+        synthetic_attestations, synthetic_authorizations, authorize_source, preflight_output_root
     )
-    indexed: dict[str, bool] = {}
-    outcomes: list[OperationDisposition] = []
-    deferred: list[str] = []
+    _run_reconciliation_preflight(plan, current, preflight)
     added_or_changed: list[ReconciliationOperation] = []
     unchanged: list[ReconciliationOperation] = []
     removals: list[ReconciliationOperation] = []
     buckets = {"ADDED": added_or_changed, "CHANGED": added_or_changed, "UNCHANGED": unchanged, "REMOVED": removals}
     for op in plan.operations:
         buckets[op.kind].append(op)
-
-    replacement_by_digest: dict[str, list[str]] = {}
-    for op in added_or_changed:
-        if op.current_entry is not None:
-            replacement_by_digest.setdefault(op.current_entry.source_sha256, []).append(op.locator)
-        try:
-            detail = index_entry(op.current_entry)
-            disposition = getattr(detail, "disposition", detail if isinstance(detail, str) else "SUCCEEDED")
-            indexed[op.locator] = disposition not in {"FAILED", "REFUSED"}
-            outcomes.append(OperationDisposition(op.locator, op.kind, str(disposition)))
-        except Exception as exc:  # isolate independent operations
-            indexed[op.locator] = False
-            outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
+    indexed, replacement_by_digest, outcomes = _execute_index_operations(added_or_changed, index_entry)
     outcomes.extend(OperationDisposition(op.locator, op.kind, "UNCHANGED") for op in unchanged)
-
-    for op in removals:
-        replacements = replacement_by_digest.get(op.previous_entry.source_sha256, ())
-        if replacements and not any(indexed.get(loc, False) for loc in replacements):
-            deferred.append(op.locator)
-            outcomes.append(OperationDisposition(op.locator, op.kind, "DEFERRED_REPLACEMENT_FAILED"))
-            continue
-        try:
-            detail = remove_location(op.locator)
-            disposition = "ALREADY_ABSENT" if getattr(detail, "removed", None) is False else "REMOVED"
-            outcomes.append(OperationDisposition(op.locator, op.kind, disposition))
-        except Exception as exc:
-            outcomes.append(OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}"))
-
+    deferred, removal_outcomes = _execute_removal_operations(
+        removals, indexed, replacement_by_digest, remove_location
+    )
+    outcomes.extend(removal_outcomes)
     return MultiSourceReconciliationResult(
         plan=plan, dispositions=tuple(outcomes), deferred_removals=tuple(deferred),
         previous_manifest_digest=previous.manifest_digest, current_manifest_digest=current.manifest_digest,
@@ -200,22 +229,23 @@ def reconcile_multi_source_index(
 ) -> MultiSourceReconciliationResult:
     """Bind reconciliation to the accepted H3-C02 and H3-B02 APIs."""
     from persistent_local_index.indexer import remove_source_location
-    from .multi_source_index import (
-        _bind_completed_manifest, _locked_reconciliation_transaction,
-        _preflight_source_bytes, index_multi_source_manifest,
+    from .multi_source_binding import (
+        BindingCasExpectation,
+        ReconciliationBindingRequest,
+        _bind_completed_manifest,
+        _locked_reconciliation_transaction,
     )
+    from .multi_source_index import _preflight_source_bytes, index_multi_source_manifest
 
     schema_version = getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1")
-    opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
-    if opted_in:
-        _run_reconciliation_preflight(
-            plan_multi_source_reconciliation(previous, current), current,
-            attestations=synthetic_attestations, authorizations=synthetic_authorizations,
-            authorize_source=authorize_source, output_root=index_root,
-        )
+    preflight = _PreflightOptions(
+        synthetic_attestations, synthetic_authorizations, authorize_source, index_root
+    )
+    if preflight.opted_in:
+        _run_reconciliation_preflight(plan_multi_source_reconciliation(previous, current), current, preflight)
 
     spec = engine.build_generation_spec(semantic_space)
-    if opted_in:
+    if preflight.opted_in:
         _preflight_source_bytes(current.entries, authorize_source)
 
     def index_entry(entry: Any) -> Any:
@@ -228,10 +258,12 @@ def reconcile_multi_source_index(
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
         return outcome.results[0]
 
-    with _locked_reconciliation_transaction(
-        index_root, previous, current, spec.generation_id, spec.space_id,
-        expected_binding_epoch=expected_binding_epoch, expected_manifest_digest=expected_manifest_digest,
-    ) as transition:
+    request = ReconciliationBindingRequest(
+        index_root=index_root, previous=previous, current=current,
+        generation_id=spec.generation_id, space_id=spec.space_id,
+        cas=BindingCasExpectation(expected_binding_epoch, expected_manifest_digest),
+    )
+    with _locked_reconciliation_transaction(request) as transition:
         result = reconcile_multi_source_manifests(
             previous, current, index_entry=index_entry,
             remove_location=lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
