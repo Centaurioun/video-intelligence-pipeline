@@ -406,14 +406,11 @@ def test_mcp_aggregate_startup_reopens_only_pinned_authorization(monkeypatch, tm
     assert captured["executor"]["loader_request"]["direct_modality_identity"] == identity
 
 
-def test_personal_mcp_operation_uses_fast_open_restores_once_and_falls_back_on_inode_change(
-    monkeypatch, tmp_path,
-):
+def _setup_personal_mcp_state(tmp_path):
     import json
-    import os
     from vip_fvs import personal_delivery
-    from vip_fvs.personal_library_jobs import JobError, JobStore
-    from vip_fvs.personal_library_registry import PersonalLibraryRegistry, RegistryError
+    from vip_fvs.personal_library_jobs import JobStore
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
 
     state = tmp_path / "state"
     state.mkdir(mode=0o700)
@@ -423,19 +420,26 @@ def test_personal_mcp_operation_uses_fast_open_restores_once_and_falls_back_on_i
     reg = PersonalLibraryRegistry(state / "registry")
     lib = reg.create("Clips", str(lib_root))
     reg.close()
-    jobs = JobStore(state / "jobs")
-    jobs.close()
+    JobStore(state / "jobs").close()
 
     st = lib_root.lstat()
     (state / lib.library_id).write_text(json.dumps([str(lib_root), st.st_dev, st.st_ino]))
-
     verified_inodes = personal_delivery._verify_personal_mcp_stores(state)
     assert verified_inodes["registry"] is not None
     assert verified_inodes["jobs"] is not None
+    return state, lib_root, lib, verified_inodes
+
+
+def _install_mcp_open_spies(monkeypatch):
+    from vip_fvs import personal_delivery
+    from vip_fvs.personal_library_jobs import JobStore
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
 
     open_calls: list[tuple[str, bool, bool]] = []
+    restore_calls: list[str] = []
     real_reg = PersonalLibraryRegistry
     real_jobs = JobStore
+    real_restore = personal_delivery.DeliveryService.restore
 
     class SpyRegistry(real_reg):
         def __init__(self, database, *, verify_integrity=True, read_only=False):
@@ -447,9 +451,6 @@ def test_personal_mcp_operation_uses_fast_open_restores_once_and_falls_back_on_i
             open_calls.append(("jobs", verify_integrity, read_only))
             super().__init__(database, verify_integrity=verify_integrity, read_only=read_only)
 
-    restore_calls: list[str] = []
-    real_restore = personal_delivery.DeliveryService.restore
-
     def spy_restore(self, item):
         restore_calls.append(item.library_id)
         return real_restore(self, item)
@@ -457,8 +458,15 @@ def test_personal_mcp_operation_uses_fast_open_restores_once_and_falls_back_on_i
     monkeypatch.setattr("vip_fvs.personal_library_registry.PersonalLibraryRegistry", SpyRegistry)
     monkeypatch.setattr(personal_delivery, "JobStore", SpyJobStore)
     monkeypatch.setattr(personal_delivery.DeliveryService, "restore", spy_restore)
+    return open_calls, restore_calls, real_reg, real_jobs
 
-    # Warm call with matching inodes: fast read-only open + single restore per library.
+
+def test_personal_mcp_operation_uses_fast_open_and_restores_once(monkeypatch, tmp_path):
+    from vip_fvs import personal_delivery
+
+    state, _lib_root, lib, verified_inodes = _setup_personal_mcp_state(tmp_path)
+    open_calls, restore_calls, _real_reg, _real_jobs = _install_mcp_open_spies(monkeypatch)
+
     result = personal_delivery._invoke_personal_mcp_operation(
         state, None, None, "library_list", {}, verified_inodes=verified_inodes,
     )
@@ -466,12 +474,23 @@ def test_personal_mcp_operation_uses_fast_open_restores_once_and_falls_back_on_i
     assert open_calls == [("registry", False, True), ("jobs", False, True)]
     assert restore_calls == [lib.library_id]
 
+
+def test_personal_mcp_operation_falls_back_to_full_integrity_on_inode_change(
+    monkeypatch, tmp_path,
+):
+    import json
+    import os
+    from vip_fvs import personal_delivery
+    from vip_fvs.personal_library_jobs import JobError
+
+    state, lib_root, lib, verified_inodes = _setup_personal_mcp_state(tmp_path)
+    open_calls, restore_calls, real_reg, real_jobs = _install_mcp_open_spies(monkeypatch)
+
     # Hold hardlinks to original inodes so the filesystem cannot recycle them during os.replace.
     os.link(state / "jobs", state / "jobs.orig_inode_hold")
     os.link(state / "registry", state / "registry.orig_inode_hold")
 
     # Replace jobs file with a new inode containing corrupt bytes -> falls back to verify_integrity=True.
-    open_calls.clear()
     corrupt_jobs = state / "jobs.replacement"
     corrupt_jobs.write_bytes(b"corrupt sqlite bytes")
     os.replace(corrupt_jobs, state / "jobs")
@@ -482,7 +501,7 @@ def test_personal_mcp_operation_uses_fast_open_restores_once_and_falls_back_on_i
         )
     assert open_calls == [("registry", False, True), ("jobs", True, True)]
 
-    # Replace registry file with a new valid inode -> falls back to verify_integrity=True and succeeds.
+    # Replace registry and jobs files with new valid inodes -> falls back to verify_integrity=True and succeeds.
     replacement_jobs = state / "jobs.valid"
     real_jobs(replacement_jobs).close()
     os.replace(replacement_jobs, state / "jobs")
@@ -491,6 +510,7 @@ def test_personal_mcp_operation_uses_fast_open_restores_once_and_falls_back_on_i
     new_lib = new_reg.create("Fresh", str(lib_root))
     new_reg.close()
     os.replace(replacement_reg, state / "registry")
+    st = lib_root.lstat()
     (state / new_lib.library_id).write_text(json.dumps([str(lib_root), st.st_dev, st.st_ino]))
 
     open_calls.clear()
@@ -502,7 +522,12 @@ def test_personal_mcp_operation_uses_fast_open_restores_once_and_falls_back_on_i
     assert open_calls == [("registry", True, True), ("jobs", True, True)]
     assert restore_calls == [new_lib.library_id]
 
-    # Missing registry file fails closed without recreating an empty file.
+
+def test_personal_mcp_operation_fails_closed_when_registry_missing(tmp_path):
+    from vip_fvs import personal_delivery
+    from vip_fvs.personal_library_registry import RegistryError
+
+    state, _lib_root, _lib, verified_inodes = _setup_personal_mcp_state(tmp_path)
     (state / "registry").unlink()
     with pytest.raises(RegistryError, match="REGISTRY_INTEGRITY_FAILED"):
         personal_delivery._invoke_personal_mcp_operation(

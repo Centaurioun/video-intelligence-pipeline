@@ -960,27 +960,58 @@ def _file_inode(path: Path) -> tuple[int, int] | None:
     return (st.st_dev, st.st_ino)
 
 
+def _verify_store_inode(path: Path, opener) -> tuple[int, int] | None:
+    before = _file_inode(path)
+    store = opener(path, verify_integrity=True)
+    try:
+        after = _file_inode(path)
+    finally:
+        store.close()
+    if before is not None and before != after:
+        return None
+    return after
+
+
 def _verify_personal_mcp_stores(state: Path) -> dict[str, tuple[int, int] | None]:
+    from .personal_library_registry import PersonalLibraryRegistry
+
+    return {
+        "registry": _verify_store_inode(state / "registry", PersonalLibraryRegistry),
+        "jobs": _verify_store_inode(state / "jobs", JobStore),
+    }
+
+
+def _store_open_flags(
+    path: Path,
+    key: str,
+    verified_inodes: dict[str, tuple[int, int] | None] | None,
+) -> dict[str, bool]:
+    if verified_inodes is None:
+        return {"verify_integrity": True}
+    expected = verified_inodes.get(key)
+    fast = expected is not None and _file_inode(path) == expected
+    return {"verify_integrity": not fast, "read_only": True}
+
+
+def _open_personal_mcp_stores(
+    state: Path,
+    verified_inodes: dict[str, tuple[int, int] | None] | None,
+):
     from .personal_library_registry import PersonalLibraryRegistry
 
     registry_path = state / "registry"
     jobs_path = state / "jobs"
-    before_registry = _file_inode(registry_path)
-    db = PersonalLibraryRegistry(registry_path, verify_integrity=True)
+    db = PersonalLibraryRegistry(
+        registry_path, **_store_open_flags(registry_path, "registry", verified_inodes),
+    )
     try:
-        after_registry = _file_inode(registry_path)
-    finally:
+        store = JobStore(
+            jobs_path, **_store_open_flags(jobs_path, "jobs", verified_inodes),
+        )
+    except Exception:
         db.close()
-    registry_inode = after_registry if (before_registry is None or before_registry == after_registry) else None
-
-    before_jobs = _file_inode(jobs_path)
-    store = JobStore(jobs_path, verify_integrity=True)
-    try:
-        after_jobs = _file_inode(jobs_path)
-    finally:
-        store.close()
-    jobs_inode = after_jobs if (before_jobs is None or before_jobs == after_jobs) else None
-    return {"registry": registry_inode, "jobs": jobs_inode}
+        raise
+    return db, store
 
 
 def _invoke_personal_mcp_operation(
@@ -992,36 +1023,7 @@ def _invoke_personal_mcp_operation(
     *,
     verified_inodes: dict[str, tuple[int, int] | None] | None = None,
 ):
-    from .personal_library_registry import PersonalLibraryRegistry
-
-    registry_path = state / "registry"
-    jobs_path = state / "jobs"
-    if verified_inodes is None:
-        db = PersonalLibraryRegistry(registry_path, verify_integrity=True)
-        try:
-            store = JobStore(jobs_path, verify_integrity=True)
-        except Exception:
-            db.close()
-            raise
-    else:
-        expected_registry = verified_inodes.get("registry")
-        registry_fast = expected_registry is not None and _file_inode(registry_path) == expected_registry
-        db = PersonalLibraryRegistry(
-            registry_path,
-            verify_integrity=not registry_fast,
-            read_only=True,
-        )
-        try:
-            expected_jobs = verified_inodes.get("jobs")
-            jobs_fast = expected_jobs is not None and _file_inode(jobs_path) == expected_jobs
-            store = JobStore(
-                jobs_path,
-                verify_integrity=not jobs_fast,
-                read_only=True,
-            )
-        except Exception:
-            db.close()
-            raise
+    db, store = _open_personal_mcp_stores(state, verified_inodes)
     try:
         view = DeliveryService(
             state, db, store, client, allowed=allowed, desktop=False, restore_on_init=False,

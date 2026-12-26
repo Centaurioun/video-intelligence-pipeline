@@ -165,6 +165,42 @@ def _enabled_tool_specs(handlers: dict[str, Any]) -> tuple[types.Tool, ...]:
 _SUPPORTED_HISTORY_TRANSPORT = "single_peer_stdio"
 
 
+async def _dispatch_handler(
+    handler: Any,
+    args_dict: dict[str, Any],
+    *,
+    tool_name: str,
+    offload: bool,
+) -> tuple[list[types.TextContent], bool]:
+    if offload:
+        return await asyncio.to_thread(_invoke_handler, handler, args_dict, tool_name=tool_name)
+    return _invoke_handler(handler, args_dict, tool_name=tool_name)
+
+
+def _close_optional_session(session: object | None) -> None:
+    close = getattr(session, "close", None)
+    if callable(close):
+        close()
+
+
+def _disable_shared_history(active_handlers: dict[str, Any]) -> None:
+    active_handlers.pop("search_by_video", None)
+    inspector = active_handlers.get("inspect_visual_evidence")
+    disable_refresh = getattr(inspector, "set_video_history_refresh", None)
+    if callable(disable_refresh):
+        disable_refresh(None)
+
+
+def _commit_session_history(handler: Any, *, tool_name: str, is_err: bool) -> None:
+    commit = getattr(handler, "commit_session_history", None)
+    if is_err or not callable(commit):
+        return
+    try:
+        commit()
+    except Exception:
+        _LOGGER.warning("commit_session_history failed for tool %s", tool_name, exc_info=True)
+
+
 def _make_server(
     handlers: dict[str, Any],
     *,
@@ -177,11 +213,7 @@ def _make_server(
     """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
     active_handlers = dict(handlers)
     if session_transport != _SUPPORTED_HISTORY_TRANSPORT:
-        active_handlers.pop("search_by_video", None)
-        inspector = active_handlers.get("inspect_visual_evidence")
-        disable_refresh = getattr(inspector, "set_video_history_refresh", None)
-        if callable(disable_refresh):
-            disable_refresh(None)
+        _disable_shared_history(active_handlers)
     enabled_tools = list(_enabled_tool_specs(active_handlers))
     discovery_lock = asyncio.Lock()
 
@@ -206,18 +238,10 @@ def _make_server(
             discard = getattr(handler, "discard_session_history", None)
             if callable(discard):
                 discard()
-            if offload_handlers:
-                content, is_err = await asyncio.to_thread(
-                    _invoke_handler, handler, args_dict, tool_name=name,
-                )
-            else:
-                content, is_err = _invoke_handler(handler, args_dict, tool_name=name)
-            commit = getattr(handler, "commit_session_history", None)
-            if not is_err and callable(commit):
-                try:
-                    commit()
-                except Exception:
-                    _LOGGER.warning("commit_session_history failed for tool %s", name, exc_info=True)
+            content, is_err = await _dispatch_handler(
+                handler, args_dict, tool_name=name, offload=offload_handlers,
+            )
+            _commit_session_history(handler, tool_name=name, is_err=is_err)
             return types.CallToolResult(content=content, isError=is_err)
 
     @asynccontextmanager
@@ -225,15 +249,9 @@ def _make_server(
         try:
             yield None
         finally:
-            close = getattr(personal_local_search_session, "close", None)
-            if callable(close):
-                close()
-            close_library = getattr(personal_local_library_search_session, "close", None)
-            if callable(close_library):
-                close_library()
-            close_actual_pilot = getattr(actual_pilot_retrieval_session, "close", None)
-            if callable(close_actual_pilot):
-                close_actual_pilot()
+            _close_optional_session(personal_local_search_session)
+            _close_optional_session(personal_local_library_search_session)
+            _close_optional_session(actual_pilot_retrieval_session)
 
     return Server(
         "vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool,
