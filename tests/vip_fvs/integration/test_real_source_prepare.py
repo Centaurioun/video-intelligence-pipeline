@@ -5,6 +5,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -28,6 +29,16 @@ def _runtime():
         semantic_space=fake_semantic_space(),
         fake=False,
         runtime_identity="test-injected-semantic-runtime/v1",
+    )
+
+
+def _injected_stream_runtime():
+    runtime = _runtime()
+    return replace(
+        runtime,
+        semantic_space=replace(
+            runtime.semantic_space, model_identity="vip-fvs-injected-synthetic-test"
+        ),
     )
 
 
@@ -75,63 +86,81 @@ def _auth(source: Path, index: Path, output: Path, runtime, query: str = "target
     )
 
 
-def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_probe(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def _prepare_stubbed_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, config: dict
+) -> tuple[ReviewBundle, str, object]:
     from gate3.fixturegen import build_mp4
 
-    source = tmp_path / "generated-real-source.mp4"
-    source.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))
+    source = tmp_path / config["filename"]
+    source.write_bytes(build_mp4(media_timescale=1000, sample_deltas=config["sample_deltas"]))
     source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
     run_dir = tmp_path / "run"
     probe = RealSourceProbeBinding(
-        source_path=source,
-        source_revision_id="rev-generated-1",
-        source_sha256=source_digest,
-        source_byte_count=source.stat().st_size,
-        selected_stream_index=0,
-        timebase_num=1,
-        timebase_den=1000,
-            ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0,
-                          "frames": [{"stream_index": 0, "best_effort_timestamp": "40"},
-                                     {"stream_index": 0, "best_effort_timestamp": "80"}]},
-        probe_digest="b" * 64,
-        probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+        source_path=source, source_revision_id="rev-generated-1", source_sha256=source_digest,
+        source_byte_count=source.stat().st_size, selected_stream_index=0, timebase_num=1, timebase_den=1000,
+        ffprobe_json={
+            "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
+            "stream_index": 0,
+            "frames": [{"stream_index": 0, "best_effort_timestamp": str(t)} for t in config["frame_pts"]],
+        },
+        probe_digest=config["probe_digest"], probe_artifact_ref=str(run_dir / "probe-canonical.json"),
         raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
         canonical_probe_artifact_ref=str(run_dir / "probe-canonical.json"),
         policy_identity="policy-real-source-test",
     )
-    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda path, **kw: __import__("dataclasses").replace(probe, source_path=Path(path), source_locator=kw["source_locator"], snapshot_evidence=kw["snapshot_evidence"]))
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.probe_real_source",
+        lambda path, **kw: replace(
+            probe, source_path=Path(path),
+            source_locator=kw["source_locator"], snapshot_evidence=kw["snapshot_evidence"],
+        ),
+    )
+    request_runtime = _runtime()
+    hit_pts = config["hit_pts"]
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.retrieve_local_semantic",
+        lambda measured, *a, **k: SimpleNamespace(
+            space_id=semantic_space_id(request_runtime.semantic_space),
+            generation_id="generated-generation-v5",
+            hits=(SimpleNamespace(
+                source_sha256=source_digest, source_path=str(measured.source_path),
+                rank=1, score=0.9, pts=hit_pts, stream_index=0, timebase_num=1, timebase_den=1000,
+                timestamp_human=f"00:00:00.{hit_pts:03d}",
+            ),),
+        ),
+    )
+    request = RealSourceRequest(
+        source_path=source, query="target phrase",
+        authorization=_auth(source, tmp_path / "index", tmp_path / "out", request_runtime),
+        runtime=request_runtime, index_root=tmp_path / "index", output_root=tmp_path / "out",
+        run_dir=run_dir, source_revision_id="rev-generated-1", attempt_id=config["attempt_id"],
+        selected_stream_index=0, model_root=tmp_path / "model",
+        source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000, max_store_bytes=2_000_000,
+    )
+    result = prepare_real_source(request)
+    return (result.bundle if hasattr(result, "bundle") else result), source_digest, request_runtime
+
+
+def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_probe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(
         "vip_fvs.source_adapter._synthetic_probe",
         lambda *a, **k: pytest.fail("real preparation used synthetic probe"),
     )
-    request_runtime = _runtime()
-    monkeypatch.setattr(
-        "vip_fvs.real_source_service.retrieve_local_semantic",
-        lambda measured, *a, **k: SimpleNamespace(space_id=semantic_space_id(request_runtime.semantic_space), generation_id="generated-generation-v5", hits=(SimpleNamespace(
-            source_sha256=source_digest, source_path=str(measured.source_path), rank=1, score=0.9, pts=40, stream_index=0,
-            timebase_num=1, timebase_den=1000,
-            timestamp_human="00:00:00.040",
-        ),)),
+    bundle, source_digest, request_runtime = _prepare_stubbed_source(
+        tmp_path,
+        monkeypatch,
+        {
+            "filename": "generated-real-source.mp4",
+            "sample_deltas": (40, 40, 40),
+            "frame_pts": (40, 80),
+            "hit_pts": 40,
+            "probe_digest": "b" * 64,
+            "attempt_id": "attempt-generated-1",
+        },
     )
-
-    request = RealSourceRequest(
-        source_path=source,
-        query="target phrase",
-        authorization=_auth(source, tmp_path / "index", tmp_path / "out", request_runtime),
-        runtime=request_runtime,
-        index_root=tmp_path / "index",
-        output_root=tmp_path / "out",
-        run_dir=run_dir,
-        source_revision_id="rev-generated-1",
-        attempt_id="attempt-generated-1",
-        selected_stream_index=0,
-        model_root=tmp_path / "model", source_snapshot_root=tmp_path / "snapshot-store",
-        max_source_bytes=1_000_000, max_store_bytes=2_000_000,
-    )
-    result = prepare_real_source(request)
-    bundle = result.bundle if hasattr(result, "bundle") else result
     assert isinstance(bundle, ReviewBundle)
     payload = bundle.payload
     assert payload["review_status"] == "AWAITING_EDITORIAL_DECISION"
@@ -146,9 +175,34 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
     assert payload["refinement"]["timebase"] == {"num": 1, "den": 1000}
     assert payload["refinement"]["source_pts_interval"]["start"] == 40
     assert payload["refinement"]["source_pts_interval"]["end"] == 80
-    assert payload["presentation"]["display_only"] is True
+    assert payload["presentation"] == {"display_only": True, "start_seconds": 0.04, "end_seconds": 0.08}
     assert payload["generation"]["semantic_space_id"] == semantic_space_id(request_runtime.semantic_space)
     assert payload["generation"]["generation_id"] == "generated-generation-v5"
+
+
+def test_prepare_real_source_projects_bframe_decode_order_pts_and_display_seconds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bundle, _, _ = _prepare_stubbed_source(
+        tmp_path,
+        monkeypatch,
+        {
+            "filename": "generated-bframe-order.mp4",
+            "sample_deltas": (250, 250, 250, 250, 250),
+            "frame_pts": (0, 1000, 250, 750, 500),
+            "hit_pts": 250,
+            "probe_digest": "d" * 64,
+            "attempt_id": "attempt-bframe-1",
+        },
+    )
+    payload = bundle.payload
+    assert payload["refinement"]["source_pts_interval"] == {
+        "start": 250,
+        "end": 500,
+        "time_domain": "source_pts",
+        "endpoint_semantics": "half_open",
+    }
+    assert payload["presentation"] == {"display_only": True, "start_seconds": 0.25, "end_seconds": 0.5}
 
 
 @pytest.mark.skipif(
@@ -182,7 +236,7 @@ def test_prepare_real_source_carries_persisted_audio_first_video_stream(
         (0, "audio"), (1, "video")
     ]
 
-    runtime = _runtime()
+    runtime = _injected_stream_runtime()
     index_root = tmp_path / "index"
     output_root = tmp_path / "output"
     from persistent_local_index.model_space import build_generation_spec
