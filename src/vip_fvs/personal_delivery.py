@@ -184,6 +184,13 @@ class DeliveryService(LibraryManagement):
         thread.start()
         return job
 
+    def _prior_generation_context(self, library_id, jobs):
+        pointer = self.index / library_id / "current"
+        if not pointer.exists():
+            return None, {}
+        prior = reopen(self.index, library_id).sha256
+        return prior, load_reusable_source_windows(self.index, library_id, jobs, prior)
+
     def process(self, source, job):
         jobs = JobStore(self.state / "jobs")
         key = job.job_id
@@ -195,12 +202,7 @@ class DeliveryService(LibraryManagement):
                 from .personal_library_publication import reuse_current
                 if reuse_current(self.index, source, inventory, jobs, job):
                     return
-                pointer = self.index / job.library_id / "current"
-                prior = reopen(self.index, job.library_id).sha256 if pointer.exists() else None
-                prior_sources = (
-                    load_reusable_source_windows(self.index, job.library_id, jobs, prior)
-                    if prior is not None else {}
-                )
+                prior, prior_sources = self._prior_generation_context(job.library_id, jobs)
                 spec, units = prepare_library(
                     source, inventory, Path(tmp), cancelled,
                     preview_sink=(self.preview_service.make_sink(job.library_id)

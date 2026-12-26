@@ -76,39 +76,72 @@ def _confirmed_job(job_store: JobStore, job_id: str, owner: ExecutionOwner) -> J
     return job
 
 
-def _validate_unit_frames(unit: VideoWindowUnit, reusable: Mapping[str, object]) -> None:
+def _validate_reused_frame(frame, fingerprint: str, reusable: Mapping[str, object]) -> None:
+    if fingerprint not in reusable or frame.payload.digest != frame.decoded_input_sha256:
+        raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
+
+
+def _validate_single_frame(frame, fingerprint: str, reusable: Mapping[str, object]) -> None:
     from .personal_production import ReusedFrame, StagedFrame
 
+    payload = frame.payload
+    if type(payload) is bytes:
+        frame_bytes(frame)
+        return
+    if type(payload) is ReusedFrame:
+        _validate_reused_frame(frame, fingerprint, reusable)
+        return
+    if type(payload) is StagedFrame and payload.digest == frame.decoded_input_sha256:
+        return
+    raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
+
+
+def _validate_unit_frames(unit: VideoWindowUnit, reusable: Mapping[str, object]) -> None:
     for frame in unit.window.frames:
-        payload = frame.payload
-        if type(payload) is bytes:
-            frame_bytes(frame)
-        elif type(payload) is ReusedFrame:
-            if unit.fingerprint not in reusable or payload.digest != frame.decoded_input_sha256:
-                raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
-        elif type(payload) is StagedFrame:
-            if payload.digest != frame.decoded_input_sha256:
-                raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
-        else:
-            raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
+        _validate_single_frame(frame, unit.fingerprint, reusable)
+
+
+def _needs_deferred_restage(payload) -> bool:
+    from .personal_production import StagedFrame
+
+    if type(payload) is not StagedFrame or not payload.deferred:
+        return False
+    return not payload.path.exists()
+
+
+def _restage_unit_if_needed(inventory_root: InventoryRoot, unit: VideoWindowUnit,
+                            restaged: set[tuple[str, Path]],
+                            cancellation_requested: Callable[[], bool]) -> None:
+    from .personal_production import decode_windows
+
+    for frame in unit.window.frames:
+        if not _needs_deferred_restage(frame.payload):
+            continue
+        key = (unit.entry.occurrence_id, frame.payload.path.parent)
+        if key not in restaged:
+            decode_windows(inventory_root, unit.entry, frame.payload.path.parent,
+                           cancelled=cancellation_requested)
+            restaged.add(key)
 
 
 def _ensure_batch_staged(inventory_root: InventoryRoot, batch: Sequence[VideoWindowUnit],
                          reusable: Mapping[str, object], cancellation_requested: Callable[[], bool]) -> None:
-    from .personal_production import StagedFrame, decode_windows
-
     restaged: set[tuple[str, Path]] = set()
     for unit in batch:
-        if unit.fingerprint in reusable:
-            continue
-        for frame in unit.window.frames:
-            payload = frame.payload
-            if type(payload) is StagedFrame and payload.deferred and not payload.path.exists():
-                key = (unit.entry.occurrence_id, payload.path.parent)
-                if key not in restaged:
-                    decode_windows(inventory_root, unit.entry, payload.path.parent,
-                                   cancelled=cancellation_requested)
-                    restaged.add(key)
+        if unit.fingerprint not in reusable:
+            _restage_unit_if_needed(inventory_root, unit, restaged, cancellation_requested)
+
+
+def _release_one_staged_frame(payload, remaining_paths: Counter[Path],
+                              stats: dict[str, int]) -> None:
+    path = payload.path
+    remaining_paths[path] -= 1
+    if remaining_paths[path] > 0:
+        return
+    remaining_paths.pop(path, None)
+    if path.exists():
+        path.unlink(missing_ok=True)
+        stats["staged_frames_deleted"] += 1
 
 
 def _release_staged_frames(unit: VideoWindowUnit, remaining_paths: Counter[Path],
@@ -116,15 +149,62 @@ def _release_staged_frames(unit: VideoWindowUnit, remaining_paths: Counter[Path]
     from .personal_production import StagedFrame
 
     for frame in unit.window.frames:
-        payload = frame.payload
-        if type(payload) is StagedFrame:
-            path = payload.path
-            remaining_paths[path] -= 1
-            if remaining_paths[path] <= 0:
-                remaining_paths.pop(path, None)
-                if path.exists():
-                    path.unlink(missing_ok=True)
-                    stats["staged_frames_deleted"] += 1
+        if type(frame.payload) is StagedFrame:
+            _release_one_staged_frame(frame.payload, remaining_paths, stats)
+
+
+def _init_index_stats(metrics: dict[str, int] | None,
+                      remaining: Sequence[VideoWindowUnit]) -> tuple[dict[str, int], Counter[Path]]:
+    from .personal_production import StagedFrame
+
+    stats = metrics if metrics is not None else {}
+    for key in ("reused_windows", "fresh_windows", "failed_windows", "mps_retries", "staged_frames_deleted"):
+        stats.setdefault(key, 0)
+    remaining_paths: Counter[Path] = Counter()
+    for unit in remaining:
+        for frame in unit.window.frames:
+            if type(frame.payload) is StagedFrame:
+                remaining_paths[frame.payload.path] += 1
+    return stats, remaining_paths
+
+
+def _all_staged_frames(fresh_units: Sequence[VideoWindowUnit]) -> bool:
+    from .personal_production import StagedFrame
+
+    if not fresh_units:
+        return False
+    for unit in fresh_units:
+        for frame in unit.window.frames:
+            if type(frame.payload) is not StagedFrame:
+                return False
+    return True
+
+
+def _handle_embed_failure(exc: PersonalModelExecutionError, job_store: JobStore,
+                          job_id: str, stats: dict[str, int],
+                          batch_ctx: tuple[int, int, int]) -> bool:
+    active_batch_size, offset, failed_count = batch_ctx
+    if exc.code == "MPS_BUDGET_EXCEEDED" and active_batch_size > 1:
+        logging.warning(
+            "MPS_BUDGET_EXCEEDED for job=%s at offset=%d; falling back from batch_size=%d to 1",
+            job_id, offset, active_batch_size,
+        )
+        stats["mps_retries"] += 1
+        return True
+    stats["failed_windows"] += failed_count
+    if job_store.get_header(job_id).state == "RUNNING":
+        if exc.code in {"QUEUE_FULL", "RELEASE_MISMATCH", "MPS_BUDGET_EXCEEDED"}:
+            job_store.transition(job_id, "FAILED", error_code=exc.code)
+        else:
+            job_store.transition(job_id, "INTERRUPTED_UNCERTAIN")
+    return False
+
+
+def _record_committed_unit(unit: VideoWindowUnit, remaining_staged_paths: Counter[Path],
+                           reusable: Mapping[str, object], stats: dict[str, int]) -> None:
+    _release_staged_frames(unit, remaining_staged_paths, stats)
+    key = "reused_windows" if unit.fingerprint in reusable else "fresh_windows"
+    stats[key] += 1
 
 
 def _call_embed_videos(client: PersonalModelExecutionClient,
@@ -283,16 +363,7 @@ def execute_video_index_job(
         elif fingerprint not in committed:
             remaining.append(unit)
 
-    from .personal_production import StagedFrame
-    stats = metrics if metrics is not None else {}
-    for key in ("reused_windows", "fresh_windows", "failed_windows", "mps_retries", "staged_frames_deleted"):
-        stats.setdefault(key, 0)
-    remaining_staged_paths: Counter[Path] = Counter(
-        frame.payload.path
-        for unit in remaining
-        for frame in unit.window.frames
-        if type(frame.payload) is StagedFrame
-    )
+    stats, remaining_staged_paths = _init_index_stats(metrics, remaining)
     active_batch_size = batch_size
     offset = 0
     while offset < len(remaining):
@@ -311,10 +382,7 @@ def execute_video_index_job(
             tuple(frame_bytes(frame) for frame in unit.window.frames)
             for unit in fresh_units
         )
-        all_staged = bool(fresh_units) and all(
-            type(frame.payload) is StagedFrame
-            for unit in fresh_units for frame in unit.window.frames
-        )
+        all_staged = _all_staged_frames(fresh_units)
         _confirmed_job(job_store, job_id, execution_owner)
         try:
             fresh = _call_embed_videos(
@@ -326,20 +394,10 @@ def execute_video_index_job(
             vectors = [reusable[u.fingerprint] if u.fingerprint in reusable else next(pending)
                        for u in batch]
         except PersonalModelExecutionError as exc:
-            if exc.code == "MPS_BUDGET_EXCEEDED" and active_batch_size > 1:
-                logging.warning(
-                    "MPS_BUDGET_EXCEEDED for job=%s at offset=%d; falling back from batch_size=%d to 1",
-                    job_id, offset, active_batch_size,
-                )
-                stats["mps_retries"] += 1
+            batch_ctx = (active_batch_size, offset, len(fresh_units) or len(batch))
+            if _handle_embed_failure(exc, job_store, job_id, stats, batch_ctx):
                 active_batch_size = 1
                 continue
-            stats["failed_windows"] += len(fresh_units) or len(batch)
-            if job_store.get_header(job_id).state == "RUNNING":
-                if exc.code in {"QUEUE_FULL", "RELEASE_MISMATCH", "MPS_BUDGET_EXCEEDED"}:
-                    job_store.transition(job_id, "FAILED", error_code=exc.code)
-                else:
-                    job_store.transition(job_id, "INTERRUPTED_UNCERTAIN")
             raise
         if cancellation_requested():
             raise IndexingCancelled("INDEX_JOB_CANCELLED_AFTER_OWNER_RESPONSE")
@@ -367,11 +425,7 @@ def execute_video_index_job(
                 artifact_ref=references[unit.fingerprint],
             )
             committed.add(unit.fingerprint)
-            _release_staged_frames(unit, remaining_staged_paths, stats)
-            if unit.fingerprint in reusable:
-                stats["reused_windows"] += 1
-            else:
-                stats["fresh_windows"] += 1
+            _record_committed_unit(unit, remaining_staged_paths, reusable, stats)
         offset += len(batch)
 
     job = job_store.get(job_id)
