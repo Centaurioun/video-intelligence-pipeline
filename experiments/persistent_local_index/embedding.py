@@ -189,20 +189,40 @@ def _move_adapter_to_mps(adapter: Any, device: str) -> None:
     adapter.device = "mps"
 
 
+_SUBCONFIG_DIM_ATTRS = ("projection_size", "projection_dim", "hidden_size")
+_TOPLEVEL_DIM_ATTRS = ("projection_dim", "projection_size", "hidden_size")
+
+
 def _validate_positive_int(value: Any) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+    if isinstance(value, bool):
+        raise ValueError(f"INVALID_MODEL_CONFIG_DIMENSION:{value!r}")
+    if not isinstance(value, int):
+        raise ValueError(f"INVALID_MODEL_CONFIG_DIMENSION:{value!r}")
+    if value <= 0:
         raise ValueError(f"INVALID_MODEL_CONFIG_DIMENSION:{value!r}")
     return value
 
 
-def _extract_subconfig_dim(subconfig: Any) -> int | None:
-    if subconfig is None:
+def _extract_config_dim(config: Any, attrs: tuple[str, ...]) -> int | None:
+    if config is None:
         return None
-    for attr in ("projection_size", "projection_dim", "hidden_size"):
-        value = getattr(subconfig, attr, None)
+    for attr in attrs:
+        value = getattr(config, attr, None)
         if value is not None:
             return _validate_positive_int(value)
     return None
+
+
+def _merge_modality_dims(vision_dim: int | None, text_dim: int | None) -> int | None:
+    if vision_dim is None:
+        return text_dim
+    if text_dim is None:
+        return vision_dim
+    if vision_dim != text_dim:
+        raise ValueError(
+            f"MODEL_CONFIG_DIMENSION_MISMATCH:vision={vision_dim}:text={text_dim}"
+        )
+    return vision_dim
 
 
 def _resolve_embedding_dimension(adapter: Any) -> int:
@@ -217,23 +237,19 @@ def _resolve_embedding_dimension(adapter: Any) -> int:
     if config is None:
         return EMBEDDING_DIM
 
-    vision_dim = _extract_subconfig_dim(getattr(config, "vision_config", None))
-    text_dim = _extract_subconfig_dim(getattr(config, "text_config", None))
-    if vision_dim is not None and text_dim is not None:
-        if vision_dim != text_dim:
-            raise ValueError(
-                f"MODEL_CONFIG_DIMENSION_MISMATCH:vision={vision_dim}:text={text_dim}"
-            )
-        return vision_dim
-    if vision_dim is not None:
-        return vision_dim
-    if text_dim is not None:
-        return text_dim
+    vision_dim = _extract_config_dim(
+        getattr(config, "vision_config", None), _SUBCONFIG_DIM_ATTRS
+    )
+    text_dim = _extract_config_dim(
+        getattr(config, "text_config", None), _SUBCONFIG_DIM_ATTRS
+    )
+    modality_dim = _merge_modality_dims(vision_dim, text_dim)
+    if modality_dim is not None:
+        return modality_dim
 
-    for attr in ("projection_dim", "projection_size", "hidden_size"):
-        value = getattr(config, attr, None)
-        if value is not None:
-            return _validate_positive_int(value)
+    top_level_dim = _extract_config_dim(config, _TOPLEVEL_DIM_ATTRS)
+    if top_level_dim is not None:
+        return top_level_dim
     return EMBEDDING_DIM
 
 
