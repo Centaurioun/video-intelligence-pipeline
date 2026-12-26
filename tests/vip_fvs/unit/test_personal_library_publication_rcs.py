@@ -219,70 +219,49 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         assert hit["rank"] == 1
 
 
-@pytest.mark.parametrize("bad_row", [
-    [2.0, 0.0],
-    [1.0 + 1e-4, 0.0],
-    [0.5, 0.0],
-    [0.0, 0.0],
-    [float("nan"), 0.0],
-    [float("inf"), 0.0],
-])
-def test_search_rejects_non_unit_or_nonfinite_persisted_vectors_matching_video_retrieval(tmp_path, bad_row):
-    from vip_fvs.video_retrieval import VideoSpaceBinding, score_video_window_vectors
+def _binding_for(source):
+    from vip_fvs.video_retrieval import VideoSpaceBinding
 
-    matrix = np.array([bad_row, [0.0, 1.0]], dtype="<f4")
+    return VideoSpaceBinding(
+        runtime_identity=source.runtime_identity,
+        video_space_id=source.video_space_id,
+        model_identity=source.space["model_identity"],
+        processor_identity=source.space["processor_identity"],
+        encoder_contract_id=source.space["encoder_contract_id"],
+        dimension=source.space["dimension"],
+    )
+
+
+@pytest.mark.parametrize("case", [
+    ([2.0, 0.0], [1.0, 0.0], "VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID", "LIBRARY_VECTOR_INVALID"),
+    ([1.0 + 1e-4, 0.0], [1.0, 0.0], "VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID", "LIBRARY_VECTOR_INVALID"),
+    ([0.5, 0.0], [1.0, 0.0], "VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID", "LIBRARY_VECTOR_INVALID"),
+    ([0.0, 0.0], [1.0, 0.0], "VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID", "LIBRARY_VECTOR_INVALID"),
+    ([float("nan"), 0.0], [1.0, 0.0], "VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID", "LIBRARY_VECTOR_INVALID"),
+    ([float("inf"), 0.0], [1.0, 0.0], "VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID", "LIBRARY_VECTOR_INVALID"),
+    ([1.0, 0.0], [float("nan"), 0.0], "VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID", "QUERY_VECTOR_INVALID"),
+    ([1.0, 0.0], [float("inf"), 0.0], "VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID", "QUERY_VECTOR_INVALID"),
+    ([1.0, 0.0], [0.0, 0.0], "VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID", "QUERY_VECTOR_INVALID"),
+    ([1.0, 0.0], [1.0 + 2e-6, 0.0], "VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID", "QUERY_VECTOR_INVALID"),
+    ([1.0, 0.0], [1.0, 0.0, 0.0], "VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID", "QUERY_VECTOR_INVALID"),
+])
+def test_search_rejects_invalid_window_and_query_vectors_matching_video_retrieval(tmp_path, case):
+    from vip_fvs.video_retrieval import score_video_window_vectors
+
+    first_row, query_vec, retrieval_err, search_err = case
+    matrix = np.array([first_row, [0.0, 1.0]], dtype="<f4")
     matrix.setflags(write=False)
     manifest = _synthetic_manifest()
     identity = _synthetic_identity()
-    client = _BoundClient([1.0, 0.0])
-    binding = VideoSpaceBinding(
-        runtime_identity=identity.runtime_identity,
-        video_space_id=identity.video_space_id,
-        model_identity=identity.space["model_identity"],
-        processor_identity=identity.space["processor_identity"],
-        encoder_contract_id=identity.space["encoder_contract_id"],
-        dimension=2,
-    )
+    client = _BoundClient(query_vec)
+    binding = _binding_for(identity)
 
-    with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID"):
-        score_video_window_vectors(np.asarray([1.0, 0.0], dtype=np.float64), matrix, binding)
+    with pytest.raises(ValueError, match=retrieval_err):
+        score_video_window_vectors(np.asarray(query_vec, dtype=np.float64), matrix, binding)
 
     with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
          patch.object(pub, "_matrix", return_value=matrix):
-        with pytest.raises(ValueError, match="LIBRARY_VECTOR_INVALID"):
-            pub.search(tmp_path, "lib-1", None, client, "hello", top_k=2)
-
-
-@pytest.mark.parametrize("bad_query", [
-    [float("nan"), 0.0],
-    [float("inf"), 0.0],
-    [0.0, 0.0],
-    [1.0 + 2e-6, 0.0],
-    [1.0, 0.0, 0.0],
-])
-def test_search_rejects_invalid_query_vectors_matching_video_retrieval(tmp_path, bad_query):
-    from vip_fvs.video_retrieval import VideoSpaceBinding, score_video_window_vectors
-
-    matrix = np.array([[1.0, 0.0], [0.0, 1.0]], dtype="<f4")
-    matrix.setflags(write=False)
-    manifest = _synthetic_manifest()
-    identity = _synthetic_identity()
-    client = _BoundClient(bad_query)
-    binding = VideoSpaceBinding(
-        runtime_identity=identity.runtime_identity,
-        video_space_id=identity.video_space_id,
-        model_identity=identity.space["model_identity"],
-        processor_identity=identity.space["processor_identity"],
-        encoder_contract_id=identity.space["encoder_contract_id"],
-        dimension=2,
-    )
-
-    with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID"):
-        score_video_window_vectors(np.asarray(bad_query, dtype=np.float64), matrix, binding)
-
-    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
-         patch.object(pub, "_matrix", return_value=matrix):
-        with pytest.raises(ValueError, match="QUERY_VECTOR_INVALID"):
+        with pytest.raises(ValueError, match=search_err):
             pub.search(tmp_path, "lib-1", None, client, "hello", top_k=2)
 
 
@@ -311,7 +290,7 @@ def test_search_preserves_float64_boundary_norm_near_1e6(tmp_path):
     ("normalization_tolerance", 1e-5),
 ])
 def test_search_rejects_space_or_runtime_mismatch_matching_video_retrieval(tmp_path, drift):
-    from vip_fvs.video_retrieval import VideoSpaceBinding, validate_video_space_compatibility
+    from vip_fvs.video_retrieval import validate_video_space_compatibility
 
     field, value = drift
     space = _synthetic_space()
@@ -327,14 +306,7 @@ def test_search_rejects_space_or_runtime_mismatch_matching_video_retrieval(tmp_p
     identity = _synthetic_identity(space=space, runtime_identity=runtime_identity, video_space_id=video_space_id)
     manifest = _synthetic_manifest()
     client = _BoundClient([1.0, 0.0])
-    binding = VideoSpaceBinding(
-        runtime_identity=client.runtime_identity,
-        video_space_id=client.video_space_id,
-        model_identity=client.space["model_identity"],
-        processor_identity=client.space["processor_identity"],
-        encoder_contract_id=client.space["encoder_contract_id"],
-        dimension=client.space["dimension"],
-    )
+    binding = _binding_for(client)
 
     with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE"):
         validate_video_space_compatibility(identity.runtime_identity, identity.video_space_id, identity.space, binding)

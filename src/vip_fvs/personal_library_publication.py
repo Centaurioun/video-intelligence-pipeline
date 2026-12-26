@@ -374,15 +374,22 @@ def _synthetic_client_binding(client):
     )
 
 
+def _require_production_client(client):
+    from .personal_production import production_release
+    from .personal_model_client import PersonalModelExecutionClient
+
+    if type(client) is not PersonalModelExecutionClient:
+        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+    if client._release != production_release():
+        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+    return _production_space_binding()
+
+
 def _resolve_search_binding(identity, client):
     generation = getattr(identity, "generation", None)
-    mode = generation.get("qualification_mode") if hasattr(generation, "get") else None
+    mode = getattr(generation, "get", lambda _k: None)("qualification_mode")
     if mode == "PERSONAL_LOCAL":
-        from .personal_production import production_release
-        from .personal_model_client import PersonalModelExecutionClient
-        if type(client) is not PersonalModelExecutionClient or client._release != production_release():
-            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-        return _production_space_binding()
+        return _require_production_client(client)
     if getattr(getattr(client, "_release", None), "production_images", False):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
     if mode != "SYNTHETIC":
@@ -406,18 +413,24 @@ def _validate_search_compatibility(identity, binding):
         raise
 
 
-def _score_search_vectors(query_batch, matrix, binding):
+def _parse_query_vector(query_batch, dimension):
     import numpy as np
-    from .video_retrieval import score_video_window_vectors
 
     try:
         text = np.asarray(query_batch, dtype=np.float64)
     except (TypeError, ValueError) as exc:
         raise ValueError("QUERY_VECTOR_INVALID") from exc
-    if text.shape != (1, binding.dimension):
+    if text.shape != (1, dimension):
         raise ValueError("QUERY_VECTOR_INVALID")
+    return text[0]
+
+
+def _score_search_vectors(query_batch, matrix, binding):
+    from .video_retrieval import score_video_window_vectors
+
+    query_vec = _parse_query_vector(query_batch, binding.dimension)
     try:
-        scored = score_video_window_vectors(text[0], matrix, binding)
+        scored = score_video_window_vectors(query_vec, matrix, binding)
     except ValueError as exc:
         translated = _SCORE_ERROR_MAP.get(str(exc))
         if translated is not None:
