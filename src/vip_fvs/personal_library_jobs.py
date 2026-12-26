@@ -226,14 +226,33 @@ class JobStore:
             (library_id,)).fetchone()
         return self.get(row[0]) if row else None
 
-    def get(self, job_id: str) -> JobRecord:
-        row = self._db.execute("SELECT job_id,library_id,state,total_units,execution_id,error_code FROM jobs WHERE job_id=?",
-                               (job_id,)).fetchone()
+    def _fetch_job_row(self, job_id: str) -> tuple:
+        row = self._db.execute(
+            "SELECT job_id,library_id,state,total_units,execution_id,error_code FROM jobs WHERE job_id=?",
+            (job_id,),
+        ).fetchone()
         if row is None:
             raise KeyError("JOB_NOT_FOUND")
         if row[2] not in _STATES or type(row[3]) is not int or row[3] <= 0:
             raise JobError("JOB_RECORD_INVALID")
-        return self._record(row)
+        return row
+
+    def get(self, job_id: str) -> JobRecord:
+        return self._record(self._fetch_job_row(job_id))
+
+    def get_with_checkpoint_refs(self, job_id: str) -> tuple[JobRecord, dict[str, str]]:
+        row = self._fetch_job_row(job_id)
+        cp_rows = self._db.execute(
+            "SELECT unit_id,artifact_ref FROM job_checkpoints WHERE job_id=? ORDER BY unit_id",
+            (job_id,),
+        ).fetchall()
+        checkpoints = tuple(unit_id for unit_id, _ in cp_rows)
+        refs = {unit_id: artifact_ref for unit_id, artifact_ref in cp_rows}
+        job_id_val, library_id, state, total_units, execution_id, error_code = row
+        record = JobRecord(
+            job_id_val, library_id, state, total_units, execution_id, error_code, checkpoints,
+        )
+        return record, refs
 
     def checkpoint_refs(self, job_id: str) -> dict[str, str]:
         return dict(self._db.execute(

@@ -232,3 +232,64 @@ def test_reconcile_interrupted_requires_exact_identity_and_preserves_checkpoints
     assert reconciled.completed_unit_ids == ("unit-1",)
     assert store.checkpoint_refs(job.job_id) == {"unit-1": "artifact-1"}
     store.close()
+
+
+def test_get_with_checkpoint_refs_scans_job_checkpoints_once(tmp_path):
+    store = JobStore(tmp_path / "jobs.sqlite3")
+    lib_id = "lib_" + "9" * 32
+    job = store.create_job(lib_id, unit_ids=("unit-b", "unit-a"))
+    store.transition(job.job_id, "RUNNING", execution_id="exec-1")
+    store.checkpoint(job.job_id, "unit-b", artifact_ref="ref-b")
+    store.checkpoint(job.job_id, "unit-a", artifact_ref="ref-a")
+    store.transition(job.job_id, "COMPLETE")
+
+    sql_log: list[str] = []
+    store._db.set_trace_callback(sql_log.append)
+    try:
+        record, refs = store.get_with_checkpoint_refs(job.job_id)
+    finally:
+        store._db.set_trace_callback(None)
+
+    assert record == store.get(job.job_id)
+    assert refs == store.checkpoint_refs(job.job_id) == {"unit-a": "ref-a", "unit-b": "ref-b"}
+    cp_scans = [q for q in sql_log if "job_checkpoints" in q]
+    assert len(cp_scans) == 1
+
+    with pytest.raises(KeyError, match="JOB_NOT_FOUND"):
+        store.get_with_checkpoint_refs("job_missing")
+    store.close()
+
+
+def test_completed_generation_with_inventory_scans_job_checkpoints_once(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from vip_fvs import personal_library_publication as pub
+
+    store = JobStore(tmp_path / "jobs.sqlite3")
+    lib_id = "lib_" + "a" * 32
+    job = store.create_job(lib_id, unit_ids=("unit-1", "unit-2"))
+    store.transition(job.job_id, "RUNNING", execution_id="exec-1")
+    store.checkpoint(job.job_id, "unit-1", artifact_ref="ref-1")
+    store.checkpoint(job.job_id, "unit-2", artifact_ref="ref-2")
+    store.transition(job.job_id, "COMPLETE")
+
+    manifest = SimpleNamespace(sha256="a" * 64)
+    identity = SimpleNamespace(name="id-1")
+    snapshot = SimpleNamespace(name="snap-1")
+    monkeypatch.setattr(
+        pub, "_load_with_snapshot", lambda index, lid: (manifest, identity, job.job_id, snapshot),
+    )
+    monkeypatch.setattr(pub, "_references", lambda ident: {"unit-1": "ref-1", "unit-2": "ref-2"})
+
+    sql_log: list[str] = []
+    store._db.set_trace_callback(sql_log.append)
+    try:
+        out_manifest, out_identity, out_snapshot = pub.completed_generation_with_inventory(
+            tmp_path, lib_id, store,
+        )
+    finally:
+        store._db.set_trace_callback(None)
+
+    assert (out_manifest, out_identity, out_snapshot) == (manifest, identity, snapshot)
+    cp_scans = [q for q in sql_log if "job_checkpoints" in q]
+    assert len(cp_scans) == 1
+    store.close()
