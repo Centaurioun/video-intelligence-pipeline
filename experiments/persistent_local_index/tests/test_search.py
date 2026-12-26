@@ -687,3 +687,42 @@ def test_production_verifier_rejects_synthetic_attestation_before_embedder(tmp_p
         )
     assert called == []
     assert not (generation.root / "provenance" / "receipts").exists()
+
+
+def test_v2_located_query_empty_texts_and_empty_generation_skip_deferred_encoder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    from persistent_local_index import generation_provenance
+    from persistent_local_index.embedding import DeferredEncoder
+    from persistent_local_index.search import query_generation_with_locations
+
+    base = make_spec()
+    spec = build_generation_spec(base.space, schema_version=2, provenance_contract_version=1)
+    index_root = tmp_path / "index"
+    open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    (index_root / "generations" / ".creation.lock").touch()
+
+    attestations: list[str] = []
+    monkeypatch.setattr(
+        generation_provenance,
+        "verify_generation_attestation",
+        lambda _paths, expected: attestations.append(expected),
+    )
+
+    loaded: list[bool] = []
+    deferred = DeferredEncoder(lambda: loaded.append(True) or make_text_embedder())
+
+    with pytest.raises(ValueError, match="NO_QUERIES"):
+        query_generation_with_locations(
+            index_root, spec, [], deferred, top_k=1, expected_attestation_sha256="d" * 64,
+        )
+    assert loaded == []
+    assert attestations == ["d" * 64]
+
+    result = query_generation_with_locations(
+        index_root, spec, ["missing"], deferred, top_k=1, expected_attestation_sha256="e" * 64,
+    )
+    assert result == {"missing": ()}
+    assert loaded == []
+    assert attestations == ["d" * 64, "e" * 64]
+

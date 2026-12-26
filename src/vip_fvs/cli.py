@@ -1114,6 +1114,32 @@ def _real_runtime(args: Any, *, verified_model: tuple[Any, Any] | None = None) -
     )
 
 
+def _authorize_prepare_real_model_space(args: Any, owner_authorization: Any) -> tuple[Any, Any]:
+    from persistent_local_index.model_space import semantic_space_id
+    from .pilot_authorization import PilotAuthorizationError, require_prepare_authorization
+
+    verified_spec, semantic_space = _validate_real_model_space(args)
+    try:
+        require_prepare_authorization(
+            owner_authorization,
+            source_path=Path(args.source),
+            source_revision_id=args.source_revision_id,
+            query=args.query,
+            model_root=Path(args.model_root),
+            model_identity=str(semantic_space.model_identity),
+            model_revision=str(semantic_space.frozen_revision),
+            weights_sha256=str(semantic_space.weights_sha256),
+            index_root=Path(args.index_root),
+            output_root=Path(args.output_root),
+            selected_stream_index=getattr(args, "selected_stream_index", None),
+            semantic_space_id=semantic_space_id(semantic_space),
+            verify_source_digest=False,
+        )
+    except PilotAuthorizationError as exc:
+        raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
+    return verified_spec, semantic_space
+
+
 def _prepare_real(
     args: Any, *, synthetic_preflight: SyntheticPreflightContext | None = None,
     admission_bindings: Sequence[AdmissionBinding] | None = None,
@@ -1166,19 +1192,10 @@ def _prepare_real(
             )
     except (OSError, TypeError, ValueError) as exc:
         raise SystemExit(f"PREPARE_SOURCE_SNAPSHOT_REFUSED:{exc}") from exc
-    runtime = _real_runtime(args)
-    semantic_space = runtime.semantic_space
-    from persistent_local_index.model_space import semantic_space_id
-    try:
-        require_prepare_authorization(owner_authorization, source_path=Path(args.source),
-            source_revision_id=args.source_revision_id, query=args.query,
-            model_root=Path(args.model_root), model_identity=str(semantic_space.model_identity),
-            model_revision=str(semantic_space.frozen_revision),
-            weights_sha256=str(semantic_space.weights_sha256), index_root=Path(args.index_root),
-            output_root=Path(args.output_root), selected_stream_index=getattr(args, "selected_stream_index", None),
-            semantic_space_id=semantic_space_id(semantic_space), verify_source_digest=False)
-    except PilotAuthorizationError as exc:
-        raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
+    verified_model = _authorize_prepare_real_model_space(args, owner_authorization)
+    runtime = _real_runtime(args, verified_model=verified_model)
+    if runtime.semantic_space != verified_model[1]:
+        raise SystemExit("PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:SEMANTIC_SPACE_RUNTIME_MISMATCH")
     request = RealSourceRequest(source_path=Path(args.source).expanduser().absolute(), query=args.query,
         authorization=owner_authorization,
         runtime=runtime, index_root=Path(args.index_root), output_root=Path(args.output_root),

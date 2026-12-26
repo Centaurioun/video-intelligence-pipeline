@@ -16,6 +16,17 @@ from typing import Any
 from gate0.adapters.embedding import EmbeddingAdapter, EmbeddingResult
 
 
+_HASH_CHUNK_BYTES = 1 << 20
+
+
+def _sha256_file(path: Path, *, chunk_size: int = _HASH_CHUNK_BYTES) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(chunk_size), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
 @dataclass(frozen=True)
 class SiglipAssetIdentity:
     model_root: str
@@ -47,7 +58,7 @@ class LocalSiglipEmbeddingAdapter(EmbeddingAdapter):
         weights = root / "model.safetensors"
         if not weights.is_file():
             raise ValueError("MODEL_WEIGHTS_NOT_FOUND")
-        digest = hashlib.sha256(weights.read_bytes()).hexdigest()
+        digest = _sha256_file(weights)
         if digest != expected_weights_sha256:
             raise ValueError("MODEL_WEIGHTS_DIGEST_MISMATCH")
 
