@@ -4,7 +4,10 @@ import math
 
 
 def _validate_rank(rank):
-    if not isinstance(rank, int) or isinstance(rank, bool) or rank < 1:
+    is_valid_int = isinstance(rank, int) and not isinstance(rank, bool)
+    if not is_valid_int:
+        raise ValueError("rank must be a positive integer")
+    if rank < 1:
         raise ValueError("rank must be a positive integer")
 
 

@@ -109,94 +109,95 @@ def test_rows_for_undeclared_query_fail_closed(rankings, judgments):
                  query_digest=Q, generation_digest=G)
 
 
+def _row(query_id, candidate_id, **extra):
+    return {
+        "query_id": query_id,
+        "candidate_id": candidate_id,
+        "query_digest": Q,
+        "generation_digest": G,
+        **extra,
+    }
+
+
 @pytest.mark.parametrize("bad_rank", [True, False, 0, -1, "1", 1.5, None])
 def test_boolean_and_invalid_ranks_fail_closed(bad_rank):
-    ranking = [{"query_id": "q", "candidate_id": "c", "rank": bad_rank,
-                "query_digest": Q, "generation_digest": G}]
-    judgment = [{"query_id": "q", "candidate_id": "c", "grade": 1,
-                 "judged": True, "query_digest": Q, "generation_digest": G}]
     with pytest.raises(ValueError, match="rank must be a positive integer"):
-        evaluate([{"query_id": "q"}], ranking, judgment,
-                 query_digest=Q, generation_digest=G)
+        evaluate(
+            [{"query_id": "q"}],
+            [_row("q", "c", rank=bad_rank)],
+            [_row("q", "c", grade=1, judged=True)],
+            query_digest=Q,
+            generation_digest=G,
+        )
 
 
 def test_duplicate_rank_within_query_fails_closed():
-    rankings = [
-        {"query_id": "q", "candidate_id": "a", "rank": 1, "query_digest": Q, "generation_digest": G},
-        {"query_id": "q", "candidate_id": "b", "rank": 1, "query_digest": Q, "generation_digest": G},
-    ]
-    judgments = [
-        {"query_id": "q", "candidate_id": "a", "grade": 2, "judged": True, "query_digest": Q, "generation_digest": G},
-        {"query_id": "q", "candidate_id": "b", "grade": 1, "judged": True, "query_digest": Q, "generation_digest": G},
-    ]
+    rankings = [_row("q", "a", rank=1), _row("q", "b", rank=1)]
+    judgments = [_row("q", "a", grade=2, judged=True), _row("q", "b", grade=1, judged=True)]
     with pytest.raises(ValueError, match="duplicate rank"):
-        evaluate([{"query_id": "q"}], rankings, judgments,
-                 query_digest=Q, generation_digest=G)
+        evaluate([{"query_id": "q"}], rankings, judgments, query_digest=Q, generation_digest=G)
 
 
 def test_same_rank_across_distinct_queries_is_allowed():
     queries = [{"query_id": "q1"}, {"query_id": "q2"}]
-    rankings = [
-        {"query_id": "q1", "candidate_id": "c1", "rank": 1, "query_digest": Q, "generation_digest": G},
-        {"query_id": "q2", "candidate_id": "c2", "rank": 1, "query_digest": Q, "generation_digest": G},
-    ]
-    judgments = [
-        {"query_id": "q1", "candidate_id": "c1", "grade": 2, "judged": True, "query_digest": Q, "generation_digest": G},
-        {"query_id": "q2", "candidate_id": "c2", "grade": 3, "judged": True, "query_digest": Q, "generation_digest": G},
-    ]
+    rankings = [_row("q1", "c1", rank=1), _row("q2", "c2", rank=1)]
+    judgments = [_row("q1", "c1", grade=2, judged=True), _row("q2", "c2", grade=3, judged=True)]
     result = evaluate(queries, rankings, judgments, query_digest=Q, generation_digest=G)
     assert result["q1"]["metrics"]["P@1"] == 1.0
     assert result["q2"]["metrics"]["P@1"] == 1.0
 
 
-def test_sparse_high_rank_hit_is_not_compressed():
+@pytest.mark.parametrize(
+    "ranks,grade,expected",
+    [
+        (
+            [50],
+            3,
+            {
+                "P@1": 0.0,
+                "P@5": 0.0,
+                "P@10": 0.0,
+                "first_relevant_rank": 50,
+                "RR": 1 / 50,
+                "nDCG@10": 0.0,
+                "recall": 1.0,
+            },
+        ),
+        (
+            [3],
+            3,
+            {
+                "P@1": 0.0,
+                "P@5": 1 / 5,
+                "P@10": 1 / 10,
+                "first_relevant_rank": 3,
+                "RR": 1 / 3,
+                "nDCG@10": ((2 ** 3 - 1) / math.log2(3 + 1)) / ((2 ** 3 - 1) / math.log2(1 + 1)),
+                "recall": 1.0,
+            },
+        ),
+        (
+            [],
+            2,
+            {
+                "P@1": 0.0,
+                "P@5": 0.0,
+                "P@10": 0.0,
+                "first_relevant_rank": None,
+                "RR": 0.0,
+                "nDCG@10": 0.0,
+                "recall": 0.0,
+            },
+        ),
+    ],
+    ids=["sparse_high_rank_50", "sparse_top_10_rank_3", "empty_ranked_list"],
+)
+def test_explicit_rank_scoring_for_sparse_and_empty_rankings(ranks, grade, expected):
     queries = [{"query_id": "q", "judged_pool_complete": True}]
-    rankings = [
-        {"query_id": "q", "candidate_id": "c", "rank": 50, "query_digest": Q, "generation_digest": G},
-    ]
-    judgments = [
-        {"query_id": "q", "candidate_id": "c", "grade": 3, "judged": True, "query_digest": Q, "generation_digest": G},
-    ]
+    rankings = [_row("q", "c", rank=rank) for rank in ranks]
+    judgments = [_row("q", "c", grade=grade, judged=True)]
     result = evaluate(queries, rankings, judgments, query_digest=Q, generation_digest=G)["q"]
     assert result["population"] == "positive"
-    assert result["metrics"]["P@1"] == 0.0
-    assert result["metrics"]["P@5"] == 0.0
-    assert result["metrics"]["P@10"] == 0.0
-    assert result["metrics"]["first_relevant_rank"] == 50
-    assert result["metrics"]["RR"] == pytest.approx(1 / 50)
-    assert result["metrics"]["nDCG@10"] == 0.0
-    assert result["metrics"]["recall"] == 1.0
-
-
-def test_sparse_top_10_rank_uses_explicit_rank_discount():
-    queries = [{"query_id": "q", "judged_pool_complete": True}]
-    rankings = [
-        {"query_id": "q", "candidate_id": "c", "rank": 3, "query_digest": Q, "generation_digest": G},
-    ]
-    judgments = [
-        {"query_id": "q", "candidate_id": "c", "grade": 3, "judged": True, "query_digest": Q, "generation_digest": G},
-    ]
-    result = evaluate(queries, rankings, judgments, query_digest=Q, generation_digest=G)["q"]
-    expected_ndcg = ((2 ** 3 - 1) / math.log2(3 + 1)) / ((2 ** 3 - 1) / math.log2(1 + 1))
-    assert result["metrics"]["P@1"] == 0.0
-    assert result["metrics"]["P@5"] == pytest.approx(1 / 5)
-    assert result["metrics"]["P@10"] == pytest.approx(1 / 10)
-    assert result["metrics"]["first_relevant_rank"] == 3
-    assert result["metrics"]["RR"] == pytest.approx(1 / 3)
-    assert result["metrics"]["nDCG@10"] == pytest.approx(expected_ndcg)
-
-
-def test_empty_ranked_list_with_non_empty_relevant_pool():
-    queries = [{"query_id": "q", "judged_pool_complete": True}]
-    judgments = [
-        {"query_id": "q", "candidate_id": "c", "grade": 2, "judged": True, "query_digest": Q, "generation_digest": G},
-    ]
-    result = evaluate(queries, [], judgments, query_digest=Q, generation_digest=G)["q"]
-    assert result["population"] == "positive"
-    assert result["metrics"]["P@1"] == 0.0
-    assert result["metrics"]["P@5"] == 0.0
-    assert result["metrics"]["P@10"] == 0.0
-    assert result["metrics"]["first_relevant_rank"] is None
-    assert result["metrics"]["RR"] == 0.0
-    assert result["metrics"]["nDCG@10"] == 0.0
-    assert result["metrics"]["recall"] == 0.0
+    assert result["metrics"]["first_relevant_rank"] == expected["first_relevant_rank"]
+    for key in ("P@1", "P@5", "P@10", "RR", "nDCG@10", "recall"):
+        assert result["metrics"][key] == pytest.approx(expected[key])
