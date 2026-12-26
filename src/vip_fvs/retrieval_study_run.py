@@ -6,7 +6,7 @@ loads a model, accesses media, or reads/writes files or network resources.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass, field, fields, is_dataclass
 import hashlib
 import hmac
 import json
@@ -92,11 +92,11 @@ class StudyRunResult:
     sensitivity_metrics_k5: Mapping[str, Any]
     sensitivity_metrics_k10: Mapping[str, Any]
     artifact_digest: str
-    secondary_metrics_k1: Mapping[str, Any] = MappingProxyType({})
-    secondary_metrics_k3: Mapping[str, Any] = MappingProxyType({})
-    sensitivity_metrics_k1: Mapping[str, Any] = MappingProxyType({})
-    sensitivity_metrics_k3: Mapping[str, Any] = MappingProxyType({})
-    independent_labels: Mapping[str, tuple[Mapping[str, Any], ...]] = MappingProxyType({})
+    secondary_metrics_k1: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
+    secondary_metrics_k3: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
+    sensitivity_metrics_k1: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
+    sensitivity_metrics_k3: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
+    independent_labels: Mapping[str, tuple[Mapping[str, Any], ...]] = field(default_factory=lambda: MappingProxyType({}))
 
 
 _APPROVED_EVIDENCE_CLASSES = frozenset({
