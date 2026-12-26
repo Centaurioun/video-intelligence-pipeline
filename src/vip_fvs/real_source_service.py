@@ -12,6 +12,7 @@ import json
 import math
 import re
 from datetime import datetime, timezone
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -447,7 +448,7 @@ def _source_pts_interval(hit: Any, probe: RealSourceProbeBinding) -> dict[str, A
     following = tuple(tick for tick in observed if tick > pts)
     if not following:
         raise _refuse("SOURCE_PTS_INTERVAL_NOT_OBSERVED")
-    return {"start": pts, "end": following[0], "time_domain": "source_pts", "endpoint_semantics": "half_open"}
+    return {"start": pts, "end": min(following), "time_domain": "source_pts", "endpoint_semantics": "half_open"}
 
 
 def _measured_timebase(authoritative: Mapping[str, Any]) -> dict[str, int]:
@@ -793,7 +794,11 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                         "index_ref": str(request.index_root), "index_digest": _sha(str(request.index_root)),
                         "input_digest": probe.source_sha256},
         "candidate": candidate, "refinement": refinement,
-        "presentation": {"display_only": True, "start_seconds": 0.0, "end_seconds": 1.0},
+        "presentation": {
+            "display_only": True,
+            "start_seconds": float(Fraction(source_pts["start"] * tb["num"], tb["den"])),
+            "end_seconds": float(Fraction(source_pts["end"] * tb["num"], tb["den"])),
+        },
         "dependency_digest": "0" * 64, "decision": None,
     }
     bundle = ReviewBundle.create(payload, run_id=request.attempt_id, bundle_id=payload["bundle_id"], created_at=payload["created_at"])

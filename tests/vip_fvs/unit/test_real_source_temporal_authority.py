@@ -696,6 +696,50 @@ def test_duplicate_presentation_ticks_are_preserved_in_the_authoritative_project
     assert (interval["start"], interval["end"]) == (40, 80)
 
 
+def test_bframe_decode_order_selects_earliest_next_presentation_tick(tmp_path: Path) -> None:
+    """Unsorted decode-order B-frame ticks must yield the earliest next PTS tick."""
+    from vip_fvs.real_source_service import _frame_presentation_pts
+
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(0, 3000, 1000, 2000))
+    # Raw ffprobe row order remains preserved in the authoritative projection.
+    assert _frame_presentation_pts(probe) == (0, 3000, 1000, 2000)
+
+    assert (
+        _source_pts_interval(_hit(pts=0, tb_num=1, tb_den=1000), probe)["end"] == 1000
+    )
+    assert (
+        _source_pts_interval(_hit(pts=1000, tb_num=1, tb_den=1000), probe)["end"] == 2000
+    )
+    assert (
+        _source_pts_interval(_hit(pts=2000, tb_num=1, tb_den=1000), probe)["end"] == 3000
+    )
+
+
+def test_bframe_duplicate_unsorted_ticks_preserve_multiplicity_and_avoid_zero_width(
+    tmp_path: Path,
+) -> None:
+    """Duplicate unsorted ticks stay in the projection and never yield a zero-width interval."""
+    from vip_fvs.real_source_service import _frame_presentation_pts
+
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(0, 3000, 1000, 1000, 2000))
+    assert _frame_presentation_pts(probe) == (0, 3000, 1000, 1000, 2000)
+
+    first = _source_pts_interval(_hit(pts=0, tb_num=1, tb_den=1000), probe)
+    assert (first["start"], first["end"]) == (0, 1000)
+    second = _source_pts_interval(_hit(pts=1000, tb_num=1, tb_den=1000), probe)
+    assert (second["start"], second["end"]) == (1000, 2000)
+
+
+def test_bframe_terminal_tick_early_in_decode_order_refuses(tmp_path: Path) -> None:
+    """Maximum presentation tick still refuses even when it appears early in decode order."""
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(0, 3000, 1000, 2000))
+    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_PTS_INTERVAL_NOT_OBSERVED"):
+        _source_pts_interval(_hit(pts=3000, tb_num=1, tb_den=1000), probe)
+
+
 def test_endpoint_selection_consumes_the_multiplicity_preserving_projection() -> None:
     """Guard: interval coordinates must be derived from the projection helper.
 

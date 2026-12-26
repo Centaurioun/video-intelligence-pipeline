@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -158,8 +159,104 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
     assert payload["refinement"]["source_pts_interval"]["start"] == 40
     assert payload["refinement"]["source_pts_interval"]["end"] == 80
     assert payload["presentation"]["display_only"] is True
+    assert payload["presentation"]["start_seconds"] == float(Fraction(40, 1000))
+    assert payload["presentation"]["end_seconds"] == float(Fraction(80, 1000))
     assert payload["generation"]["semantic_space_id"] == semantic_space_id(request_runtime.semantic_space)
     assert payload["generation"]["generation_id"] == "generated-generation-v5"
+
+
+def test_prepare_real_source_projects_zero_offset_bframe_display_seconds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from gate3.fixturegen import build_mp4
+
+    source = tmp_path / "generated-bframe-source.mp4"
+    source.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    run_dir = tmp_path / "run"
+    probe = RealSourceProbeBinding(
+        source_path=source,
+        source_revision_id="rev-generated-1",
+        source_sha256=source_digest,
+        source_byte_count=source.stat().st_size,
+        selected_stream_index=0,
+        timebase_num=1,
+        timebase_den=1000,
+        ffprobe_json={
+            "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
+            "stream_index": 0,
+            "frames": [
+                {"stream_index": 0, "best_effort_timestamp": "0"},
+                {"stream_index": 0, "best_effort_timestamp": "120"},
+                {"stream_index": 0, "best_effort_timestamp": "40"},
+                {"stream_index": 0, "best_effort_timestamp": "80"},
+            ],
+        },
+        probe_digest="d" * 64,
+        probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+        raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
+        canonical_probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+        policy_identity="policy-real-source-test",
+    )
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.probe_real_source",
+        lambda path, **kw: replace(
+            probe,
+            source_path=Path(path),
+            source_locator=kw["source_locator"],
+            snapshot_evidence=kw["snapshot_evidence"],
+        ),
+    )
+    monkeypatch.setattr(
+        "vip_fvs.source_adapter._synthetic_probe",
+        lambda *a, **k: pytest.fail("real preparation used synthetic probe"),
+    )
+    request_runtime = _runtime()
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.retrieve_local_semantic",
+        lambda measured, *a, **k: SimpleNamespace(
+            space_id=semantic_space_id(request_runtime.semantic_space),
+            generation_id="generated-generation-v5",
+            hits=(SimpleNamespace(
+                source_sha256=source_digest,
+                source_path=str(measured.source_path),
+                rank=1,
+                score=0.9,
+                pts=0,
+                stream_index=0,
+                timebase_num=1,
+                timebase_den=1000,
+                timestamp_human="00:00:00.000",
+            ),),
+        ),
+    )
+
+    request = RealSourceRequest(
+        source_path=source,
+        query="target phrase",
+        authorization=_auth(source, tmp_path / "index", tmp_path / "out", request_runtime),
+        runtime=request_runtime,
+        index_root=tmp_path / "index",
+        output_root=tmp_path / "out",
+        run_dir=run_dir,
+        source_revision_id="rev-generated-1",
+        attempt_id="attempt-generated-bframe-1",
+        selected_stream_index=0,
+        model_root=tmp_path / "model",
+        source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000,
+        max_store_bytes=2_000_000,
+    )
+    result = prepare_real_source(request)
+    payload = result.bundle.payload
+    assert payload["refinement"]["source_pts_interval"]["start"] == 0
+    assert payload["refinement"]["source_pts_interval"]["end"] == 40
+    assert payload["refinement"]["timebase"] == {"num": 1, "den": 1000}
+    assert payload["presentation"] == {
+        "display_only": True,
+        "start_seconds": float(Fraction(0, 1000)),
+        "end_seconds": float(Fraction(40, 1000)),
+    }
 
 
 @pytest.mark.skipif(
@@ -339,6 +436,13 @@ def test_prepare_real_source_carries_persisted_audio_first_video_stream(
     assert payload["refinement"]["source_pts_interval"]["start"] < payload[
         "refinement"
     ]["source_pts_interval"]["end"]
+    tb = payload["refinement"]["timebase"]
+    interval = payload["refinement"]["source_pts_interval"]
+    assert payload["presentation"] == {
+        "display_only": True,
+        "start_seconds": float(Fraction(interval["start"] * tb["num"], tb["den"])),
+        "end_seconds": float(Fraction(interval["end"] * tb["num"], tb["den"])),
+    }
 
 
 def test_prepare_real_source_fails_closed_on_retrieval_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
