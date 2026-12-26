@@ -436,9 +436,11 @@ def test_3a_preview_cache_evicts_current_generation_selected_before_card(tmp_pat
     assert cache.get_derivative(selected.derivative_id) is None
     assert cache.get_derivative(older_card.derivative_id) is not None
     assert cache.get_derivative(newer_card.derivative_id) is not None
-    entries = json.loads(cache._manifest_path.read_text(encoding="utf-8"))
-    assert set(entries) == {older_card.derivative_id, newer_card.derivative_id}
-    assert sum(entry["size_bytes"] for entry in entries.values()) <= cache.max_bytes
+    import sqlite3
+    with sqlite3.connect(str(cache._db_path)) as conn:
+        rows = conn.execute("SELECT derivative_id, size_bytes FROM derivatives").fetchall()
+    assert {r[0] for r in rows} == {older_card.derivative_id, newer_card.derivative_id}
+    assert sum(int(r[1]) for r in rows) <= cache.max_bytes
 
 
 def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> None:
@@ -1166,7 +1168,8 @@ def test_personal_preview_does_not_substitute_untimed_first_frame_after_seek_fai
     )
 
     assert result is None
-    assert calls == ["timestamp-directed"]
+    assert "untimed-first-frame" not in calls
+    assert calls == ["timestamp-directed", "timestamp-directed"]
 
 
 def test_9_a4_library_playback_enriches_relative_path_and_fails_closed_on_drift(

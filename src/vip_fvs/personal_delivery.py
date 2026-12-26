@@ -260,10 +260,50 @@ class DeliveryService(LibraryManagement):
             jobs.close()
 
 
+def _probe_staged_fallback(fd: int, stage: Path, expected_sha256: str, base_cmd: list[str]) -> bytes:
+    import subprocess
+    from .personal_production import (
+        _record_staging_metric,
+        _stage_verified_clone_or_copy,
+    )
+
+    copy_dir, copy_path, method = _stage_verified_clone_or_copy(fd, stage, expected_sha256)
+    try:
+        staged_stat = os.lstat(copy_path)
+        if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
+            raise ValueError("INVALID_STAGING_FILE")
+        metric = "fclonefileat_fallbacks" if method == "fclonefileat" else "byte_copy_fallbacks"
+        _record_staging_metric(metric)
+        return subprocess.check_output([*base_cmd, str(copy_path)], timeout=15)
+    finally:
+        copy_dir.cleanup()
+
+
+def _probe_staged_source(fd: int, stage: Path, expected_sha256: object, base_cmd: list[str]) -> bytes:
+    import subprocess
+    from .personal_production import (
+        _record_staging_metric,
+        _verify_fd_sha256,
+    )
+
+    if not isinstance(expected_sha256, str) or not expected_sha256:
+        raise ValueError("STALE_PLAYBACK_SOURCE")
+    _verify_fd_sha256(fd, expected_sha256)
+    try:
+        os.lseek(fd, 0, os.SEEK_SET)
+        raw = subprocess.check_output([*base_cmd, f"/dev/fd/{fd}"], timeout=15, pass_fds=(fd,))
+        _record_staging_metric("dev_fd_hits")
+        return raw
+    except (subprocess.CalledProcessError, OSError):
+        return _probe_staged_fallback(fd, stage, expected_sha256, base_cmd)
+
+
 def resolve_playback(root, occurrence, revision, window, *, stage: Path | None = None):
     import subprocess
     from .personal_production import (
-        _assert_source_stable, _open_pinned_source, _stage_verified_copy, stream_timing,
+        _assert_source_stable,
+        _open_pinned_source,
+        stream_timing,
     )
     rel = window.get("relative_path")
     if not isinstance(rel, str) or not rel:
@@ -273,22 +313,17 @@ def resolve_playback(root, occurrence, revision, window, *, stage: Path | None =
         raise ValueError("STALE_PLAYBACK_SOURCE")
     path = root.path / rel_path
     fd, before = _open_pinned_source(path)
-    copy_dir = None
     try:
-        probe_target = path
-        if stage is not None:
-            expected_sha256 = window.get("source_sha256")
-            if not isinstance(expected_sha256, str) or not expected_sha256:
-                raise ValueError("STALE_PLAYBACK_SOURCE")
-            copy_dir, copy_path = _stage_verified_copy(fd, stage, expected_sha256)
-            staged_stat = os.lstat(copy_path)
-            if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
-                raise ValueError("INVALID_STAGING_FILE")
-            probe_target = copy_path
-        raw = subprocess.check_output([os.environ["VIP_FFPROBE"], "-v", "error",
+        base_cmd = [
+            os.environ["VIP_FFPROBE"], "-v", "error",
             "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
             "-select_streams", "V:0", "-show_entries", "stream=index,time_base,start_pts,duration_ts",
-            "-of", "json", str(probe_target)], timeout=15)
+            "-of", "json",
+        ]
+        if stage is not None:
+            raw = _probe_staged_source(fd, stage, window.get("source_sha256"), base_cmd)
+        else:
+            raw = subprocess.check_output([*base_cmd, str(path)], timeout=15)
         stream, = json.loads(raw)["streams"]
         tb, start, end = stream_timing(stream)
         if (stream["index"] != window["stream_index"] or not start <= window["start_pts"] < end
@@ -300,8 +335,6 @@ def resolve_playback(root, occurrence, revision, window, *, stage: Path | None =
                     relative_pts=window["start_pts"] - start,
                     timebase_num=tb.numerator, timebase_den=tb.denominator)
     finally:
-        if copy_dir is not None:
-            copy_dir.cleanup()
         os.close(fd)
 
 
@@ -866,6 +899,19 @@ def reconcile_interrupted_execution(
             jobs.close()
 
 
+def _close_desktop_resources(closables, threads) -> None:
+    first_error = None
+    actions = [res.close for res in filter(None, closables)]
+    actions.extend(thread.join for thread in threads)
+    for action in actions:
+        try:
+            action()
+        except Exception as exc:
+            first_error = first_error or exc
+    if first_error is not None:
+        raise first_error
+
+
 def run_surface(mode, state, config, allowed):
     import asyncio
     import subprocess
@@ -921,26 +967,10 @@ def run_surface(mode, state, config, allowed):
                     )
                     run_stdio(server)
                 finally:
-                    first_error = None
-                    if server is not None:
-                        try:
-                            server.close()
-                        except Exception as exc:
-                            first_error = exc
-                    if collection_store is not None:
-                        try:
-                            collection_store.close()
-                        except Exception as exc:
-                            if first_error is None:
-                                first_error = exc
-                    for thread in list(service.threads):
-                        try:
-                            thread.join()
-                        except Exception as exc:
-                            if first_error is None:
-                                first_error = exc
-                    if first_error is not None:
-                        raise first_error
+                    _close_desktop_resources(
+                        (server, collection_store, preview_service),
+                        list(service.threads),
+                    )
             elif mode == "mcp":
                 _run_personal_mcp_surface(state, client, allowed, service)
         finally:

@@ -160,6 +160,73 @@ def _assert_source_stable(fd: int, expected: tuple[int, int, int, int]) -> None:
         raise ValueError("SOURCE_REVISION_CHANGED")
 
 
+import threading as _threading
+
+_STAGING_COUNTERS_LOCK = _threading.Lock()
+_STAGING_COUNTERS: dict[str, int] = {
+    "dev_fd_hits": 0,
+    "fclonefileat_fallbacks": 0,
+    "byte_copy_fallbacks": 0,
+}
+
+
+def _record_staging_metric(key: str) -> None:
+    with _STAGING_COUNTERS_LOCK:
+        _STAGING_COUNTERS[key] = _STAGING_COUNTERS.get(key, 0) + 1
+
+
+def get_staging_counters() -> dict[str, int]:
+    """Return a snapshot of pinned-FD, APFS clonefile, and byte-copy counters."""
+    with _STAGING_COUNTERS_LOCK:
+        return dict(_STAGING_COUNTERS)
+
+
+def reset_staging_counters() -> None:
+    """Reset staging telemetry counters (primarily for deterministic testing)."""
+    with _STAGING_COUNTERS_LOCK:
+        for key in _STAGING_COUNTERS:
+            _STAGING_COUNTERS[key] = 0
+
+
+def _verify_fd_sha256(fd: int, expected_sha256: str) -> None:
+    """Stream-verify full SHA-256 of an open file descriptor and rewind to offset 0."""
+    import hashlib
+    import os
+
+    os.lseek(fd, 0, os.SEEK_SET)
+    digest = hashlib.sha256()
+    while True:
+        chunk = os.read(fd, 1 << 20)
+        if not chunk:
+            break
+        digest.update(chunk)
+    if digest.hexdigest() != expected_sha256:
+        raise ValueError("SOURCE_REVISION_CHANGED")
+    os.lseek(fd, 0, os.SEEK_SET)
+
+
+def _fclonefileat_darwin(src_fd: int, dst_dir_fd: int, dst_name: bytes, flags: int = 0) -> None:
+    """Invoke macOS APFS fclonefileat(2) on a pinned source FD into a private directory FD."""
+    import ctypes
+    import errno
+    import os
+    import sys
+
+    if sys.platform != "darwin":
+        raise OSError(errno.ENOTSUP, "fclonefileat is only supported on macOS")
+    libc = ctypes.CDLL(None, use_errno=True)
+    fn = getattr(libc, "fclonefileat", None)
+    if fn is None:
+        raise OSError(errno.ENOSYS, "fclonefileat unavailable in libc")
+    fn.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
+    fn.restype = ctypes.c_int
+    ctypes.set_errno(0)
+    rc = fn(src_fd, dst_dir_fd, dst_name, flags)
+    if rc != 0:
+        err = ctypes.get_errno()
+        raise OSError(err, os.strerror(err))
+
+
 def _stage_verified_copy(fd: int, stage: Path, expected_sha256: str):
     import hashlib
     import os
@@ -190,6 +257,87 @@ def _stage_verified_copy(fd: int, stage: Path, expected_sha256: str):
     except Exception:
         copy_dir.cleanup()
         raise
+
+
+def _is_same_device(fd: int, stage: Path) -> bool:
+    import os
+
+    try:
+        return os.fstat(fd).st_dev == os.stat(stage).st_dev
+    except OSError:
+        return False
+
+
+_CLONEFILE_FALLBACK_ERRNOS = frozenset({
+    "EXDEV",
+    "ENOTSUP",
+    "EOPNOTSUPP",
+    "EINVAL",
+    "ENOSYS",
+    "EPERM",
+    "EACCES",
+})
+
+
+def _validate_and_verify_clone(copy_path: Path, expected_sha256: str) -> None:
+    import os
+    import stat
+
+    clone_fd = os.open(copy_path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(clone_fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("INVALID_STAGING_FILE")
+        os.fchmod(clone_fd, 0o600)
+        _verify_fd_sha256(clone_fd, expected_sha256)
+    finally:
+        os.close(clone_fd)
+
+
+def _try_stage_fclonefileat(fd: int, stage: Path, expected_sha256: str):
+    import errno
+    import os
+    import tempfile
+
+    fallback_codes = {getattr(errno, name) for name in _CLONEFILE_FALLBACK_ERRNOS if hasattr(errno, name)}
+    copy_dir = tempfile.TemporaryDirectory(dir=stage)
+    try:
+        os.chmod(copy_dir.name, 0o700)
+        copy_path = Path(copy_dir.name) / "source"
+        dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        dst_dir_fd = os.open(copy_dir.name, dir_flags)
+        try:
+            _fclonefileat_darwin(fd, dst_dir_fd, b"source", 0)
+        finally:
+            os.close(dst_dir_fd)
+        _validate_and_verify_clone(copy_path, expected_sha256)
+        return copy_dir, copy_path
+    except OSError as exc:
+        copy_dir.cleanup()
+        if exc.errno in fallback_codes:
+            return None
+        raise
+    except Exception:
+        copy_dir.cleanup()
+        raise
+
+
+def _stage_verified_clone_or_copy(fd: int, stage: Path, expected_sha256: str):
+    """Stage a private 0o600 SHA-256-verified file via APFS fclonefileat, falling back to byte copy.
+
+    Returns ``(copy_dir, copy_path, method)`` where ``method`` is ``"fclonefileat"``
+    or ``"byte_copy"``.
+    """
+    import sys
+
+    if sys.platform == "darwin" and _is_same_device(fd, stage):
+        cloned = _try_stage_fclonefileat(fd, stage, expected_sha256)
+        if cloned is not None:
+            copy_dir, copy_path = cloned
+            return copy_dir, copy_path, "fclonefileat"
+
+    copy_dir, copy_path = _stage_verified_copy(fd, stage, expected_sha256)
+    return copy_dir, copy_path, "byte_copy"
 
 
 def decode_windows(root, entry, stage: Path, cancelled=lambda: False):
