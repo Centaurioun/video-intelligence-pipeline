@@ -27,6 +27,10 @@ def _is_keyword_parameter(param: inspect.Parameter | None) -> bool:
     )
 
 
+def _has_var_keyword_parameter(sig: inspect.Signature) -> bool:
+    return any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+
+
 def supports_verified_snapshot_kwarg(fn: object) -> bool:
     """Return True iff ``fn`` accepts ``verified_snapshot`` by keyword."""
     try:
@@ -35,7 +39,7 @@ def supports_verified_snapshot_kwarg(fn: object) -> bool:
         return False
     if _is_keyword_parameter(sig.parameters.get("verified_snapshot")):
         return True
-    return any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+    return _has_var_keyword_parameter(sig)
 
 
 def ensure_verified_snapshot_engine(engine: object) -> None:
@@ -48,13 +52,6 @@ def _index_source_kwargs(
     verified_snapshot: VerifiedSourceSnapshot | None,
 ) -> dict[str, VerifiedSourceSnapshot]:
     return {"verified_snapshot": verified_snapshot} if verified_snapshot is not None else {}
-
-
-def _attestation_kwargs(expected_attestation_sha256: str | None) -> dict[str, str]:
-    if expected_attestation_sha256 is None:
-        return {}
-    validate_expected_attestation_sha256(expected_attestation_sha256)
-    return {"expected_attestation_sha256": expected_attestation_sha256}
 
 
 @runtime_checkable
@@ -108,10 +105,13 @@ class PersistentLocalSemanticIndexEngine:
         text_embedder: TextEmbedder, *, top_k: int,
         expected_attestation_sha256: str | None = None,
     ) -> dict[str, tuple[SearchHit, ...]]:
-        return search.query_generation(
-            index_root, spec, texts, text_embedder, top_k=top_k,
-            **_attestation_kwargs(expected_attestation_sha256),
-        )
+        if expected_attestation_sha256 is not None:
+            validate_expected_attestation_sha256(expected_attestation_sha256)
+            return search.query_generation(
+                index_root, spec, texts, text_embedder, top_k=top_k,
+                expected_attestation_sha256=expected_attestation_sha256,
+            )
+        return search.query_generation(index_root, spec, texts, text_embedder, top_k=top_k)
 
     def query_multi_locations(
         self, index_root: Path, spec: GenerationSpec, texts: Sequence[str],
