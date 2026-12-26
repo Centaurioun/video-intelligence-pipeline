@@ -4,6 +4,35 @@
 
 Read [Product](PRODUCT.md), the [consolidated design](docs/superpowers/specs/2026-12-01-vip-ai-first-mcp-retrieval-design.md), [Charter](docs/project/00_PROJECT_CHARTER.md) and [current handoff](docs/project/01_CURRENT_STATE_AND_HANDOFF.md).
 
+### Local MCP stdio startup
+
+The repository's `vip_fvs.mcp_server` entry point is an independent stdio
+service; it does not require the desktop app. A local client must start it with
+the manifest, index root and model profile for the same admitted generation.
+For occurrence-attributed multi-source results, pass each source manifest and
+enable verified occurrence attribution explicitly:
+
+```sh
+PYTHONPATH=src:experiments python -m vip_fvs.mcp_server \
+  --manifest /absolute/path/to/manifest.json \
+  --index-root /absolute/path/to/index \
+  --model-profile-json /absolute/path/to/model-profile.json \
+  --source-manifest-json /absolute/path/to/source-one.json \
+  --source-manifest-json /absolute/path/to/source-two.json \
+  --attribute-verified-occurrences
+```
+
+For generated fixtures, add `--fake-embedder`; that mode requires the
+deterministic synthetic runtime and never loads a model. Without verified
+source-manifest inputs, the service does not infer occurrence identity from a
+legacy manifest. Missing or incompatible model-profile/manifest bindings fail
+closed. MCP source availability may remain `UNKNOWN` when the service has no
+playback-policy observation context; this does not change retrieval identity
+or grant playback authority. Client-specific command, environment and JSON
+configuration examples must preserve these same paths and flags. This
+developer startup example does not configure an installed client or grant
+real-media, model, provider or production authority.
+
 **Deferred, not deleted:** automatic clipping, montage, Reels/rough-cut assembly, edit plans, NLE handoff, render/media export and output QC. Gate 3 is parked at its historical maturity. Existing implementations, contracts, tests and evidence remain intact for possible future Owner-approved reactivation. Discovery, source-native timing, visual previews and original playback remain in scope. No new execution or production authority is granted.
 
 ## Historical README context
