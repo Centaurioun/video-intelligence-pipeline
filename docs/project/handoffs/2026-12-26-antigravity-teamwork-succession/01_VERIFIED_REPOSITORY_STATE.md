@@ -1,6 +1,6 @@
 # Verified repository state at controlled quiescence
 
-Observation time: latest non-destructive fetch/ref comparison recorded in evidence/exchange-0021-final-receipt.md. Repository root: `/Users/yusuf/Repos/video-intelligence-pipeline`, remote `origin` is the project repository. Local Git object store is shared by its worktrees. These observations were read-only except for the non-destructive `git fetch --prune origin` used for synchronization.
+Observation time: final remote identity and PR checks are recorded in Draft PR #520; the detailed post-publication receipt remains in the local campaign handoff. Repository root: `/Users/yusuf/Repos/video-intelligence-pipeline`, remote `origin` is the project repository. Local Git object store is shared by its worktrees. These observations were read-only except for the non-destructive `git fetch --prune origin` used for synchronization.
 
 ## Canonical and execution refs
 
@@ -35,4 +35,4 @@ The source-closure review completed read-only. No full worktree inventory outsid
 
 ## Remote durability state
 
-Remote durability is verified in evidence/exchange-0021-final-receipt.md: succession branch, separate B3 preservation branch, exact heads/trees, required document retrieval, Draft PR state and workflow status.
+Remote durability is verified by the branch heads, trees, manifest and direct document retrieval. Draft PR #520 is the remote review surface; the detailed post-publication receipt remains local.

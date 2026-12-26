@@ -32,7 +32,7 @@ The portable copy is published under:
 
 `docs/project/handoffs/2026-12-26-antigravity-teamwork-succession/`
 
-The accepted cumulative candidate must remain the base of the remote succession branch. The unqualified I02B3 candidate is preserved separately, not merged into that base. The remote succession branch is based on the accepted cumulative candidate; the unqualified B3 candidate is preserved separately. The Draft PR is open, remains draft and unmerged, and does not authorize merge or product activation. See evidence/exchange-0021-final-receipt.md for exact remote identities, independent verification, workflow disposition and the publication security review.
+The accepted cumulative candidate must remain the base of the remote succession branch. The unqualified I02B3 candidate is preserved separately, not merged into that base. The remote succession branch is based on the accepted cumulative candidate; the unqualified B3 candidate is preserved separately. The Draft PR is open, remains draft and unmerged, and does not authorize merge or product activation. Draft PR #520 records the final remote identities, workflow disposition and publication security review. The post-publication local receipt remains in the local campaign handoff.
 
 ## Evidence boundaries
 

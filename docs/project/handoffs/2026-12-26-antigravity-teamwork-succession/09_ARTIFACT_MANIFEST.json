@@ -289,6 +289,11 @@
     "VIP-COMPLETION-OWNER-DIRECTIVE-002",
     "VIP-COMPLETION-OWNER-DIRECTIVE-002A"
   ],
+  "postpublication_receipt_exclusion": {
+    "availability": "PRESERVED_LOCAL",
+    "path": "evidence/exchange-0021-final-receipt.md",
+    "reason_not_published": "Created after remote publication to record the final branch head, tree and manifest identity; including that receipt in this branch manifest would make the commit and artifact identity self-referential. Its local SHA-256 is recorded in the appended local exchange receipt."
+  },
   "rc03_source_ref": {
     "branch": "codex/vip-rc03-rc02-preserving-figma-integration",
     "commit": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
@@ -297,14 +302,14 @@
   },
   "remote_artifacts": [
     {
-      "bytes": 4160,
+      "bytes": 4182,
       "path": "00_EXECUTIVE_HANDOFF.md",
-      "sha256": "2c3ee6a96054869c7b9dcc47fbddd67510f4750164640435ffe9962c3479db2d"
+      "sha256": "b5ed973cb31a381454d08792607f2983e5a70572c94216bd459f0a165b781867"
     },
     {
-      "bytes": 4514,
+      "bytes": 4546,
       "path": "01_VERIFIED_REPOSITORY_STATE.md",
-      "sha256": "ba6c55129a34c3a5b7ade1f03f5862e0097748ba363ae534c031dc5d4a9c18fa"
+      "sha256": "7a977e83b5c990562361a766ed880ad0519b4a86a300fa36c84e052cdfe0ceae"
     },
     {
       "bytes": 6518,
