@@ -23,7 +23,8 @@ enum BridgeOperation: String, CaseIterable {
         case .library_index, .library_status: ["library_id"]
         case .library_catalog: ["library_id", "limit", "offset"]
         case .library_samples: ["library_id", "generation", "occurrence_id", "source_revision_id", "limit", "offset"]
-        case .library_cancel, .library_retry, .library_reconcile: ["library_id", "job_id"]
+        case .library_cancel, .library_retry: ["library_id", "job_id"]
+        case .library_reconcile: ["library_id", "job_id", "execution_id"]
         case .library_playback: ["library_id", "occurrence_id", "window_fingerprint", "generation"]
         case .library_search: ["library_id", "query", "top_k"]
         case .search: ["query", "top_k", "metadata_filter"]
@@ -59,8 +60,8 @@ enum BridgeOperation: String, CaseIterable {
     var requiredArguments: Set<String> {
         switch self {
         case .library_list, .library_create, .library_relink, .library_index, .library_status,
-             .library_cancel, .library_retry, .library_search, .library_playback,
-             .library_reconcile: allowedArguments
+             .library_cancel, .library_retry, .library_search, .library_playback: allowedArguments
+        case .library_reconcile: ["library_id", "job_id"]
         case .library_catalog: ["library_id"]
         case .library_samples: ["library_id", "generation", "occurrence_id", "source_revision_id"]
         case .search, .search_hybrid, .search_video, .search_video_v2, .search_actual_pilot_video,
@@ -183,7 +184,7 @@ enum BridgeRequestContract {
               JSONSerialization.isValidJSONObject(arguments) else {
             throw BridgeError.invalidArguments
         }
-        for key in ["path", "library_id", "job_id", "query", "reference_id", "candidate_ref", "occurrence_id", "source_revision_id",
+        for key in ["path", "library_id", "job_id", "execution_id", "query", "reference_id", "candidate_ref", "occurrence_id", "source_revision_id",
                     "preview_kind", "collection_id", "selection_id", "title", "mode", "query_id",
                     "query_sha256", "snapshot_sha256", "compatibility_sha256", "derivative_id"] where keys.contains(key) {
             guard let value = arguments[key] as? String,

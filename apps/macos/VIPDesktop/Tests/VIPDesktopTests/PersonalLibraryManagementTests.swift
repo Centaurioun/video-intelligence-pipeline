@@ -401,4 +401,98 @@ extension PersonalLibraryManagementTests {
             XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.invalidArguments))
         }
     }
+
+    @MainActor
+    func testPersonalLibraryManagementModelReconcilesInterruptedJobAndRefreshesStatus() async throws {
+        let interruptedJSON = Data(#"{"status":"OK","library_id":"lib-1","state":"INTERRUPTED_UNCERTAIN","job_id":"job-1","execution_id":"exec-1","completed":1,"total":2,"coverage":"PARTIAL","excluded":1,"availability":"AVAILABLE","can_index":true}"#.utf8)
+        let failedAfterReconcileJSON = Data(#"{"status":"OK","library_id":"lib-1","state":"FAILED","job_id":"job-1","completed":1,"total":2,"coverage":"PARTIAL","excluded":1,"availability":"AVAILABLE","can_index":true,"error_code":"RECONCILED_AFTER_INTERRUPTION"}"#.utf8)
+        let listJSON = Data(#"{"status":"OK","libraries":[{"library_id":"lib-1","name":"Clips"}]}"#.utf8)
+        let reconcileReplyJSON = Data(#"{"status":"OK","library_id":"lib-1","state":"FAILED"}"#.utf8)
+
+        let interruptedDetail = try JSONDecoder().decode(ManagedLibraryReply.self, from: interruptedJSON)
+        try interruptedDetail.validateStatus(for: "lib-1")
+        XCTAssertTrue(interruptedDetail.mayReconcile)
+        XCTAssertFalse(interruptedDetail.mayStart)
+
+        var recordedOps: [(BridgeOperation, [String: Any])] = []
+        let libraryModel = PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1",
+            detail: interruptedDetail
+        ) { operation, args in
+            recordedOps.append((operation, args))
+            switch operation {
+            case .library_reconcile:
+                return try JSONDecoder().decode(ManagedLibraryReply.self, from: reconcileReplyJSON)
+            case .library_list:
+                return try JSONDecoder().decode(ManagedLibraryReply.self, from: listJSON)
+            case .library_status:
+                return try JSONDecoder().decode(ManagedLibraryReply.self, from: failedAfterReconcileJSON)
+            default:
+                XCTFail("Unexpected operation \(operation)")
+                throw BridgeError.unsupportedOperation
+            }
+        }
+
+        let succeeded = await libraryModel.reconcileInterruptedJob()
+        XCTAssertTrue(succeeded)
+        XCTAssertEqual(recordedOps.map(\.0), [.library_reconcile, .library_list, .library_status])
+        XCTAssertEqual(recordedOps[0].1["library_id"] as? String, "lib-1")
+        XCTAssertEqual(recordedOps[0].1["job_id"] as? String, "job-1")
+        XCTAssertEqual(recordedOps[0].1["execution_id"] as? String, "exec-1")
+        XCTAssertEqual(libraryModel.detail?.state, "FAILED")
+        XCTAssertTrue(libraryModel.detail?.mayStart == true)
+        XCTAssertFalse(libraryModel.detail?.mayReconcile == true)
+        XCTAssertFalse(libraryModel.busy)
+    }
+
+    @MainActor
+    func testPersonalLibraryManagementModelReconcileOmitsMissingExecutionIDAndRejectsNonInterruptedState() async throws {
+        let interruptedNoExec = try JSONDecoder().decode(
+            ManagedLibraryReply.self,
+            from: Data(#"{"status":"OK","library_id":"lib-1","state":"INTERRUPTED_UNCERTAIN","job_id":"job-2","completed":0,"total":2,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#.utf8)
+        )
+        var reconcileArgs: [String: Any]?
+        let modelWithoutExec = PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1",
+            detail: interruptedNoExec
+        ) { operation, args in
+            switch operation {
+            case .library_reconcile:
+                reconcileArgs = args
+                return try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(#"{"status":"OK","library_id":"lib-1","state":"FAILED"}"#.utf8))
+            case .library_list:
+                return try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(#"{"status":"OK","libraries":[{"library_id":"lib-1","name":"Clips"}]}"#.utf8))
+            case .library_status:
+                return try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(#"{"status":"OK","library_id":"lib-1","state":"FAILED","job_id":"job-2","completed":0,"total":2,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#.utf8))
+            default:
+                throw BridgeError.unsupportedOperation
+            }
+        }
+        let ok = await modelWithoutExec.reconcileInterruptedJob()
+        XCTAssertTrue(ok)
+        XCTAssertEqual(reconcileArgs?["library_id"] as? String, "lib-1")
+        XCTAssertEqual(reconcileArgs?["job_id"] as? String, "job-2")
+        XCTAssertNil(reconcileArgs?["execution_id"])
+
+        let runningDetail = try JSONDecoder().decode(
+            ManagedLibraryReply.self,
+            from: Data(#"{"status":"OK","library_id":"lib-1","state":"RUNNING","job_id":"job-3","completed":1,"total":2,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#.utf8)
+        )
+        XCTAssertFalse(runningDetail.mayReconcile)
+        var called = false
+        let runningModel = PersonalLibraryManagementModel(
+            libraries: [ManagedLibraryReply.Item(library_id: "lib-1", name: "Clips")],
+            selection: "lib-1",
+            detail: runningDetail
+        ) { _, _ in
+            called = true
+            throw BridgeError.unsupportedOperation
+        }
+        let rejected = await runningModel.reconcileInterruptedJob()
+        XCTAssertFalse(rejected)
+        XCTAssertFalse(called)
+        XCTAssertEqual(runningModel.message, "No interrupted job is available to reconcile.")
+    }
 }
