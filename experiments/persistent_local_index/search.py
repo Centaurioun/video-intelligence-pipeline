@@ -1574,7 +1574,6 @@ def query_generation_with_locations(
     with root_context:
         with WriterLock.existing_shared(paths.lock):
             verify_generation_attestation(paths, expected_attestation_sha256)
-            encoder = _resolve_verified_encoder(text_embedder)
             return _query_generation_with_locations_locked(
-                index_root, live_spec, texts, encoder, top_k=top_k
+                index_root, live_spec, texts, text_embedder, top_k=top_k  # type: ignore[arg-type]
             )

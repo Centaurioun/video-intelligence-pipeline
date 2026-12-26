@@ -13,7 +13,7 @@ import pytest
 
 from gate0.policy import PolicyDecision
 from persistent_local_index import model_space
-from vip_fvs import _occurrence_cache, multi_source_retrieval, source_adapter
+from vip_fvs import _manifest_binding, multi_source_retrieval, source_adapter
 from vip_fvs.local_semantic import CheckedLocalSemanticRuntime
 from vip_fvs.reels_contracts import (
     MULTI_SOURCE_MANIFEST_V1_1_SCHEMA,
@@ -144,26 +144,29 @@ def _make_located_hits(paths, bindings) -> tuple[LocatedSearchHit, ...]:
 
 def test_default_bind_hit_preserves_exact_locator_and_immutability(tmp_path: Path) -> None:
     (p_a, _, p_c), (b_a, _, b_c), manifest, _ = _build_v1_fixture(tmp_path)
-    locator_map = _occurrence_cache.build_manifest_locator_map(manifest.entries)
-    sha_map = _occurrence_cache.build_manifest_sha256_map(manifest.entries)
+    lookup = _manifest_binding.resolve_manifest_lookup(
+        source_adapter.index_multi_source_manifest(manifest)
+    )
+    locator_map = lookup.entries_by_locator_and_sha256
+    sha_map = lookup.entries_by_sha256
     assert isinstance(locator_map, MappingProxyType)
     assert isinstance(sha_map, MappingProxyType)
 
     exact_hit = SimpleNamespace(source_path=str(p_a), source_sha256=b_a.source_sha256)
-    bound = multi_source_retrieval._bind_hit(exact_hit, manifest, entries_by_locator=locator_map)
+    bound = multi_source_retrieval._bind_hit(exact_hit, locator_map)
     assert str(bound.source_path) == str(p_a)
 
     # Unnormalized equivalent path MUST NOT resolve/match exact locator.
     non_canonical = f"{p_a.parent}/../media/{p_a.name}"
     non_canonical_hit = SimpleNamespace(source_path=non_canonical, source_sha256=b_a.source_sha256)
     with pytest.raises(ValueError, match="MULTI_SOURCE_HIT_MANIFEST_BINDING_FAILED"):
-        multi_source_retrieval._bind_hit(non_canonical_hit, manifest, entries_by_locator=locator_map)
+        multi_source_retrieval._bind_hit(non_canonical_hit, locator_map)
 
     # Duplicate map entry (>1 match) MUST fail closed.
     dup_map = MappingProxyType({(str(p_c), b_c.source_sha256): (manifest.entries[2], manifest.entries[2])})
     dup_hit = SimpleNamespace(source_path=str(p_c), source_sha256=b_c.source_sha256)
     with pytest.raises(ValueError, match="MULTI_SOURCE_HIT_MANIFEST_BINDING_FAILED"):
-        multi_source_retrieval._bind_hit(dup_hit, manifest, entries_by_locator=dup_map)
+        multi_source_retrieval._bind_hit(dup_hit, dup_map)
 
 
 def test_multi_query_multi_hit_reads_each_source_manifest_and_auth_once(
@@ -176,13 +179,13 @@ def test_multi_query_multi_hit_reads_each_source_manifest_and_auth_once(
     engine = _FakeEngine(spec, hits)
 
     read_counts: Counter[str] = Counter()
-    orig_read = source_adapter._read_regular_file_bytes
+    orig_read = _manifest_binding._read_regular_file_bytes
 
     def _spy_read(path, *args, **kwargs):
         read_counts[os.fspath(path)] += 1
         return orig_read(path, *args, **kwargs)
 
-    monkeypatch.setattr(source_adapter, "_read_regular_file_bytes", _spy_read)
+    monkeypatch.setattr(_manifest_binding, "_read_regular_file_bytes", _spy_read)
 
     # Include duplicate source_manifest_paths entries across 3 queries x 4 hits.
     result = multi_source_retrieval.retrieve_multi_source(
@@ -215,13 +218,13 @@ def test_inventory_payload_occurrence_recovery_memoized_per_entry(
     engine = _FakeEngine(spec, hits)
 
     calls: Counter[str] = Counter()
-    orig_recover = source_adapter.recover_occurrence_id_from_inventory_payload
+    orig_recover = _manifest_binding.recover_occurrence_id_from_inventory_payload
 
     def _spy_recover(entry, payload):
         calls[entry.revision_id] += 1
         return orig_recover(entry, payload)
 
-    monkeypatch.setattr(source_adapter, "recover_occurrence_id_from_inventory_payload", _spy_recover)
+    monkeypatch.setattr(_manifest_binding, "recover_occurrence_id_from_inventory_payload", _spy_recover)
 
     result = multi_source_retrieval.retrieve_multi_source(
         tmp_path / "no_idx",
