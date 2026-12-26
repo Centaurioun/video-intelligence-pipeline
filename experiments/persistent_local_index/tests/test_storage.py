@@ -770,3 +770,149 @@ def test_writable_database_open_refuses_unverified_generation_directory(tmp_path
     with pytest.raises(ValueError, match="UNVERIFIED_GENERATION_DATABASE_WRITE_REFUSED"):
         connect_db(paths)
     assert not paths.root.exists()
+
+
+def test_schema_creates_source_objects_active_index_and_readonly_never_mutates(
+    paths: GenerationPaths,
+):
+    conn = connect_db(paths)
+    try:
+        indexes = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='source_objects'"
+            ).fetchall()
+        }
+        assert "source_objects_active_idx" in indexes
+
+        plan_rows = conn.execute(
+            "EXPLAIN QUERY PLAN "
+            "SELECT source_sha256 FROM source_objects "
+            "WHERE state='COMPLETE' AND active=1 "
+            "  AND source_sha256 NOT IN (SELECT source_sha256 FROM source_locations) "
+            "  AND source_sha256 != ?",
+            ("f" * 64,),
+        ).fetchall()
+        plan_text = " ".join(str(row[-1]) for row in plan_rows)
+        assert "source_objects_active_idx" in plan_text
+
+        # Simulate a legacy database created before source_objects_active_idx existed.
+        conn.execute("DROP INDEX source_objects_active_idx")
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Read-only immutable open must not recreate the index.
+    ro_conn = connect_db(paths, readonly=True, immutable=True)
+    try:
+        ro_indexes = {
+            row[0]
+            for row in ro_conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='source_objects'"
+            ).fetchall()
+        }
+        assert "source_objects_active_idx" not in ro_indexes
+    finally:
+        ro_conn.close()
+
+    # Reopening writable adds source_objects_active_idx idempotently.
+    rw_conn = connect_db(paths)
+    try:
+        rw_indexes = {
+            row[0]
+            for row in rw_conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='source_objects'"
+            ).fetchall()
+        }
+        assert "source_objects_active_idx" in rw_indexes
+    finally:
+        rw_conn.close()
+
+
+def test_supersede_unreferenced_objects_skips_inactive_rows_and_chunks_large_batches(
+    paths: GenerationPaths,
+):
+    from persistent_local_index.indexer import _supersede_unreferenced_objects
+
+    active_sha = "a" * 64
+    historical_sha = "b" * 64
+    newly_unreferenced_sha = "c" * 64
+
+    conn = connect_db(paths)
+    try:
+        # Seed active source (referenced), historical superseded source (20 inactive samples),
+        # and one newly unreferenced COMPLETE source (5 active samples).
+        append_source_segment(
+            paths, conn, source_sha256=active_sha, source_metadata=_meta(),
+            samples=_samples(3), normalized_vectors=_vectors(3, seed=1), expected_dim=768,
+        )
+        append_source_segment(
+            paths, conn, source_sha256=historical_sha, source_metadata=_meta(),
+            samples=_samples(20), normalized_vectors=_vectors(20, seed=10), expected_dim=768,
+        )
+        append_source_segment(
+            paths, conn, source_sha256=newly_unreferenced_sha, source_metadata=_meta(),
+            samples=_samples(5), normalized_vectors=_vectors(5, seed=40), expected_dim=768,
+        )
+        with conn:
+            conn.execute(
+                "INSERT INTO source_locations (path, source_sha256, last_observed_size,"
+                " last_observed_mtime_ns, last_observed_at) VALUES (?,?,?,?,?)",
+                ("/media/active.mp4", active_sha, 1024, 0, "2026-12-25T00:00:00+00:00"),
+            )
+            conn.execute(
+                "UPDATE source_objects SET state='SUPERSEDED', active=0 WHERE source_sha256=?",
+                (historical_sha,),
+            )
+            conn.execute(
+                "UPDATE samples SET active=0 WHERE source_sha256=?",
+                (historical_sha,),
+            )
+
+        # First supersession should touch ONLY newly_unreferenced_sha (1 object + 5 samples = 6).
+        with conn:
+            before = conn.total_changes
+            _supersede_unreferenced_objects(conn, active_sha)
+            first_delta = conn.total_changes - before
+        assert first_delta == 6
+
+        # Second call with no newly unreferenced objects must perform zero writes.
+        with conn:
+            before = conn.total_changes
+            _supersede_unreferenced_objects(conn, active_sha)
+            second_delta = conn.total_changes - before
+        assert second_delta == 0
+
+        # Seed 600 newly unreferenced COMPLETE sources to exercise >500 parameter chunking.
+        with conn:
+            next_row = conn.execute("SELECT COALESCE(MAX(row_id), -1) + 1 FROM samples").fetchone()[0]
+            for i in range(600):
+                sha = f"{i:064x}"
+                conn.execute(
+                    "INSERT INTO source_objects (source_sha256, source_revision, size_bytes,"
+                    " stream_index, codec, width, height, timebase_num, timebase_den,"
+                    " duration_seconds, state, row_start, row_end, indexed_at, active)"
+                    " VALUES (?, NULL, 1024, 0, 'h264', 64, 64, 1, 90000, 1.0,"
+                    " 'COMPLETE', ?, ?, '2026-12-25T00:00:00+00:00', 1)",
+                    (sha, next_row + i, next_row + i + 1),
+                )
+                conn.execute(
+                    "INSERT INTO samples (row_id, source_sha256, stream_index, pts,"
+                    " timebase_num, timebase_den, pts_time, timestamp_human,"
+                    " thumbnail_relpath, active) VALUES (?,?,0,0,1,90000,0.0,"
+                    " '00:00:00.000', ?, 1)",
+                    (next_row + i, sha, f"thumbs/{next_row + i}.jpg"),
+                )
+
+        with conn:
+            before = conn.total_changes
+            _supersede_unreferenced_objects(conn, active_sha)
+            bulk_delta = conn.total_changes - before
+        assert bulk_delta == 1200
+        remaining_active = conn.execute(
+            "SELECT COUNT(*) FROM source_objects WHERE active=1"
+        ).fetchone()[0]
+        assert remaining_active == 1
+    finally:
+        conn.close()
+

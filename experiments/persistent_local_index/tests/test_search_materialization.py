@@ -737,3 +737,53 @@ def _fixed_query():
 
 def _metadata_lookup(metadata):
     return search._metadata_lookup(metadata)
+
+
+def test_fetch_sample_metadata_chunks_1200_row_ids_with_consistent_read_tx(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    total_rows = 1200
+    _, _, generation = _synthetic_index(tmp_path, rows=total_rows)
+    requested = list(range(total_rows))
+
+    # Exercise immutable=False and verify chunking + single read transaction.
+    executed_sql: list[tuple[str, int]] = []
+    real_connect = search.connect_db
+
+    class _RecordingConn:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def execute(self, sql: str, params=()):
+            executed_sql.append((sql.strip(), len(params)))
+            return self._inner.execute(sql, params)
+
+        def close(self) -> None:
+            self._inner.close()
+
+    monkeypatch.setattr(
+        search,
+        "connect_db",
+        lambda *args, **kwargs: _RecordingConn(real_connect(*args, **kwargs)),
+    )
+
+    result = fetch_sample_metadata(generation, total_rows, requested, immutable=False)
+    assert len(result) == total_rows
+    assert set(result.keys()) == set(requested)
+    assert all(meta.source_sha256 == "a" * 64 for meta in result.values())
+
+    assert executed_sql[0] == ("BEGIN", 0)
+    assert executed_sql[-1] == ("ROLLBACK", 0)
+    select_calls = executed_sql[1:-1]
+    assert len(select_calls) == 3
+    assert [param_count for _, param_count in select_calls] == [501, 501, 201]
+
+    # Exercise immutable=True: still chunked, no BEGIN/ROLLBACK emitted.
+    executed_sql.clear()
+    immutable_result = fetch_sample_metadata(generation, total_rows, requested, immutable=True)
+    assert len(immutable_result) == total_rows
+    assert set(immutable_result.keys()) == set(requested)
+    assert all(sql not in {"BEGIN", "ROLLBACK"} for sql, _ in executed_sql)
+    assert len(executed_sql) == 3
+    assert [param_count for _, param_count in executed_sql] == [501, 501, 201]
+

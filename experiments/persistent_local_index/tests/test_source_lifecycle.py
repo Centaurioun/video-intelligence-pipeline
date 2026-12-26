@@ -777,3 +777,47 @@ def test_remove_location_preserves_vector_prefix_and_manifest_generation(
     assert manifest_after["generation_id"] == manifest_before["generation_id"]
     assert manifest_after["space_id"] == manifest_before["space_id"]
     assert manifest_after["committed_rows"] == manifest_before["committed_rows"]
+
+
+def test_subsequent_commits_rewrite_zero_inactive_samples_and_index_active_sources(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import persistent_local_index.indexer as indexer
+
+    media = tmp_path / "media"
+    first_path = synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    second_path = synth_video(media / "b.mp4", colour="blue", seconds=10.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    embedder = make_image_embedder()
+
+    index_one_source(first_path, generation, spec, embedder)
+    # Overwrite a.mp4 so the original red digest is superseded with inactive samples.
+    synth_video(first_path, colour="green", seconds=10.0)
+    index_one_source(first_path, generation, spec, embedder)
+
+    deltas: list[int] = []
+    real_supersede = indexer._supersede_unreferenced_objects
+
+    def tracking_supersede(conn, current_sha256: str) -> None:
+        before = conn.total_changes
+        real_supersede(conn, current_sha256)
+        deltas.append(conn.total_changes - before)
+
+    monkeypatch.setattr(indexer, "_supersede_unreferenced_objects", tracking_supersede)
+    result = index_one_source(second_path, generation, spec, embedder)
+    assert result.disposition == "INDEXED"
+    assert deltas == [0], f"expected 0 rewritten inactive rows, got {deltas}"
+
+    conn = connect_db(generation, readonly=True)
+    try:
+        index_names = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='source_objects'"
+            ).fetchall()
+        }
+    finally:
+        conn.close()
+    assert "source_objects_active_idx" in index_names
+
