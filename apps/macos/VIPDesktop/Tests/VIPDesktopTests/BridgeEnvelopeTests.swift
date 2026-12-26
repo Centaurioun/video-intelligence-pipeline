@@ -2679,7 +2679,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("tests/contracts/bridge_wire/closure-cases.jsonl"), encoding: .utf8)
         let lines = fixture.split(whereSeparator: \.isNewline)
-        XCTAssertEqual(lines.count, 9)
+        XCTAssertEqual(lines.count, 17)
         for line in lines {
             let record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
             let shouldPass = try XCTUnwrap(record["valid"] as? Bool)
@@ -3953,6 +3953,15 @@ final class BridgeEnvelopeTests: XCTestCase {
             arguments: ["library_id": "lib-1"]
         )
         XCTAssertFalse(catalogMinimal.isEmpty)
+        let catalogTargeted = try BridgeRequestContract.encode(
+            requestID: "req-catalog-occ", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "occurrence_id": "occ-1500", "limit": 1, "offset": 0]
+        )
+        XCTAssertFalse(catalogTargeted.isEmpty)
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "req-catalog-blank-occ", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "occurrence_id": "   "]
+        ))
         XCTAssertThrowsError(try BridgeRequestContract.encode(
             requestID: "req-catalog-missing", operation: "library_catalog",
             arguments: ["limit": 10]
@@ -4024,6 +4033,55 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertNil(validatedShortTmpDir(from: ["TMPDIR": "relative/tmp"]))
         XCTAssertNil(validatedShortTmpDir(from: ["TMPDIR": "/" + String(repeating: "a", count: 70)]))
         XCTAssertEqual(validatedShortTmpDir(from: ["TMPDIR": "/tmp"]), "/tmp")
+    }
+
+    func testBridgeResponseContractAcceptsCanonicalOperationAndRejectsUnnormalizedOperation() throws {
+        let cases: [(BridgeOperation, String, String, String, String)] = [
+            (.search_hybrid, "HYBRID", "candidates", "query-point-hybrid", "search"),
+            (.search_video, "OK", "hits", "query-video", "search_hybrid"),
+            (.search_by_image, "OK", "hits", "search-by-image", "search_video"),
+            (.similarity, "OK", "candidates", "SIMILARITY", "search"),
+        ]
+
+        for (operation, innerStatus, payloadKey, unnormalizedLabel, mismatchedLabel) in cases {
+            let canonicalEnvelope = RawBridgeTransportEnvelope(
+                protocol_version: 1,
+                request_id: "req-canon-\(operation.rawValue)",
+                status: "OK",
+                error_code: nil,
+                result: .object([
+                    "status": .string(innerStatus),
+                    "operation": .string(operation.rawValue),
+                    payloadKey: .array([]),
+                ])
+            )
+            XCTAssertNoThrow(
+                try BridgeResponseContract.validate(canonicalEnvelope, operation: operation),
+                "Canonical bridge operation \(operation.rawValue) must be accepted"
+            )
+
+            for invalidLabel in [unnormalizedLabel, mismatchedLabel] {
+                let invalidEnvelope = RawBridgeTransportEnvelope(
+                    protocol_version: 1,
+                    request_id: "req-invalid-\(operation.rawValue)-\(invalidLabel)",
+                    status: "OK",
+                    error_code: nil,
+                    result: .object([
+                        "status": .string(innerStatus),
+                        "operation": .string(invalidLabel),
+                        payloadKey: .array([]),
+                    ])
+                )
+                XCTAssertThrowsError(
+                    try BridgeResponseContract.validate(invalidEnvelope, operation: operation),
+                    "Unnormalized or mismatched operation '\(invalidLabel)' must be rejected for \(operation.rawValue)"
+                ) { error in
+                    guard case BridgeError.invalidPayload = error else {
+                        return XCTFail("Expected BridgeError.invalidPayload for \(operation.rawValue) with '\(invalidLabel)', got \(error)")
+                    }
+                }
+            }
+        }
     }
 
 }

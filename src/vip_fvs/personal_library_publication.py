@@ -28,7 +28,7 @@ from ._publication_io import (
 from ._publication_vectors import (
     VECTOR_CHUNK_ROWS as _VECTOR_CHUNK_ROWS, build_search_response as _build_search_response,
     cached_matrix_hit as _cached_matrix_hit_map, cached_row_norms as _cached_row_norms_map,
-    candidate_rows as _candidate_rows, cosine_scores as _cosine_scores,
+    candidate_rows as _candidate_rows, compatibility_digest, cosine_scores as _cosine_scores,
     materialize_hits as _materialize_hits, rank_hits as _rank_hits,
     validated_row_norms as _validated_row_norms,
 )

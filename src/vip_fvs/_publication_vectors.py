@@ -140,17 +140,22 @@ def rank_hits(identity: Any, scores: Any, top_k: int) -> list[dict[str, Any]]:
     return hits
 
 
-def build_search_response(
-    manifest: Any, identity: Any, library_id: str, query: str,
-) -> dict[str, Any]:
-    query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
-    compatibility_sha256 = hashlib.sha256(
+def compatibility_digest(identity: Any) -> str:
+    """Compute canonical compatibility SHA-256 over space, policy, and runtime identity."""
+    return hashlib.sha256(
         canonical_bytes({
             "video_space_id": identity.video_space_id,
             "video_policy_id": identity.video_policy_id,
             "runtime_identity": identity.runtime_identity,
         })
     ).hexdigest()
+
+
+def build_search_response(
+    manifest: Any, identity: Any, library_id: str, query: str,
+) -> dict[str, Any]:
+    query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
+    compatibility_sha256 = compatibility_digest(identity)
     return {
         "generation": manifest.sha256,
         "generation_id": identity.video_generation_id,
