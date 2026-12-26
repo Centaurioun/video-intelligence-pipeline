@@ -25,10 +25,10 @@ enum EnrollmentSignalGuard {
         static var live: Hooks {
             Hooks(
                 installHandler: { signalNumber, action, previous in
-                    Darwin.sigaction(signalNumber, action, previous)
+                    sigaction(signalNumber, action, previous)
                 },
                 restoreHandler: { signalNumber, action in
-                    Darwin.sigaction(signalNumber, action, nil)
+                    sigaction(signalNumber, action, nil)
                 },
                 hasReceivedSignal: {
                     receivedEnrollmentTerminationSignal != 0

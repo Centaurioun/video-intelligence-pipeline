@@ -3,419 +3,258 @@ import Foundation
 import Testing
 @testable import SourceAuthorityCore
 
-@Suite(.serialized)
-struct AuthorityKeyStoreEnrollmentTests {
-    private static let sampleKeyReference = "vip.source-authority.owner.00000000-0000-4000-8000-000000000001"
-    private static let samplePublicKey = Data([0x04]) + Data(repeating: 0x11, count: 64)
-    private static let sampleFingerprint = String(repeating: "a", count: 64)
+/// Synthetic injected-dependency tests for `AuthorityKeyStore.enroll(dependencies:)` and
+/// `EnrollmentSignalGuard`. These tests verify ordering, rollback, refusal mapping, and
+/// handler-restoration control flow without creating a Secure Enclave key or invoking real
+/// OS signal delivery; real Darwin `sigaction` / `/dev/tty` `EINTR` behavior requires
+/// separate macOS runtime verification.
+private final class EnrollmentTestHarness {
+    static let sampleKeyReference = "vip.source-authority.owner.00000000-0000-4000-8000-000000000001"
+    static let samplePublicKey = Data([0x04]) + Data(repeating: 0x11, count: 64)
+    static let sampleFingerprint = String(repeating: "a", count: 64)
 
-    @Test func enrollConfirmsBeforeCreatingKeyAndRestoresHandlersOnSuccess() throws {
-        var events: [String] = []
-        var installedSignals: [Int32] = []
-        var installedFlags: [Int32] = []
-        var restoredEntries: [(Int32, Int32)] = []
-        var capturedPrompt = ""
-        var capturedExpected = ""
-        var deletedKeys: [String] = []
+    var events: [String] = []
+    var installedSignals: [Int32] = []
+    var installedFlags: [Int32] = []
+    var installedHandlersNonNil = true
+    var restoredEntries: [(Int32, Int32)] = []
+    var deletedKeys: [String] = []
+    var capturedPrompt = ""
+    var capturedExpected = ""
+    var terminated = false
+    var confirmed = false
+    var createdKey = false
+    var extractedKey = false
+    var capturedTermHandler: (@convention(c) (Int32) -> Void)?
 
-        let signalHooks = EnrollmentSignalGuard.Hooks(
-            installHandler: { signalNumber, action, previous in
-                events.append("install:\(signalNumber)")
-                installedSignals.append(signalNumber)
-                installedFlags.append(action.pointee.sa_flags)
-                #expect(action.pointee.__sigaction_u.__sa_handler != nil)
-                previous.pointee.sa_flags = signalNumber * 10
-                return 0
+    var failInstallOnSignal: Int32?
+    var deleteSucceeds = true
+    var useLiveFlagHooks = false
+    var onConfirm: ((EnrollmentTestHarness) throws -> Void)?
+    var onCreateKey: ((EnrollmentTestHarness) throws -> String)?
+    var onExtractPublicKey: ((EnrollmentTestHarness) throws -> Data)?
+    var onComputeFingerprint: ((EnrollmentTestHarness) throws -> String)?
+
+    var restoredSignals: [Int32] { restoredEntries.map(\.0) }
+    var restoredFlags: [Int32] { restoredEntries.map(\.1) }
+
+    func enroll() throws -> EnrolledPublicKey {
+        try AuthorityKeyStore.enroll(dependencies: makeDependencies())
+    }
+
+    private func makeSignalHooks() -> EnrollmentSignalGuard.Hooks {
+        let liveHooks = EnrollmentSignalGuard.Hooks.live
+        return EnrollmentSignalGuard.Hooks(
+            installHandler: { [self] signalNumber, action, previous in
+                recordInstall(signalNumber: signalNumber, action: action, previous: previous)
             },
-            restoreHandler: { signalNumber, action in
+            restoreHandler: { [self] signalNumber, action in
                 events.append("restore:\(signalNumber)")
                 restoredEntries.append((signalNumber, action.pointee.sa_flags))
                 return 0
             },
-            hasReceivedSignal: { false },
-            resetSignal: { events.append("reset") }
+            hasReceivedSignal: useLiveFlagHooks ? liveHooks.hasReceivedSignal : { [self] in terminated },
+            resetSignal: useLiveFlagHooks ? liveHooks.resetSignal : { [self] in
+                events.append("reset")
+                terminated = false
+            }
         )
+    }
 
-        let enrolled = try AuthorityKeyStore.enroll(
-            dependencies: AuthorityKeyStore.EnrollmentDependencies<String>(
-                isSecureEnclaveHostCandidate: { true },
-                requireTerminal: { events.append("requireTerminal") },
-                makeKeyReference: { Self.sampleKeyReference },
-                confirmOnTerminal: { prompt, expected in
-                    events.append("confirm")
-                    capturedPrompt = prompt
-                    capturedExpected = expected
-                },
-                createPermanentKey: { keyRef in
-                    events.append("create:\(keyRef)")
-                    return "synthetic-key-handle"
-                },
-                extractPublicKey: { _ in
-                    events.append("extract")
-                    return Self.samplePublicKey
-                },
-                computeFingerprint: { _ in
-                    events.append("fingerprint")
-                    return Self.sampleFingerprint
-                },
-                deleteNewKey: { keyRef in
-                    deletedKeys.append(keyRef)
-                    return true
-                },
-                signalHooks: signalHooks
-            )
+    private func recordInstall(
+        signalNumber: Int32,
+        action: UnsafePointer<sigaction>,
+        previous: UnsafeMutablePointer<sigaction>
+    ) -> Int32 {
+        events.append("install:\(signalNumber)")
+        if failInstallOnSignal == signalNumber {
+            return -1
+        }
+        installedSignals.append(signalNumber)
+        installedFlags.append(action.pointee.sa_flags)
+        let handler = action.pointee.__sigaction_u.__sa_handler
+        installedHandlersNonNil = installedHandlersNonNil && (handler != nil)
+        if signalNumber == SIGTERM {
+            capturedTermHandler = handler
+        }
+        previous.pointee.sa_flags = signalNumber * 10
+        return 0
+    }
+
+    private func makeDependencies() -> AuthorityKeyStore.EnrollmentDependencies<String> {
+        AuthorityKeyStore.EnrollmentDependencies<String>(
+            isSecureEnclaveHostCandidate: { true },
+            requireTerminal: { [self] in events.append("requireTerminal") },
+            makeKeyReference: { Self.sampleKeyReference },
+            confirmOnTerminal: { [self] prompt, expected in
+                events.append("confirm")
+                confirmed = true
+                capturedPrompt = prompt
+                capturedExpected = expected
+                if let onConfirm {
+                    try onConfirm(self)
+                }
+            },
+            createPermanentKey: { [self] keyRef in
+                events.append("create:\(keyRef)")
+                createdKey = true
+                return try onCreateKey?(self) ?? "synthetic-key-handle"
+            },
+            extractPublicKey: { [self] _ in
+                events.append("extract")
+                extractedKey = true
+                return try onExtractPublicKey?(self) ?? Self.samplePublicKey
+            },
+            computeFingerprint: { [self] _ in
+                events.append("fingerprint")
+                return try onComputeFingerprint?(self) ?? Self.sampleFingerprint
+            },
+            deleteNewKey: { [self] keyRef in
+                deletedKeys.append(keyRef)
+                return deleteSucceeds
+            },
+            signalHooks: makeSignalHooks()
         )
+    }
+}
+
+@Suite(.serialized)
+struct AuthorityKeyStoreEnrollmentTests {
+    @Test func enrollConfirmsBeforeCreatingKeyAndRestoresHandlersOnSuccess() throws {
+        let harness = EnrollmentTestHarness()
+        let enrolled = try harness.enroll()
 
         #expect(enrolled == EnrolledPublicKey(
-            keyReference: Self.sampleKeyReference,
-            publicKey: Self.samplePublicKey,
-            fingerprint: Self.sampleFingerprint
+            keyReference: EnrollmentTestHarness.sampleKeyReference,
+            publicKey: EnrollmentTestHarness.samplePublicKey,
+            fingerprint: EnrollmentTestHarness.sampleFingerprint
         ))
-        #expect(capturedExpected == "ENROLL \(Self.sampleKeyReference)")
-        #expect(capturedPrompt.contains("ENROLL \(Self.sampleKeyReference)"))
-        #expect(installedSignals == [SIGTERM, SIGINT])
-        #expect(installedFlags.allSatisfy { ($0 & SA_RESTART) == 0 })
-        #expect(restoredEntries.map(\.0) == [SIGINT, SIGTERM])
-        #expect(restoredEntries.map(\.1) == [SIGINT * 10, SIGTERM * 10])
-        #expect(deletedKeys.isEmpty)
-        let confirmIndex = try #require(events.firstIndex(of: "confirm"))
-        let createIndex = try #require(events.firstIndex(of: "create:\(Self.sampleKeyReference)"))
+        #expect(harness.capturedExpected == "ENROLL \(EnrollmentTestHarness.sampleKeyReference)")
+        #expect(harness.capturedPrompt.contains("ENROLL \(EnrollmentTestHarness.sampleKeyReference)"))
+        #expect(harness.installedSignals == [SIGTERM, SIGINT])
+        #expect(harness.installedHandlersNonNil)
+        #expect(harness.installedFlags.allSatisfy { ($0 & SA_RESTART) == 0 })
+        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
+        #expect(harness.restoredFlags == [SIGINT * 10, SIGTERM * 10])
+        #expect(harness.deletedKeys.isEmpty)
+        let confirmIndex = try #require(harness.events.firstIndex(of: "confirm"))
+        let createIndex = try #require(harness.events.firstIndex(of: "create:\(EnrollmentTestHarness.sampleKeyReference)"))
         #expect(confirmIndex < createIndex)
     }
 
     @Test func cancellationDuringConfirmationCreatesNoKeyAndRestoresHandlers() {
-        var createdKey = false
-        var deletedKey = false
-        var restoredSignals: [Int32] = []
+        let harness = EnrollmentTestHarness()
+        harness.onConfirm = { _ in throw AuthorityRefusal.cancelled }
 
-        let signalHooks = EnrollmentSignalGuard.Hooks(
-            installHandler: { _, _, _ in 0 },
-            restoreHandler: { signalNumber, _ in
-                restoredSignals.append(signalNumber)
-                return 0
-            },
-            hasReceivedSignal: { false },
-            resetSignal: {}
-        )
-
-        #expect(throws: AuthorityRefusal.cancelled) {
-            try AuthorityKeyStore.enroll(
-                dependencies: AuthorityKeyStore.EnrollmentDependencies<String>(
-                    isSecureEnclaveHostCandidate: { true },
-                    requireTerminal: {},
-                    makeKeyReference: { Self.sampleKeyReference },
-                    confirmOnTerminal: { _, _ in throw AuthorityRefusal.cancelled },
-                    createPermanentKey: { _ in
-                        createdKey = true
-                        return "unexpected"
-                    },
-                    extractPublicKey: { _ in Self.samplePublicKey },
-                    computeFingerprint: { _ in Self.sampleFingerprint },
-                    deleteNewKey: { _ in
-                        deletedKey = true
-                        return true
-                    },
-                    signalHooks: signalHooks
-                )
-            )
-        }
-
-        #expect(!createdKey)
-        #expect(!deletedKey)
-        #expect(restoredSignals == [SIGINT, SIGTERM])
+        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
+        #expect(!harness.createdKey)
+        #expect(harness.deletedKeys.isEmpty)
+        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
     }
 
-    @Test func signalArrivingAfterConfirmationPreventsKeyCreation() {
-        var terminated = false
-        var createdKey = false
-        var deletedKey = false
-        var restoredSignals: [Int32] = []
+    @Test func signalBeforeCreationPreventsKeyCreationAndRestoresHandlers() {
+        let harness = EnrollmentTestHarness()
+        harness.onConfirm = { $0.terminated = true }
 
-        let signalHooks = EnrollmentSignalGuard.Hooks(
-            installHandler: { _, _, _ in 0 },
-            restoreHandler: { signalNumber, _ in
-                restoredSignals.append(signalNumber)
-                return 0
-            },
-            hasReceivedSignal: { terminated },
-            resetSignal: { terminated = false }
-        )
-
-        #expect(throws: AuthorityRefusal.cancelled) {
-            try AuthorityKeyStore.enroll(
-                dependencies: AuthorityKeyStore.EnrollmentDependencies<String>(
-                    isSecureEnclaveHostCandidate: { true },
-                    requireTerminal: {},
-                    makeKeyReference: { Self.sampleKeyReference },
-                    confirmOnTerminal: { _, _ in terminated = true },
-                    createPermanentKey: { _ in
-                        createdKey = true
-                        return "unexpected"
-                    },
-                    extractPublicKey: { _ in Self.samplePublicKey },
-                    computeFingerprint: { _ in Self.sampleFingerprint },
-                    deleteNewKey: { _ in
-                        deletedKey = true
-                        return true
-                    },
-                    signalHooks: signalHooks
-                )
-            )
-        }
-
-        #expect(!createdKey)
-        #expect(!deletedKey)
-        #expect(restoredSignals == [SIGINT, SIGTERM])
+        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
+        #expect(!harness.createdKey)
+        #expect(harness.deletedKeys.isEmpty)
+        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
     }
 
-    @Test func sigactionInstallFailureFailsClosedAndRestoresPartialInstallation() {
-        var confirmed = false
-        var createdKey = false
-        var restoredEntries: [(Int32, Int32)] = []
-
-        let signalHooks = EnrollmentSignalGuard.Hooks(
-            installHandler: { signalNumber, _, previous in
-                if signalNumber == SIGTERM {
-                    previous.pointee.sa_flags = 42
-                    return 0
-                }
-                return -1
-            },
-            restoreHandler: { signalNumber, action in
-                restoredEntries.append((signalNumber, action.pointee.sa_flags))
-                return 0
-            },
-            hasReceivedSignal: { false },
-            resetSignal: {}
-        )
-
-        #expect(throws: AuthorityRefusal.nativeCryptoFailure) {
-            try AuthorityKeyStore.enroll(
-                dependencies: AuthorityKeyStore.EnrollmentDependencies<String>(
-                    isSecureEnclaveHostCandidate: { true },
-                    requireTerminal: {},
-                    makeKeyReference: { Self.sampleKeyReference },
-                    confirmOnTerminal: { _, _ in confirmed = true },
-                    createPermanentKey: { _ in
-                        createdKey = true
-                        return "unexpected"
-                    },
-                    extractPublicKey: { _ in Self.samplePublicKey },
-                    computeFingerprint: { _ in Self.sampleFingerprint },
-                    deleteNewKey: { _ in true },
-                    signalHooks: signalHooks
-                )
-            )
+    @Test func signalDuringKeyCreationFailureThrowsCancelledWithoutDelete() {
+        let harness = EnrollmentTestHarness()
+        harness.onCreateKey = {
+            $0.terminated = true
+            throw AuthorityRefusal.secureEnclaveUnavailable
         }
 
-        #expect(!confirmed)
-        #expect(!createdKey)
-        #expect(restoredEntries.map(\.0) == [SIGTERM])
-        #expect(restoredEntries.map(\.1) == [42])
+        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
+        #expect(harness.deletedKeys.isEmpty)
+        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
     }
 
-    @Test func firstSigactionInstallFailureFailsClosedWithoutSpuriousRestore() {
-        var confirmed = false
-        var createdKey = false
-        var restoredSignals: [Int32] = []
-
-        let signalHooks = EnrollmentSignalGuard.Hooks(
-            installHandler: { _, _, _ in -1 },
-            restoreHandler: { signalNumber, _ in
-                restoredSignals.append(signalNumber)
-                return 0
-            },
-            hasReceivedSignal: { false },
-            resetSignal: {}
-        )
-
-        #expect(throws: AuthorityRefusal.nativeCryptoFailure) {
-            try AuthorityKeyStore.enroll(
-                dependencies: AuthorityKeyStore.EnrollmentDependencies<String>(
-                    isSecureEnclaveHostCandidate: { true },
-                    requireTerminal: {},
-                    makeKeyReference: { Self.sampleKeyReference },
-                    confirmOnTerminal: { _, _ in confirmed = true },
-                    createPermanentKey: { _ in
-                        createdKey = true
-                        return "unexpected"
-                    },
-                    extractPublicKey: { _ in Self.samplePublicKey },
-                    computeFingerprint: { _ in Self.sampleFingerprint },
-                    deleteNewKey: { _ in true },
-                    signalHooks: signalHooks
-                )
-            )
+    @Test func signalDuringKeyCreationSuccessRollsBackAndThrowsCancelled() {
+        let harness = EnrollmentTestHarness()
+        harness.onCreateKey = {
+            $0.terminated = true
+            return "created-key"
         }
 
-        #expect(!confirmed)
-        #expect(!createdKey)
-        #expect(restoredSignals.isEmpty)
+        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
+        #expect(!harness.extractedKey)
+        #expect(harness.deletedKeys == [EnrollmentTestHarness.sampleKeyReference])
+        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
     }
 
-    @Test func signalAfterKeyCreationRollsBackAndThrowsCancelled() {
-        var terminated = false
-        var extracted = false
-        var deletedKeys: [String] = []
-        var restoredSignals: [Int32] = []
-
-        let signalHooks = EnrollmentSignalGuard.Hooks(
-            installHandler: { _, _, _ in 0 },
-            restoreHandler: { signalNumber, _ in
-                restoredSignals.append(signalNumber)
-                return 0
-            },
-            hasReceivedSignal: { terminated },
-            resetSignal: { terminated = false }
-        )
-
-        #expect(throws: AuthorityRefusal.cancelled) {
-            try AuthorityKeyStore.enroll(
-                dependencies: AuthorityKeyStore.EnrollmentDependencies<String>(
-                    isSecureEnclaveHostCandidate: { true },
-                    requireTerminal: {},
-                    makeKeyReference: { Self.sampleKeyReference },
-                    confirmOnTerminal: { _, _ in },
-                    createPermanentKey: { _ in
-                        terminated = true
-                        return "created-key"
-                    },
-                    extractPublicKey: { _ in
-                        extracted = true
-                        return Self.samplePublicKey
-                    },
-                    computeFingerprint: { _ in Self.sampleFingerprint },
-                    deleteNewKey: { keyRef in
-                        deletedKeys.append(keyRef)
-                        return true
-                    },
-                    signalHooks: signalHooks
-                )
-            )
+    @Test func signalAfterCreationBeforePublicationRollsBackAndThrowsCancelled() {
+        let harness = EnrollmentTestHarness()
+        harness.onComputeFingerprint = {
+            $0.terminated = true
+            return EnrollmentTestHarness.sampleFingerprint
         }
 
-        #expect(!extracted)
-        #expect(deletedKeys == [Self.sampleKeyReference])
-        #expect(restoredSignals == [SIGINT, SIGTERM])
+        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
+        #expect(harness.deletedKeys == [EnrollmentTestHarness.sampleKeyReference])
+        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
     }
 
-    @Test func signalAfterFingerprintRollsBackAndThrowsCancelled() {
-        var terminated = false
-        var deletedKeys: [String] = []
-        var restoredSignals: [Int32] = []
+    @Test func postCreationExtractionErrorRollsBackAndPreservesRefusal() {
+        let harness = EnrollmentTestHarness()
+        harness.onExtractPublicKey = { _ in throw AuthorityRefusal.invalidPublicKey }
 
-        let signalHooks = EnrollmentSignalGuard.Hooks(
-            installHandler: { _, _, _ in 0 },
-            restoreHandler: { signalNumber, _ in
-                restoredSignals.append(signalNumber)
-                return 0
-            },
-            hasReceivedSignal: { terminated },
-            resetSignal: { terminated = false }
-        )
-
-        #expect(throws: AuthorityRefusal.cancelled) {
-            try AuthorityKeyStore.enroll(
-                dependencies: AuthorityKeyStore.EnrollmentDependencies<String>(
-                    isSecureEnclaveHostCandidate: { true },
-                    requireTerminal: {},
-                    makeKeyReference: { Self.sampleKeyReference },
-                    confirmOnTerminal: { _, _ in },
-                    createPermanentKey: { _ in "created-key" },
-                    extractPublicKey: { _ in Self.samplePublicKey },
-                    computeFingerprint: { _ in
-                        terminated = true
-                        return Self.sampleFingerprint
-                    },
-                    deleteNewKey: { keyRef in
-                        deletedKeys.append(keyRef)
-                        return true
-                    },
-                    signalHooks: signalHooks
-                )
-            )
-        }
-
-        #expect(deletedKeys == [Self.sampleKeyReference])
-        #expect(restoredSignals == [SIGINT, SIGTERM])
+        #expect(throws: AuthorityRefusal.invalidPublicKey) { try harness.enroll() }
+        #expect(harness.deletedKeys == [EnrollmentTestHarness.sampleKeyReference])
+        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
     }
 
     @Test func deleteNewKeyFailureDuringRollbackThrowsKeychainFailure() {
-        var terminated = false
-        var deletedKeys: [String] = []
-
-        let signalHooks = EnrollmentSignalGuard.Hooks(
-            installHandler: { _, _, _ in 0 },
-            restoreHandler: { _, _ in 0 },
-            hasReceivedSignal: { terminated },
-            resetSignal: { terminated = false }
-        )
-
-        #expect(throws: AuthorityRefusal.keychainFailure) {
-            try AuthorityKeyStore.enroll(
-                dependencies: AuthorityKeyStore.EnrollmentDependencies<String>(
-                    isSecureEnclaveHostCandidate: { true },
-                    requireTerminal: {},
-                    makeKeyReference: { Self.sampleKeyReference },
-                    confirmOnTerminal: { _, _ in },
-                    createPermanentKey: { _ in
-                        terminated = true
-                        return "created-key"
-                    },
-                    extractPublicKey: { _ in Self.samplePublicKey },
-                    computeFingerprint: { _ in Self.sampleFingerprint },
-                    deleteNewKey: { keyRef in
-                        deletedKeys.append(keyRef)
-                        return false
-                    },
-                    signalHooks: signalHooks
-                )
-            )
+        let harness = EnrollmentTestHarness()
+        harness.deleteSucceeds = false
+        harness.onCreateKey = {
+            $0.terminated = true
+            return "created-key"
         }
 
-        #expect(deletedKeys == [Self.sampleKeyReference])
+        #expect(throws: AuthorityRefusal.keychainFailure) { try harness.enroll() }
+        #expect(harness.deletedKeys == [EnrollmentTestHarness.sampleKeyReference])
+        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
     }
 
-    @Test func liveSignalHandlerSetsAtomicFlagAndTriggersRollback() {
-        var installedHandler: (@convention(c) (Int32) -> Void)?
-        var deletedKeys: [String] = []
-        let liveHooks = EnrollmentSignalGuard.Hooks.live
+    @Test func partialSigactionInstallFailureFailsClosedAndRestoresInstalledHandler() {
+        let harness = EnrollmentTestHarness()
+        harness.failInstallOnSignal = SIGINT
 
-        let signalHooks = EnrollmentSignalGuard.Hooks(
-            installHandler: { signalNumber, action, _ in
-                if signalNumber == SIGTERM {
-                    installedHandler = action.pointee.__sigaction_u.__sa_handler
-                }
-                return 0
-            },
-            restoreHandler: { _, _ in 0 },
-            hasReceivedSignal: liveHooks.hasReceivedSignal,
-            resetSignal: liveHooks.resetSignal
-        )
+        #expect(throws: AuthorityRefusal.nativeCryptoFailure) { try harness.enroll() }
+        #expect(!harness.confirmed)
+        #expect(!harness.createdKey)
+        #expect(harness.restoredSignals == [SIGTERM])
+        #expect(harness.restoredFlags == [SIGTERM * 10])
+    }
 
-        #expect(throws: AuthorityRefusal.cancelled) {
-            try AuthorityKeyStore.enroll(
-                dependencies: AuthorityKeyStore.EnrollmentDependencies<String>(
-                    isSecureEnclaveHostCandidate: { true },
-                    requireTerminal: {},
-                    makeKeyReference: { Self.sampleKeyReference },
-                    confirmOnTerminal: { _, _ in },
-                    createPermanentKey: { _ in
-                        installedHandler?(SIGTERM)
-                        return "created-key"
-                    },
-                    extractPublicKey: { _ in Self.samplePublicKey },
-                    computeFingerprint: { _ in Self.sampleFingerprint },
-                    deleteNewKey: { keyRef in
-                        deletedKeys.append(keyRef)
-                        return true
-                    },
-                    signalHooks: signalHooks
-                )
-            )
+    @Test func firstSigactionInstallFailureFailsClosedWithoutSpuriousRestore() {
+        let harness = EnrollmentTestHarness()
+        harness.failInstallOnSignal = SIGTERM
+
+        #expect(throws: AuthorityRefusal.nativeCryptoFailure) { try harness.enroll() }
+        #expect(!harness.confirmed)
+        #expect(!harness.createdKey)
+        #expect(harness.restoredSignals.isEmpty)
+    }
+
+    @Test func directCHandlerCallbackSetsAtomicFlagAndTriggersRollback() {
+        // Exercises the real `@convention(c)` handler's `sig_atomic_t` flag write via direct
+        // synthetic callback invocation; does not prove real OS signal delivery or `/dev/tty` EINTR.
+        let harness = EnrollmentTestHarness()
+        harness.useLiveFlagHooks = true
+        harness.onCreateKey = {
+            $0.capturedTermHandler?(SIGTERM)
+            return "created-key"
         }
 
-        #expect(deletedKeys == [Self.sampleKeyReference])
-        #expect(!liveHooks.hasReceivedSignal())
+        #expect(throws: AuthorityRefusal.cancelled) { try harness.enroll() }
+        #expect(harness.deletedKeys == [EnrollmentTestHarness.sampleKeyReference])
+        #expect(harness.restoredSignals == [SIGINT, SIGTERM])
+        #expect(!EnrollmentSignalGuard.Hooks.live.hasReceivedSignal())
     }
 }

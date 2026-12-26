@@ -95,43 +95,86 @@ public enum AuthorityKeyStore {
         }
         try dependencies.requireTerminal()
         return try EnrollmentSignalGuard.withGuard(hooks: dependencies.signalHooks) { wasTerminated in
-            let keyReference = dependencies.makeKeyReference()
-            try dependencies.confirmOnTerminal(
-                "Enroll Secure Enclave Owner key \(keyReference)?\nType ENROLL \(keyReference) to continue:",
-                "ENROLL \(keyReference)"
+            try runGuardedEnrollment(dependencies: dependencies, wasTerminated: wasTerminated)
+        }
+    }
+
+    private static func runGuardedEnrollment<Key>(
+        dependencies: EnrollmentDependencies<Key>,
+        wasTerminated: () -> Bool
+    ) throws -> EnrolledPublicKey {
+        let keyReference = dependencies.makeKeyReference()
+        try confirmEnrollment(
+            keyReference: keyReference,
+            dependencies: dependencies,
+            wasTerminated: wasTerminated
+        )
+        let privateKey = try createKeyForEnrollment(
+            keyReference: keyReference,
+            dependencies: dependencies,
+            wasTerminated: wasTerminated
+        )
+        return try finalizeEnrolledKey(
+            keyReference: keyReference,
+            privateKey: privateKey,
+            dependencies: dependencies,
+            wasTerminated: wasTerminated
+        )
+    }
+
+    private static func confirmEnrollment<Key>(
+        keyReference: String,
+        dependencies: EnrollmentDependencies<Key>,
+        wasTerminated: () -> Bool
+    ) throws {
+        try checkNotTerminated(wasTerminated)
+        try dependencies.confirmOnTerminal(
+            "Enroll Secure Enclave Owner key \(keyReference)?\nType ENROLL \(keyReference) to continue:",
+            "ENROLL \(keyReference)"
+        )
+        try checkNotTerminated(wasTerminated)
+    }
+
+    private static func createKeyForEnrollment<Key>(
+        keyReference: String,
+        dependencies: EnrollmentDependencies<Key>,
+        wasTerminated: () -> Bool
+    ) throws -> Key {
+        do {
+            return try dependencies.createPermanentKey(keyReference)
+        } catch {
+            try checkNotTerminated(wasTerminated)
+            throw error
+        }
+    }
+
+    private static func finalizeEnrolledKey<Key>(
+        keyReference: String,
+        privateKey: Key,
+        dependencies: EnrollmentDependencies<Key>,
+        wasTerminated: () -> Bool
+    ) throws -> EnrolledPublicKey {
+        do {
+            try checkNotTerminated(wasTerminated)
+            let publicKey = try dependencies.extractPublicKey(privateKey)
+            let fingerprint = try dependencies.computeFingerprint(publicKey)
+            try checkNotTerminated(wasTerminated)
+            return EnrolledPublicKey(
+                keyReference: keyReference,
+                publicKey: publicKey,
+                fingerprint: fingerprint
             )
-            if wasTerminated() {
-                throw AuthorityRefusal.cancelled
+        } catch {
+            guard dependencies.deleteNewKey(keyReference) else {
+                throw AuthorityRefusal.keychainFailure
             }
-            let privateKey: Key
-            do {
-                privateKey = try dependencies.createPermanentKey(keyReference)
-            } catch {
-                if wasTerminated() {
-                    throw AuthorityRefusal.cancelled
-                }
-                throw error
-            }
-            do {
-                if wasTerminated() {
-                    throw AuthorityRefusal.cancelled
-                }
-                let publicKey = try dependencies.extractPublicKey(privateKey)
-                let fingerprint = try dependencies.computeFingerprint(publicKey)
-                if wasTerminated() {
-                    throw AuthorityRefusal.cancelled
-                }
-                return EnrolledPublicKey(
-                    keyReference: keyReference,
-                    publicKey: publicKey,
-                    fingerprint: fingerprint
-                )
-            } catch {
-                guard dependencies.deleteNewKey(keyReference) else {
-                    throw AuthorityRefusal.keychainFailure
-                }
-                throw error
-            }
+            throw error
+        }
+    }
+
+    private static func checkNotTerminated(_ wasTerminated: () -> Bool) throws {
+        if wasTerminated() {
+            throw AuthorityRefusal.cancelled
         }
     }
 
