@@ -102,6 +102,7 @@ class FairRequestScheduler:
                 operation=request.operation, deadline_monotonic_ns=request.deadline_monotonic_ns,
                 texts=request.texts, target_request_id=request.target_request_id,
                 cancellation_capability="0" * 64, video_payloads=request.video_payloads,
+                verified_staged_frames=True,
             )
             capability_digest = hashlib.sha256(request.cancellation_capability.encode("ascii")).digest()
             self._requests[key] = _Pending(scheduler_request, reply, connection_id, capability_digest)

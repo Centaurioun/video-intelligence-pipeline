@@ -2,14 +2,26 @@
 from dataclasses import dataclass
 import io
 from pathlib import Path
-import struct
-import zlib
 
 from PIL import Image
 
+from ._personal_production_png import (
+    MAX_PRODUCTION_WINDOWS_PER_BATCH,
+    _decode_video_batch,
+    _validate_png_chunks,
+    parse_png,
+)
+from ._personal_production_staging import (
+    FRAME_LIMIT,
+    STAGING_BUDGET_BYTES,
+    WINDOW_LIMIT,
+    ReusedFrame,
+    StagedFrame,
+    _load_or_decode_group,
+    _staged_dir_bytes,
+)
+
 FRAME_PROFILE = "vip-rgb8-png-lanczos-fit512-no-upscale-level6-v1"
-FRAME_LIMIT = 1 << 20
-WINDOW_LIMIT = 4 * FRAME_LIMIT
 
 
 @dataclass(frozen=True)
@@ -37,44 +49,6 @@ def prepare_png(data: bytes) -> bytes:
         return out.getvalue()
 
 
-def parse_png(data: bytes) -> Image.Image:
-    """Accept only the non-interlaced, metadata-free RGB8 encoder profile."""
-    if (type(data) is not bytes or not 57 <= len(data) <= FRAME_LIMIT
-            or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"):
-        raise ValueError("INVALID_FRAME")
-    width, height = struct.unpack_from(">II", data, 16)
-    if not (1 <= width <= 512 and 1 <= height <= 512 and data[24:29] == b"\x08\x02\0\0\0"):
-        raise ValueError("INVALID_FRAME_PROFILE")
-    pos = 8
-    compressed = bytearray()
-    while pos + 12 <= len(data):
-        length, kind = struct.unpack_from(">I4s", data, pos)
-        end = pos + 8 + length
-        if (end + 4 > len(data)
-                or zlib.crc32(data[pos+4:end]) != struct.unpack_from(">I", data, end)[0]):
-            raise ValueError("INVALID_CHUNK")
-        if kind == b"IDAT":
-            compressed.extend(data[pos+8:end])
-        elif kind == b"IEND" and length == 0 and end + 4 == len(data):
-            break
-        elif pos != 8:
-            raise ValueError("UNSUPPORTED_CHUNK")
-        pos = end + 4
-    else:
-        raise ValueError("INCOMPLETE_FRAME")
-    expected = height * (width * 3 + 1)
-    decoder = zlib.decompressobj()
-    try:
-        raw = decoder.decompress(compressed, expected + 1)
-        if len(raw) != expected or not decoder.eof or decoder.unused_data:
-            raise ValueError("INVALID_FRAME_LENGTH")
-        image = Image.open(io.BytesIO(data), formats=["PNG"])
-        image.load()
-        return image
-    except (OSError, zlib.error) as error:
-        raise ValueError("INVALID_PIXELS") from error
-
-
 def validate_window(frames):
     if type(frames) not in (tuple, list) or not 1 <= len(frames) <= 4:
         raise ValueError("INVALID_FRAME_COUNT")
@@ -87,30 +61,9 @@ def validate_window(frames):
     return tuple(frames)
 
 
-@dataclass(frozen=True)
-class StagedFrame:
-    path: Path
-    digest: str
-
-    def read(self) -> bytes:
-        import hashlib
-        import os
-        import stat
-
-        fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, "rb") as stream:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid():
-                raise ValueError("INVALID_STAGING_FILE")
-            data = stream.read(FRAME_LIMIT + 1)
-        if len(data) > FRAME_LIMIT or hashlib.sha256(data).hexdigest() != self.digest:
-            raise ValueError("STAGING_DIGEST_MISMATCH")
-        return data
-
-
-def sample_budget(stage):
+def sample_budget(stage, *, budget_bytes: int = STAGING_BUDGET_BYTES):
     # Reserve a sentinel sample and one extra frame for re-encoding.
-    remaining = (1 << 30) - sum(item.stat().st_size for item in stage.iterdir())
+    remaining = budget_bytes - sum(item.stat().st_size for item in stage.iterdir() if item.is_file())
     limit = min(512, remaining // FRAME_LIMIT - 2)
     if limit < 1:
         raise ValueError("STAGING_EXHAUSTED")
@@ -392,7 +345,6 @@ _DETERMINISTIC_INPUT_ERRORS = frozenset({
 
 
 def infer(model, request):
-    import base64
     import numpy as np
     from .personal_model_ipc import MAX_TEXT_BYTES
 
@@ -415,23 +367,17 @@ def infer(model, request):
         count = len(texts)
         result = model.encode_query(texts, prompt_name="Retrieval-query", batch_size=1, **opts)
     elif request.get("operation") == "EMBED_VIDEOS":
-        videos = request.get("video_payloads")
-        if (texts != [] or type(videos) is not list or len(videos) != 1
-                or type(videos[0]) is not list or not 1 <= len(videos[0]) <= 4):
+        if texts != []:
             raise ValueError("INVALID_VIDEO")
-        count = 1
-        frames = []
+        decoded_videos, opened = _decode_video_batch(request.get("video_payloads"))
+        count = len(decoded_videos)
         try:
-            for value in videos[0]:
-                if type(value) is not str or len(value) > ((FRAME_LIMIT + 2) // 3) * 4:
-                    raise ValueError("INVALID_FRAME")
-                frames.append(parse_png(base64.b64decode(value, validate=True)))
-            options = dict(do_sample_frames=False, max_frames=len(frames),
+            options = dict(do_sample_frames=False, max_frames=max(len(vf) for vf in decoded_videos),
                            max_soft_tokens=140, add_timestamps=False)
-            result = model.encode([{"video": frames}], processing_kwargs={"video": options},
-                                  prompt_name=None, **opts)
+            result = model.encode([{"video": vf} for vf in decoded_videos],
+                                  processing_kwargs={"video": options}, prompt_name=None, **opts)
         finally:
-            for frame in frames:
+            for frame in opened:
                 frame.close()
     else:
         raise ValueError("UNSUPPORTED_OPERATION")
@@ -442,6 +388,19 @@ def infer(model, request):
     if np.any(norms <= 0):
         raise ValueError("INVALID_EG2_NORM")
     return (vectors / norms).astype(np.float32).tolist()
+
+
+def _handle_worker_error(connection, request, error: Exception, torch) -> bool:
+    if isinstance(error, MemoryError) and str(error) == "MPS_BUDGET_EXCEEDED":
+        if hasattr(torch.mps, "empty_cache"):
+            torch.mps.empty_cache()
+        connection.send({"kind": "error", "seq": request.get("seq"), "code": "MPS_BUDGET_EXCEEDED"})
+        return True
+    if isinstance(error, ValueError) and str(error) in _DETERMINISTIC_INPUT_ERRORS:
+        connection.send({"kind": "error", "seq": request.get("seq"), "code": str(error)})
+        return True
+    connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
+    return False
 
 
 def production_worker(connection, config: ProductionConfig):
@@ -458,15 +417,9 @@ def production_worker(connection, config: ProductionConfig):
             vectors = infer(model, request)
             torch.mps.synchronize()
             guard_mps(torch.mps)
-        except ValueError as error:
-            code = str(error)
-            if code in _DETERMINISTIC_INPUT_ERRORS:
-                connection.send({"kind": "error", "seq": request.get("seq"), "code": code})
+        except Exception as error:
+            if _handle_worker_error(connection, request, error, torch):
                 continue
-            connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
-            return
-        except Exception:
-            connection.send({"kind": "error", "code": "PRODUCTION_INFERENCE_FAILED"})
             return
         connection.send({"kind": "result", "result": {"vectors": vectors}})
         del request
@@ -506,11 +459,12 @@ def validate_identity(identity):
         raise ValueError("INVALID_PERSONAL_PROFILE")
 
 
-def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_sink=None):
+def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_sink=None,
+                    prior_source_windows=None, staging_budget_bytes: int = STAGING_BUDGET_BYTES,
+                    metrics: dict[str, int] | None = None):
     from persistent_local_index.video_persistence import VideoBuildSpec, temporal_binding_sha256
     from .personal_library_indexing import VideoWindowUnit
     from .eg2_runtime import ordered_video_window_fingerprint
-    from .personal_library_inventory import verify_source_revision
 
     if not inventory.entries or inventory.library_id != root.library_id:
         raise ValueError("INVALID_SOURCE_INVENTORY")
@@ -522,11 +476,16 @@ def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_
         declared.append(dict(inventory_ordinal=ordinal, occurrence_id=entry.occurrence_id,
                               source_revision_id=entry.source_revision_id,
                               source_sha256=entry.sha256, authorization_ref=reference))
-    for members in groups.values():
+    staging_state = dict(
+        stage=stage, cancelled=cancelled, preview_sink=preview_sink,
+        decode_fn=decode_windows, prior_map=prior_source_windows or {},
+        budget_bytes=staging_budget_bytes, metrics=metrics,
+        retained_bytes=_staged_dir_bytes(stage), retained_groups=[], units=units,
+    )
+    for source_sha256, members in groups.items():
         first = members[0]
-        for member in members[1:]:
-            verify_source_revision(root, member)
-        for window in decode_windows(root, first, stage, cancelled):
+        windows = _load_or_decode_group(root, source_sha256, members, staging_state)
+        for window in windows:
             temporal = {k: getattr(window, k) for k in ("stream_index", "start_pts",
                         "end_pts_exclusive", "timebase_num", "timebase_den")}
             fingerprint = ordered_video_window_fingerprint(window)
@@ -544,9 +503,5 @@ def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_
                                  sampling_policy_id=SAMPLING, sampling_policy_version=1,
                                  occurrence_bindings=tuple(bindings), **temporal))
             units.append(VideoWindowUnit(first, window, tuple(bindings)))
-            if preview_sink is not None and window.frames:
-                frame = window.frames[0]
-                raw = frame.payload.read() if hasattr(frame.payload, "read") else frame.payload
-                preview_sink(entry=first, window=window, frame=frame, raw_bytes=raw)
     return VideoBuildSpec(*production_profile(), tuple(declared), tuple(expected),
                           qualification_mode="PERSONAL_LOCAL"), tuple(units)

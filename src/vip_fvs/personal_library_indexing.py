@@ -7,7 +7,9 @@ personal-local persistence contract and generated tests use temporary roots.
 """
 from __future__ import annotations
 
+from collections import Counter
 import hashlib
+import logging
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -33,7 +35,7 @@ from .personal_library_inventory import (
     verify_source_revision,
     verify_source_stat,
 )
-from .personal_library_jobs import ExecutionObservation, ExecutionOwner, JobRecord, JobStore
+from .personal_library_jobs import ExecutionObservation, ExecutionOwner, JobHeader, JobRecord, JobStore
 from .personal_model_client import PersonalModelExecutionClient, PersonalModelExecutionError
 
 MAX_INDEX_WINDOWS_PER_BATCH = 4
@@ -58,8 +60,8 @@ class VideoWindowUnit:
         return ordered_video_window_fingerprint(self.window)
 
 
-def _confirmed_job(job_store: JobStore, job_id: str, owner: ExecutionOwner) -> JobRecord:
-    job = job_store.get(job_id)
+def _confirmed_job(job_store: JobStore, job_id: str, owner: ExecutionOwner) -> JobHeader:
+    job = job_store.get_header(job_id)
     if job.state != "RUNNING" or not job.execution_id:
         raise IndexingError("JOB_NOT_RUNNING")
     try:
@@ -72,6 +74,145 @@ def _confirmed_job(job_store: JobStore, job_id: str, owner: ExecutionOwner) -> J
         job_store.transition(job_id, "INTERRUPTED_UNCERTAIN")
         raise IndexingError("JOB_EXECUTION_OWNERSHIP_UNCONFIRMED")
     return job
+
+
+def _validate_reused_frame(frame, fingerprint: str, reusable: Mapping[str, object]) -> None:
+    if fingerprint not in reusable or frame.payload.digest != frame.decoded_input_sha256:
+        raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
+
+
+def _validate_single_frame(frame, fingerprint: str, reusable: Mapping[str, object]) -> None:
+    from .personal_production import ReusedFrame, StagedFrame
+
+    payload = frame.payload
+    if type(payload) is bytes:
+        frame_bytes(frame)
+        return
+    if type(payload) is ReusedFrame:
+        _validate_reused_frame(frame, fingerprint, reusable)
+        return
+    if type(payload) is StagedFrame and payload.digest == frame.decoded_input_sha256:
+        return
+    raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
+
+
+def _validate_unit_frames(unit: VideoWindowUnit, reusable: Mapping[str, object]) -> None:
+    for frame in unit.window.frames:
+        _validate_single_frame(frame, unit.fingerprint, reusable)
+
+
+def _needs_deferred_restage(payload) -> bool:
+    from .personal_production import StagedFrame
+
+    if type(payload) is not StagedFrame or not payload.deferred:
+        return False
+    return not payload.path.exists()
+
+
+def _restage_unit_if_needed(inventory_root: InventoryRoot, unit: VideoWindowUnit,
+                            restaged: set[tuple[str, Path]],
+                            cancellation_requested: Callable[[], bool]) -> None:
+    from .personal_production import decode_windows
+
+    for frame in unit.window.frames:
+        if not _needs_deferred_restage(frame.payload):
+            continue
+        key = (unit.entry.occurrence_id, frame.payload.path.parent)
+        if key not in restaged:
+            decode_windows(inventory_root, unit.entry, frame.payload.path.parent,
+                           cancelled=cancellation_requested)
+            restaged.add(key)
+
+
+def _ensure_batch_staged(inventory_root: InventoryRoot, batch: Sequence[VideoWindowUnit],
+                         reusable: Mapping[str, object], cancellation_requested: Callable[[], bool]) -> None:
+    restaged: set[tuple[str, Path]] = set()
+    for unit in batch:
+        if unit.fingerprint not in reusable:
+            _restage_unit_if_needed(inventory_root, unit, restaged, cancellation_requested)
+
+
+def _release_one_staged_frame(payload, remaining_paths: Counter[Path],
+                              stats: dict[str, int]) -> None:
+    path = payload.path
+    remaining_paths[path] -= 1
+    if remaining_paths[path] > 0:
+        return
+    remaining_paths.pop(path, None)
+    if path.exists():
+        path.unlink(missing_ok=True)
+        stats["staged_frames_deleted"] += 1
+
+
+def _release_staged_frames(unit: VideoWindowUnit, remaining_paths: Counter[Path],
+                           stats: dict[str, int]) -> None:
+    from .personal_production import StagedFrame
+
+    for frame in unit.window.frames:
+        if type(frame.payload) is StagedFrame:
+            _release_one_staged_frame(frame.payload, remaining_paths, stats)
+
+
+def _init_index_stats(metrics: dict[str, int] | None,
+                      remaining: Sequence[VideoWindowUnit]) -> tuple[dict[str, int], Counter[Path]]:
+    from .personal_production import StagedFrame
+
+    stats = metrics if metrics is not None else {}
+    for key in ("reused_windows", "fresh_windows", "failed_windows", "mps_retries", "staged_frames_deleted"):
+        stats.setdefault(key, 0)
+    remaining_paths: Counter[Path] = Counter()
+    for unit in remaining:
+        for frame in unit.window.frames:
+            if type(frame.payload) is StagedFrame:
+                remaining_paths[frame.payload.path] += 1
+    return stats, remaining_paths
+
+
+def _all_staged_frames(fresh_units: Sequence[VideoWindowUnit]) -> bool:
+    from .personal_production import StagedFrame
+
+    if not fresh_units:
+        return False
+    for unit in fresh_units:
+        for frame in unit.window.frames:
+            if type(frame.payload) is not StagedFrame:
+                return False
+    return True
+
+
+def _handle_embed_failure(exc: PersonalModelExecutionError, job_store: JobStore,
+                          job_id: str, stats: dict[str, int],
+                          batch_ctx: tuple[int, int, int]) -> bool:
+    active_batch_size, offset, failed_count = batch_ctx
+    if exc.code == "MPS_BUDGET_EXCEEDED" and active_batch_size > 1:
+        logging.warning(
+            "MPS_BUDGET_EXCEEDED for job=%s at offset=%d; falling back from batch_size=%d to 1",
+            job_id, offset, active_batch_size,
+        )
+        stats["mps_retries"] += 1
+        return True
+    stats["failed_windows"] += failed_count
+    if job_store.get_header(job_id).state == "RUNNING":
+        if exc.code in {"QUEUE_FULL", "RELEASE_MISMATCH", "MPS_BUDGET_EXCEEDED"}:
+            job_store.transition(job_id, "FAILED", error_code=exc.code)
+        else:
+            job_store.transition(job_id, "INTERRUPTED_UNCERTAIN")
+    return False
+
+
+def _record_committed_unit(unit: VideoWindowUnit, remaining_staged_paths: Counter[Path],
+                           reusable: Mapping[str, object], stats: dict[str, int]) -> None:
+    _release_staged_frames(unit, remaining_staged_paths, stats)
+    key = "reused_windows" if unit.fingerprint in reusable else "fresh_windows"
+    stats[key] += 1
+
+
+def _call_embed_videos(client: PersonalModelExecutionClient,
+                       video_payloads: Sequence[Sequence[bytes]], *,
+                       verified_staged: bool) -> list[list[float]]:
+    if isinstance(client, PersonalModelExecutionClient):
+        return client.embed_videos(video_payloads, timeout=120.0, verified_staged=verified_staged)
+    return client.embed_videos(video_payloads, timeout=120.0)
 
 
 def frame_bytes(frame) -> bytes:
@@ -115,6 +256,7 @@ def execute_video_index_job(
     batch_size: int = MAX_INDEX_WINDOWS_PER_BATCH,
     prior_generation: str | None = None,
     cancellation_requested: Callable[[], bool] = lambda: False,
+    metrics: dict[str, int] | None = None,
 ) -> JobRecord:
     """Embed and persist declared source windows with revalidation and checkpoints.
 
@@ -140,12 +282,17 @@ def execute_video_index_job(
         if (type(execution_owner) is not LiveIndexExecution or type(client) is not PersonalModelExecutionClient
                 or client._release != production_release()):
             raise IndexingError("INDEX_PRODUCTION_OWNER_REQUIRED")
-        batch_size = 1
     elif getattr(getattr(client, "_release", None), "production_images", False):
         raise IndexingError("INDEX_PROFILE_MISMATCH")
     if isinstance(execution_owner, LiveIndexExecution) and (
             execution_owner.client is not client or execution_owner.library_id != job.library_id):
         raise IndexingError("JOB_CLIENT_BINDING_MISMATCH")
+    reusable = {}
+    if prior_generation is not None:
+        from .personal_library_publication import reusable_windows
+
+        reusable = reusable_windows(video_store.paths.root.parents[2], job.library_id, job_store,
+                                    video_store.identity, prior_generation)
     inventory_by_occurrence = {entry.occurrence_id: entry for entry in inventory.entries}
     stat_by_path = getattr(inventory, "_stat_by_path", {})
     verified_members: set[str] = set()
@@ -154,14 +301,7 @@ def execute_video_index_job(
     }
     units_by_fingerprint: dict[str, VideoWindowUnit] = {}
     for unit in units:
-        for frame in unit.window.frames:
-            if type(frame.payload) is bytes:
-                frame_bytes(frame)
-            else:
-                from .personal_production import StagedFrame
-                if type(frame.payload) is not StagedFrame or frame.payload.digest != frame.decoded_input_sha256:
-                    raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
-                batch_size = 1
+        _validate_unit_frames(unit, reusable)
         fingerprint = unit.fingerprint
         if fingerprint in units_by_fingerprint or fingerprint not in expected_by_fingerprint:
             raise IndexingError("INDEX_WINDOW_IDENTITY_INVALID")
@@ -218,45 +358,46 @@ def execute_video_index_job(
             expected_stat=stat_by_path.get(unit.entry.relative_path),
         )
         if fingerprint in committed and fingerprint not in job.completed_unit_ids:
-            job_store.checkpoint(job_id, fingerprint,
-                                 artifact_ref=references[fingerprint])
+            job_store.checkpoint_unit(job_id, fingerprint,
+                                      artifact_ref=references[fingerprint])
         elif fingerprint not in committed:
             remaining.append(unit)
 
-    reusable = {}
-    if prior_generation is not None:
-        from .personal_library_publication import reusable_windows
-
-        reusable = reusable_windows(video_store.paths.root.parents[2], job.library_id, job_store,
-                                    video_store.identity, prior_generation)
-    for offset in range(0, len(remaining), batch_size):
+    stats, remaining_staged_paths = _init_index_stats(metrics, remaining)
+    active_batch_size = batch_size
+    offset = 0
+    while offset < len(remaining):
         if cancellation_requested():
             raise IndexingCancelled("INDEX_JOB_CANCELLED_AT_BATCH_BOUNDARY")
-        batch = remaining[offset:offset + batch_size]
+        batch = remaining[offset:offset + active_batch_size]
         for unit in batch:
             verify_source_stat(
                 inventory_root,
                 unit.entry,
                 expected_stat=stat_by_path.get(unit.entry.relative_path),
             )
+        _ensure_batch_staged(inventory_root, batch, reusable, cancellation_requested)
+        fresh_units = [unit for unit in batch if unit.fingerprint not in reusable]
         video_payloads = tuple(
             tuple(frame_bytes(frame) for frame in unit.window.frames)
-            for unit in batch if unit.fingerprint not in reusable
+            for unit in fresh_units
         )
+        all_staged = _all_staged_frames(fresh_units)
         _confirmed_job(job_store, job_id, execution_owner)
         try:
-            fresh = client.embed_videos(video_payloads, timeout=120.0) if video_payloads else []
+            fresh = _call_embed_videos(
+                client, video_payloads, verified_staged=all_staged
+            ) if video_payloads else []
             if len(fresh) != len(video_payloads):
                 raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
             pending = iter(fresh)
             vectors = [reusable[u.fingerprint] if u.fingerprint in reusable else next(pending)
                        for u in batch]
         except PersonalModelExecutionError as exc:
-            if job_store.get(job_id).state == "RUNNING":
-                if exc.code in {"QUEUE_FULL", "RELEASE_MISMATCH"}:
-                    job_store.transition(job_id, "FAILED", error_code=exc.code)
-                else:
-                    job_store.transition(job_id, "INTERRUPTED_UNCERTAIN")
+            batch_ctx = (active_batch_size, offset, len(fresh_units) or len(batch))
+            if _handle_embed_failure(exc, job_store, job_id, stats, batch_ctx):
+                active_batch_size = 1
+                continue
             raise
         if cancellation_requested():
             raise IndexingCancelled("INDEX_JOB_CANCELLED_AFTER_OWNER_RESPONSE")
@@ -278,12 +419,14 @@ def execute_video_index_job(
                 unit.occurrence_bindings,
                 np.asarray(vector, dtype=np.float32),
             )
-            job_store.checkpoint(
+            job_store.checkpoint_unit(
                 job_id,
                 unit.fingerprint,
                 artifact_ref=references[unit.fingerprint],
             )
             committed.add(unit.fingerprint)
+            _record_committed_unit(unit, remaining_staged_paths, reusable, stats)
+        offset += len(batch)
 
     job = job_store.get(job_id)
     if job.completed_units != job.total_units:
@@ -377,6 +520,6 @@ def live_index_execution(jobs: JobStore, job_id: str, socket_path: Path, release
         if live is not None:
             live.active = False
             live.client.close()
-        current = jobs.get(job_id)
+        current = jobs.get_header(job_id)
         if current.execution_id == execution_id and current.state in {"RUNNING", "CANCELLING"}:
             jobs.transition(job_id, "INTERRUPTED_UNCERTAIN")

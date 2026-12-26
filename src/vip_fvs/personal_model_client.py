@@ -41,6 +41,33 @@ class PersonalModelReleaseMismatch(PersonalModelExecutionError):
     pass
 
 
+def _encode_single_frame(frame: bytes, frame_limit: int) -> tuple[str, int]:
+    if type(frame) is not bytes or not frame:
+        raise ValueError("PERSONAL_MODEL_VIDEO_FRAME_INVALID")
+    if len(frame) > frame_limit:
+        raise ValueError("PERSONAL_MODEL_VIDEO_FRAME_INVALID")
+    return base64.b64encode(frame).decode("ascii"), len(frame)
+
+
+def _max_frames_for_mode(production: bool) -> int:
+    return 4 if production else MAX_FRAMES_PER_VIDEO
+
+
+def _encode_video_window(video: Sequence[bytes], production: bool,
+                         frame_limit: int, window_limit: int) -> tuple[tuple[str, ...], int]:
+    if type(video) not in (tuple, list) or not 1 <= len(video) <= _max_frames_for_mode(production):
+        raise ValueError("PERSONAL_MODEL_VIDEO_FRAME_BATCH_INVALID")
+    encoded_frames: list[str] = []
+    window_bytes = 0
+    for frame in video:
+        encoded, size = _encode_single_frame(frame, frame_limit)
+        window_bytes += size
+        if production and window_bytes > window_limit:
+            raise ValueError("PERSONAL_MODEL_VIDEO_BATCH_TOO_LARGE")
+        encoded_frames.append(encoded)
+    return tuple(encoded_frames), window_bytes
+
+
 class PersonalModelExecutionClient:
     """One client identity; each operation uses a fresh cancellable socket.
 
@@ -68,7 +95,8 @@ class PersonalModelExecutionClient:
 
     def _exchange(self, operation: Operation, texts: tuple[str, ...], *, timeout: float,
                   target_request_id: str | None = None, cancellation_capability: str | None = None,
-                  track: bool = False, video_payloads: tuple[tuple[str, ...], ...] = ()) -> Response:
+                  track: bool = False, video_payloads: tuple[tuple[str, ...], ...] = (),
+                  verified_staged: bool = False) -> Response:
         if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("PERSONAL_MODEL_REQUEST_TIMEOUT_INVALID")
         request_id = str(uuid.uuid4())
@@ -84,6 +112,7 @@ class PersonalModelExecutionClient:
                 target_request_id=target_request_id,
                 cancellation_capability=capability,
                 video_payloads=video_payloads,
+                verified_staged_frames=verified_staged,
             )
         except ValueError as exc:
             if str(exc) == "PERSONAL_MODEL_TEXT_TOO_LONG":
@@ -142,26 +171,25 @@ class PersonalModelExecutionClient:
             parsed.append([float(item) for item in vector])
         return parsed
 
-    def embed_videos(self, videos: Sequence[Sequence[bytes]], *, timeout: float) -> list[list[float]]:
+    def embed_videos(self, videos: Sequence[Sequence[bytes]], *, timeout: float,
+                     verified_staged: bool = False) -> list[list[float]]:
         """Submit a bounded batch of source windows to the shared model owner."""
         if type(videos) not in (tuple, list) or not 1 <= len(videos) <= MAX_VIDEOS_PER_REQUEST:
             raise ValueError("PERSONAL_MODEL_VIDEO_BATCH_INVALID")
+        production = self._release.production_images
+        frame_limit = (1 << 20) if production else MAX_FRAME_PAYLOAD_BYTES
+        window_limit = 4 << 20
+        batch_limit = (MAX_VIDEOS_PER_REQUEST * window_limit) if production else MAX_VIDEO_PAYLOAD_BYTES
         encoded_videos: list[tuple[str, ...]] = []
         total_bytes = 0
         for video in videos:
-            if type(video) not in (tuple, list) or not 1 <= len(video) <= MAX_FRAMES_PER_VIDEO:
-                raise ValueError("PERSONAL_MODEL_VIDEO_FRAME_BATCH_INVALID")
-            encoded_frames = []
-            for frame in video:
-                if type(frame) is not bytes or not frame or len(frame) > (1 << 20 if self._release.production_images else MAX_FRAME_PAYLOAD_BYTES):
-                    raise ValueError("PERSONAL_MODEL_VIDEO_FRAME_INVALID")
-                total_bytes += len(frame)
-                if total_bytes > (4 << 20 if self._release.production_images else MAX_VIDEO_PAYLOAD_BYTES):
-                    raise ValueError("PERSONAL_MODEL_VIDEO_BATCH_TOO_LARGE")
-                encoded_frames.append(base64.b64encode(frame).decode("ascii"))
-            encoded_videos.append(tuple(encoded_frames))
+            encoded_frames, window_bytes = _encode_video_window(video, production, frame_limit, window_limit)
+            total_bytes += window_bytes
+            if total_bytes > batch_limit:
+                raise ValueError("PERSONAL_MODEL_VIDEO_BATCH_TOO_LARGE")
+            encoded_videos.append(encoded_frames)
         response = self._exchange(Operation.EMBED_VIDEOS, (), timeout=timeout, track=True,
-                                  video_payloads=tuple(encoded_videos))
+                                  video_payloads=tuple(encoded_videos), verified_staged=verified_staged)
         result = response.result
         vectors = result.get("vectors") if result is not None else None
         if type(vectors) is not list or len(vectors) != len(videos):

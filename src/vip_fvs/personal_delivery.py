@@ -15,14 +15,17 @@ import threading
 import uuid
 
 from persistent_local_index.storage import WriterLock
-from persistent_local_index.video_persistence import build_video_identity, open_video_revision, video_revision_paths
-from .personal_library_inventory import InventoryRoot, scan_inventory
-from .personal_library_jobs import JobStore, ExecutionObservation
-from .personal_library_management import LibraryManagement
-from .personal_library_indexing import (
-    IndexingCancelled, execute_video_index_job, finish_video_index_job, live_index_execution,
+from persistent_local_index.video_persistence import build_video_identity, video_revision_paths
+from ._personal_delivery_process import (
+    execute_store_job,
+    handle_live_exception,
+    handle_process_failure,
 )
-from .personal_library_publication import reopen, publish
+from .personal_library_inventory import InventoryRoot, scan_inventory
+from .personal_library_jobs import JobStore
+from .personal_library_management import LibraryManagement
+from .personal_library_indexing import finish_video_index_job, live_index_execution
+from .personal_library_publication import load_reusable_source_windows, reopen, publish
 from .personal_model_client import PersonalModelExecutionError
 from .personal_production import prepare_library, production_release
 
@@ -183,79 +186,73 @@ class DeliveryService(LibraryManagement):
         thread.start()
         return job
 
+    def _prior_generation_context(self, library_id, jobs):
+        pointer = self.index / library_id / "current"
+        if not pointer.exists():
+            return None, {}
+        prior = reopen(self.index, library_id).sha256
+        return prior, load_reusable_source_windows(self.index, library_id, jobs, prior)
+
+    def _preview_sink(self, library_id):
+        if self.preview_service is None:
+            return None
+        return self.preview_service.make_sink(library_id)
+
+    def _run_live_index(self, jobs, plan) -> bool:
+        key = plan["key"]
+        with live_index_execution(jobs, key, self.state / "owner.sock", production_release()) as live:
+            with self._active_lock:
+                self._active_live[key] = live
+            try:
+                execute_store_job(jobs, live, plan)
+            except Exception as exc:
+                if handle_live_exception(exc, jobs, live):
+                    return False
+                raise
+            finally:
+                with self._active_lock:
+                    self._active_live.pop(key, None)
+            finish_video_index_job(
+                plan["paths"], plan["identity"], plan["source"], plan["inventory"], jobs, key, live)
+            return True
+
+    def _prepare_job_plan(self, source, jobs, job_stage):
+        job, stage_dir = job_stage
+        inventory = scan_inventory(source)
+        from .personal_library_publication import reuse_current
+        if reuse_current(self.index, source, inventory, jobs, job):
+            return None
+        prior, prior_sources = self._prior_generation_context(job.library_id, jobs)
+        spec, units = prepare_library(
+            source, inventory, stage_dir,
+            lambda: jobs.get_header(job.job_id).state != "PREPARING",
+            preview_sink=self._preview_sink(job.library_id),
+            prior_source_windows=prior_sources,
+        )
+        if scan_inventory(source, previous=inventory) != inventory:
+            raise ValueError("SOURCE_REVISION_CHANGED")
+        identity = build_video_identity(spec)
+        paths = video_revision_paths(self.index, identity.video_generation_id, identity.video_revision_id)
+        queued = jobs.finish_preparation(job.job_id, job.execution_id, tuple(u.fingerprint for u in units))
+        if queued.state != "QUEUED":
+            return None
+        return dict(key=job.job_id, source=source, inventory=inventory,
+                    prior=prior, identity=identity, paths=paths, units=units)
+
+    def _run_prepared_job(self, source, job, jobs):
+        with WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp:
+            plan = self._prepare_job_plan(source, jobs, (job, Path(tmp)))
+            if plan is None or not self._run_live_index(jobs, plan):
+                return
+            publish(self.index, source, plan["inventory"], jobs, job.job_id, plan["identity"],
+                    expected_current=plan["prior"])
+
     def process(self, source, job):
         jobs = JobStore(self.state / "jobs")
-        key = job.job_id
         try:
-            with WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp:
-                def cancelled():
-                    return jobs.get(key).state != "PREPARING"
-                inventory = scan_inventory(source)
-                from .personal_library_publication import reuse_current
-                if reuse_current(self.index, source, inventory, jobs, job):
-                    return
-                spec, units = prepare_library(
-                    source, inventory, Path(tmp), cancelled,
-                    preview_sink=(self.preview_service.make_sink(job.library_id)
-                                  if self.preview_service is not None else None),
-                )
-                if scan_inventory(source, previous=inventory) != inventory:
-                    raise ValueError("SOURCE_REVISION_CHANGED")
-                identity = build_video_identity(spec)
-                paths = video_revision_paths(self.index, identity.video_generation_id, identity.video_revision_id)
-                pointer = self.index / job.library_id / "current"
-                prior = reopen(self.index, job.library_id).sha256 if pointer.exists() else None
-                queued = jobs.finish_preparation(key, job.execution_id, tuple(u.fingerprint for u in units))
-                if queued.state != "QUEUED":
-                    return
-                with live_index_execution(jobs, key, self.state / "owner.sock", production_release()) as live:
-                    with self._active_lock:
-                        self._active_live[key] = live
-                    try:
-                        with open_video_revision(paths, identity, create=True) as store:
-                            execute_video_index_job(
-                                inventory_root=source, inventory=inventory, job_store=jobs,
-                                job_id=key, execution_owner=live, video_store=store, units=units,
-                                client=live.client, batch_size=1, prior_generation=prior,
-                                cancellation_requested=lambda: jobs.get(key).state == "CANCELLING")
-                    except IndexingCancelled:
-                        if live.client.active_request_id is not None:
-                            raise
-
-                        class Terminal:
-                            def inspect(self, job_id, execution_id):
-                                return ExecutionObservation((job_id, execution_id) == (key, live.execution_id),
-                                                            job_id, execution_id, running=False)
-                        jobs.complete_cancellation(key, Terminal())
-                        return
-                    except Exception as exc:
-                        from .personal_model_client import PersonalModelExecutionError
-                        if (isinstance(exc, PersonalModelExecutionError)
-                                and getattr(exc, "code", str(exc)) in {"CANCELED", "WORKER_REQUEST_CANCELED"}
-                                and jobs.get(key).state == "CANCELLING"):
-                            class Terminal:
-                                def inspect(self, job_id, execution_id):
-                                    return ExecutionObservation((job_id, execution_id) == (key, live.execution_id),
-                                                                job_id, execution_id, running=False)
-                            jobs.complete_cancellation(key, Terminal())
-                            return
-                        raise
-                    finally:
-                        with self._active_lock:
-                            self._active_live.pop(key, None)
-                    finish_video_index_job(paths, identity, source, inventory, jobs, key, live)
-                publish(self.index, source, inventory, jobs, key, identity, expected_current=prior)
+            self._run_prepared_job(source, job, jobs)
         except Exception as exc:
-            if jobs.get(key).state == "PREPARING":
-                code = str(exc)
-                if code not in {"STAGING_EXHAUSTED", "SAMPLE_LIMIT_EXCEEDED", "UNSUPPORTED_STREAM_TIMING",
-                                "SOURCE_REVISION_CHANGED", "CONCURRENT_WRITER", "DECODE_FAILED",
-                                "DECODE_TIMEOUT", "INVALID_SOURCE_INVENTORY", "UNVERIFIED_NATIVE_TIMING"}:
-                    code = "PREPARATION_FAILED"
-                jobs.transition(key, "FAILED", error_code=code)
-            else:
-                import logging
-                logging.error("Library operation ended in %s (%s)", jobs.get(key).state, type(exc).__name__)
+            handle_process_failure(jobs, job.job_id, exc)
         finally:
             jobs.close()
 

@@ -30,6 +30,16 @@ class JobError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class JobHeader:
+    job_id: str
+    library_id: str
+    state: str
+    total_units: int
+    execution_id: str | None
+    error_code: str | None
+
+
+@dataclass(frozen=True)
 class JobRecord:
     job_id: str
     library_id: str
@@ -226,14 +236,22 @@ class JobStore:
             (library_id,)).fetchone()
         return self.get(row[0]) if row else None
 
-    def get(self, job_id: str) -> JobRecord:
-        row = self._db.execute("SELECT job_id,library_id,state,total_units,execution_id,error_code FROM jobs WHERE job_id=?",
-                               (job_id,)).fetchone()
+    def _read_header_row(self, job_id: str) -> tuple:
+        row = self._db.execute(
+            "SELECT job_id,library_id,state,total_units,execution_id,error_code FROM jobs WHERE job_id=?",
+            (job_id,),
+        ).fetchone()
         if row is None:
             raise KeyError("JOB_NOT_FOUND")
         if row[2] not in _STATES or type(row[3]) is not int or row[3] <= 0:
             raise JobError("JOB_RECORD_INVALID")
-        return self._record(row)
+        return row
+
+    def get_header(self, job_id: str) -> JobHeader:
+        return JobHeader(*self._read_header_row(job_id))
+
+    def get(self, job_id: str) -> JobRecord:
+        return self._record(self._read_header_row(job_id))
 
     def checkpoint_refs(self, job_id: str) -> dict[str, str]:
         return dict(self._db.execute(
@@ -281,7 +299,7 @@ class JobStore:
                              (state, execution_id, error_code, job_id))
         return self.get(job_id)
 
-    def checkpoint(self, job_id: str, unit_id: str, *, artifact_ref: str) -> JobRecord:
+    def checkpoint_unit(self, job_id: str, unit_id: str, *, artifact_ref: str) -> None:
         if not isinstance(unit_id, str) or not unit_id or not isinstance(artifact_ref, str) or not artifact_ref:
             raise JobError("JOB_CHECKPOINT_INVALID")
         with self._transaction():
@@ -295,7 +313,7 @@ class JobStore:
             if existing is not None:
                 if existing[0] != artifact_ref:
                     raise JobError("JOB_CHECKPOINT_CONFLICT")
-                return self.get(job_id)
+                return
             declared = self._db.execute("SELECT 1 FROM job_units WHERE job_id=? AND unit_id=?",
                                         (job_id, unit_id)).fetchone()
             if declared is None:
@@ -305,6 +323,9 @@ class JobStore:
                 raise JobError("JOB_CHECKPOINT_LIMIT_EXCEEDED")
             self._db.execute("INSERT INTO job_checkpoints(job_id,unit_id,artifact_ref) VALUES(?,?,?)",
                              (job_id, unit_id, artifact_ref))
+
+    def checkpoint(self, job_id: str, unit_id: str, *, artifact_ref: str) -> JobRecord:
+        self.checkpoint_unit(job_id, unit_id, artifact_ref=artifact_ref)
         return self.get(job_id)
 
     def complete_cancellation(self, job_id: str, owner: ExecutionOwner) -> JobRecord:

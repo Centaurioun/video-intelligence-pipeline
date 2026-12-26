@@ -55,7 +55,9 @@ def test_production_wire_keeps_legacy_limits():
     with pytest.raises(FrameError):
         encode_frame(req.to_wire())
     assert 1048576 < len(encode_frame(req.to_wire(), production=True)) <= 6*1048576
-    for invalid in (((frame,), (frame,)), ((frame,)*5,), (("AAAA",),)):
+    multi = make(name, ((frame,), (frame,)))
+    assert len(multi.video_payloads) == 2
+    for invalid in (((frame,),) * 5, ((frame,)*5,), (("AAAA",),)):
         with pytest.raises(ValueError):
             make(name, invalid)
 
@@ -63,10 +65,10 @@ def test_production_wire_keeps_legacy_limits():
 def test_reject_oversized_production_header_before_body():
     import socket
     import struct
-    from vip_fvs.personal_model_ipc import FrameError, read_frame
+    from vip_fvs.personal_model_ipc import FrameError, PRODUCTION_BODY_LIMIT, read_frame
     left, right = socket.socketpair()
     with left, right:
-        left.sendall(struct.pack("!I", 6 * 1024 * 1024 - 3))
+        left.sendall(struct.pack("!I", PRODUCTION_BODY_LIMIT + 1))
         with pytest.raises(FrameError, match="OVERSIZED"):
             read_frame(right, timeout=0.2, production=True)
 
