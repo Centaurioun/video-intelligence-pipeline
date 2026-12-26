@@ -15,6 +15,7 @@ SCHEMA = "vip_fvs.multi_source_run_journal.v1"
 SIDECAR_SCHEMA = "vip_fvs.multi_source_run_journal_transitions.v1"
 _TOP_KEYS = {"schema", "previous_manifest_digest", "current_manifest_digest", "generation_id", "space_id", "operations"}
 _OP_KEYS = {"operation_id", "action", "locator", "old_digest", "old_revision", "new_digest", "new_revision", "state", "error"}
+_OP_IDENTITY_KEYS = _OP_KEYS - {"state", "error"}
 _VALID_STATES = {"PENDING", "COMPLETE", "FAILED", "DEFERRED"}
 _SIDECAR_HEADER_KEYS = {
     "kind",
@@ -68,6 +69,35 @@ def _verify_line_checksum(parsed: Mapping[str, Any]) -> None:
         raise ValueError("sidecar line checksum mismatch")
 
 
+def _require_schema_dict(raw: Any, expected_keys: set[str], message: str) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise ValueError(message)
+    if set(raw) != expected_keys:
+        raise ValueError(message)
+    return raw
+
+
+def _require_known_str(value: Any, allowed: Mapping[str, Any] | set[str], message: str) -> str:
+    if not isinstance(value, str) or value not in allowed:
+        raise ValueError(message)
+    return value
+
+
+def _validate_error_field(error: Any, message: str) -> str | None:
+    if error is not None and not isinstance(error, str):
+        raise ValueError(message)
+    return error
+
+
+def _extract_identity(mapping: Mapping[str, Any]) -> tuple[Any, Any, Any, Any]:
+    return (
+        mapping["previous_manifest_digest"],
+        mapping["current_manifest_digest"],
+        mapping["generation_id"],
+        mapping["space_id"],
+    )
+
+
 def _read_sidecar_lines(sidecar_path: Path) -> list[bytes]:
     raw_bytes = sidecar_path.read_bytes()
     if not raw_bytes:
@@ -75,25 +105,21 @@ def _read_sidecar_lines(sidecar_path: Path) -> list[bytes]:
     if not raw_bytes.endswith(b"\n"):
         raise ValueError("truncated transition log")
     lines = raw_bytes[:-1].split(b"\n")
-    if not lines or any(not line for line in lines):
+    if b"" in lines:
         raise ValueError("empty line in transition log")
     return lines
 
 
 def _validate_sidecar_header(raw_line: bytes, expected_identity: tuple[str, str, str, str]) -> None:
-    header_raw = json.loads(raw_line.decode("utf-8"))
-    if not isinstance(header_raw, dict) or set(header_raw) != _SIDECAR_HEADER_KEYS:
-        raise ValueError("sidecar header closed schema mismatch")
-    if header_raw["kind"] != "header" or header_raw["schema"] != SIDECAR_SCHEMA:
+    header_raw = _require_schema_dict(
+        json.loads(raw_line.decode("utf-8")),
+        _SIDECAR_HEADER_KEYS,
+        "sidecar header closed schema mismatch",
+    )
+    if (header_raw["kind"], header_raw["schema"]) != ("header", SIDECAR_SCHEMA):
         raise ValueError("sidecar header schema mismatch")
     _verify_line_checksum(header_raw)
-    actual_identity = (
-        header_raw["previous_manifest_digest"],
-        header_raw["current_manifest_digest"],
-        header_raw["generation_id"],
-        header_raw["space_id"],
-    )
-    if actual_identity != expected_identity:
+    if _extract_identity(header_raw) != expected_identity:
         raise JournalRefusal("transition log identity mismatch")
 
 
@@ -102,18 +128,11 @@ def _fold_single_transition(
     by_id: Mapping[str, OperationRecord],
     folded: dict[str, tuple[str, str | None]],
 ) -> None:
-    if set(entry) != _SIDECAR_TRANSITION_KEYS:
-        raise ValueError("sidecar transition closed schema mismatch")
+    _require_schema_dict(entry, _SIDECAR_TRANSITION_KEYS, "sidecar transition closed schema mismatch")
     _verify_line_checksum(entry)
-    op_id = entry["operation_id"]
-    state = entry["state"]
-    error = entry["error"]
-    if not isinstance(op_id, str) or op_id not in by_id:
-        raise ValueError("unknown operation_id in transition log")
-    if not isinstance(state, str) or state not in _VALID_STATES:
-        raise ValueError("invalid transition state")
-    if error is not None and not isinstance(error, str):
-        raise ValueError("invalid transition error")
+    op_id = _require_known_str(entry["operation_id"], by_id, "unknown operation_id in transition log")
+    state = _require_known_str(entry["state"], _VALID_STATES, "invalid transition state")
+    error = _validate_error_field(entry["error"], "invalid transition error")
     folded[op_id] = (state, error)
 
 
@@ -136,21 +155,18 @@ def _fold_batch_transition(
     by_id: Mapping[str, OperationRecord],
     folded: dict[str, tuple[str, str | None]],
 ) -> None:
-    if set(entry) != _SIDECAR_BATCH_KEYS:
-        raise ValueError("sidecar batch transition closed schema mismatch")
+    _require_schema_dict(entry, _SIDECAR_BATCH_KEYS, "sidecar batch transition closed schema mismatch")
     _verify_line_checksum(entry)
     op_ids = entry["operation_ids"]
-    state = entry["state"]
-    error = entry["error"]
     if not isinstance(op_ids, list) or not op_ids:
         raise ValueError("invalid batch operation_ids")
-    if state != "COMPLETE" or error is not None:
+    if (entry["state"], entry["error"]) != ("COMPLETE", None):
         raise ValueError("invalid batch transition state")
     seen: set[str] = set()
     for raw_op_id in op_ids:
         op_id = _validate_batch_op_id(raw_op_id, by_id, seen)
         seen.add(op_id)
-        folded[op_id] = (state, error)
+        folded[op_id] = ("COMPLETE", None)
 
 
 def _fold_sidecar_entry(
@@ -555,16 +571,29 @@ def _build_expected_operations(plan: Any) -> list[OperationRecord]:
 
 
 def _parse_saved_operation(saved: Any, derived: OperationRecord) -> OperationRecord:
-    if not isinstance(saved, dict) or set(saved) != _OP_KEYS:
-        raise ValueError("operation closed schema mismatch")
+    saved_dict = _require_schema_dict(saved, _OP_KEYS, "operation closed schema mismatch")
     derived_dict = derived.to_dict()
-    if any(saved[key] != derived_dict[key] for key in _OP_KEYS - {"state", "error"}):
+    if any(saved_dict[key] != derived_dict[key] for key in _OP_IDENTITY_KEYS):
         raise ValueError("operation identity mismatch")
-    if saved["state"] not in _VALID_STATES:
-        raise ValueError("invalid operation state")
-    if saved["error"] is not None and not isinstance(saved["error"], str):
-        raise ValueError("invalid operation error")
-    return OperationRecord(**saved)
+    _require_known_str(saved_dict["state"], _VALID_STATES, "invalid operation state")
+    _validate_error_field(saved_dict["error"], "invalid operation error")
+    return OperationRecord(**saved_dict)
+
+
+def _parse_base_journal_payload(
+    raw: Any,
+    expected_identity: tuple[str, str, str, str],
+    expected: list[OperationRecord],
+) -> list[OperationRecord]:
+    payload = _require_schema_dict(raw, _TOP_KEYS, "closed schema mismatch")
+    if payload["schema"] != SCHEMA:
+        raise ValueError("closed schema mismatch")
+    if _extract_identity(payload) != expected_identity:
+        raise JournalRefusal("journal identity mismatch")
+    saved_ops = payload["operations"]
+    if not isinstance(saved_ops, list) or len(saved_ops) != len(expected):
+        raise ValueError("operation set mismatch")
+    return list(map(_parse_saved_operation, saved_ops, expected))
 
 
 def _load_base_journal(
@@ -574,21 +603,7 @@ def _load_base_journal(
 ) -> list[OperationRecord]:
     try:
         raw = json.loads(target.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict) or set(raw) != _TOP_KEYS:
-            raise ValueError("closed schema mismatch")
-        if raw.get("schema") != SCHEMA:
-            raise ValueError("closed schema mismatch")
-        actual_identity = (
-            raw["previous_manifest_digest"],
-            raw["current_manifest_digest"],
-            raw["generation_id"],
-            raw["space_id"],
-        )
-        if actual_identity != expected_identity:
-            raise JournalRefusal("journal identity mismatch")
-        if not isinstance(raw["operations"], list) or len(raw["operations"]) != len(expected):
-            raise ValueError("operation set mismatch")
-        return [_parse_saved_operation(saved, derived) for saved, derived in zip(raw["operations"], expected)]
+        return _parse_base_journal_payload(raw, expected_identity, expected)
     except JournalRefusal:
         raise
     except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:

@@ -521,17 +521,17 @@ def _write_sidecar_lines(sidecar: Path, lines: list[bytes]) -> None:
     sidecar.write_bytes(b"\n".join(lines) + b"\n")
 
 
-def _corrupt_last_entry_unsigned(recovery, sidecar: Path, lines: list[bytes], field: str, value) -> None:
+def _corrupt_last_entry_unsigned(recovery, sidecar: Path, lines: list[bytes], updates: dict[str, object]) -> None:
     entry = json.loads(lines[-1].decode("utf-8"))
-    entry[field] = value
+    entry.update(updates)
     lines[-1] = recovery._canonical(entry)
     _write_sidecar_lines(sidecar, lines)
 
 
-def _corrupt_header_field(recovery, sidecar: Path, lines: list[bytes], field: str, value) -> None:
+def _corrupt_header_field(recovery, sidecar: Path, lines: list[bytes], updates: dict[str, object]) -> None:
     hdr = json.loads(lines[0].decode("utf-8"))
     hdr.pop("checksum")
-    hdr[field] = value
+    hdr.update(updates)
     lines[0] = recovery._signed_line(hdr).rstrip(b"\n")
     _write_sidecar_lines(sidecar, lines)
 
@@ -560,12 +560,12 @@ _SIDECAR_CORRUPTORS = {
     "truncated_partial_json": lambda _r, sidecar, lines: sidecar.write_bytes(
         b"\n".join(lines) + b'\n{"kind":"transition","state":'
     ),
-    "altered_checksum": lambda r, s, lines: _corrupt_last_entry_unsigned(r, s, lines, "checksum", "0" * 64),
-    "tampered_state_stale_checksum": lambda r, s, lines: _corrupt_last_entry_unsigned(r, s, lines, "state", "COMPLETE"),
+    "altered_checksum": lambda r, s, lines: _corrupt_last_entry_unsigned(r, s, lines, {"checksum": "0" * 64}),
+    "tampered_state_stale_checksum": lambda r, s, lines: _corrupt_last_entry_unsigned(r, s, lines, {"state": "COMPLETE"}),
     "foreign_operation_id": _corrupt_foreign_operation_id,
-    "mismatched_header_generation": lambda r, s, lines: _corrupt_header_field(r, s, lines, "generation_id", "wrong-gen"),
-    "mismatched_header_space": lambda r, s, lines: _corrupt_header_field(r, s, lines, "space_id", "wrong-space"),
-    "mismatched_header_manifest": lambda r, s, lines: _corrupt_header_field(r, s, lines, "current_manifest_digest", "0" * 64),
+    "mismatched_header_generation": lambda r, s, lines: _corrupt_header_field(r, s, lines, {"generation_id": "wrong-gen"}),
+    "mismatched_header_space": lambda r, s, lines: _corrupt_header_field(r, s, lines, {"space_id": "wrong-space"}),
+    "mismatched_header_manifest": lambda r, s, lines: _corrupt_header_field(r, s, lines, {"current_manifest_digest": "0" * 64}),
     "extra_schema_key": _corrupt_extra_schema_key,
     "empty_sidecar": lambda _r, sidecar, _lines: sidecar.write_bytes(b""),
 }
