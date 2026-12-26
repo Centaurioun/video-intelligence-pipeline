@@ -3,11 +3,12 @@ import math
 
 import pytest
 
-from experiments.retrieval_quality.metrics_v2 import evaluate_v2
+from experiments.retrieval_quality.metrics_v2 import EvaluationDigests, evaluate_v2
 
 
 Q = "q" * 64
 G = "g" * 64
+DIGESTS = EvaluationDigests(query_digest=Q, generation_digest=G)
 
 
 def _ranking(qid, cid, rank):
@@ -37,7 +38,7 @@ def test_boolean_and_non_positive_ranks_are_rejected(bad_rank):
     rankings = [_ranking("q1", "c1", bad_rank)]
     judgments = [_judgment("q1", "c1", 2)]
     with pytest.raises(ValueError, match="rank must be a positive integer"):
-        evaluate_v2(queries, rankings, judgments, query_digest=Q, generation_digest=G)
+        evaluate_v2(queries, rankings, judgments, digests=DIGESTS)
 
 
 def test_duplicate_rank_within_same_query_is_rejected():
@@ -45,7 +46,7 @@ def test_duplicate_rank_within_same_query_is_rejected():
     rankings = [_ranking("q1", "c1", 1), _ranking("q1", "c2", 1)]
     judgments = [_judgment("q1", "c1", 3), _judgment("q1", "c2", 1)]
     with pytest.raises(ValueError, match="duplicate rank"):
-        evaluate_v2(queries, rankings, judgments, query_digest=Q, generation_digest=G)
+        evaluate_v2(queries, rankings, judgments, digests=DIGESTS)
 
 
 def test_same_rank_across_distinct_queries_is_allowed():
@@ -55,7 +56,7 @@ def test_same_rank_across_distinct_queries_is_allowed():
     ]
     rankings = [_ranking("q1", "c1", 1), _ranking("q2", "c2", 1)]
     judgments = [_judgment("q1", "c1", 3), _judgment("q2", "c2", 2)]
-    result = evaluate_v2(queries, rankings, judgments, query_digest=Q, generation_digest=G)
+    result = evaluate_v2(queries, rankings, judgments, digests=DIGESTS)
     assert result["q1"]["metrics"]["P@1"] == 1.0
     assert result["q2"]["metrics"]["P@1"] == 1.0
 
@@ -64,7 +65,7 @@ def test_sparse_high_rank_beyond_top_10_does_not_compress_to_rank_1():
     queries = [{"query_id": "q1", "judged_pool_complete": True}]
     rankings = [_ranking("q1", "c1", 50)]
     judgments = [_judgment("q1", "c1", 3)]
-    result = evaluate_v2(queries, rankings, judgments, query_digest=Q, generation_digest=G)["q1"]
+    result = evaluate_v2(queries, rankings, judgments, digests=DIGESTS)["q1"]
     assert result["population"] == "positive"
     assert result["metrics"]["P@1"] == 0.0
     assert result["metrics"]["P@5"] == 0.0
@@ -79,7 +80,7 @@ def test_sparse_in_top_10_rank_scores_by_explicit_rank():
     queries = [{"query_id": "q1", "judged_pool_complete": True}]
     rankings = [_ranking("q1", "c2", 8), _ranking("q1", "c1", 4)]
     judgments = [_judgment("q1", "c1", 3), _judgment("q1", "c2", 1)]
-    result = evaluate_v2(queries, rankings, judgments, query_digest=Q, generation_digest=G)["q1"]
+    result = evaluate_v2(queries, rankings, judgments, digests=DIGESTS)["q1"]
     expected_dcg = (2**3 - 1) / math.log2(4 + 1) + (2**1 - 1) / math.log2(8 + 1)
     expected_idcg = (2**3 - 1) / math.log2(2) + (2**1 - 1) / math.log2(3)
     assert result["metrics"]["P@1"] == 0.0
@@ -95,7 +96,7 @@ def test_zero_denominator_ndcg_is_none_and_serializes_to_json_null():
     queries = [{"query_id": "q1", "has_positive": True, "judged_pool_complete": False}]
     rankings = [_ranking("q1", "c1", 1)]
     judgments = [_judgment("q1", "c1", 0)]
-    result = evaluate_v2(queries, rankings, judgments, query_digest=Q, generation_digest=G)
+    result = evaluate_v2(queries, rankings, judgments, digests=DIGESTS)
     entry = result["q1"]
     assert entry["population"] == "not_found_in_ranked_pool"
     assert entry["judged_pool_complete"] is False
@@ -128,7 +129,7 @@ def test_complete_vs_incomplete_pool_recall():
         _judgment("q_unjudged_member", "c1", 3),
         _judgment("q_unjudged_member", "c2", 2, judged=False),
     ]
-    result = evaluate_v2(queries, rankings, judgments, query_digest=Q, generation_digest=G)
+    result = evaluate_v2(queries, rankings, judgments, digests=DIGESTS)
     assert result["q_complete"]["judged_pool_complete"] is True
     assert result["q_complete"]["metrics"]["recall"] == pytest.approx(0.5)
     assert result["q_incomplete_flag"]["judged_pool_complete"] is False
@@ -143,7 +144,7 @@ def test_unjudged_and_no_positive_populations():
         {"query_id": "q_no_positive", "has_positive": False, "judged_pool_complete": True},
     ]
     judgments = [_judgment("q_no_positive", "c1", 0)]
-    result = evaluate_v2(queries, [], judgments, query_digest=Q, generation_digest=G)
+    result = evaluate_v2(queries, [], judgments, digests=DIGESTS)
     assert result["q_unjudged"] == {"population": "unjudged", "metrics": None}
     assert result["q_no_positive"] == {
         "population": "no_positive",
@@ -155,7 +156,7 @@ def test_unjudged_and_no_positive_populations():
 def test_positive_pool_with_empty_rankings_reports_zero_ndcg_when_idcg_positive():
     queries = [{"query_id": "q1", "judged_pool_complete": True}]
     judgments = [_judgment("q1", "c1", 2)]
-    result = evaluate_v2(queries, [], judgments, query_digest=Q, generation_digest=G)["q1"]
+    result = evaluate_v2(queries, [], judgments, digests=DIGESTS)["q1"]
     assert result["population"] == "positive"
     assert result["metrics"]["P@1"] == 0.0
     assert result["metrics"]["first_relevant_rank"] is None
@@ -168,11 +169,11 @@ def test_positive_pool_with_empty_rankings_reports_zero_ndcg_when_idcg_positive(
 def test_digest_mismatch_in_rankings_and_judgments_is_rejected(field):
     bad_ranking = dict(_ranking("q1", "c1", 1), **{field: "x" * 64})
     with pytest.raises(ValueError, match="digest mismatch"):
-        evaluate_v2([{"query_id": "q1"}], [bad_ranking], [], query_digest=Q, generation_digest=G)
+        evaluate_v2([{"query_id": "q1"}], [bad_ranking], [], digests=DIGESTS)
 
     bad_judgment = dict(_judgment("q1", "c1", 1), **{field: "x" * 64})
     with pytest.raises(ValueError, match="digest mismatch"):
-        evaluate_v2([{"query_id": "q1"}], [], [bad_judgment], query_digest=Q, generation_digest=G)
+        evaluate_v2([{"query_id": "q1"}], [], [bad_judgment], digests=DIGESTS)
 
 
 @pytest.mark.parametrize("bad_grade", [True, False, -1, 4, 1.0, "2"])
@@ -182,19 +183,18 @@ def test_invalid_judgment_grade_is_rejected(bad_grade):
             [{"query_id": "q1"}],
             [],
             [_judgment("q1", "c1", bad_grade)],
-            query_digest=Q,
-            generation_digest=G,
+            digests=DIGESTS,
         )
 
 
 def test_duplicate_query_id_fails_closed():
     with pytest.raises(ValueError, match="duplicate query_id"):
-        evaluate_v2([{"query_id": "q1"}, {"query_id": "q1"}], [], [], query_digest=Q, generation_digest=G)
+        evaluate_v2([{"query_id": "q1"}, {"query_id": "q1"}], [], [], digests=DIGESTS)
 
 
 def test_unknown_query_id_fails_closed():
     with pytest.raises(ValueError, match="unknown query_id"):
-        evaluate_v2([{"query_id": "q1"}], [_ranking("other", "c1", 1)], [], query_digest=Q, generation_digest=G)
+        evaluate_v2([{"query_id": "q1"}], [_ranking("other", "c1", 1)], [], digests=DIGESTS)
 
 
 def test_duplicate_ranked_candidate_fails_closed():
@@ -203,8 +203,7 @@ def test_duplicate_ranked_candidate_fails_closed():
             [{"query_id": "q1"}],
             [_ranking("q1", "c1", 1), _ranking("q1", "c1", 2)],
             [_judgment("q1", "c1", 1)],
-            query_digest=Q,
-            generation_digest=G,
+            digests=DIGESTS,
         )
 
 
@@ -214,11 +213,15 @@ def test_duplicate_judgment_fails_closed():
             [{"query_id": "q1"}],
             [],
             [_judgment("q1", "c1", 1), _judgment("q1", "c1", 2)],
-            query_digest=Q,
-            generation_digest=G,
+            digests=DIGESTS,
         )
 
 
 def test_unjudged_ranked_candidate_fails_closed():
     with pytest.raises(ValueError, match="ranked candidate is not judged"):
-        evaluate_v2([{"query_id": "q1"}], [_ranking("q1", "c1", 1)], [], query_digest=Q, generation_digest=G)
+        evaluate_v2([{"query_id": "q1"}], [_ranking("q1", "c1", 1)], [], digests=DIGESTS)
+
+
+def test_non_evaluation_digests_is_rejected():
+    with pytest.raises(TypeError, match="EvaluationDigests"):
+        evaluate_v2([{"query_id": "q1"}], [], [], digests=(Q, G))

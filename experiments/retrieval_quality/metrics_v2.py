@@ -7,7 +7,16 @@ mutating historical metrics.py or Gate-0 artifacts.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import math
+
+
+@dataclass(frozen=True)
+class EvaluationDigests:
+    """Expected query and generation digests pinned for a v2 evaluation run."""
+
+    query_digest: str
+    generation_digest: str
 
 
 def _index_queries(queries):
@@ -18,11 +27,10 @@ def _index_queries(queries):
     return query_rows
 
 
-def _validate_digests(row, expected_digests):
-    query_digest, generation_digest = expected_digests
-    if row.get("query_digest") != query_digest:
+def _validate_digests(row, digests: EvaluationDigests):
+    if row.get("query_digest") != digests.query_digest:
         raise ValueError("query/generation digest mismatch")
-    if row.get("generation_digest") != generation_digest:
+    if row.get("generation_digest") != digests.generation_digest:
         raise ValueError("query/generation digest mismatch")
 
 
@@ -178,17 +186,18 @@ def _score_query(query_row, ranked, pool):
     return _score_positive_query(ranked, judged, relevant, complete)
 
 
-def evaluate_v2(queries, rankings, judgments, *, query_digest, generation_digest):
+def evaluate_v2(queries, rankings, judgments, *, digests: EvaluationDigests):
     """Score query-specific rankings against explicit judged pools using v2 rules.
 
     Rejects boolean, non-positive, and duplicate ranks per query; scores P@K,
     first_relevant_rank, RR, and DCG@10 from explicit ``rank`` values; and emits
     ``None`` for ``nDCG@10`` whenever ``relevant`` is empty or ``idcg == 0``.
     """
+    if not isinstance(digests, EvaluationDigests):
+        raise TypeError("digests must be an EvaluationDigests instance")
     query_rows = _index_queries(queries)
-    expected_digests = (query_digest, generation_digest)
-    by_query_rank = _group_rankings(tuple(rankings), query_rows, expected_digests)
-    by_query_judgment = _group_judgments(tuple(judgments), query_rows, expected_digests)
+    by_query_rank = _group_rankings(tuple(rankings), query_rows, digests)
+    by_query_judgment = _group_judgments(tuple(judgments), query_rows, digests)
     result = {}
     for qid in sorted(query_rows):
         ranked = sorted(by_query_rank.get(qid, ()), key=lambda row: row["rank"])
