@@ -203,3 +203,69 @@ def test_gold_payload_stays_closed_apart_from_uncertainty():
         "time_domain", "origin", "start", "end", "time_base", "endpoint_semantics",
         "precision", "producer_attempt_id", "refinement_eligibility", "uncertainty",
     }
+
+
+CANONICAL_EVIDENCE_CLASSES = (
+    "MEASURED",
+    "MATCHED",
+    "VISUALLY_OBSERVED",
+    "AUDIO_OBSERVED",
+    "EDITORIAL_INFERENCE",
+)
+
+
+@pytest.mark.parametrize(
+    "reviewer_grades,adjudicated_grade",
+    [
+        ((2, 0), 0),
+        ((0, 1), 2),
+        ((2, 0), 1),
+    ],
+)
+def test_adjudicated_disagreement_emits_canonical_adjudicated_grade_and_retains_ref(
+    reviewer_grades, adjudicated_grade
+):
+    events = [
+        _gold_event("u1", grade=reviewer_grades[0], adjudication_ref="adj-1", adjudicated_grade=adjudicated_grade),
+        _gold_event("u2", grade=reviewer_grades[1], adjudication_ref="adj-1", adjudicated_grade=adjudicated_grade),
+    ]
+    gold = build_gold_events(events, _full_queries(), "gold-v1")
+    assert len(gold) == 2
+    assert {row["payload"]["reviewer_id"] for row in gold} == {"u1", "u2"}
+    for row in gold:
+        payload = row["payload"]
+        assert payload["grade"] == adjudicated_grade
+        assert type(payload["grade"]) is int
+        assert payload["adjudication_ref"] == "adj-1"
+        assert "adjudicated_grade" not in payload
+
+
+@pytest.mark.parametrize("bad_adjudicated_grade", [True, False, -1, 3, "2", 1.0, None])
+def test_adjudicated_disagreement_rejects_invalid_or_boolean_adjudicated_grade(bad_adjudicated_grade):
+    events = [
+        _gold_event("u1", grade=2, adjudication_ref="adj-1", adjudicated_grade=bad_adjudicated_grade),
+        _gold_event("u2", grade=0, adjudication_ref="adj-1", adjudicated_grade=bad_adjudicated_grade),
+    ]
+    with pytest.raises(ValueError, match="adjudication"):
+        build_gold_events(events, _full_queries(), "gold-v1")
+
+
+def test_gold_event_rejects_boolean_grade():
+    events = [_gold_event("u1", grade=True), _gold_event("u2", grade=True)]
+    with pytest.raises(ValueError, match="invalid grade"):
+        build_gold_events(events, _full_queries(), "gold-v1")
+
+
+@pytest.mark.parametrize("evidence_class", CANONICAL_EVIDENCE_CLASSES)
+def test_gold_evidence_class_honors_canonical_five(evidence_class):
+    payload = _only_issue(build_gold_events(_gold_pair(evidence_class=evidence_class), _full_queries(), "gold-v1"))
+    assert payload["evidence_class"] == evidence_class
+
+
+@pytest.mark.parametrize(
+    "evidence_class",
+    ["NOT_OBSERVED", "SYNTHETIC_FIXTURE", "UNKNOWN_CLASS", "", None, 123],
+)
+def test_gold_evidence_class_fails_closed_on_unknown_class(evidence_class):
+    with pytest.raises(ValueError, match="GOLD_EVIDENCE_CLASS_NOT_CANONICAL"):
+        build_gold_events(_gold_pair(evidence_class=evidence_class), _full_queries(), "gold-v1")

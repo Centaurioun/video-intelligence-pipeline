@@ -274,3 +274,144 @@ def test_report_binds_metrics_digest_and_gate_owner(tmp_path):
     assert len(projection.metrics_digest) == 64
     with pytest.raises(ValueError, match="binding"):
         report(result, run_id="run-1", authority="owner", reviewers=(), validity="VALID", policy_status="ALLOW", repeat_status="EQUAL", run_manifest={"run_id": "run-1", "gate_owner_id": "other"})
+
+
+@pytest.mark.parametrize(
+    "reviewer_grades,adjudicated_grade,expected_hit",
+    [
+        ((2, 0), 0, 0),
+        ((0, 1), 2, 1),
+        ((2, 0), 1, 0),
+    ],
+)
+def test_adjudicated_gold_disagreements_score_faithfully_in_evaluate(
+    tmp_path, reviewer_grades, adjudicated_grade, expected_hit
+):
+    from gate0.labels import build_gold_events, build_queries
+
+    families = ("APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT")
+    specs = (
+        [(f"q{i}", f"query {i}", (families[i // 6], "POSITIVE")) for i in range(24)]
+        + [(f"a{i}", f"absent {i}", ("APPEARANCE", "ABSENT")) for i in range(8)]
+        + [(f"d{i}", f"dev {i}", ("INTERACTION", "POSITIVE")) for i in range(8)]
+    )
+    split = {
+        **{f"q{i}": "EVALUATION" for i in range(24)},
+        **{f"a{i}": "EVALUATION" for i in range(8)},
+        **{f"d{i}": "DEVELOPMENT" for i in range(8)},
+    }
+    queries = build_queries(specs, split, "q-v1")
+    uncertainty = {"start": _rational(0), "end": _rational(0)}
+    raw_gold = [
+        {
+            "query_id": "q0",
+            "revision_id": "rev-1",
+            "reviewer_id": "u1",
+            "grade": reviewer_grades[0],
+            "adjudication_ref": "adj-1",
+            "adjudicated_grade": adjudicated_grade,
+            "rationale": "visible",
+            "stream_index": 0,
+            "start": _rational(0),
+            "end": _rational(1),
+            "uncertainty": uncertainty,
+        },
+        {
+            "query_id": "q0",
+            "revision_id": "rev-1",
+            "reviewer_id": "u2",
+            "grade": reviewer_grades[1],
+            "adjudication_ref": "adj-1",
+            "adjudicated_grade": adjudicated_grade,
+            "rationale": "visible",
+            "stream_index": 0,
+            "start": _rational(0),
+            "end": _rational(1),
+            "uncertainty": uncertainty,
+        },
+    ]
+    gold_records = build_gold_events(raw_gold, queries, "gold-v1")
+    gold_payloads = [row["payload"] for row in gold_records]
+    judgments = _final_judgments(tmp_path)
+    result = evaluate(
+        _rows(),
+        judgments,
+        ranking_digest="r" * 64,
+        baseline_digest="m" * 64,
+        gold_version_digest="g" * 64,
+        query_version_digest="q" * 64,
+        ranked_candidates=[_candidate()],
+        gold_events=gold_payloads,
+    )
+    assert result.per_query["q0"]["semantic"] == expected_hit
+
+
+@pytest.mark.parametrize(
+    "window_grades,expected_hit",
+    [
+        ([2, 0], 1),
+        ([0, 2], 1),
+        ([0, 1], 0),
+    ],
+)
+def test_direct_evaluate_multi_window_retains_hit_regardless_of_row_order(window_grades, expected_hit):
+    judgments = [
+        {"query_id": "q0", "window_id": f"w{idx}", "arm_id": "offline-development-arm", "grade": grade}
+        for idx, grade in enumerate(window_grades)
+    ]
+    result = evaluate(
+        _rows(),
+        judgments,
+        ranking_digest="r" * 64,
+        baseline_digest="m" * 64,
+        gold_version_digest="g" * 64,
+        query_version_digest="q" * 64,
+    )
+    assert result.per_query["q0"]["semantic"] == expected_hit
+
+
+@pytest.mark.parametrize(
+    "validity,expected_status",
+    [
+        ("VALID", "VALID"),
+        ("INVALID_PROTOCOL", "INVALID_PROTOCOL"),
+        ("NOT_RUN", "NOT_RUN"),
+        ("UNKNOWN_STATE", "INVALID_PROTOCOL"),
+    ],
+)
+def test_validity_propagates_benchmark_status_to_all_thirteen_metrics(tmp_path, validity, expected_status):
+    judgments = _final_judgments(tmp_path)
+    result = evaluate(
+        _rows(),
+        judgments,
+        ranking_digest="r" * 64,
+        baseline_digest="m" * 64,
+        gold_version_digest="g" * 64,
+        query_version_digest="q" * 64,
+        validity=validity,
+    )
+    assert len(result.metrics) == 13
+    for metric_id, metric in result.metrics.items():
+        assert metric.benchmark_status == expected_status, metric_id
+        if validity != "VALID":
+            assert metric.benchmark_status != "VALID", metric_id
+
+
+def test_empty_absent_queries_emit_none_and_not_run_without_fabricated_denominator(tmp_path):
+    judgments = _final_judgments(tmp_path)
+    families = ("APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT")
+    rows = [{"query_id": f"q{i}", "family": families[i // 6], "presence": "POSITIVE"} for i in range(24)]
+    result = evaluate(
+        rows,
+        judgments,
+        ranking_digest="r" * 64,
+        baseline_digest="m" * 64,
+        gold_version_digest="g" * 64,
+        query_version_digest="q" * 64,
+    )
+    for metric_arm in ("metadata", "semantic"):
+        metric = result.metrics[f"absent_query_diagnostic.{metric_arm}"]
+        assert metric.numerator is None
+        assert metric.denominator is None
+        assert metric.benchmark_status == "NOT_RUN"
+        assert metric.validity == "NOT_RUN"
