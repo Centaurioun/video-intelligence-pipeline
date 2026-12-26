@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import stat
 import subprocess
 import sys
@@ -20,6 +19,11 @@ from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
                                SyntheticPreflightContext, require_synthetic_preflight)
 from .cli_admission import load_cli_synthetic_preflight as _load_cli_synthetic_preflight_impl
 from .cli_multi_source import index_multi_product as _index_multi_product
+from ._cli_refusal import (
+    _emit_cli_error,
+    _parse_cli_refusal as _parse_cli_refusal,
+    _preview_cli_status,
+)
 from .real_plan import build_fixture_plan_artifacts, build_real_edit_plan, save_real_plan
 from .real_receipt import (build_decision_receipt, build_preparation_receipt,
                            load_real_receipt, save_real_receipt)
@@ -133,7 +137,7 @@ def _preview_real(
     receipt_path = save_real_preview_receipt(receipt, Path(args.receipt_path).resolve()
                                              if args.receipt_path else output_root / "preview-receipt.json",
                                              authorized_output_root=output_root)
-    status = "PASS" if receipt.record["status"] == "SUCCEEDED" else "FAIL"
+    status = _preview_cli_status(receipt.record["status"])
     return {"scope": receipt.record["scope"], "status": status, "receipt_path": str(receipt_path),
             "receipt_digest": receipt.record_digest, "preview_path": str(artifact.output_path),
             "verifier_status": verification.status, "technical_qc_status": qc_report.status}
@@ -522,7 +526,7 @@ def _preview_fixture(args: Any) -> dict[str, Any]:
         receipt, Path(args.receipt_path).resolve() if args.receipt_path
         else output_root / "preview-receipt.json", authorized_output_root=output_root)
     assert_source_unchanged(binding)
-    status = "PASS" if verification.status == "PASS" and qc_report.status == "PASS" else "FAIL"
+    status = _preview_cli_status(receipt.record["status"])
     return {"scope": receipt.record["scope"], "status": status,
             "plan_path": str(plan_path), "authorization_path": str(authorization_path),
             "refinement_path": str(evidence_path), "preview_path": str(preview.output_path),
@@ -1482,12 +1486,28 @@ def _index_local_product(args: Any, runtime: Any, owner_authorization: Any, engi
 
 def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
     from . import coordinator
+    from .multi_source_retrieval import validate_thumbnail_state
 
     result = coordinator.query_local_index(
         Path(args.index_root), envelope.text, runtime=runtime,
         semantic_space=runtime.semantic_space, engine=engine, top_k=args.top_k,
     )
-    return {**result, "hits": [{**hit, "location_kind": "POINT"} for hit in result["hits"]]}
+    aligned_hits: list[dict[str, Any]] = []
+    for hit in result["hits"]:
+        thumb_path, thumb_status = validate_thumbnail_state(
+            hit.get("thumbnail_path"),
+            hit.get("thumbnail_status", "NOT_OBSERVED"),
+        )
+        aligned_hits.append({
+            **hit,
+            "location_kind": "POINT",
+            "candidate_type": "POINT",
+            "evidence_class": "MATCHED",
+            "binding_eligible": False,
+            "thumbnail_path": thumb_path,
+            "thumbnail_status": thumb_status,
+        })
+    return {**result, "hits": aligned_hits}
 
 
 def _validate_cli_input_file_nofollow(path: Path, code: str) -> None:
@@ -1550,6 +1570,8 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
         source_manifest_paths=source_manifests,
     ))
     result["operation"] = "query-multi"
+    result["query_count"] = 1 if isinstance(envelope.text, str) else len(envelope.text)
+    result["runtime"] = {"fake": runtime.fake, "runtime_identity": runtime.runtime_identity}
     return result
 
 
@@ -1775,15 +1797,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         result = _run_vertical_slice_command(args, synthetic_preflight, admission_bindings)
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
-        if args.command in {"analyze-local", "index-local", "index-multi", "query-local", "query-multi"}:
-            message = str(exc)
-            safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "PRODUCT_COMMAND_FAILED"
-            error_code = safe_code if args.command == "analyze-local" else "PRODUCT_COMMAND_FAILED"
-            print(json.dumps({"command": args.command, "error_code": error_code,
-                              "error_type": type(exc).__name__, "error": safe_code}, sort_keys=True))
-        else:
-            print(json.dumps({"all_checks_passed": False, "error": str(exc)}, sort_keys=True))
-        return getattr(exc, "exit_code", 2 if args.command == "analyze-local" else 1)
+        return _emit_cli_error(args.command, exc)
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))
     return 0 if result.get("all_checks_passed") is True else 1
 

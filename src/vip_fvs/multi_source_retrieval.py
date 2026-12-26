@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence as AbcSequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
-import math
 from pathlib import Path
 import re
 import stat
@@ -19,6 +18,12 @@ from ._attestation_dispatch import (
     validate_expected_attestation_sha256,
 )
 from ._manifest_binding import CallScopedOccurrenceCache, resolve_manifest_lookup
+from ._thumbnail_state import (
+    ALLOWED_THUMBNAIL_STATUSES,
+    validate_hit_score as _validate_hit_score,
+    validate_hit_thumbnail as _validate_hit_thumbnail,
+    validate_thumbnail_state,
+)
 from .multi_source_index import _check_manifest_binding
 from .reels_contracts import (
     MULTI_SOURCE_HIT_STREAM_MISMATCH,
@@ -34,6 +39,54 @@ from .source_adapter import (
 )
 
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
+
+
+@dataclass(frozen=True)
+class _ValidatedHit:
+    query: str
+    rank: int
+    score: float
+    generation_id: str
+    space_id: str
+    pts: int
+    tb_num: int
+    tb_den: int
+    timestamp_human: str
+    thumb_path: str | None
+    thumb_status: str
+    row_id: int | None
+    sel_stream: int | None
+    stream_state: Literal["VERIFIED", "UNPROVEN_STREAM_ATTRIBUTION"]
+
+    def to_candidate(
+        self,
+        entry: SourceManifestEntry,
+        occ_id: str | None,
+        occ_state: Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"],
+    ) -> MultiSourceRetrievalCandidate:
+        return MultiSourceRetrievalCandidate(
+            query=self.query,
+            rank=self.rank,
+            score=self.score,
+            revision_id=entry.revision_id,
+            content_id=entry.content_id,
+            source_path=str(entry.source_path),
+            source_sha256=entry.source_sha256,
+            generation_id=self.generation_id,
+            space_id=self.space_id,
+            source_sample_pts=self.pts,
+            source_timebase_num=self.tb_num,
+            source_timebase_den=self.tb_den,
+            timestamp_human=self.timestamp_human,
+            thumbnail_path=self.thumb_path,
+            thumbnail_status=self.thumb_status,
+            occurrence_id=occ_id,
+            occurrence_identity_state=occ_state,
+            row_id=self.row_id,
+            selected_stream_index=self.sel_stream,
+            stream_attribution_state=self.stream_state,
+            inventory_digest=entry.inventory_digest,
+        )
 
 
 @dataclass(frozen=True)
@@ -242,13 +295,10 @@ def retrieve_multi_source(
             for hit in hits:
                 entry = _bind_hit(hit, lookup.entries_by_locator_and_sha256)
                 rank = getattr(hit, "rank", None)
-                score = getattr(hit, "score", None)
+                score = _validate_hit_score(getattr(hit, "score", None))
                 pts = getattr(hit, "pts", None)
                 tb_num = getattr(hit, "timebase_num", None)
                 tb_den = getattr(hit, "timebase_den", None)
-                if (isinstance(score, bool) or not isinstance(score, (int, float))
-                        or not math.isfinite(score)):
-                    raise ValueError("MULTI_SOURCE_HIT_SCORE_INVALID")
                 if (isinstance(rank, bool) or not isinstance(rank, int) or rank < 1
                         or isinstance(pts, bool) or not isinstance(pts, int)
                         or isinstance(tb_num, bool) or not isinstance(tb_num, int)
@@ -264,29 +314,15 @@ def retrieve_multi_source(
                 occ_state: Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"] = (
                     "VERIFIED" if entry.occurrence_id is not None else "NOT_RECORDED_IN_V1_MANIFEST"
                 )
-                candidates.append(MultiSourceRetrievalCandidate(
-                    query=text,
-                    rank=rank,
-                    score=float(score),
-                    revision_id=entry.revision_id,
-                    content_id=entry.content_id,
-                    source_path=str(entry.source_path),
-                    source_sha256=entry.source_sha256,
-                    generation_id=generation_id,
-                    space_id=space_id,
-                    source_sample_pts=pts,
-                    source_timebase_num=tb_num,
-                    source_timebase_den=tb_den,
+                thumb_path, thumb_status = _validate_hit_thumbnail(hit)
+                validated = _ValidatedHit(
+                    query=text, rank=rank, score=score, generation_id=generation_id,
+                    space_id=space_id, pts=pts, tb_num=tb_num, tb_den=tb_den,
                     timestamp_human=str(getattr(hit, "timestamp_human", "")),
-                    thumbnail_path=getattr(hit, "thumbnail_path", None),
-                    thumbnail_status=str(getattr(hit, "thumbnail_status", "NOT_OBSERVED")),
-                    occurrence_id=entry.occurrence_id,
-                    occurrence_identity_state=occ_state,
-                    row_id=hit_row_id,
-                    selected_stream_index=sel_stream,
-                    stream_attribution_state=stream_state,
-                    inventory_digest=entry.inventory_digest,
-                ))
+                    thumb_path=thumb_path, thumb_status=thumb_status,
+                    row_id=hit_row_id, sel_stream=sel_stream, stream_state=stream_state,
+                )
+                candidates.append(validated.to_candidate(entry, entry.occurrence_id, occ_state))
         return MultiSourceRetrievalResult(
             manifest_digest=resolved_manifest.manifest_digest,
             generation_id=generation_id,
@@ -314,14 +350,11 @@ def retrieve_multi_source(
                 raise ValueError("MULTI_SOURCE_HIT_PROVENANCE_REQUIRED")
 
             rank = getattr(hit, "rank", None)
-            score = getattr(hit, "score", None)
+            score = _validate_hit_score(getattr(hit, "score", None))
             pts = getattr(hit, "pts", None)
             tb_num = getattr(hit, "timebase_num", None)
             tb_den = getattr(hit, "timebase_den", None)
             row_id = getattr(hit, "row_id", None)
-            if (isinstance(score, bool) or not isinstance(score, (int, float))
-                    or not math.isfinite(score)):
-                raise ValueError("MULTI_SOURCE_HIT_SCORE_INVALID")
             if (type(rank) is not int or rank < 1
                     or type(row_id) is not int or row_id < 0
                     or type(pts) is not int
@@ -352,33 +385,17 @@ def retrieve_multi_source(
                 if len(occ_ids) != len(matched_entries) or len(set(occ_ids)) != len(matched_entries):
                     raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
 
+            thumb_path, thumb_status = _validate_hit_thumbnail(hit)
+            validated = _ValidatedHit(
+                query=text, rank=rank, score=score, generation_id=generation_id,
+                space_id=space_id, pts=pts, tb_num=tb_num, tb_den=tb_den,
+                timestamp_human=str(getattr(hit, "timestamp_human", "")),
+                thumb_path=thumb_path, thumb_status=thumb_status,
+                row_id=row_id, sel_stream=sel_stream, stream_state=stream_state,
+            )
+
             for entry, (occ_id, occ_state) in zip(matched_entries, resolved_occurrences):
-                query_candidates.append(MultiSourceRetrievalCandidate(
-                    query=text,
-                    rank=rank,
-                    score=float(score),
-                    revision_id=entry.revision_id,
-                    content_id=entry.content_id,
-                    source_path=str(entry.source_path),
-                    source_sha256=entry.source_sha256,
-                    generation_id=generation_id,
-                    space_id=space_id,
-                    source_sample_pts=pts,
-                    source_timebase_num=tb_num,
-                    source_timebase_den=tb_den,
-                    timestamp_human=str(getattr(hit, "timestamp_human", "")),
-                    thumbnail_path=getattr(hit, "thumbnail_path", None),
-                    thumbnail_status=str(getattr(hit, "thumbnail_status", "NOT_OBSERVED")),
-                    candidate_type="POINT",
-                    evidence_class="MATCHED",
-                    binding_eligible=False,
-                    occurrence_id=occ_id,
-                    occurrence_identity_state=occ_state,
-                    row_id=row_id,
-                    selected_stream_index=sel_stream,
-                    stream_attribution_state=stream_state,
-                    inventory_digest=entry.inventory_digest,
-                ))
+                query_candidates.append(validated.to_candidate(entry, occ_id, occ_state))
 
         query_candidates.sort(key=_candidate_sort_key)
         for new_rank, cand in enumerate(query_candidates, start=1):
@@ -393,7 +410,9 @@ def retrieve_multi_source(
 
 
 __all__ = [
+    "ALLOWED_THUMBNAIL_STATUSES",
     "MultiSourceRetrievalCandidate",
     "MultiSourceRetrievalResult",
     "retrieve_multi_source",
+    "validate_thumbnail_state",
 ]

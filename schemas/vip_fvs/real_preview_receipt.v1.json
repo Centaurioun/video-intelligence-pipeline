@@ -11,7 +11,7 @@
     "receipt_id": {"type": "string", "minLength": 1},
     "run_id": {"type": "string", "minLength": 1},
     "attempt_id": {"type": "string", "minLength": 1},
-    "status": {"enum": ["SUCCEEDED", "REFUSED", "FAILED"]},
+    "status": {"enum": ["SUCCEEDED", "REFUSED", "FAILED", "BLOCKED"]},
     "scope": {"const": "LOCAL_REAL_NON_PRODUCTION_PREVIEW"},
     "source": {
       "type": "object", "additionalProperties": false,
@@ -92,7 +92,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["status", "attempt_id", "digest", "artifact_ref", "evidence_class"],
       "properties": {
-        "status": {"enum": ["PASS", "FAIL", "NOT_OBSERVED"]},
+        "status": {"enum": ["PASS", "FAIL", "BLOCKED", "NOT_OBSERVED"]},
         "attempt_id": {"type": "string", "minLength": 1},
         "digest": {"$ref": "#/$defs/digest"},
         "artifact_ref": {"type": "string", "minLength": 1},

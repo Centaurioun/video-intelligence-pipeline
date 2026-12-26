@@ -417,7 +417,11 @@ def test_supported_cli_indexes_then_queries_persisted_fixture_in_fresh_processes
         "--fake-embedder", "--model-profile-json", str(mismatched_profile_path),
     ], cwd=repo, env=env, capture_output=True, text=True, check=False)
     assert refused.returncode != 0
-    assert json.loads(refused.stdout)["error_code"] == "PRODUCT_COMMAND_FAILED"
+    refused_payload = json.loads(refused.stdout)
+    assert refused_payload["error_code"] == "SEMANTIC_SPACE_MISMATCH"
+    assert refused_payload["error"] == "SEMANTIC_SPACE_MISMATCH"
+    assert "error_detail" not in refused_payload
+    assert str(index_root) not in refused.stdout
 
 def test_product_summaries_are_compact_deterministic_json(tmp_path: Path) -> None:
     import vip_fvs.coordinator as coordinator
@@ -864,3 +868,153 @@ def test_index_local_loader_uses_pinned_authorization_when_path_is_replaced(
     assert loaded.source_path == source_a.resolve()
     assert len(received_paths) == 1
     assert str(received_paths[0]).startswith("/dev/fd/")
+
+
+def test_product_cli_preserves_structured_refusals_and_sanitizes_details(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    import vip_fvs.cli as cli
+
+    index_root = tmp_path / "private-index-root"
+    source = tmp_path / "private-source.mp4"
+    manifest = tmp_path / "private-manifest.json"
+
+    # query-local without --fake-embedder or real model flags
+    assert cli.main(["query-local", "--query", "secret family clip", "--index-root", str(index_root)]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
+    assert payload["error"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
+    assert payload["error_detail"] == "--model-root,--model-identity,--model-revision,--weights-sha256"
+    assert "secret family clip" not in json.dumps(payload)
+    assert str(tmp_path) not in json.dumps(payload)
+
+    # index-local without --fake-embedder or real model flags
+    assert cli.main(["index-local", "--source", str(source), "--index-root", str(index_root)]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
+    assert "--pilot-authorization" in payload["error_detail"]
+    assert "--output-root" in payload["error_detail"]
+    assert str(tmp_path) not in json.dumps(payload)
+
+    # index-multi without synthetic preflight
+    assert cli.main(["index-multi", "--manifest", str(manifest), "--index-root", str(index_root), "--fake-embedder"]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["error_code"] == "CORPUS_SEPARATION_DECLARATION_INVALID"
+    assert "error_detail" not in payload
+
+    # query-multi without --fake-embedder or real model flags
+    assert cli.main(["query-multi", "--manifest", str(manifest), "--query", "secret query", "--index-root", str(index_root)]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
+    assert payload["error_detail"] == "--model-root,--model-identity,--model-revision,--weights-sha256"
+    assert "secret query" not in json.dumps(payload)
+
+    # Structured refusal with filesystem path or raw query text strips unsafe detail
+    def _raise_with_path(*_a, **_k):
+        raise ValueError(f"MANIFEST_MISSING:{tmp_path}/secret/manifest.json")
+
+    monkeypatch.setattr(cli, "_handle_product_command", _raise_with_path)
+    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(index_root), "--fake-embedder"]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["error_code"] == "MANIFEST_MISSING"
+    assert "error_detail" not in payload
+    assert str(tmp_path) not in json.dumps(payload)
+
+    # Mixed safe flag tokens and unsafe paths/queries keep only safe tokens
+    def _raise_mixed(*_a, **_k):
+        raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:--model-root,/Users/alice/private.mp4,secret query,--weights-sha256")
+
+    monkeypatch.setattr(cli, "_handle_product_command", _raise_mixed)
+    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(index_root), "--fake-embedder"]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["error_code"] == "REAL_MODE_EXPLICIT_INPUTS_REQUIRED"
+    assert payload["error_detail"] == "--model-root,--weights-sha256"
+
+    # Unstructured exception falls back to PRODUCT_COMMAND_FAILED with no detail leak
+    def _raise_unstructured(*_a, **_k):
+        raise RuntimeError(f"unstructured crash at {tmp_path}/secret.mp4")
+
+    monkeypatch.setattr(cli, "_handle_product_command", _raise_unstructured)
+    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(index_root), "--fake-embedder"]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["error_code"] == "PRODUCT_COMMAND_FAILED"
+    assert payload["error"] == "PRODUCT_COMMAND_FAILED"
+    assert "error_detail" not in payload
+    assert str(tmp_path) not in json.dumps(payload)
+
+
+def test_query_local_product_aligns_candidate_metadata_and_validates_thumbnail_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    import vip_fvs.cli as cli
+    import vip_fvs.semantic_index as semantic_index
+
+    engine = CountingEngine()
+    runtime = _runtime()
+    monkeypatch.setattr(cli, "_product_runtime", lambda args, *, index_operation: (runtime, None))
+    monkeypatch.setattr(semantic_index, "PersistentLocalSemanticIndexEngine", lambda: engine)
+
+    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(tmp_path / "index"), "--fake-embedder"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["operation"] == "query-local"
+    assert payload["query_count"] == 1
+    assert payload["runtime"] == {"fake": True, "runtime_identity": "fixture-runtime"}
+    assert payload["runtime_mode"] == "fake"
+    hit = payload["hits"][0]
+    assert hit["location_kind"] == "POINT"
+    assert hit["candidate_type"] == "POINT"
+    assert hit["evidence_class"] == "MATCHED"
+    assert hit["binding_eligible"] is False
+    assert hit["thumbnail_path"] is None
+    assert hit["thumbnail_status"] == "MISSING"
+    assert hit["pts"] == 9000 and hit["timebase_num"] == 1 and hit["timebase_den"] == 90000
+
+    # Fail closed if engine emits PRESENT without thumbnail_path
+    engine.hit = dataclasses.replace(engine.hit, thumbnail_status="PRESENT", thumbnail_path=None)
+    assert cli.main(["query-local", "--query", "harbor", "--index-root", str(tmp_path / "index"), "--fake-embedder"]) == 1
+    err_payload = json.loads(capsys.readouterr().out)
+    assert err_payload["error_code"] == "MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED"
+
+
+def test_query_local_refuses_mismatched_sibling_generation_space_with_structured_code(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Querying an existing index with a mismatched profile emits SEMANTIC_SPACE_MISMATCH."""
+    from types import SimpleNamespace
+    import vip_fvs.cli as cli
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+
+    profile = _v2_base_profile_payload()
+    profile["device_backend"] = "pytorch-cpu"
+    profile_path = tmp_path / "profile.json"
+    profile_path.write_text(json.dumps(profile), encoding="utf-8")
+    mismatched_path = tmp_path / "mismatched-profile.json"
+    mismatched_path.write_text(json.dumps(dict(profile, frozen_revision="2" * 40)), encoding="utf-8")
+
+    args = SimpleNamespace(
+        fake_embedder=True, model_profile_json=str(profile_path),
+        model_root=None, model_identity=None, model_revision=None,
+        weights_sha256=None, device_backend=None,
+    )
+    runtime, _ = cli._product_runtime(args, index_operation=False)
+    spec = PersistentLocalSemanticIndexEngine().build_generation_spec(runtime.semantic_space)
+    index_root = tmp_path / "persistent-index"
+    gen_dir = index_root / "generations" / spec.generation_id
+    gen_dir.mkdir(parents=True)
+    (gen_dir / "manifest.json").write_text(
+        json.dumps({"generation_id": spec.generation_id, "space": dataclasses.asdict(spec.space)}),
+        encoding="utf-8",
+    )
+
+    rc = cli.main([
+        "query-local", "--query", "red scene", "--index-root", str(index_root),
+        "--fake-embedder", "--model-profile-json", str(mismatched_path),
+    ])
+    assert rc == 1
+    out = capsys.readouterr().out
+    payload = json.loads(out)
+    assert payload["error_code"] == "SEMANTIC_SPACE_MISMATCH"
+    assert payload["error"] == "SEMANTIC_SPACE_MISMATCH"
+    assert "error_detail" not in payload
+    assert str(index_root) not in out
+

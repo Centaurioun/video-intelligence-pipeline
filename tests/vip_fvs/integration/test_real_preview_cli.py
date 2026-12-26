@@ -467,3 +467,103 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
                      "--ffprobe-executable", str(ffprobe), "--ffmpeg-executable", str(ffmpeg),
                      "--run-id", "generated-run", "--attempt-id", "generated-preview-attempt"]) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "PASS"
+
+
+def test_preview_cli_status_mapping() -> None:
+    assert cli._preview_cli_status("SUCCEEDED") == "PASS"
+    assert cli._preview_cli_status("BLOCKED") == "BLOCKED"
+    assert cli._preview_cli_status("FAILED") == "FAIL"
+    assert cli._preview_cli_status("REFUSED") == "FAIL"
+    with pytest.raises(ValueError, match="INVALID_PREVIEW_RECEIPT_STATUS"):
+        cli._preview_cli_status("UNKNOWN")
+
+
+def _build_blocked_preview_stubs(tmp_path: Path) -> tuple[Path, list[str], dict[str, object]]:
+    from types import SimpleNamespace
+    import vip_fvs.real_preview_qc as real_preview_qc
+
+    d = "a" * 64
+    output_root = tmp_path / "out"
+    output_root.mkdir()
+    files = {
+        "source": (tmp_path / "source.mp4", b"source-bytes"),
+        "plan": (tmp_path / "plan.json", b"{}\n"),
+        "auth": (tmp_path / "auth.json", b"{}\n"),
+        "ffprobe": (tmp_path / "ffprobe", b"probe"),
+        "ffmpeg": (tmp_path / "ffmpeg", b"ffmpeg"),
+        "preview": (output_root / "preview.mp4", b"preview-bytes"),
+    }
+    for path, content in files.values():
+        path.write_bytes(content)
+
+    preview_out = files["preview"][0]
+    stubs: dict[str, object] = {
+        "artifacts": SimpleNamespace(
+            plan=SimpleNamespace(plan_scope="REAL"),
+            plan_digest=d, placement_digest=d, mapping_digest=d,
+        ),
+        "authorization": SimpleNamespace(
+            authorization_id="auth-blocked", record_digest=d, policy_identity="policy:preview",
+            scope="NON_PRODUCTION_PREVIEW", review_bundle_record_digest=d,
+            review_bundle_dependency_digest=d, human_decision_digest=d,
+            review_bundle_ref="bundle.json", decision_ref="decision.json",
+            output_root=output_root,
+        ),
+        "preview_artifact": SimpleNamespace(
+            source_revision_id="rev-1", source_sha256_before=d, source_sha256_after=d,
+            source_byte_count_before=12, source_byte_count_after=12, selected_stream_index=0,
+            source_timebase_num=1, source_timebase_den=1000, output_path=preview_out,
+            output_sha256=hashlib.sha256(preview_out.read_bytes()).hexdigest(),
+            output_bytes=preview_out.stat().st_size, source_start_pts=0, source_end_pts=100,
+            ffprobe_tool={"sha256": d}, ffmpeg_tool={"sha256": d},
+            ffprobe_argv=("ffprobe",), ffmpeg_argv=("ffmpeg",),
+        ),
+        "verification": SimpleNamespace(
+            status="PASS",
+            to_record=lambda: {"status": "PASS", "attempt_id": "attempt-blocked"},
+        ),
+        "qc_report": real_preview_qc.TechnicalQCReport(
+            status="BLOCKED",
+            verification_artifact_id="verifier:attempt-blocked",
+            reason_codes=("OUTPUT_TIMING_NOT_OBSERVED",),
+            checks=({"check": "output_timing", "result": "BLOCKED", "evidence_class": "MEASURED"},),
+            attempt_id="attempt-blocked",
+        ),
+    }
+    argv = [
+        "preview-real", "--plan", str(files["plan"][0]), "--preview-authorization", str(files["auth"][0]),
+        "--source", str(files["source"][0]), "--output-root", str(output_root),
+        "--ffprobe-executable", str(files["ffprobe"][0]), "--ffmpeg-executable", str(files["ffmpeg"][0]),
+        "--run-id", "run-blocked", "--attempt-id", "attempt-blocked",
+    ]
+    return output_root, argv, stubs
+
+
+def test_blocked_real_preview_cli_preserves_blocked_status(tmp_path: Path, monkeypatch, capsys) -> None:
+    import vip_fvs.local_preview as local_preview_mod
+    import vip_fvs.real_plan as real_plan
+    import vip_fvs.real_preview_qc as real_preview_qc
+    import vip_fvs.real_preview_receipt as real_preview_receipt
+    import vip_fvs.real_preview_verifier as real_preview_verifier
+
+    output_root, argv, stubs = _build_blocked_preview_stubs(tmp_path)
+    monkeypatch.setattr(real_plan, "load_real_plan", lambda _p: stubs["artifacts"])
+    monkeypatch.setattr(cli, "_load_preview_authorization", lambda _p, *, output_root: stubs["authorization"])
+    monkeypatch.setattr(local_preview_mod.LocalPreviewAdapter, "render_preview", lambda self, *_a, **_k: stubs["preview_artifact"])
+    monkeypatch.setattr(real_preview_verifier, "verify_preview", lambda *_a, **_k: stubs["verification"])
+    monkeypatch.setattr(real_preview_qc.TechnicalQC, "evaluate", staticmethod(lambda *_a, **_k: stubs["qc_report"]))
+
+    rc = cli.main(argv)
+    summary = json.loads(capsys.readouterr().out)
+    assert rc == 1
+    assert summary["status"] == "BLOCKED"
+    assert summary["verifier_status"] == "PASS"
+    assert summary["technical_qc_status"] == "BLOCKED"
+
+    sealed = real_preview_receipt.load_real_preview_receipt(
+        output_root / "preview-receipt.json", authorized_output_root=output_root
+    )
+    assert sealed.record["status"] == "BLOCKED"
+    assert sealed.record["technical_qc"]["status"] == "BLOCKED"
+    assert json.loads((output_root / "technical-qc.json").read_text())["status"] == "BLOCKED"
+
