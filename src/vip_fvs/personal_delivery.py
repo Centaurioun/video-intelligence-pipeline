@@ -30,7 +30,7 @@ from .personal_production import prepare_library, production_release
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
 
-    def __init__(self, state, registry, jobs, client, *, allowed, desktop=True):
+    def __init__(self, state, registry, jobs, client, *, allowed, desktop=True, restore_on_init=True):
         self.state = state
         self.allowed = allowed
         self._desktop = desktop
@@ -40,8 +40,9 @@ class DeliveryService(LibraryManagement):
         self.preview_service = None
         super().__init__(registry, jobs, state / "index", (), client=client,
                          enqueue=self.start if desktop else None)
-        for item in registry.libraries():
-            self.restore(item)
+        if restore_on_init:
+            for item in registry.libraries():
+                self.restore(item)
 
     def restore(self, item):
         path = Path(item.root_path)
@@ -949,13 +950,82 @@ def run_surface(mode, state, config, allowed):
             registry.close()
 
 
-def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
+def _file_inode(path: Path) -> tuple[int, int] | None:
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+        return None
+    return (st.st_dev, st.st_ino)
+
+
+def _verify_personal_mcp_stores(state: Path) -> dict[str, tuple[int, int] | None]:
     from .personal_library_registry import PersonalLibraryRegistry
 
-    db = PersonalLibraryRegistry(state / "registry")
-    store = JobStore(state / "jobs")
+    registry_path = state / "registry"
+    jobs_path = state / "jobs"
+    before_registry = _file_inode(registry_path)
+    db = PersonalLibraryRegistry(registry_path, verify_integrity=True)
     try:
-        view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
+        after_registry = _file_inode(registry_path)
+    finally:
+        db.close()
+    registry_inode = after_registry if (before_registry is None or before_registry == after_registry) else None
+
+    before_jobs = _file_inode(jobs_path)
+    store = JobStore(jobs_path, verify_integrity=True)
+    try:
+        after_jobs = _file_inode(jobs_path)
+    finally:
+        store.close()
+    jobs_inode = after_jobs if (before_jobs is None or before_jobs == after_jobs) else None
+    return {"registry": registry_inode, "jobs": jobs_inode}
+
+
+def _invoke_personal_mcp_operation(
+    state,
+    client,
+    allowed,
+    operation,
+    args,
+    *,
+    verified_inodes: dict[str, tuple[int, int] | None] | None = None,
+):
+    from .personal_library_registry import PersonalLibraryRegistry
+
+    registry_path = state / "registry"
+    jobs_path = state / "jobs"
+    if verified_inodes is None:
+        db = PersonalLibraryRegistry(registry_path, verify_integrity=True)
+        try:
+            store = JobStore(jobs_path, verify_integrity=True)
+        except Exception:
+            db.close()
+            raise
+    else:
+        expected_registry = verified_inodes.get("registry")
+        registry_fast = expected_registry is not None and _file_inode(registry_path) == expected_registry
+        db = PersonalLibraryRegistry(
+            registry_path,
+            verify_integrity=not registry_fast,
+            read_only=True,
+        )
+        try:
+            expected_jobs = verified_inodes.get("jobs")
+            jobs_fast = expected_jobs is not None and _file_inode(jobs_path) == expected_jobs
+            store = JobStore(
+                jobs_path,
+                verify_integrity=not jobs_fast,
+                read_only=True,
+            )
+        except Exception:
+            db.close()
+            raise
+    try:
+        view = DeliveryService(
+            state, db, store, client, allowed=allowed, desktop=False, restore_on_init=False,
+        )
         ids = [item.library_id for item in db.libraries() if view.restore(item)]
         return view.mcp_handlers(ids)[operation](**args)
     except (ValueError, KeyError) as exc:
@@ -969,13 +1039,17 @@ def _run_personal_mcp_surface(state, client, allowed, service) -> None:
     import asyncio
     from .mcp_server import _make_server, _serve
 
+    verified_inodes = _verify_personal_mcp_stores(state)
+
     def dynamic(operation):
         def invoke(**args):
-            return _invoke_personal_mcp_operation(state, client, allowed, operation, args)
+            return _invoke_personal_mcp_operation(
+                state, client, allowed, operation, args, verified_inodes=verified_inodes,
+            )
         return invoke
 
     handlers = {op: dynamic(op) for op in service.mcp_handlers([])}
-    asyncio.run(_serve(_make_server(handlers)))
+    asyncio.run(_serve(_make_server(handlers, offload_handlers=True)))
 
 
 _PERSONAL_MCP_ERROR_CODES = frozenset({

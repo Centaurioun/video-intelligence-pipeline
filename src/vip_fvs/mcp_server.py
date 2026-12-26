@@ -172,6 +172,7 @@ def _make_server(
     personal_local_search_session: object | None = None,
     personal_local_library_search_session: object | None = None,
     actual_pilot_retrieval_session: object | None = None,
+    offload_handlers: bool = False,
 ) -> Server:
     """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
     active_handlers = dict(handlers)
@@ -205,7 +206,12 @@ def _make_server(
             discard = getattr(handler, "discard_session_history", None)
             if callable(discard):
                 discard()
-            content, is_err = _invoke_handler(handler, args_dict, tool_name=name)
+            if offload_handlers:
+                content, is_err = await asyncio.to_thread(
+                    _invoke_handler, handler, args_dict, tool_name=name,
+                )
+            else:
+                content, is_err = _invoke_handler(handler, args_dict, tool_name=name)
             commit = getattr(handler, "commit_session_history", None)
             if not is_err and callable(commit):
                 try:

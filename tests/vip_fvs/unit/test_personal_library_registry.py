@@ -246,3 +246,71 @@ def test_failed_create_rolls_back_row(tmp_path, monkeypatch):
     assert registry._db.execute("SELECT count(*) FROM libraries").fetchone()[0] == 0
     assert not registry._db.in_transaction
     registry.close()
+
+
+def test_registry_default_open_runs_integrity_checks_and_fast_open_skips_them(tmp_path, monkeypatch):
+    db = tmp_path / "registry.sqlite"
+    seed = PersonalLibraryRegistry(db)
+    created = seed.create("Studio", "/studio/root")
+    seed.close()
+
+    real_connect = sqlite3.connect
+    traced_default: list[str] = []
+
+    def tracing_default(*args, **kwargs):
+        conn = real_connect(*args, **kwargs)
+        conn.set_trace_callback(traced_default.append)
+        return conn
+
+    monkeypatch.setattr("vip_fvs.personal_library_registry.sqlite3.connect", tracing_default)
+    reg = PersonalLibraryRegistry(db)
+    try:
+        assert reg.get(created.library_id) == created
+    finally:
+        reg.close()
+    assert any("BEGIN IMMEDIATE" in sql for sql in traced_default)
+    assert any("PRAGMA quick_check" in sql for sql in traced_default)
+    assert any("PRAGMA foreign_key_check" in sql for sql in traced_default)
+
+    traced_fast: list[str] = []
+
+    def tracing_fast(*args, **kwargs):
+        conn = real_connect(*args, **kwargs)
+        conn.set_trace_callback(traced_fast.append)
+        return conn
+
+    monkeypatch.setattr("vip_fvs.personal_library_registry.sqlite3.connect", tracing_fast)
+    fast = PersonalLibraryRegistry(db, verify_integrity=False, read_only=True)
+    try:
+        assert fast.libraries() == (created,)
+        assert not any("BEGIN IMMEDIATE" in sql for sql in traced_fast)
+        assert not any("PRAGMA quick_check" in sql for sql in traced_fast)
+        assert not any("PRAGMA foreign_key_check" in sql for sql in traced_fast)
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            fast.create("Blocked", "/blocked")
+    finally:
+        fast.close()
+
+
+def test_registry_fast_open_preserves_permissions_schema_and_missing_file_guards(tmp_path):
+    db = tmp_path / "registry.sqlite"
+    with pytest.raises(ValueError, match="READ_ONLY_REQUIRED_TO_SKIP_INTEGRITY"):
+        PersonalLibraryRegistry(db, verify_integrity=False, read_only=False)
+
+    with pytest.raises(RegistryError, match="REGISTRY_INTEGRITY_FAILED"):
+        PersonalLibraryRegistry(db, verify_integrity=False, read_only=True)
+    assert not db.exists()
+
+    PersonalLibraryRegistry(db).close()
+    os.chmod(db, 0o644)
+    with pytest.raises(RegistryError, match="REGISTRY_PERMISSIONS_TOO_OPEN"):
+        PersonalLibraryRegistry(db, verify_integrity=False, read_only=True)
+    os.chmod(db, 0o600)
+
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE registry_meta SET schema_version = 99")
+    conn.commit()
+    conn.close()
+    with pytest.raises(RegistryError, match="REGISTRY_SCHEMA_VERSION_UNSUPPORTED"):
+        PersonalLibraryRegistry(db, verify_integrity=False, read_only=True)
+
