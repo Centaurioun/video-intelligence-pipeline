@@ -59,10 +59,83 @@ public enum AuthorityKeyStore {
         return signature
     }
 
+    struct EnrollmentDependencies<Key> {
+        let isSecureEnclaveHostCandidate: () -> Bool
+        let requireTerminal: () throws -> Void
+        let makeKeyReference: () -> String
+        let confirmOnTerminal: (_ prompt: String, _ expected: String) throws -> Void
+        let createPermanentKey: (_ keyReference: String) throws -> Key
+        let extractPublicKey: (_ privateKey: Key) throws -> Data
+        let computeFingerprint: (_ publicKey: Data) throws -> String
+        let deleteNewKey: (_ keyReference: String) -> Bool
+        let signalHooks: EnrollmentSignalGuard.Hooks
+    }
+
     public static func enroll() throws -> EnrolledPublicKey {
-        guard secureEnclaveHostCandidate() else { throw AuthorityRefusal.secureEnclaveUnavailable }
-        try requireTerminal()
-        let keyReference = "vip.source-authority.owner.\(UUID().uuidString.lowercased())"
+        try enroll(
+            dependencies: EnrollmentDependencies<SecKey>(
+                isSecureEnclaveHostCandidate: secureEnclaveHostCandidate,
+                requireTerminal: requireTerminal,
+                makeKeyReference: { "vip.source-authority.owner.\(UUID().uuidString.lowercased())" },
+                confirmOnTerminal: { prompt, expected in
+                    try confirmOnTerminal(prompt, expected: expected)
+                },
+                createPermanentKey: createPermanentSecureEnclaveKey,
+                extractPublicKey: AuthorityCrypto.externalPublicKey(of:),
+                computeFingerprint: AuthorityCrypto.fingerprint(publicKeyBytes:),
+                deleteNewKey: deleteNewKey,
+                signalHooks: .live
+            )
+        )
+    }
+
+    static func enroll<Key>(dependencies: EnrollmentDependencies<Key>) throws -> EnrolledPublicKey {
+        guard dependencies.isSecureEnclaveHostCandidate() else {
+            throw AuthorityRefusal.secureEnclaveUnavailable
+        }
+        try dependencies.requireTerminal()
+        return try EnrollmentSignalGuard.withGuard(hooks: dependencies.signalHooks) { wasTerminated in
+            let keyReference = dependencies.makeKeyReference()
+            try dependencies.confirmOnTerminal(
+                "Enroll Secure Enclave Owner key \(keyReference)?\nType ENROLL \(keyReference) to continue:",
+                "ENROLL \(keyReference)"
+            )
+            if wasTerminated() {
+                throw AuthorityRefusal.cancelled
+            }
+            let privateKey: Key
+            do {
+                privateKey = try dependencies.createPermanentKey(keyReference)
+            } catch {
+                if wasTerminated() {
+                    throw AuthorityRefusal.cancelled
+                }
+                throw error
+            }
+            do {
+                if wasTerminated() {
+                    throw AuthorityRefusal.cancelled
+                }
+                let publicKey = try dependencies.extractPublicKey(privateKey)
+                let fingerprint = try dependencies.computeFingerprint(publicKey)
+                if wasTerminated() {
+                    throw AuthorityRefusal.cancelled
+                }
+                return EnrolledPublicKey(
+                    keyReference: keyReference,
+                    publicKey: publicKey,
+                    fingerprint: fingerprint
+                )
+            } catch {
+                guard dependencies.deleteNewKey(keyReference) else {
+                    throw AuthorityRefusal.keychainFailure
+                }
+                throw error
+            }
+        }
+    }
+
+    private static func createPermanentSecureEnclaveKey(keyReference: String) throws -> SecKey {
         guard let access = SecAccessControlCreateWithFlags(
             nil,
             kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
@@ -83,15 +156,7 @@ public enum AuthorityKeyStore {
         guard let privateKey = SecKeyCreateRandomKey(attributes as CFDictionary, &error) else {
             throw AuthorityRefusal.secureEnclaveUnavailable
         }
-        do {
-            let publicKey = try AuthorityCrypto.externalPublicKey(of: privateKey)
-            let fingerprint = try AuthorityCrypto.fingerprint(publicKeyBytes: publicKey)
-            try confirmOnTerminal("Enroll Secure Enclave Owner key with fingerprint \(fingerprint)?\nType ENROLL \(fingerprint) to continue:", expected: "ENROLL \(fingerprint)")
-            return EnrolledPublicKey(keyReference: keyReference, publicKey: publicKey, fingerprint: fingerprint)
-        } catch {
-            guard deleteNewKey(keyReference) else { throw AuthorityRefusal.keychainFailure }
-            throw error
-        }
+        return privateKey
     }
 
     private static func privateKey(keyReference: String, reason: String) throws -> SecKey {
