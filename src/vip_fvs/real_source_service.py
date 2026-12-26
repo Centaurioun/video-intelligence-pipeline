@@ -79,21 +79,14 @@ class RealSourcePreparationResult:
     snapshot: VerifiedSourceSnapshot
 
 
-_CAS_UNSET: Any = object()
+from .multi_source_state_lock import CAS_UNSET as _CAS_UNSET
 
 
 def resume_multi_source_reconciliation(
-    journal_path: str | Path,
-    previous_manifest: Any,
-    current_manifest: Any,
-    *,
-    index_root: Path,
-    engine: Any,
-    semantic_space: Any,
-    image_embedder: Any,
-    authorize_source: Any,
-    expected_binding_epoch: Any = _CAS_UNSET,
-    expected_manifest_digest: Any = _CAS_UNSET,
+    journal_path: str | Path, previous_manifest: Any, current_manifest: Any, *,
+    index_root: Path, engine: Any, semantic_space: Any,
+    image_embedder: Any, authorize_source: Any,
+    expected_binding_epoch: Any = _CAS_UNSET, expected_manifest_digest: Any = _CAS_UNSET,
 ) -> Any:
     """Resume a manifest pair through the existing SQLite-authoritative writer APIs.
 
@@ -101,16 +94,10 @@ def resume_multi_source_reconciliation(
     function invokes the established multi-source index and exact-removal path.
     Those writers retain responsibility for reconciling uncommitted vector tails.
     """
-    from .multi_source_index import (
-        _UNSET,
-        _bind_completed_manifest,
-        _snapshot_binding_cas,
-        index_multi_source_manifest,
-    )
-    from .multi_source_recovery import start_or_resume
-    from .multi_source_state_lock import MultiSourceStateLock
-    from .source_adapter import MultiSourceManifest
     from persistent_local_index.indexer import remove_source_location
+    from .multi_source_index import _bind_completed_manifest, _locked_binding_transaction, index_multi_source_manifest
+    from .multi_source_recovery import start_or_resume
+    from .source_adapter import MultiSourceManifest
 
     spec = engine.build_generation_spec(semantic_space)
 
@@ -127,32 +114,19 @@ def resume_multi_source_reconciliation(
             raise ValueError("ENGINE_RESULT_CARDINALITY_MISMATCH")
         return result.results[0]
 
-    epoch_arg = _UNSET if expected_binding_epoch is _CAS_UNSET else expected_binding_epoch
-    digest_arg = _UNSET if expected_manifest_digest is _CAS_UNSET else expected_manifest_digest
-    with MultiSourceStateLock(index_root=index_root, journal_path=journal_path):
-        tracked_epoch, tracked_digest = _snapshot_binding_cas(
-            index_root,
-            expected_binding_epoch=epoch_arg,
-            expected_manifest_digest=digest_arg,
-        )
+    with _locked_binding_transaction(
+        index_root, journal_path=journal_path,
+        expected_binding_epoch=expected_binding_epoch, expected_manifest_digest=expected_manifest_digest,
+    ) as (tracked_epoch, tracked_digest):
         journal = start_or_resume(
             journal_path, previous_manifest, current_manifest,
             generation_id=spec.generation_id, space_id=spec.space_id,
         )
-        # Delegate each indexed entry through the same accepted one-entry manifest
-        # operation used by C03. It performs writer-tail reconciliation itself.
-        journal.run(
-            index_entry,
-            lambda locator: remove_source_location(Path(index_root), spec, Path(locator)),
-        )
+        journal.run(index_entry, lambda locator: remove_source_location(Path(index_root), spec, Path(locator)))
         if all(item.state == "COMPLETE" for item in journal.operations):
             _bind_completed_manifest(
-                current_manifest,
-                index_root,
-                spec.generation_id,
-                spec.space_id,
-                expected_binding_epoch=tracked_epoch,
-                expected_manifest_digest=tracked_digest,
+                current_manifest, index_root, spec.generation_id, spec.space_id,
+                expected_binding_epoch=tracked_epoch, expected_manifest_digest=tracked_digest,
             )
         return journal
 

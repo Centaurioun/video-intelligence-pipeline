@@ -6,15 +6,17 @@ sources or performs query, refinement, editorial, or render work.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import json
 import os
 from pathlib import Path
 import stat
-from typing import Callable, Mapping, Sequence, Any
+from typing import Callable, Iterator, Mapping, Sequence, Any
 
 from .multi_source_state_lock import (
+    CAS_UNSET as _UNSET,
     DEFAULT_MAX_BINDING_BYTES,
     INDEX_STATE_LOCK_NAME,
     MultiSourceStateLock,
@@ -71,7 +73,6 @@ _MANIFEST_BINDING_SCHEMA_V2 = "vip_fvs.multi_source_index_binding.v2"
 _MANIFEST_BINDING_SCHEMA = _MANIFEST_BINDING_SCHEMA_V2
 _MANIFEST_BINDING_V1_KEYS = frozenset({"schema_version", "manifest_digest", "generation_id", "space_id"})
 _MANIFEST_BINDING_V2_KEYS = frozenset({"schema_version", "manifest_digest", "generation_id", "space_id", "binding_epoch"})
-_UNSET: Any = object()
 _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
 _O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
@@ -163,6 +164,26 @@ def _validate_generation_tree_nofollow(index_root: str | Path, generation_id: st
             _assert_optional_dir_nofollow(gen_root / dirname)
 
 
+def _validate_manifest_digest(digest: Any) -> None:
+    if not isinstance(digest, str) or len(digest) != 64:
+        raise ValueError("MULTI_SOURCE_MANIFEST_DIGEST_INVALID")
+    if any(char not in "0123456789abcdef" for char in digest):
+        raise ValueError("MULTI_SOURCE_MANIFEST_DIGEST_INVALID")
+
+
+def _validate_binding_epoch(epoch: Any, *, min_epoch: int = 0) -> int:
+    if type(epoch) is not int or epoch < min_epoch:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    return epoch
+
+
+def _has_valid_binding_strings(binding: Mapping[str, Any]) -> bool:
+    return all(
+        isinstance(binding.get(key), str) and bool(binding[key])
+        for key in ("manifest_digest", "generation_id", "space_id")
+    )
+
+
 def _manifest_binding(
     manifest: MultiSourceManifest,
     generation_id: str | None = None,
@@ -170,12 +191,8 @@ def _manifest_binding(
     *,
     binding_epoch: int = 1,
 ) -> dict[str, Any] | None:
-    digest = manifest.manifest_digest
-    if (not isinstance(digest, str) or len(digest) != 64
-            or any(char not in "0123456789abcdef" for char in digest)):
-        raise ValueError("MULTI_SOURCE_MANIFEST_DIGEST_INVALID")
-    if type(binding_epoch) is not int or binding_epoch < 0:
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    _validate_manifest_digest(manifest.manifest_digest)
+    _validate_binding_epoch(binding_epoch, min_epoch=0)
     if generation_id is None or space_id is None:
         return None
     return {
@@ -184,6 +201,31 @@ def _manifest_binding(
         "generation_id": generation_id,
         "space_id": space_id,
         "binding_epoch": binding_epoch,
+    }
+
+
+def _parse_binding_payload(raw: bytes) -> dict[str, Any]:
+    try:
+        binding = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+    if not isinstance(binding, dict):
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    schema_version = binding.get("schema_version")
+    if schema_version == _MANIFEST_BINDING_SCHEMA_V1 and set(binding) == _MANIFEST_BINDING_V1_KEYS:
+        epoch = 0
+    elif schema_version == _MANIFEST_BINDING_SCHEMA_V2 and set(binding) == _MANIFEST_BINDING_V2_KEYS:
+        epoch = _validate_binding_epoch(binding.get("binding_epoch"), min_epoch=0)
+    else:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    if not _has_valid_binding_strings(binding):
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    return {
+        "schema_version": schema_version,
+        "manifest_digest": binding["manifest_digest"],
+        "generation_id": binding["generation_id"],
+        "space_id": binding["space_id"],
+        "binding_epoch": epoch,
     }
 
 
@@ -197,50 +239,27 @@ def _read_manifest_binding(index_root: str | Path) -> dict[str, Any] | None:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
     if stat.S_ISLNK(root_info.st_mode) or not stat.S_ISDIR(root_info.st_mode):
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-
-    path = root / _MANIFEST_BINDING
     try:
         raw = read_regular_file_bytes(
-            path, max_bytes=DEFAULT_MAX_BINDING_BYTES, code_prefix="BINDING"
+            root / _MANIFEST_BINDING, max_bytes=DEFAULT_MAX_BINDING_BYTES, code_prefix="BINDING"
         )
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as exc:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
-    try:
-        binding = json.loads(raw)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
-    if not isinstance(binding, dict):
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    return _parse_binding_payload(raw)
 
-    schema_version = binding.get("schema_version")
-    if schema_version == _MANIFEST_BINDING_SCHEMA_V1:
-        if set(binding) != _MANIFEST_BINDING_V1_KEYS:
-            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-        epoch = 0
-    elif schema_version == _MANIFEST_BINDING_SCHEMA_V2:
-        if set(binding) != _MANIFEST_BINDING_V2_KEYS:
-            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-        epoch = binding.get("binding_epoch")
-        if type(epoch) is not int or epoch < 0:
-            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-    else:
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
 
-    if any(
-        not isinstance(binding.get(key), str) or not binding[key]
-        for key in ("manifest_digest", "generation_id", "space_id")
-    ):
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-
-    return {
-        "schema_version": schema_version,
-        "manifest_digest": binding["manifest_digest"],
-        "generation_id": binding["generation_id"],
-        "space_id": binding["space_id"],
-        "binding_epoch": epoch,
-    }
+def _binding_identity_matches(
+    existing: Mapping[str, Any],
+    manifest: MultiSourceManifest,
+    expected: Mapping[str, Any] | None,
+) -> bool:
+    if existing["manifest_digest"] != manifest.manifest_digest:
+        return False
+    if expected is None:
+        return True
+    return all(existing[key] == expected[key] for key in ("manifest_digest", "generation_id", "space_id"))
 
 
 def _check_manifest_binding(index_root: str | Path, manifest: MultiSourceManifest,
@@ -259,13 +278,32 @@ def _check_manifest_binding(index_root: str | Path, manifest: MultiSourceManifes
             raise ValueError("MULTI_SOURCE_INDEX_BINDING_MISSING")
         return  # Injected query seams may not use an on-disk persistent generation.
     expected = _manifest_binding(manifest, generation_id, space_id)
-    if (existing["manifest_digest"] != manifest.manifest_digest
-            or (expected is not None and (
-                existing["manifest_digest"] != expected["manifest_digest"]
-                or existing["generation_id"] != expected["generation_id"]
-                or existing["space_id"] != expected["space_id"]
-            ))):
+    if not _binding_identity_matches(existing, manifest, expected):
         raise ValueError("MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH")
+
+
+def _verify_expected_epoch(current: dict[str, Any] | None, expected_binding_epoch: Any) -> None:
+    if expected_binding_epoch is _UNSET:
+        return
+    if expected_binding_epoch is None:
+        if current is not None:
+            raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
+        return
+    _validate_binding_epoch(expected_binding_epoch, min_epoch=0)
+    observed_epoch = 0 if current is None else current["binding_epoch"]
+    if observed_epoch != expected_binding_epoch:
+        raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
+
+
+def _verify_expected_digest(current: dict[str, Any] | None, expected_manifest_digest: Any) -> None:
+    if expected_manifest_digest is _UNSET:
+        return
+    if expected_manifest_digest is not None:
+        if not isinstance(expected_manifest_digest, str) or not expected_manifest_digest:
+            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    observed_digest = None if current is None else current["manifest_digest"]
+    if observed_digest != expected_manifest_digest:
+        raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
 
 
 def _verify_binding_cas(
@@ -274,25 +312,8 @@ def _verify_binding_cas(
     expected_binding_epoch: Any = _UNSET,
     expected_manifest_digest: Any = _UNSET,
 ) -> None:
-    if expected_binding_epoch is not _UNSET:
-        if expected_binding_epoch is None:
-            if current is not None:
-                raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
-        else:
-            if type(expected_binding_epoch) is not int or expected_binding_epoch < 0:
-                raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-            observed_epoch = 0 if current is None else current["binding_epoch"]
-            if observed_epoch != expected_binding_epoch:
-                raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
-
-    if expected_manifest_digest is not _UNSET:
-        if expected_manifest_digest is not None and (
-            not isinstance(expected_manifest_digest, str) or not expected_manifest_digest
-        ):
-            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-        observed_digest = None if current is None else current["manifest_digest"]
-        if observed_digest != expected_manifest_digest:
-            raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
+    _verify_expected_epoch(current, expected_binding_epoch)
+    _verify_expected_digest(current, expected_manifest_digest)
 
 
 def _snapshot_binding_cas(
@@ -315,6 +336,33 @@ def _snapshot_binding_cas(
     return current["binding_epoch"], current["manifest_digest"]
 
 
+@contextmanager
+def _locked_binding_transaction(
+    index_root: str | Path,
+    *,
+    journal_path: str | Path | None = None,
+    expected_binding_epoch: Any = _UNSET,
+    expected_manifest_digest: Any = _UNSET,
+) -> Iterator[tuple[Any, Any]]:
+    """Acquire canonical multi-source locks and snapshot or validate binding CAS state."""
+    with MultiSourceStateLock(index_root=index_root, journal_path=journal_path):
+        yield _snapshot_binding_cas(
+            index_root,
+            expected_binding_epoch=expected_binding_epoch,
+            expected_manifest_digest=expected_manifest_digest,
+        )
+
+
+def _validate_v2_binding_for_write(binding: Any) -> None:
+    if not isinstance(binding, dict) or set(binding) != _MANIFEST_BINDING_V2_KEYS:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    if binding.get("schema_version") != _MANIFEST_BINDING_SCHEMA_V2:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    if not _has_valid_binding_strings(binding):
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    _validate_binding_epoch(binding.get("binding_epoch"), min_epoch=1)
+
+
 def _persist_manifest_binding(
     index_root: str | Path,
     binding: dict[str, Any],
@@ -323,19 +371,7 @@ def _persist_manifest_binding(
     expected_manifest_digest: Any = _UNSET,
 ) -> dict[str, Any]:
     _validate_index_root_nofollow(index_root)
-    if (
-        not isinstance(binding, dict)
-        or set(binding) != _MANIFEST_BINDING_V2_KEYS
-        or binding.get("schema_version") != _MANIFEST_BINDING_SCHEMA_V2
-        or any(
-            not isinstance(binding.get(key), str) or not binding[key]
-            for key in ("manifest_digest", "generation_id", "space_id")
-        )
-        or type(binding.get("binding_epoch")) is not int
-        or binding["binding_epoch"] < 1
-    ):
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-
+    _validate_v2_binding_for_write(binding)
     with MultiSourceStateLock(index_root=index_root):
         _validate_index_root_nofollow(index_root)
         current = _read_manifest_binding(index_root)
@@ -347,7 +383,6 @@ def _persist_manifest_binding(
         expected_next_epoch = 1 if current is None else current["binding_epoch"] + 1
         if binding["binding_epoch"] != expected_next_epoch:
             raise ValueError("MULTI_SOURCE_BINDING_EPOCH_CONFLICT")
-
         payload = json.dumps(binding, sort_keys=True, separators=(",", ":")).encode("utf-8")
         try:
             atomic_write_regular_file(
@@ -504,6 +539,34 @@ def _summary_entry(summary):
     return summary
 
 
+def _checked_opted_in_result(entry: SourceManifestEntry, summary: Any) -> MultiSourceEntryResult:
+    indexed = _summary_entry(summary)
+    disposition = getattr(indexed, "disposition", None)
+    if not isinstance(disposition, str) or not disposition:
+        raise ValueError("ENGINE_DISPOSITION_MISSING")
+    if getattr(indexed, "source_sha256", None) != entry.source_sha256:
+        raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
+    if str(getattr(indexed, "path", str(entry.source_path))) != str(entry.source_path):
+        raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
+    return _entry_result(
+        entry,
+        disposition,
+        row_start=getattr(indexed, "row_start", None),
+        row_end=getattr(indexed, "row_end", None),
+        error=getattr(indexed, "error", None),
+    )
+
+
+def _index_opted_in_entry(
+    entry: SourceManifestEntry,
+    index_fn: Callable[[Path], Any],
+) -> MultiSourceEntryResult:
+    try:
+        return _checked_opted_in_result(entry, index_fn(Path(entry.source_path)))
+    except Exception as exc:  # noqa: BLE001 - preserve ordered batch result
+        return _entry_result(entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}")
+
+
 def index_multi_source_manifest(
     manifest: MultiSourceManifest,
     *,
@@ -560,34 +623,21 @@ def index_multi_source_manifest(
         raise ValueError("ENGINE_SPACE_ID_MISSING")
     _validate_generation_tree_nofollow(index_root, generation_id)
 
-    with MultiSourceStateLock(index_root=index_root):
-        tracked_epoch, tracked_digest = _snapshot_binding_cas(
-            index_root,
-            expected_binding_epoch=expected_binding_epoch,
-            expected_manifest_digest=expected_manifest_digest,
-        )
+    with _locked_binding_transaction(
+        index_root,
+        expected_binding_epoch=expected_binding_epoch,
+        expected_manifest_digest=expected_manifest_digest,
+    ) as (tracked_epoch, tracked_digest):
         results: list[MultiSourceEntryResult] = []
         for entry in manifest.entries:
             if opted_in:
                 # Authorization and digest checks were completed for the whole batch.
-                try:
-                    summary = engine.index_source(Path(entry.source_path), Path(index_root), spec, image_embedder)
-                    indexed = _summary_entry(summary)
-                    disposition = getattr(indexed, "disposition", None)
-                    if not isinstance(disposition, str) or not disposition:
-                        raise ValueError("ENGINE_DISPOSITION_MISSING")
-                    observed_digest = getattr(indexed, "source_sha256", None)
-                    if observed_digest != entry.source_sha256:
-                        raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
-                    source_path = getattr(indexed, "path", str(entry.source_path))
-                    if str(source_path) != str(entry.source_path):
-                        raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
-                    results.append(_entry_result(entry, disposition,
-                        row_start=getattr(indexed, "row_start", None),
-                        row_end=getattr(indexed, "row_end", None),
-                        error=getattr(indexed, "error", None)))
-                except Exception as exc:  # noqa: BLE001 - preserve ordered batch result
-                    results.append(_entry_result(entry, "FAILED", error=f"INDEX_FAILED:{type(exc).__name__}:{exc}"))
+                results.append(
+                    _index_opted_in_entry(
+                        entry,
+                        lambda source_path: engine.index_source(source_path, Path(index_root), spec, image_embedder),
+                    )
+                )
                 continue
             try:
                 authorized = authorize_source(entry)
@@ -663,10 +713,7 @@ def index_multi_source_manifest(
             for item in result.results
         ):
             _bind_completed_manifest(
-                manifest,
-                index_root,
-                generation_id,
-                space_id,
+                manifest, index_root, generation_id, space_id,
                 expected_binding_epoch=tracked_epoch,
                 expected_manifest_digest=tracked_digest,
             )

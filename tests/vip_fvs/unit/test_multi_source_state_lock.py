@@ -328,70 +328,55 @@ def test_bind_completed_manifest_cas_increments_epoch_and_refuses_stale_writer(t
     assert current["manifest_digest"] == m2.manifest_digest
 
 
-def test_entrypoints_enforce_epoch_cas_and_detect_out_of_band_overwrite(
+def test_entrypoints_reject_stale_expected_binding_epoch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     index_root = tmp_path / "index"
     m1 = _make_manifest(tmp_path, "c1.mp4", b"c1", "r1")
     m2 = _make_manifest(tmp_path, "c2.mp4", b"c2", "r2")
     engine = _StubEngine()
-
-    multi_source_index.index_multi_source_manifest(
-        m1,
-        index_root=index_root,
-        engine=engine,
-        semantic_space=object(),
-        image_embedder=lambda _paths: None,
-        authorize_source=lambda _entry: True,
-    )
+    common = {
+        "index_root": index_root,
+        "engine": engine,
+        "semantic_space": object(),
+        "image_embedder": lambda _paths: None,
+        "authorize_source": lambda _entry: True,
+    }
+    multi_source_index.index_multi_source_manifest(m1, **common)
     assert multi_source_index._read_manifest_binding(index_root)["binding_epoch"] == 1
 
-    # Stale expected_binding_epoch rejected by index_multi_source_manifest.
     with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
-        multi_source_index.index_multi_source_manifest(
-            m2,
-            index_root=index_root,
-            engine=engine,
-            semantic_space=object(),
-            image_embedder=lambda _paths: None,
-            authorize_source=lambda _entry: True,
-            expected_binding_epoch=0,
-        )
+        multi_source_index.index_multi_source_manifest(m2, **common, expected_binding_epoch=0)
 
-    # Stale expected_binding_epoch rejected by reconcile_multi_source_index.
     monkeypatch.setattr(
         "persistent_local_index.indexer.remove_source_location",
         lambda *_args: SimpleNamespace(removed=True),
     )
     with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
         multi_source_lifecycle.reconcile_multi_source_index(
-            m1,
-            m2,
-            index_root=index_root,
-            engine=engine,
-            semantic_space=object(),
-            image_embedder=lambda _paths: None,
-            authorize_source=lambda _entry: True,
-            expected_binding_epoch=0,
+            m1, m2, **common, expected_binding_epoch=0
         )
 
-    # Stale expected_binding_epoch rejected by resume_multi_source_reconciliation.
     with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
         resume_multi_source_reconciliation(
-            tmp_path / "resume.json",
-            m1,
-            m2,
-            index_root=index_root,
-            engine=engine,
-            semantic_space=object(),
-            image_embedder=lambda _paths: None,
-            authorize_source=lambda _entry: True,
-            expected_binding_epoch=0,
+            tmp_path / "resume.json", m1, m2, **common, expected_binding_epoch=0
         )
 
-    # Simulate an advisory-lock-bypassing writer advancing the binding mid-run.
+
+def test_index_entrypoint_detects_out_of_band_binding_overwrite(tmp_path: Path) -> None:
+    index_root = tmp_path / "index"
+    m1 = _make_manifest(tmp_path, "c1.mp4", b"c1", "r1")
+    m2 = _make_manifest(tmp_path, "c2.mp4", b"c2", "r2")
+    multi_source_index.index_multi_source_manifest(
+        m1,
+        index_root=index_root,
+        engine=_StubEngine(),
+        semantic_space=object(),
+        image_embedder=lambda _paths: None,
+        authorize_source=lambda _entry: True,
+    )
+
     def rogue_advance(_path: Path) -> None:
-        binding_path = index_root / multi_source_index._MANIFEST_BINDING
         rogue = {
             "schema_version": multi_source_index._MANIFEST_BINDING_SCHEMA_V2,
             "manifest_digest": "f" * 64,
@@ -399,19 +384,19 @@ def test_entrypoints_enforce_epoch_cas_and_detect_out_of_band_overwrite(
             "space_id": "space-1",
             "binding_epoch": 99,
         }
-        binding_path.write_text(json.dumps(rogue), encoding="utf-8")
+        (index_root / multi_source_index._MANIFEST_BINDING).write_text(
+            json.dumps(rogue), encoding="utf-8"
+        )
 
-    rogue_engine = _StubEngine(on_index=rogue_advance)
     with pytest.raises(ValueError, match="MULTI_SOURCE_BINDING_EPOCH_CONFLICT"):
         multi_source_index.index_multi_source_manifest(
             m2,
             index_root=index_root,
-            engine=rogue_engine,
+            engine=_StubEngine(on_index=rogue_advance),
             semantic_space=object(),
             image_embedder=lambda _paths: None,
             authorize_source=lambda _entry: True,
         )
-    # Rogue epoch 99 was NOT overwritten by the stale writer.
     assert multi_source_index._read_manifest_binding(index_root)["binding_epoch"] == 99
 
 
