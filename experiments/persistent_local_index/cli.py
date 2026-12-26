@@ -17,6 +17,7 @@ from typing import Sequence
 
 from persistent_local_index.embedding import (
     DeferredEncoder,
+    V1LoadBinding,
     assert_session_matches_space,
     embed_images as _embed_images,
     embed_texts as _embed_texts,
@@ -167,7 +168,7 @@ def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
             checked_root,
             weights_sha256,
             device=checked_device,
-            expected_space=expected_space,
+            profile=V1LoadBinding(expected_space=expected_space),
         ),
     )
     _assert_opened_session_matches_space(handle.runtime, expected_space, is_siglip2=is_siglip2)

@@ -15,22 +15,31 @@ from __future__ import annotations
 
 import hashlib
 import inspect
-import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Sequence
 
 import numpy as np
 
 from persistent_local_index.model_space import (
     EMBEDDING_DIM,
-    EMBEDDING_DTYPE,
-    SemanticSpace,
     TEXT_PREPROCESSING_CONTRACT,
     TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64,
-    VECTOR_NORMALIZATION,
-    digest_image_preprocessing_assets,
-    digest_processor_assets,
+)
+from persistent_local_index.siglip_provenance import (
+    LocalSiglipProvenance,
+    SiglipIdentitySpec,
+    TEXT_MAX_LENGTH,
+    TEXT_PADDING,
+    V1LoadBinding,
+    assert_session_matches_space,
+    bind_v1_identity_and_profile,
+    build_verified_siglip_space,
+    read_v1_assets,
+    resolve_adapter_config_dimension,
+    resolve_config_file_dimension,
+    resolve_session_dimension,
+    unwrap_v1_binding,
 )
 
 _SUPPORTED_DEVICES = ("cpu", "mps")
@@ -57,39 +66,6 @@ def is_deferred_encoder(value: object) -> bool:
         return not inspect.signature(value).parameters
     except (TypeError, ValueError):
         return False
-
-#: `padding="max_length"` is SigLIP's trained text contract, not a preference.
-#: The preserved spike showed that omitting it produced 7/7 MISS on a real source.
-TEXT_PADDING = "max_length"
-
-#: SigLIP's trained text token window; explicit truncation prevents >64-token
-#: queries from silently overflowing or raising positional-embedding errors.
-TEXT_MAX_LENGTH = 64
-
-
-@dataclass(frozen=True)
-class LocalSiglipProvenance:
-    """Verified local asset provenance captured outside frozen ``src/gate0``.
-
-    ``config_dimension`` records the dimension declared by model configuration
-    when present (or ``None`` on synthetic doubles without config metadata).
-    It is kept distinct from ``LocalSiglipSession.observed_output_dimension``,
-    which is populated only after runtime output rows are validated.
-    """
-
-    model_root: str
-    weights_sha256: str
-    processor_digest: str
-    image_preprocessing_digest: str
-    dimension: int
-    config_dimension: int | None = None
-    model_identity: str | None = None
-    frozen_revision: str | None = None
-    profile_id: str | None = None
-    text_preprocessing_contract: str = TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64
-    text_padding: str = TEXT_PADDING
-    text_max_length: int = TEXT_MAX_LENGTH
-    text_truncation: bool = True
 
 
 @dataclass
@@ -206,369 +182,25 @@ def _move_adapter_to_mps(adapter: Any, device: str) -> None:
     adapter.device = "mps"
 
 
-_SUBCONFIG_DIM_ATTRS = ("projection_size", "projection_dim", "hidden_size")
-_TOPLEVEL_DIM_ATTRS = ("projection_dim", "projection_size", "hidden_size")
-
-
-def _validate_positive_int(value: Any) -> int:
-    if isinstance(value, bool):
-        raise ValueError(f"INVALID_MODEL_CONFIG_DIMENSION:{value!r}")
-    if not isinstance(value, int):
-        raise ValueError(f"INVALID_MODEL_CONFIG_DIMENSION:{value!r}")
-    if value <= 0:
-        raise ValueError(f"INVALID_MODEL_CONFIG_DIMENSION:{value!r}")
-    return value
-
-
-def _extract_config_dim(config: Any, attrs: tuple[str, ...]) -> int | None:
-    if config is None:
-        return None
-    for attr in attrs:
-        value = getattr(config, attr, None)
-        if value is not None:
-            return _validate_positive_int(value)
-    return None
-
-
-def _merge_modality_dims(vision_dim: int | None, text_dim: int | None) -> int | None:
-    if vision_dim is None:
-        return text_dim
-    if text_dim is None:
-        return vision_dim
-    if vision_dim != text_dim:
-        raise ValueError(
-            f"MODEL_CONFIG_DIMENSION_MISMATCH:vision={vision_dim}:text={text_dim}"
-        )
-    return vision_dim
-
-
-def _extract_mapping_dim(
-    config: Mapping[str, Any] | None, attrs: tuple[str, ...]
-) -> int | None:
-    if not isinstance(config, Mapping):
-        return None
-    for attr in attrs:
-        value = config.get(attr)
-        if value is not None:
-            return _validate_positive_int(value)
-    return None
-
-
-def resolve_config_file_dimension(model_root: Path) -> int | None:
-    """Derive declared embedding dimension from ``model_root/config.json`` if valid JSON.
-
-    Returns ``None`` when ``config.json`` is absent, non-JSON synthetic stub
-    bytes, or does not declare dimension keys. Fails closed on invalid or
-    mismatched vision/text config dimensions.
-    """
-    config_path = Path(model_root) / "config.json"
-    if not config_path.is_file():
-        return None
-    try:
-        payload = json.loads(config_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, ValueError):
-        return None
-    if not isinstance(payload, Mapping):
-        return None
-    vision_dim = _extract_mapping_dim(payload.get("vision_config"), _SUBCONFIG_DIM_ATTRS)
-    text_dim = _extract_mapping_dim(payload.get("text_config"), _SUBCONFIG_DIM_ATTRS)
-    modality_dim = _merge_modality_dims(vision_dim, text_dim)
-    if modality_dim is not None:
-        return modality_dim
-    return _extract_mapping_dim(payload, _TOPLEVEL_DIM_ATTRS)
-
-
-def _resolve_adapter_config_dimension(adapter: Any) -> int | None:
-    """Derive declared embedding dimension from ``adapter.model.config`` when present."""
-    model = getattr(adapter, "model", None)
-    config = getattr(model, "config", None)
-    if config is None:
-        return None
-
-    vision_dim = _extract_config_dim(
-        getattr(config, "vision_config", None), _SUBCONFIG_DIM_ATTRS
-    )
-    text_dim = _extract_config_dim(
-        getattr(config, "text_config", None), _SUBCONFIG_DIM_ATTRS
-    )
-    modality_dim = _merge_modality_dims(vision_dim, text_dim)
-    if modality_dim is not None:
-        return modality_dim
-    return _extract_config_dim(config, _TOPLEVEL_DIM_ATTRS)
-
-
-def _merge_config_dimensions(file_dim: int | None, adapter_dim: int | None) -> int | None:
-    if file_dim is None:
-        return adapter_dim
-    if adapter_dim is None:
-        return file_dim
-    if file_dim != adapter_dim:
-        raise ValueError(
-            f"MODEL_CONFIG_DIMENSION_MISMATCH:config_file={file_dim}:adapter={adapter_dim}"
-        )
-    return file_dim
-
-
-def _resolve_embedding_dimension(adapter: Any) -> int:
-    """Derive embedding dimension from ``adapter.model.config`` when present.
-
-    Falls back to ``EMBEDDING_DIM`` only for synthetic doubles without config
-    dimension metadata. Fails closed on invalid or mismatched vision/text
-    dimensions.
-    """
-    config_dim = _resolve_adapter_config_dimension(adapter)
-    return EMBEDDING_DIM if config_dim is None else config_dim
-
-
-def _validate_optional_nonempty(value: str | None, error_code: str) -> str | None:
-    if value is None:
-        return None
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(error_code)
-    return value
-
-
-@dataclass(frozen=True)
-class _V1AssetDigests:
-    weights_sha256: str
-    processor_digest: str
-    image_preprocessing_digest: str
-    config_dimension: int | None
-
-
-def _validate_v1_profile_checks(profile: Any, assets: _V1AssetDigests) -> None:
-    from .model_profile import validate_model_profile
-
-    validate_model_profile(profile)
-    checks = (
-        (profile.family == "siglip", "MODEL_PROFILE_UNSUPPORTED:family"),
-        (profile.weights_sha256 == assets.weights_sha256, "MODEL_PROFILE_WEIGHTS_MISMATCH"),
-        (profile.processor_digest == assets.processor_digest, "MODEL_PROFILE_PROCESSOR_DIGEST_MISMATCH"),
-        (
-            profile.image_preprocessing_digest == assets.image_preprocessing_digest,
-            "MODEL_PROFILE_IMAGE_PREPROCESSING_DIGEST_MISMATCH",
-        ),
-        (
-            profile.text_preprocessing_contract == TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64,
-            "MODEL_PROFILE_TEXT_CONTRACT_MISMATCH",
-        ),
-    )
-    for ok, error_code in checks:
-        if not ok:
-            raise ValueError(error_code)
-
-
-def _check_optional_match(actual: object | None, expected: object, error_code: str) -> None:
-    if actual is not None and actual != expected:
-        raise ValueError(error_code)
-
-
-def _bind_v1_identity_and_profile(
-    assets: _V1AssetDigests,
-    profile: Any,
-    *,
-    model_identity: str | None = None,
-    frozen_revision: str | None = None,
-) -> tuple[str | None, str | None, str | None, int | None]:
-    checked_identity = _validate_optional_nonempty(model_identity, "MODEL_IDENTITY_INVALID")
-    checked_revision = _validate_optional_nonempty(frozen_revision, "MODEL_REVISION_INVALID")
-    if profile is None:
-        return checked_identity, checked_revision, None, None
-    _validate_v1_profile_checks(profile, assets)
-    _check_optional_match(checked_identity, profile.model_id, "MODEL_IDENTITY_MISMATCH")
-    _check_optional_match(checked_revision, profile.frozen_revision, "MODEL_REVISION_MISMATCH")
-    _check_optional_match(
-        assets.config_dimension,
-        profile.embedding_dim,
-        f"MODEL_PROFILE_DIMENSION_MISMATCH:profile={profile.embedding_dim}:config={assets.config_dimension}",
-    )
-    return profile.model_id, profile.frozen_revision, profile.profile_id, profile.embedding_dim
-
-
-def _read_v1_assets(model_root: Path, expected_weights_sha256: str) -> _V1AssetDigests:
-    return _V1AssetDigests(
-        weights_sha256=expected_weights_sha256,
-        processor_digest=digest_processor_assets(model_root),
-        image_preprocessing_digest=digest_image_preprocessing_assets(model_root),
-        config_dimension=resolve_config_file_dimension(model_root),
-    )
-
-
-def build_verified_siglip_space(
+def _load_v1_session(
     model_root: Path,
     expected_weights_sha256: str,
-    *,
-    model_identity: str | None = None,
-    frozen_revision: str | None = None,
-    profile: Any = None,
-) -> SemanticSpace:
-    """Build an authoritative V1 ``SemanticSpace`` from independently supplied identity/profile.
-
-    Identity is sourced strictly from caller-supplied ``model_identity``/``frozen_revision``
-    (and/or validated ``ModelProfile``) plus verified on-disk assets—never reconstructed from
-    a candidate runtime session. Uses ``TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64`` so
-    truncated preprocessing is never assigned the historical ``padding=max_length`` identity.
-    """
-    root = Path(model_root)
-    if not root.is_absolute():
-        raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
-    _verify_session_weights(root, expected_weights_sha256)
-    assets = _read_v1_assets(root, expected_weights_sha256)
-    bound_identity, bound_revision, _, profile_dim = _bind_v1_identity_and_profile(
-        assets,
-        profile,
-        model_identity=model_identity,
-        frozen_revision=frozen_revision,
-    )
-    if bound_identity is None:
-        raise ValueError("MODEL_IDENTITY_REQUIRED")
-    if bound_revision is None:
-        raise ValueError("MODEL_REVISION_REQUIRED")
-    target_dim = _resolve_declared_space_dimension(profile_dim, assets.config_dimension)
-    return SemanticSpace(
-        model_identity=bound_identity,
-        frozen_revision=bound_revision,
-        weights_sha256=expected_weights_sha256,
-        processor_digest=assets.processor_digest,
-        image_preprocessing_digest=assets.image_preprocessing_digest,
-        text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64,
-        embedding_dim=target_dim,
-        dtype=EMBEDDING_DTYPE,
-        normalization=VECTOR_NORMALIZATION,
-    )
-
-
-def _resolve_declared_space_dimension(
-    profile_dim: int | None,
-    config_dimension: int | None,
-) -> int:
-    target_dim = EMBEDDING_DIM if profile_dim is None else profile_dim
-    if config_dimension is not None and config_dimension != target_dim:
-        raise ValueError(
-            f"MODEL_CONFIG_DIMENSION_MISMATCH:expected={target_dim}:config={config_dimension}"
-        )
-    return target_dim
-
-
-def _coalesce_dimension(primary: int | None, secondary: int | None) -> int:
-    if primary is not None:
-        return primary
-    if secondary is not None:
-        return secondary
-    return EMBEDDING_DIM
-
-
-def _assert_optional_dim_matches(field: str, actual: int | None, expected: int) -> None:
-    if actual is None:
-        return
-    if actual != expected:
-        raise ValueError(
-            f"SESSION_SPACE_MISMATCH:{field}:expected={expected!r}:actual={actual!r}"
-        )
-
-
-def assert_session_matches_space(session: Any, expected_space: SemanticSpace) -> None:
-    """Fail closed unless a ``LocalSiglipSession`` matches an independently sourced space."""
-    if not isinstance(session, LocalSiglipSession):
-        raise ValueError("SESSION_PROVENANCE_MISSING")
-    prov = session.provenance
-    if not isinstance(prov, LocalSiglipProvenance):
-        raise ValueError("SESSION_PROVENANCE_MISSING")
-    checks: tuple[tuple[str, object, object], ...] = (
-        ("model_identity", expected_space.model_identity, prov.model_identity),
-        ("frozen_revision", expected_space.frozen_revision, prov.frozen_revision),
-        ("weights_sha256", expected_space.weights_sha256, prov.weights_sha256),
-        ("processor_digest", expected_space.processor_digest, prov.processor_digest),
-        (
-            "image_preprocessing_digest",
-            expected_space.image_preprocessing_digest,
-            prov.image_preprocessing_digest,
-        ),
-        (
-            "text_preprocessing_contract",
-            expected_space.text_preprocessing_contract,
-            prov.text_preprocessing_contract,
-        ),
-        ("embedding_dim", expected_space.embedding_dim, session.dimension),
-        ("provenance_dimension", expected_space.embedding_dim, prov.dimension),
-        ("dtype", EMBEDDING_DTYPE, expected_space.dtype),
-        ("normalization", VECTOR_NORMALIZATION, expected_space.normalization),
-    )
-    for field, expected, actual in checks:
-        if actual != expected:
-            raise ValueError(
-                f"SESSION_SPACE_MISMATCH:{field}:expected={expected!r}:actual={actual!r}"
-            )
-    _assert_optional_dim_matches(
-        "config_dimension", prov.config_dimension, expected_space.embedding_dim
-    )
-    _assert_optional_dim_matches(
-        "observed_output_dimension",
-        session.observed_output_dimension,
-        expected_space.embedding_dim,
-    )
-
-
-def _resolve_session_dimension(
-    file_config_dim: int | None,
-    adapter_config_dim: int | None,
-    profile_dim: int | None,
-) -> tuple[int | None, int]:
-    config_dimension = _merge_config_dimensions(file_config_dim, adapter_config_dim)
-    if profile_dim is not None and config_dimension is not None:
-        if config_dimension != profile_dim:
-            raise ValueError(
-                f"MODEL_PROFILE_DIMENSION_MISMATCH:profile={profile_dim}:config={config_dimension}"
-            )
-    return config_dimension, _coalesce_dimension(config_dimension, profile_dim)
-
-
-def load_session(
-    model_root: Path,
-    expected_weights_sha256: str,
-    *,
     device: str,
-    profile: Any = None,
-    expected_space: SemanticSpace | None = None,
-) -> LocalSiglipSession | Any:
-    """Load the frozen local model for an explicitly requested device.
-
-    The weights digest, required local processor/preprocessing assets, and any
-    independently supplied ``profile`` / ``expected_space`` bindings are verified
-    *before* any model load is attempted, so a wrong, incomplete, or
-    substituted checkpoint fails closed and cheaply.
-
-    Supports loading via authentic SigLIP2 session when requested or when
-    model_root / profile / weights indicate SigLIP2 Base, while preserving
-    existing V1 LocalSiglipSession and Gate-0 adapter loading.
-    """
-    device = require_device(device)
-    model_root = Path(model_root)
-    if not model_root.is_absolute():
-        raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
-    weights_stat = _verify_session_weights(model_root, expected_weights_sha256)
-    if _is_siglip2_session_target(model_root, expected_weights_sha256, profile):
-        from .local_model import _VerifiedOpenTarget
-
-        target = _VerifiedOpenTarget(
-            model_root=model_root,
-            weights_sha256=expected_weights_sha256,
-            device=device,
-            weights_stat=weights_stat,
-        )
-        return _open_siglip2_session(target, profile)
-    assets = _read_v1_assets(model_root, expected_weights_sha256)
-    space_identity = expected_space.model_identity if expected_space is not None else None
-    space_revision = expected_space.frozen_revision if expected_space is not None else None
-    bound_identity, bound_revision, profile_id, profile_dim = _bind_v1_identity_and_profile(
-        assets,
-        profile,
-        model_identity=space_identity,
-        frozen_revision=space_revision,
+    binding: Any,
+) -> LocalSiglipSession:
+    profile, expected_space = unwrap_v1_binding(binding)
+    assets = read_v1_assets(model_root, expected_weights_sha256)
+    identity = (
+        SiglipIdentitySpec(expected_space.model_identity, expected_space.frozen_revision)
+        if expected_space is not None
+        else None
+    )
+    bound_identity, bound_revision, profile_id, profile_dim = bind_v1_identity_and_profile(
+        assets, profile, identity
     )
     adapter = _load_adapter(model_root, expected_weights_sha256)
-    adapter_config_dim = _resolve_adapter_config_dimension(adapter)
-    config_dimension, dimension = _resolve_session_dimension(
+    adapter_config_dim = resolve_adapter_config_dimension(adapter)
+    config_dimension, dimension = resolve_session_dimension(
         assets.config_dimension, adapter_config_dim, profile_dim
     )
     _move_adapter_to_mps(adapter, device)
@@ -593,6 +225,43 @@ def load_session(
     if expected_space is not None:
         assert_session_matches_space(session, expected_space)
     return session
+
+
+def load_session(
+    model_root: Path,
+    expected_weights_sha256: str,
+    *,
+    device: str,
+    profile: Any = None,
+) -> LocalSiglipSession | Any:
+    """Load the frozen local model for an explicitly requested device.
+
+    The weights digest, required local processor/preprocessing assets, and any
+    independently supplied ``profile`` / ``V1LoadBinding`` bindings are verified
+    *before* any model load is attempted, so a wrong, incomplete, or
+    substituted checkpoint fails closed and cheaply.
+
+    Supports loading via authentic SigLIP2 session when requested or when
+    model_root / profile / weights indicate SigLIP2 Base, while preserving
+    existing V1 LocalSiglipSession and Gate-0 adapter loading.
+    """
+    device = require_device(device)
+    model_root = Path(model_root)
+    if not model_root.is_absolute():
+        raise ValueError("MODEL_PATH_MUST_BE_ABSOLUTE")
+    weights_stat = _verify_session_weights(model_root, expected_weights_sha256)
+    resolved_profile, _ = unwrap_v1_binding(profile)
+    if _is_siglip2_session_target(model_root, expected_weights_sha256, resolved_profile):
+        from .local_model import _VerifiedOpenTarget
+
+        target = _VerifiedOpenTarget(
+            model_root=model_root,
+            weights_sha256=expected_weights_sha256,
+            device=device,
+            weights_stat=weights_stat,
+        )
+        return _open_siglip2_session(target, resolved_profile)
+    return _load_v1_session(model_root, expected_weights_sha256, device, profile)
 
 
 def _pooled_rows(output) -> np.ndarray:
@@ -771,9 +440,11 @@ def embed_texts(session: Any, texts: Sequence[str]) -> np.ndarray:
 __all__ = [
     "LocalSiglipProvenance",
     "LocalSiglipSession",
+    "SiglipIdentitySpec",
     "TEXT_MAX_LENGTH",
     "TEXT_PREPROCESSING_CONTRACT",
     "TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64",
+    "V1LoadBinding",
     "assert_session_matches_space",
     "build_fake_profile_runtime",
     "build_verified_siglip_space",
