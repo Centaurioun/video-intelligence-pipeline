@@ -60,8 +60,12 @@ jobs:
           git cat-file -e d3d7a4611e375317e651049bceb345fe0d879744
           git cat-file -e bf7e68e856cc64ddc5ca86be8172331320f77e74
 
+      - name: Ensure FFmpeg and FFprobe are available
+        uses: ./.github/actions/ensure-ffmpeg
+
       - name: Run the complete broad Gate-0 synthetic suite
         env:
           PYTHONPATH: src:experiments:scripts
+          VIP_REQUIRE_FFMPEG: '1'
         run: |
-          python -m pytest -q tests/gate0
+          python -m pytest -q -rs tests/gate0

@@ -32,11 +32,15 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: Ensure FFmpeg and FFprobe are available
+        uses: ./.github/actions/ensure-ffmpeg
+
       - name: Run generated-only VIP portfolio regressions
         env:
           PYTHONPATH: src:experiments:scripts
+          VIP_REQUIRE_FFMPEG: '1'
         run: |
-          python -m pytest -q \
+          python -m pytest -q -rs \
             tests/contracts/test_reels_shared_contracts.py \
             tests/contracts/test_mega_goal_historical_compatibility.py \
             tests/retrieval_quality/test_ai_panel_review.py \
