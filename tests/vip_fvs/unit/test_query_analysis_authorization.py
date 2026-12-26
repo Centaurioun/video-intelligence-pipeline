@@ -250,7 +250,6 @@ def test_preflight_authorization_rejects_missing_tampered_revoked_expired_locali
 
     for fields, code in [
         ({"revoked": True}, "QUERY_ANALYSIS_AUTHORIZATION_REVOKED"),
-        ({"local_only": None}, "QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED"),
         ({"expires_at": "2020-01-01T00:00:00+00:00"}, "QUERY_ANALYSIS_AUTHORIZATION_EXPIRED"),
         ({"allowed_stages": ("decode", "embed", "index", "probe")}, "QUERY_ANALYSIS_OPERATION_SCOPE_MISMATCH"),
         ({"allowed_stages": ("decode", "embed", "index", "probe", "retrieve", "refine")}, "QUERY_ANALYSIS_OPERATION_SCOPE_MISMATCH"),
@@ -258,6 +257,12 @@ def test_preflight_authorization_rejects_missing_tampered_revoked_expired_locali
         auth = _authorization(scope, **fields)
         with pytest.raises(ValueError, match=code):
             authorization_module.preflight_query_analysis_authorization(auth, preflight)
+
+    local_none = _authorization(scope)
+    object.__setattr__(local_none, "local_only", None)
+    object.__setattr__(local_none, "record_digest", authorization_module._loaded_authorization_record_digest(local_none))
+    with pytest.raises(ValueError, match="QUERY_ANALYSIS_EXACT_SCOPE_REQUIRED"):
+        authorization_module.preflight_query_analysis_authorization(local_none, preflight)
 
     local_false = _authorization(scope)
     object.__setattr__(local_false, "local_only", False)

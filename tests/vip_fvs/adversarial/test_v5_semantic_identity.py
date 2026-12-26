@@ -120,11 +120,13 @@ def test_post_runtime_owner_check_requires_canonical_semantic_space_id(tmp_path:
     values["runtime_root"] = tmp_path / "runtime"
     values["index_root"] = request.index_root
     values["output_root"] = request.output_root
+    from vip_fvs.pilot_authorization import canonical_record_digest
     values.update(
-        authorization_id="auth-v5", record_digest="record", policy_digest="1" * 64,
+        authorization_id="auth-v5", policy_digest="1" * 64,
         scope_digest="2" * 64, index_digest=values["index_digest"],
     )
     auth = SimpleNamespace(**values)
+    auth.record_digest = canonical_record_digest(auth)
     common = dict(
         authorization=auth, source_path=request.source_path, source_revision_id=request.source_revision_id,
         query=request.query, model_root=tmp_path / "model", model_identity=space.model_identity,

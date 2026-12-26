@@ -35,6 +35,7 @@ from ._real_source_validation import (
 )
 from .corpus_admission import AdmissionBinding, SyntheticPreflightContext
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
+from .pilot_authorization import canonical_index_digest, canonical_query_digest
 from persistent_local_index.model_space import semantic_space_id
 from .real_source_probe import (DEFAULT_PROBE_TIMEOUT_SECONDS, RealSourceProbeBinding,
                                 assert_source_unchanged, probe_real_source)
@@ -383,13 +384,13 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                            "refinement_policy_ref": str(_value(request.authorization, "refinement_policy_ref", request.policy_identity)),
                            "policy_digest": str(_value(request.authorization, "policy_digest", _sha({"policy": request.policy_identity}))),
                            "scope_digest": str(_value(request.authorization, "scope_digest", _sha({"source": probe.source_sha256})))},
-        "query": {"query_id": f"query:{request.attempt_id}", "text": request.query, "digest": _sha(request.query)},
+        "query": {"query_id": f"query:{request.attempt_id}", "text": request.query, "digest": canonical_query_digest(request.query)},
         "generation": {"attempt_id": request.attempt_id, "generation_id": retrieved_generation_id,
                         "semantic_space_id": retrieved_space_id,
                         "model_identity": model_identity, "model_revision": str(getattr(semantic_space, "frozen_revision", retrieved_generation_id)),
                         "weights_digest": str(getattr(semantic_space, "weights_sha256", "0" * 64)),
                         "processor_digest": str(getattr(semantic_space, "processor_digest", "0" * 64)),
-                        "index_ref": str(request.index_root), "index_digest": _sha(str(request.index_root)),
+                        "index_ref": str(request.index_root), "index_digest": canonical_index_digest(request.index_root),
                         "input_digest": probe.source_sha256},
         "candidate": candidate, "refinement": refinement,
         "presentation": _display_presentation(source_pts, tb),

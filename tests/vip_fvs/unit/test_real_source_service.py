@@ -633,3 +633,74 @@ def test_verified_authoritative_refinement_scope_rejects_invalid_fields(
     measured.update(changes)
     with pytest.raises(RealSourcePreparationRefusal, match=f"^{expected_refusal}$"):
         service._verified_authoritative_refinement_scope(measured, probe, interval)
+
+
+def test_validate_prepare_authorization_agrees_on_symlinked_and_relative_index_root(tmp_path, monkeypatch):
+    from vip_fvs.pilot_authorization import canonical_index_digest
+    from vip_fvs.real_source_service import _validate_prepare_authorization
+
+    source = _source(tmp_path)
+    runtime = _runtime()
+    real_index = tmp_path / "real-index"
+    real_index.mkdir()
+    symlink_index = tmp_path / "index-link"
+    symlink_index.symlink_to(real_index, target_is_directory=True)
+    output = tmp_path / "out"
+    auth = _auth(source, real_index, output, runtime)
+
+    # Symlinked index_root must pass both require_prepare_authorization and _validate_prepare_authorization
+    symlink_request = RealSourceRequest(
+        source_path=source,
+        query="target phrase",
+        authorization=auth,
+        runtime=runtime,
+        index_root=symlink_index,
+        output_root=output,
+        run_dir=tmp_path / "run",
+        source_revision_id="rev-generated-1",
+        attempt_id="attempt-symlink-index",
+        model_root=tmp_path / "model",
+        source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000,
+        max_store_bytes=2_000_000,
+    )
+    _validate_prepare_authorization(symlink_request, source)
+
+    # Relative index_root must also pass both checks
+    monkeypatch.chdir(tmp_path)
+    relative_request = replace(symlink_request, index_root=Path("real-index"), attempt_id="attempt-relative-index")
+    _validate_prepare_authorization(relative_request, source)
+    assert canonical_index_digest(Path("real-index")) == auth.index_digest
+    assert canonical_index_digest(symlink_index) == auth.index_digest
+
+
+@pytest.mark.parametrize("query", ["target phrase", "café", " red kite "])
+def test_validate_prepare_authorization_uses_unified_query_digest(tmp_path, query):
+    from vip_fvs.pilot_authorization import canonical_query_digest, canonical_record_digest
+    from vip_fvs.real_source_service import _validate_prepare_authorization
+
+    source = _source(tmp_path)
+    runtime = _runtime()
+    index = tmp_path / "index"
+    output = tmp_path / "out"
+    base_auth = _auth(source, index, output, runtime, query="target phrase")
+    auth = replace(base_auth, query_digest=canonical_query_digest(query))
+    auth = replace(auth, record_digest=canonical_record_digest(auth))
+
+    request = RealSourceRequest(
+        source_path=source,
+        query=query,
+        authorization=auth,
+        runtime=runtime,
+        index_root=index,
+        output_root=output,
+        run_dir=tmp_path / "run",
+        source_revision_id="rev-generated-1",
+        attempt_id="attempt-query-digest",
+        model_root=tmp_path / "model",
+        source_snapshot_root=tmp_path / "snapshot-store",
+        max_source_bytes=1_000_000,
+        max_store_bytes=2_000_000,
+    )
+    _validate_prepare_authorization(request, source)
+

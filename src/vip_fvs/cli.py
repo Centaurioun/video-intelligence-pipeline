@@ -1354,6 +1354,7 @@ def _handle_synthetic_analyze_local(args: Any) -> int:
     """Execute SYNTHETIC-mode ``analyze-local`` and emit one JSON line."""
     from persistent_local_index.model_space import semantic_space_id
     from .core_analysis import CoreAnalysisRefusal, _preflight_report_target
+    from .pilot_authorization import canonical_query_digest
     from .query_analysis_authorization import (
         load_synthetic_fixture_grant,
         require_synthetic_fixture_grant,
@@ -1370,9 +1371,7 @@ def _handle_synthetic_analyze_local(args: Any) -> int:
         raise CoreAnalysisRefusal("SYNTHETIC_FIXTURE_GRANT_REQUIRED")
     runtime = _fake_runtime()
     grant = load_synthetic_fixture_grant(Path(args.provenance))
-    query_digest = hashlib.sha256(
-        json.dumps(args.query.strip(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
+    query_digest = canonical_query_digest(args.query)
     grant_scope = {
         "occurrence_id": grant.occurrence_id, "authorization_id": grant.authorization_id,
         "source_locator": str(source), "source_revision_id": args.source_revision_id,

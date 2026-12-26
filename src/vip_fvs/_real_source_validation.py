@@ -13,6 +13,11 @@ from persistent_local_index.model_space import semantic_space_id
 
 from ._real_source_temporal import _locator_timebase, _refuse, _value
 from .corpus_admission import CorpusAdmissionError, require_synthetic_preflight
+from .pilot_authorization import (
+    canonical_index_digest,
+    canonical_query_digest,
+    canonical_record_digest,
+)
 from .real_source_probe import RealSourceProbeBinding
 
 _HEX64_RE = re.compile(r"[0-9a-f]{64}")
@@ -57,37 +62,7 @@ def _is_finite_score(value: Any) -> bool:
 
 def _loaded_authorization_record_digest(auth: Any) -> str:
     """Reconstruct canonical SHA-256 record digest over PilotAuthorization fields."""
-    body: dict[str, Any] = {
-        "source_path": str(auth.source_path),
-        "source_sha256": auth.source_sha256,
-        "purpose": auth.purpose,
-        "model_root": str(auth.model_root),
-        "model_revision": auth.model_revision,
-        "weights_sha256": auth.weights_sha256,
-        "runtime_root": str(auth.runtime_root),
-        "index_root": str(auth.index_root),
-        "output_root": str(auth.output_root),
-        "allowed_stages": list(auth.allowed_stages),
-        "authorization_id": auth.authorization_id,
-        "source_revision_id": auth.source_revision_id,
-        "query_digest": auth.query_digest,
-        "semantic_space_id": auth.semantic_space_id,
-        "model_identity": auth.model_identity,
-        "index_digest": auth.index_digest,
-        "local_only": auth.local_only,
-        "expires_at": auth.expires_at,
-        "revoked": auth.revoked,
-        "selected_stream_index": auth.selected_stream_index,
-        "policy_digest": auth.policy_digest,
-        "scope_digest": auth.scope_digest,
-    }
-    sep_ref = getattr(auth, "corpus_separation_ref", None)
-    schema_version = getattr(auth, "schema_version", None)
-    if sep_ref is not None or schema_version is not None:
-        body["corpus_separation_ref"] = auth.corpus_separation_ref
-        body["schema_version"] = auth.schema_version
-    raw = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
+    return canonical_record_digest(auth)
 
 
 def _synthetic_binding_auth_matches(binding: Any, revision_id: str) -> bool:
@@ -183,9 +158,9 @@ def _check_expected_auth_fields(auth: Any, request: Any, source: Path) -> None:
         "source_path": str(source.resolve()),
         "source_revision_id": request.source_revision_id,
         "source_sha256": _value(auth, "source_sha256", None),
-        "query_digest": _sha(request.query),
+        "query_digest": canonical_query_digest(request.query),
         "index_root": str(request.index_root.resolve()),
-        "index_digest": _sha(str(request.index_root)),
+        "index_digest": canonical_index_digest(request.index_root),
         "output_root": str(request.output_root.resolve()),
         "local_only": True,
     }
