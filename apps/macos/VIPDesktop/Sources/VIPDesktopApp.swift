@@ -2811,22 +2811,14 @@ final class DiscoveryModel: ObservableObject {
         }
         let settings = startupSettings
         let contextID = startupContextID
-        let hitPayload: [String: Any] = [
-            "library_id": libraryID,
-            "generation": generationID,
-            "occurrence_id": hit.occurrence_id,
-            "window_fingerprint": hit.window_fingerprint,
-            "score": hit.score,
-            "start_pts": hit.start_pts,
-            "end_pts_exclusive": hit.end_pts_exclusive,
-            "timebase_num": hit.timebase_num,
-            "timebase_den": hit.timebase_den,
-            "evidence_class": hit.evidence_class ?? "MATCHED",
-        ]
-        let box = BridgeRequestArgumentsBox([
-            "collection_id": collectionID,
-            "hit": hitPayload,
-        ])
+        let box = BridgeRequestArgumentsBox(
+            personalCollectionAddWindowArguments(
+                collectionID: collectionID,
+                libraryID: libraryID,
+                generationID: generationID,
+                hit: hit
+            )
+        )
         do {
             let data = try await Task.detached { [bridge] in
                 try await bridge.performOnIOWorker {

@@ -523,12 +523,13 @@ def _build_in_memory_hit_fixtures(ids: dict) -> tuple[object, dict, str]:
     from vip_fvs.media_presentation_contracts import HitKey
 
     query = "blue square"
+    query_sha = hashlib.sha256(query.encode("utf-8")).hexdigest()
     hit_key = HitKey(
-        query_id=f"personal:{ids['library_id']}",
-        query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest(),
+        query_id=f"q-{query_sha[:16]}",
+        query_sha256=query_sha,
         snapshot_sha256=ids["generation_sha"],
         compatibility_sha256=ids["video_gen_id"],
-        generation_id=ids["generation_sha"],
+        generation_id=ids["video_gen_id"],
         revision_id=ids["video_rev_id"],
         row_id=0,
         expected_ordinal=0,
@@ -557,6 +558,39 @@ def _build_in_memory_hit_fixtures(ids: dict) -> tuple[object, dict, str]:
     return hit_key, base_hit, query
 
 
+def _stage_in_memory_search_receipt(fake_service: object, ids: dict, base_hit: dict, query: str) -> str:
+    """Stage one server-owned search receipt on fake_service for deterministic provenance tests."""
+    from vip_fvs.personal_search_receipts import _SearchHitReceiptStore
+
+    query_sha = hashlib.sha256(query.encode("utf-8")).hexdigest()
+    receipt_store = _SearchHitReceiptStore()
+    staged_hit = {
+        "occurrence_id": ids["occurrence_id"],
+        "source_revision_id": ids["source_rev_id"],
+        "window_fingerprint": ids["window_fp"],
+        "start_pts": base_hit["start_pts"],
+        "end_pts_exclusive": base_hit["end_pts_exclusive"],
+        "timebase_num": base_hit["timebase_num"],
+        "timebase_den": base_hit["timebase_den"],
+        "rank": 1,
+        "score": base_hit["score"],
+    }
+    receipt_store.stage_search_result(
+        query,
+        {
+            "library_id": ids["library_id"],
+            "generation": ids["generation_sha"],
+            "query_id": f"q-{query_sha[:16]}",
+            "query_sha256": query_sha,
+            "generation_id": ids["video_gen_id"],
+            "compatibility_sha256": ids["video_gen_id"],
+            "hits": [staged_hit],
+        },
+    )
+    fake_service.resolve_search_receipt = receipt_store.resolve_receipt
+    return staged_hit["search_receipt"]
+
+
 def _build_in_memory_personal_collection_bridge(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> dict:
@@ -576,10 +610,18 @@ def _build_in_memory_personal_collection_bridge(
         lambda _index, _lid, _jobs: (manifest, identity, snapshot),
     )
     monkeypatch.setattr(
+        "vip_fvs.personal_library_publication.compatibility_digest",
+        lambda _identity: fixture["ids"]["video_gen_id"],
+    )
+    monkeypatch.setattr(
         "vip_fvs.personal_production.validate_identity",
         lambda _identity: None,
     )
 
+    hit_key, base_hit, query = _build_in_memory_hit_fixtures(fixture["ids"])
+    base_hit["search_receipt"] = _stage_in_memory_search_receipt(
+        fake_service, fixture["ids"], base_hit, query
+    )
     verifier = DeliveryWindowReferenceVerifier(fake_service)
     store = CollectionStore(
         fixture["state"] / "collections.sqlite3", window_reference_verifier=verifier
@@ -590,7 +632,6 @@ def _build_in_memory_personal_collection_bridge(
         library_management=fake_service,
         personal_workspace=workspace,
     )
-    hit_key, base_hit, query = _build_in_memory_hit_fixtures(fixture["ids"])
     return {
         "server": server,
         "verifier": verifier,

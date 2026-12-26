@@ -546,7 +546,19 @@ def test_18_audit_ledger_hash_chain_and_standalone_local_policy_session_e2e(tmp_
     )
     gen_id = _hex("gen-lp-1")
     rev_id = "11111111-2222-4333-8444-555555555555"
-    space_id = "space-lp-1"
+    from vip_fvs.video_retrieval import derive_video_space_id
+    space_dict = {
+        "schema_id": "vip07.video-space.v1",
+        "representation_kind": "VIDEO_WINDOW",
+        "model_identity": video_profile.model_identity,
+        "processor_identity": video_profile.processor_identity,
+        "encoder_contract_id": video_profile.encoder_contract_id,
+        "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
+        "dimension": 768,
+        "dtype": "<f4",
+        "normalization_tolerance": 1e-6,
+    }
+    space_id = derive_video_space_id(space_dict)
     source_sha = _hex("source-video-1")
     win_fp = _hex("win-lp-1")
     admission_sha = _hex("adm-lp-1")
@@ -694,16 +706,7 @@ def test_18_audit_ledger_hash_chain_and_standalone_local_policy_session_e2e(tmp_
         revision_id=rev_id,
         video_space_id=space_id,
         runtime_identity=video_profile.profile_fingerprint,
-        space=MappingProxyType({
-            "representation_kind": "VIDEO_WINDOW",
-            "model_identity": video_profile.model_identity,
-            "processor_identity": video_profile.processor_identity,
-            "encoder_contract_id": video_profile.encoder_contract_id,
-            "d01_fingerprint": "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
-            "dimension": 768,
-            "dtype": "<f4",
-            "normalization_tolerance": 1e-6,
-        }),
+        space=MappingProxyType(space_dict),
         policy=MappingProxyType({
             "window_construction_id": video_profile.window_construction_id,
             "sampling_policy_id": video_profile.sampling_policy_id,
