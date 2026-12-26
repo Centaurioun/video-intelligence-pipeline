@@ -5,7 +5,6 @@ from collections.abc import Mapping
 from dataclasses import asdict, replace
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -335,7 +334,9 @@ def _non_empty_str(value) -> bool:
     return type(value) is str and bool(value)
 
 
-def _has_unit_norm_tolerance(space) -> bool:
+def _has_unit_norm_tolerance(space, *, allow_none: bool = False) -> bool:
+    if space is None:
+        return allow_none
     if not isinstance(space, Mapping):
         return False
     tol = space.get("normalization_tolerance")
@@ -350,23 +351,29 @@ def _validate_personal_local_compatibility(identity, client) -> None:
         raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
     expected_space, _expected_policy, expected_runtime = production_profile()
     expected_space_id = _domain_sha(_VIDEO_SPACE_DOMAIN, canonical_json_bytes(expected_space))
-    if (identity.runtime_identity, identity.video_space_id) != (expected_runtime, expected_space_id):
-        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
-    if not _has_unit_norm_tolerance(getattr(identity, "space", None)):
+    index_checks = (
+        identity.runtime_identity,
+        identity.video_space_id,
+        _has_unit_norm_tolerance(getattr(identity, "space", None)),
+    )
+    if index_checks != (expected_runtime, expected_space_id, True):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
 
 
 def _validate_synthetic_compatibility(identity, client) -> None:
-    if getattr(getattr(client, "_release", None), "production_images", False):
-        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+    production_images = bool(getattr(getattr(client, "_release", None), "production_images", False))
     runtime_id = getattr(identity, "runtime_identity", None)
     space_id = getattr(identity, "video_space_id", None)
-    if not _non_empty_str(runtime_id) or not _non_empty_str(space_id):
+    index_checks = (
+        production_images,
+        _non_empty_str(runtime_id),
+        _non_empty_str(space_id),
+        _has_unit_norm_tolerance(getattr(identity, "space", None), allow_none=True),
+    )
+    if index_checks != (False, True, True, True):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
-    if getattr(identity, "space", None) is not None and not _has_unit_norm_tolerance(identity.space):
-        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
-    if (getattr(client, "runtime_identity", None) != runtime_id
-            or getattr(client, "video_space_id", None) != space_id):
+    client_ids = (getattr(client, "runtime_identity", None), getattr(client, "video_space_id", None))
+    if client_ids != (runtime_id, space_id):
         raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
 
 
@@ -384,13 +391,14 @@ def _validate_search_compatibility(identity, client) -> None:
 def _validated_matrix64(matrix, expected_rows: int):
     import numpy as np
 
-    if matrix.ndim != 2 or min(matrix.shape) == 0:
+    if matrix.ndim != 2:
         raise ValueError("LIBRARY_VECTOR_INVALID")
-    if matrix.shape[0] != expected_rows or not np.isfinite(matrix).all():
+    rows, cols = matrix.shape
+    if (rows, rows > 0, cols > 0, bool(np.isfinite(matrix).all())) != (expected_rows, True, True, True):
         raise ValueError("LIBRARY_VECTOR_INVALID")
     matrix64 = matrix.astype(np.float64)
     lengths = np.linalg.norm(matrix64, axis=1)
-    if not np.isfinite(lengths).all() or np.any(np.abs(lengths - 1.0) > _UNIT_NORM_TOLERANCE):
+    if not bool(np.all(np.abs(lengths - 1.0) <= _UNIT_NORM_TOLERANCE)):
         raise ValueError("LIBRARY_VECTOR_INVALID")
     return matrix64
 
@@ -399,10 +407,10 @@ def _validated_query64(raw_query, dimension: int):
     import numpy as np
 
     text = np.asarray(raw_query, dtype=np.float64)
-    if text.shape != (1, dimension) or not np.isfinite(text).all():
+    if (text.shape, bool(np.isfinite(text).all())) != ((1, dimension), True):
         raise ValueError("QUERY_VECTOR_INVALID")
     query_norm = float(np.linalg.norm(text[0]))
-    if not math.isfinite(query_norm) or abs(query_norm - 1.0) > _UNIT_NORM_TOLERANCE:
+    if not (abs(query_norm - 1.0) <= _UNIT_NORM_TOLERANCE):
         raise ValueError("QUERY_VECTOR_INVALID")
     return text[0]
 
