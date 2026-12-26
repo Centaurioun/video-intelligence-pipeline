@@ -1,7 +1,6 @@
 """Bounded, content-addressed preview derivative cache for personal libraries (UIR-R01)."""
 from __future__ import annotations
 
-import atexit
 import base64
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -10,15 +9,14 @@ import io
 import json
 import os
 from pathlib import Path
-import shutil
-import stat
 import subprocess
 import threading
 import time
 import uuid
-import weakref
 
 from PIL import Image
+
+from ._preview_manifest_store import ManifestMirror, PinnedFrameExtractor
 
 PREVIEW_CACHE_MAX_BYTES = 256 << 20  # 256 MiB
 PREVIEW_MAX_BYTES = 40_960
@@ -158,16 +156,6 @@ def _atomic_write_0600(target: Path, data: bytes) -> None:
     os.replace(tmp, target)
 
 
-def _flush_cache_ref(cache_ref: weakref.ReferenceType[PersonalPreviewCache]) -> None:
-    cache = cache_ref()
-    if cache is None:
-        return
-    try:
-        cache.flush()
-    except OSError:
-        pass
-
-
 class PersonalPreviewCache:
     """Private per-library preview cache stored strictly outside sealed index/."""
 
@@ -191,63 +179,30 @@ class PersonalPreviewCache:
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         self._manifest_path = self.root / "manifest.json"
         self._generation_order: list[str] = []
-        self._manifest: dict[str, dict] | None = None
-        self._manifest_stat: tuple[int, int, int, int] | None = None
-        self._manifest_dirty: bool = False
-        self._batch_depth: int = 0
-        atexit.register(_flush_cache_ref, weakref.ref(self))
-
-    def _stat_manifest_locked(self) -> tuple[int, int, int, int] | None:
-        try:
-            st = os.stat(self._manifest_path)
-        except OSError:
-            return None
-        return (st.st_dev, st.st_ino, st.st_mtime_ns, st.st_size)
+        self._mirror = ManifestMirror(self._manifest_path, lambda p, d: _atomic_write_0600(p, d))
+        self._mirror.register_atexit(self)
 
     def _load_manifest(self) -> dict[str, dict]:
-        current_stat = self._stat_manifest_locked()
-        if self._manifest is not None and current_stat == self._manifest_stat:
-            return self._manifest
-        loaded: dict[str, dict] = {}
-        if current_stat is not None:
-            try:
-                raw = json.loads(self._manifest_path.read_text(encoding="utf-8"))
-                if isinstance(raw, dict):
-                    loaded = raw
-            except (OSError, ValueError):
-                loaded = {}
-        self._manifest = loaded
-        self._manifest_stat = current_stat
-        self._manifest_dirty = False
-        return self._manifest
+        return self._mirror.load()
 
     def _save_manifest(self, manifest: dict[str, dict]) -> None:
-        data = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        _atomic_write_0600(self._manifest_path, data)
-        self._manifest = manifest
-        self._manifest_stat = self._stat_manifest_locked()
-        self._manifest_dirty = False
+        self._mirror.save(manifest)
 
     def flush(self) -> bool:
         """Persist any deferred in-memory manifest updates atomically."""
         with self._lock:
-            if not self._manifest_dirty or self._manifest is None:
-                return False
-            self._save_manifest(self._manifest)
-            return True
+            return self._mirror.flush_if_dirty()
 
     @contextmanager
     def batch_write(self):
         """Coalesce manifest.json writes across multiple put_derivative calls."""
         with self._lock:
-            self._batch_depth += 1
+            self._mirror.enter_batch()
         try:
             yield self
         finally:
             with self._lock:
-                self._batch_depth -= 1
-                if self._batch_depth == 0 and self._manifest_dirty and self._manifest is not None:
-                    self._save_manifest(self._manifest)
+                self._mirror.exit_batch()
 
     def put_derivative(
         self,
@@ -312,8 +267,8 @@ class PersonalPreviewCache:
                 if generation_id not in self._generation_order:
                     self._generation_order.append(generation_id)
                 evicted = self._prune_locked(manifest, current_generation=generation_id)
-                self._manifest_dirty = True
-                if self._batch_depth == 0 and (not defer_manifest_flush or evicted):
+                self._mirror.mark_dirty()
+                if self._mirror.should_flush(evicted=evicted, defer=defer_manifest_flush):
                     self._save_manifest(manifest)
             return _record_from_entry(entry)
 
@@ -338,15 +293,15 @@ class PersonalPreviewCache:
             target = self.root / entry["rel_path"]
             if not target.is_file():
                 manifest.pop(derivative_id, None)
-                self._manifest_dirty = True
-                if self._batch_depth == 0:
+                self._mirror.mark_dirty()
+                if self._mirror.should_flush(evicted=False, defer=False):
                     self._save_manifest(manifest)
                 return None
             data = target.read_bytes()
             if len(data) > PREVIEW_MAX_BYTES:
                 return None
             entry["last_access_ns"] = time.monotonic_ns()
-            self._manifest_dirty = True
+            self._mirror.mark_dirty()
             return data
 
     def _prune_locked(self, manifest: dict[str, dict], *, current_generation: str) -> bool:
@@ -509,90 +464,26 @@ class PersonalPreviewService:
         window: dict,
         entry,
     ) -> list[PreviewRecord] | None:
-        from .personal_production import (
-            _assert_source_stable,
-            _open_pinned_source,
-            _record_dev_fd_fallback,
-            _stage_verified_copy,
-            _verify_fd_sha256,
-        )
-
         rel = entry.relative_path
         if not isinstance(rel, str) or not rel:
             return None
         rel_path = Path(rel)
         if rel_path.is_absolute() or ".." in rel_path.parts:
             return None
-        path = root.path / rel_path
-        ffmpeg = os.environ.get("VIP_FFMPEG") or shutil.which("ffmpeg")
-        if not ffmpeg:
-            return None
-        stage_dir = self.state / "stage"
-
-        raw_png: bytes | None = None
         try:
+            extractor = PinnedFrameExtractor(self.state / "stage", subprocess.run)
             with cache._semaphore:
-                fd, before = _open_pinned_source(path)
-                copy_dir = None
-                try:
-                    _verify_fd_sha256(fd, entry.sha256)
-                    start_pts = int(window["start_pts"])
-                    tb_num = int(window["timebase_num"])
-                    tb_den = int(window["timebase_den"])
-                    seek_sec = max(0.0, (start_pts * tb_num) / float(tb_den))
-                    stream_idx = int(window["stream_index"])
-                    base_opts = [
-                        ffmpeg, "-v", "error",
-                        "-protocol_whitelist", "file",
-                        "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
-                    ]
-
-                    def run_ffmpeg(target: str, pass_fd: bool) -> subprocess.CompletedProcess:
-                        cmd = [
-                            *base_opts,
-                            "-ss", f"{seek_sec:.6f}",
-                            "-i", target,
-                            "-map", f"0:{stream_idx}",
-                            "-frames:v", "1",
-                            "-f", "image2pipe",
-                            "-vcodec", "png",
-                            "pipe:1",
-                        ]
-                        kwargs = {"pass_fds": (fd,)} if pass_fd else {}
-                        if pass_fd:
-                            os.lseek(fd, 0, os.SEEK_SET)
-                        return subprocess.run(cmd, capture_output=True, timeout=15, **kwargs)
-
-                    proc = run_ffmpeg(f"/dev/fd/{fd}", True)
-                    if proc.returncode == 0 and proc.stdout:
-                        raw_png = proc.stdout
-                    else:
-                        _record_dev_fd_fallback("_extract_on_demand")
-                        stage_dir.mkdir(exist_ok=True, mode=0o700)
-                        copy_dir, copy_path = _stage_verified_copy(fd, stage_dir, entry.sha256)
-                        staged_stat = os.lstat(copy_path)
-                        if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
-                            return None
-                        proc = run_ffmpeg(str(copy_path), False)
-                        if proc.returncode == 0 and proc.stdout:
-                            raw_png = proc.stdout
-                    _assert_source_stable(fd, before)
-                finally:
-                    if copy_dir is not None:
-                        copy_dir.cleanup()
-                    os.close(fd)
+                raw_png = extractor.extract(root.path / rel_path, window, entry.sha256)
         except Exception:
             return None
-
         if not raw_png:
             return None
-
         sample_id = f"w-{window['window_fingerprint'][:16]}-p{int(window['start_pts'])}"
         records: list[PreviewRecord] = []
         try:
             with cache.batch_write():
                 for profile in ("CARD", "SELECTED"):
-                    rec = cache.put_derivative(
+                    records.append(cache.put_derivative(
                         generation_id=manifest.sha256,
                         source_revision_id=entry.source_revision_id,
                         source_sha256=entry.sha256,
@@ -604,8 +495,7 @@ class PersonalPreviewService:
                         timebase_den=int(window["timebase_den"]),
                         profile=profile,
                         raw_frame_bytes=raw_png,
-                    )
-                    records.append(rec)
+                    ))
         except Exception:
             return None
         return records

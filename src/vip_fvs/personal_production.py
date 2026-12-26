@@ -548,6 +548,20 @@ def validate_identity(identity):
         raise ValueError("INVALID_PERSONAL_PROFILE")
 
 
+def _preview_sink_batch_context(preview_sink):
+    from contextlib import nullcontext
+    batch_write = getattr(preview_sink, "batch_write", None)
+    return batch_write() if callable(batch_write) else nullcontext()
+
+
+def _emit_preview_frame(preview_sink, entry, window):
+    if preview_sink is None or not window.frames:
+        return
+    frame = window.frames[0]
+    raw = frame.payload.read() if hasattr(frame.payload, "read") else frame.payload
+    preview_sink(entry=entry, window=window, frame=frame, raw_bytes=raw)
+
+
 def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_sink=None):
     from persistent_local_index.video_persistence import VideoBuildSpec, temporal_binding_sha256
     from .personal_library_indexing import VideoWindowUnit
@@ -564,14 +578,7 @@ def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_
         declared.append(dict(inventory_ordinal=ordinal, occurrence_id=entry.occurrence_id,
                               source_revision_id=entry.source_revision_id,
                               source_sha256=entry.sha256, authorization_ref=reference))
-    from contextlib import nullcontext
-
-    batch_ctx = (
-        preview_sink.batch_write()
-        if preview_sink is not None and callable(getattr(preview_sink, "batch_write", None))
-        else nullcontext()
-    )
-    with batch_ctx:
+    with _preview_sink_batch_context(preview_sink):
         for members in groups.values():
             first = members[0]
             for member in members[1:]:
@@ -594,9 +601,6 @@ def prepare_library(root, inventory, stage, cancelled=lambda: False, *, preview_
                                      sampling_policy_id=SAMPLING, sampling_policy_version=1,
                                      occurrence_bindings=tuple(bindings), **temporal))
                 units.append(VideoWindowUnit(first, window, tuple(bindings)))
-                if preview_sink is not None and window.frames:
-                    frame = window.frames[0]
-                    raw = frame.payload.read() if hasattr(frame.payload, "read") else frame.payload
-                    preview_sink(entry=first, window=window, frame=frame, raw_bytes=raw)
+                _emit_preview_frame(preview_sink, first, window)
     return VideoBuildSpec(*production_profile(), tuple(declared), tuple(expected),
                           qualification_mode="PERSONAL_LOCAL"), tuple(units)
