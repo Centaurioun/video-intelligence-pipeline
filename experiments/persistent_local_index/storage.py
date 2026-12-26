@@ -12,8 +12,13 @@ human inspection but is not the authority.
 from __future__ import annotations
 
 import fcntl
+import ctypes
+import errno
+import json
 import os
+import stat
 import sqlite3
+import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -155,6 +160,300 @@ def generation_paths(generation_root: Path) -> GenerationPaths:
 _V2_WRITE_PERMIT = object()
 
 
+def _reject_acl_fd(fd: int, label: str, *, directory: bool) -> None:
+    """Refuse ACL-bearing custody objects; fail closed when inspection is unclear.
+
+    Darwin's ``acl_get_fd_np`` NULL/ENOENT result is accepted only for a live,
+    already-identified descriptor. This is empirically qualified behavior, not
+    a portable API guarantee. Linux support is limited to POSIX ACL xattrs.
+    """
+    if sys.platform == "darwin":
+        libc = ctypes.CDLL(None, use_errno=True)
+        try:
+            get_acl = libc.acl_get_fd_np
+            free_acl = libc.acl_free
+        except AttributeError as exc:
+            raise ValueError(f"INDEX_ACL_INSPECTION_UNAVAILABLE:{label}") from exc
+        get_acl.argtypes = (ctypes.c_int, ctypes.c_int)
+        get_acl.restype = ctypes.c_void_p
+        free_acl.argtypes = (ctypes.c_void_p,)
+        free_acl.restype = ctypes.c_int
+        ctypes.set_errno(0)
+        acl = get_acl(fd, 0x100)  # ACL_TYPE_EXTENDED from Darwin <sys/acl.h>.
+        call_errno = ctypes.get_errno()
+        if acl:
+            try:
+                raise ValueError(f"INDEX_ACL_PRESENT:{label}")
+            finally:
+                if free_acl(acl) != 0:
+                    raise ValueError(f"INDEX_ACL_INSPECTION_UNAVAILABLE:{label}:ACL_FREE")
+        if call_errno == errno.ENOENT:
+            return
+        raise ValueError(f"INDEX_ACL_INSPECTION_UNAVAILABLE:{label}:{call_errno}")
+
+    if sys.platform.startswith("linux"):
+        getxattr = getattr(os, "getxattr", None)
+        if getxattr is None:
+            raise ValueError(f"INDEX_ACL_INSPECTION_UNAVAILABLE:{label}:GETXATTR")
+        names = ["system.posix_acl_access"]
+        if directory:
+            names.append("system.posix_acl_default")
+        absent = {getattr(errno, "ENODATA", -1), getattr(errno, "ENOATTR", -2)}
+        for name in names:
+            try:
+                getxattr(fd, name)
+            except OSError as exc:
+                if exc.errno in absent:
+                    continue
+                raise ValueError(
+                    f"INDEX_ACL_INSPECTION_UNAVAILABLE:{label}:{name}:{exc.errno}"
+                ) from exc
+            raise ValueError(f"INDEX_ACL_PRESENT:{label}:{name}")
+        return
+
+    raise ValueError(f"INDEX_ACL_INSPECTION_UNAVAILABLE:{label}:UNSUPPORTED_PLATFORM")
+
+
+def _directory_flags() -> int:
+    return (
+        os.O_RDONLY
+        | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+    )
+
+
+def _validate_directory_fd(fd: int, label: str) -> os.stat_result:
+    result = os.fstat(fd)
+    if not stat.S_ISDIR(result.st_mode):
+        raise ValueError(f"INDEX_DIRECTORY_UNSAFE:{label}:NOT_DIRECTORY")
+    _reject_acl_fd(fd, label, directory=True)
+    if result.st_uid != os.geteuid() or result.st_mode & 0o022:
+        raise ValueError(f"INDEX_DIRECTORY_UNSAFE:{label}:CUSTODY")
+    return result
+
+
+def _validate_ancestor_fd(fd: int, label: str) -> os.stat_result:
+    """Require a namespace ancestor with no lower-trust rename authority.
+
+    Root-owned, non-writable system directories and effective-user-owned
+    non-writable directories are accepted. A root-owned sticky directory (for
+    example Darwin's canonical temporary directory) is also accepted. POSIX
+    mode bits do not establish the full effective ACL on Darwin; the security
+    claim is therefore limited to the mode/ownership policy checked here.
+    """
+    result = os.fstat(fd)
+    if not stat.S_ISDIR(result.st_mode):
+        raise ValueError(f"INDEX_DIRECTORY_UNSAFE:{label}:NOT_DIRECTORY")
+    _reject_acl_fd(fd, label, directory=True)
+    if result.st_uid not in (0, os.geteuid()):
+        raise ValueError(f"INDEX_DIRECTORY_UNSAFE:{label}:ANCESTOR_CUSTODY")
+    writable = result.st_mode & 0o022
+    sticky_system = result.st_uid == 0 and bool(result.st_mode & stat.S_ISVTX)
+    if writable and not sticky_system:
+        raise ValueError(f"INDEX_DIRECTORY_UNSAFE:{label}:ANCESTOR_CUSTODY")
+    return result
+
+
+def _require_generation_identity(
+    generations_fd: int, generation_fd: int, generation_name: str,
+    expected: os.stat_result,
+) -> None:
+    opened = os.fstat(generation_fd)
+    try:
+        named = os.stat(generation_name, dir_fd=generations_fd, follow_symlinks=False)
+    except OSError as exc:
+        raise ValueError("GENERATION_CHANGED_DURING_INITIALIZATION") from exc
+    if ((opened.st_dev, opened.st_ino) != (expected.st_dev, expected.st_ino)
+            or (named.st_dev, named.st_ino) != (expected.st_dev, expected.st_ino)
+            or not stat.S_ISDIR(named.st_mode)):
+        raise ValueError("GENERATION_CHANGED_DURING_INITIALIZATION")
+
+
+def _open_directory_child(parent_fd: int, name: str, *, create: bool) -> int:
+    flags = _directory_flags()
+    try:
+        return os.open(name, flags, dir_fd=parent_fd)
+    except FileNotFoundError:
+        if not create:
+            raise ValueError(f"INDEX_DIRECTORY_MISSING:{name}")
+        try:
+            os.mkdir(name, 0o700, dir_fd=parent_fd)
+        except FileExistsError:
+            pass
+        try:
+            return os.open(name, flags, dir_fd=parent_fd)
+        except OSError as exc:
+            raise ValueError(f"INDEX_DIRECTORY_UNSAFE:{name}:{exc.errno}") from exc
+    except OSError as exc:
+        raise ValueError(f"INDEX_DIRECTORY_UNSAFE:{name}:{exc.errno}") from exc
+
+
+def _open_index_root(index_root: Path, *, create: bool) -> tuple[int, Path]:
+    """Canonicalize the explicitly selected root, then pin each component."""
+    index_root = Path(index_root)
+    try:
+        canonical = index_root.resolve(strict=False)
+        expected = None
+        if canonical.exists():
+            expected = os.stat(canonical, follow_symlinks=False)
+    except OSError as exc:
+        raise ValueError(f"INDEX_ROOT_UNAVAILABLE:{exc.errno}") from exc
+
+    fd = os.open(os.sep, _directory_flags())
+    try:
+        for part in canonical.parts[1:]:
+            child = _open_directory_child(fd, part, create=create)
+            try:
+                _validate_ancestor_fd(child, part)
+            except BaseException:
+                os.close(child)
+                raise
+            os.close(fd)
+            fd = child
+        actual = _validate_directory_fd(fd, str(canonical))
+        if expected is not None and (actual.st_dev, actual.st_ino) != (expected.st_dev, expected.st_ino):
+            raise ValueError("INDEX_ROOT_CHANGED_DURING_OPEN")
+        return fd, canonical
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _open_generation_directory(paths: GenerationPaths) -> int:
+    if paths.root.parent.name != "generations":
+        raise ValueError("GENERATION_PATH_LAYOUT_UNSUPPORTED")
+    root_fd, _ = _open_index_root(paths.root.parent.parent, create=False)
+    generations_fd = None
+    try:
+        generations_fd = _open_directory_child(root_fd, "generations", create=False)
+        _validate_directory_fd(generations_fd, "generations")
+        generation_fd = _open_directory_child(generations_fd, paths.root.name, create=False)
+        try:
+            _validate_directory_fd(generation_fd, paths.root.name)
+            return generation_fd
+        except BaseException:
+            os.close(generation_fd)
+            raise
+    finally:
+        if generations_fd is not None:
+            os.close(generations_fd)
+        os.close(root_fd)
+
+
+def _read_json_at(directory_fd: int, name: str) -> dict[str, object] | None:
+    try:
+        fd = os.open(name, os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+                     | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
+                     dir_fd=directory_fd)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise ValueError(f"INDEX_ARTIFACT_UNSAFE:{name}:{exc.errno}") from exc
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or info.st_uid != os.geteuid() or info.st_mode & 0o022):
+            raise ValueError(f"INDEX_ARTIFACT_UNSAFE:{name}:TYPE_OR_LINKS")
+        _reject_acl_fd(fd, name, directory=False)
+        with os.fdopen(fd, "rb", closefd=False) as handle:
+            value = json.loads(handle.read().decode("utf-8"))
+        if not isinstance(value, dict):
+            raise ValueError(f"MANIFEST_NOT_OBJECT:{name}")
+        return value
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"MANIFEST_UNREADABLE:{name}") from exc
+    finally:
+        os.close(fd)
+
+
+def _open_vectors_writable(paths: GenerationPaths, *, append: bool = False) -> int:
+    directory_fd = _open_generation_directory(paths)
+    try:
+        flags = (os.O_RDWR | getattr(os, "O_CLOEXEC", 0)
+                 | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        if append:
+            flags |= os.O_APPEND
+        try:
+            fd = os.open("vectors.f32", flags, 0o600, dir_fd=directory_fd)
+        except FileNotFoundError as exc:
+            raise ValueError("VECTOR_ARTIFACT_MISSING") from exc
+        except OSError as exc:
+            raise ValueError(f"VECTOR_ARTIFACT_UNSAFE:{exc.errno}") from exc
+        try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_uid != os.geteuid() or info.st_mode & 0o022):
+                raise ValueError("VECTOR_ARTIFACT_UNSAFE:TYPE_LINKS_OWNER_OR_MODE")
+            _reject_acl_fd(fd, "vectors.f32", directory=False)
+        except BaseException:
+            os.close(fd)
+            raise
+        return fd
+    finally:
+        os.close(directory_fd)
+
+
+def _create_regular_artifact(directory_fd: int, name: str, mode: int = 0o600) -> None:
+    try:
+        fd = os.open(
+            name,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0),
+            mode,
+            dir_fd=directory_fd,
+        )
+    except FileExistsError as exc:
+        raise ValueError(f"INDEX_ARTIFACT_ALREADY_EXISTS:{name}") from exc
+    except OSError as exc:
+        raise ValueError(f"INDEX_ARTIFACT_UNSAFE:{name}:{exc.errno}") from exc
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.geteuid():
+            raise ValueError(f"INDEX_ARTIFACT_UNSAFE:{name}:TYPE_LINKS_OR_OWNER")
+        _reject_acl_fd(fd, name, directory=False)
+    finally:
+        os.close(fd)
+
+
+def _validate_existing_artifact(directory_fd: int, name: str) -> bool:
+    """Inspect an existing regular generation artifact through its descriptor."""
+    try:
+        fd = os.open(
+            name,
+            os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+            | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
+            dir_fd=directory_fd,
+        )
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        raise ValueError(f"INDEX_ARTIFACT_UNSAFE:{name}:{exc.errno}") from exc
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or info.st_uid != os.geteuid()):
+            raise ValueError(f"INDEX_ARTIFACT_UNSAFE:{name}:TYPE_LINKS_OR_OWNER")
+        _reject_acl_fd(fd, name, directory=False)
+        return True
+    finally:
+        os.close(fd)
+
+
+def _read_protected_manifest(paths: GenerationPaths) -> dict[str, object]:
+    """Read a manifest only after descriptor-based generation and ACL checks."""
+    if paths.root.parent.name != "generations":
+        return load_manifest(paths.manifest)
+    generation_fd = _open_generation_directory(paths)
+    try:
+        manifest = _read_json_at(generation_fd, "manifest.json")
+        if manifest is None:
+            raise ValueError("INDEX_ARTIFACT_MISSING:manifest.json")
+        return manifest
+    finally:
+        os.close(generation_fd)
+
+
 def open_or_create_generation(
     index_root: Path, spec: GenerationSpec, *, _v2_write_permit: object | None = None
 ) -> GenerationPaths:
@@ -164,48 +463,98 @@ def open_or_create_generation(
     from the source-media tree.  An existing generation whose manifest pins a
     different generation/space fails closed rather than being reused.
     """
-    index_root = Path(index_root)
     if spec.schema_version == 2 and _v2_write_permit is not _V2_WRITE_PERMIT:
         raise ValueError("V2_GENERATION_WRITE_GATE_REQUIRED")
-    generations_dir = index_root / "generations"
-    generation_root = generations_dir / spec.generation_id
-    paths = generation_paths(generation_root)
-    if spec.schema_version == 2:
-        if generation_root.exists() and not paths.manifest.is_file():
-            raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
-    if not generation_root.exists():
-        _reject_sibling_generation_with_other_space(generations_dir, spec)
-    for directory in (generation_root, paths.thumbs, paths.staging):
-        directory.mkdir(parents=True, exist_ok=True)
-
-    if paths.manifest.is_file():
-        # Validate BEFORE touching the database so a foreign generation cannot
-        # be silently adopted.
-        manifest = load_manifest(paths.manifest)
-        validate_manifest_compatibility(manifest, spec)
-    else:
-        # A different generation_id is expected when the semantic space or
-        # sampling policy changes (that is the point of generation identity).
-        # What must fail closed is reusing THIS index root for a generation whose
-        # existing manifests pin an incompatible space under a sibling id: v1
-        # never mixes generations and never migrates automatically.
-        write_manifest(
-            paths.manifest, spec, committed_rows=0,
-            _v2_write_permit=_V2_MANIFEST_WRITE_PERMIT if spec.schema_version == 2 else None,
-        )
-
-    paths.vectors.touch(exist_ok=True)
-    paths.lock.touch(exist_ok=True)
-
-    conn = connect_db(
-        paths,
-        _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
-    )
+    root_fd, index_root = _open_index_root(index_root, create=True)
+    generations_fd = None
     try:
-        with conn:
-            _ensure_generation_state(conn, spec)
+        generations_fd = _open_directory_child(root_fd, "generations", create=True)
+        _validate_directory_fd(generations_fd, "generations")
+        try:
+            os.stat(spec.generation_id, dir_fd=generations_fd, follow_symlinks=False)
+            generation_exists = True
+        except FileNotFoundError:
+            generation_exists = False
+
+        generations_dir = index_root / "generations"
+        generation_root = generations_dir / spec.generation_id
+        paths = generation_paths(generation_root)
+        if not generation_exists:
+            _reject_sibling_generation_with_other_space(generations_dir, spec)
+            try:
+                os.mkdir(spec.generation_id, 0o700, dir_fd=generations_fd)
+            except FileExistsError:
+                raise ValueError("GENERATION_CHANGED_DURING_CREATE")
+            created = True
+        else:
+            created = False
+
+        generation_fd = _open_directory_child(generations_fd, spec.generation_id, create=False)
+        try:
+            generation_identity = _validate_directory_fd(generation_fd, spec.generation_id)
+            manifest = _read_json_at(generation_fd, "manifest.json")
+            _require_generation_identity(
+                generations_fd, generation_fd, spec.generation_id, generation_identity
+            )
+            if created:
+                if manifest is not None:
+                    raise ValueError("GENERATION_CHANGED_DURING_CREATE")
+            else:
+                if manifest is None:
+                    raise ValueError("UNVERIFIED_GENERATION_FOR_RESUME")
+                validate_manifest_compatibility(manifest, spec)
+                for name in ("vectors.f32", "index.sqlite", "writer.lock"):
+                    if not _validate_existing_artifact(generation_fd, name):
+                        raise ValueError(f"UNVERIFIED_GENERATION_ARTIFACT_MISSING:{name}")
+                for name in ("thumbs", "staging"):
+                    child_fd = _open_directory_child(generation_fd, name, create=False)
+                    try:
+                        _validate_directory_fd(child_fd, name)
+                    finally:
+                        os.close(child_fd)
+            if created:
+                for name in ("thumbs", "staging"):
+                    child_fd = _open_directory_child(generation_fd, name, create=True)
+                    try:
+                        _validate_directory_fd(child_fd, name)
+                    finally:
+                        os.close(child_fd)
+                _require_generation_identity(
+                    generations_fd, generation_fd, spec.generation_id, generation_identity
+                )
+                write_manifest(
+                    paths.manifest, spec, committed_rows=0,
+                    _v2_write_permit=(
+                        _V2_MANIFEST_WRITE_PERMIT if spec.schema_version == 2 else None
+                    ),
+                )
+                if not _validate_existing_artifact(generation_fd, "manifest.json"):
+                    raise ValueError("INDEX_ARTIFACT_UNSAFE:manifest.json:CREATE_NOT_VISIBLE")
+                _require_generation_identity(
+                    generations_fd, generation_fd, spec.generation_id, generation_identity
+                )
+                _create_regular_artifact(generation_fd, "vectors.f32")
+                _create_regular_artifact(generation_fd, "index.sqlite")
+                _create_regular_artifact(generation_fd, "writer.lock", 0o600)
+            _require_generation_identity(
+                generations_fd, generation_fd, spec.generation_id, generation_identity
+            )
+        finally:
+            os.close(generation_fd)
+
+        conn = connect_db(
+            paths,
+            _v2_write_permit=_V2_WRITE_PERMIT if spec.schema_version == 2 else None,
+        )
+        try:
+            with conn:
+                _ensure_generation_state(conn, spec)
+        finally:
+            conn.close()
     finally:
-        conn.close()
+        if generations_fd is not None:
+            os.close(generations_fd)
+        os.close(root_fd)
     return paths
 
 
@@ -298,18 +647,25 @@ def connect_db(
     _v2_write_permit: object | None = None,
 ) -> sqlite3.Connection:
     """Open the generation database.  A read-only open never mutates schema."""
+    if (not readonly and not paths.manifest.is_file()
+            and paths.root.parent.name == "generations"
+            and len(paths.root.name) == 64):
+        raise ValueError("UNVERIFIED_GENERATION_DATABASE_WRITE_REFUSED")
+    if paths.root.parent.name == "generations":
+        generation_fd = _open_generation_directory(paths)
+        try:
+            if not _validate_existing_artifact(generation_fd, "index.sqlite"):
+                raise ValueError("INDEX_ARTIFACT_MISSING:index.sqlite")
+        finally:
+            os.close(generation_fd)
     if readonly:
         uri = f"file:{paths.database}?mode=ro" + ("&immutable=1" if immutable else "")
         conn = sqlite3.connect(uri, uri=True, isolation_level=None)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
         return conn
-    if (not paths.manifest.is_file()
-            and paths.root.parent.name == "generations"
-            and len(paths.root.name) == 64):
-        raise ValueError("UNVERIFIED_GENERATION_DATABASE_WRITE_REFUSED")
     if paths.manifest.is_file():
-        manifest = load_manifest(paths.manifest)
+        manifest = _read_protected_manifest(paths)
         if (manifest.get("schema_version") == 2
                 and _v2_write_permit is not _V2_WRITE_PERMIT):
             raise ValueError("V2_DATABASE_WRITE_GATE_REQUIRED")
@@ -371,11 +727,19 @@ class WriterLock:
         except FileNotFoundError as exc:
             raise ValueError("GENERATION_LOCK_MISSING") from exc
         try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_uid != os.geteuid()):
+                raise ValueError("INDEX_ARTIFACT_UNSAFE:writer.lock:TYPE_LINKS_OR_OWNER")
+            _reject_acl_fd(fd, "writer.lock", directory=False)
             operation = fcntl.LOCK_SH if self._shared else fcntl.LOCK_EX
             fcntl.flock(fd, operation | (0 if self._shared or self._blocking else fcntl.LOCK_NB))
         except OSError as exc:
             os.close(fd)
             raise RuntimeError("CONCURRENT_WRITER") from exc
+        except BaseException:
+            os.close(fd)
+            raise
         self._fd = fd
         return self
 
@@ -450,30 +814,32 @@ def reconcile_vector_tail(
 
     A stale (lower) manifest mirror is informational and is repaired.
     """
-    manifest_spec = generation_spec_from_manifest(load_manifest(paths.manifest))
+    manifest_spec = generation_spec_from_manifest(_read_protected_manifest(paths))
     if (manifest_spec.schema_version == 2
             and _v2_write_permit is not _V2_WRITE_PERMIT):
         raise ValueError("V2_VECTOR_RECONCILIATION_GATE_REQUIRED")
     committed_rows, committed_bytes = read_committed_counts(conn)
     require_committed_geometry(committed_rows, committed_bytes, row_width_bytes)
 
-    manifest = load_manifest(paths.manifest)
+    manifest = _read_protected_manifest(paths)
     mirror = read_manifest_committed_rows(manifest)
     if mirror > committed_rows:
         raise ValueError(
             f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
         )
 
-    physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
-    if physical < committed_bytes:
-        raise ValueError(
-            f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
-        )
-    if physical > committed_bytes:
-        with paths.vectors.open("r+b") as handle:
-            handle.truncate(committed_bytes)
-            handle.flush()
-            os.fsync(handle.fileno())
+    fd = _open_vectors_writable(paths)
+    try:
+        physical = os.fstat(fd).st_size
+        if physical < committed_bytes:
+            raise ValueError(
+                f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
+            )
+        if physical > committed_bytes:
+            os.ftruncate(fd, committed_bytes)
+            os.fsync(fd)
+    finally:
+        os.close(fd)
 
     if mirror != committed_rows:
         _write_manifest_mirror_from_paths(
@@ -508,10 +874,20 @@ def _validate_vectors(
     return np.ascontiguousarray(array, dtype=np.float32)
 
 
+def _write_all(fd: int, payload: bytes) -> None:
+    view = memoryview(payload)
+    written = 0
+    while written < len(view):
+        count = os.write(fd, view[written:])
+        if count <= 0:
+            raise OSError("VECTOR_APPEND_ZERO_WRITE")
+        written += count
+
+
 def _validate_generation_dimension(
     paths: GenerationPaths, conn: sqlite3.Connection, expected_dim: int
 ) -> int:
-    manifest = load_manifest(paths.manifest)
+    manifest = _read_protected_manifest(paths)
     spec = generation_spec_from_manifest(manifest)
     state = read_generation_state(conn)
     if (
@@ -548,7 +924,7 @@ def append_source_segment(
 
     Returns the half-open ``[row_start, row_end)`` range of the new rows.
     """
-    manifest_spec = generation_spec_from_manifest(load_manifest(paths.manifest))
+    manifest_spec = generation_spec_from_manifest(_read_protected_manifest(paths))
     if (manifest_spec.schema_version == 2
             and _v2_write_permit is not _V2_WRITE_PERMIT):
         raise ValueError("V2_VECTOR_APPEND_GATE_REQUIRED")
@@ -563,26 +939,25 @@ def append_source_segment(
     committed_rows, committed_bytes = read_committed_counts(conn)
     require_committed_geometry(committed_rows, committed_bytes, row_width)
 
-    mirror = read_manifest_committed_rows(load_manifest(paths.manifest))
+    mirror = read_manifest_committed_rows(_read_protected_manifest(paths))
     if mirror > committed_rows:
         raise ValueError(
             f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{committed_rows}"
         )
 
-    physical = paths.vectors.stat().st_size if paths.vectors.exists() else 0
-    if physical < committed_bytes:
-        raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
-    if physical > committed_bytes:
-        with paths.vectors.open("r+b") as handle:
-            handle.truncate(committed_bytes)
-            handle.flush()
-            os.fsync(handle.fileno())
-
     payload = vectors.tobytes(order="C")
-    with paths.vectors.open("ab") as handle:
-        handle.write(payload)
-        handle.flush()
-        os.fsync(handle.fileno())
+    fd = _open_vectors_writable(paths, append=True)
+    try:
+        physical = os.fstat(fd).st_size
+        if physical < committed_bytes:
+            raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
+        if physical > committed_bytes:
+            os.ftruncate(fd, committed_bytes)
+            os.fsync(fd)
+        _write_all(fd, payload)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
     row_start = committed_rows
     row_end = committed_rows + len(samples)
@@ -655,7 +1030,7 @@ def _write_manifest_mirror_from_paths(
     The manifest's immutable semantic/sampling identity is read back and reused
     verbatim, so a mirror refresh can never rewrite generation identity.
     """
-    manifest = load_manifest(paths.manifest)
+    manifest = _read_protected_manifest(paths)
     spec = generation_spec_from_manifest(manifest)
     write_manifest(
         paths.manifest, spec, committed_rows,
@@ -673,6 +1048,13 @@ def memmap_committed_prefix(
     """
     committed_rows, committed_bytes = read_committed_counts(conn)
     require_committed_geometry(committed_rows, committed_bytes, row_width_bytes)
+    if paths.root.parent.name == "generations":
+        generation_fd = _open_generation_directory(paths)
+        try:
+            if not _validate_existing_artifact(generation_fd, "vectors.f32"):
+                raise ValueError("INDEX_ARTIFACT_MISSING:vectors.f32")
+        finally:
+            os.close(generation_fd)
     physical = paths.vectors.stat().st_size
     if physical < committed_bytes:
         raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
