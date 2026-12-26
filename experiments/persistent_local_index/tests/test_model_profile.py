@@ -405,3 +405,29 @@ def test_v2_base_authentic_text_contract_creates_distinct_space():
     space_authentic = profile_semantic_space(authentic)
     assert semantic_space_id(space_synthetic) != semantic_space_id(space_authentic)
     assert space_authentic.text_preprocessing_contract == "siglip2-base-224:text-authentic:v1"
+
+
+def test_v1_truncated_text_contract_creates_distinct_space_and_preserves_historical():
+    from persistent_local_index.model_space import (
+        TEXT_PREPROCESSING_CONTRACT,
+        TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64,
+    )
+
+    historical = _profile(
+        "vip-v1-siglip-base-224",
+        text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT,
+    )
+    truncated = _profile(
+        "vip-v1-siglip-base-224",
+        text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64,
+    )
+    validate_model_profile(historical)
+    validate_model_profile(truncated)
+    space_historical = profile_semantic_space(historical)
+    space_truncated = profile_semantic_space(truncated)
+    assert semantic_space_id(space_historical) == (
+        "3840a0f423fa3ef6c273e61160131dd8c698c83873e9db99ee1917750e5cfe5a"
+    )
+    assert semantic_space_id(space_truncated) != semantic_space_id(space_historical)
+    assert space_truncated.text_preprocessing_contract == TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64
+

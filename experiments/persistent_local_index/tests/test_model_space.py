@@ -285,3 +285,20 @@ def test_schema_v2_requires_provenance_version_in_direct_spec():
             sampling_interval_seconds=v1.sampling_interval_seconds,
             selected_stream_policy=v1.selected_stream_policy,
         )
+
+
+def test_truncated_text_contract_is_distinct_from_historical_identity():
+    from persistent_local_index.model_space import (
+        TEXT_PREPROCESSING_CONTRACT,
+        TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64,
+    )
+
+    assert TEXT_PREPROCESSING_CONTRACT == "padding=max_length"
+    assert TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64 == "padding=max_length;max_length=64;truncation=true"
+    historical = _space()
+    truncated = replace(historical, text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64)
+    assert semantic_space_id(historical) != semantic_space_id(truncated)
+    assert build_generation_spec(historical).generation_id != build_generation_spec(truncated).generation_id
+    with pytest.raises(ValueError, match="SEMANTIC_SPACE_MISMATCH:text_preprocessing_contract"):
+        assert_same_space(historical, truncated)
+

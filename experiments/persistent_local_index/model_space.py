@@ -27,9 +27,15 @@ SAMPLING_POLICY_VERSION = 1
 SAMPLING_INTERVAL_SECONDS = 4.5
 SELECTED_STREAM_POLICY = "first-video-stream"
 
-#: Exact SigLIP text-preprocessing contract proven by the preserved spike.
-#: `padding="max_length"` is the trained contract; omitting it caused 7/7 MISS.
+#: Exact historical SigLIP text-preprocessing contract proven by the preserved spike.
+#: `padding="max_length"` is preserved for historical V1 identities and readable generations.
 TEXT_PREPROCESSING_CONTRACT = "padding=max_length"
+
+#: Explicit 64-token truncated max-length text-preprocessing contract for V1 SigLIP
+#: sessions that bound >64-token queries via `max_length=64, truncation=True`.
+#: Distinct from `TEXT_PREPROCESSING_CONTRACT` so materially different effective
+#: preprocessing is never assigned an existing historical identity.
+TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64 = "padding=max_length;max_length=64;truncation=true"
 
 EMBEDDING_DIM = 768
 EMBEDDING_DTYPE = "float32"

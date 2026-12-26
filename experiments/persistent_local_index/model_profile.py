@@ -41,7 +41,10 @@ PROFILE_PROCESSOR_ASSETS: dict[str, tuple[str, ...]] = {
     "vip-v2-siglip2-so400m-384": model_space.SIGLIP2_BASE_PROCESSOR_ASSETS,
 }
 _TEXT_CONTRACT_IDENTITIES: dict[str, frozenset[str]] = {
-    "vip-v1-siglip-base-224": frozenset({"padding=max_length"}),
+    "vip-v1-siglip-base-224": frozenset({
+        model_space.TEXT_PREPROCESSING_CONTRACT,
+        model_space.TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64,
+    }),
     "vip-v2-siglip2-base-224": frozenset({
         "vip-v2-siglip2-base-224:text-synthetic:v1",
         "siglip2-base-224:text-authentic:v1",

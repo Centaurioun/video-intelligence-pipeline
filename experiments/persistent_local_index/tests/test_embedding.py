@@ -9,26 +9,44 @@ Two contracts are non-negotiable and inherited from the preserved spike:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+import hashlib
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
+import persistent_local_index.cli as index_cli
 import persistent_local_index.embedding as embedding
 from persistent_local_index.embedding import (
     LocalSiglipProvenance,
     LocalSiglipSession,
     TEXT_MAX_LENGTH,
+    assert_session_matches_space,
+    build_verified_siglip_space,
     embed_images,
     embed_texts,
     l2_normalize,
     load_session,
 )
+from persistent_local_index.model_profile import ModelProfile, profile_semantic_space
 from persistent_local_index.model_space import (
+    TEXT_PREPROCESSING_CONTRACT,
+    TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64,
+    build_generation_spec,
     digest_image_preprocessing_assets,
     digest_processor_assets,
+    load_manifest,
+    semantic_space_id,
+)
+from persistent_local_index.storage import (
+    PersistedSample,
+    append_source_segment,
+    connect_db,
+    open_or_create_generation,
+    read_generation_state,
 )
 from conftest import make_model_root
 
@@ -475,3 +493,429 @@ def test_load_session_config_dimension_binding_and_validation(
 def test_load_session_rejects_relative_model_root():
     with pytest.raises(ValueError, match="MODEL_PATH_MUST_BE_ABSOLUTE"):
         load_session(Path("relative/model"), "0" * 64, device="cpu")
+
+
+# --- short/long query bounds & config vs observed dimension ----------------
+
+
+def test_text_embedding_preserves_short_query_and_bounds_long_query():
+    """Short queries retain all tokens padded to 64; long queries are truncated to 64."""
+
+    class _TokenAwareProcessor:
+        def __init__(self):
+            self.token_batches: list[list[list[str]]] = []
+
+        def __call__(self, *, text, padding, max_length, truncation, return_tensors):
+            assert padding == "max_length"
+            assert max_length == 64
+            assert truncation is True
+            assert return_tensors == "pt"
+            processed = []
+            for item in text:
+                tokens = item.split()
+                if truncation and len(tokens) > max_length:
+                    tokens = tokens[:max_length]
+                if padding == "max_length" and len(tokens) < max_length:
+                    tokens = tokens + ["<pad>"] * (max_length - len(tokens))
+                processed.append(tokens)
+            self.token_batches.append(processed)
+            return {"input_ids": _TensorStub(), "text": text}
+
+    processor = _TokenAwareProcessor()
+    session = LocalSiglipSession(
+        adapter=_FakeAdapter(_FakeModel(), processor),
+        device="cpu",
+        dimension=768,
+    )
+    short_query = "ballet dancer leaps across stage"
+    long_query = " ".join(f"tok{i}" for i in range(100))
+
+    out = embed_texts(session, [short_query, long_query])
+    assert out.shape == (2, 768)
+    assert len(processor.token_batches) == 1
+    short_tokens, long_tokens = processor.token_batches[0]
+    assert len(short_tokens) == 64
+    assert short_tokens[:5] == short_query.split()
+    assert short_tokens[5:] == ["<pad>"] * 59
+    assert len(long_tokens) == 64
+    assert long_tokens == [f"tok{i}" for i in range(64)]
+
+
+def test_provenance_distinguishes_config_dimension_from_observed_output_dimension(
+    monkeypatch, tmp_path: Path
+):
+    """config_dimension reflects config metadata; observed_output_dimension is set only after output validation."""
+    from PIL import Image
+
+    make_model_root(tmp_path)
+    payload = b"dim-separation-weights"
+    (tmp_path / "model.safetensors").write_bytes(payload)
+    weights_digest = hashlib.sha256(payload).hexdigest()
+
+    # 1. Config-declared dimension is known at load time; runtime output is not yet observed.
+    cfg = SimpleNamespace(
+        vision_config=SimpleNamespace(hidden_size=768),
+        text_config=SimpleNamespace(hidden_size=768),
+    )
+    monkeypatch.setattr(
+        embedding,
+        "_load_adapter",
+        lambda *a, **k: _FakeAdapter(_FakeModel(columns=768, config=cfg), _RecordingProcessor()),
+    )
+    session = load_session(tmp_path, weights_digest, device="cpu")
+    assert session.provenance is not None
+    assert session.provenance.config_dimension == 768
+    assert session.observed_output_dimension is None
+
+    # After validated text output, observed_output_dimension is populated.
+    embed_texts(session, ["short query"])
+    assert session.observed_output_dimension == 768
+
+    # 2. Synthetic double without config has config_dimension=None at load time.
+    monkeypatch.setattr(
+        embedding,
+        "_load_adapter",
+        lambda *a, **k: _FakeAdapter(_FakeModel(columns=768), _RecordingProcessor()),
+    )
+    no_cfg_session = load_session(tmp_path, weights_digest, device="cpu")
+    assert no_cfg_session.provenance is not None
+    assert no_cfg_session.provenance.config_dimension is None
+    assert no_cfg_session.observed_output_dimension is None
+
+    # 3. Runtime output width disagreeing with config_dimension fails closed without recording observation.
+    mismatch_adapter = _FakeAdapter(_FakeModel(columns=512, config=cfg), _RecordingProcessor())
+    monkeypatch.setattr(embedding, "_load_adapter", lambda *a, **k: mismatch_adapter)
+    mismatch_session = load_session(tmp_path, weights_digest, device="cpu")
+    assert mismatch_session.provenance is not None
+    assert mismatch_session.provenance.config_dimension == 768
+    assert mismatch_session.observed_output_dimension is None
+
+    with pytest.raises(ValueError, match="EMBEDDING_DIM_MISMATCH:512!=768"):
+        embed_texts(mismatch_session, ["query"])
+    assert mismatch_session.observed_output_dimension is None
+
+    img_path = tmp_path / "sample.png"
+    Image.new("RGB", (16, 16), (10, 20, 30)).save(img_path)
+    with pytest.raises(ValueError, match="EMBEDDING_DIM_MISMATCH:512!=768"):
+        embed_images(mismatch_session, [img_path])
+    assert mismatch_session.observed_output_dimension is None
+
+
+def test_load_session_rejects_config_file_vs_adapter_config_mismatch(
+    monkeypatch, tmp_path: Path
+):
+    make_model_root(tmp_path)
+    (tmp_path / "config.json").write_text(
+        json.dumps({"vision_config": {"hidden_size": 768}, "text_config": {"hidden_size": 768}}),
+        encoding="utf-8",
+    )
+    payload = b"config-file-vs-adapter"
+    (tmp_path / "model.safetensors").write_bytes(payload)
+    weights_digest = hashlib.sha256(payload).hexdigest()
+
+    adapter_1152 = _FakeAdapter(
+        _FakeModel(columns=1152, config=SimpleNamespace(projection_dim=1152)),
+        _RecordingProcessor(),
+    )
+    monkeypatch.setattr(embedding, "_load_adapter", lambda *a, **k: adapter_1152)
+    with pytest.raises(ValueError, match="MODEL_CONFIG_DIMENSION_MISMATCH:config_file=768:adapter=1152"):
+        load_session(tmp_path, weights_digest, device="cpu")
+
+    # Invalid config.json dimension fails closed before _load_adapter.
+    (tmp_path / "config.json").write_text(json.dumps({"projection_dim": -4}), encoding="utf-8")
+    load_calls = []
+    monkeypatch.setattr(embedding, "_load_adapter", lambda *a, **k: load_calls.append("loaded"))
+    with pytest.raises(ValueError, match="INVALID_MODEL_CONFIG_DIMENSION"):
+        load_session(tmp_path, weights_digest, device="cpu")
+    assert load_calls == []
+
+
+# --- authoritative SemanticSpace & persisted generation attribution --------
+
+
+def _make_v1_bundle_and_profile(root: Path, *, text_contract: str = TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64):
+    make_model_root(root)
+    (root / "config.json").write_text(
+        json.dumps({"vision_config": {"hidden_size": 768}, "text_config": {"hidden_size": 768}}),
+        encoding="utf-8",
+    )
+    revision = "7fd15f0689c79d79e38b1c2e2e2370a7bf2761ed"
+    (root / "revision.txt").write_text(revision + "\n", encoding="utf-8")
+    weights = b"v1-authoritative-profile-weights"
+    (root / "model.safetensors").write_bytes(weights)
+    weights_sha256 = hashlib.sha256(weights).hexdigest()
+    processor_digest = digest_processor_assets(root)
+    image_digest = digest_image_preprocessing_assets(root)
+    profile = ModelProfile(
+        profile_id="vip-v1-siglip-base-224",
+        model_id="google/siglip-base-patch16-224",
+        family="siglip",
+        frozen_revision=revision,
+        weights_sha256=weights_sha256,
+        processor_asset_digests=(("processor", processor_digest),),
+        processor_digest=processor_digest,
+        image_preprocessing_digest=image_digest,
+        text_preprocessing_contract=text_contract,
+        image_size=224,
+        patch_size=16,
+        embedding_dim=768,
+        output_dtype="float32",
+        normalization="l2",
+        loader_kind="siglip-v1",
+        device_backend="cpu",
+        precision_policy_id="v1-float32",
+        precision_policy_version=1,
+    )
+    return profile
+
+
+def test_load_session_binds_and_validates_v1_profile_and_rejects_mismatches(
+    monkeypatch, tmp_path: Path
+):
+    model_root = tmp_path / "model"
+    profile = _make_v1_bundle_and_profile(model_root)
+    cfg = SimpleNamespace(
+        vision_config=SimpleNamespace(hidden_size=768),
+        text_config=SimpleNamespace(hidden_size=768),
+    )
+    monkeypatch.setattr(
+        embedding,
+        "_load_adapter",
+        lambda *a, **k: _FakeAdapter(_FakeModel(columns=768, config=cfg), _RecordingProcessor()),
+    )
+
+    session = load_session(model_root, profile.weights_sha256, device="cpu", profile=profile)
+    assert session.provenance is not None
+    assert session.provenance.model_identity == profile.model_id
+    assert session.provenance.frozen_revision == profile.frozen_revision
+    assert session.provenance.profile_id == profile.profile_id
+    assert session.provenance.text_preprocessing_contract == TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64
+    assert session.provenance.config_dimension == 768
+    assert session.observed_output_dimension is None
+
+    # Historical padding=max_length profile must not bind to truncated V1 session.
+    historical_profile = replace(profile, text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT)
+    with pytest.raises(ValueError, match="MODEL_PROFILE_TEXT_CONTRACT_MISMATCH"):
+        load_session(model_root, profile.weights_sha256, device="cpu", profile=historical_profile)
+
+    # Digest mismatches fail closed before loading.
+    with pytest.raises(ValueError, match="MODEL_PROFILE_WEIGHTS_MISMATCH"):
+        load_session(
+            model_root,
+            profile.weights_sha256,
+            device="cpu",
+            profile=replace(profile, weights_sha256="a" * 64),
+        )
+    with pytest.raises(ValueError, match="MODEL_PROFILE_PROCESSOR_DIGEST_MISMATCH"):
+        load_session(
+            model_root,
+            profile.weights_sha256,
+            device="cpu",
+            profile=replace(profile, processor_digest="b" * 64),
+        )
+    with pytest.raises(ValueError, match="MODEL_PROFILE_IMAGE_PREPROCESSING_DIGEST_MISMATCH"):
+        load_session(
+            model_root,
+            profile.weights_sha256,
+            device="cpu",
+            profile=replace(profile, image_preprocessing_digest="c" * 64),
+        )
+    with pytest.raises(ValueError, match="MODEL_IDENTITY_MISMATCH"):
+        load_session(
+            model_root,
+            profile.weights_sha256,
+            device="cpu",
+            profile=profile,
+            model_identity="other/model",
+        )
+    with pytest.raises(ValueError, match="MODEL_REVISION_MISMATCH"):
+        load_session(
+            model_root,
+            profile.weights_sha256,
+            device="cpu",
+            profile=profile,
+            frozen_revision="0" * 40,
+        )
+
+    # Config dimension mismatch against profile fails closed.
+    bad_cfg = SimpleNamespace(projection_dim=1152)
+    (model_root / "config.json").write_text("synthetic-stub-no-json", encoding="utf-8")
+    updated_proc = digest_processor_assets(model_root)
+    updated_profile = replace(
+        profile,
+        processor_asset_digests=(("processor", updated_proc),),
+        processor_digest=updated_proc,
+    )
+    monkeypatch.setattr(
+        embedding,
+        "_load_adapter",
+        lambda *a, **k: _FakeAdapter(_FakeModel(columns=1152, config=bad_cfg), _RecordingProcessor()),
+    )
+    with pytest.raises(ValueError, match="MODEL_PROFILE_DIMENSION_MISMATCH"):
+        load_session(model_root, updated_profile.weights_sha256, device="cpu", profile=updated_profile)
+
+
+def test_persisted_generation_attribution_matches_independent_profile_identity_and_rejects_mismatches(
+    monkeypatch, tmp_path: Path
+):
+    """Persisted manifest & SQLite generation_state match independently sourced profile identity."""
+    from PIL import Image
+
+    model_root = tmp_path / "model"
+    profile = _make_v1_bundle_and_profile(model_root)
+    expected_space = build_verified_siglip_space(
+        model_root, profile.weights_sha256, profile=profile
+    )
+    assert expected_space == profile_semantic_space(profile)
+    assert expected_space.text_preprocessing_contract == TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64
+
+    cfg = SimpleNamespace(
+        vision_config=SimpleNamespace(hidden_size=768),
+        text_config=SimpleNamespace(hidden_size=768),
+    )
+    monkeypatch.setattr(
+        embedding,
+        "_load_adapter",
+        lambda *a, **k: _FakeAdapter(_FakeModel(columns=768, config=cfg), _RecordingProcessor()),
+    )
+    session = load_session(model_root, profile.weights_sha256, device="cpu", profile=profile)
+    assert_session_matches_space(session, expected_space)
+
+    # Persist generation record and one synthetic vector row, then verify on-disk attribution.
+    spec = build_generation_spec(expected_space)
+    index_root = tmp_path / "index"
+    generation = open_or_create_generation(index_root, spec)
+    frame = tmp_path / "frame0.png"
+    Image.new("RGB", (16, 16), (255, 0, 0)).save(frame)
+    vectors = embed_images(session, [frame])
+    assert session.observed_output_dimension == 768
+    assert_session_matches_space(session, expected_space)
+
+    conn = connect_db(generation)
+    try:
+        append_source_segment(
+            generation,
+            conn,
+            source_sha256="f" * 64,
+            source_metadata={
+                "size_bytes": 128,
+                "stream_index": 0,
+                "codec": "h264",
+                "width": 16,
+                "height": 16,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "duration_seconds": 1.0,
+            },
+            samples=[
+                PersistedSample(
+                    pts=0,
+                    timebase_num=1,
+                    timebase_den=30,
+                    pts_time=0.0,
+                    timestamp_human="00:00:00.000",
+                    thumbnail_stage_path=frame,
+                )
+            ],
+            normalized_vectors=vectors,
+            expected_dim=spec.space.embedding_dim,
+        )
+        state = read_generation_state(conn)
+    finally:
+        conn.close()
+
+    manifest = load_manifest(generation.manifest)
+    assert manifest["generation_id"] == spec.generation_id
+    assert manifest["space_id"] == semantic_space_id(expected_space)
+    assert manifest["space"]["model_identity"] == profile.model_id
+    assert manifest["space"]["frozen_revision"] == profile.frozen_revision
+    assert manifest["space"]["weights_sha256"] == profile.weights_sha256
+    assert manifest["space"]["processor_digest"] == profile.processor_digest
+    assert manifest["space"]["image_preprocessing_digest"] == profile.image_preprocessing_digest
+    assert manifest["space"]["text_preprocessing_contract"] == TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64
+    assert manifest["space"]["embedding_dim"] == 768
+    assert state["generation_id"] == spec.generation_id
+    assert state["space_id"] == spec.space_id
+    assert state["committed_row_count"] == 1
+    assert state["committed_vector_bytes"] == 768 * 4
+
+    # assert_session_matches_space fails closed on every identity/digest/contract/dimension mismatch.
+    with pytest.raises(ValueError, match="SESSION_PROVENANCE_MISSING"):
+        assert_session_matches_space(_session(), expected_space)
+
+    mismatch_cases = [
+        ("model_identity", replace(expected_space, model_identity="other/model")),
+        ("frozen_revision", replace(expected_space, frozen_revision="0" * 40)),
+        ("weights_sha256", replace(expected_space, weights_sha256="0" * 64)),
+        ("processor_digest", replace(expected_space, processor_digest="0" * 64)),
+        ("image_preprocessing_digest", replace(expected_space, image_preprocessing_digest="0" * 64)),
+        ("text_preprocessing_contract", replace(expected_space, text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT)),
+        ("embedding_dim", replace(expected_space, embedding_dim=1152)),
+    ]
+    for field_name, bad_space in mismatch_cases:
+        with pytest.raises(ValueError, match=f"SESSION_SPACE_MISMATCH:{field_name}"):
+            assert_session_matches_space(session, bad_space)
+
+
+def test_cli_space_and_open_validated_session_enforce_truncated_contract_and_provenance(
+    monkeypatch, tmp_path: Path
+):
+    model_root = tmp_path / "model"
+    profile = _make_v1_bundle_and_profile(model_root)
+    real_args = SimpleNamespace(
+        model_root=str(model_root),
+        weights_sha256=profile.weights_sha256,
+        model_identity=profile.model_id,
+        model_revision=profile.frozen_revision,
+        fake_embedder=False,
+    )
+    space = index_cli._build_space(real_args)
+    assert space.text_preprocessing_contract == TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64
+
+    # Historical padding=max_length space must be rejected by _open_validated_session.
+    historical_space = replace(space, text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT)
+    with pytest.raises(ValueError, match="MODEL_SPACE_BINDING_MISMATCH"):
+        index_cli._open_validated_session(
+            model_root, profile.weights_sha256, "cpu", profile.frozen_revision, historical_space
+        )
+
+    # Valid real open binds model_identity/frozen_revision and passes assert_session_matches_space.
+    cfg = SimpleNamespace(
+        vision_config=SimpleNamespace(hidden_size=768),
+        text_config=SimpleNamespace(hidden_size=768),
+    )
+    monkeypatch.setattr(
+        embedding,
+        "_load_adapter",
+        lambda *a, **k: _FakeAdapter(_FakeModel(columns=768, config=cfg), _RecordingProcessor()),
+    )
+    opened = index_cli._open_validated_session(
+        model_root, profile.weights_sha256, "cpu", profile.frozen_revision, space
+    )
+    assert isinstance(opened, LocalSiglipSession)
+    assert opened.provenance is not None
+    assert opened.provenance.model_identity == profile.model_id
+    assert opened.provenance.frozen_revision == profile.frozen_revision
+    assert opened.provenance.text_preprocessing_contract == TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64
+
+    # Mismatched session returned by loader is rejected at the CLI boundary.
+    monkeypatch.setattr(
+        index_cli,
+        "load_session",
+        lambda *a, **k: LocalSiglipSession(
+            adapter=_FakeAdapter(_FakeModel(), _RecordingProcessor()),
+            device="cpu",
+            dimension=768,
+            provenance=replace(opened.provenance, model_identity="spoofed/model"),
+        ),
+    )
+    with pytest.raises(ValueError, match="MODEL_SPACE_BINDING_MISMATCH:SESSION_SPACE_MISMATCH:model_identity"):
+        index_cli._open_validated_session(
+            model_root, profile.weights_sha256, "cpu", profile.frozen_revision, space
+        )
+
+    # config.json dimension mismatch fails closed in _build_space for real V1.
+    (model_root / "config.json").write_text(json.dumps({"projection_dim": 1152}), encoding="utf-8")
+    with pytest.raises(ValueError, match="MODEL_CONFIG_DIMENSION_MISMATCH"):
+        index_cli._build_space(real_args)
+

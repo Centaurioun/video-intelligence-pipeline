@@ -15,10 +15,15 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from persistent_local_index.embedding import embed_images as _embed_images
-from persistent_local_index.embedding import embed_texts as _embed_texts
-from persistent_local_index.embedding import load_session, require_device
-from persistent_local_index.embedding import DeferredEncoder
+from persistent_local_index.embedding import (
+    DeferredEncoder,
+    assert_session_matches_space,
+    embed_images as _embed_images,
+    embed_texts as _embed_texts,
+    load_session,
+    require_device,
+    resolve_config_file_dimension,
+)
 from persistent_local_index.local_model import LocalModelSpec, open_local_model
 from persistent_local_index.indexer import index_inputs
 from persistent_local_index.model_space import (
@@ -27,6 +32,7 @@ from persistent_local_index.model_space import (
     SIGLIP2_BASE_PROCESSOR_ASSETS,
     SemanticSpace,
     TEXT_PREPROCESSING_CONTRACT,
+    TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64,
     assert_same_space,
     build_generation_spec,
     digest_processor_assets,
@@ -51,6 +57,28 @@ def _is_siglip2(model_root: Path, weights_sha256: str, model_identity: str) -> b
     )
 
 
+def _resolve_text_contract(is_siglip2: bool, fake_embedder: bool) -> str:
+    if is_siglip2:
+        if fake_embedder:
+            return "vip-v2-siglip2-base-224:text-synthetic:v1"
+        return AUTHENTIC_TEXT_CONTRACT
+    if fake_embedder:
+        return TEXT_PREPROCESSING_CONTRACT
+    return TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64
+
+
+def _validate_v1_config_dimension(
+    model_root: Path, *, is_siglip2: bool, fake_embedder: bool
+) -> None:
+    if is_siglip2 or fake_embedder:
+        return
+    config_dim = resolve_config_file_dimension(model_root)
+    if config_dim is not None and config_dim != EMBEDDING_DIM:
+        raise ValueError(
+            f"MODEL_CONFIG_DIMENSION_MISMATCH:expected={EMBEDDING_DIM}:config={config_dim}"
+        )
+
+
 def _build_space(args) -> SemanticSpace:
     """Derive a semantic-space identity from explicit local assets."""
     model_root = Path(args.model_root)
@@ -67,11 +95,10 @@ def _build_space(args) -> SemanticSpace:
     if not preprocessing_asset.is_file():
         raise ValueError("PROCESSOR_ASSET_MISSING:preprocessor_config.json")
     image_digest = hashlib.sha256(preprocessing_asset.read_bytes()).hexdigest()
-    text_contract = TEXT_PREPROCESSING_CONTRACT
-    if is_siglip2:
-        text_contract = AUTHENTIC_TEXT_CONTRACT
-        if args.fake_embedder:
-            text_contract = "vip-v2-siglip2-base-224:text-synthetic:v1"
+    text_contract = _resolve_text_contract(is_siglip2, bool(args.fake_embedder))
+    _validate_v1_config_dimension(
+        model_root, is_siglip2=is_siglip2, fake_embedder=bool(args.fake_embedder)
+    )
     return SemanticSpace(
         model_identity=model_identity,
         # Synthetic compatibility retains the historical digest-derived space;
@@ -112,14 +139,15 @@ def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
         processor_digest = digest_processor_assets(root, asset_names=processor_assets)
     else:
         processor_digest = digest_processor_assets(root)
+    expected_text_contract = (
+        AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64
+    )
     if expected_space is not None and (
         expected_space.weights_sha256 != weights_sha256
         or expected_space.frozen_revision != revision
         or expected_space.processor_digest != processor_digest
         or expected_space.image_preprocessing_digest != digest_image_preprocessing_assets(root)
-        or expected_space.text_preprocessing_contract != (
-            AUTHENTIC_TEXT_CONTRACT if is_siglip2 else TEXT_PREPROCESSING_CONTRACT
-        )
+        or expected_space.text_preprocessing_contract != expected_text_contract
         or expected_space.embedding_dim != EMBEDDING_DIM
         or expected_space.dtype != "float32"
         or expected_space.normalization != "l2"
@@ -133,17 +161,36 @@ def _open_validated_session(model_root: Path, weights_sha256: str, device: str,
         device=device,
         processor_assets=processor_assets,
     )
+    session_identity = expected_space.model_identity if expected_space is not None else None
+    session_revision = expected_space.frozen_revision if expected_space is not None else revision
     handle = open_local_model(
         spec,
         loader=lambda checked_root, checked_device: load_session(
-            checked_root, weights_sha256, device=checked_device
+            checked_root,
+            weights_sha256,
+            device=checked_device,
+            model_identity=session_identity,
+            frozen_revision=session_revision,
         ),
     )
-    if expected_space is not None and is_siglip2:
-        from persistent_local_index.siglip2_native import authentic_session_matches_space
-        if not authentic_session_matches_space(handle.runtime, expected_space):
-            raise ValueError("MODEL_SPACE_BINDING_MISMATCH")
+    _assert_opened_session_matches_space(handle.runtime, expected_space, is_siglip2=is_siglip2)
     return handle.runtime
+
+
+def _assert_opened_session_matches_space(
+    runtime, expected_space: SemanticSpace | None, *, is_siglip2: bool
+) -> None:
+    if expected_space is None:
+        return
+    if is_siglip2:
+        from persistent_local_index.siglip2_native import authentic_session_matches_space
+        if not authentic_session_matches_space(runtime, expected_space):
+            raise ValueError("MODEL_SPACE_BINDING_MISMATCH")
+        return
+    try:
+        assert_session_matches_space(runtime, expected_space)
+    except ValueError as exc:
+        raise ValueError(f"MODEL_SPACE_BINDING_MISMATCH:{exc}") from exc
 
 
 def _revision_required(root: Path) -> str:
