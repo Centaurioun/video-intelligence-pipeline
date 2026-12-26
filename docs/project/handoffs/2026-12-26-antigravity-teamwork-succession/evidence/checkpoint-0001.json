@@ -1,0 +1,673 @@
+{
+  "active_frontier": {
+    "F23": "parked; supervisor blocker accepted; 0 attempts",
+    "I02B1": "terminal qualified by RUL-017; cumulative foundation frozen at 6aaf7820802f4a2702795a3d8620455f5148736d",
+    "I02B2": "terminal qualified by RUL-019; frozen candidate d2f6325fd2c5f3ee973df50303998fc4d138fe7b",
+    "I02B3_B4": "RUL-019 executable planning authorized; B3 standalone proposed pending packet review/release; B4 implementation held",
+    "I02B_COMPAT_01": "persistent compatibility design authorized; design submitted for independent read-only review; no implementation",
+    "L01": "terminal accepted with limitations; direction C approved by Architect",
+    "L02": "COMP-I01 packet prepared and submitted; release blocked on authority-model/caller context decision",
+    "Q01": "Q01-0002: 31 passed; receipt review ACCEPT with command-provenance limitation",
+    "Q03": "actionable matrix prepared: no confirmed missing implementation; exact-candidate cold restart, same-reference MCP identity and playback temporal evidence remain unqualified",
+    "Q06": "terminal accepted with limitations; no retry"
+  },
+  "architect_ruling": "VIP-COMPLETION-RUL-019",
+  "architecture_decision": {
+    "alternative": "C APPROVED",
+    "canonical_target": "main CONFIRMED",
+    "first_slice": "shared identity/authority mapping approved with limitations",
+    "implementation": "held pending release",
+    "packet_preparation": "authorized",
+    "product_foundation": "RC03 product-bearing foundation APPROVED",
+    "residual_qualification_limits": "accepted, not waived",
+    "ruling_id": "VIP-COMPLETION-RUL-008",
+    "whole_branch_integration": "REJECTED"
+  },
+  "authorization": {
+    "campaign_coordination_writes": "AUTHORIZED",
+    "canonical_main_or_rc03_mutation": "HELD",
+    "f23_execution": "conditionally authorized by RUL-005; blocked before start because required supervisor preflight failed",
+    "lineage_design": "AUTHORIZED_READ_ONLY",
+    "new_dependencies": "HELD",
+    "pr_publication_or_integration": "HELD",
+    "product_code_changes": "HELD",
+    "q06_execution": "held pending Architect ruling",
+    "read_only_discovery": "AUTHORIZED",
+    "real_media_models_providers_production_gate_promotion": "HELD"
+  },
+  "baseline": {
+    "canonical_main_sha": "3eed6239a395006409554325b6b256a6f59b1c26",
+    "canonical_main_tree": "4e1492ef1d7ee44b048013723706008e4e7f6776",
+    "rc03_ref": "origin/codex/vip-rc03-rc02-preserving-figma-integration",
+    "rc03_sha": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
+    "rc03_tree": "3f1c7ba818cb37867ff4d153a2f0643fa822a26c"
+  },
+  "campaign_id": "VIP-AUTONOMOUS-PRODUCT-COMPLETION-01",
+  "comp_a01": {
+    "artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-a01-authority-reconciliation-0001.md",
+    "source_mutation": false,
+    "status": "complete read-only spec/caller reconciliation; no explicit product-spec applicability found; preserve current scopes; bridge not authorized",
+    "tests_run": false
+  },
+  "comp_i01": {
+    "architect_decision_requested": [
+      "confirm InventoryRoot is complete separate personal-library authority and advance to next deficit",
+      "or require canonical DISCOVER and identify live revocation-aware authority context / authorize owner-context design"
+    ],
+    "architect_response": "RUL-009 rejected implementation release; COMP-A01 read-only authority applicability reconciliation activated; no bridge or authority service authorized.",
+    "blocker": "no personal caller provides verified main grant context; inspected VerifiedGrant revocation_checked=false",
+    "demonstrated_seam": "RC03 personal inventory lacks call-path bridge to main typed DiscoverScope",
+    "implementation_or_tests_started": false,
+    "independent_review": "confirmed seam; flagged caller/context, revocation, and premature RED",
+    "packet": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i01-packet-0001.md",
+    "packet_review_disposition": "independent reviewer confirmed no grant caller/context in reviewed RC03 path, revocation_checked false, and proposed RED premature; packet revised accordingly",
+    "status": "packet submitted to Architect; implementation and test execution remain held pending authority model/context ruling"
+  },
+  "comp_i02_prep": {
+    "artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02-prep-0001.md",
+    "source_mutation": false,
+    "status": "candidate identified: main-based capability integration of RC03 personal generation/publication/reference journey; not release-ready because shared authority/identity mapping is unresolved",
+    "tests_run": false
+  },
+  "comp_i02a": {
+    "candidate_commit": "e1f41b043b684b537605b9bd81bc954fb0f5770e",
+    "candidate_tree": "127ee1de38380e1df00bdf8be6facebf020bf49f",
+    "lease": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02a-writer-lease-0001.json",
+    "native_thread_creation": {
+      "attempts": 3,
+      "result": "create_thread received invalid arguments",
+      "source_mutation": false,
+      "tests_run": false,
+      "worker_created": false,
+      "worktree_created": false
+    },
+    "ownership_state": "ACTIVE_EXCLUSIVE",
+    "packet": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02a-packet-prep-0001.md",
+    "receipt": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02a-candidate-receipt-0001.md",
+    "review": "ACCEPT by independent q06_source_review; scope/Git integrity only; no tests",
+    "source_blobs": {
+      "src/vip_fvs/personal_library_registry.py": "21f5bae94ffae50d86feb301cfdae0154309246c",
+      "tests/vip_fvs/unit/test_personal_library_registry.py": "cf1b474e1d42e6e9ba034dd4252494c8389415d4"
+    },
+    "source_mutation": true,
+    "source_sha": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
+    "source_tree": "3f1c7ba818cb37867ff4d153a2f0643fa822a26c",
+    "status": "candidate committed in isolated fallback worktree; independent candidate review ACCEPT for scope and Git integrity; Q01 tests remain held pending separate release",
+    "target_base": "3eed6239a395006409554325b6b256a6f59b1c26",
+    "tests_run": false,
+    "worktree": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/comp-i02a",
+    "writer": "Controller / current Codex session 01a2b0b4-3bfb-7ed0-943a-68fb38c89de5"
+  },
+  "comp_i02a_q01": {
+    "amendment": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02a-q01-receipt-amendment-0001.md",
+    "attempt_budget": 1,
+    "attempts_used": 1,
+    "candidate_commit": "e1f41b043b684b537605b9bd81bc954fb0f5770e",
+    "candidate_tree": "127ee1de38380e1df00bdf8be6facebf020bf49f",
+    "collected": 0,
+    "collection_errors": 1,
+    "command_record": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0001.command-record.txt",
+    "failed_cases": 0,
+    "independent_review": "NEEDS_CORRECTION on invocation provenance: stdout lacks command; amendment explicitly labels command as Controller-recorded, not an independent shell audit. One authorized attempt remains consumed; no retry.",
+    "passed": 0,
+    "pytest_elapsed_seconds": 1.39,
+    "pytest_exit_code": 1,
+    "raw_output": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0001.stdout.txt",
+    "receipt": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02a-q01-receipt-0001.md",
+    "skipped": 0,
+    "source_mutation": false,
+    "status": "Q01-0001 terminal collection error; preserved separately; not overwritten by Q01-0002"
+  },
+  "comp_i02a_q01_0002": {
+    "attempt_budget": 1,
+    "attempts_used": 1,
+    "candidate_commit": "e1f41b043b684b537605b9bd81bc954fb0f5770e",
+    "candidate_tree": "127ee1de38380e1df00bdf8be6facebf020bf49f",
+    "collected": 31,
+    "collection_errors": 0,
+    "command_record": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002.command-record.txt",
+    "failed_cases": 0,
+    "independent_review": "ACCEPT with command provenance limitation",
+    "passed": 31,
+    "pytest_elapsed_seconds": 0.19,
+    "pytest_exit_code": 0,
+    "raw_output": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002.stdout.txt",
+    "receipt": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02a-q01-0002-receipt-0001.md",
+    "review_artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02a-q01-0002-receipt-review-0001.md",
+    "skipped": 0,
+    "status": "31 passed; one released attempt consumed; independent receipt review ACCEPT with provenance limitation",
+    "stderr": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002.stderr.txt"
+  },
+  "comp_i02b": {
+    "artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b-dependency-prep-0001.md",
+    "artifact_addendum": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b-dependency-map-addendum-0001.md",
+    "source_mutation": false,
+    "status": "read-only exact dependency map addendum prepared; next generation/indexing/publication closure crosses new video_persistence and RC03-modified persistent_local_index contracts; no implementation authorized",
+    "test_coverage_mapping": "exact RC03 unit/integration test paths and static boundary themes recorded in dependency-map addendum; no tests run",
+    "tests_run": false
+  },
+  "comp_i02b1": {
+    "artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b1-packet-prep-0001.md",
+    "baseline_commit": "5c1f16a0f529bbc8cedeb775d79d94cb1b76a5b4",
+    "baseline_tree": "427bab94b7df7bac7b103cdf09ecfba76b1b43a0",
+    "branch": "codex/comp-i02b1-r01",
+    "candidate_commit": "6aaf7820802f4a2702795a3d8620455f5148736d",
+    "candidate_parent": "e1f41b043b684b537605b9bd81bc954fb0f5770e",
+    "candidate_tree": "cd2967652b8f47d9d973a7c3d736f9f2a2cf649c",
+    "changed_paths": [
+      "src/vip_fvs/personal_library_inventory.py",
+      "tests/vip_fvs/unit/test_personal_library_inventory.py"
+    ],
+    "compatibility_finding": "RC03 video_persistence transports and validates occurrence/revision bindings in generation inventory, temporal binding commitments and persistent admitted snapshots; source revision derivation is separate; populated legacy state NOT_OBSERVED",
+    "corrected_source_blob": "732570d58324eb5780a662cc0b15f4b0fca5da66",
+    "final_independent_review": {
+      "candidate_commit": "6aaf7820802f4a2702795a3d8620455f5148736d",
+      "candidate_tree": "cd2967652b8f47d9d973a7c3d736f9f2a2cf649c",
+      "disposition": "ACCEPT",
+      "limitations": "reviewer did not execute tests; reviewed campaign receipts/source; no broader or real-media qualification",
+      "reviewer": "q06_source_review"
+    },
+    "green": {
+      "collected": 16,
+      "command_record": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b1-r01-green-0001.command-record.txt",
+      "elapsed_seconds": 0.12,
+      "exit_code": 0,
+      "failed": 0,
+      "passed": 16,
+      "skipped": 0,
+      "stderr": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b1-r01-green-0001.stderr.txt",
+      "stdout": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b1-r01-green-0001.stdout.txt"
+    },
+    "independent_packet_review": "NEEDS_CORRECTION: source_revision_id omits occurrence_id and may collide across duplicate-content occurrences; exact current blobs not transferred; awaiting Architect contract ruling",
+    "independent_test_review": "ACCEPT; test blob aeaef193f24c8cfa2975b4e61eedc9759087e651; legacy-cache and cross-occurrence assertions accepted",
+    "prep_artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b1-r01-red-green-prep-0001.md",
+    "red": {
+      "collected": 1,
+      "collection_errors": 0,
+      "command_record": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b1-r01-red-0001.command-record.txt",
+      "exit_code": 1,
+      "failed": 1,
+      "intended_failure": "distinct source_revision_id assertion; both occurrences received the same legacy revision ID",
+      "passed": 0,
+      "stderr": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b1-r01-red-0001.stderr.txt",
+      "stdout": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b1-r01-red-0001.stdout.txt"
+    },
+    "result_addendum": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b1-r01-tdd-result-addendum-0001.md",
+    "review_adjudication": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b1-review-adjudication-0001.md",
+    "review_adjudication_addendum": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b1-review-adjudication-addendum-0002.md",
+    "ruling": "VIP-COMPLETION-RUL-015",
+    "source_blob": "c089edb19ecfac76fee9d1351b2fcd38340fa29f",
+    "source_blobs": {
+      "src/vip_fvs/personal_library_inventory.py": "c089edb19ecfac76fee9d1351b2fcd38340fa29f",
+      "tests/vip_fvs/unit/test_personal_library_inventory.py": "1334948d3eea03aac2ff8d6ab587d923163d9d3a"
+    },
+    "source_mutation": false,
+    "source_sha": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
+    "status": "terminal qualified by RUL-017; isolated cumulative foundation; no integration or push",
+    "test_blob": "aeaef193f24c8cfa2975b4e61eedc9759087e651",
+    "tests_run": false,
+    "worktree": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/comp-i02b1-r01"
+  },
+  "comp_i02b2": {
+    "architect_disposition": "RUL-019 ACCEPTED; qualified bounded capability; self-consistent historical inventory/manifest acceptance establishes persistent discrimination gap",
+    "artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b2-generation-validation-plan-0001.md",
+    "candidate_commit": "d2f6325fd2c5f3ee973df50303998fc4d138fe7b",
+    "candidate_tree": "6b1aaabc3eb4c879f50817f356859f95aec7e15b",
+    "dependency": "I02A accepted plus isolated I02B1-R01 accepted candidate; main gate0 canonical JSON",
+    "exact_source_blobs": {
+      "src/vip_fvs/personal_library_generation.py": "a1774f86c6cbc85b7ec21f0857168953ba7583fe",
+      "tests/vip_fvs/unit/test_personal_library_generation.py": "e7267aaed63d3e42bfb38fd6fa9a701e713bf65d"
+    },
+    "implementation_readiness": "implemented under RUL-018; candidate and one-attempt receipt independently ACCEPTed",
+    "implementation_release_requested": true,
+    "independent_contract_review": "ACCEPT on exact final plan blob 6139660eef766840c70357e838341a8fac458659; compatibility alternatives A-D accurate; limitation: no separate local RUL-017 artifact for verbatim comparison",
+    "objective": "bounded structural validation of generated library-generation manifest against corrected occurrence-bound inventory and generated artifact references",
+    "plan_blob": "6139660eef766840c70357e838341a8fac458659",
+    "proposed_parent": "6aaf7820802f4a2702795a3d8620455f5148736d",
+    "review": "candidate scope ACCEPT by i02b1_packet_readonly_review; final receipt ACCEPT by q06_receipt_review with command-record/CPU enforcement limits",
+    "source_blob": "a1774f86c6cbc85b7ec21f0857168953ba7583fe",
+    "status": "terminal qualified by RUL-019; candidate d2f6325fd2c5f3ee973df50303998fc4d138fe7b frozen cumulative foundation; no push/PR/merge",
+    "target_edit_set": [
+      "src/vip_fvs/personal_library_generation.py",
+      "tests/vip_fvs/unit/test_personal_library_generation.py"
+    ],
+    "test_blob": "9d2aea11bf40be4520933a7979c8b0f5517c408c",
+    "test_receipt": {
+      "addendum": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b2-r01-test-0001-addendum.md",
+      "addendum_sha256": "748407ca34228382fd82a4e68367e0a0dd79401747ab1016c4018c1e8cccf64d",
+      "attempts": 1,
+      "command_record": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b2-r01-test-0001.command-record.txt",
+      "command_record_sha256": "fb2033e42a4927be7d6bba12a107161733e17189ca271fd3b3d433595d0071d1",
+      "limitations": "Controller-created receipt, not OS audit; effective CPU enforcement not independently demonstrated; 1 GiB/100 MiB were planning ceilings only",
+      "pytest": "8.3.3",
+      "python": "3.13.18",
+      "result": "17 passed, exit 0, 0.15s",
+      "stderr": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b2-r01-test-0001.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b2-r01-test-0001.stdout.txt",
+      "stdout_sha256": "ba9c0f95a246eeefd91c454aff27dac63c228e2d212a2e5ec5b42a45abe68b50"
+    },
+    "tests_run": true,
+    "worktree": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/comp-i02b2"
+  },
+  "comp_i02b3_b4": {
+    "artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b3-b4-transaction-boundary-map-0001.md",
+    "exact_rc03_source": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
+    "findings_addendum": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b3-b4-transaction-boundary-map-0001-findings-addendum.md",
+    "findings_addendum_sha256": "b0b442ab4e75833d381f7ba9374c5d658188da87fb97a3a4d2cab3168331bf6f",
+    "implementation_or_tests": "HELD_PENDING_RELEASE",
+    "indexing_blob": "c98ed87891ef02152858b3d33b83ee86f612d376",
+    "indexing_test_blob": "25e0e9cba3c35b7a8a5b7e34229b1d786ead980a",
+    "jobs_blob": "de4c26350163ce9ee330ff3547a868d22ca42fe6",
+    "jobs_test_blob": "f57c71cb27e3b6a8dc47f5818dd47760c0e09cc2",
+    "publication_blob": "87e7d5fd9150eb429d8b7c923c38f09d284f706d",
+    "publication_test_blob": "55385479eea709fee881013642bbf199a1e58d82",
+    "review": "ACCEPT; source map SHA-256 d80d7f2d4b19e5e2fba4bb9f51e2b69884d375a630724530c5ea07938be0a4cc",
+    "standalone_b3_recommendation": "Private SQLite jobs lifecycle can be characterized independently; publication_guard is only a primitive here; no filesystem publication, indexing, public operation or revision compatibility dependency claimed",
+    "status": "RUL-019 planning authorized; source-map findings supplied in accepted addendum; standalone B3 plan independently ACCEPTed; B4 implementation held",
+    "video_persistence_blob": "24284c679c202aea7b9219bd197e4ea2a169362c",
+    "video_persistence_test_blob": "52f62e82a3db4e9827e8aad3636f478dff1f5238"
+  },
+  "comp_i02b3_plan": {
+    "artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b3-jobs-executable-plan-0001.md",
+    "artifact_sha256": "2022304c41dff1e7a631086ba6b120d265e6ec5f7d27e0dfc1e124d05a7ab41f",
+    "implementation_or_tests": "HELD_PENDING_RELEASE",
+    "parent": "d2f6325fd2c5f3ee973df50303998fc4d138fe7b",
+    "review": "ACCEPT by i02b3_plan_review; exact hash verified; B3/B4 boundary and corrections accepted; no tests run",
+    "scope": "exact two-file unchanged transfer; isolated candidate proposed; one test-file run only after release",
+    "separation": "standalone internal durable job lifecycle; no publication/indexing/public operation or persistent revision compatibility dependency",
+    "source_blobs": {
+      "src/vip_fvs/personal_library_jobs.py": "de4c26350163ce9ee330ff3547a868d22ca42fe6",
+      "tests/vip_fvs/unit/test_personal_library_jobs.py": "f57c71cb27e3b6a8dc47f5818dd47760c0e09cc2"
+    }
+  },
+  "comp_i02b_compat_01": {
+    "artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02b-compat-01-design-0001.md",
+    "artifact_sha256": "8a0a6cc2526f7f9cbef490ab76e9c6bb37b2f5fc53ecc634cdcd094e01ceb361",
+    "authority": "RUL-019 design only; implementation held",
+    "recommendation": "Legacy v1 records: deterministically recompute current occurrence-bound revision IDs from full persisted InventorySnapshot; future records: explicit derivation identifier plus recomputation; mismatch/missing/unknown/mixed state refuses whole generation; no rewrite/migration",
+    "review": "ACCEPT for design-only scope by compat_design_review; cache admission and formula-consistency/current-source distinction reviewed; exact accepted hash recorded",
+    "source_baseline": "RC03 24a2211ccfd5e75fc782b35914f704fd3ca90d47; qualified I02B2 d2f6325fd2c5f3ee973df50303998fc4d138fe7b",
+    "source_mutation": false,
+    "tests_run": false
+  },
+  "controller_establishment": {
+    "fallback": "/Users/yusuf/.codex/vip-autonomous-product-completion-01",
+    "native_worker_creation_requests": [
+      {
+        "branch": "detached",
+        "client_thread_id": "client-new-thread:ee0d5f0d-9eda-47f5-8762-352452a14eb2",
+        "cwd": "/Users/yusuf/.codex/worktrees/6a5a/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-L01",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; clean; exact base verified; read-only design",
+        "thread_id": "01a2b0d5-a4af-79c0-baae-5040fc554de0",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "branch": "detached",
+        "client_thread_id": "client-new-thread:3159fee6-b981-4599-b439-cae654f5b57a",
+        "cwd": "/Users/yusuf/.codex/worktrees/5211/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-L01-READONLY-02",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; clean; exact base verified; read-only design",
+        "thread_id": "01a2b0d7-68b9-7162-94d7-f6e827de4580",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/9525/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-Q02-EXACT-REF",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; read-only exact-current-RC03 correction",
+        "thread_id": "01a2b0dd-c046-7043-945e-8dcc7c7f3d7a",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/703d-2344/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-L01-CRITIC",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "completed independent read-only critique",
+        "thread_id": "01a2b0dd-c046-7043-945e-8dd44f4d76fd",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/71b3/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-L01-QUALITY",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "completed independent read-only Quality review; rejected handoff completeness",
+        "thread_id": "01a2b0dc-d4cd-7442-b469-090a82c7f5ea",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "client_thread_id": "client-new-thread:1e5c29eb-800e-4ef1-b011-d083bef48d16",
+        "cwd": "/Users/yusuf/.codex/worktrees/a2da/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-L01-CONTRACT-DELTA",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active read-only",
+        "thread_id": "01a2b0e0-9e0d-7793-9f64-e02430a475c7",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      }
+    ],
+    "reason": "RUL-001 authorizes campaign-specific local coordination directory when compatible repository registry is unavailable",
+    "repository_registry": "not provisioned: .git/vip-local/ and H0 pin absent in this checkout",
+    "worker_threads": [
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/48ec/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-P01",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; clean; detached; exact base verified",
+        "thread_id": "01a2b0bb-37fe-7190-900a-61517fb70558",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/f010/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-P02",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "completed read-only trace; clean; detached; exact base verified",
+        "thread_id": "01a2b0bb-44da-7cf1-bd29-cccf34ed6b9a",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/50b5/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-P06",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; clean; detached; exact base verified",
+        "thread_id": "01a2b0bd-4fc2-7173-b13f-51d8fdeb2d7c",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/3ae6/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-P07",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; clean; detached; exact base verified",
+        "thread_id": "01a2b0ba-4d55-7f60-b63b-eb9d13a0ce03",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/7aa8/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-P03",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; clean; detached; exact base verified",
+        "thread_id": "01a2b0bf-e96b-7591-a741-91045e48d5fb",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/dbdc/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-P04",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; clean; detached; exact base verified",
+        "thread_id": "01a2b0c4-bda2-7d00-8f43-9f607ce68730",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/cc22/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-P05",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; clean; detached; exact base verified",
+        "thread_id": "01a2b0c6-2307-7a63-b92a-49a121e9fb1c",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/6c82/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-CRITIC-01",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; clean; detached; exact base verified",
+        "thread_id": "01a2b0c9-8918-7e62-b8db-551945bd7579",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/4216/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-Q01",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "read-only preflight complete; detached clean exact base",
+        "thread_id": "01a2b0cc-9151-7900-a972-01697b96648b",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/f665/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-Q02",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; detached clean exact base",
+        "thread_id": "01a2b0cc-8eaa-7e31-aa1b-f6d2e5493dbd",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/0de9/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-Q03",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; detached clean exact base",
+        "thread_id": "01a2b0ce-6a5b-7760-8597-fc58b09dc47a",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/e613/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-Q04",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "active; detached clean exact base",
+        "thread_id": "01a2b0d0-82d0-7db1-a90c-c7487b068868",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      },
+      {
+        "cwd": "/Users/yusuf/.codex/worktrees/6c82/video-intelligence-pipeline",
+        "head": "3eed6239a395006409554325b6b256a6f59b1c26",
+        "host_id": "local",
+        "packet_id": "COMP-C01",
+        "project_id": "1c15c3b9-5df2-46fb-9d3b-285b8c2189ee",
+        "status": "independent critique complete; read-only; exact base verified",
+        "thread_id": "01a2b0c9-8918-7e62-b8db-551945bd7579",
+        "tree": "4e1492ef1d7ee44b048013723706008e4e7f6776"
+      }
+    ],
+    "writer_leases": "NOT_OBSERVED"
+  },
+  "controller_id": "VIP-COMP-ORCH-01",
+  "delivery_register": {
+    "packet_count": 31,
+    "path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/vip-fin-26-delivery-register.json",
+    "status": "31 packets listed; findings provisional; current acceptance remains NOT_OBSERVED unless receipt exactness is stated",
+    "unique_ids": 31
+  },
+  "end_turn_authorized": false,
+  "exchange_0020": {
+    "artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/exchange-0020.md",
+    "sha256": "09af7d421fad3a1af5b9ad48353e62ebf6f71b3d0212532a941d1b6036e1b63b",
+    "status": "prepared with accepted design and B3 plan plus substantive source-map findings; not yet submitted"
+  },
+  "execution_disposition": {
+    "F23": "PARKED; supervisor unavailable; 0 attempts",
+    "Q06": "ACCEPTED_WITH_LIMITATIONS; RC03_Q06_STATIC_WIRE_FIXTURE_CONTRACTS = PASS; 4/4, one run, terminal",
+    "candidate_sha": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
+    "candidate_tree": "3f1c7ba818cb37867ff4d153a2f0643fa822a26c",
+    "exit_code": 0,
+    "failed": 0,
+    "passed": 4,
+    "receipt": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q06-qualification-receipt-0001.json",
+    "receipt_review": "ACCEPTED for RC03_Q06_STATIC_WIRE_FIXTURE_CONTRACTS = PASS only; no further test run",
+    "skipped": 0,
+    "source_status_after": "clean",
+    "tests_run": 4,
+    "worktree_integrity": "Intermittent AGENTS.md status discrepancy preserved unresolved; attribution and continuous immutability NOT_ESTABLISHED; Q06 accepted with limitations; retain worktree/receipts"
+  },
+  "l01": {
+    "artifact": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/l01-terminal-recommendation-0001.md",
+    "mandatory_domains": [
+      "source identity and authority",
+      "generation and durable publication",
+      "retrieval/reference/MCP",
+      "desktop presentation/playback",
+      "temporal mapping"
+    ],
+    "optional_contributions": "none asserted; other components NOT_ASSESSED",
+    "path_correction": "Removed nonexistent main src/vip_fvs/discovery_service.py; exact git ls-tree confirms multi_source_retrieval.py, retrieval_adapter.py, semantic_index.py, cli_multi_source.py, local_semantic.py",
+    "recommendation": "direction C: RC03 product-bearing foundation; selective staged convergence to canonical main, design-only",
+    "reviewer_thread": "01a2b0dc-d4cd-7442-b469-090a82c7f5ea",
+    "rollback_point": "main 3eed6239a395006409554325b6b256a6f59b1c26/tree 4e1492ef1d7ee44b048013723706008e4e7f6776",
+    "security_comparison": "main fail-closed source authority/policy, source immutability, evidence classes and typed PTS/timebase; RC03 personal admission/registry/generation/reference, playback authorization, MCP refusal/privacy and stale-state controls; exact equivalence NOT_OBSERVED",
+    "status": "independent Quality ACCEPT direction C as recommendation subject to Architect approval; one main path citation corrected and verified; no integration approval"
+  },
+  "l02_plan": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/l02-first-slice-plan-0001.md",
+  "last_exchange": "VIP-COMPLETION-EXCHANGE-0015",
+  "owner_checkout": {
+    "branch": "codex/vip07-evidence-first-discovery",
+    "destructive_actions": "none",
+    "dirty": true,
+    "head": "7c94502fd168e903217728c5e89d5d772d238172",
+    "modified": [
+      "AGENTS.md"
+    ],
+    "path": "/Users/yusuf/Repos/video-intelligence-pipeline",
+    "registered_worktree_count": 707,
+    "untracked_top_level": [
+      ".agents/",
+      ".stitch.json",
+      "docs/project/STITCH_LOOP.md",
+      "graft/",
+      "scripts/stitch-loop-pilot.py",
+      "tests/stitch_loop/"
+    ]
+  },
+  "owner_checkout_final_readback": {
+    "branch": "codex/vip07-evidence-first-discovery",
+    "dirty": true,
+    "head": "7c94502fd168e903217728c5e89d5d772d238172",
+    "modified": [
+      "AGENTS.md"
+    ],
+    "preserved": true,
+    "remote_branch_head": "7c94502fd168e903217728c5e89d5d772d238172",
+    "untracked": [
+      ".agents/",
+      ".stitch.json",
+      "docs/project/STITCH_LOOP.md",
+      "graft/",
+      "scripts/stitch-loop-pilot.py",
+      "tests/stitch_loop/"
+    ]
+  },
+  "q03_disposition": {
+    "confirmed_implementation_gaps": [],
+    "confirmed_integration_gaps": [
+      "source-authority/reference/generation contract ownership mapping required before selective convergence"
+    ],
+    "evidence": "RUL-560 accepts bounded collection save/retrieval and witnessed original playback only for earlier RC03 candidate; explicitly excludes cold-restart durability and exact frame-level timing. RUL-563 covers library_list/status for existing libraries only. Exact 24a Q06 was static fixture-only.",
+    "remaining_qualification_gaps": [
+      "same-reference cold restart on exact candidate",
+      "independent MCP retrieval correlated to saved semantic identity",
+      "native exact seek/VFR/PTS behavior on exact candidate",
+      "current-candidate runtime behavior"
+    ]
+  },
+  "q06_receipt_addendum": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q06-receipt-addendum-0001.json",
+  "qualification_preparation": {
+    "Q01": "complete; Swift 6.4.1/Xcode 6.4.4 available; compatibility not established; no build/test",
+    "Q02": "exact-current-RC03 correction complete; candidate 24a2211ccfd5e75fc782b35914f704fd3ca90d47/tree 3f1c7ba818cb37867ff4d153a2f0643fa822a26c; proposed six-group F23 subset accepted by RUL-005; no execution",
+    "Q03": "journey matrix complete; same-reference cold restart/reopen and correlated independent MCP retrieval remain NOT_OBSERVED; current RC03 24a lineage relevance only, no runtime qualification",
+    "Q04": "exact F23 selector safety complete for approved six groups; static generated-only assessment; supervisor hard controls remain unverified",
+    "Q05": "closed by RUL-006: full F23 parked; no supervisor installation or generalized containment investigation",
+    "Q06": "one authorized direct unittest invocation completed; 4/4 passed under exact Python 3.13.18, -I -S -B, 115s TERM + 5s KILL timeout, 60s per-process CPU limit; memory/filesystem/network isolation not enforced; receipt review pending"
+  },
+  "recorded_at_utc": "2026-12-26T06:39:44.781492+00:00",
+  "recovery": "Resume from this checkpoint and exchange-register.jsonl. Reconcile exact worker thread IDs, project/CWD/worktree/HEAD/tree/status and task ownership before treating a worker as active or accepting any result. Preserve all pre-existing worktrees and dirty checkout.",
+  "remote_ref_recheck": {
+    "active_owner_branch": "7c94502fd168e903217728c5e89d5d772d238172",
+    "drift": "none observed from recorded SHAs",
+    "main": "3eed6239a395006409554325b6b256a6f59b1c26",
+    "method": "git ls-remote origin; non-pruning readback",
+    "rc03": "24a2211ccfd5e75fc782b35914f704fd3ca90d47"
+  },
+  "resource_observations": {
+    "active_worker_count": 3,
+    "available_disk": "74 GiB",
+    "captured_at_utc": "2026-12-26T05:27:46.995157+00:00",
+    "logical_cpus": 15,
+    "memory_pressure": "33% system-wide free; 0 throttled pages",
+    "ram_bytes": 25769803776,
+    "worker_ceiling": 4
+  },
+  "rul_009": {
+    "comp_a01": "activated and completed as read-only reconciliation",
+    "comp_i01": "implementation rejected; no authority bridge, verifier service, or grant schema modification authorized",
+    "comp_i02_prep": "activated; no independent release-ready packet found; report immediately if one becomes ready",
+    "decision": "IMPLEMENTATION_RELEASE_REJECTED \u2014 AUTHORITY_MODEL_RECONCILIATION_REQUIRED",
+    "main_rc03_mutation": false,
+    "tests_run": false
+  },
+  "rul_010": {
+    "comp_a01": "ACCEPTED_WITH_LIMITATIONS; ordinary V2 and Pilot Strict mappings unresolved; no bridge",
+    "comp_i02a": "executable implementation planning authorized on main-based candidate; source modification/tests held pending separate release",
+    "comp_i02b": "read-only generation/publication dependency preparation authorized concurrently",
+    "decision": "AUTHORITY_SCOPE_ADJUDICATED \u2014 CAPABILITY_INTEGRATION_PLANNING_UNBLOCKED",
+    "gate0_discover": "not extended to personal-library operations by inference",
+    "independent_review": "required before release; completed for I02A packet, acceptable with limitations",
+    "new_authority_abstraction": "not authorized; general redesign out of active scope",
+    "personal_library_authority": "distinct scope for Discovery v1 convergence; preserve existing admission/operation restrictions",
+    "source_mutation": false,
+    "tests_run": false
+  },
+  "rul_011": {
+    "authorized_paths": [
+      "src/vip_fvs/personal_library_registry.py",
+      "tests/vip_fvs/unit/test_personal_library_registry.py"
+    ],
+    "base": "3eed6239a395006409554325b6b256a6f59b1c26",
+    "decision": "IMPLEMENTATION_AUTHORIZED \u2014 EXACT_TWO_FILE_SCOPE",
+    "local_candidate_commit": "authorized",
+    "push_pr_merge_runtime": "not authorized",
+    "source": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
+    "source_mutation": false,
+    "test_execution": "held pending separate Q01 release",
+    "tests_run": false
+  },
+  "rul_012": {
+    "candidate_commit": "e1f41b043b684b537605b9bd81bc954fb0f5770e",
+    "candidate_tree": "127ee1de38380e1df00bdf8be6facebf020bf49f",
+    "decision": "IMPLEMENTATION_AUTHORIZATION_RETAINED \u2014 BOUNDED_WRITER_RECOVERY_AUTHORIZED",
+    "fallback": "Controller-owned isolated worktree authorized and activated after all preconditions verified",
+    "lease": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/comp-i02a-writer-lease-0001.json",
+    "native_schema_reviewed": true,
+    "push_pr_merge": false,
+    "review": "ACCEPT for scope and Git integrity; no runtime/test qualification",
+    "root_cause": "NOT_ESTABLISHED; no valid worktree invocation could be established from inspected schema/history",
+    "tests_run": false
+  },
+  "rul_017_observation": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/architect-rul-017-observation-0001.md",
+  "rul_019_observation": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/architect-rul-019-observation-0001.md",
+  "schema_version": 1,
+  "worker_ceiling": 4
+}

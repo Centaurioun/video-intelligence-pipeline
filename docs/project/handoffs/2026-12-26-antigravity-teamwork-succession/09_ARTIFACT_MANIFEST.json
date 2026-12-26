@@ -1,0 +1,635 @@
+{
+  "accepted_candidate_status": "qualified cumulative bounded foundation; exact ancestry retained",
+  "campaign": "VIP-AUTONOMOUS-PRODUCT-COMPLETION-01",
+  "canonical_main_observed": "61fcf01cdbd24bb9c0d05c9448c9f3eb3b4031e8",
+  "local_only_artifacts": [
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_adversarial_schema_object0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "b7b9a10f4b9d6fee0080fd264b398a0a2f08e4a72a9f2396ce26a0f10aa15c3e"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 24576,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_adversarial_schema_object1/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "f143fa31006c33e92bc4f1839a673b9eb5531b4a4eb1e8b6c4e119a546a5eeaf"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_adversarial_schema_object2/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "78991b7d8dbec9394f8263d045d98094fb2ac157dab5312f8d6d16c5451917d4"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 24576,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_adversarial_schema_object3/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "f0bb1ea5d405210a66888011e88b9cd7ab98c60d6097dcbcbf332b7f18042385"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_adversarial_schema_object4/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "d9d2ce601c58f4424c5c4bc5bcf8a513ab222a8a4f543376b30c0395b3905078"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 24576,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_adversarial_schema_object5/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "39ac01d9095125236ae037489d59f6e8f0bb78112b6d9e5ed4db0dbb3c7f31c4"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 24576,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_adversarial_schema_object6/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "7daede891146dde362a6c0d8724cd1280d8e4565fad1cd37e188e345f51d44ef"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 24576,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_adversarial_schema_object7/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "b77392d362e0f3db7d3c85f5a8a5a86989a9789ccb5c77a3073fa57005ab2c0a"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 24576,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_adversarial_schema_object8/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "13a8144f1ee5e5e85ad8e27c4b7d61b00d5e24bc09f289c14c79eb8ea5ed8ff8"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_canonical_schema_is_accep0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "d28491e877defea13d026d1508629301c0f22a42316fe8c90d2b1b6ba954ba14"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 12288,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_column_complete_but_const0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "0d235d5696f0c5028235ecd4629919ccc0fb24eda154071f8026a89d43dd0ca6"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_create_and_metadata_renam0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "5ac6f78956fcec23b8c45b381aa3de2c2893e25444235b3db7f4efc66a2b885a"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_duplicate_name_rejected_a0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "6e6e754dbb0f3fb2c839c5521722e0a951f47995dd374c333b5a75922f8039cb"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_failed_create_rolls_back_0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "605c99a1957c96aba437343fe2f3e998ef647be685ccde87c5ac0ba983c9255d"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_get_and_update_reject_cro0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "c6569d436f4351ea3bd78ea23702268ea378d0ae3a9b5bcfe1b361cb58768498"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 8192,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_malformed_database_fails_0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "26f5822fdc572d0d1cc6035511725f9d9093af07096d782d76ff00966cf37bca"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 16384,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_malformed_or_unsupported_0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "0cfdae1fbcda835c5568e6c53f7bac2dee96a1dbef3e1c3b2e42a2052b140a5f"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 16384,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_malformed_or_unsupported_1/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "fdbacf078bc719b7333ab17768214fc6614f15689f52fc0f173bcc0bc884b317"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_named_schema_contract_cas0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "69876f158decec94f10377673e01052648d97f76f1bc0028161f8c833ea3e587"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_named_schema_contract_cas1/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "461b5c93f2376973cefb36a8255adaa3044e6ad8288f0826406fb34ba4e9fb1a"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_named_schema_contract_cas2/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "99411d1fbbab605d16fd6b4807d6165b6f72a07f2cfd0f51dc557ae5624b47bd"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_named_schema_contract_cas3/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "c45a1906ba5d9e59cab57e1cb33ecd03cbc2672f55724a6bbf2785c4958122f5"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 16384,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_named_schema_contract_cas4/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "fa4c3cb9d2c5cb320bcf2e4999db9b0f73b99c391fc8e9c90e2b4c7948421130"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 16384,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_named_schema_contract_cas5/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "85b2455a546c83bf5f907d0234640a52e7a4cccc7ce236d8f0ba1c094e334b4d"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_new_registry_is_private_u0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "c6569d436f4351ea3bd78ea23702268ea378d0ae3a9b5bcfe1b361cb58768498"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_physical_database_corrupt0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "988e50f6feb1f56b62094673d5c5758a036fef0e33411004e533e18d5e9cde13"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_real_schema_version_one_r0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "bef7c45e2e1fbbe4057bc19ea1a480844d15a8aa2ca0fb9deb95b29f77bb1225"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_simultaneous_creates_are_0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "cfc8db389806efd79d5ca593d8de6e4cf28a685a265ec29c561441c90ae9432a"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_structurally_valid_schema0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "b6343a849e7e3995ee0c074b4b771f24f8b723604c08c2f3cf4c15c885f92da0"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 20480,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/q01-run-0002/test_unique_name_index_with_wr0/registry.sqlite",
+      "reason_not_published": "Generated test scratch SQLite database; contains runtime test state and is unnecessary for continuation because command receipts and source candidates are preserved.",
+      "recovery": "Use only the preserved local campaign worktree and receipt context; do not import into a new run.",
+      "sha256": "272fb6329468e27f340f68b39589481b7ae6e425003cf3f981101f22f6321fbb"
+    },
+    {
+      "availability": "PRESERVED_LOCAL",
+      "bytes": 2509,
+      "essential_for_continuation": false,
+      "original_local_path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/run-i02b3-once.py",
+      "reason_not_published": "Machine-specific one-attempt wrapper; exact command and receipt are portable, while this helper may contain environment-specific paths.",
+      "recovery": "Read the portable plan and command record; do not reuse without a new authorized attempt and environment review.",
+      "sha256": "3b7b2a80a285f5e5870f7532d4dd510773c47cca1e287d729b611d694a37f2f9"
+    }
+  ],
+  "local_only_policy": "Original campaign artifacts and worktrees remain locally preserved. Generated scratch DBs, one-shot machine-specific wrapper, caches and any protected media are not published. No protected media, model weights, indexes or operational DB were found in the outgoing succession diff/history; this statement is scoped to the reviewed outgoing content.",
+  "manifest_self_hash": "not included; final local receipt records the manifest blob SHA and published tree",
+  "owner_directives": [
+    "VIP-COMPLETION-OWNER-DIRECTIVE-002",
+    "VIP-COMPLETION-OWNER-DIRECTIVE-002A"
+  ],
+  "pinned_rc03_contribution": {
+    "commit": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
+    "qualification": "pinned contribution baseline; not a claim about current moving branch tip",
+    "tree": "3f1c7ba818cb37867ff4d153a2f0643fa822a26c"
+  },
+  "remote_artifacts": [
+    {
+      "bytes": 4160,
+      "path": "00_EXECUTIVE_HANDOFF.md",
+      "sha256": "2c3ee6a96054869c7b9dcc47fbddd67510f4750164640435ffe9962c3479db2d"
+    },
+    {
+      "bytes": 4514,
+      "path": "01_VERIFIED_REPOSITORY_STATE.md",
+      "sha256": "ba6c55129a34c3a5b7ade1f03f5862e0097748ba363ae534c031dc5d4a9c18fa"
+    },
+    {
+      "bytes": 6518,
+      "path": "02_ARCHITECTURE_AND_DECISION_REGISTER.md",
+      "sha256": "3575c767d9e3f89f548d6844ec777665ff9e9755f5e5e9b0d2f59fe449f5cc3e"
+    },
+    {
+      "bytes": 4009,
+      "path": "03_COMPLETED_CAPABILITIES_AND_EVIDENCE.md",
+      "sha256": "60d4eb0949b9252cf10ff15db8fa6488a539884c60e7c5ae70b67e581a83892a"
+    },
+    {
+      "bytes": 11741,
+      "path": "04_REMAINING_WORK_AND_DEPENDENCY_GRAPH.md",
+      "sha256": "da076fe9b3799999ec20c1facd0ed08b1d4cf996b8bc645d1257403af4884207"
+    },
+    {
+      "bytes": 3591,
+      "path": "05_TEAMWORK_EXECUTION_PLAN.md",
+      "sha256": "71396ee7b571f93c640a9dcba25c0e07d383abe64799589ca521afe77f8b7826"
+    },
+    {
+      "bytes": 3596,
+      "path": "06_PENDING_PACKETS_AND_NEXT_ACTIONS.md",
+      "sha256": "575a2a65074102fe6b99d5f3d3fadc3e2f045f28d92a3ce18f10c6bd0e493fe6"
+    },
+    {
+      "bytes": 2498,
+      "path": "07_AUTHORITY_AND_SAFETY_BOUNDARIES.md",
+      "sha256": "a83c57daff894c2935b6016fdb05ffd50bd0f316ef05c8d3306218de87c86261"
+    },
+    {
+      "bytes": 5181,
+      "path": "08_ANTIGRAVITY_TEAMWORK_BOOTSTRAP_PROMPT.md",
+      "sha256": "9a6d517c2ff71124e6bc99cfb8c0d23a96f7ec86edced4f2a86a5d850901ef8a"
+    },
+    {
+      "bytes": 2859,
+      "path": "evidence/architect-rul-017-observation-0001.md",
+      "sha256": "c5a78ecf0804f26b8fd1b2c35e673d8319c43b0ec94b099bf546122162dc4ba1"
+    },
+    {
+      "bytes": 2747,
+      "path": "evidence/architect-rul-019-observation-0001.md",
+      "sha256": "7c79f0293093584c7b8a525ec7d44519f168a25d24301947b44710f09662890e"
+    },
+    {
+      "bytes": 4704,
+      "path": "evidence/architect-rul-020-observation-0001.md",
+      "sha256": "9f912ecf78fe6ee7025ca3b04235327f03744501303289bffeedd5208699209b"
+    },
+    {
+      "bytes": 40123,
+      "path": "evidence/checkpoint-0001.json",
+      "sha256": "b8730f4c8e218c7118cf7ec2f1efc391dbac8bff42d7b3624b571e23df798cb5"
+    },
+    {
+      "bytes": 6818,
+      "path": "evidence/comp-a01-authority-reconciliation-0001.md",
+      "sha256": "7e135efb8e6cd70c13596c080e337b1a0107267deb70911fe48a5c7f634733c1"
+    },
+    {
+      "bytes": 13411,
+      "path": "evidence/comp-i01-packet-0001.md",
+      "sha256": "fe4f3f0396196d3b0e5294af6c0e991f538b61fc04962ad4cf52ab02f0ff9610"
+    },
+    {
+      "bytes": 3851,
+      "path": "evidence/comp-i02-prep-0001.md",
+      "sha256": "6dfd95b73fcf92fa4f3d931a88ac7c6c88326253228f27e6609e623727a3efe6"
+    },
+    {
+      "bytes": 1676,
+      "path": "evidence/comp-i02a-candidate-receipt-0001.md",
+      "sha256": "8811cba33fa42bdba83cd6428bc52fb5c22e4b9a7116ca7004b89b0f00cbb72e"
+    },
+    {
+      "bytes": 1967,
+      "path": "evidence/comp-i02a-independent-review-0001.md",
+      "sha256": "2db0ddd3d5f104405366640636fa941551f06043463547a8ad1ba972a6dfe633"
+    },
+    {
+      "bytes": 8890,
+      "path": "evidence/comp-i02a-packet-prep-0001.md",
+      "sha256": "217a719f8db708ec37bbe0181dc46c0055a2c8d4da303776c3bd62c52bd52da5"
+    },
+    {
+      "bytes": 844,
+      "path": "evidence/comp-i02a-q01-0002-receipt-review-0001.md",
+      "sha256": "764c293667aafa1ab393f85341871d4964814c041674f49656268ef54c98e9cc"
+    },
+    {
+      "bytes": 3659,
+      "path": "evidence/comp-i02a-q01-prep-0001.md",
+      "sha256": "137107ebee5206de49556a4381fc8817a2caec97b7dbd823829439569a0d5eb3"
+    },
+    {
+      "bytes": 6719,
+      "path": "evidence/comp-i02a-q01-receipt-0001.md",
+      "sha256": "cec7a249aede9541aef7b2375994e43f452945069beca5658db831b2101e6a77"
+    },
+    {
+      "bytes": 1284,
+      "path": "evidence/comp-i02a-q01-receipt-amendment-0001.md",
+      "sha256": "0273391015f0d58b2e4d7afd462daad26ecda0bd693db2e0bb0dfc14279ca817"
+    },
+    {
+      "bytes": 1207,
+      "path": "evidence/comp-i02a-writer-lease-0001.json",
+      "sha256": "0120949efc6901e1fc8ceb7d2cf3a4e91da5bdc6dbc8dd5dfbb2ea25d3ee0c1b"
+    },
+    {
+      "bytes": 12258,
+      "path": "evidence/comp-i02b-compat-01-design-0001.md",
+      "sha256": "8a0a6cc2526f7f9cbef490ab76e9c6bb37b2f5fc53ecc634cdcd094e01ceb361"
+    },
+    {
+      "bytes": 6804,
+      "path": "evidence/comp-i02b-compat-02-executable-plan-0001.md",
+      "sha256": "e0ed8a126cf2b24cce81747ebad625be55073b23383f2c10371f8ff4483c50a0"
+    },
+    {
+      "bytes": 9436,
+      "path": "evidence/comp-i02b-dependency-map-addendum-0001.md",
+      "sha256": "406faffcf5e8c8507a38fa3cb3597f073da3d6b00ca9b0d716c6ac5042de757b"
+    },
+    {
+      "bytes": 3329,
+      "path": "evidence/comp-i02b-dependency-prep-0001.md",
+      "sha256": "418a01cd0ae632c22fc4b5001ffb7db8ae9786805a0fe07481b02cbc57dd1b88"
+    },
+    {
+      "bytes": 2443,
+      "path": "evidence/comp-i02b1-independent-review-0001.md",
+      "sha256": "4b01d0ca255a9d4747e90cfb0d58ffb708d790d3593918d612e9d80b2cc3c735"
+    },
+    {
+      "bytes": 5666,
+      "path": "evidence/comp-i02b1-packet-prep-0001.md",
+      "sha256": "ee95dd4c4b36db1a5f9ed45e356cbc588b2583f88ac358b835adc7ff7a2e9237"
+    },
+    {
+      "bytes": 6567,
+      "path": "evidence/comp-i02b1-r01-red-green-prep-0001.md",
+      "sha256": "f170af2df199d680802b94bb3ae7cbac78908159baa109c0e6cd4e6939dee8a3"
+    },
+    {
+      "bytes": 4370,
+      "path": "evidence/comp-i02b1-r01-tdd-result-addendum-0001.md",
+      "sha256": "c525025cd90b825699c9a7ea48b9d98a98bb560343ac62da2ea8afadfb16ec81"
+    },
+    {
+      "bytes": 1887,
+      "path": "evidence/comp-i02b1-review-adjudication-0001.md",
+      "sha256": "7ed80d7bb789ababeef1034df3ad26f4971c17393bd0c23ebbc018de7d8b92bb"
+    },
+    {
+      "bytes": 1742,
+      "path": "evidence/comp-i02b1-review-adjudication-addendum-0002.md",
+      "sha256": "c384f2c78ed7b540a28ee2001f2e7c134e9f369e9b5cd2a52f588da8e59c1dad"
+    },
+    {
+      "bytes": 15596,
+      "path": "evidence/comp-i02b2-generation-validation-plan-0001.md",
+      "sha256": "70136d85b0cb1d2163ce3cb380d9b8c5e58f9458bbd5fc7eb233692a1ba2a60e"
+    },
+    {
+      "bytes": 740,
+      "path": "evidence/comp-i02b2-writer-lease-0001.json",
+      "sha256": "a3ea9468a61ccf3591eddf09e1cbb9bf1b45eefc480be7c967bda8188ff0da4b"
+    },
+    {
+      "bytes": 5454,
+      "path": "evidence/comp-i02b3-b4-transaction-boundary-map-0001-findings-addendum.md",
+      "sha256": "b0b442ab4e75833d381f7ba9374c5d658188da87fb97a3a4d2cab3168331bf6f"
+    },
+    {
+      "bytes": 8841,
+      "path": "evidence/comp-i02b3-b4-transaction-boundary-map-0001.md",
+      "sha256": "d80d7f2d4b19e5e2fba4bb9f51e2b69884d375a630724530c5ea07938be0a4cc"
+    },
+    {
+      "bytes": 9434,
+      "path": "evidence/comp-i02b3-jobs-executable-plan-0001.md",
+      "sha256": "2022304c41dff1e7a631086ba6b120d265e6ec5f7d27e0dfc1e124d05a7ab41f"
+    },
+    {
+      "bytes": 9921,
+      "path": "evidence/comp-i02b4-publication-recovery-design-0001.md",
+      "sha256": "dc0b3b4e54cf13897624d43bdf8ac98fc44ba853aa78857d5a79c0ba7ebb7f16"
+    },
+    {
+      "bytes": 5997,
+      "path": "evidence/exchange-0017.md",
+      "sha256": "6dac8b07898ca5d91becf9ae143f2201e820f8e3c86fc49ddaa52a5d88f9c710"
+    },
+    {
+      "bytes": 7002,
+      "path": "evidence/exchange-0018.md",
+      "sha256": "333ebdcccbeef657ede4df17395359405e3f033c3ac699a7e0dacad002270dcf"
+    },
+    {
+      "bytes": 4031,
+      "path": "evidence/exchange-0019.md",
+      "sha256": "065f20da9ea433c5d402f77fa38055cede48127b3b857273a43b2dd148162411"
+    },
+    {
+      "bytes": 5645,
+      "path": "evidence/exchange-0020.md",
+      "sha256": "09af7d421fad3a1af5b9ad48353e62ebf6f71b3d0212532a941d1b6036e1b63b"
+    },
+    {
+      "bytes": 5639,
+      "path": "evidence/exchange-0021.md",
+      "sha256": "915d5bbe1b5f4b45aebb6c864bea173fa2348a90d04d74fb9fc4eae79f2bd1e0"
+    },
+    {
+      "bytes": 638,
+      "path": "evidence/i02b1-r01-green-0001.command-record.txt",
+      "sha256": "6dc09be65c3a385d8f37a851903ab0970b996ffb4ea2a03668206485f8e8c7ea"
+    },
+    {
+      "bytes": 0,
+      "path": "evidence/i02b1-r01-green-0001.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 99,
+      "path": "evidence/i02b1-r01-green-0001.stdout.txt",
+      "sha256": "3cba0581d1f0f4530c829f261d51cca62ac4b957992b569e2dfc49ca6eb90162"
+    },
+    {
+      "bytes": 662,
+      "path": "evidence/i02b1-r01-red-0001.command-record.txt",
+      "sha256": "b508db62a09849d7f3f3466c72cb558e662a0fac8cfc7f42ecf99a5f36590bfa"
+    },
+    {
+      "bytes": 0,
+      "path": "evidence/i02b1-r01-red-0001.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2607,
+      "path": "evidence/i02b1-r01-red-0001.stdout.txt",
+      "sha256": "c2a7c3944b99ffee8563afec08430209e7b9c8b0595577358f11068f98193333"
+    },
+    {
+      "bytes": 958,
+      "path": "evidence/i02b2-r01-test-0001-addendum.md",
+      "sha256": "748407ca34228382fd82a4e68367e0a0dd79401747ab1016c4018c1e8cccf64d"
+    },
+    {
+      "bytes": 961,
+      "path": "evidence/i02b2-r01-test-0001.command-record.txt",
+      "sha256": "fb2033e42a4927be7d6bba12a107161733e17189ca271fd3b3d433595d0071d1"
+    },
+    {
+      "bytes": 0,
+      "path": "evidence/i02b2-r01-test-0001.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 99,
+      "path": "evidence/i02b2-r01-test-0001.stdout.txt",
+      "sha256": "ba9c0f95a246eeefd91c454aff27dac63c228e2d212a2e5ec5b42a45abe68b50"
+    },
+    {
+      "bytes": 2254,
+      "path": "evidence/i02b3-r01-test-0001-addendum.md",
+      "sha256": "4e520d2366bd95f00907a5ec84872d5236bd3b147ccddcb5843f0426a1d66cc9"
+    },
+    {
+      "bytes": 1727,
+      "path": "evidence/i02b3-r01-test-0001.command-record.json",
+      "sha256": "14944431f637d79670571970da7be4affb0c704a28019a7f2d6f6e74f05d02a3"
+    },
+    {
+      "bytes": 0,
+      "path": "evidence/i02b3-r01-test-0001.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1505,
+      "path": "evidence/i02b3-r01-test-0001.stdout.txt",
+      "sha256": "cb7c9e7833c2a2683316e7ffac43f3100f8dafadfcac28aa2d4a9637e978eb78"
+    },
+    {
+      "bytes": 9183,
+      "path": "evidence/l01-terminal-recommendation-0001.md",
+      "sha256": "c5f40a8b7a6b764ec0951feeeceae12261d708b0a81572204f0524655d2376ad"
+    },
+    {
+      "bytes": 4932,
+      "path": "evidence/l02-first-slice-plan-0001.md",
+      "sha256": "434994d5539fe0d9cefb6bdb5946829978484a93b319c3ebf63139c9fb641fbe"
+    },
+    {
+      "bytes": 5210,
+      "path": "evidence/q06-qualification-receipt-0001.json",
+      "sha256": "bb5ace928fc5a380293cc7c2a9219f4fa5f5950862e6b6222219c83cfd9ca703"
+    },
+    {
+      "bytes": 1714,
+      "path": "evidence/q06-receipt-addendum-0001.json",
+      "sha256": "67207bb162b33a61873c50b15c2043cde6df0568050a93bcfa6c95a5fb67439b"
+    },
+    {
+      "bytes": 1363,
+      "path": "evidence/source-closure-review-0001.md",
+      "sha256": "01426ab7a553ee6ad595cb1b62a3fa79cf23658098918883ffde849b328028ad"
+    },
+    {
+      "bytes": 32197,
+      "path": "evidence/vip-fin-26-delivery-register.json",
+      "sha256": "a868a886e12b482f4049e64aebcd30f0a57ff7c44e03803280d5d7d2db0afdfa"
+    }
+  ],
+  "remote_repository": "https://github.com/Centaurioun/video-intelligence-pipeline",
+  "remote_succession_branch": "handoff/vip-antigravity-teamwork-succession-20261226",
+  "schema_version": 1,
+  "separate_candidate": {
+    "branch": "codex/comp-i02b3-jobs-lifecycle",
+    "commit": "fb3f55c32053d8daaaaea2c660c313f120386aa8",
+    "status": "committed; unqualified; one attempt exited 2 during collection; zero tests executed",
+    "tree": "a0182afabaa8a06108e5625f244f073e14ace941"
+  },
+  "succession_base_commit": "d2f6325fd2c5f3ee973df50303998fc4d138fe7b",
+  "succession_base_tree": "6b1aaabc3eb4c879f50817f356859f95aec7e15b"
+}

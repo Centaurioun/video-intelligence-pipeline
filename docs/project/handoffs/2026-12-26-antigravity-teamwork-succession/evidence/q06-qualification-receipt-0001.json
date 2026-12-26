@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "campaign": "VIP-AUTONOMOUS-PRODUCT-COMPLETION-01",
+  "packet": "COMP-Q06",
+  "ruling": "VIP-COMPLETION-RUL-006",
+  "attempt": 1,
+  "recorded_at_utc": "2026-12-26T06:06:46.420381+00:00",
+  "candidate": {
+    "sha": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
+    "tree": "3f1c7ba818cb37867ff4d153a2f0643fa822a26c"
+  },
+  "worktree": {
+    "path": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/q06-rc03-24a2211",
+    "ownership": "new isolated campaign-owned worktree created for Q06",
+    "branch": "detached",
+    "status_before": "clean",
+    "status_after": "clean",
+    "tree_after": "3f1c7ba818cb37867ff4d153a2f0643fa822a26c"
+  },
+  "source_review": {
+    "reviewer": "independent read-only H4 reviewer /root/q06_source_review; GPT-6 Luna medium",
+    "reviewed_commit": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
+    "test_path": "tests/vip_fvs/unit/test_bridge_wire_contract_fixtures.py",
+    "test_blob": "2fde72aabc9c208daaf57e4e64c748306c6f0ff2",
+    "test_bytes": 3072,
+    "fixture_root": "tests/contracts/bridge_wire",
+    "fixture_blobs": [
+      {
+        "path": "tests/contracts/bridge_wire/closure-cases.jsonl",
+        "blob": "bb6452866641d2ef15f9cae401399259e12fffec",
+        "bytes": 1508
+      },
+      {
+        "path": "tests/contracts/bridge_wire/contradictory-ok-error-response.jsonl",
+        "blob": "26ac5c89a3559b8dc2c0038fe6f85a072a4c7612",
+        "bytes": 149
+      },
+      {
+        "path": "tests/contracts/bridge_wire/legacy-playback-request.jsonl",
+        "blob": "ed96b9a204488fc90930a62e4df6299a8ba339f4",
+        "bytes": 121
+      },
+      {
+        "path": "tests/contracts/bridge_wire/legacy-playback-response.jsonl",
+        "blob": "76f26d29e541af86ac3062bfb8832dd7611dee69",
+        "bytes": 331
+      }
+    ],
+    "review_findings": "Complete file imports only json, unittest, pathlib; four unittest methods; direct unittest.main entry point consumes -q; fixture paths resolve inside tests/contracts/bridge_wire; no dynamic execution, subprocess, application import, network operation, or write operation in test body."
+  },
+  "interpreter": {
+    "path": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "version": "3.13.18",
+    "flags": [
+      "-I",
+      "-S",
+      "-B"
+    ],
+    "observed_flags": {
+      "isolated": true,
+      "no_site": true,
+      "ignore_environment": true,
+      "dont_write_bytecode": true
+    },
+    "startup_review": "Preflight imported json, unittest, pathlib only; all resolved to Python 3.13.18 standard library; no project module or pytest startup."
+  },
+  "exact_command": "zsh -c 'ulimit -t 60; exec /opt/homebrew/bin/timeout --signal=TERM --kill-after=5s 115s /usr/bin/env -i PATH=/opt/homebrew/bin:/usr/bin:/bin /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -I -S -B /Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/q06-rc03-24a2211/tests/vip_fvs/unit/test_bridge_wire_contract_fixtures.py -q'",
+  "enforced_controls": {
+    "wall_timeout": "GNU coreutils timeout 9.12: TERM at 115s, KILL after 5s; 120s maximum including termination window; timeout did not trigger.",
+    "cpu_limit": "zsh ulimit -t 60 applied before exec; per-process RLIMIT_CPU, 60 CPU seconds; test is a single Python process by inspected source, no test subprocess path."
+  },
+  "not_enforced_or_not_instrumented": {
+    "memory": "No hard memory ceiling; explicitly waived narrowly by RUL-006.",
+    "filesystem": "No OS sandbox; exact source review found only reads of four in-tree fixtures and stdout output; -B prevented bytecode writes; worktree clean after execution.",
+    "network": "No network isolation or runtime network instrumentation; exact source review found no network code.",
+    "process_count": "No process-count monitor; source review found no subprocess path; only wrapper/supervisor plus interpreter were invoked by command."
+  },
+  "execution": {
+    "started": true,
+    "selector": "tests/vip_fvs/unit/test_bridge_wire_contract_fixtures.py",
+    "invocation": "direct standard-library unittest, no pytest",
+    "tests_run": 4,
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "exit_code": 0,
+    "unittest_elapsed": "0.000s",
+    "stdout": "----------------------------------------------------------------------\\nRan 4 tests in 0.000s\\n\\nOK\\n",
+    "external_processes": "test source contains no subprocess usage; outer command used zsh, timeout, env and the one Python interpreter; no media tools/app/MCP/provider/model were launched.",
+    "network": "no runtime network instrumentation; test source contains no network call.",
+    "filesystem": "candidate worktree was clean before and after; no test scratch path; no repository/source changes observed."
+  },
+  "disposition": "RC03_Q06_STATIC_WIRE_FIXTURE_CONTRACTS = PASS, pending independent receipt review.",
+  "limitations": [
+    "Does not establish runtime Bridge implementation conformance.",
+    "Does not establish desktop/MCP parity, F23 generated demonstration, native app qualification, Discovery v1 completion, real media behavior, or integration.",
+    "Hard memory/filesystem/network isolation was not provided or claimed."
+  ]
+}

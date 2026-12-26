@@ -1,0 +1,17 @@
+{
+  "campaign_id": "VIP-AUTONOMOUS-PRODUCT-COMPLETION-01",
+  "packet_id": "COMP-I02B2",
+  "ruling_id": "VIP-COMPLETION-RUL-018",
+  "writer": "Controller / current Codex session 01a2b0b4-3bfb-7ed0-943a-68fb38c89de5",
+  "worktree": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/comp-i02b2",
+  "branch": "codex/comp-i02b2-generation-validation",
+  "base_sha": "6aaf7820802f4a2702795a3d8620455f5148736d",
+  "base_tree": "cd2967652b8f47d9d973a7c3d736f9f2a2cf649c",
+  "exclusive_paths": [
+    "src/vip_fvs/personal_library_generation.py",
+    "tests/vip_fvs/unit/test_personal_library_generation.py"
+  ],
+  "source_commit": "24a2211ccfd5e75fc782b35914f704fd3ca90d47",
+  "attempt_budget": 1,
+  "status": "ACTIVE_EXCLUSIVE"
+}

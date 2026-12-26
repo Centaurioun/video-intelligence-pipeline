@@ -1,0 +1,38 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_duplicate_occurrences_have_distinct_stable_source_revisions _______
+
+tmp_path = PosixPath('/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b1-r01-red-0001/test_duplicate_occurrences_hav0')
+
+    def test_duplicate_occurrences_have_distinct_stable_source_revisions(tmp_path):
+        root = tmp_path / "library"
+        root.mkdir()
+        first_path = root / "first.mp4"
+        second_path = root / "second.mp4"
+        payload = b"same generated video bytes"
+        first_path.write_bytes(payload)
+        second_path.write_bytes(payload)
+        timestamp_ns = 1_700_000_000_123_456_789
+        os.utime(first_path, ns=(timestamp_ns, timestamp_ns))
+        os.utime(second_path, ns=(timestamp_ns, timestamp_ns))
+        capability = InventoryRoot.create(root, "lib_" + "a" * 32)
+    
+        first_scan = scan_inventory(capability)
+        first, second = first_scan.entries
+        repeated = scan_inventory(capability, previous=first_scan)
+        repeated_by_path = {entry.relative_path: entry for entry in repeated.entries}
+    
+        assert first.size_bytes == second.size_bytes
+        assert first.modified_ns == second.modified_ns
+        assert first.sha256 == second.sha256
+        assert first.content_id == second.content_id
+        assert first.occurrence_id != second.occurrence_id
+>       assert first.source_revision_id != second.source_revision_id
+E       AssertionError: assert 'rev_04c6e4d5a1f05a26a38640f25d953b4e' != 'rev_04c6e4d5a1f05a26a38640f25d953b4e'
+E        +  where 'rev_04c6e4d5a1f05a26a38640f25d953b4e' = InventoryEntry(relative_path='first.mp4', occurrence_id='occ_cd5e10117ace5e73be314a0d8c703dab', content_id='cnt_90d217...000123456789, sha256='38d2a35a792a6dfbb9a20404b8aee40d7e5395bab26906e9333e1652fe4732c0', relocation_candidate_for=None).source_revision_id
+E        +  and   'rev_04c6e4d5a1f05a26a38640f25d953b4e' = InventoryEntry(relative_path='second.mp4', occurrence_id='occ_4203f25465b9536094ce06af4769c2c4', content_id='cnt_90d21...000123456789, sha256='38d2a35a792a6dfbb9a20404b8aee40d7e5395bab26906e9333e1652fe4732c0', relocation_candidate_for=None).source_revision_id
+
+tests/vip_fvs/unit/test_personal_library_inventory.py:54: AssertionError
+=========================== short test summary info ============================
+FAILED tests/vip_fvs/unit/test_personal_library_inventory.py::test_duplicate_occurrences_have_distinct_stable_source_revisions
+1 failed in 0.13s

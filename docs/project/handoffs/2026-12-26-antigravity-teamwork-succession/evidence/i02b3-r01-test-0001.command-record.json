@@ -1,0 +1,40 @@
+{
+  "argv": [
+    "/opt/homebrew/bin/timeout",
+    "--signal=TERM",
+    "--kill-after=5s",
+    "115s",
+    "/usr/bin/env",
+    "-i",
+    "PATH=/opt/homebrew/bin:/usr/bin:/bin",
+    "PYTHONDONTWRITEBYTECODE=1",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
+    "PYTHONNOUSERSITE=1",
+    "PYTHONPATH=/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/comp-i02b3-jobs-lifecycle/src",
+    "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "--basetemp=/Users/yusuf/.codex/vip-autonomous-product-completion-01/i02b3-run-0001/pytest",
+    "/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/comp-i02b3-jobs-lifecycle/tests/vip_fvs/unit/test_personal_library_jobs.py"
+  ],
+  "environment": {
+    "PATH": "/opt/homebrew/bin:/usr/bin:/bin",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+    "PYTHONNOUSERSITE": "1",
+    "PYTHONPATH": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/comp-i02b3-jobs-lifecycle/src"
+  },
+  "cwd": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/comp-i02b3-jobs-lifecycle",
+  "candidate_head": "fb3f55c32053d8daaaaea2c660c313f120386aa8",
+  "candidate_tree": "a0182afabaa8a06108e5625f244f073e14ace941",
+  "wrapper_sha256": "3b7b2a80a285f5e5870f7532d4dd510773c47cca1e287d729b611d694a37f2f9",
+  "controller_pid": 74046,
+  "started_at_utc": "2026-12-26T15:20:52.536718+00:00",
+  "ended_at_utc": "2026-12-26T15:20:52.736867+00:00",
+  "exit_code": 2,
+  "stdout_sha256": "cb7c9e7833c2a2683316e7ffac43f3100f8dafadfcac28aa2d4a9637e978eb78",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

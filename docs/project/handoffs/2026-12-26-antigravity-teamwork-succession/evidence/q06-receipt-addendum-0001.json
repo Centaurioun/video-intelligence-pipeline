@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "receipt_id": "q06-qualification-receipt-0001",
+  "addendum_id": "q06-receipt-addendum-0001",
+  "recorded_at_utc": "2026-12-26T06:08:55.564639+00:00",
+  "purpose": "Preserve conflicting later worktree-status observations without rewriting the contemporaneous receipt.",
+  "observations": [
+    {
+      "source": "Controller post-run check recorded in q06-qualification-receipt-0001.json",
+      "status": "clean",
+      "ordering": "immediately after the single Q06 run and before receipt creation"
+    },
+    {
+      "source": "Independent receipt reviewer message",
+      "status": "M AGENTS.md",
+      "ordering": "later than the initial receipt; exact observation time and source of modification were not recorded"
+    },
+    {
+      "source": "Controller fresh read-only check",
+      "observed_at_utc": "2026-12-26T06:08:19Z",
+      "status": "clean; HEAD 24a2211ccfd5e75fc782b35914f704fd3ca90d47; tree 3f1c7ba818cb37867ff4d153a2f0643fa822a26c"
+    }
+  ],
+  "interpretation": "The worktree was observed clean immediately after execution and clean again in the latest Controller check. The independent reviewer reported an intervening M AGENTS.md state. Its author, timing, and contents are unknown; no attribution or source-modification claim is inferred. No content was reverted or inspected as part of this addendum.",
+  "test_attempts_after_receipt": 0,
+  "source_or_fixture_mutation_by_controller": false,
+  "independent_review_disposition": "The reviewer marked the original receipt NEEDS_CORRECTION because its clean status wording lacked temporal context; this addendum records both observations and current clean status. No second reviewer has adjudicated the addendum."
+}

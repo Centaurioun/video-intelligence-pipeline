@@ -1,0 +1,32 @@
+{
+  "lease_id": "VIP-COMP-ORCH-F01-I02A-0001",
+  "ruling": "VIP-COMPLETION-RUL-012",
+  "writer": "Controller / current Codex session 01a2b0b4-3bfb-7ed0-943a-68fb38c89de5",
+  "state": "RELEASED_AFTER_COMMIT_TO_INDEPENDENT_REVIEW",
+  "repository": "/Users/yusuf/Repos/video-intelligence-pipeline",
+  "base_sha": "3eed6239a395006409554325b6b256a6f59b1c26",
+  "base_tree": "4e1492ef1d7ee44b048013723706008e4e7f6776",
+  "branch": "codex/comp-i02a-personal-library-identity-registry",
+  "worktree": "/Users/yusuf/.codex/vip-autonomous-product-completion-01/worktrees/comp-i02a",
+  "exclusive_paths": [
+    "src/vip_fvs/personal_library_registry.py",
+    "tests/vip_fvs/unit/test_personal_library_registry.py"
+  ],
+  "allowed_operations": [
+    "exact blob transfer",
+    "scope verification",
+    "local candidate commit"
+  ],
+  "prohibited_operations": [
+    "tests",
+    "push",
+    "PR",
+    "merge",
+    "runtime activation",
+    "other path edits"
+  ],
+  "release_condition": "immutable candidate committed and handed to independent reviewer",
+  "candidate_commit": "e1f41b043b684b537605b9bd81bc954fb0f5770e",
+  "candidate_tree": "127ee1de38380e1df00bdf8be6facebf020bf49f",
+  "release_condition_met": true
+}
