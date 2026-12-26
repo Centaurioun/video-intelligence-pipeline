@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import stat
+from typing import Sequence
 
 _SHA256_RE = re.compile(r"\A[0-9a-f]{64}\Z")
 _STREAM_CHUNK_BYTES = 1024 * 1024
@@ -45,6 +46,29 @@ def validate_pinned_single_input(
         return
     if Path(input_path).is_dir():
         raise ValueError("EXPECTED_SOURCE_SHA256_REQUIRES_SINGLE_FILE")
+
+
+def validate_discovered_inputs(
+    discovered: Sequence[Path], expected_source_sha256: str | None
+) -> None:
+    """Require exactly one discovered input when a source digest is pinned."""
+    if expected_source_sha256 is not None and len(discovered) != 1:
+        raise ValueError("EXPECTED_SOURCE_SHA256_REQUIRES_SINGLE_FILE")
+
+
+def verify_expected_source_sha256(
+    observed_sha256: str, expected_source_sha256: str | None
+) -> None:
+    """Fail closed when a pinned expected source digest does not match."""
+    if expected_source_sha256 is not None and observed_sha256 != expected_source_sha256:
+        raise ValueError("SOURCE_DIGEST_MISMATCH")
+
+
+def matches_expected_source_sha256(
+    observed_sha256: str, expected_source_sha256: str | None
+) -> bool:
+    """Return True when no digest is pinned or the observed digest matches."""
+    return expected_source_sha256 is None or observed_sha256 == expected_source_sha256
 
 
 def _check_regular_single_link(fd: int) -> os.stat_result:

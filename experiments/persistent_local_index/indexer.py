@@ -41,8 +41,11 @@ import numpy as np
 from persistent_local_index._source_snapshot import (
     copy_verified_snapshot,
     hash_regular_file_nofollow,
+    matches_expected_source_sha256,
+    validate_discovered_inputs,
     validate_expected_source_sha256,
     validate_pinned_single_input,
+    verify_expected_source_sha256,
 )
 from persistent_local_index.media import (
     make_thumbnail,
@@ -281,8 +284,7 @@ def index_one_source(
         observation, initial_fingerprint = _copy_source_snapshot(
             video, staging / "source.snapshot"
         )
-        if expected_source_sha256 is not None and observation.source_sha256 != expected_source_sha256:
-            raise ValueError("SOURCE_DIGEST_MISMATCH")
+        verify_expected_source_sha256(observation.source_sha256, expected_source_sha256)
         source_sha256 = observation.source_sha256
         snapshot = staging / "source.snapshot"
 
@@ -631,7 +633,7 @@ def _unchanged_inputs(
                     digest, after = hash_regular_file_nofollow(video)
                 except (OSError, ValueError):
                     return None
-                if expected_source_sha256 is not None and digest != expected_source_sha256:
+                if not matches_expected_source_sha256(digest, expected_source_sha256):
                     return None
                 row = conn.execute(
                     "SELECT o.row_start, o.row_end, l.last_observed_size, l.last_observed_mtime_ns"
@@ -710,8 +712,7 @@ def index_inputs(
         source_embedder = _materialize_embedder()
 
     discovered = discover_inputs(input_path)
-    if expected_source_sha256 is not None and len(discovered) != 1:
-        raise ValueError("EXPECTED_SOURCE_SHA256_REQUIRES_SINGLE_FILE")
+    validate_discovered_inputs(discovered, expected_source_sha256)
 
     with _index_generation_lock(
         Path(index_root), spec, session=cached_session if authentic_v2 else None,

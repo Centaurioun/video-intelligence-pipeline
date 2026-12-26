@@ -18,6 +18,8 @@ from typing import Callable, Mapping, Sequence, Any
 
 from ._attestation_dispatch import (
     EngineIndexRequest,
+    check_indexed_digest_and_path,
+    check_indexed_disposition,
     invoke_engine_index_source,
     supports_expected_source_kwarg,
 )
@@ -409,19 +411,14 @@ def _evaluate_indexed_summary(
     *,
     opted_in: bool,
 ) -> MultiSourceEntryResult:
-    disposition = getattr(indexed, "disposition", None)
-    if not isinstance(disposition, str) or not disposition:
-        raise ValueError("ENGINE_DISPOSITION_MISSING")
+    disposition = check_indexed_disposition(indexed)
     if disposition == "FAILED":
         return _entry_result(entry, "FAILED", error=getattr(indexed, "error", None))
-    observed_digest = getattr(indexed, "source_sha256", None)
-    if observed_digest != entry.source_sha256:
-        if opted_in:
-            raise ValueError("SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
-        return _entry_result(entry, "REFUSED", error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX")
-    source_path = getattr(indexed, "path", str(entry.source_path))
-    if str(source_path) != str(entry.source_path):
-        raise ValueError("ENGINE_SOURCE_PATH_MISMATCH")
+    mismatch_error = check_indexed_digest_and_path(
+        indexed, entry.source_sha256, entry.source_path, opted_in=opted_in,
+    )
+    if mismatch_error is not None:
+        return _entry_result(entry, "REFUSED", error=mismatch_error)
     return _entry_result(
         entry,
         disposition,

@@ -28,6 +28,7 @@ from gate3.fixturegen import build_mp4, sample_deltas_from_pts
 from gate3.refinement import is_binding_eligible
 import numpy as np
 from persistent_local_index import model_space, storage
+from vip_fvs._attestation_dispatch import verify_expected_source_sha256
 from vip_fvs.candidate_quality import (
     CandidateQualityConfig,
     diversify_candidates,
@@ -424,8 +425,7 @@ class _SyntheticContainerSemanticIndexEngine:
         locator = str(input_path)
         raw_bytes = input_path.read_bytes()
         source_sha256 = hashlib.sha256(raw_bytes).hexdigest()
-        if expected_source_sha256 is not None and source_sha256 != expected_source_sha256:
-            raise ValueError("SOURCE_DIGEST_MISMATCH")
+        verify_expected_source_sha256(source_sha256, expected_source_sha256)
         measured = parse_iso_bmff_timing_bytes(raw_bytes, selected_stream_index=0)
         tb_den = int(measured["media_timescale"])
         pts_ticks = tuple(int(x) for x in measured["pts_ticks"])

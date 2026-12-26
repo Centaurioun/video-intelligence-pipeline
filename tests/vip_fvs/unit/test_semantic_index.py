@@ -79,7 +79,7 @@ def test_engine_and_retrieval_adapter_forward_expected_source_sha256(monkeypatch
     digest = "a" * 64
     seen = []
 
-    def fake_index_inputs(path, root, got_spec, embedder, *, expected_source_sha256=None):
+    def fake_index_inputs(*_args, expected_source_sha256=None):
         seen.append(expected_source_sha256)
         return summary
 
@@ -97,32 +97,32 @@ def test_engine_and_retrieval_adapter_forward_expected_source_sha256(monkeypatch
     assert seen == [digest, digest, digest]
 
 
-@pytest.mark.parametrize("bad_digest", ["", "short", "A" * 64, "g" * 64, 123])
-def test_index_inputs_rejects_invalid_expected_source_sha256(tmp_path: Path, bad_digest):
+@pytest.mark.parametrize(
+    "case",
+    [
+        (False, "", "EXPECTED_SOURCE_SHA256_INVALID"),
+        (False, "short", "EXPECTED_SOURCE_SHA256_INVALID"),
+        (False, "A" * 64, "EXPECTED_SOURCE_SHA256_INVALID"),
+        (False, "g" * 64, "EXPECTED_SOURCE_SHA256_INVALID"),
+        (False, 123, "EXPECTED_SOURCE_SHA256_INVALID"),
+        (True, "b" * 64, "EXPECTED_SOURCE_SHA256_REQUIRES_SINGLE_FILE"),
+    ],
+)
+def test_index_inputs_rejects_invalid_or_directory_pinned_source(tmp_path: Path, case):
     from persistent_local_index import indexer, model_space
 
-    clip = tmp_path / "clip.mp4"
-    clip.write_bytes(b"synthetic-bytes")
+    is_dir, pinned_digest, expected_error = case
+    target = tmp_path / ("media" if is_dir else "clip.mp4")
+    if is_dir:
+        target.mkdir()
+        (target / "a.mp4").write_bytes(b"clip-a")
+    else:
+        target.write_bytes(b"synthetic-bytes")
     spec = model_space.build_generation_spec(_space())
-    with pytest.raises(ValueError, match="EXPECTED_SOURCE_SHA256_INVALID"):
+    with pytest.raises(ValueError, match=expected_error):
         indexer.index_inputs(
-            clip, tmp_path / "index", spec, lambda _paths: None,
-            expected_source_sha256=bad_digest,
-        )
-    assert not (tmp_path / "index").exists()
-
-
-def test_index_inputs_rejects_directory_when_expected_source_sha256_pinned(tmp_path: Path):
-    from persistent_local_index import indexer, model_space
-
-    media_dir = tmp_path / "media"
-    media_dir.mkdir()
-    (media_dir / "a.mp4").write_bytes(b"clip-a")
-    spec = model_space.build_generation_spec(_space())
-    with pytest.raises(ValueError, match="EXPECTED_SOURCE_SHA256_REQUIRES_SINGLE_FILE"):
-        indexer.index_inputs(
-            media_dir, tmp_path / "index", spec, lambda _paths: None,
-            expected_source_sha256="b" * 64,
+            target, tmp_path / "index", spec, lambda _paths: None,
+            expected_source_sha256=pinned_digest,
         )
     assert not (tmp_path / "index").exists()
 
