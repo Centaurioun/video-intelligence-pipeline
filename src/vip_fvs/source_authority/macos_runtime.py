@@ -49,11 +49,17 @@ def _require_request_bytes(value: object) -> bytes:
     return value
 
 
-def _operation_from_request(request: bytes) -> object:
+def _operation_from_request(request: bytes) -> str:
     try:
-        return json.loads(request).get("operation")
-    except (ValueError, AttributeError, TypeError):
+        payload = json.loads(request)
+    except (ValueError, TypeError):
         raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "native helper request is malformed") from None
+    if not isinstance(payload, dict):
+        raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "native helper request is malformed")
+    operation = payload.get("operation")
+    if not isinstance(operation, str):
+        raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "native helper request operation must be a string")
+    return operation
 
 
 def _stop_process(process: subprocess.Popen, grace_seconds: float = 1) -> None:
@@ -190,6 +196,8 @@ class HelperRuntime:
 
 
 def timeout_for_operation(runtime: HelperRuntime, operation: object) -> float:
+    if not isinstance(operation, str):
+        raise NativeAuthorityError(NativeErrorCode.INVALID_INPUT, "native helper request operation must be a string")
     if operation in INTERACTIVE_OPERATIONS:
         return runtime.interactive_timeout
     return runtime.non_interactive_timeout
