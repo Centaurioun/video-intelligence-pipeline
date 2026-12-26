@@ -1,7 +1,6 @@
 """Generated CP05 publication. A single sealed revision can cover many sources."""
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import asdict, replace
 import hashlib
 import json
@@ -16,8 +15,7 @@ from typing import Any
 from persistent_local_index.storage import WriterLock
 from gate0.canonical_json import canonical_bytes
 from persistent_local_index.video_persistence import (
-    _VIDEO_SPACE_DOMAIN, _domain_sha, _identity_from_persisted,
-    _validate_seal_payload, canonical_json_bytes, video_revision_paths,
+    _identity_from_persisted, _validate_seal_payload, video_revision_paths,
 )
 from .personal_library_generation import (
     inventory_issue_occurrence_id, inventory_snapshot_sha256,
@@ -30,7 +28,6 @@ from .personal_library_registry import LibraryId
 
 _GENERATION_CACHE_LOCK = threading.RLock()
 _GENERATION_CACHE: dict[tuple[str, str, str], dict[str, Any]] = {}
-_UNIT_NORM_TOLERANCE = 1e-6
 
 
 def _fstat_tuple(path: Path) -> tuple[int, int, int, int, int]:
@@ -341,109 +338,124 @@ def compatibility_digest(identity) -> str:
     ).hexdigest()
 
 
-def _non_empty_str(value) -> bool:
-    return type(value) is str and bool(value)
+_SCORE_ERROR_MAP = {
+    "VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID": "QUERY_VECTOR_INVALID",
+    "VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID": "LIBRARY_VECTOR_INVALID",
+    "VIDEO_RETRIEVAL_SCORE_NONFINITE": "LIBRARY_VECTOR_INVALID",
+    "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE": "LIBRARY_CLIENT_PROFILE_MISMATCH",
+}
 
 
-def _has_unit_norm_tolerance(space, *, allow_none: bool = False) -> bool:
-    if space is None:
-        return allow_none
-    if not isinstance(space, Mapping):
-        return False
-    tol = space.get("normalization_tolerance")
-    return type(tol) in (int, float) and tol == _UNIT_NORM_TOLERANCE
+def _binding_from_space(runtime_identity, video_space_id, space):
+    from .video_retrieval import video_space_binding_from_space
+
+    try:
+        return video_space_binding_from_space(
+            runtime_identity, space, video_space_id=video_space_id,
+        )
+    except ValueError as exc:
+        if str(exc) == "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE":
+            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH") from exc
+        raise
 
 
-def _validate_personal_local_compatibility(identity, client) -> None:
-    from .personal_production import production_profile, production_release
+def _production_space_binding():
+    from .personal_production import production_profile
+    from .video_retrieval import video_space_binding_from_space
+
+    space, _policy, runtime_identity = production_profile()
+    return video_space_binding_from_space(runtime_identity, space)
+
+
+def _synthetic_client_binding(client):
+    from .video_retrieval import VideoSpaceBinding
+
+    explicit = getattr(client, "video_space_binding", None)
+    if isinstance(explicit, VideoSpaceBinding):
+        return explicit
+    video_space_id = getattr(client, "video_space_id", None)
+    if video_space_id is None:
+        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+    return _binding_from_space(
+        getattr(client, "runtime_identity", None),
+        video_space_id,
+        getattr(client, "space", None),
+    )
+
+
+def _require_production_client(client):
+    from .personal_production import production_release
     from .personal_model_client import PersonalModelExecutionClient
 
-    if type(client) is not PersonalModelExecutionClient or client._release != production_release():
+    if type(client) is not PersonalModelExecutionClient:
         raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-    expected_space, _expected_policy, expected_runtime = production_profile()
-    expected_space_id = _domain_sha(_VIDEO_SPACE_DOMAIN, canonical_json_bytes(expected_space))
-    index_checks = (
-        identity.runtime_identity,
-        identity.video_space_id,
-        _has_unit_norm_tolerance(getattr(identity, "space", None)),
-    )
-    if index_checks != (expected_runtime, expected_space_id, True):
-        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
-
-
-def _validate_synthetic_compatibility(identity, client) -> None:
-    production_images = bool(getattr(getattr(client, "_release", None), "production_images", False))
-    runtime_id = getattr(identity, "runtime_identity", None)
-    space_id = getattr(identity, "video_space_id", None)
-    index_checks = (
-        production_images,
-        _non_empty_str(runtime_id),
-        _non_empty_str(space_id),
-        _has_unit_norm_tolerance(getattr(identity, "space", None), allow_none=True),
-    )
-    if index_checks != (False, True, True, True):
-        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
-    client_ids = (getattr(client, "runtime_identity", None), getattr(client, "video_space_id", None))
-    if client_ids != (runtime_id, space_id):
+    if client._release != production_release():
         raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
+    return _production_space_binding()
 
 
-def _validate_search_compatibility(identity, client) -> None:
+def _resolve_search_binding(identity, client):
     generation = getattr(identity, "generation", None)
-    mode = generation.get("qualification_mode") if isinstance(generation, Mapping) else None
+    mode = getattr(generation, "get", lambda _k: None)("qualification_mode")
     if mode == "PERSONAL_LOCAL":
-        _validate_personal_local_compatibility(identity, client)
-    elif mode == "SYNTHETIC":
-        _validate_synthetic_compatibility(identity, client)
-    else:
+        return _require_production_client(client)
+    if getattr(getattr(client, "_release", None), "production_images", False):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+    if mode != "SYNTHETIC":
+        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
+    return _synthetic_client_binding(client)
 
 
-def _validated_matrix64(matrix, expected_rows: int):
+def _validate_search_compatibility(identity, binding):
+    from .video_retrieval import validate_video_space_compatibility
+
+    try:
+        validate_video_space_compatibility(
+            getattr(identity, "runtime_identity", None),
+            getattr(identity, "video_space_id", None),
+            getattr(identity, "space", None),
+            binding,
+        )
+    except ValueError as exc:
+        if str(exc) == "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE":
+            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH") from exc
+        raise
+
+
+def _parse_query_vector(query_batch, dimension):
     import numpy as np
 
-    if matrix.ndim != 2:
-        raise ValueError("LIBRARY_VECTOR_INVALID")
-    rows, cols = matrix.shape
-    if (rows, rows > 0, cols > 0, bool(np.isfinite(matrix).all())) != (expected_rows, True, True, True):
-        raise ValueError("LIBRARY_VECTOR_INVALID")
-    matrix64 = matrix.astype(np.float64)
-    lengths = np.linalg.norm(matrix64, axis=1)
-    if not bool(np.all(np.abs(lengths - 1.0) <= _UNIT_NORM_TOLERANCE)):
-        raise ValueError("LIBRARY_VECTOR_INVALID")
-    return matrix64
-
-
-def _validated_query64(raw_query, dimension: int):
-    import numpy as np
-
-    text = np.asarray(raw_query, dtype=np.float64)
-    if (text.shape, bool(np.isfinite(text).all())) != ((1, dimension), True):
-        raise ValueError("QUERY_VECTOR_INVALID")
-    query_norm = float(np.linalg.norm(text[0]))
-    if not (abs(query_norm - 1.0) <= _UNIT_NORM_TOLERANCE):
+    try:
+        text = np.asarray(query_batch, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("QUERY_VECTOR_INVALID") from exc
+    if text.shape != (1, dimension):
         raise ValueError("QUERY_VECTOR_INVALID")
     return text[0]
 
 
-def _score_search_vectors(matrix64, query64):
-    import numpy as np
+def _score_search_vectors(query_batch, matrix, binding):
+    from .video_retrieval import score_video_window_vectors
 
-    raw_scores = matrix64 @ query64
-    if not np.isfinite(raw_scores).all():
-        raise ValueError("LIBRARY_VECTOR_INVALID")
-    return np.clip(raw_scores, -1.0, 1.0)
+    query_vec = _parse_query_vector(query_batch, binding.dimension)
+    try:
+        scored = score_video_window_vectors(query_vec, matrix, binding)
+    except ValueError as exc:
+        translated = _SCORE_ERROR_MAP.get(str(exc))
+        if translated is not None:
+            raise ValueError(translated) from exc
+        raise
+    return [max(-1.0, min(1.0, score)) for score, _ordinal in scored]
 
 
 def search(index, library_id, jobs, client, query, *, top_k):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
     validate_library_query(query, top_k)
     manifest, identity = completed_generation(index, library_id, jobs)
-    _validate_search_compatibility(identity, client)
+    binding = _resolve_search_binding(identity, client)
+    _validate_search_compatibility(identity, binding)
     matrix = _matrix(index, manifest, identity)
-    matrix64 = _validated_matrix64(matrix, len(identity.expected_coverage))
-    query64 = _validated_query64(client.embed_texts([query], timeout=10), matrix64.shape[1])
-    scores = _score_search_vectors(matrix64, query64)
+    scores = _score_search_vectors(client.embed_texts([query], timeout=10), matrix, binding)
     inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
     raw_hits = []
     for row in range(len(scores)):

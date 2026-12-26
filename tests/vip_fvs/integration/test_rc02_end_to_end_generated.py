@@ -1344,7 +1344,24 @@ def test_personal_catalog_real_surface_isolated_read_only(tmp_path, monkeypatch)
 
 def _make_rc03_synthetic_generation() -> dict:
     import numpy as np
+    from vip_fvs.video_retrieval import VideoSpaceBinding, derive_video_space_id
 
+    space = VideoSpaceBinding(
+        runtime_identity="runtime_e2e",
+        video_space_id="placeholder",
+        model_identity="synthetic-e2e-model",
+        processor_identity="synthetic-e2e-processor",
+        encoder_contract_id="synthetic-e2e-encoder",
+        dimension=2,
+    ).canonical_space()
+    binding = VideoSpaceBinding(
+        runtime_identity="runtime_e2e",
+        video_space_id=derive_video_space_id(space),
+        model_identity="synthetic-e2e-model",
+        processor_identity="synthetic-e2e-processor",
+        encoder_contract_id="synthetic-e2e-encoder",
+        dimension=2,
+    )
     source_sha = "4" * 64
     manifest = SimpleNamespace(
         sha256="a" * 64,
@@ -1366,9 +1383,10 @@ def _make_rc03_synthetic_generation() -> dict:
         generation={"qualification_mode": "SYNTHETIC"},
         video_generation_id="c" * 64,
         video_revision_id="rev_e2e_1",
-        video_space_id="space_e2e",
+        video_space_id=binding.video_space_id,
         video_policy_id="policy_e2e",
-        runtime_identity="runtime_e2e",
+        runtime_identity=binding.runtime_identity,
+        space=space,
         declared_inventory=(
             {
                 "occurrence_id": "occ_e2e_1",
@@ -1397,6 +1415,7 @@ def _make_rc03_synthetic_generation() -> dict:
         "identity": identity,
         "snapshot": snapshot,
         "matrix": matrix,
+        "binding": binding,
     }
 
 
@@ -1411,8 +1430,11 @@ def _open_rc03_synthetic_bridge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     (state / "index").mkdir(mode=0o700)
     lib_dir = (tmp_path / "library").resolve()
     lib_dir.mkdir(mode=0o700)
+    gen = _make_rc03_synthetic_generation()
 
     class _StubTextClient:
+        video_space_binding = gen["binding"]
+
         def embed_texts(self, texts, timeout=10):
             return [[1.0, 0.0]]
 
@@ -1420,7 +1442,6 @@ def _open_rc03_synthetic_bridge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     jobs = JobStore(state / "jobs")
     service = DeliveryService(state, registry, jobs, client=_StubTextClient(), allowed=None, desktop=True)
     library_id = service.desktop("library_create", {"path": str(lib_dir)})["library_id"]
-    gen = _make_rc03_synthetic_generation()
     monkeypatch.setattr(pub, "completed_generation", lambda _i, _l, _j: (gen["manifest"], gen["identity"]))
     monkeypatch.setattr(
         pub, "completed_generation_with_inventory",
