@@ -958,4 +958,3 @@ def test_bridge_cli_accepts_allowed_inventory_root_directory_and_refuses_symlink
     )
     assert symlinked.returncode == 2
     assert symlinked.stderr.strip() == "BRIDGE_STARTUP_FAILED:INVENTORY_ROOT_SYMLINK_REFUSED"
-

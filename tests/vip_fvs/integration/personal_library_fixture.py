@@ -357,7 +357,7 @@ def synthetic_milestone1_surface(
     )
     from vip_fvs.personal_library_publication import reuse_current
     from vip_fvs.personal_preview_adapter import PersonalPreviewService
-    from vip_fvs.personal_production import prepare_library
+    from vip_fvs.personal_production import prepare_library, production_release
 
     ffmpeg = os.environ.get("VIP_FFMPEG") or shutil.which("ffmpeg")
     ffprobe = os.environ.get("VIP_FFPROBE") or shutil.which("ffprobe")
@@ -379,12 +379,13 @@ def synthetic_milestone1_surface(
             vec = [1.0] + [0.0] * 767
             return {"kind": "result", "result": {"vectors": [vec for _ in range(count)]}}
 
+    synth_release = production_release()
     registry = PersonalLibraryRegistry(state / "registry")
     jobs = JobStore(state / "jobs")
     with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
         socket_path = Path(sock_dir) / "owner.sock"
-        controller = PersonalModelController(socket_path, _Fake768Stub(), RELEASE)
-        client = PersonalModelExecutionClient(socket_path, RELEASE, client_id="m1-synth")
+        controller = PersonalModelController(socket_path, _Fake768Stub(), synth_release)
+        client = PersonalModelExecutionClient(socket_path, synth_release, client_id="m1-synth")
         service = DeliveryService(state, registry, jobs, client, allowed=media_dir, desktop=True)
         preview_service = PersonalPreviewService(state, service=service)
         service.preview_service = preview_service
@@ -407,7 +408,6 @@ def synthetic_milestone1_surface(
                         lambda: job_store.get(key).state != "PREPARING",
                         preview_sink=preview_service.make_sink(job.library_id),
                     )
-                    spec = replace(spec, qualification_mode="SYNTHETIC")
                     identity = build_video_identity(spec)
                     paths = video_revision_paths(
                         service.index, identity.video_generation_id, identity.video_revision_id
@@ -423,7 +423,7 @@ def synthetic_milestone1_surface(
                     )
                     if queued.state != "QUEUED":
                         return
-                    with live_index_execution(job_store, key, socket_path, RELEASE) as live:
+                    with live_index_execution(job_store, key, socket_path, synth_release) as live:
                         with open_video_revision(paths, identity, create=True) as store:
                             execute_video_index_job(
                                 inventory_root=source, inventory=inventory, job_store=job_store,
@@ -436,6 +436,11 @@ def synthetic_milestone1_surface(
                         service.index, source, inventory, job_store, key, identity,
                         expected_current=expected_current,
                     )
+            except Exception as exc:
+                cur = job_store.get(key)
+                if cur.state in {"PREPARING", "RUNNING", "CANCELLING"}:
+                    job_store.transition(key, "FAILED", error_code="SYNTHETIC_INDEX_FAILED")
+                raise
             finally:
                 job_store.close()
 

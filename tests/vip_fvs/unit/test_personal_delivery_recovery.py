@@ -743,7 +743,7 @@ def test_synthetic_milestone1_cfr_vfr_surface_and_source_identity_playback(
         search_res = service.desktop("library_search", {"library_id": lib_id, "query": "synthetic", "top_k": 10})
         assert len(search_res["hits"]) >= 2
 
-        col_id = workspace.store.create("M1 CFR+VFR")["collection_id"]
+        col_id = workspace.store.create("M1 CFR+VFR").collection_id
         for name, expected_path in (("synthetic_cfr.mp4", cfr_path), ("synthetic_vfr.mp4", vfr_path)):
             occ_id = by_name[name]["occurrence_id"]
             rev_id = by_name[name]["source_revision_id"]
@@ -826,3 +826,133 @@ def test_synthetic_milestone1_cfr_vfr_surface_and_source_identity_playback(
         assert _personal_identity_playback_response(
             service, workspace, vfr_occ, expected_source_revision_id=vfr_rev,
         )["status"] == "UNAVAILABLE"
+
+
+def test_synthetic_identity_allowed_where_guarded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+    import vip_fvs.personal_delivery as delivery_mod
+    import vip_fvs.personal_library_publication as pub_mod
+    from vip_fvs.bridge import _personal_identity_playback_response
+    from vip_fvs.collections import CollectionStore, WindowReferenceCandidate
+    from vip_fvs.media_presentation_contracts import HitKey
+    from vip_fvs.personal_delivery import (
+        DeliveryService,
+        DeliveryWindowReferenceVerifier,
+        PersonalCollectionWorkspace,
+    )
+    from vip_fvs.personal_library_jobs import JobStore
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+    from vip_fvs.personal_preview_adapter import PersonalPreviewService
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+    media = tmp_path / "media"
+    media.mkdir()
+
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    try:
+        service = DeliveryService(state, registry, jobs, None, allowed=media, desktop=True)
+        lib_id = service.desktop("library_create", {"path": str(media)})["library_id"]
+        wf_fp = "c" * 64
+        src_sha = "b" * 64
+        gen_sha = "a" * 64
+        synthetic_identity = SimpleNamespace(
+            generation={"qualification_mode": "SYNTHETIC"},
+            video_generation_id=gen_sha,
+            video_revision_id="rev-gen-1",
+            space={"synthetic": True},
+            policy={},
+            runtime_identity="synthetic",
+            expected_coverage=({
+                "window_fingerprint": wf_fp,
+                "stream_index": 0,
+                "start_pts": 0,
+                "end_pts_exclusive": 2,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "occurrence_bindings": ({"occurrence_id": "occ-1", "source_revision_id": "rev-1"},),
+            },),
+        )
+        fake_manifest = SimpleNamespace(sha256=gen_sha)
+        fake_snapshot = SimpleNamespace(entries=(
+            SimpleNamespace(occurrence_id="occ-1", source_revision_id="rev-1",
+                            relative_path="clip.mp4", sha256=src_sha),
+        ))
+
+        monkeypatch.setattr(pub_mod, "completed_generation_with_inventory",
+                            lambda *_a: (fake_manifest, synthetic_identity, fake_snapshot))
+        monkeypatch.setattr(pub_mod, "completed_generation",
+                            lambda *_a: (fake_manifest, synthetic_identity))
+        monkeypatch.setattr(delivery_mod, "resolve_playback",
+                            lambda *_a, **_kw: {
+                                "status": "OK",
+                                "source_path": str(media / "clip.mp4"),
+                                "source_pts": 0,
+                                "stream_start_pts": 0,
+                                "relative_pts": 0,
+                                "timebase_num": 1,
+                                "timebase_den": 30,
+                            })
+
+        pb = service.desktop("library_playback", {
+            "library_id": lib_id, "occurrence_id": "occ-1",
+            "window_fingerprint": wf_fp, "generation": gen_sha,
+        })
+        assert pb["status"] == "OK"
+
+        import hashlib
+        verifier = DeliveryWindowReferenceVerifier(service)
+        hit_key = HitKey(
+            query_id="q-1",
+            query_sha256=hashlib.sha256(b"q").hexdigest(),
+            snapshot_sha256=gen_sha,
+            compatibility_sha256=gen_sha,
+            generation_id=gen_sha,
+            revision_id=lib_id,
+            row_id=0,
+            expected_ordinal=0,
+            window_fingerprint=wf_fp,
+            occurrence_id="occ-1",
+            source_revision_id="rev-1",
+            source_sha256=src_sha,
+            stream_index=0,
+            start_pts=0,
+            end_pts_exclusive=2,
+            timebase_num=1,
+            timebase_den=30,
+        )
+        verified = verifier.verify(WindowReferenceCandidate(
+            hit_key=hit_key,
+            original_query="q", original_rank=1, score=0.5, evidence_class="VISUALLY_OBSERVED",
+        ))
+        assert verified.hit_key.occurrence_id == "occ-1"
+
+        store = CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)
+        try:
+            ws = PersonalCollectionWorkspace(store, service, verifier)
+            col = store.create("Synth")
+            added = ws.add_window_reference(col.collection_id, {
+                "library_id": lib_id, "generation": gen_sha, "occurrence_id": "occ-1",
+                "window_fingerprint": wf_fp, "score": 0.5,
+                "start_pts": 0, "end_pts_exclusive": 2, "timebase_num": 1, "timebase_den": 30,
+            })
+            assert added["status"] == "OK"
+            seek = ws.collection_seek_request(col.collection_id, added["reference"]["selection_id"])
+            assert seek["status"] == "OK"
+
+            preview_svc = PersonalPreviewService(state, service=service)
+            resolved = preview_svc._resolve_verified_window(lib_id, gen_sha, "occ-1", wf_fp)
+            assert resolved[5].occurrence_id == "occ-1"
+
+            bridge_pb = _personal_identity_playback_response(
+                service, ws, "occ-1", expected_source_revision_id="rev-1",
+            )
+            assert bridge_pb["status"] == "OK"
+            assert bridge_pb["occurrence_id"] == "occ-1"
+        finally:
+            store.close()
+    finally:
+        jobs.close()
+        registry.close()

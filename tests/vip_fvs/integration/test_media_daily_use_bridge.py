@@ -93,7 +93,7 @@ def test_metadata_catalog_is_discoverable_without_media_service_and_status_remai
         assert malformed["error_code"] == "BRIDGE_ARGUMENTS_INVALID"
         bad_numeric = _request(server, "media_catalog", {"filter": {}, "limit": 1.0, "offset": 0})
         assert bad_numeric["status"] == "ERROR"
-        assert bad_numeric["error_code"] == "BRIDGE_REQUEST_INVALID"
+        assert bad_numeric["error_code"] == "MEDIA_CATALOG_PAGE_INVALID"
         without_workspace = _server(context, None)
         try:
             assert "media_catalog" not in without_workspace.operations
