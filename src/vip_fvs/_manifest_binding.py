@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Literal
 
 from gate0.inventory import InventoryPayload
@@ -52,9 +53,9 @@ class ManifestLookupView:
     entries_by_sha256: Mapping[str, tuple[SourceManifestEntry, ...]]
 
 
-def _require_mapping(value: Any, name: str) -> Mapping[Any, Any]:
-    if not isinstance(value, Mapping):
-        raise TypeError(f"{name} must be a Mapping")
+def _require_immutable_mapping(value: Any, name: str) -> Mapping[Any, Any]:
+    if type(value) is not MappingProxyType:
+        raise TypeError(f"{name} must be an immutable MappingProxyType")
     return value
 
 
@@ -62,9 +63,9 @@ def resolve_manifest_lookup(
     manifest: MultiSourceManifest | IndexedMultiSourceManifest,
 ) -> ManifestLookupView:
     """Validate manifest input and return an O(1) lookup view."""
-    if isinstance(manifest, IndexedMultiSourceManifest):
+    if type(manifest) is IndexedMultiSourceManifest:
         return _resolve_indexed_manifest(manifest)
-    if isinstance(manifest, MultiSourceManifest):
+    if type(manifest) is MultiSourceManifest:
         by_loc_sha, by_sha = _build_manifest_lookup_maps(manifest.entries)
         return ManifestLookupView(
             manifest=manifest,
@@ -76,16 +77,18 @@ def resolve_manifest_lookup(
 
 def _resolve_indexed_manifest(indexed: IndexedMultiSourceManifest) -> ManifestLookupView:
     underlying = indexed.manifest
-    if not isinstance(underlying, MultiSourceManifest):
+    if type(underlying) is not MultiSourceManifest:
         raise TypeError("manifest must be MultiSourceManifest or IndexedMultiSourceManifest")
     if indexed.manifest_digest != underlying.manifest_digest:
         raise ValueError("MULTI_SOURCE_MANIFEST_DIGEST_MISMATCH")
     return ManifestLookupView(
         manifest=underlying,
-        entries_by_locator_and_sha256=_require_mapping(
+        entries_by_locator_and_sha256=_require_immutable_mapping(
             indexed.entries_by_locator_and_sha256, "entries_by_locator_and_sha256"
         ),
-        entries_by_sha256=_require_mapping(indexed.entries_by_sha256, "entries_by_sha256"),
+        entries_by_sha256=_require_immutable_mapping(
+            indexed.entries_by_sha256, "entries_by_sha256"
+        ),
     )
 
 
@@ -174,6 +177,23 @@ def _verify_source_manifest_once(
     return state
 
 
+_EntryCacheKey = tuple[str, str, str, str, str, str, str, str | None, str | None]
+
+
+def _entry_cache_key(entry: SourceManifestEntry) -> _EntryCacheKey:
+    return (
+        entry.revision_id,
+        str(entry.source_path),
+        entry.content_id,
+        entry.source_sha256,
+        entry.inventory_digest,
+        entry.policy_decision_ref,
+        entry.custody_state,
+        entry.inventory_artifact_id,
+        entry.inventory_payload_digest,
+    )
+
+
 class CallScopedOccurrenceCache:
     """Call-scoped cache verifying each external source_manifest.json at most once per call."""
 
@@ -189,7 +209,7 @@ class CallScopedOccurrenceCache:
         self._allowed_root = allowed_inventory_root
         self._loaded_manifests: dict[str, _LoadedSourceManifest] = {}
         self._entry_cache: dict[
-            tuple[str, str], tuple[str | None, Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"]]
+            _EntryCacheKey, tuple[str | None, Literal["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"]]
         ] = {}
 
     def resolve_entry(
@@ -204,7 +224,7 @@ class CallScopedOccurrenceCache:
             )
             return occ_id, "VERIFIED"
 
-        entry_key = (entry.revision_id, str(entry.source_path))
+        entry_key = _entry_cache_key(entry)
         cached = self._entry_cache.get(entry_key)
         if cached is not None:
             return cached

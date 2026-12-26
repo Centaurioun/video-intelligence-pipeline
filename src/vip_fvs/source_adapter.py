@@ -436,7 +436,7 @@ class MultiSourceManifest:
     def __post_init__(self) -> None:
         if self.schema_version not in _VALID_MANIFEST_SCHEMAS:
             raise ValueError("manifest schema mismatch")
-        if not isinstance(self.entries, tuple) or not self.entries or any(not isinstance(e, SourceManifestEntry) for e in self.entries):
+        if type(self.entries) is not tuple or not self.entries or any(type(e) is not SourceManifestEntry for e in self.entries):
             raise ValueError("entries must be a non-empty tuple of SourceManifestEntry")
         if len({entry.revision_id for entry in self.entries}) != len(self.entries):
             raise ValueError("duplicate revision_id")
@@ -518,7 +518,7 @@ class IndexedMultiSourceManifest:
     entries_by_sha256: Mapping[str, tuple[SourceManifestEntry, ...]]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.manifest, MultiSourceManifest):
+        if type(self.manifest) is not MultiSourceManifest:
             raise TypeError("manifest must be MultiSourceManifest")
         _validate_indexed_manifest_digest(self.manifest, self.manifest_digest)
         frozen_by_loc_sha, frozen_by_sha = _validate_indexed_manifest_maps(
@@ -532,7 +532,7 @@ class IndexedMultiSourceManifest:
     @classmethod
     def from_manifest(cls, manifest: MultiSourceManifest) -> IndexedMultiSourceManifest:
         """Build an immutable indexed wrapper from a verified MultiSourceManifest."""
-        if not isinstance(manifest, MultiSourceManifest):
+        if type(manifest) is not MultiSourceManifest:
             raise TypeError("manifest must be MultiSourceManifest")
         by_loc_sha, by_sha = _build_manifest_lookup_maps(manifest.entries)
         return cls(

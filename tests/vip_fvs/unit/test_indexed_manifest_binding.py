@@ -411,3 +411,200 @@ def test_indexed_manifest_preserves_stream_conflict_and_security_error_propagati
             source_manifest_paths=(sm1,),
             allowed_inventory_root=allowed_inv,
         )
+
+
+def test_retrieve_multi_source_rejects_forged_indexed_subclass_and_preserves_controls(
+    tmp_path: Path,
+) -> None:
+    b1, b2, sm1, sm2 = _build_duplicate_sources(tmp_path)
+    manifest = source_adapter.build_multi_source_manifest((b1, b2))
+    indexed = source_adapter.index_multi_source_manifest(manifest)
+    e1, e2 = manifest.entries[0], manifest.entries[1]
+
+    class _ForgedIndexed(source_adapter.IndexedMultiSourceManifest):
+        def __post_init__(self) -> None:
+            pass
+
+    forged = _ForgedIndexed(
+        manifest=manifest,
+        manifest_digest=manifest.manifest_digest,
+        entries_by_locator_and_sha256=MappingProxyType(
+            {(str(e1.source_path), e1.source_sha256): (e2,)}
+        ),
+        entries_by_sha256=MappingProxyType({e1.source_sha256: (e2,)}),
+    )
+
+    rt = _runtime()
+    spec = model_space.build_generation_spec(rt.semantic_space)
+    hit_e1 = SearchHit(
+        query="q", rank=1, score=0.9, row_id=0,
+        source_path=str(e1.source_path), source_sha256=e1.source_sha256,
+        pts=10, timebase_num=1, timebase_den=25,
+        timestamp_human="00:00:00.400", thumbnail_path=None, thumbnail_status="MISSING",
+    )
+    located_e1 = LocatedSearchHit(
+        query="q", rank=1, score=0.9, row_id=0,
+        source_path=None, registered_locations=(str(e1.source_path), str(e2.source_path)),
+        source_sha256=e1.source_sha256,
+        pts=10, timebase_num=1, timebase_den=25,
+        timestamp_human="00:00:00.400", thumbnail_path=None, thumbnail_status="MISSING",
+        stream_index=0,
+    )
+    engine = _StubEngine(spec, hits=(hit_e1,), located_hits=(located_e1,))
+
+    with pytest.raises(TypeError, match="IndexedMultiSourceManifest"):
+        multi_source_retrieval.retrieve_multi_source(
+            tmp_path / "idx", forged, "q",
+            runtime=rt, semantic_space=rt.semantic_space, engine=engine, top_k=1,
+        )
+    with pytest.raises(TypeError, match="IndexedMultiSourceManifest"):
+        multi_source_retrieval.retrieve_multi_source(
+            tmp_path / "idx", forged, "q",
+            runtime=rt, semantic_space=rt.semantic_space, engine=engine, top_k=1,
+            allow_verified_multi_occurrence_attribution=True,
+            source_manifest_paths=(sm1, sm2),
+        )
+    assert engine.query_calls == 0
+
+    plain_res = multi_source_retrieval.retrieve_multi_source(
+        tmp_path / "idx", manifest, "q",
+        runtime=rt, semantic_space=rt.semantic_space, engine=engine, top_k=1,
+    )
+    idx_res = multi_source_retrieval.retrieve_multi_source(
+        tmp_path / "idx", indexed, "q",
+        runtime=rt, semantic_space=rt.semantic_space, engine=engine, top_k=1,
+    )
+    assert idx_res == plain_res
+    assert idx_res.candidates[0].revision_id == e1.revision_id
+    assert idx_res.candidates[0].source_path == str(e1.source_path)
+
+
+def test_retrieve_multi_source_rejects_manifest_entry_subclass_and_mutable_map_injection(
+    tmp_path: Path,
+) -> None:
+    b1, b2, _, _ = _build_duplicate_sources(tmp_path)
+    manifest = source_adapter.build_multi_source_manifest((b1, b2))
+    indexed = source_adapter.index_multi_source_manifest(manifest)
+    e1, e2 = manifest.entries[0], manifest.entries[1]
+
+    class _ForgedManifest(source_adapter.MultiSourceManifest):
+        def __post_init__(self) -> None:
+            pass
+
+    forged_manifest = _ForgedManifest(entries=(e2, e1), manifest_digest="not-a-sha256")
+    rt = _runtime()
+    spec = model_space.build_generation_spec(rt.semantic_space)
+    engine = _StubEngine(spec)
+
+    with pytest.raises(TypeError, match="IndexedMultiSourceManifest"):
+        multi_source_retrieval.retrieve_multi_source(
+            tmp_path / "idx", forged_manifest, "q",
+            runtime=rt, semantic_space=rt.semantic_space, engine=engine, top_k=1,
+        )
+    assert engine.query_calls == 0
+
+    with pytest.raises(TypeError, match="MultiSourceManifest"):
+        source_adapter.IndexedMultiSourceManifest.from_manifest(forged_manifest)
+
+    class _ForgedEntry(source_adapter.SourceManifestEntry):
+        def __post_init__(self) -> None:
+            pass
+
+    forged_entry = _ForgedEntry(
+        revision_id=e1.revision_id, content_id=e1.content_id,
+        source_path=e1.source_path, source_sha256="not-a-sha256",
+        selected_stream_index=-1, selection_source="explicit",
+        inventory_digest=e1.inventory_digest, policy_decision_ref=e1.policy_decision_ref,
+        custody_state=e1.custody_state,
+    )
+    with pytest.raises(ValueError, match="SourceManifestEntry"):
+        source_adapter.MultiSourceManifest((forged_entry,), "a" * 64)
+
+    object.__setattr__(indexed, "entries_by_locator_and_sha256", dict(indexed.entries_by_locator_and_sha256))
+    with pytest.raises(TypeError, match="MappingProxyType"):
+        multi_source_retrieval.retrieve_multi_source(
+            tmp_path / "idx", indexed, "q",
+            runtime=rt, semantic_space=rt.semantic_space, engine=engine, top_k=1,
+        )
+    assert engine.query_calls == 0
+
+
+def test_indexed_manifest_rejects_same_digest_forged_maps_and_detaches_mutable_inputs(
+    tmp_path: Path,
+) -> None:
+    b1, b2, _, _ = _build_duplicate_sources(tmp_path)
+    manifest = source_adapter.build_multi_source_manifest((b1, b2))
+    indexed = source_adapter.index_multi_source_manifest(manifest)
+    e1, e2 = manifest.entries[0], manifest.entries[1]
+    k1 = (str(e1.source_path), e1.source_sha256)
+    k2 = (str(e2.source_path), e2.source_sha256)
+
+    forged_cases = (
+        ({k1: (e1,)}, indexed.entries_by_sha256),  # omitted entry
+        ({k1: (e1,), k2: (e2,), ("/extra.mp4", e1.source_sha256): (e1,)}, indexed.entries_by_sha256),  # extra
+        ({k1: (e2,), k2: (e2,)}, indexed.entries_by_sha256),  # substituted
+        (indexed.entries_by_locator_and_sha256, {e1.source_sha256: (e1,)}),  # inconsistent sha map
+    )
+    for loc_map, sha_map in forged_cases:
+        with pytest.raises(ValueError, match="indexed manifest lookup maps mismatch"):
+            source_adapter.IndexedMultiSourceManifest(
+                manifest=manifest,
+                manifest_digest=manifest.manifest_digest,
+                entries_by_locator_and_sha256=loc_map,
+                entries_by_sha256=sha_map,
+            )
+
+    raw_loc = dict(indexed.entries_by_locator_and_sha256)
+    raw_sha = dict(indexed.entries_by_sha256)
+    detached = source_adapter.IndexedMultiSourceManifest(
+        manifest=manifest,
+        manifest_digest=manifest.manifest_digest,
+        entries_by_locator_and_sha256=raw_loc,
+        entries_by_sha256=raw_sha,
+    )
+    raw_loc[k1] = (e2,)
+    raw_loc[("/mutated.mp4", e1.source_sha256)] = (e2,)
+    raw_sha[e1.source_sha256] = (e2,)
+    assert detached.find_entry(e1.source_path, e1.source_sha256) == e1
+    assert detached.find_entry("/mutated.mp4", e1.source_sha256) is None
+    assert detached.entries_for_sha256(e1.source_sha256) == (e1, e2)
+
+
+def test_policy_decision_ref_variation_fails_closed_in_retrieval_and_cache(tmp_path: Path) -> None:
+    b1, b2, sm1, sm2 = _build_duplicate_sources(tmp_path)
+    valid = source_adapter.build_multi_source_manifest((b1, b2))
+    e1, e2 = valid.entries[0], valid.entries[1]
+    e2_wrong_policy = dataclasses.replace(e2, policy_decision_ref="pol_forged")
+    bad_entries = (e1, e2_wrong_policy)
+    bad_digest = source_adapter._expected_manifest_digest(
+        source_adapter.MultiSourceManifest(bad_entries, "0" * 64)
+    )
+    bad_manifest = source_adapter.MultiSourceManifest(bad_entries, bad_digest)
+    bad_indexed = source_adapter.index_multi_source_manifest(bad_manifest)
+
+    rt = _runtime()
+    spec = model_space.build_generation_spec(rt.semantic_space)
+    located = LocatedSearchHit(
+        query="q", rank=1, score=0.9, row_id=0,
+        source_path=None, registered_locations=(str(e1.source_path), str(e2.source_path)),
+        source_sha256=e1.source_sha256,
+        pts=10, timebase_num=1, timebase_den=25,
+        timestamp_human="00:00:00.400", thumbnail_path=None, thumbnail_status="MISSING",
+        stream_index=0,
+    )
+    engine = _StubEngine(spec, located_hits=(located,))
+
+    for candidate_manifest in (bad_manifest, bad_indexed):
+        with pytest.raises(ValueError, match=OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST):
+            multi_source_retrieval.retrieve_multi_source(
+                tmp_path / "idx", candidate_manifest, "q",
+                runtime=rt, semantic_space=rt.semantic_space, engine=engine, top_k=1,
+                allow_verified_multi_occurrence_attribution=True,
+                source_manifest_paths=(sm1, sm2),
+            )
+
+    cache = _manifest_binding.CallScopedOccurrenceCache(source_manifest_paths=(sm1,))
+    assert cache.resolve_entry(e1) == ("occ_alpha", "VERIFIED")
+    with pytest.raises(ValueError, match=OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST):
+        cache.resolve_entry(dataclasses.replace(e1, policy_decision_ref="pol_forged"))
+
