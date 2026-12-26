@@ -316,10 +316,16 @@ def test_generated_search_checks_durable_completion_and_native_time(sealed_job, 
     (root.path / "note.txt").write_bytes(b"unsupported")
     manifest = pub.publish(index, root, scan_inventory(root), jobs, job_id, identity, expected_current=None)
     client = PersonalModelExecutionClient(tmp_path / "owner.sock", RELEASE, client_id="reader")
+    unbound = PersonalModelExecutionClient(tmp_path / "owner.sock", RELEASE, client_id="unbound")
+    client.runtime_identity = identity.runtime_identity
+    client.video_space_id = identity.video_space_id
+    client.space = dict(identity.space)
     lost = JobStore(tmp_path / "lost.sqlite")
     try:
         with pytest.raises(ValueError, match="JOB_MISMATCH"):
             pub.search(index, root.library_id, lost, client, "clip", top_k=1)
+        with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
+            pub.search(index, root.library_id, jobs, unbound, "clip", top_k=1)
         assert pub.reopen(index, root.library_id) == manifest
         results = pub.search(index, root.library_id, jobs, client, "clip", top_k=1)
         assert results["generation"] == manifest.sha256
@@ -331,6 +337,7 @@ def test_generated_search_checks_durable_completion_and_native_time(sealed_job, 
             assert type(hit[key]) is int and hit[key] == identity.expected_coverage[0][key]
     finally:
         lost.close()
+        unbound.close()
         client.close()
 
 
