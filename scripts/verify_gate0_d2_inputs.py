@@ -24,7 +24,12 @@ import argparse
 import sys
 from pathlib import Path
 
-from gate0 import d2_intake
+ROOT = Path(__file__).resolve().parents[1]
+_SRC_DIR = str(ROOT / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
+from gate0 import d2_intake  # noqa: E402
 
 
 def _build_parser() -> argparse.ArgumentParser:

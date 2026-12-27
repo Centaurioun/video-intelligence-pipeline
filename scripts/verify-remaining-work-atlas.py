@@ -10,8 +10,14 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from remaining_work_contracts import (
+ROOT = Path(__file__).resolve().parents[1]
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+_SRC_DIR = str(ROOT / "src")
+for _path_entry in (_SRC_DIR, _SCRIPTS_DIR):
+    if _path_entry not in sys.path:
+        sys.path.insert(0, _path_entry)
+
+from remaining_work_contracts import (  # noqa: E402
     LEDGER_CONTRACT_ID,
     LEDGER_B01_COMMIT,
     LEDGER_B02_COMMIT,
@@ -24,7 +30,7 @@ from remaining_work_contracts import (
     produced_blob_mismatches,
     validate_transition_ledger,
 )
-from remaining_work_authority import validate_implementation_authority
+from remaining_work_authority import validate_implementation_authority  # noqa: E402
 
 ATLAS_SCHEMA = "remaining-work-atlas.v1"
 LAUNCH_SCHEMA = "remaining-work-launch-pack.v1"
