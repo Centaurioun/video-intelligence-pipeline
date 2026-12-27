@@ -1,0 +1,41 @@
+{
+  "campaign": "VIP-CODEX-PRODUCT-COMPLETION-02",
+  "created": "2026-12-27",
+  "repository": "Centaurioun/video-intelligence-pipeline",
+  "frozen_candidate": {
+    "commit": "61c4593377614018dbfa9a78562aff350d402460",
+    "tree": "5c4895bb87fffe30064c5b930927747654671f54",
+    "parent": "6c7e91a16abbface543aed04309e44bdd2bcbdad",
+    "pr": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/522"
+  },
+  "latest_ruling": "RUL-020: R09-D and R11-A accepted; R11-B active; six independent cycles and distinct Quality remain pending",
+  "audit_progress": {"critic_cycles_complete": 0, "critic_cycles_required": 6, "quality_complete": false},
+  "files_sha256": {
+    "EXECUTIVE_HANDOFF.md": "0ff38feb29bac4f592c04e787de1ba19b46120a2cb1768b7852000dd67037f87",
+    "REMAINING_TASK_REGISTER.md": "48b26c9bc93ef3ba854de75644b327f3a19fedc7efd52c9d7d3a3e1dc175df3c",
+    "ANTIGRAVITY_TEAMWORK_BOOTSTRAP_PROMPT.md": "07d24ef311d34005725bfe99d40c2079b175dcc0db69fbbb5f13c6c13ced00be"
+  },
+  "authoritative_refs": [
+    "docs/agent-runs/vip-codex-product-completion-02/VIP_FIN_26_CURRENT_REGISTER.md",
+    "docs/agent-runs/vip-codex-product-completion-02/R09-FINAL-AUDIT-BRIEF-AND-RUBRIC.md",
+    "docs/agent-runs/vip-codex-product-completion-02/R11-A-CANDIDATE-FREEZE.md",
+    "docs/agent-runs/vip-codex-product-completion-02/R09-A-ASSEMBLED-DELIVERY-RECEIPT.md",
+    "docs/agent-runs/vip-codex-product-completion-02/R09-B-TASK-CLOSURE.md",
+    "docs/agent-runs/vip-codex-product-completion-02/R09-C-BOUNDED-MEASUREMENT.json",
+    "docs/agent-runs/vip-codex-product-completion-02/R09-D-SYNTHETIC-ACCEPTANCE-PACKAGE.md",
+    "docs/agent-runs/vip-codex-product-completion-02/R10-A-ASSEMBLED-DELIVERY-OBSERVATIONS.md"
+  ],
+  "audit_reviews": [
+    {"reviewer": "/root/r09d_independent_critic", "target": "R09-D predecessor a0d8b1ca9046960cf9b882412c44fa469d85658f", "result": "NEEDS_CORRECTION", "superseded_by": "bounded correction and fresh review"},
+    {"reviewer": "/root/r09d_final_critic", "target": "6c7e91a16abbface543aed04309e44bdd2bcbdad", "result": "PASS", "confidence": "high for checked-in evidence consistency"}
+  ],
+  "verification": {
+    "candidate_actions": "six applicable workflows passed; canonical-history workflow skipped",
+    "workspace_verifier": "passed with one SKIPPED / NOT_OBSERVED reference-pack source/map integrity check",
+    "secret_scan": "passed",
+    "codescene": "OUT_OF_SCOPE — OWNER_EXCLUDED"
+  },
+  "local_recovery": {"path": "/Users/yusuf/.codex/worktrees/vip-r11-succession-20261227", "branch": "codex/vip-r11-succession-20261227"},
+  "rulings": ["RUL-019", "RUL-020"],
+  "scope": "Documentation-only succession; no code/tests or protected operations"
+}
