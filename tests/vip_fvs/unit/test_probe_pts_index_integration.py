@@ -183,6 +183,19 @@ def test_probe_real_source_refuses_malformed_raw_probe_streams(tmp_path: Path, r
         )
 
 
+def _assert_spooled_pts_tables(binding, index_path: Path, raw_sha: str) -> None:
+    frame_pts = _frame_presentation_pts(binding)
+    assert len(frame_pts) == 401
+    assert frame_pts.count(40) == 2
+    assert _observed_pts(binding) == tuple(range(0, 400 * 40, 40))
+
+    meta, verifier_pts = _evidence_facts(index_path, binding.probe_digest, selected_stream=0)
+    assert meta["schema"] == PROBE_PTS_INDEX_SCHEMA
+    assert meta["raw_probe_sha256"] == raw_sha
+    assert len(verifier_pts) == 801
+    assert verifier_pts.count(40) == 3
+
+
 def test_real_subprocess_spools_stdout_to_disk_and_writes_sealed_compact_index(tmp_path: Path) -> None:
     source = tmp_path / "source.mp4"
     source.write_bytes(b"synthetic video container bytes for spooling")
@@ -197,23 +210,21 @@ def test_real_subprocess_spools_stdout_to_disk_and_writes_sealed_compact_index(t
         policy_identity="policy-spool",
         run_dir=tmp_path / "run",
     )
+    assert binding.pts_index_artifact_ref is not None
     raw_path = Path(binding.raw_probe_artifact_ref)
-    index_path = Path(binding.pts_index_artifact_ref or "")
+    index_path = Path(binding.pts_index_artifact_ref)
     raw_size, raw_sha = stream_file_sha256(raw_path)
     index_size, index_sha = stream_file_sha256(index_path)
 
-    assert raw_path.name == "probe-raw.json" and index_path.name == "probe-pts-index.json"
-    assert binding.pts_index_digest == binding.probe_digest == index_sha
-    assert raw_sha == binding.raw_probe_digest and index_size < raw_size
-    assert "frames" not in binding.ffprobe_json and "packets_and_frames" not in binding.ffprobe_json
-
-    frame_pts = _frame_presentation_pts(binding)
-    assert len(frame_pts) == 401 and frame_pts.count(40) == 2
-    assert _observed_pts(binding) == tuple(i * 40 for i in range(400))
-
-    meta, verifier_pts = _evidence_facts(index_path, binding.probe_digest, selected_stream=0)
-    assert meta["schema"] == PROBE_PTS_INDEX_SCHEMA and meta["raw_probe_sha256"] == raw_sha
-    assert len(verifier_pts) == 801 and verifier_pts.count(40) == 3
+    assert raw_path.name == "probe-raw.json"
+    assert index_path.name == "probe-pts-index.json"
+    assert binding.pts_index_digest == binding.probe_digest
+    assert binding.probe_digest == index_sha
+    assert raw_sha == binding.raw_probe_digest
+    assert index_size < raw_size
+    assert "frames" not in binding.ffprobe_json
+    assert "packets_and_frames" not in binding.ffprobe_json
+    _assert_spooled_pts_tables(binding, index_path, raw_sha)
 
 
 def test_verifier_rejects_digest_mismatch_and_invalid_compact_index(tmp_path: Path) -> None:
