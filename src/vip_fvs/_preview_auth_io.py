@@ -79,16 +79,22 @@ def _darwin_private_alias(ancestors: tuple[str, ...]) -> tuple[Path, int]:
     return Path(ancestors[0]), 1
 
 
-def _check_ancestor_component(cur: Path, *, label: str, allow_missing: bool) -> None:
-    """Ensure a single ancestor path component is not a symlink."""
+def _lstat_ancestor(cur: Path, *, label: str, allow_missing: bool) -> os.stat_result | None:
     try:
-        info = os.lstat(cur)
+        return os.lstat(cur)
     except FileNotFoundError as exc:
         if allow_missing:
-            return
+            return None
         raise ValueError(f"cannot stat {label} parent: {cur}") from exc
     except OSError as exc:
         raise ValueError(f"cannot stat {label} parent: {cur}") from exc
+
+
+def _check_ancestor_component(cur: Path, *, label: str, allow_missing: bool) -> None:
+    """Ensure a single ancestor path component is not a symlink."""
+    info = _lstat_ancestor(cur, label=label, allow_missing=allow_missing)
+    if info is None:
+        return
     if stat.S_ISLNK(info.st_mode):
         raise ValueError(f"{label} parent is a symlink: {cur}")
 
@@ -111,6 +117,12 @@ def reject_symlink_ancestors(
         _check_ancestor_component(cur, label=label, allow_missing=allow_missing)
 
 
+def _raise_open_error(exc: OSError, target: Path, *, label: str) -> None:
+    if exc.errno == errno.ELOOP:
+        raise ValueError(f"{label} path is a symlink: {target}") from exc
+    raise ValueError(f"cannot open {label} file: {target}") from exc
+
+
 def _open_nofollow_readonly(
     target: Path,
     *,
@@ -126,9 +138,8 @@ def _open_nofollow_readonly(
             return None
         raise ValueError(f"cannot open {label} file: {target}") from exc
     except OSError as exc:
-        if exc.errno == errno.ELOOP:
-            raise ValueError(f"{label} path is a symlink: {target}") from exc
-        raise ValueError(f"cannot open {label} file: {target}") from exc
+        _raise_open_error(exc, target, label=label)
+        return None
 
 
 def _read_regular_fd(fd: int, target: Path, *, label: str) -> bytes:
@@ -277,8 +288,24 @@ def _validate_optional_digests(auth: Any, names: tuple[str, ...]) -> None:
             require_sha256_digest(value, name, suffix="must be a SHA-256 digest when provided")
 
 
+def _validate_non_production_flags(auth: Any) -> None:
+    if auth.production_eligible:
+        raise ValueError("preview authorization cannot grant production/export authority")
+    if auth.export_eligible:
+        raise ValueError("preview authorization cannot grant production/export authority")
+
+
+def _validate_absolute_output_root(output_root: Any) -> None:
+    if not isinstance(output_root, Path):
+        raise ValueError("output_root must be an absolute Path")
+    if not output_root.is_absolute():
+        raise ValueError("output_root must be an absolute Path")
+
+
 def _validate_max_output_bytes(value: Any) -> None:
-    if isinstance(value, bool) or not isinstance(value, int):
+    if isinstance(value, bool):
+        raise ValueError("preview limits must be positive")
+    if not isinstance(value, int):
         raise ValueError("preview limits must be positive")
     if value <= 0:
         raise ValueError("preview limits must be positive")
@@ -292,25 +319,42 @@ def _validate_timeout_seconds(value: Any) -> None:
 
 
 def _validate_limits_and_root(auth: Any) -> None:
-    if auth.production_eligible or auth.export_eligible:
-        raise ValueError("preview authorization cannot grant production/export authority")
-    if not isinstance(auth.output_root, Path) or not auth.output_root.is_absolute():
-        raise ValueError("output_root must be an absolute Path")
+    _validate_non_production_flags(auth)
+    _validate_absolute_output_root(auth.output_root)
     _validate_max_output_bytes(auth.max_output_bytes)
     _validate_timeout_seconds(auth.timeout_seconds)
 
 
+def _validate_pin_sequence(pins: Any, name: str) -> int:
+    if not pins:
+        raise ValueError(f"{name} must not be empty")
+    for value in pins:
+        require_sha256_digest(value, name)
+    return len(pins)
+
+
 def _validate_v2_pin_sequences(auth: Any) -> None:
-    lengths: list[int] = []
-    for name in _V2_PIN_LIST_FIELDS:
-        pins = getattr(auth, name)
-        if not pins:
-            raise ValueError(f"{name} must not be empty")
-        for value in pins:
-            require_sha256_digest(value, name)
-        lengths.append(len(pins))
+    lengths = [_validate_pin_sequence(getattr(auth, name), name) for name in _V2_PIN_LIST_FIELDS]
     if len(set(lengths)) != 1:
         raise ValueError("ordered per-placement authorization pin cardinality mismatch")
+
+
+def _validate_v2_digests_and_policy(auth: Any) -> None:
+    for name in _V2_DIGEST_FIELDS:
+        require_sha256_digest(getattr(auth, name), name)
+    if auth.audio_policy != "VIDEO_ONLY_DROP_AUDIO_V1":
+        raise ValueError("unsupported audio_policy")
+
+
+def _validate_v2_source_pins(
+    auth: Any,
+    *,
+    source_set_digest_fn: Callable[[Any], str],
+) -> None:
+    if not auth.ordered_source_pins:
+        raise ValueError("v2 authorization requires ordered_source_pins")
+    if source_set_digest_fn(auth.ordered_source_pins) != auth.source_set_digest:
+        raise ValueError("source_set_digest does not match ordered_source_pins")
 
 
 def _validate_v2_fields(
@@ -318,14 +362,8 @@ def _validate_v2_fields(
     *,
     source_set_digest_fn: Callable[[Any], str],
 ) -> None:
-    for name in _V2_DIGEST_FIELDS:
-        require_sha256_digest(getattr(auth, name), name)
-    if auth.audio_policy != "VIDEO_ONLY_DROP_AUDIO_V1":
-        raise ValueError("unsupported audio_policy")
-    if not auth.ordered_source_pins:
-        raise ValueError("v2 authorization requires ordered_source_pins")
-    if source_set_digest_fn(auth.ordered_source_pins) != auth.source_set_digest:
-        raise ValueError("source_set_digest does not match ordered_source_pins")
+    _validate_v2_digests_and_policy(auth)
+    _validate_v2_source_pins(auth, source_set_digest_fn=source_set_digest_fn)
     _validate_v2_pin_sequences(auth)
     if str(auth.output_root) != os.path.realpath(auth.output_root):
         raise ValueError("v2 output_root must be canonical absolute path")
@@ -355,16 +393,20 @@ def validate_preview_authorization_fields(
         _validate_v2_fields(auth, source_set_digest_fn=source_set_digest_fn)
 
 
-def _resolve_field_value(f: dataclasses.Field[Any], kwargs: Mapping[str, Any]) -> Any:
-    if f.name == "record_digest":
-        return ""
-    if f.name in kwargs:
-        return kwargs[f.name]
+def _resolve_field_default(f: dataclasses.Field[Any]) -> Any:
     if f.default is not dataclasses.MISSING:
         return f.default
     if f.default_factory is not dataclasses.MISSING:
         return f.default_factory()
     raise TypeError(f"PreviewAuthorization.create() missing required keyword argument {f.name!r}")
+
+
+def _resolve_field_value(f: dataclasses.Field[Any], kwargs: Mapping[str, Any]) -> Any:
+    if f.name == "record_digest":
+        return ""
+    if f.name in kwargs:
+        return kwargs[f.name]
+    return _resolve_field_default(f)
 
 
 def create_preview_authorization(cls: type[Any], kwargs: Mapping[str, Any]) -> Any:
