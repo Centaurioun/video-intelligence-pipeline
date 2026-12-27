@@ -10,15 +10,42 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import tempfile
 from typing import Any, Mapping
 
+from ._preview_auth_io import (
+    check_fixture_evidence,
+    ensure_within_output_root,
+    prepare_receipt_target,
+    read_regular_nofollow_bytes,
+    reject_symlink_ancestors,
+    seal_preview_evidence_file,
+    sha256_regular_nofollow,
+    validate_succeeded_real_receipt,
+    write_sealed_receipt_bytes,
+)
 from .human_decision import load_human_decision
 from .real_plan import load_real_plan
 from .review_bundle import load_review_bundle
 
 class RealPreviewReceiptError(ValueError):
     """Raised when real preview receipt verification fails closed."""
+
+
+class ReceiptDurabilityError(RealPreviewReceiptError):
+    """Raised when a receipt is visibly committed on disk but durability fsync failed."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        receipt_path: Path,
+        receipt_visible: bool = True,
+        durability_confirmed: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.receipt_path = receipt_path
+        self.receipt_visible = receipt_visible
+        self.durability_confirmed = durability_confirmed
 
 
 SCHEMA = "vip_fvs.real_preview_receipt.v1"
@@ -51,15 +78,17 @@ def _sha(value: Any, name: str) -> None:
 
 
 def _file_sha256(path: str | os.PathLike[str]) -> str:
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    _, digest = sha256_regular_nofollow(Path(path), label="preview artifact")
+    return digest
+
+
+def _assert_receipt_digest(existing: Any, expected_digest: str, differ_message: str) -> None:
+    if existing.record_digest != expected_digest:
+        raise ValueError(differ_message)
 
 
 def _success_artifact_boundary(value: Mapping[str, Any], *, authorized_output_root: str | os.PathLike[str] | None = None) -> None:
-    """Revalidate every success artifact and keep it in one output directory."""
+    """Revalidate every success artifact and keep it in one output directory without following symlinks."""
     preview = value["preview"]
     output_ref = Path(preview["output_ref"])
     verifier_ref = Path(value["verifier"]["artifact_ref"])
@@ -68,29 +97,21 @@ def _success_artifact_boundary(value: Mapping[str, Any], *, authorized_output_ro
         raise ValueError("SUCCEEDED preview output_ref must be absolute")
     if not verifier_ref.is_absolute() or not qc_ref.is_absolute():
         raise ValueError("SUCCEEDED preview attestation refs must be absolute")
-    output = output_ref.resolve()
-    verifier = verifier_ref.resolve()
-    qc = qc_ref.resolve()
-    if not output.is_file():
-        raise ValueError(f"SUCCEEDED preview output missing: {output}")
-    if not verifier.is_file() or not qc.is_file():
-        raise ValueError("SUCCEEDED preview attestation artifact missing")
     if authorized_output_root is None:
         raise ValueError("SUCCEEDED preview authorized_output_root is required")
-    root = Path(authorized_output_root).resolve()
-    for name, path in (("output", output), ("verifier", verifier), ("technical_qc", qc)):
-        try:
-            path.relative_to(root)
-        except ValueError as exc:
-            raise ValueError(f"SUCCEEDED preview {name} outside authorized output root") from exc
-    actual_bytes = output.stat().st_size
-    actual_sha = _file_sha256(output)
+    measured: dict[str, tuple[int, str]] = {}
+    for name, ref in (("output", output_ref), ("verifier", verifier_ref), ("technical_qc", qc_ref)):
+        reject_symlink_ancestors(ref, label=f"SUCCEEDED preview {name}")
+        ensure_within_output_root(ref, authorized_output_root)
+        measured[name] = sha256_regular_nofollow(ref, label=f"SUCCEEDED preview {name}")
+    if verifier_ref.resolve() == qc_ref.resolve():
+        raise ValueError("SUCCEEDED preview verifier and technical_qc must be distinct files")
+    actual_bytes, actual_sha = measured["output"]
     if actual_bytes != preview["output_byte_count"] or actual_sha != preview["output_sha256"]:
         raise ValueError("SUCCEEDED preview output digest or byte-count mismatch")
     for name in ("verifier", "technical_qc"):
-        artifact = Path(value[name]["artifact_ref"])
-        if _file_sha256(artifact) != value[name]["digest"]:
-            raise ValueError(f"SUCCEEDED preview receipt artifact digest mismatch: {artifact}")
+        if measured[name][1] != value[name]["digest"]:
+            raise ValueError(f"SUCCEEDED preview receipt artifact digest mismatch: {value[name]['artifact_ref']}")
 
 
 def _scan(value: Any, path: str = "receipt") -> None:
@@ -152,34 +173,12 @@ class RealPreviewReceipt:
                 or isinstance(den, bool) or not isinstance(den, int) or den < 1):
             raise ValueError("timebase must be positive integers")
         if value["status"] == "SUCCEEDED":
-            if value["verifier"]["status"] != "PASS" or value["technical_qc"]["status"] != "PASS":
-                raise ValueError("SUCCEEDED preview receipt requires verifier and technical QC PASS")
-            if (value["verifier"]["attempt_id"] != value["attempt_id"]
-                    or value["technical_qc"]["attempt_id"] != value["attempt_id"]):
-                raise ValueError("SUCCEEDED preview receipt attempt identity mismatch")
-            _success_artifact_boundary(value, authorized_output_root=authorized_output_root)
-            # The digest proves bytes are unchanged; these checks prove those
-            # bytes attest to this exact successful attempt.
-            evidences: dict[str, Any] = {}
-            for name in ("verifier", "technical_qc"):
-                try:
-                    evidence = json.loads(Path(value[name]["artifact_ref"]).read_text(encoding="utf-8"))
-                except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise ValueError(f"SUCCEEDED preview {name} artifact is unreadable") from exc
-                if (not isinstance(evidence, Mapping) or evidence.get("status") != "PASS"
-                        or not isinstance(evidence.get("attempt_id"), str)
-                        or not evidence.get("attempt_id").strip()
-                        or evidence.get("attempt_id") != value["attempt_id"]):
-                    raise ValueError(f"SUCCEEDED preview {name} attempt/status mismatch")
-                evidences[name] = evidence
-            verifier_evidence = evidences["verifier"]
-            qc_evidence = evidences["technical_qc"]
-            if "independent_of_producer" in verifier_evidence and verifier_evidence["independent_of_producer"] is not True:
-                raise RealPreviewReceiptError("REAL_PREVIEW_RECEIPT_NON_PASS_EVIDENCE")
-            if ("artifact_id" in verifier_evidence
-                    and "verification_artifact_id" in qc_evidence
-                    and qc_evidence["verification_artifact_id"] != verifier_evidence["artifact_id"]):
-                raise RealPreviewReceiptError("REAL_PREVIEW_RECEIPT_UPSTREAM_LINEAGE_MISMATCH")
+            validate_succeeded_real_receipt(
+                value,
+                authorized_output_root=authorized_output_root,
+                boundary_checker=_success_artifact_boundary,
+                receipt_error_cls=RealPreviewReceiptError,
+            )
         _scan(value)
         return cls(value, receipt_digest(value))
 
@@ -190,29 +189,27 @@ class RealPreviewReceipt:
 def save_real_preview_receipt(receipt: RealPreviewReceipt, path: str | os.PathLike[str], *, authorized_output_root: str | os.PathLike[str] | None = None) -> Path:
     if not isinstance(receipt, RealPreviewReceipt):
         raise TypeError("receipt must be RealPreviewReceipt")
-    target = Path(path); target.parent.mkdir(parents=True, exist_ok=True)
+    target = Path(path)
+    prepare_receipt_target(target, authorized_output_root)
     root = authorized_output_root if authorized_output_root is not None else target.parent
-    data = _canonical(receipt.to_record()) + b"\n"
-    if target.exists():
-        if load_real_preview_receipt(target, authorized_output_root=root).record_digest != receipt.record_digest:
-            raise ValueError("sealed preview receipt differs")
-        return target
-    fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
-    with os.fdopen(fd, "wb") as stream:
-        stream.write(data); stream.flush(); os.fsync(stream.fileno())
-    try:
-        os.link(temporary, target)
-    except FileExistsError:
-        if load_real_preview_receipt(target, authorized_output_root=root).record_digest != receipt.record_digest:
-            raise ValueError("sealed preview receipt differs")
-    finally:
-        try: os.unlink(temporary)
-        except FileNotFoundError: pass
-    return target
+    RealPreviewReceipt.create(receipt.record, authorized_output_root=root)
+    return write_sealed_receipt_bytes(
+        target,
+        _canonical(receipt.to_record()) + b"\n",
+        verify_existing=lambda existing: _assert_receipt_digest(
+            load_real_preview_receipt(existing, authorized_output_root=root),
+            receipt.record_digest,
+            "sealed preview receipt differs",
+        ),
+        durability_error_cls=ReceiptDurabilityError,
+    )
 
 
 def load_real_preview_receipt(path: str | os.PathLike[str], *, authorized_output_root: str | os.PathLike[str] | None = None) -> RealPreviewReceipt:
-    raw = Path(path).read_bytes()
+    target = Path(path)
+    if authorized_output_root is not None:
+        ensure_within_output_root(target, authorized_output_root)
+    raw = read_regular_nofollow_bytes(target, label="preview receipt")
     if not raw.endswith(b"\n"):
         raise ValueError("preview receipt is not canonical sealed JSON")
     record = json.loads(raw[:-1].decode("utf-8"))
@@ -353,12 +350,14 @@ def fixture_receipt_digest(record: Mapping[str, Any]) -> str:
     return _digest({k: record[k] for k in _FIELDS})
 
 
-def _fixture_evidence_check(value: Mapping[str, Any], attempt_id: str) -> None:
-    """Re-read one sealed attestation and require PASS under the bound attempt."""
-    path = Path(value["artifact_ref"])
-    payload = json.loads(path.read_bytes().decode("utf-8"))
-    if payload.get("status") != "PASS" or payload.get("attempt_id") != attempt_id:
-        raise ValueError("fixture preview attestation status or attempt mismatch")
+def _fixture_evidence_check(
+    value: Mapping[str, Any],
+    attempt_id: str,
+    receipt_value: Mapping[str, Any] | None = None,
+    name: str = "evidence",
+) -> None:
+    """Re-read one sealed attestation without following symlinks and require PASS under the bound attempt."""
+    check_fixture_evidence(value, attempt_id, receipt_value, name)
 
 
 class FixturePreviewReceipt:
@@ -451,8 +450,8 @@ class FixturePreviewReceipt:
                 if value[name]["attempt_id"] != value["attempt_id"]:
                     raise ValueError(f"FIXTURE_{name.upper()}_ATTEMPT_MISMATCH")
             _success_artifact_boundary(value, authorized_output_root=authorized_output_root)
-            _fixture_evidence_check(value["verifier"], value["attempt_id"])
-            _fixture_evidence_check(value["technical_qc"], value["attempt_id"])
+            _fixture_evidence_check(value["verifier"], value["attempt_id"], value, "verifier")
+            _fixture_evidence_check(value["technical_qc"], value["attempt_id"], value, "technical_qc")
         _scan(value)
         return cls(value, fixture_receipt_digest(value))
 
@@ -462,7 +461,10 @@ class FixturePreviewReceipt:
 
 def _load_sealed_fixture_receipt(path: str | os.PathLike[str], *,
                                  authorized_output_root: str | os.PathLike[str] | None = None) -> FixturePreviewReceipt:
-    raw = Path(path).read_bytes()
+    target = Path(path)
+    if authorized_output_root is not None:
+        ensure_within_output_root(target, authorized_output_root)
+    raw = read_regular_nofollow_bytes(target, label="fixture preview receipt")
     if not raw.endswith(b"\n"):
         raise ValueError("fixture preview receipt is not canonical sealed JSON")
     record = json.loads(raw[:-1].decode("utf-8"))
@@ -477,38 +479,20 @@ def save_fixture_preview_receipt(receipt: FixturePreviewReceipt, path: str | os.
                                  authorized_output_root: str | os.PathLike[str] | None = None) -> Path:
     if not isinstance(receipt, FixturePreviewReceipt):
         raise TypeError("fixture preview receipt required")
-    FixturePreviewReceipt.create(receipt.record, authorized_output_root=authorized_output_root)
     target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if target.exists():
-        existing = _load_sealed_fixture_receipt(target, authorized_output_root=authorized_output_root)
-        if existing.record_digest == receipt.record_digest:
-            return target
-        raise ValueError("sealed fixture preview receipt differs")
-    fd, tmp = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write(json.dumps(receipt.to_record(), ensure_ascii=False, sort_keys=True,
-                            separators=(",", ":")) + "\n")
-        fh.flush()
-        os.fsync(fh.fileno())
-    try:
-        os.link(tmp, target)
-    except FileExistsError:
-        existing = _load_sealed_fixture_receipt(target, authorized_output_root=authorized_output_root)
-        if existing.record_digest == receipt.record_digest:
-            return target
-        raise ValueError("sealed fixture preview receipt differs")
-    finally:
-        try:
-            os.unlink(tmp)
-        except FileNotFoundError:
-            pass
-    directory_fd = os.open(target.parent, os.O_RDONLY)
-    try:
-        os.fsync(directory_fd)
-    finally:
-        os.close(directory_fd)
-    return target
+    prepare_receipt_target(target, authorized_output_root)
+    FixturePreviewReceipt.create(receipt.record, authorized_output_root=authorized_output_root)
+    data = (json.dumps(receipt.to_record(), ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    return write_sealed_receipt_bytes(
+        target,
+        data,
+        verify_existing=lambda existing: _assert_receipt_digest(
+            _load_sealed_fixture_receipt(existing, authorized_output_root=authorized_output_root),
+            receipt.record_digest,
+            "sealed fixture preview receipt differs",
+        ),
+        durability_error_cls=ReceiptDurabilityError,
+    )
 
 
 def load_fixture_preview_receipt(path: str | os.PathLike[str], *,
@@ -614,7 +598,8 @@ def build_fixture_preview_receipt(*, plan_artifacts: Any, authorization: Any, pr
     return FixturePreviewReceipt.create(record, authorized_output_root=authorization.output_root)
 
 
-__all__ = ["RealPreviewReceipt", "RealPreviewReceiptError", "receipt_digest", "save_real_preview_receipt", "load_real_preview_receipt",
+__all__ = ["RealPreviewReceipt", "RealPreviewReceiptError", "ReceiptDurabilityError", "receipt_digest",
+           "seal_preview_evidence_file", "save_real_preview_receipt", "load_real_preview_receipt",
            "build_real_preview_receipt", "FixturePreviewReceipt", "FIXTURE_SCHEMA", "FIXTURE_SCOPE",
            "FIXTURE_NOT_OBSERVED_REQUIRED", "fixture_receipt_digest", "save_fixture_preview_receipt",
            "load_fixture_preview_receipt", "build_fixture_preview_receipt"]
