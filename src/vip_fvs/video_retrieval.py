@@ -343,23 +343,57 @@ def _score_video_window_snapshot(
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     if len(snapshot.records) != len(snapshot.vectors):
         raise ValueError("VIDEO_RETRIEVAL_SNAPSHOT_ROW_COUNT_INVALID")
-
-    row_vectors: list[np.ndarray] = []
-    for record, vector_bytes in zip(snapshot.records, snapshot.vectors, strict=True):
-        vector = np.frombuffer(vector_bytes, dtype="<f4")
-        if vector.shape != (dimension,) or not np.isfinite(vector).all():
-            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-        vector64 = vector.astype(np.float64, copy=False)
-        vector_norm = float(np.linalg.norm(vector64))
-        if (not math.isfinite(vector_norm) or vector_norm == 0.0
-                or abs(vector_norm - 1.0) > profile.normalization_tolerance):
-            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-        row_vectors.append(vector)
-    if not row_vectors:
+    row_count = len(snapshot.records)
+    if row_count == 0:
         return ()
-    scored_rows = score_video_window_vectors(query_vector, np.stack(row_vectors), profile)
+
+    query64 = query_vector.astype(np.float64, copy=False)
+    chunk_rows = 1024
+    as_array = getattr(snapshot.vectors, "as_float32_array", None)
+    scored_list: list[tuple[float, int]] = []
+    if callable(as_array):
+        matrix = as_array()
+        if (not isinstance(matrix, np.ndarray) or matrix.ndim != 2
+                or matrix.shape != (row_count, dimension)
+                or matrix.dtype != np.dtype("<f4")):
+            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+        for start in range(0, row_count, chunk_rows):
+            end = min(row_count, start + chunk_rows)
+            chunk = matrix[start:end]
+            if not np.isfinite(chunk).all():
+                raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+            chunk64 = chunk.astype(np.float64, copy=False)
+            norms = np.linalg.norm(chunk64, axis=1)
+            if (not np.isfinite(norms).all() or np.any(norms == 0.0)
+                    or np.any(np.abs(norms - 1.0) > profile.normalization_tolerance)):
+                raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+            chunk_scores = np.sum(chunk64 * query64, axis=1, dtype=np.float64)
+            if not np.isfinite(chunk_scores).all():
+                raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
+            for offset, score in enumerate(chunk_scores.tolist()):
+                scored_list.append((float(score), start + offset))
+    else:
+        for start in range(0, row_count, chunk_rows):
+            end = min(row_count, start + chunk_rows)
+            chunk_list: list[np.ndarray] = []
+            for idx in range(start, end):
+                vector = np.frombuffer(snapshot.vectors[idx], dtype="<f4")
+                if vector.shape != (dimension,) or not np.isfinite(vector).all():
+                    raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+                chunk_list.append(vector)
+            chunk = np.stack(chunk_list)
+            chunk64 = chunk.astype(np.float64, copy=False)
+            norms = np.linalg.norm(chunk64, axis=1)
+            if (not np.isfinite(norms).all() or np.any(norms == 0.0)
+                    or np.any(np.abs(norms - 1.0) > profile.normalization_tolerance)):
+                raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+            chunk_scores = np.sum(chunk64 * query64, axis=1, dtype=np.float64)
+            if not np.isfinite(chunk_scores).all():
+                raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
+            for offset, score in enumerate(chunk_scores.tolist()):
+                scored_list.append((float(score), start + offset))
     scored_rows = tuple(sorted(
-        scored_rows,
+        scored_list,
         key=lambda item: (
             -item[0], snapshot.records[item[1]].expected_ordinal, snapshot.records[item[1]].vector_row_id,
         ),
@@ -482,6 +516,7 @@ def rank_admitted_video_windows(
     *,
     top_k: int = 10,
     _allow_test_double_control_flow: bool = False,
+    _snapshot_loader: object | None = None,
 ) -> VideoWindowSearchResult:
     """Rank every admitted window using exact float64-accumulated inner product."""
     if type(query) is not str or not query.strip():
@@ -508,7 +543,10 @@ def rank_admitted_video_windows(
             or not generation_id or not revision_id):
         raise ValueError("VIDEO_RETRIEVAL_REVISION_IDENTITY_INVALID")
 
-    snapshot = read_admitted_video_revision(paths, expected_trust)
+    if _snapshot_loader is not None and callable(_snapshot_loader):
+        snapshot = _snapshot_loader(paths, expected_trust)
+    else:
+        snapshot = read_admitted_video_revision(paths, expected_trust)
     _require_compatible_snapshot(snapshot, generation_id, revision_id, runtime)
 
     query_batch = runtime.embed_texts((query,))

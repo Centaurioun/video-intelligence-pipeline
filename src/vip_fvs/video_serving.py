@@ -1,14 +1,17 @@
 """Shared read-only product boundary for admitted ordered-video retrieval."""
 from __future__ import annotations
 
+import atexit
+from collections import OrderedDict
 import hashlib
 import math
 import re
 import sqlite3
 import stat
+import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
+from typing import Callable, Mapping, TypeVar
 
 import numpy as np
 
@@ -26,6 +29,118 @@ _PERSONAL_LOCAL_SOURCE_REVISION = re.compile(
     r"(?:sha256:[0-9a-f]{64}|[A-Za-z0-9][A-Za-z0-9._-]{0,127})\Z"
 )
 
+_CacheKey = tuple[str, str, str, str, str]
+_T = TypeVar("_T")
+
+
+class VideoServingSessionCache:
+    """Bounded LRU cache for authenticated video revision snapshots with deterministic cleanup."""
+
+    def __init__(self, max_entries: int = 4) -> None:
+        if type(max_entries) is not int or max_entries <= 0:
+            raise ValueError("VIDEO_SERVING_SESSION_CACHE_SIZE_INVALID")
+        self._max_entries = max_entries
+        self._entries: OrderedDict[_CacheKey, object] = OrderedDict()
+        self._lock = threading.RLock()
+
+    @property
+    def max_entries(self) -> int:
+        return self._max_entries
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._entries)
+
+    def get(self, key: _CacheKey) -> object | None:
+        with self._lock:
+            snapshot = self._entries.get(key)
+            if snapshot is None:
+                return None
+            vectors = getattr(snapshot, "vectors", None)
+            if getattr(vectors, "closed", False):
+                self._entries.pop(key, None)
+                return None
+            self._entries.move_to_end(key)
+            return snapshot
+
+    def put(self, key: _CacheKey, snapshot: object) -> None:
+        evicted: list[object] = []
+        with self._lock:
+            existing = self._entries.pop(key, None)
+            if existing is not None and existing is not snapshot:
+                evicted.append(existing)
+            self._entries[key] = snapshot
+            while len(self._entries) > self._max_entries:
+                _, oldest = self._entries.popitem(last=False)
+                if oldest is not snapshot:
+                    evicted.append(oldest)
+        for item in evicted:
+            _close_snapshot(item)
+
+    def get_or_load(self, key: _CacheKey, loader: Callable[[], _T]) -> _T:
+        cached = self.get(key)
+        if cached is not None:
+            return cached  # type: ignore[return-value]
+        loaded = loader()
+        self.put(key, loaded)
+        return loaded
+
+    def evict(self, key: _CacheKey) -> bool:
+        with self._lock:
+            removed = self._entries.pop(key, None)
+        if removed is not None:
+            _close_snapshot(removed)
+            return True
+        return False
+
+    def clear(self) -> None:
+        with self._lock:
+            items = list(self._entries.values())
+            self._entries.clear()
+        for item in items:
+            _close_snapshot(item)
+
+    def close(self) -> None:
+        self.clear()
+
+
+def _close_snapshot(snapshot: object) -> None:
+    close_fn = getattr(snapshot, "close", None)
+    if callable(close_fn):
+        try:
+            close_fn()
+        except Exception:
+            pass
+
+
+_DEFAULT_SESSION_CACHE = VideoServingSessionCache(max_entries=4)
+atexit.register(_DEFAULT_SESSION_CACHE.close)
+
+
+def get_video_serving_session_cache() -> VideoServingSessionCache:
+    """Return the process-scoped bounded serving-session cache."""
+    return _DEFAULT_SESSION_CACHE
+
+
+def clear_video_serving_session_cache() -> None:
+    """Release all cached authenticated snapshots and pinned mmap views."""
+    _DEFAULT_SESSION_CACHE.clear()
+
+
+def _canonical_root_key(index_root: Path) -> str:
+    try:
+        return str(index_root.resolve(strict=True))
+    except OSError:
+        return str(index_root.resolve(strict=False))
+
+
+def _resolve_session_cache(session_cache: VideoServingSessionCache | None) -> VideoServingSessionCache:
+    if session_cache is None:
+        return _DEFAULT_SESSION_CACHE
+    if not isinstance(session_cache, VideoServingSessionCache):
+        raise ValueError("VIDEO_SERVING_SESSION_CACHE_INVALID")
+    return session_cache
+
 
 @dataclass(frozen=True)
 class VideoReferenceServingContext:
@@ -40,7 +155,11 @@ class VideoReferenceServingContext:
 
 
 def search_by_video_reference(
-    context: VideoReferenceServingContext, reference_id: str, top_k: int = 10,
+    context: VideoReferenceServingContext,
+    reference_id: str,
+    top_k: int = 10,
+    *,
+    session_cache: VideoServingSessionCache | None = None,
 ) -> Mapping[str, object]:
     """Consume one registered video reference and rank one trusted captured snapshot."""
     from persistent_local_index.video_persistence import (
@@ -115,7 +234,15 @@ def search_by_video_reference(
             context.expected_admission_receipt_sha256,
             expected_qualification_mode="SYNTHETIC",
         )
-        snapshot = read_admitted_video_revision(paths, trust)
+        cache = _resolve_session_cache(session_cache)
+        cache_key = (
+            _canonical_root_key(Path(context.index_root)),
+            identity.video_generation_id,
+            identity.video_revision_id,
+            context.expected_admission_receipt_sha256,
+            "VIDEO_REFERENCE",
+        )
+        snapshot = cache.get_or_load(cache_key, lambda: read_admitted_video_revision(paths, trust))
         _validate_video_reference_snapshot(snapshot, identity, runtime)
 
         gate = ReferenceCapabilityGate(
@@ -310,6 +437,7 @@ def search_admitted_video(
     query: str,
     top_k: int = 10,
     _allow_test_double_control_flow: bool = False,
+    session_cache: VideoServingSessionCache | None = None,
 ) -> Mapping[str, object]:
     """Validate trust inputs and return the path-free admitted-window contract."""
     if type(runtime) is CheckedSyntheticEG2Runtime:
@@ -336,10 +464,24 @@ def search_admitted_video(
         admission_receipt_sha256,
         expected_qualification_mode=expected_mode,
     )
-    from .video_retrieval import rank_admitted_video_windows
+    cache = _resolve_session_cache(session_cache)
+    cache_key = (
+        _canonical_root_key(Path(index_root)),
+        generation_id,
+        revision_id,
+        admission_receipt_sha256,
+        f"ADMITTED:{expected_mode}",
+    )
+    from . import video_retrieval
+
+    def _load_cached_snapshot(target_paths, target_trust):
+        return cache.get_or_load(
+            cache_key,
+            lambda: video_retrieval.read_admitted_video_revision(target_paths, target_trust),
+        )
 
     try:
-        result = rank_admitted_video_windows(
+        result = video_retrieval.rank_admitted_video_windows(
             paths,
             generation_id,
             revision_id,
@@ -348,6 +490,7 @@ def search_admitted_video(
             query,
             top_k=top_k,
             _allow_test_double_control_flow=_allow_test_double_control_flow,
+            _snapshot_loader=_load_cached_snapshot,
         )
     except sqlite3.DatabaseError as exc:
         raise ValueError("VIDEO_QUERY_STORAGE_UNAVAILABLE") from exc
@@ -407,14 +550,24 @@ def search_admitted_ordinary_v2_video(
     query: str,
     top_k: int = 10,
     now_utc: object,
+    session_cache: VideoServingSessionCache | None = None,
 ) -> Mapping[str, object]:
-    """Reverify ordinary-V2 proof inputs, then serve only its authenticated snapshot."""
+    """Reverify ordinary-V2 proof inputs on every query, then serve its authenticated snapshot."""
     from persistent_local_index.video_persistence import (
         VideoRevisionPaths,
         read_admitted_ordinary_v2_video_revision,
     )
     from .local_semantic import is_controlled_real_runtime
-    from .public_projection import json_safe_value
+    from .ordinary_v2_admission import (
+        OrdinaryV2AdmissionCommitmentV1,
+        OrdinaryV2AdmissionDenied,
+        VerifiedOrdinaryV2OutputEvidence,
+        VerifiedSourceRights,
+        issue_ordinary_v2_admission_capability,
+        require_ordinary_v2_commitment_matches_proofs,
+        verify_ordinary_v2_output_attestation,
+        verify_ordinary_v2_source_rights,
+    )
     from .video_retrieval import search_admitted_ordinary_v2_video_snapshot
 
     if type(paths) is not VideoRevisionPaths:
@@ -425,13 +578,55 @@ def search_admitted_ordinary_v2_video(
         raise ValueError("REAL_EG2_VIDEO_WINDOW_PROFILE_REQUIRED")
     if type(top_k) is not int or not 1 <= top_k <= 100:
         raise ValueError("INVALID_TOP_K")
+    cache = _resolve_session_cache(session_cache)
+    if (type(commitment) is not OrdinaryV2AdmissionCommitmentV1
+            or type(source_rights) is not VerifiedSourceRights
+            or type(output_evidence) is not VerifiedOrdinaryV2OutputEvidence):
+        raise OrdinaryV2AdmissionDenied("ordinary V2 reader requires verifier-issued proof inputs")
+    rights = verify_ordinary_v2_source_rights(
+        source_rights.envelope_bytes, expected_sha256=commitment.source_rights_grant_sha256,
+        expected_trust_config_sha256=commitment.source_rights_trust_config_sha256,
+        expected_status_sha256=commitment.source_rights_trust_status_sha256,
+        expected_scope=source_rights_expected_scope, trust=source_rights_trust, now_utc=now_utc,
+    )
+    output = verify_ordinary_v2_output_attestation(
+        output_evidence.envelope_bytes, expected_sha256=commitment.output_attestation_sha256,
+        expected_trust_config_sha256=commitment.output_trust_config_sha256,
+        expected_status_sha256=commitment.output_trust_status_sha256,
+        expected_scope=output_expected_scope, trust=output_trust, now_utc=now_utc,
+    )
+    if rights.test_only or output.test_only:
+        raise OrdinaryV2AdmissionDenied("test-only proofs cannot authorize ordinary V2 snapshot reading")
+    require_ordinary_v2_commitment_matches_proofs(commitment, rights, output)
+    index_root = paths.root.parents[2]
     try:
-        snapshot, capability = read_admitted_ordinary_v2_video_revision(
-            paths, commitment=commitment, source_rights=source_rights,
-            output_evidence=output_evidence, source_rights_trust=source_rights_trust,
-            output_trust=output_trust, source_rights_expected_scope=source_rights_expected_scope,
-            output_expected_scope=output_expected_scope, now_utc=now_utc,
-        )
+        canonical_index_root = index_root.resolve(strict=True)
+    except OSError as exc:
+        raise OrdinaryV2AdmissionDenied("ordinary V2 index root is unavailable") from exc
+    if str(index_root) != str(canonical_index_root) or str(canonical_index_root) != commitment.index_root_id:
+        raise OrdinaryV2AdmissionDenied("ordinary V2 commitment does not bind the canonical index root")
+    cache_key = (
+        str(canonical_index_root),
+        commitment.generation_id,
+        commitment.revision_id,
+        commitment.admission_receipt_sha256,
+        "ORDINARY_V2",
+    )
+    try:
+        cached_snapshot = cache.get(cache_key)
+        if cached_snapshot is not None:
+            snapshot = cached_snapshot
+            capability = issue_ordinary_v2_admission_capability(
+                snapshot, commitment=commitment, source_rights=rights, output_evidence=output,
+            )
+        else:
+            snapshot, capability = read_admitted_ordinary_v2_video_revision(
+                paths, commitment=commitment, source_rights=source_rights,
+                output_evidence=output_evidence, source_rights_trust=source_rights_trust,
+                output_trust=output_trust, source_rights_expected_scope=source_rights_expected_scope,
+                output_expected_scope=output_expected_scope, now_utc=now_utc,
+            )
+            cache.put(cache_key, snapshot)
         result = search_admitted_ordinary_v2_video_snapshot(
             snapshot=snapshot, capability=capability, runtime=runtime, query=query, top_k=top_k,
         )
@@ -563,6 +758,8 @@ def _validate_index_root(path: Path) -> None:
         raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
 
 
-__all__ = ["search_admitted_video", "search_admitted_ordinary_v2_video",
+__all__ = ["VideoServingSessionCache", "get_video_serving_session_cache",
+           "clear_video_serving_session_cache",
+           "search_admitted_video", "search_admitted_ordinary_v2_video",
            "project_video_window_search_result", "project_personal_local_video_window_search_result",
            "build_personal_local_playback_link"]
