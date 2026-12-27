@@ -450,7 +450,7 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
     ffprobe.chmod(ffprobe.stat().st_mode | stat.S_IXUSR); ffmpeg.chmod(ffmpeg.stat().st_mode | stat.S_IXUSR)
     probe_id = {"sha256": hashlib.sha256(ffprobe.read_bytes()).hexdigest()}
     ffmpeg_id = {"sha256": hashlib.sha256(ffmpeg.read_bytes()).hexdigest()}
-    preview_auth = PreviewAuthorization(
+    preview_auth = PreviewAuthorization.create(
         authorization_id="preview-generated", policy_identity="preview-policy", scope="NON_PRODUCTION_PREVIEW",
         plan_digest=artifacts.plan_digest, source_revision_id="generated-rev", source_sha256=source_sha,
         placement_digest=artifacts.placement_digest, mapping_digest=artifacts.mapping_digest,
@@ -567,3 +567,135 @@ def test_blocked_real_preview_cli_preserves_blocked_status(tmp_path: Path, monke
     assert sealed.record["technical_qc"]["status"] == "BLOCKED"
     assert json.loads((output_root / "technical-qc.json").read_text())["status"] == "BLOCKED"
 
+
+def test_seal_preview_evidence_file_atomic_canonical_and_fail_closed(monkeypatch, tmp_path: Path):
+    from vip_fvs.real_preview_receipt import seal_preview_evidence_file
+
+    output_root = tmp_path / "out"
+    output_root.mkdir()
+    target = output_root / "verifier.json"
+    record = {"b": 2, "a": 1, "status": "PASS"}
+
+    sealed = seal_preview_evidence_file(record, target, authorized_output_root=output_root)
+    assert sealed == target
+    expected_bytes = (json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
+    assert target.read_bytes() == expected_bytes
+    # No stray temp files remain.
+    assert [p.name for p in output_root.iterdir()] == ["verifier.json"]
+
+    # Idempotent when identical sealed content already exists.
+    assert seal_preview_evidence_file(record, target, authorized_output_root=output_root) == target
+
+    # Differing existing sealed evidence is rejected without overwriting.
+    with pytest.raises(ValueError, match="sealed preview evidence differs"):
+        seal_preview_evidence_file({"a": 1, "b": 999}, target, authorized_output_root=output_root)
+    assert target.read_bytes() == expected_bytes
+    assert [p.name for p in output_root.iterdir()] == ["verifier.json"]
+
+    # Symlink target is rejected without overwriting the symlink destination.
+    victim = tmp_path / "victim.json"
+    victim.write_text("do-not-overwrite\n", encoding="utf-8")
+    sym_target = output_root / "technical-qc.json"
+    sym_target.symlink_to(victim)
+    with pytest.raises(ValueError, match="symlink"):
+        seal_preview_evidence_file(record, sym_target, authorized_output_root=output_root)
+    assert victim.read_text(encoding="utf-8") == "do-not-overwrite\n"
+
+    # Symlink parent directory is rejected.
+    sym_dir = tmp_path / "link-out"
+    sym_dir.symlink_to(output_root)
+    with pytest.raises(ValueError, match="symlink"):
+        seal_preview_evidence_file(record, sym_dir / "nested.json")
+
+    # Non-regular target (directory) is rejected.
+    dir_target = output_root / "not-a-file.json"
+    dir_target.mkdir()
+    with pytest.raises(ValueError, match="regular file"):
+        seal_preview_evidence_file(record, dir_target, authorized_output_root=output_root)
+
+    # Target outside authorized_output_root is rejected.
+    with pytest.raises(ValueError, match="outside authorized output root"):
+        seal_preview_evidence_file(record, tmp_path / "escape.json", authorized_output_root=output_root)
+
+    # Temp file is cleaned up if os.link fails unexpectedly.
+    fail_target = output_root / "link-fail.json"
+    monkeypatch.setattr(os, "link", lambda _src, _dst: (_ for _ in ()).throw(OSError("simulated link error")))
+    with pytest.raises(OSError, match="simulated link error"):
+        seal_preview_evidence_file(record, fail_target, authorized_output_root=output_root)
+    assert not any(p.name.startswith(".link-fail.json.") for p in output_root.iterdir())
+
+
+def test_preview_real_rejects_stripped_symlink_auth_and_existing_differing_evidence(monkeypatch, tmp_path: Path):
+    from types import SimpleNamespace
+    import vip_fvs.local_preview as local_preview
+    import vip_fvs.real_plan as real_plan
+    import vip_fvs.real_preview_qc as real_preview_qc
+    import vip_fvs.real_preview_receipt as real_preview_receipt
+    import vip_fvs.real_preview_verifier as real_preview_verifier
+
+    output_root = (tmp_path / "out").resolve()
+    output_root.mkdir()
+    artifacts = SimpleNamespace(plan=SimpleNamespace(plan_scope="REAL", digest="a" * 64))
+    monkeypatch.setattr(real_plan, "load_real_plan", lambda _path: artifacts)
+
+    auth = local_preview.PreviewAuthorization.create(
+        authorization_id="cli-auth",
+        policy_identity="policy",
+        scope="NON_PRODUCTION_PREVIEW",
+        plan_digest="a" * 64,
+        source_revision_id="rev-1",
+        source_sha256="b" * 64,
+        placement_digest="c" * 64,
+        mapping_digest="d" * 64,
+        output_root=output_root,
+        ffprobe_tool_digest="e" * 64,
+        ffmpeg_tool_digest="f" * 64,
+        tool_config_digest="0" * 64,
+    )
+    record = {**auth.__dict__, "output_root": str(output_root)}
+    valid_auth_path = tmp_path / "valid-auth.json"
+    valid_auth_path.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+
+    # Stripped authorization JSON (no record_digest) is rejected before render.
+    stripped_auth_path = tmp_path / "stripped-auth.json"
+    stripped_auth_path.write_text(
+        json.dumps({k: v for k, v in record.items() if k != "record_digest"}) + "\n", encoding="utf-8"
+    )
+    args_stripped = SimpleNamespace(
+        plan=str(tmp_path / "plan.json"), source=str(tmp_path / "source.mp4"),
+        output_root=str(output_root), authorization=str(stripped_auth_path),
+        ffprobe_executable="ffprobe", ffmpeg_executable="ffmpeg",
+        attempt_id="attempt-1", run_id="run-1", receipt_path=None,
+    )
+    with pytest.raises(ValueError, match="record_digest"):
+        cli._preview_real(args_stripped)
+
+    # Symlinked authorization JSON is rejected because _preview_real does not resolve it early.
+    symlink_auth_path = tmp_path / "symlink-auth.json"
+    symlink_auth_path.symlink_to(valid_auth_path)
+    args_symlink = SimpleNamespace(**{**vars(args_stripped), "authorization": str(symlink_auth_path)})
+    with pytest.raises(ValueError, match="symlink"):
+        cli._preview_real(args_symlink)
+
+    # Differing existing verifier.json is rejected before save_real_preview_receipt runs.
+    existing_verifier = output_root / "verifier.json"
+    existing_verifier.write_text('{"status":"PRIOR"}\n', encoding="utf-8")
+    receipt_saved = []
+
+    class PreviewAdapterDouble:
+        def render_preview(self, _rendered, **_kwargs):
+            return SimpleNamespace(output_path=output_root / "preview.mp4")
+
+    monkeypatch.setattr(local_preview, "LocalPreviewAdapter", PreviewAdapterDouble)
+    monkeypatch.setattr(real_preview_verifier, "verify_preview",
+                        lambda *_a, **_k: SimpleNamespace(status="PASS", to_record=lambda: {"status": "PASS"}))
+    monkeypatch.setattr(real_preview_qc, "TechnicalQC",
+                        SimpleNamespace(evaluate=staticmethod(lambda _v: SimpleNamespace(status="PASS", to_record=lambda: {"status": "PASS"}))))
+    monkeypatch.setattr(real_preview_receipt, "save_real_preview_receipt",
+                        lambda *a, **k: receipt_saved.append((a, k)))
+
+    args_valid = SimpleNamespace(**{**vars(args_stripped), "authorization": str(valid_auth_path)})
+    with pytest.raises(ValueError, match="sealed preview evidence differs"):
+        cli._preview_real(args_valid)
+    assert existing_verifier.read_text(encoding="utf-8") == '{"status":"PRIOR"}\n'
+    assert receipt_saved == []
