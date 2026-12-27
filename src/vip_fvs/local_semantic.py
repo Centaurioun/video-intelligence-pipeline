@@ -150,6 +150,14 @@ class LocalSemanticResult:
     runtime_identity: str | None
     fake: bool
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.fake, bool):
+            raise LocalSemanticRuntimeError("INVALID_FAKE_MODE")
+        if not isinstance(getattr(self.retrieval, "fake_embedder_used", None), bool):
+            raise LocalSemanticRuntimeError("INVALID_FAKE_MODE")
+        if self.retrieval.fake_embedder_used is not self.fake:
+            raise LocalSemanticRuntimeError("FAKE_EMBEDDER_PROVENANCE_MISMATCH")
+
     @property
     def generation_id(self) -> str:
         return self.retrieval.generation_id

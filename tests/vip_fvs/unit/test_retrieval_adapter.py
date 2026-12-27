@@ -2,6 +2,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from vip_fvs import retrieval_adapter as adapter
 
@@ -125,3 +126,32 @@ def test_real_mode_requires_explicit_seams():
         assert str(exc) == "EMBEDDERS_REQUIRED"
     else:  # pragma: no cover
         raise AssertionError("real mode must not silently load a model")
+
+
+@pytest.mark.parametrize("fake_embedder_used", [False, True])
+def test_retrieval_result_accepts_strict_boolean_fake_embedder_used(fake_embedder_used):
+    result = adapter.RetrievalResult(
+        generation_id="gen-1",
+        space_id="space-1",
+        hits=(),
+        invocation_ref="run-1/attempt-1",
+        fake_embedder_used=fake_embedder_used,
+    )
+    assert result.fake_embedder_used is fake_embedder_used
+    assert result.invocation_ref == "run-1/attempt-1"
+
+
+@pytest.mark.parametrize(
+    "bad_value",
+    [1, 0, "true", "false", None, np.bool_(True), np.bool_(False)],
+    ids=["int_1", "int_0", "str_true", "str_false", "none", "np_bool_true", "np_bool_false"],
+)
+def test_retrieval_result_rejects_non_boolean_fake_embedder_used(bad_value):
+    with pytest.raises(ValueError, match="INVALID_FAKE_MODE"):
+        adapter.RetrievalResult(
+            generation_id="gen-1",
+            space_id="space-1",
+            hits=(),
+            invocation_ref="run-1/attempt-1",
+            fake_embedder_used=bad_value,
+        )

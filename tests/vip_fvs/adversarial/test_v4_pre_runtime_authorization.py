@@ -124,7 +124,14 @@ def test_malformed_locality_and_stream_scope_fail_before_real_runtime(
 
 
 def test_valid_owner_authorization_reaches_real_runtime(auth_boundary, monkeypatch: pytest.MonkeyPatch) -> None:
-    args, _owner_record = auth_boundary
-    monkeypatch.setattr(cli, "_real_runtime", lambda _args: (_ for _ in ()).throw(RuntimeReached()))
+    args, owner_record = auth_boundary
+    space = SimpleNamespace(
+        model_identity=owner_record.model_identity,
+        frozen_revision=owner_record.model_revision,
+        weights_sha256=owner_record.weights_sha256,
+    )
+    monkeypatch.setattr(cli, "_validate_real_model_space", lambda _args: (object(), space))
+    monkeypatch.setattr("persistent_local_index.model_space.semantic_space_id", lambda _space: owner_record.semantic_space_id)
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args, **_kwargs: (_ for _ in ()).throw(RuntimeReached()))
     with pytest.raises(RuntimeReached):
         cli._prepare_real(args)
