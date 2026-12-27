@@ -1,0 +1,263 @@
+"""Bounded LRU serving-session cache and ordinary-V2 per-query proof revalidation helpers."""
+from __future__ import annotations
+
+import atexit
+from collections import OrderedDict
+from dataclasses import dataclass
+from pathlib import Path
+import threading
+from typing import Callable, TypeVar
+
+_CacheKey = tuple[str, str, str, str, str]
+_T = TypeVar("_T")
+
+
+def _close_snapshot(snapshot: object) -> None:
+    close_fn = getattr(snapshot, "close", None)
+    if not callable(close_fn):
+        return
+    try:
+        close_fn()
+    except Exception:
+        pass
+
+
+class VideoServingSessionCache:
+    """Bounded LRU cache for authenticated video revision snapshots with deterministic cleanup."""
+
+    def __init__(self, max_entries: int = 4) -> None:
+        if type(max_entries) is not int or max_entries <= 0:
+            raise ValueError("VIDEO_SERVING_SESSION_CACHE_SIZE_INVALID")
+        self._max_entries = max_entries
+        self._entries: OrderedDict[_CacheKey, object] = OrderedDict()
+        self._lock = threading.RLock()
+
+    @property
+    def max_entries(self) -> int:
+        return self._max_entries
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._entries)
+
+    def get(self, key: _CacheKey) -> object | None:
+        with self._lock:
+            snapshot = self._entries.get(key)
+            if snapshot is None:
+                return None
+            if getattr(getattr(snapshot, "vectors", None), "closed", False):
+                self._entries.pop(key, None)
+                return None
+            self._entries.move_to_end(key)
+            return snapshot
+
+    def _evict_overflow_locked(self, inserted: object) -> list[object]:
+        evicted: list[object] = []
+        while len(self._entries) > self._max_entries:
+            _, oldest = self._entries.popitem(last=False)
+            if oldest is not inserted:
+                evicted.append(oldest)
+        return evicted
+
+    def put(self, key: _CacheKey, snapshot: object) -> None:
+        evicted: list[object] = []
+        with self._lock:
+            existing = self._entries.pop(key, None)
+            if existing is not None and existing is not snapshot:
+                evicted.append(existing)
+            self._entries[key] = snapshot
+            evicted.extend(self._evict_overflow_locked(snapshot))
+        for item in evicted:
+            _close_snapshot(item)
+
+    def get_or_load(self, key: _CacheKey, loader: Callable[[], _T]) -> _T:
+        cached = self.get(key)
+        if cached is not None:
+            return cached  # type: ignore[return-value]
+        loaded = loader()
+        self.put(key, loaded)
+        return loaded
+
+    def evict(self, key: _CacheKey) -> bool:
+        with self._lock:
+            removed = self._entries.pop(key, None)
+        if removed is not None:
+            _close_snapshot(removed)
+            return True
+        return False
+
+    def clear(self) -> None:
+        with self._lock:
+            items = list(self._entries.values())
+            self._entries.clear()
+        for item in items:
+            _close_snapshot(item)
+
+    def close(self) -> None:
+        self.clear()
+
+
+_DEFAULT_SESSION_CACHE = VideoServingSessionCache(max_entries=4)
+atexit.register(_DEFAULT_SESSION_CACHE.close)
+
+
+def get_video_serving_session_cache() -> VideoServingSessionCache:
+    """Return the process-scoped bounded serving-session cache."""
+    return _DEFAULT_SESSION_CACHE
+
+
+def clear_video_serving_session_cache() -> None:
+    """Release all cached authenticated snapshots and pinned mmap views."""
+    _DEFAULT_SESSION_CACHE.clear()
+
+
+def _canonical_root_key(index_root: Path) -> str:
+    try:
+        return str(index_root.resolve(strict=True))
+    except OSError:
+        return str(index_root.resolve(strict=False))
+
+
+def _resolve_session_cache(session_cache: VideoServingSessionCache | None) -> VideoServingSessionCache:
+    if session_cache is None:
+        return _DEFAULT_SESSION_CACHE
+    if not isinstance(session_cache, VideoServingSessionCache):
+        raise ValueError("VIDEO_SERVING_SESSION_CACHE_INVALID")
+    return session_cache
+
+
+def load_cached_video_reference_snapshot(
+    index_root: Path,
+    identity_tuple: tuple[str, str, str],
+    loader: Callable[[], _T],
+    session_cache: VideoServingSessionCache | None = None,
+) -> _T:
+    """Fetch or load a verified snapshot for video-reference serving."""
+    cache = _resolve_session_cache(session_cache)
+    gen_id, rev_id, receipt_sha = identity_tuple
+    cache_key = (_canonical_root_key(index_root), gen_id, rev_id, receipt_sha, "VIDEO_REFERENCE")
+    return cache.get_or_load(cache_key, loader)
+
+
+def make_cached_admitted_snapshot_loader(
+    index_root: Path,
+    identity_tuple: tuple[str, str, str, str],
+    read_fn: Callable[[object, object], object],
+    session_cache: VideoServingSessionCache | None = None,
+) -> Callable[[object, object], object]:
+    """Return a snapshot loader backed by the bounded serving-session cache."""
+    cache = _resolve_session_cache(session_cache)
+    gen_id, rev_id, receipt_sha, mode_tag = identity_tuple
+    cache_key = (_canonical_root_key(index_root), gen_id, rev_id, receipt_sha, mode_tag)
+
+    def _load(target_paths: object, target_trust: object) -> object:
+        return cache.get_or_load(cache_key, lambda: read_fn(target_paths, target_trust))
+
+    return _load
+
+
+@dataclass(frozen=True)
+class OrdinaryV2ProofBundle:
+    commitment: object
+    source_rights: object
+    output_evidence: object
+    source_rights_trust: object
+    output_trust: object
+    source_rights_expected_scope: object
+    output_expected_scope: object
+    now_utc: object
+
+
+def _revalidate_ordinary_v2_proofs(bundle: OrdinaryV2ProofBundle) -> tuple[object, object]:
+    from .ordinary_v2_admission import (
+        OrdinaryV2AdmissionCommitmentV1,
+        OrdinaryV2AdmissionDenied,
+        VerifiedOrdinaryV2OutputEvidence,
+        VerifiedSourceRights,
+        require_ordinary_v2_commitment_matches_proofs,
+        verify_ordinary_v2_output_attestation,
+        verify_ordinary_v2_source_rights,
+    )
+
+    valid_types = (
+        type(bundle.commitment) is OrdinaryV2AdmissionCommitmentV1
+        and type(bundle.source_rights) is VerifiedSourceRights
+        and type(bundle.output_evidence) is VerifiedOrdinaryV2OutputEvidence
+    )
+    if not valid_types:
+        raise OrdinaryV2AdmissionDenied("ordinary V2 reader requires verifier-issued proof inputs")
+    commitment = bundle.commitment
+    rights = verify_ordinary_v2_source_rights(
+        bundle.source_rights.envelope_bytes,
+        expected_sha256=commitment.source_rights_grant_sha256,
+        expected_trust_config_sha256=commitment.source_rights_trust_config_sha256,
+        expected_status_sha256=commitment.source_rights_trust_status_sha256,
+        expected_scope=bundle.source_rights_expected_scope,
+        trust=bundle.source_rights_trust,
+        now_utc=bundle.now_utc,
+    )
+    output = verify_ordinary_v2_output_attestation(
+        bundle.output_evidence.envelope_bytes,
+        expected_sha256=commitment.output_attestation_sha256,
+        expected_trust_config_sha256=commitment.output_trust_config_sha256,
+        expected_status_sha256=commitment.output_trust_status_sha256,
+        expected_scope=bundle.output_expected_scope,
+        trust=bundle.output_trust,
+        now_utc=bundle.now_utc,
+    )
+    if rights.test_only or output.test_only:
+        raise OrdinaryV2AdmissionDenied("test-only proofs cannot authorize ordinary V2 snapshot reading")
+    require_ordinary_v2_commitment_matches_proofs(commitment, rights, output)
+    return rights, output
+
+
+def _resolve_ordinary_v2_cache_key(paths: object, commitment: object) -> _CacheKey:
+    from .ordinary_v2_admission import OrdinaryV2AdmissionDenied
+
+    index_root = paths.root.parents[2]
+    try:
+        canonical_index_root = index_root.resolve(strict=True)
+    except OSError as exc:
+        raise OrdinaryV2AdmissionDenied("ordinary V2 index root is unavailable") from exc
+    if str(index_root) != str(canonical_index_root) or str(canonical_index_root) != commitment.index_root_id:
+        raise OrdinaryV2AdmissionDenied("ordinary V2 commitment does not bind the canonical index root")
+    return (
+        str(canonical_index_root),
+        commitment.generation_id,
+        commitment.revision_id,
+        commitment.admission_receipt_sha256,
+        "ORDINARY_V2",
+    )
+
+
+def load_cached_ordinary_v2_snapshot(
+    paths: object,
+    bundle: OrdinaryV2ProofBundle,
+    disk_reader: Callable[..., tuple[object, object]],
+    session_cache: VideoServingSessionCache | None = None,
+) -> tuple[object, object]:
+    """Revalidate ordinary-V2 proofs on every query and reuse only the verified snapshot."""
+    from .ordinary_v2_admission import issue_ordinary_v2_admission_capability
+
+    cache = _resolve_session_cache(session_cache)
+    rights, output = _revalidate_ordinary_v2_proofs(bundle)
+    cache_key = _resolve_ordinary_v2_cache_key(paths, bundle.commitment)
+    cached_snapshot = cache.get(cache_key)
+    if cached_snapshot is not None:
+        capability = issue_ordinary_v2_admission_capability(
+            cached_snapshot, commitment=bundle.commitment, source_rights=rights, output_evidence=output,
+        )
+        return cached_snapshot, capability
+    snapshot, capability = disk_reader(
+        paths,
+        commitment=bundle.commitment,
+        source_rights=bundle.source_rights,
+        output_evidence=bundle.output_evidence,
+        source_rights_trust=bundle.source_rights_trust,
+        output_trust=bundle.output_trust,
+        source_rights_expected_scope=bundle.source_rights_expected_scope,
+        output_expected_scope=bundle.output_expected_scope,
+        now_utc=bundle.now_utc,
+    )
+    cache.put(cache_key, snapshot)
+    return snapshot, capability
