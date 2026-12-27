@@ -532,24 +532,35 @@ class MultiSourceRunJournal:
             if planned.kind == "REMOVED" and record.state != "COMPLETE":
                 self._execute_remove_operation(planned, record, replacements, remove_location, writer, errors)
 
+    def _partition_pending(
+        self,
+        planned_records: list[tuple[Any, OperationRecord]],
+    ) -> tuple[list[OperationRecord], bool]:
+        pending_unchanged: list[OperationRecord] = []
+        has_pending_mutated = False
+        for planned, record in planned_records:
+            if record.state == "COMPLETE":
+                continue
+            if planned.kind == "UNCHANGED":
+                pending_unchanged.append(record)
+            elif planned.kind in {"ADDED", "CHANGED", "REMOVED"}:
+                has_pending_mutated = True
+        return pending_unchanged, has_pending_mutated
+
+    def _current_entries_by_path(self) -> dict[str, Any]:
+        return {str(item.source_path): item for item in self._current.entries}
+
     def run(self, index_entry: Callable[[Any], Any], remove_location: Callable[[str], Any]) -> "MultiSourceRunJournal":
         if not callable(index_entry) or not callable(remove_location):
             raise ValueError("index_entry and remove_location callbacks are required")
         self._require_fresh_preflight()
         planned_records = self._planned_records()
-        pending_unchanged = [
-            record for planned, record in planned_records
-            if planned.kind == "UNCHANGED" and record.state != "COMPLETE"
-        ]
-        has_pending_mutated = any(
-            planned.kind in {"ADDED", "CHANGED", "REMOVED"} and record.state != "COMPLETE"
-            for planned, record in planned_records
-        )
+        pending_unchanged, has_pending_mutated = self._partition_pending(planned_records)
         if not has_pending_mutated:
             self._complete_noop_run(pending_unchanged)
             return self
 
-        current = {str(item.source_path): item for item in self._current.entries}
+        current = self._current_entries_by_path()
         errors: list[Exception] = []
         with _TransitionLogWriter(self.transition_log_path, self._sidecar_header_line()) as writer:
             self._run_index_operations(planned_records, current, index_entry, writer, errors)
