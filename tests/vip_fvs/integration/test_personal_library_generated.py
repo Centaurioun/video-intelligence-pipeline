@@ -18,20 +18,11 @@ def short_root():
         yield Path(folder)
 
 
-def _without_relative_path(hit):
-    copy = dict(hit)
-    copy.pop("relative_path", None)
-    return copy
-
-
-def _has_relative_path(hit):
-    return "relative_path" in hit
-
-
 def _assert_mcp_without_paths(mcp_result, desktop_result):
-    assert not any(map(_has_relative_path, mcp_result["hits"]))
-    expected_hits = list(map(_without_relative_path, desktop_result["hits"]))
-    assert mcp_result == dict(desktop_result, hits=expected_hits)
+    assert not any(map(lambda h: "relative_path" in h, mcp_result["hits"]))
+    expected = list(map(dict, desktop_result["hits"]))
+    list(map(lambda h: h.pop("relative_path", None), expected))
+    assert mcp_result == dict(desktop_result, hits=expected)
 
 
 def test_shared_generated_library_lifecycle(short_root):
