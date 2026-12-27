@@ -53,18 +53,54 @@ class OperationRecord:
         return {key: getattr(self, key) for key in sorted(_OP_KEYS)}
 
 
-def _validate_checkpoint_config(batch_size: int, interval_seconds: float | None) -> None:
-    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
-        raise ValueError("checkpoint_batch_size must be an integer >= 1")
+def _is_valid_batch_size(batch_size: Any) -> bool:
+    if isinstance(batch_size, bool):
+        return False
+    if not isinstance(batch_size, int):
+        return False
+    return batch_size >= 1
+
+
+def _is_valid_interval(interval_seconds: Any) -> bool:
     if interval_seconds is None:
-        return
-    if (
-        isinstance(interval_seconds, bool)
-        or not isinstance(interval_seconds, (int, float))
-        or not math.isfinite(interval_seconds)
-        or interval_seconds < 0
-    ):
+        return True
+    if isinstance(interval_seconds, bool):
+        return False
+    if not isinstance(interval_seconds, (int, float)):
+        return False
+    if not math.isfinite(interval_seconds):
+        return False
+    return interval_seconds >= 0
+
+
+def _validate_checkpoint_config(batch_size: int, interval_seconds: float | None) -> None:
+    if not _is_valid_batch_size(batch_size):
+        raise ValueError("checkpoint_batch_size must be an integer >= 1")
+    if not _is_valid_interval(interval_seconds):
         raise ValueError("checkpoint_interval_seconds must be a finite non-negative number or None")
+
+
+def _plan_digest(plan: Any) -> str:
+    body = [
+        {
+            "locator": op.locator,
+            "kind": op.kind,
+            "old_revision": getattr(op.previous_entry, "revision_id", None),
+            "old_digest": getattr(op.previous_entry, "source_sha256", None),
+            "new_revision": getattr(op.current_entry, "revision_id", None),
+            "new_digest": getattr(op.current_entry, "source_sha256", None),
+        }
+        for op in plan.operations
+    ]
+    return hashlib.sha256(_canonical(body)).hexdigest()
+
+
+def _build_expected_operations(plan: Any) -> list[OperationRecord]:
+    expected: list[OperationRecord] = []
+    for item in plan.operations:
+        payload = _operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)
+        expected.append(OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload))
+    return expected
 
 
 @dataclass
@@ -99,13 +135,7 @@ class MultiSourceRunJournal:
             raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
         from .multi_source_index import _preflight_batch, _preflight_source_bytes
         plan = plan_multi_source_reconciliation(self._previous, self._current)
-        body = [{"locator": op.locator, "kind": op.kind,
-                 "old_revision": getattr(op.previous_entry, "revision_id", None),
-                 "old_digest": getattr(op.previous_entry, "source_sha256", None),
-                 "new_revision": getattr(op.current_entry, "revision_id", None),
-                 "new_digest": getattr(op.current_entry, "source_sha256", None)}
-                for op in plan.operations]
-        plan_digest = hashlib.sha256(_canonical(body)).hexdigest()
+        plan_digest = _plan_digest(plan)
         _preflight_batch(
             self._current.entries, attestations=self._synthetic_attestations,
             authorizations=self._synthetic_authorizations, operation="multi-source-reconcile",
@@ -219,13 +249,11 @@ class MultiSourceRunJournal:
             self._record_transition(record, "FAILED", f"{type(exc).__name__}:{exc}")
             return exc
 
-    def _run_index_operations(
+    def _eligible_index_operations(
         self,
         plan_operations: Sequence[Any],
         records: Mapping[str, OperationRecord],
-        index_entry: Callable[[Any], Any],
-    ) -> list[Exception]:
-        current = {str(item.source_path): item for item in self._current.entries}
+    ) -> list[tuple[Any, OperationRecord]]:
         eligible: list[tuple[Any, OperationRecord]] = []
         for planned in plan_operations:
             if planned.kind not in {"ADDED", "CHANGED"}:
@@ -233,17 +261,35 @@ class MultiSourceRunJournal:
             record = records[self._planned_operation_id(planned)]
             if record.state != "COMPLETE":
                 eligible.append((planned, record))
+        return eligible
+
+    def _execute_index_batch(
+        self,
+        eligible: Sequence[tuple[Any, OperationRecord]],
+        current: Mapping[str, Any],
+        index_entry: Callable[[Any], Any],
+    ) -> list[Exception]:
+        errors: list[Exception] = []
+        for planned, record in eligible:
+            err = self._run_index_operation(record, current[planned.locator], index_entry)
+            if err is not None:
+                errors.append(err)
+        return errors
+
+    def _run_index_operations(
+        self,
+        plan_operations: Sequence[Any],
+        records: Mapping[str, OperationRecord],
+        index_entry: Callable[[Any], Any],
+    ) -> list[Exception]:
+        current = {str(item.source_path): item for item in self._current.entries}
+        eligible = self._eligible_index_operations(plan_operations, records)
         # FAILED/DEFERRED are visible durable outcomes but are eligible for replay.
         self._reset_records_pending([record for _, record in eligible])
-        errors: list[Exception] = []
         try:
-            for planned, record in eligible:
-                err = self._run_index_operation(record, current[planned.locator], index_entry)
-                if err is not None:
-                    errors.append(err)
+            return self._execute_index_batch(eligible, current, index_entry)
         finally:
             self._flush_dirty()
-        return errors
 
     def _build_replacements(
         self,
@@ -358,13 +404,7 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
             from .corpus_admission import CorpusAdmissionError
             raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
         from .multi_source_index import _preflight_batch, _preflight_source_bytes
-        body = [{"locator": op.locator, "kind": op.kind,
-                 "old_revision": getattr(op.previous_entry, "revision_id", None),
-                 "old_digest": getattr(op.previous_entry, "source_sha256", None),
-                 "new_revision": getattr(op.current_entry, "revision_id", None),
-                 "new_digest": getattr(op.current_entry, "source_sha256", None)}
-                for op in plan.operations]
-        plan_digest = hashlib.sha256(_canonical(body)).hexdigest()
+        plan_digest = _plan_digest(plan)
         _preflight_batch(
             current.entries, attestations=synthetic_attestations,
             authorizations=synthetic_authorizations, operation="multi-source-reconcile",
@@ -373,10 +413,7 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
             schema_version=getattr(current, "schema_version", None),
         )
         _preflight_source_bytes(current.entries, authorize_source)
-    expected = []
-    for item in plan.operations:
-        payload = _operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)
-        expected.append(OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload))
+    expected = _build_expected_operations(plan)
     if target.exists():
         try:
             raw = json.loads(target.read_text(encoding="utf-8"))
