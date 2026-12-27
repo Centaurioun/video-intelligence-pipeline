@@ -33,6 +33,7 @@ import uuid
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -275,6 +276,13 @@ def _is_unchanged_location(
     )
 
 
+def _commit_location_and_supersede(
+    conn, observation: _LocatorObservation, source_sha256: str
+) -> None:
+    _upsert_location(conn, observation)
+    _supersede_unreferenced_objects(conn, source_sha256)
+
+
 def _upsert_reused_location(
     conn, spec: GenerationSpec, video: Path, observation: _LocatorObservation
 ) -> None:
@@ -283,8 +291,7 @@ def _upsert_reused_location(
     if spec.schema_version == 2 and _is_unchanged_location(conn, video, observation):
         return
     with conn:
-        _upsert_location(conn, observation)
-        _supersede_unreferenced_objects(conn, observation.source_sha256)
+        _commit_location_and_supersede(conn, observation, observation.source_sha256)
 
 
 def _reuse_if_complete(
@@ -349,11 +356,13 @@ def _commit_source_segment(
             normalized_vectors=vectors,
             expected_dim=req.spec.space.embedding_dim,
             stream_index=req.stream.stream_index,
+            on_commit=partial(
+                _commit_location_and_supersede,
+                observation=observation,
+                source_sha256=req.source_sha256,
+            ),
             _v2_write_permit=permit,
         )
-        with conn:
-            _upsert_location(conn, observation)
-            _supersede_unreferenced_objects(conn, req.source_sha256)
     finally:
         conn.close()
     _publish_thumbnails(
