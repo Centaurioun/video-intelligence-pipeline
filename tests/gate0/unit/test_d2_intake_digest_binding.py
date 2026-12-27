@@ -1,9 +1,13 @@
 """Regression tests for Gate-0 D-2 digest-bound artifacts, manifest containment, and fatal refusal."""
 from __future__ import annotations
 
+import contextlib
+from dataclasses import dataclass
 import importlib.util
+import io
 import json
 from pathlib import Path
+from unittest import mock
 
 import pytest
 from gate0 import d2_intake
@@ -110,12 +114,42 @@ def test_symlinked_manifest_escaping_package_is_refused(tmp_path, capsys):
     assert payload["error"]["reason"] == "D2_PACKAGE_PATH_ESCAPE"
 
 
-@pytest.mark.parametrize("reason", [
+_FATAL_REASONS = (
     "D2_AUTHORIZATION_CLAIMED",
     "D2_PACKAGE_PATH_ESCAPE",
     "D2_MEDIA_PATH_DECLARED",
     "D2_ARTIFACT_INVALID",
-])
+)
+
+_EVIDENCE_FIELD_ARTIFACTS = (
+    ("G0-D2-01", "corpus-designation.json"),
+    ("G0-D2-10", "editor-queries.json"),
+    ("G0-D2-11", "editor-queries.json"),
+    ("G0-D2-12", "editor-queries.json"),
+    ("G0-D2-14", "reviewers.json"),
+    ("G0-D2-17", "blinding.json"),
+    ("G0-D2-26", "owner-binding.json"),
+)
+
+
+@dataclass(frozen=True)
+class _FatalValidatorCase:
+    field_id: str
+    artifact_name: str
+    reason: str
+
+
+_FATAL_VALIDATOR_CASES = [
+    pytest.param(
+        _FatalValidatorCase(field_id=field_id, artifact_name=artifact_name, reason=reason),
+        id=f"{field_id}-{reason}",
+    )
+    for field_id, artifact_name in _EVIDENCE_FIELD_ARTIFACTS
+    for reason in _FATAL_REASONS
+]
+
+
+@pytest.mark.parametrize("reason", _FATAL_REASONS)
 def test_evidence_binding_propagates_fatal_intake_errors(reason, tmp_path, monkeypatch):
     package_dir = _write_package(tmp_path, records={"G0-D2-26": _record("owner-binding.json")})
     package = d2_intake.load_d2_package(package_dir)
@@ -129,27 +163,11 @@ def test_evidence_binding_propagates_fatal_intake_errors(reason, tmp_path, monke
     assert excinfo.value.reason == reason
 
 
-@pytest.mark.parametrize("field_id,artifact_name", [
-    ("G0-D2-01", "corpus-designation.json"),
-    ("G0-D2-10", "editor-queries.json"),
-    ("G0-D2-11", "editor-queries.json"),
-    ("G0-D2-12", "editor-queries.json"),
-    ("G0-D2-14", "reviewers.json"),
-    ("G0-D2-17", "blinding.json"),
-    ("G0-D2-26", "owner-binding.json"),
-])
-@pytest.mark.parametrize("reason", [
-    "D2_AUTHORIZATION_CLAIMED",
-    "D2_PACKAGE_PATH_ESCAPE",
-    "D2_MEDIA_PATH_DECLARED",
-    "D2_ARTIFACT_INVALID",
-])
-def test_field_validators_propagate_fatal_intake_errors(
-    field_id, artifact_name, reason, tmp_path, monkeypatch, capsys
-):
+@pytest.mark.parametrize("case", _FATAL_VALIDATOR_CASES)
+def test_field_validators_propagate_fatal_intake_errors(tmp_path, case):
     """Fatal D2IntakeError during field validation propagates to CLI exit code 2."""
 
-    package_dir = _write_package(tmp_path, records={field_id: _record(artifact_name)})
+    package_dir = _write_package(tmp_path, records={case.field_id: _record(case.artifact_name)})
     real_artifact_json = d2_intake.D2Package.artifact_json
     call_count = {"n": 0}
 
@@ -157,22 +175,24 @@ def test_field_validators_propagate_fatal_intake_errors(
         # Allow load_d2_package pre-scan and _evidence_binding digest check,
         # then raise fatal error when the deterministic validator reads the artifact.
         call_count["n"] += 1
-        if name == artifact_name and call_count["n"] >= 3:
-            raise d2_intake.D2IntakeError(reason, f"{name}: injected fatal refusal")
+        if name == case.artifact_name and call_count["n"] >= 3:
+            raise d2_intake.D2IntakeError(case.reason, f"{name}: injected fatal refusal")
         return real_artifact_json(self, name)
 
-    monkeypatch.setattr(d2_intake.D2Package, "artifact_json", fail_on_validator_read)
-    with pytest.raises(d2_intake.D2IntakeError) as excinfo:
-        d2_intake.evaluate_d2_package(package_dir)
-    assert excinfo.value.reason == reason
+    with mock.patch.object(d2_intake.D2Package, "artifact_json", fail_on_validator_read):
+        with pytest.raises(d2_intake.D2IntakeError) as excinfo:
+            d2_intake.evaluate_d2_package(package_dir)
+        assert excinfo.value.reason == case.reason
 
-    call_count["n"] = 0
-    cli = _load_cli()
-    assert cli.main(["--package", str(package_dir), "--format", "json"]) == 2
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["state"] == "REFUSED"
-    assert payload["exit_code"] == 2
-    assert payload["error"]["reason"] == reason
+        call_count["n"] = 0
+        cli = _load_cli()
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            assert cli.main(["--package", str(package_dir), "--format", "json"]) == 2
+        payload = json.loads(stdout.getvalue())
+        assert payload["state"] == "REFUSED"
+        assert payload["exit_code"] == 2
+        assert payload["error"]["reason"] == case.reason
 
 
 def test_missing_referenced_artifact_stays_pending_not_exit_2(tmp_path):
