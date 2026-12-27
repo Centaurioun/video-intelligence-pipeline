@@ -33,16 +33,7 @@ from .review_bundle import load_review_bundle
 def _load_preview_authorization(path: Path, *, output_root: Path):
     """Load the exact, digest-bound preview authorization envelope."""
     from .local_preview import PreviewAuthorization
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict):
-        raise ValueError("preview authorization must be an object")
-    # Accept either the sealed record itself or a deliberately explicit wrapper.
-    record = raw.get("authorization", raw)
-    if not isinstance(record, dict):
-        raise ValueError("preview authorization record is missing")
-    record = dict(record)
-    record["output_root"] = Path(record.get("output_root", output_root))
-    return PreviewAuthorization(**record)
+    return PreviewAuthorization.from_json_file(path, expected_output_root=output_root)
 
 
 def _load_cli_synthetic_preflight(args: Any):
@@ -56,6 +47,7 @@ def _preview_real(
     admission_bindings: Sequence[AdmissionBinding] | None = None,
 ) -> dict[str, Any]:
     """Run the explicitly authorized local REAL preview chain."""
+    from ._preview_auth_io import seal_preview_evidence_pair
     from .local_preview import LocalPreviewAdapter
     from .real_plan import load_real_plan
     from .real_preview_qc import TechnicalQC
@@ -71,7 +63,7 @@ def _preview_real(
     if artifacts.plan.plan_scope != "REAL":
         raise ValueError("PLAN_SCOPE_MISMATCH: preview-real requires a REAL plan; got "
                          f"{artifacts.plan.plan_scope}")
-    authorization = _load_preview_authorization(Path(args.authorization).resolve(), output_root=output_root)
+    authorization = _load_preview_authorization(Path(args.authorization), output_root=output_root)
     if authorization.output_root != output_root:
         raise ValueError("preview authorization output root mismatch")
     if synthetic_preflight is not None or admission_bindings is not None:
@@ -123,10 +115,7 @@ def _preview_real(
     verifier = verification.to_record()
     qc_report = TechnicalQC.evaluate(verification)
     qc = qc_report.to_record()
-    verifier_path = output_root / "verifier.json"
-    qc_path = output_root / "technical-qc.json"
-    verifier_path.write_text(json.dumps(verifier, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
-    qc_path.write_text(json.dumps(qc, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+    verifier_path, qc_path = seal_preview_evidence_pair(verifier, qc, output_root=output_root)
     receipt = build_real_preview_receipt(plan_artifacts=artifacts, authorization=authorization,
                                          preview=artifact, verifier=verifier, technical_qc=qc,
                                          run_id=args.run_id, attempt_id=args.attempt_id,
@@ -478,7 +467,7 @@ def _preview_fixture(args: Any) -> dict[str, Any]:
 
     probe_id = {"sha256": hashlib.sha256(ffprobe.read_bytes()).hexdigest()}
     ffmpeg_id = {"sha256": hashlib.sha256(ffmpeg.read_bytes()).hexdigest()}
-    authorization = PreviewAuthorization(
+    authorization = PreviewAuthorization.create(
         authorization_id=f"fixture-authorization:{args.run_id}",
         policy_identity="local-fixture-preview",
         scope="NON_PRODUCTION_PREVIEW",
