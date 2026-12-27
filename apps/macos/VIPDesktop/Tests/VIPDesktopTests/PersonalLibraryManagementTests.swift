@@ -566,3 +566,67 @@ extension PersonalLibraryManagementTests {
         XCTAssertEqual(runningModel.message, "No interrupted job is available to reconcile.")
     }
 }
+
+extension PersonalLibraryManagementTests {
+    @MainActor
+    func testStartupFailureSuggestsCheckingOtherClientsOnlyWhileListing() async {
+        let model = PersonalLibraryManagementModel { _, _ in
+            throw BridgeError.transportUncertain("/private/diagnostic")
+        }
+        _ = await model.perform(.library_list)
+        XCTAssertTrue(model.message.contains("MCP"))
+        XCTAssertFalse(model.message.contains("/private"))
+        _ = await model.perform(.library_search, query: "dance")
+        XCTAssertFalse(model.message.contains("MCP"))
+        XCTAssertTrue(model.message.contains("uncertain"))
+    }
+}
+
+extension PersonalLibraryManagementTests {
+    @MainActor
+    func testPersonalSearchTrimsOnlyOuterWhitespaceAndSkipsBlankRequests() async {
+        var sent: [String] = []
+        let model = PersonalLibraryManagementModel { _, args in
+            sent.append(args["query"] as? String ?? "")
+            throw BridgeError.invalidArguments
+        }
+        _ = await model.perform(.library_search, query: "   \n")
+        _ = await model.perform(.library_search, query: "  Bale  sahnesi\n")
+        XCTAssertEqual(sent, ["Bale  sahnesi"])
+        XCTAssertFalse(model.busy)
+    }
+}
+
+extension PersonalLibraryManagementTests {
+    func testPersonalTimingUsesExactUngroupedTicksAndExclusiveEnd() {
+        let hit = ManagedLibraryReply.Hit(occurrence_id: "a", window_fingerprint: "b",
+            score: 0.5, start_pts: 245760, end_pts_exclusive: 368640,
+            timebase_num: 1, timebase_den: 15360, evidence_class: "MATCHED")
+        XCTAssertEqual(hit.windowTiming, "PTS 245760..<368640 · timebase 1/15360 · MATCHED")
+    }
+}
+
+extension PersonalLibraryManagementTests {
+    func testPlaybackFailuresOfferSpecificRecoveryWithoutPrivateDetails() {
+        let cases = ["STALE_PLAYBACK_GENERATION": "index changed",
+                     "STALE_PLAYBACK_SOURCE": "source file changed",
+                     "LIBRARY_OFFLINE": "Reconnect",
+                     "PLAYBACK_NOT_FOUND": "no longer available"]
+        for (code, hint) in cases {
+            XCTAssertTrue(personalPlaybackErrorMessage(BridgeError.operationFailure(code)).contains(hint))
+        }
+        XCTAssertFalse(personalPlaybackErrorMessage(BridgeError.operationFailure("/private/file")).contains("/private"))
+    }
+}
+
+extension PersonalLibraryManagementTests {
+    func testTimingDoesNotInventMatchForUnclassifiedSamples() {
+        func timing(_ evidence: String?) -> String {
+            ManagedLibraryReply.Hit(occurrence_id: "a", window_fingerprint: "b",
+                score: 0, start_pts: -10, end_pts_exclusive: 50,
+                timebase_num: 1, timebase_den: 600, evidence_class: evidence).windowTiming
+        }
+        XCTAssertEqual(timing(nil), "PTS -10..<50 · timebase 1/600")
+        XCTAssertEqual(timing("MEASURED"), "PTS -10..<50 · timebase 1/600 · MEASURED")
+    }
+}

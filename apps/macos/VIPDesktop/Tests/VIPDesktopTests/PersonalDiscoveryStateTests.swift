@@ -165,3 +165,22 @@ extension PersonalDiscoveryStateTests {
         guard case .unavailable = cancelledResult else { return XCTFail("Cancelled preview request must be unavailable.") }
     }
 }
+
+extension PersonalDiscoveryStateTests {
+    func testLeavingDiscoverInvalidatesPendingPlaybackWithoutClearingHits() throws {
+        var state = PersonalDiscoveryState()
+        state.selectLibrary("a")
+        state.setQuery("dance")
+        let search = state.beginSearch()
+        let row = try hit()
+        XCTAssertTrue(state.accept(search, generation: "g", hits: [row]))
+        let request = state.playbackContext
+        state.invalidatePlayback()
+        XCTAssertNotEqual(request, state.playbackContext)
+        XCTAssertEqual(state.selectedHit, row.id)
+        XCTAssertEqual(state.generation, "g")
+        let next = state.playbackContext
+        _ = state.beginSearch()
+        XCTAssertNotEqual(next, state.playbackContext)
+    }
+}

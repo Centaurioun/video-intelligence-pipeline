@@ -360,10 +360,7 @@ struct PersonalSourceSamples: View {
         if let previewSample = hoverPreviewSample {
             if let image = images[hit(for: previewSample).id] {
                 Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 150)
-                Text(verbatim: SourceTimingFormatting.windowSummary(
-                    startPTS: previewSample.start_pts, endPTSExclusive: previewSample.end_pts_exclusive,
-                    timebaseNumerator: previewSample.timebase_num, timebaseDenominator: previewSample.timebase_den,
-                    evidenceClass: "MATCHED")).font(.caption.monospaced())
+                Text(verbatim: hit(for: previewSample).windowTiming).font(.caption.monospaced())
             } else {
                 Text("Selected sample preview unavailable.").font(.caption).foregroundStyle(.secondary)
             }
@@ -398,10 +395,7 @@ struct PersonalSourceSamples: View {
                     .frame(maxWidth: display == .cards ? .infinity : 150)
                     .frame(height: display == .cards ? 160 : 88)
             }
-            Text(verbatim: SourceTimingFormatting.windowSummary(
-                startPTS: sample.start_pts, endPTSExclusive: sample.end_pts_exclusive,
-                timebaseNumerator: sample.timebase_num, timebaseDenominator: sample.timebase_den,
-                evidenceClass: "MATCHED")).font(.caption.monospaced())
+            Text(verbatim: hit.windowTiming).font(.caption.monospaced())
         }
         .onAppear { onVisible(hit) }
         .onDisappear { onHidden(hit.id) }

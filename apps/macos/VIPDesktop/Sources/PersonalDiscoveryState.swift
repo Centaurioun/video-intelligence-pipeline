@@ -26,7 +26,14 @@ struct PersonalDiscoveryState {
         invalidate()
     }
 
+    private(set) var playbackContext = UUID()
+
+    mutating func invalidatePlayback() {
+        playbackContext = UUID()
+    }
+
     private mutating func invalidate() {
+        invalidatePlayback()
         revision += 1
         generation = nil
         hits = []
@@ -54,6 +61,7 @@ struct PersonalDiscoveryState {
 
     mutating func selectHit(_ id: String) {
         guard hits.contains(where: { $0.id == id }) else { return }
+        if selectedHit != id { invalidatePlayback() }
         selectedHit = id
     }
 }
@@ -88,5 +96,20 @@ struct PersonalStatusObservation {
 
     func matches(_ token: UUID, library: String, job: String?, currentLibrary: String, currentJob: String?) -> Bool {
         revision == token && library == currentLibrary && job != nil && job == currentJob
+    }
+}
+
+func personalPlaybackErrorMessage(_ error: Error) -> String {
+    switch error {
+    case BridgeError.operationFailure("STALE_PLAYBACK_GENERATION"):
+        return "The index changed. Refresh the library and search again."
+    case BridgeError.operationFailure("STALE_PLAYBACK_SOURCE"):
+        return "The source file changed. Check the original file and refresh the library."
+    case BridgeError.operationFailure("LIBRARY_OFFLINE"):
+        return "The source folder is offline. Reconnect it or use Relink folder in Library."
+    case BridgeError.operationFailure("PLAYBACK_NOT_FOUND"):
+        return "This moment is no longer available. Refresh the library and search again."
+    default:
+        return "Could not verify or play this source. Refresh the library and search again."
     }
 }

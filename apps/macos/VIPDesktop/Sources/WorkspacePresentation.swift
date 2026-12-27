@@ -209,9 +209,10 @@ enum SourceTimingFormatting {
     }
 
     static func windowSummary<A: BinaryInteger, B: BinaryInteger, N: BinaryInteger, D: BinaryInteger>(
-        startPTS: A, endPTSExclusive: B, timebaseNumerator: N, timebaseDenominator: D, evidenceClass: String
+        startPTS: A, endPTSExclusive: B, timebaseNumerator: N, timebaseDenominator: D, evidenceClass: String?
     ) -> String {
-        "PTS \(startPTS)..<\(endPTSExclusive) · timebase \(timebaseNumerator)/\(timebaseDenominator) · \(evidenceClass)"
+        let timing = "PTS \(startPTS)..<\(endPTSExclusive) · timebase \(timebaseNumerator)/\(timebaseDenominator)"
+        return evidenceClass.map { timing + " · " + $0 } ?? timing
     }
 
     static func sampleTiming<P: BinaryInteger, N: BinaryInteger, D: BinaryInteger>(

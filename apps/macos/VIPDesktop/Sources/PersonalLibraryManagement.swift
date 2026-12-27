@@ -24,6 +24,12 @@ struct ManagedLibraryReply: Decodable {
         let relative_path: String?
         let evidence_class: String?
         var id: String { occurrence_id + window_fingerprint }
+        var windowTiming: String {
+            SourceTimingFormatting.windowSummary(
+                startPTS: start_pts, endPTSExclusive: end_pts_exclusive,
+                timebaseNumerator: timebase_num, timebaseDenominator: timebase_den,
+                evidenceClass: evidence_class)
+        }
 
         private enum CodingKeys: String, CodingKey {
             case occurrence_id, window_fingerprint, score, stream_index
@@ -299,6 +305,8 @@ final class PersonalLibraryManagementModel: ObservableObject {
         onSearchResult: (@MainActor (ManagedLibraryReply) -> Void)? = nil
     ) async -> Bool {
         guard !busy, let manage = handler ?? manageHandler else { return false }
+        let searchText = query?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard operation != .library_search || !searchText.isEmpty else { return false }
         if operation == .library_reconcile {
             guard !selection.isEmpty,
                   let currentDetail = detail,
@@ -316,7 +324,7 @@ final class PersonalLibraryManagementModel: ObservableObject {
         message = ""
         var args: [String: Any] = [:]
         if operation == .library_search {
-            args["query"] = query ?? ""
+            args["query"] = searchText
             args["top_k"] = 10
         }
         if let path { args["path"] = path }
@@ -347,6 +355,9 @@ final class PersonalLibraryManagementModel: ObservableObject {
             return true
         } catch {
             message = personalLibraryErrorMessage(error)
+            if operation == .library_list, case BridgeError.transportUncertain = error {
+                message += " If another VIP app or MCP client is using the model in a different workspace, close that client first."
+            }
             return false
         }
     }
@@ -498,7 +509,8 @@ struct PersonalLibraryManagementView: View {
                                         presentationState.setQuery($0)
                                     }
                                 })).textFieldStyle(.roundedBorder)
-                                Button("Find moments") { request(.library_search) }
+                                .onSubmit { submitSearch() }
+                                Button("Find moments") { submitSearch() }
                                     .disabled(presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             }.disabled(libraryModel.busy || model.isWorking)
                         }
@@ -556,7 +568,7 @@ struct PersonalLibraryManagementView: View {
                                             .disabled(previewCache.images[hit.id] == nil)
                                         Text("Occurrence \(hit.occurrence_id)")
                                         Text("Generation \(presentationState.generation ?? "Unavailable")").font(.caption.monospaced())
-                                        Text("PTS \(hit.start_pts)–\(hit.end_pts_exclusive) · \(hit.timebase_num)/\(hit.timebase_den)")
+                                        Text(verbatim: hit.windowTiming)
                                             .font(.caption.monospaced())
                                     }
                                 }.padding(12)
@@ -663,10 +675,7 @@ struct PersonalLibraryManagementView: View {
                         let sourceLabel = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
                         Text("\(sourceLabel) · candidate-local indexed samples")
                             .font(.subheadline.weight(.medium))
-                        Text(verbatim: SourceTimingFormatting.windowSummary(
-                            startPTS: hit.start_pts, endPTSExclusive: hit.end_pts_exclusive,
-                            timebaseNumerator: hit.timebase_num, timebaseDenominator: hit.timebase_den,
-                            evidenceClass: "MATCHED")).font(.caption.monospaced())
+                        Text(verbatim: hit.windowTiming).font(.caption.monospaced())
                         if localSamples.isEmpty {
                             Text("Chronological sample order unavailable.")
                                 .font(.caption).foregroundStyle(.secondary)
@@ -702,10 +711,7 @@ struct PersonalLibraryManagementView: View {
                                                 Text(previewStates[sample.id]?.accessibilityDescription ?? "Cached sample unavailable")
                                                     .font(.caption).frame(width: 150, height: 86)
                                             }
-                                            Text(verbatim: SourceTimingFormatting.windowSummary(
-                                                startPTS: sample.start_pts, endPTSExclusive: sample.end_pts_exclusive,
-                                                timebaseNumerator: sample.timebase_num, timebaseDenominator: sample.timebase_den,
-                                                evidenceClass: "MATCHED"))
+                                            Text(verbatim: sample.windowTiming)
                                                 .font(.caption2.monospaced()).lineLimit(2)
                                         }
                                         .padding(4)
@@ -737,6 +743,7 @@ struct PersonalLibraryManagementView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
         .onChange(of: destination) { _, target in
+            presentationState.invalidatePlayback()
             player?.pause()
             player = nil
             playbackAccessLease?.release()
@@ -754,6 +761,7 @@ struct PersonalLibraryManagementView: View {
             }
         }
         .onDisappear {
+            presentationState.invalidatePlayback()
             libraryModel.invalidateStatusObservation()
             cancelPreviewWork()
             player?.pause(); player = nil
@@ -934,6 +942,10 @@ struct PersonalLibraryManagementView: View {
     }
 
     private func play(_ hit: ManagedLibraryReply.Hit) {
+        guard !libraryModel.busy, destination == .discover else { return }
+        presentationState.invalidatePlayback()
+        let context = presentationState.playbackContext
+        libraryModel.message = ""
         player?.pause()
         player = nil
         playbackAccessLease?.release()
@@ -947,6 +959,7 @@ struct PersonalLibraryManagementView: View {
                 let reply = try await model.manageLibrary(.library_playback, [
                     "library_id": library, "occurrence_id": hit.occurrence_id,
                     "window_fingerprint": hit.window_fingerprint, "generation": generation])
+                guard presentationState.playbackContext == context else { return }
                 guard let path = reply.source_path, let pts = reply.relative_pts, pts >= 0,
                       let n = reply.timebase_num, let d = reply.timebase_den,
                       let offset = sourcePTSAsCMTime(pts: Int(pts), timebaseNumerator: Int(n),
@@ -981,13 +994,15 @@ struct PersonalLibraryManagementView: View {
                 guard await PlaybackController.seekWhenReady(player: next, to: target) else {
                     throw BridgeError.invalidPayload
                 }
-                guard libraryModel.selection == library,
+                guard presentationState.playbackContext == context, libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
                 playbackAccessLease = nextLease
                 player = next
                 next.play()
             } catch {
-                libraryModel.message = "Could not verify or play this source. Refresh the library and search again."
+                guard presentationState.playbackContext == context, libraryModel.selection == library,
+                      presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
+                libraryModel.message = personalPlaybackErrorMessage(error)
             }
         }
     }
@@ -1015,6 +1030,16 @@ struct PersonalLibraryManagementView: View {
             libraryID: operation == .library_relink && !libraryModel.selection.isEmpty ? libraryModel.selection : nil
         )
         request(operation, path: url.path)
+    }
+
+    private func submitSearch() {
+        guard !libraryModel.busy, !model.isWorking,
+              !presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        player?.pause()
+        player = nil
+        playbackAccessLease?.release()
+        playbackAccessLease = nil
+        request(.library_search)
     }
 
     private func request(_ operation: BridgeOperation, path: String? = nil) {

@@ -176,7 +176,7 @@ struct PersonalDiscoveryHitView: View {
                     Text(hit.occurrence_id).font(.caption).lineLimit(1)
                     if layout == .research {
                         Text("Score \(hit.score, specifier: "%.3f")")
-                        Text("PTS \(hit.start_pts)–\(hit.end_pts_exclusive) · \(hit.timebase_num)/\(hit.timebase_den)")
+                        Text(verbatim: hit.windowTiming)
                             .font(.caption.monospaced())
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -265,10 +265,7 @@ struct PersonalResearchResults: View {
                     LazyVStack(alignment: .leading, spacing: 8) {
                         ForEach(hits) { hit in
                             let sourceName = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
-                            let timing = SourceTimingFormatting.windowSummary(
-                                startPTS: hit.start_pts, endPTSExclusive: hit.end_pts_exclusive,
-                                timebaseNumerator: hit.timebase_num,
-                                timebaseDenominator: hit.timebase_den, evidenceClass: "MATCHED")
+                            let timing = hit.windowTiming
                             Button { onSelect(hit.id) } label: {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(sourceName).font(.caption.weight(.medium)).lineLimit(1)
@@ -311,7 +308,7 @@ struct PersonalResearchResults: View {
                                                 Text((previewStates[hit.id] ?? .notRequested).accessibilityDescription)
                                                     .font(.caption2).frame(width: 112, height: 68)
                                             }
-                                            Text("PTS \(hit.start_pts) · \(hit.timebase_num)/\(hit.timebase_den)")
+                                            Text(verbatim: SourceTimingFormatting.sampleTiming(pts: hit.start_pts, timebaseNumerator: hit.timebase_num, timebaseDenominator: hit.timebase_den))
                                                 .font(.caption2.monospaced())
                                         }
                                     }.buttonStyle(.plain)
