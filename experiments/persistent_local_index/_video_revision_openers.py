@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import functools
 import hashlib
+import importlib
 from types import MappingProxyType
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from ._video_artifact_capture import (
     SnapshotVerificationInputs,
@@ -106,109 +108,118 @@ def _verify_and_build_init_payload(
     )
 
 
+@dataclass(frozen=True)
+class _QualificationOpenerSpec:
+    require_provisional: bool
+    provisional_error: str
+    allowed_modes: frozenset[str]
+    mode_error: str
+    flags: HandleOpenFlags
+
+
+@dataclass(frozen=True)
+class _TypedOpenerSpec:
+    module_name: str
+    type_name: str
+    error_code: str
+    flags: HandleOpenFlags
+
+
+def _open_qualified_handle(
+    spec: _QualificationOpenerSpec, paths: Any, expected_trust: Any,
+) -> AdmittedVideoRevisionHandle:
+    is_provisional = bool(getattr(expected_trust, "provisional_qualification", False))
+    if is_provisional != spec.require_provisional:
+        raise ValueError(spec.provisional_error)
+    mode = getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC")
+    if mode not in spec.allowed_modes:
+        raise ValueError(spec.mode_error)
+    return open_verified_video_revision_handle(paths, expected_trust, spec.flags)
+
+
 def _open_typed_handle(
-    paths: Any,
-    expected_trust: Any,
-    type_and_error: tuple[type, str],
-    flags: HandleOpenFlags,
+    spec: _TypedOpenerSpec, paths: Any, expected_trust: Any,
 ) -> AdmittedVideoRevisionHandle:
-    expected_type, error_code = type_and_error
+    expected_type = getattr(importlib.import_module(spec.module_name, __package__), spec.type_name)
     if type(expected_trust) is not expected_type:
-        raise ValueError(error_code)
-    return open_verified_video_revision_handle(paths, expected_trust, flags)
+        raise ValueError(spec.error_code)
+    return open_verified_video_revision_handle(paths, expected_trust, spec.flags)
 
 
-def open_provisional_real_eg2_video_revision_handle(
-    paths: Any, expected_trust: Any,
-) -> AdmittedVideoRevisionHandle:
-    """Isolated qualification-only handle opener for provisional REAL_EG2 revisions."""
-    if not getattr(expected_trust, "provisional_qualification", False):
-        raise ValueError("VIDEO_PROVISIONAL_REAL_EG2_REQUIRED")
-    if getattr(expected_trust, "expected_qualification_mode", "") != "REAL_EG2":
-        raise ValueError("VIDEO_PROVISIONAL_REAL_EG2_REQUIRED")
-    return open_verified_video_revision_handle(
-        paths, expected_trust, HandleOpenFlags(allow_provisional=True),
-    )
-
-
-def open_admitted_video_revision_handle(
-    paths: Any, expected_trust: Any,
-) -> AdmittedVideoRevisionHandle:
-    """Open a streaming-verified, fd-pinned, mmap-backed handle to an admitted revision."""
-    if getattr(expected_trust, "provisional_qualification", False):
-        raise ValueError("VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED")
-    if getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC") not in {"SYNTHETIC", "REAL_EG2"}:
-        raise ValueError("VIDEO_ADMISSION_MODE_INVALID")
-    return open_verified_video_revision_handle(paths, expected_trust, HandleOpenFlags())
-
-
-def open_pilot_video_revision_handle(
-    paths: Any, expected_trust: Any,
-) -> AdmittedVideoRevisionHandle:
-    """Open a streaming-verified handle for a model-free pilot revision."""
-    from .video_persistence import PilotAdmissionTrustExpectation
-
-    return _open_typed_handle(
-        paths, expected_trust,
-        (PilotAdmissionTrustExpectation, "VIDEO_PILOT_ADMISSION_TRUST_EXPECTATION_REQUIRED"),
-        HandleOpenFlags(allow_pilot=True),
-    )
-
-
-def open_actual_pilot_video_revision_handle(
-    paths: Any, expected_trust: Any,
-) -> AdmittedVideoRevisionHandle:
-    """Open a streaming-verified handle for an actual-pilot revision after authority revalidation."""
-    from .video_persistence import ActualPilotAdmissionTrustExpectation
-
-    return _open_typed_handle(
-        paths, expected_trust,
-        (ActualPilotAdmissionTrustExpectation, "ACTUAL_PILOT_ADMISSION_TRUST_EXPECTATION_REQUIRED"),
-        HandleOpenFlags(allow_actual_pilot=True),
-    )
-
-
-def open_personal_local_video_revision_handle(
-    paths: Any, expected_trust: Any,
-) -> AdmittedVideoRevisionHandle:
-    """Open a streaming-verified handle for a pinned personal-local revision."""
-    from vip_fvs.personal_local_retrieval import PersonalLocalAdmissionTrustExpectation
-
-    return _open_typed_handle(
-        paths, expected_trust,
-        (PersonalLocalAdmissionTrustExpectation, "PERSONAL_LOCAL_ADMISSION_TRUST_EXPECTATION_REQUIRED"),
-        HandleOpenFlags(),
-    )
-
-
-def read_provisional_real_eg2_video_revision(paths: Any, expected_trust: Any) -> Any:
-    """Isolated qualification-only reader for provisional REAL_EG2 snapshots."""
-    with open_provisional_real_eg2_video_revision_handle(paths, expected_trust) as handle:
+def _read_snapshot_via(
+    opener: Callable[[Any, Any], AdmittedVideoRevisionHandle], paths: Any, expected_trust: Any,
+) -> Any:
+    with opener(paths, expected_trust) as handle:
         return handle.to_snapshot()
 
 
-def read_admitted_video_revision(paths: Any, expected_trust: Any) -> Any:
-    """Read an immutable snapshot from streaming-verified sealed payloads."""
-    with open_admitted_video_revision_handle(paths, expected_trust) as handle:
-        return handle.to_snapshot()
+open_provisional_real_eg2_video_revision_handle = functools.partial(
+    _open_qualified_handle,
+    _QualificationOpenerSpec(
+        require_provisional=True,
+        provisional_error="VIDEO_PROVISIONAL_REAL_EG2_REQUIRED",
+        allowed_modes=frozenset({"REAL_EG2"}),
+        mode_error="VIDEO_PROVISIONAL_REAL_EG2_REQUIRED",
+        flags=HandleOpenFlags(allow_provisional=True),
+    ),
+)
 
+open_admitted_video_revision_handle = functools.partial(
+    _open_qualified_handle,
+    _QualificationOpenerSpec(
+        require_provisional=False,
+        provisional_error="VIDEO_PROVISIONAL_QUALIFICATION_NOT_ADMITTED",
+        allowed_modes=frozenset({"SYNTHETIC", "REAL_EG2"}),
+        mode_error="VIDEO_ADMISSION_MODE_INVALID",
+        flags=HandleOpenFlags(),
+    ),
+)
 
-def read_pilot_video_revision(paths: Any, expected_trust: Any) -> Any:
-    """Read a model-free pilot snapshot without granting ordinary admission."""
-    with open_pilot_video_revision_handle(paths, expected_trust) as handle:
-        return handle.to_snapshot()
+open_pilot_video_revision_handle = functools.partial(
+    _open_typed_handle,
+    _TypedOpenerSpec(
+        module_name=".video_persistence",
+        type_name="PilotAdmissionTrustExpectation",
+        error_code="VIDEO_PILOT_ADMISSION_TRUST_EXPECTATION_REQUIRED",
+        flags=HandleOpenFlags(allow_pilot=True),
+    ),
+)
 
+open_actual_pilot_video_revision_handle = functools.partial(
+    _open_typed_handle,
+    _TypedOpenerSpec(
+        module_name=".video_persistence",
+        type_name="ActualPilotAdmissionTrustExpectation",
+        error_code="ACTUAL_PILOT_ADMISSION_TRUST_EXPECTATION_REQUIRED",
+        flags=HandleOpenFlags(allow_actual_pilot=True),
+    ),
+)
 
-def read_actual_pilot_video_revision(paths: Any, expected_trust: Any) -> Any:
-    """Read actual-pilot output only after current operational authority revalidation."""
-    with open_actual_pilot_video_revision_handle(paths, expected_trust) as handle:
-        return handle.to_snapshot()
+open_personal_local_video_revision_handle = functools.partial(
+    _open_typed_handle,
+    _TypedOpenerSpec(
+        module_name="vip_fvs.personal_local_retrieval",
+        type_name="PersonalLocalAdmissionTrustExpectation",
+        error_code="PERSONAL_LOCAL_ADMISSION_TRUST_EXPECTATION_REQUIRED",
+        flags=HandleOpenFlags(),
+    ),
+)
 
-
-def read_personal_local_video_revision(paths: Any, expected_trust: Any) -> Any:
-    """Read the pinned RC01 generation using local integrity anchors only."""
-    with open_personal_local_video_revision_handle(paths, expected_trust) as handle:
-        return handle.to_snapshot()
+read_provisional_real_eg2_video_revision = functools.partial(
+    _read_snapshot_via, open_provisional_real_eg2_video_revision_handle,
+)
+read_admitted_video_revision = functools.partial(
+    _read_snapshot_via, open_admitted_video_revision_handle,
+)
+read_pilot_video_revision = functools.partial(
+    _read_snapshot_via, open_pilot_video_revision_handle,
+)
+read_actual_pilot_video_revision = functools.partial(
+    _read_snapshot_via, open_actual_pilot_video_revision_handle,
+)
+read_personal_local_video_revision = functools.partial(
+    _read_snapshot_via, open_personal_local_video_revision_handle,
+)
 
 
 def _extract_ordinary_v2_kwargs(kwargs: Mapping[str, object]) -> Mapping[str, object]:
