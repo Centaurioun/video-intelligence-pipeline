@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Callable, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from gate0.config import ConfigError, load_config  # noqa: E402
@@ -240,7 +242,235 @@ def validate_manifest_closure(candidate: dict[str, object]) -> None:
         visit(artifact_type)
 
 
-def main(argv: list[str] | None = None) -> int:
+SECRET_PATTERN = re.compile(
+    r"AIza[0-9A-Za-z_-]{20,}"
+    r"|AKIA[0-9A-Z]{16}"
+    r"|github_pat_[A-Za-z0-9_]{20,}"
+    r"|(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}"
+    r"|BEGIN( [A-Z]+)? PRIVATE KEY"
+)
+
+_MEDIA_SAMPLING_TESTS = (
+    "tests/gate0/media/test_pts.py",
+    "tests/gate0/media/test_windows.py",
+    "tests/gate0/media/test_sampler.py",
+    "tests/gate0/media/test_ffprobe_adapter.py",
+)
+_RETENTION_ROLLBACK_TESTS = (
+    "tests/gate0/unit/test_failure_retention.py",
+    "tests/gate0/unit/test_rollback.py",
+)
+
+DELEGATED_PYTEST_TARGETS: dict[str, tuple[str, ...]] = {
+    "synthetic_only": ("tests/gate0/integration/test_synthetic_acceptance.py",),
+    "sampling": _MEDIA_SAMPLING_TESTS,
+    "target_conservation": _MEDIA_SAMPLING_TESTS,
+    "selected_stream": _MEDIA_SAMPLING_TESTS,
+    "representations": ("tests/gate0/unit/test_arms.py",),
+    "ranking": ("tests/gate0/unit/test_ranking.py",),
+    "determinism": ("tests/gate0/unit/test_ranking.py",),
+    "metrics": ("tests/gate0/unit/test_metrics_decision.py",),
+    "decision_precedence": ("tests/gate0/unit/test_metrics_decision.py",),
+    "retention": _RETENTION_ROLLBACK_TESTS,
+    "rollback": _RETENTION_ROLLBACK_TESTS,
+    "invalidation": _RETENTION_ROLLBACK_TESTS,
+}
+
+
+def check_repeatability(root: Path) -> str | None:
+    replay = root / "tests/gate0/fixtures/golden/replay.json"
+    try:
+        data = json.loads(replay.read_text(encoding="utf-8"))
+        if data.get("frozen_input_digest") and data["frozen_input_digest"] != frozen_input_digest(data["mode"], data):
+            return "replay fixture digest mismatch"
+    except (OSError, ValueError, json.JSONDecodeError, KeyError) as exc:
+        return f"repeatability fixture unavailable: {exc}"
+    return None
+
+
+def check_deny_network(root: Path) -> str | None:
+    try:
+        launcher = (root / "scripts/gate0-run.sh").read_text(encoding="utf-8")
+    except OSError as exc:
+        return f"launcher unavailable: {exc}"
+    if "--unshare-net" not in launcher or "--die-with-parent" not in launcher:
+        return "launcher lacks bwrap no-network boundary"
+    return None
+
+
+def check_no_provider(root: Path) -> str | None:
+    py_files = list((root / "src/gate0").rglob("*.py"))
+    if not py_files:
+        return None
+    text = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in py_files
+        if path.name != "egress.py"
+    )
+    if re.search(r"requests\.|urllib\.request|boto3|google\.generativeai", text):
+        return "provider/network call surface found"
+    return None
+
+
+def check_secrets(root: Path) -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "ls-files"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return f"git ls-files failed: {exc}"
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        suffix = f": {detail}" if detail else ""
+        return f"git ls-files failed (rc={proc.returncode}){suffix}"
+    tracked = proc.stdout.splitlines()
+    if any(
+        SECRET_PATTERN.search((root / path).read_text(encoding="utf-8", errors="ignore"))
+        for path in tracked
+        if (root / path).is_file()
+    ):
+        return "tracked secret pattern found"
+    return None
+
+
+def check_prohibited_artifacts(root: Path) -> str | None:
+    prohibited = [root / "models", root / "vectors", root / "indexes", root / "runtime_artifacts"]
+    if any(path.exists() for path in prohibited):
+        return "prohibited runtime artifact directory present"
+    return None
+
+
+def deduplicate_pytest_targets(flags: Sequence[str]) -> list[str]:
+    ordered: list[str] = []
+    seen: set[str] = set()
+    for flag in flags:
+        for target in DELEGATED_PYTEST_TARGETS[flag]:
+            if target not in seen:
+                seen.add(target)
+                ordered.append(target)
+    return ordered
+
+
+def run_delegated_pytest(root: Path, targets: Sequence[str]) -> tuple[bool, str]:
+    missing = [rel for rel in targets if not (root / rel).is_file()]
+    if missing:
+        return False, f"missing delegated pytest target(s): {', '.join(missing)}"
+    env = dict(os.environ)
+    src_dir = str(root / "src")
+    existing = env.get("PYTHONPATH")
+    if existing:
+        parts = existing.split(os.pathsep)
+        env["PYTHONPATH"] = existing if src_dir in parts else f"{src_dir}{os.pathsep}{existing}"
+    else:
+        env["PYTHONPATH"] = src_dir
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", *targets],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return False, f"delegated pytest unavailable: {exc}"
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        last_line = detail.splitlines()[-1] if detail else ""
+        suffix = f": {last_line}" if last_line else ""
+        return False, f"delegated pytest failed (rc={proc.returncode}){suffix}"
+    return True, ""
+
+
+STATIC_CHECK_HANDLERS: dict[str, Callable[[Path], str | None]] = {
+    "repeatability": check_repeatability,
+    "repeat_comparison_closure": check_repeatability,
+    "deny_network": check_deny_network,
+    "secrets": check_secrets,
+    "redaction": check_secrets,
+    "prohibited_artifacts": check_prohibited_artifacts,
+    "no_provider": check_no_provider,
+}
+
+SEMANTIC_CHECK_FLAGS = (
+    "schemas",
+    "schema_payloads",
+    "foreign_keys",
+    "manifest_closure",
+    "artifact_count",
+)
+CONFIG_CHECK_FLAGS = ("config", "digests")
+
+BOOLEAN_CLI_FLAGS = (
+    "repeatability",
+    "repeat-comparison-closure",
+    "synthetic-only",
+    "deny-network",
+    "secrets",
+    "redaction",
+    "prohibited-artifacts",
+    "no-provider",
+    "sampling",
+    "target-conservation",
+    "selected-stream",
+    "representations",
+    "ranking",
+    "determinism",
+    "metrics",
+    "decision-precedence",
+    "retention",
+    "rollback",
+    "invalidation",
+    "manifest-closure",
+)
+
+REGISTERED_CHECK_FLAGS = (
+    "config",
+    "digests",
+    "schemas",
+    "schema_payloads",
+    "foreign_keys",
+    "artifact_count",
+    *(flag.replace("-", "_") for flag in BOOLEAN_CLI_FLAGS),
+)
+
+FLAG_HANDLERS: dict[str, str] = {
+    **{flag: "config" for flag in CONFIG_CHECK_FLAGS},
+    **{flag: "semantic" for flag in SEMANTIC_CHECK_FLAGS},
+    **{flag: "static" for flag in STATIC_CHECK_HANDLERS},
+    **{flag: "pytest" for flag in DELEGATED_PYTEST_TARGETS},
+}
+
+
+def collect_requested_flags(args: argparse.Namespace) -> list[str]:
+    requested: list[str] = []
+    for name in REGISTERED_CHECK_FLAGS:
+        value = getattr(args, name, False)
+        if name == "artifact_count":
+            if value is not None:
+                requested.append(name)
+        elif value:
+            requested.append(name)
+    return requested
+
+
+def _has_registered_handler(flag: str) -> bool:
+    kind = FLAG_HANDLERS.get(flag)
+    if kind == "static":
+        return flag in STATIC_CHECK_HANDLERS
+    if kind == "pytest":
+        return flag in DELEGATED_PYTEST_TARGETS and bool(DELEGATED_PYTEST_TARGETS[flag])
+    if kind == "semantic":
+        return flag in SEMANTIC_CHECK_FLAGS
+    if kind == "config":
+        return flag in CONFIG_CHECK_FLAGS
+    return False
+
+
+def main(argv: list[str] | None = None, *, repo_root: Path | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", action="store_true")
     parser.add_argument("--digests", action="store_true")
@@ -251,70 +481,57 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--schema-payloads", action="store_true")
     parser.add_argument("--foreign-keys", action="store_true")
     parser.add_argument("--artifact-count", type=int)
-    for flag in ("repeatability", "repeat-comparison-closure", "synthetic-only", "deny-network",
-                 "secrets", "redaction", "prohibited-artifacts", "no-provider", "sampling",
-                 "target-conservation", "selected-stream", "representations", "ranking",
-                 "determinism", "metrics", "decision-precedence", "retention", "rollback",
-                 "invalidation", "manifest-closure"):
+    for flag in BOOLEAN_CLI_FLAGS:
         parser.add_argument(f"--{flag}", action="store_true")
     args, extra = parser.parse_known_args(argv)
-    requested = any(getattr(args, name.replace("-", "_"), False) for name in (
-        "config", "digests", "schemas", "schema_payloads", "foreign_keys", "artifact_count", "repeatability",
-        "repeat_comparison_closure", "synthetic_only", "deny_network", "secrets", "redaction",
-        "prohibited_artifacts", "no_provider", "sampling", "target_conservation", "selected_stream",
-        "representations", "ranking", "determinism", "metrics", "decision_precedence", "retention",
-        "rollback", "invalidation", "manifest_closure"))
-    if extra or not requested:
+    requested_flags = collect_requested_flags(args)
+    if extra or not requested_flags:
         parser.error("provide --config --digests or a T01 verifier check")
-    semantic_requested = (args.schemas or args.foreign_keys or args.manifest_closure
-                          or args.artifact_count is not None or args.schema_payloads)
-    if any(getattr(args, name, False) for name in ("repeatability", "repeat_comparison_closure", "synthetic_only", "deny_network", "secrets", "redaction", "prohibited_artifacts", "no_provider", "sampling", "target_conservation", "selected_stream", "representations", "ranking", "determinism", "metrics", "decision_precedence", "retention", "rollback", "invalidation", "manifest_closure")):
-        root = Path(__file__).resolve().parents[1]
-        failures = []
+
+    unhandled = [flag for flag in requested_flags if not _has_registered_handler(flag)]
+    if unhandled:
+        for flag in unhandled:
+            print(f"VERIFY_NOT_IMPLEMENTED: no handler registered for --{flag.replace('_', '-')}", file=sys.stderr)
+        return 30
+
+    root = repo_root if repo_root is not None else Path(__file__).resolve().parents[1]
+    static_flags = [flag for flag in requested_flags if FLAG_HANDLERS[flag] == "static"]
+    pytest_flags = [flag for flag in requested_flags if FLAG_HANDLERS[flag] == "pytest"]
+    semantic_flags = [flag for flag in requested_flags if FLAG_HANDLERS[flag] == "semantic"]
+    config_flags = [flag for flag in requested_flags if FLAG_HANDLERS[flag] == "config"]
+
+    if static_flags or pytest_flags:
+        failures: list[str] = []
         # Static/synthetic checks report evidence from checked-in files only;
         # they never claim real-media/model feasibility.
-        if args.repeatability or args.repeat_comparison_closure:
-            replay = root / "tests/gate0/fixtures/golden/replay.json"
-            try:
-                data = json.loads(replay.read_text(encoding="utf-8"))
-                if data.get("frozen_input_digest") and data["frozen_input_digest"] != frozen_input_digest(data["mode"], data):
-                    failures.append("replay fixture digest mismatch")
-            except (OSError, ValueError, json.JSONDecodeError, KeyError) as exc:
-                failures.append(f"repeatability fixture unavailable: {exc}")
-        if args.deny_network:
-            launcher = (root / "scripts/gate0-run.sh").read_text(encoding="utf-8")
-            if "--unshare-net" not in launcher or "--die-with-parent" not in launcher:
-                failures.append("launcher lacks bwrap no-network boundary")
-        if args.no_provider and list((root / "src/gate0").rglob("*.py")):
-            text = "\n".join(path.read_text(encoding="utf-8") for path in (root / "src/gate0").rglob("*.py") if path.name != "egress.py")
-            if re.search(r"requests\.|urllib\.request|boto3|google\.generativeai", text):
-                failures.append("provider/network call surface found")
-        if args.secrets or args.redaction:
-            tracked = subprocess.run(["git", "-C", str(root), "ls-files"], capture_output=True, text=True, check=False).stdout.splitlines()
-            secret_pattern = re.compile(r"AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|BEGIN( [A-Z]+)? PRIVATE KEY")
-            if any(secret_pattern.search((root / path).read_text(encoding="utf-8", errors="ignore")) for path in tracked if (root / path).is_file()):
-                failures.append("tracked secret pattern found")
-        if args.prohibited_artifacts:
-            prohibited = [root / "models", root / "vectors", root / "indexes", root / "runtime_artifacts"]
-            if any(path.exists() for path in prohibited):
-                failures.append("prohibited runtime artifact directory present")
+        ran_static_handlers: set[Callable[[Path], str | None]] = set()
+        for flag in static_flags:
+            handler = STATIC_CHECK_HANDLERS.get(flag)
+            if handler is None:
+                print(f"VERIFY_NOT_IMPLEMENTED: no handler registered for --{flag.replace('_', '-')}", file=sys.stderr)
+                return 30
+            if handler not in ran_static_handlers:
+                ran_static_handlers.add(handler)
+                failure = handler(root)
+                if failure:
+                    failures.append(failure)
+
+        if pytest_flags:
+            targets = deduplicate_pytest_targets(pytest_flags)
+            ok, detail = run_delegated_pytest(root, targets)
+            if not ok:
+                failures.append(detail)
+
         if failures:
             for failure in failures:
                 print(f"VERIFY_INVALID: {failure}", file=sys.stderr)
             return 30
-        if args.repeatability:
-            print("repeatability=PASS")
-        if args.repeat_comparison_closure:
-            print("repeat_comparison_closure=PASS")
-        if args.synthetic_only:
-            print("synthetic_only=PASS")
-        for name in ("deny_network", "secrets", "redaction", "prohibited_artifacts", "no_provider"):
-            if getattr(args, name):
-                print(f"{name}=PASS")
-        if not semantic_requested:
-            return 0
-    if semantic_requested:
-        root = Path(__file__).resolve().parents[1]
+
+        for flag in requested_flags:
+            if FLAG_HANDLERS[flag] in {"static", "pytest"}:
+                print(f"{flag}=PASS")
+
+    if semantic_flags:
         try:
             registry = json.loads((root / "schemas/gate0/registry.json").read_text(encoding="utf-8"))
             artifacts = tuple(registry["artifacts"])
@@ -351,19 +568,21 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     print(f"schema_payloads=FAIL:{first_failure}")
                     return 30
-            return 0
         except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
             print(f"T01_INVALID: {exc}", file=sys.stderr)
             return 30
-    try:
-        result = load_config(args.config_path, lock_path=args.lock_path)
-    except ConfigError as exc:
-        print(f"CONFIG_INVALID: {exc}", file=sys.stderr)
-        return 30
-    print(f"config_digest={result.config_digest}")
-    print(f"dependency_lock_digest={result.dependency_lock_digest}")
-    print(f"python_version={result.python_version}")
-    print("runtime_feasibility=NOT_OBSERVED")
+
+    if config_flags:
+        try:
+            result = load_config(args.config_path, lock_path=args.lock_path)
+        except ConfigError as exc:
+            print(f"CONFIG_INVALID: {exc}", file=sys.stderr)
+            return 30
+        print(f"config_digest={result.config_digest}")
+        print(f"dependency_lock_digest={result.dependency_lock_digest}")
+        print(f"python_version={result.python_version}")
+        print("runtime_feasibility=NOT_OBSERVED")
+
     return 0
 
 
