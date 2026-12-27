@@ -275,14 +275,26 @@ struct CollectionsWorkspaceView: View {
                     Button("Save") { model.createCollection() }
                         .disabled(model.isWorking || model.collectionTitle.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                List(model.collections) { item in
-                    Button {
-                        model.openCollection(item)
-                    } label: {
-                        Label(item.title, systemImage: "rectangle.stack")
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 4) {
+                        ForEach(model.collections) { item in
+                            Button {
+                                model.openCollection(item)
+                            } label: {
+                                Label(item.title, systemImage: "rectangle.stack")
+                                    .padding(8)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .background(model.selectedCollection?.collection_id == item.collection_id
+                                ? Color.accentColor.opacity(0.15) : Color.clear)
+                            .disabled(model.isWorking)
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
+                .frame(minHeight: 120)
+                if !model.isWorking { Text(model.status).font(.caption).foregroundStyle(.secondary) }
                 Button("Refresh collections", systemImage: "arrow.clockwise") { model.loadCollections() }
                     .disabled(model.isWorking)
             }
@@ -296,8 +308,9 @@ struct CollectionsWorkspaceView: View {
                     }
                     Text("Saved occurrence, revision, content digest, stream and native PTS remain unchanged when source or index availability changes.")
                         .font(.caption).foregroundStyle(.secondary)
-                    List {
-                        Section("Saved WINDOW references · historical") {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Saved WINDOW references · historical").font(.headline)
                             ForEach(model.savedWindowReferences) { reference in
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text("\(reference.original_query) · rank \(reference.original_rank) · score \(reference.score)")
@@ -326,9 +339,11 @@ struct CollectionsWorkspaceView: View {
                                     .buttonStyle(.borderless).disabled(model.isWorking)
                                 }
                                 .padding(.vertical, 5)
+                                .accessibilityElement(children: .contain)
                             }
                         }
-                        Section("Point selections") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Point selections").font(.headline)
                             ForEach(model.savedSelections) { selection in
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(verbatim: SourceTimingFormatting.pointSummary(
@@ -354,6 +369,7 @@ struct CollectionsWorkspaceView: View {
                                     .buttonStyle(.borderless).disabled(model.isWorking)
                                 }
                                 .padding(.vertical, 5)
+                                .accessibilityElement(children: .contain)
                             }
                         }
                     }
