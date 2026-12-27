@@ -59,6 +59,9 @@ _TOOLS = (
         "for ranked time windows. Matches are candidates, not verified frames."), inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"},
         "query": {"type": "string"}, "top_k": _TOP_K,
+        "compact": {"type": "boolean", "default": False,
+                    "description": "Omit paths, hashes and repeated index metadata from hits. "
+                                   "Keep native PTS, evidence and opaque source references."},
         "mode": {"type": "string", "enum": ["MOMENT", "VIDEO"], "default": "MOMENT"}},
         "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
@@ -143,7 +146,7 @@ def _valid_arguments(name: str, args: object) -> bool:
         elif key == "candidates":
             if type(value) is not list or not (1 <= len(value) <= 4) or any(type(item) is not dict for item in value):
                 return False
-        elif key == "include_images":
+        elif key in {"include_images", "compact"}:
             if type(value) is not bool:
                 return False
         elif key == "request_source_context_preview":

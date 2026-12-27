@@ -6,10 +6,10 @@ from fractions import Fraction
 from pathlib import Path
 
 from .personal_library_publication import (
-    MissingSearchPublication, completed_generation, completed_generation_with_inventory,
-    search, validate_library_query,
+    completed_generation, completed_generation_with_inventory, search, validate_library_query,
 )
 from .personal_library_registry import LibraryId
+from .personal_mcp_search import mcp_search
 
 _FIELDS = {
     "library_list": set(), "library_create": {"path"}, "library_relink": {"library_id", "path"},
@@ -89,30 +89,11 @@ class LibraryManagement:
         scope = frozenset(authorized_ids)
         for key in scope:
             LibraryId(key)
-        def handler(operation):
-            if operation == "library_search":
-                return lambda **args: self._mcp_search(scope, args)
-            return lambda **args: self._dispatch(operation, args, scope)
-        return {op: handler(op) for op in ("library_list", "library_status", "library_search")}
-
-    def _mcp_search(self, scope, args):
-        """Expose actionable failures only after the library scope check."""
-        options = {"mode": args.pop("mode")} if "mode" in args else {}
-        self.validate_arguments("library_search", args)
-        key = self._scoped_library(args["library_id"], scope).library_id
-        top_k = args.get("top_k", 10)
-        validate_library_query(args["query"], top_k)
-        if self.client is None:
-            return dict(status="ERROR", error_code="LIBRARY_MODEL_UNAVAILABLE", hits=[])
-        try:
-            result = search(self.index, key, self.jobs, self.client,
-                            args["query"], top_k=top_k, **options)
-        except MissingSearchPublication:
-            pointer = self.index / key / "current"
-            if os.path.lexists(pointer):
-                return dict(status="ERROR", error_code="LIBRARY_GENERATION_INVALID", hits=[])
-            return dict(status="ERROR", error_code="LIBRARY_NOT_INDEXED", hits=[])
-        return dict(status="OK", **result)
+        return {
+            "library_list": lambda **args: self._dispatch("library_list", args, scope),
+            "library_status": lambda **args: self._dispatch("library_status", args, scope),
+            "library_search": lambda **args: mcp_search(self, scope, search, args),
+        }
 
     def _scoped_library(self, key, scope):
         LibraryId(key)

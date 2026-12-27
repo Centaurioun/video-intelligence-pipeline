@@ -519,3 +519,36 @@ def test_personal_mcp_search_distinguishes_unavailable_model_and_missing_index(t
     finally:
         registry.close()
         jobs.close()
+
+
+def test_compact_library_search_omits_paths_and_preserves_evidence(tmp_path, monkeypatch):
+    registry = PersonalLibraryRegistry(tmp_path / "registry")
+    jobs = JobStore(tmp_path / "jobs")
+    folder = tmp_path / "generated"
+    folder.mkdir()
+    try:
+        service = LibraryManagement(registry, jobs, tmp_path / "index", (folder,), client=object())
+        key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+        server = mcp_server._make_server(service.mcp_handlers([key]))
+        args = dict(library_id=key, query="sunset")
+        evidence = dict(rank=1, occurrence_id="occ", source_revision_id="rev", stream_index=0,
+                        start_pts=-12, end_pts_exclusive=53, timebase_num=1, timebase_den=30,
+                        evidence_class="MATCHED", binding_eligible=False, window_fingerprint="w",
+                        score=0.71)
+        hit = dict(evidence, relative_path="private.mov", vector_row_id=3,
+                   generation_id="g", revision_id="r", source_sha256="h"*64, video_space_id="s")
+        full = dict(library_id=key, generation="a"*64, generation_id="g", revision_id="r",
+                    coverage="PARTIAL", excluded=1, query_sha256="b"*64, hits=[hit])
+        monkeypatch.setattr(management_module, "search", lambda *a, **kw: full)
+
+        def call(**extra):
+            result = _call_server_tool(server, "library_search", dict(args, **extra))
+            return json.loads(result.content[0].text)
+
+        compact = call(compact=True)
+        assert compact == dict(full, status="OK", hits=[evidence])
+        assert call() == call(compact=False) == dict(full, status="OK")
+        assert call(compact=1)["error_code"] == "MCP_ARGUMENTS_INVALID"
+    finally:
+        registry.close()
+        jobs.close()
