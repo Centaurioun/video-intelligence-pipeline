@@ -1785,8 +1785,7 @@ def run_personal_local_video_workflow(
                 if len(batch.receipts) != 1 or batch.vectors.shape[0] != 1:
                     raise PersonalLocalContractError("PERSONAL_LOCAL_BUILD_ENCODING_RESULT_INVALID")
                 accounting.build_success()
-                expected = next(item for item in identity.expected_coverage
-                                if item["window_fingerprint"] == batch.receipts[0].window_fingerprint)
+                expected = store.expected_by_fingerprint[batch.receipts[0].window_fingerprint]
                 append_video_window(store, window, batch.receipts[0], expected["occurrence_bindings"],
                                     batch.vectors[0])
                 persisted_window_count += 1

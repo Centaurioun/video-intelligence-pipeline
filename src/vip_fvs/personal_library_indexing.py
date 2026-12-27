@@ -19,8 +19,8 @@ from collections.abc import Callable, Mapping, Sequence
 import numpy as np
 
 from persistent_local_index.video_persistence import (
+    VideoBuildSession,
     VideoStore, VideoIdentity, VideoRevisionPaths,
-    append_video_window,
     begin_video_finalization,
     recover_video_revision, video_revision_paths,
 )
@@ -229,61 +229,69 @@ def execute_video_index_job(
 
         reusable = reusable_windows(video_store.paths.root.parents[2], job.library_id, job_store,
                                     video_store.identity, prior_generation)
-    for offset in range(0, len(remaining), batch_size):
-        if cancellation_requested():
-            raise IndexingCancelled("INDEX_JOB_CANCELLED_AT_BATCH_BOUNDARY")
-        batch = remaining[offset:offset + batch_size]
-        for unit in batch:
-            verify_source_stat(
-                inventory_root,
-                unit.entry,
-                expected_stat=stat_by_path.get(unit.entry.relative_path),
-            )
-        video_payloads = tuple(
-            tuple(frame_bytes(frame) for frame in unit.window.frames)
-            for unit in batch if unit.fingerprint not in reusable
-        )
-        _confirmed_job(job_store, job_id, execution_owner)
-        try:
-            fresh = client.embed_videos(video_payloads, timeout=120.0) if video_payloads else []
-            if len(fresh) != len(video_payloads):
-                raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
-            pending = iter(fresh)
-            vectors = [reusable[u.fingerprint] if u.fingerprint in reusable else next(pending)
-                       for u in batch]
-        except PersonalModelExecutionError as exc:
-            if job_store.get(job_id).state == "RUNNING":
-                if exc.code in {"QUEUE_FULL", "RELEASE_MISMATCH"}:
-                    job_store.transition(job_id, "FAILED", error_code=exc.code)
-                else:
-                    job_store.transition(job_id, "INTERRUPTED_UNCERTAIN")
-            raise
-        if cancellation_requested():
-            raise IndexingCancelled("INDEX_JOB_CANCELLED_AFTER_OWNER_RESPONSE")
-        if len(vectors) != len(batch):
-            raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
-        for unit, vector in zip(batch, vectors, strict=True):
+    with VideoBuildSession(video_store) as build_session:
+        for offset in range(0, len(remaining), batch_size):
             if cancellation_requested():
-                raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_WINDOW_COMMIT")
-            verify_source_stat(
-                inventory_root,
-                unit.entry,
-                expected_stat=stat_by_path.get(unit.entry.relative_path),
+                raise IndexingCancelled("INDEX_JOB_CANCELLED_AT_BATCH_BOUNDARY")
+            batch = remaining[offset:offset + batch_size]
+            for unit in batch:
+                verify_source_stat(
+                    inventory_root,
+                    unit.entry,
+                    expected_stat=stat_by_path.get(unit.entry.relative_path),
+                )
+            video_payloads = tuple(
+                tuple(frame_bytes(frame) for frame in unit.window.frames)
+                for unit in batch if unit.fingerprint not in reusable
             )
             _confirmed_job(job_store, job_id, execution_owner)
-            append_video_window(
-                video_store,
-                unit.window,
-                _unit_receipt(unit),
-                unit.occurrence_bindings,
-                np.asarray(vector, dtype=np.float32),
-            )
+            try:
+                fresh = client.embed_videos(video_payloads, timeout=120.0) if video_payloads else []
+                if len(fresh) != len(video_payloads):
+                    raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
+                pending = iter(fresh)
+                vectors = [reusable[u.fingerprint] if u.fingerprint in reusable else next(pending)
+                           for u in batch]
+            except PersonalModelExecutionError as exc:
+                if job_store.get(job_id).state == "RUNNING":
+                    if exc.code in {"QUEUE_FULL", "RELEASE_MISMATCH"}:
+                        job_store.transition(job_id, "FAILED", error_code=exc.code)
+                    else:
+                        job_store.transition(job_id, "INTERRUPTED_UNCERTAIN")
+                raise
+            if cancellation_requested():
+                raise IndexingCancelled("INDEX_JOB_CANCELLED_AFTER_OWNER_RESPONSE")
+            if len(vectors) != len(batch):
+                raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
+            for unit, vector in zip(batch, vectors, strict=True):
+                if cancellation_requested():
+                    raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_WINDOW_COMMIT")
+                verify_source_stat(
+                    inventory_root,
+                    unit.entry,
+                    expected_stat=stat_by_path.get(unit.entry.relative_path),
+                )
+                _confirmed_job(job_store, job_id, execution_owner)
+                flushed = build_session.stage(
+                    unit.window,
+                    _unit_receipt(unit),
+                    unit.occurrence_bindings,
+                    np.asarray(vector, dtype=np.float32),
+                )
+                for fingerprint in flushed:
+                    job_store.checkpoint(
+                        job_id,
+                        fingerprint,
+                        artifact_ref=references[fingerprint],
+                    )
+                    committed.add(fingerprint)
+        for fingerprint in build_session.flush():
             job_store.checkpoint(
                 job_id,
-                unit.fingerprint,
-                artifact_ref=references[unit.fingerprint],
+                fingerprint,
+                artifact_ref=references[fingerprint],
             )
-            committed.add(unit.fingerprint)
+            committed.add(fingerprint)
 
     job = job_store.get(job_id)
     if job.completed_units != job.total_units:
