@@ -9,6 +9,11 @@ from .ffprobe_frame_rows import (
     normalized_frame_rows,
     normalized_packet_rows,
 )
+from .probe_pts_index import (
+    ProbeEvidenceInvalid,
+    is_compact_pts_index,
+    validate_compact_pts_index,
+)
 from .real_source_probe import RealSourceProbeBinding
 
 
@@ -85,6 +90,16 @@ def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     authority: exact source-PTS endpoints come only from
     :func:`_frame_presentation_pts`.
     """
+    compact_index = getattr(probe, "pts_index", None)
+    if compact_index is None and is_compact_pts_index(probe.ffprobe_json):
+        compact_index = probe.ffprobe_json
+    if compact_index is not None:
+        frame_map, packet_map, _, _ = validate_compact_pts_index(compact_index)
+        ticks = sorted({
+            *frame_map.get(probe.selected_stream_index, ()),
+            *packet_map.get(probe.selected_stream_index, ()),
+        })
+        return tuple(ticks)
     payload = probe.ffprobe_json
     values = _top_level_pts_ticks(payload, probe.selected_stream_index)
     frame_fields = ("best_effort_timestamp", "pts", "pkt_pts")
@@ -112,6 +127,15 @@ def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     ``real_preview_verifier._evidence_facts``).  Packets and a top-level
     ``pts_ticks`` key are never consulted here.
     """
+    compact_index = getattr(probe, "pts_index", None)
+    if compact_index is None and is_compact_pts_index(probe.ffprobe_json):
+        compact_index = probe.ffprobe_json
+    if compact_index is not None:
+        try:
+            frame_map, _, _, _ = validate_compact_pts_index(compact_index)
+        except ProbeEvidenceInvalid as exc:
+            raise _refuse("SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED") from exc
+        return frame_map.get(probe.selected_stream_index, ())
     try:
         frames = normalized_frame_rows(probe.ffprobe_json)
     except FfprobePayloadShapeError as exc:

@@ -94,7 +94,7 @@ def test_probe_uses_explicit_argv_and_persists_raw_and_canonical_evidence(tmp_pa
     assert Path(binding.probe_artifact_ref).exists()
     artifact_root = Path(binding.probe_artifact_ref).parent
     assert any(path.is_file() and "raw" in path.name for path in artifact_root.iterdir())
-    assert any(path.is_file() and "canonical" in path.name for path in artifact_root.iterdir())
+    assert (artifact_root / "probe-pts-index.json").is_file()
 
 
 def test_probe_default_timeout_matches_authorized_per_command_ceiling(tmp_path, monkeypatch):
@@ -237,8 +237,11 @@ def test_probe_retains_measured_frame_and_packet_pts_evidence(tmp_path, monkeypa
         run_dir=tmp_path / "run",
     )
 
-    assert binding.ffprobe_json["frames"][0]["best_effort_timestamp"] == "40"
-    assert binding.ffprobe_json["packets"][0]["pts"] == "80"
+    assert binding.pts_index is not None
+    assert binding.pts_index["frame_pts_by_stream"]["0"] == [40]
+    assert binding.pts_index["packet_pts_by_stream"]["0"] == [80]
+    assert "frames" not in binding.ffprobe_json
+    assert "packets" not in binding.ffprobe_json
 
 
 def test_probe_rejects_url_like_source_without_invoking_subprocess(tmp_path, monkeypatch):
@@ -343,7 +346,7 @@ def test_source_mutation_during_artifact_publication_fails_closed(tmp_path, monk
 
     def write_and_mutate(path, data):
         result = original_write_bytes(path, data)
-        if path.name == "probe-canonical.json":
+        if path.name == "probe-pts-index.json":
             source.write_bytes(b"mutated during artifact publication")
         return result
 

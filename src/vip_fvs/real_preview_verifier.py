@@ -15,20 +15,25 @@ import subprocess
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from ._streaming_hash import stream_file_sha256
 from .ffprobe_frame_rows import (
     FfprobePayloadShapeError,
     normalized_frame_rows,
     normalized_packet_rows,
 )
 from .local_preview import PreviewArtifact
+from .probe_pts_index import (
+    ProbeEvidenceDigestMismatch,
+    ProbeEvidenceInvalid,
+    load_verified_probe_evidence,
+)
 
 
 def _sha256(path: Path) -> tuple[int, str]:
     try:
-        payload = path.read_bytes()
+        return stream_file_sha256(path)
     except OSError as exc:
         raise ValueError(f"LOCAL_ARTIFACT_UNREADABLE: {path}") from exc
-    return len(payload), hashlib.sha256(payload).hexdigest()
 
 
 def _canonical_digest(value: Any) -> str:
@@ -94,48 +99,22 @@ def _authority_from_plan(plan_artifacts: Any, authorization: Any) -> tuple[Mappi
 
 def _evidence_facts(path: Path, expected_digest: str, selected_stream: int | None = None) -> tuple[Mapping[str, Any], tuple[int, ...]]:
     try:
-        raw = path.read_bytes()
-        payload = json.loads(raw.decode("utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+        loaded = load_verified_probe_evidence(path, expected_digest=expected_digest)
+    except ProbeEvidenceDigestMismatch as exc:
+        raise ValueError("EVIDENCE_DIGEST_MISMATCH") from exc
+    except (OSError, ProbeEvidenceInvalid, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
         raise ValueError("SOURCE_PTS_EVIDENCE_INVALID") from exc
-    if hashlib.sha256(raw).hexdigest() != expected_digest:
-        raise ValueError("EVIDENCE_DIGEST_MISMATCH")
-    if not isinstance(payload, Mapping):
-        raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
+    payload = loaded.metadata
     values: list[int] = []
-    def as_tick(value: Any) -> int | None:
-        if isinstance(value, int) and not isinstance(value, bool):
-            return value
-        if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-            return int(value.strip())
-        return None
-    if isinstance(payload.get("pts_ticks"), list):
+    if loaded.schema is None and isinstance(payload.get("pts_ticks"), list):
         if selected_stream is not None and payload.get("stream_index") != selected_stream:
             raise ValueError("SOURCE_PTS_EVIDENCE_INVALID")
-        values.extend(v for v in (as_tick(item) for item in payload["pts_ticks"]) if v is not None)
-    try:
-        row_groups = (
-            (("best_effort_timestamp", "pts", "pkt_pts"), normalized_frame_rows(payload)),
-            (("pts",), normalized_packet_rows(payload)),
-        )
-    except FfprobePayloadShapeError as exc:
-        raise ValueError("SOURCE_PTS_EVIDENCE_INVALID") from exc
-    for fields, rows in row_groups:
-        for item in rows:
-            # Root G §3.2(1): entries whose stream identity is absent are
-            # excluded, never guessed.  The preview projection applies the same
-            # rule, so render-admitted evidence stays verify-admissible.
-            stream_index = item.get("stream_index")
-            if stream_index is None:
-                continue
-            if selected_stream is not None and stream_index != selected_stream:
-                continue
-            # Root G §3.2(2)(3): the first valid presentation alias contributes
-            # exactly one tick per row; aliases are not additive evidence.
-            tick = next((value for value in (as_tick(item.get(field)) for field in fields)
-                         if value is not None), None)
-            if tick is not None:
-                values.append(tick)
+        for item in payload["pts_ticks"]:
+            if isinstance(item, int) and not isinstance(item, bool):
+                values.append(item)
+            elif isinstance(item, str) and item.strip().lstrip("-").isdigit():
+                values.append(int(item.strip()))
+    values.extend(loaded.combined_pts_for_stream(selected_stream))
     # Root G §3.2(7): duplicate presentation ticks are preserved with their
     # multiplicity; a value set alone would destroy evidence.
     pts = tuple(sorted(values))

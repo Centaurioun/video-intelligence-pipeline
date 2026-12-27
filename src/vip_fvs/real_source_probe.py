@@ -11,10 +11,21 @@ from dataclasses import dataclass
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
+import tempfile
 from typing import Any, Callable, Mapping
+
+from ._streaming_hash import STREAM_SHA256_CHUNK_SIZE, stream_file_sha256
+from .ffprobe_frame_rows import FfprobePayloadShapeError
+from .probe_pts_index import (
+    build_compact_pts_index,
+    canonical_pts_index_bytes,
+    stream_parse_raw_probe,
+)
 
 DEFAULT_PROBE_TIMEOUT_SECONDS = 600.0
 
@@ -44,6 +55,10 @@ class RealSourceProbeBinding:
     policy_identity: str | None = None
     source_locator: str | None = None
     snapshot_evidence: Mapping[str, Any] | None = None
+    raw_probe_digest: str | None = None
+    pts_index_artifact_ref: str | None = None
+    pts_index_digest: str | None = None
+    pts_index: Mapping[str, Any] | None = None
 
     @property
     def time_base(self) -> tuple[int, int]:
@@ -72,17 +87,22 @@ def _refusal(reason: str, detail: str = "") -> MeasuredProbeRefusal:
     return MeasuredProbeRefusal(f"{label}{(': ' + detail) if detail else ''}")
 
 
-def _read_source(path: Path) -> tuple[bytes, str]:
+def _hash_source(path: Path) -> tuple[int, str]:
     try:
-        data = path.read_bytes()
+        return stream_file_sha256(path)
     except (OSError, ValueError) as exc:
         raise _refusal("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
-    return data, _sha256(data)
 
 
-def _run_probe_process(argv: list[str], *, timeout_seconds: float | None) -> subprocess.CompletedProcess:
+def _run_probe_process(
+    argv: list[str],
+    *,
+    timeout_seconds: float | None,
+    stdout_file: Any = None,
+) -> subprocess.CompletedProcess:
     """Kill and wait for FFprobe after a timeout or interruption while communicating."""
-    process = subprocess.Popen(argv, shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    stdout_target = stdout_file if stdout_file is not None else subprocess.PIPE
+    process = subprocess.Popen(argv, shell=False, stdout=stdout_target, stderr=subprocess.PIPE)
     try:
         stdout, stderr = process.communicate(timeout=timeout_seconds)
     except subprocess.TimeoutExpired:
@@ -94,6 +114,43 @@ def _run_probe_process(argv: list[str], *, timeout_seconds: float | None) -> sub
         process.communicate()
         raise
     return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
+
+
+def _publish_streamed_file(
+    staged_path: Path,
+    dest_path: Path,
+    *,
+    expected_byte_count: int,
+    expected_sha256: str,
+) -> None:
+    """Publish a staged raw probe file without loading it into RAM or mutating existing files."""
+    if dest_path.exists():
+        existing_size, existing_sha = stream_file_sha256(dest_path)
+        if existing_size != expected_byte_count or existing_sha != expected_sha256:
+            raise _refusal("PROBE_ARTIFACT_CONFLICT", dest_path.name)
+        return
+    temp_dest = dest_path.parent / f".{dest_path.name}.{os.getpid()}.tmp"
+    try:
+        with staged_path.open("rb") as src, temp_dest.open("wb") as dst:
+            shutil.copyfileobj(src, dst, STREAM_SHA256_CHUNK_SIZE)
+        try:
+            os.link(temp_dest, dest_path)
+        except FileExistsError:
+            existing_size, existing_sha = stream_file_sha256(dest_path)
+            if existing_size != expected_byte_count or existing_sha != expected_sha256:
+                raise _refusal("PROBE_ARTIFACT_CONFLICT", dest_path.name)
+    finally:
+        temp_dest.unlink(missing_ok=True)
+
+
+def _publish_canonical_bytes(dest_path: Path, data: bytes, *, expected_sha256: str) -> None:
+    """Publish canonical compact index bytes without mutating an existing sealed artifact."""
+    if dest_path.exists():
+        existing_size, existing_sha = stream_file_sha256(dest_path)
+        if existing_size != len(data) or existing_sha != expected_sha256:
+            raise _refusal("PROBE_ARTIFACT_CONFLICT", dest_path.name)
+        return
+    dest_path.write_bytes(data)
 
 
 def _timebase(value: Any) -> tuple[int, int]:
@@ -136,6 +193,21 @@ def _select_stream(payload: Mapping[str, Any], selected: int | None) -> tuple[Ma
     return stream, index
 
 
+def _write_captured_stdout_if_present(completed: Any, staged_raw: Path) -> None:
+    """Populate staged raw file when a test runner/monkeypatch returned in-memory stdout."""
+    stdout = getattr(completed, "stdout", None)
+    if stdout is None:
+        return
+    if staged_raw.exists() and staged_raw.stat().st_size > 0:
+        return
+    if isinstance(stdout, bytes):
+        staged_raw.write_bytes(stdout)
+    elif isinstance(stdout, str):
+        staged_raw.write_bytes(stdout.encode("utf-8"))
+    else:
+        raise _refusal("PROBE_INVALID_JSON")
+
+
 def probe_real_source(
     source_path: str | Path,
     *,
@@ -151,9 +223,12 @@ def probe_real_source(
 ) -> RealSourceProbeBinding:
     """Probe one local path with explicit argv and persist measured evidence.
 
-    ``runner`` is a test seam only.  The production default is
-    :func:`subprocess.run` with shell execution disabled and captured output.
-    No URL/protocol locator is ever passed to the subprocess.
+    ``runner`` is a test seam only.  The production default redirects FFprobe
+    stdout directly to a staged file on disk (``probe-raw.json``) with shell
+    execution disabled, stream-hashes it in 1 MiB chunks, and stream-parses it
+    into a versioned, canonical, SHA-256-sealed compact PTS index artifact
+    (``probe-pts-index.json``).  No URL/protocol locator is ever passed to the
+    subprocess.
     """
     raw_locator = str(source_path)
     if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw_locator) or "://" in raw_locator:
@@ -180,7 +255,7 @@ def probe_real_source(
         if not valid_timeout:
             raise _refusal("INVALID_PROBE_TIMEOUT")
 
-    before, source_digest = _read_source(path)
+    before_count, source_digest = _hash_source(path)
     # Stream metadata alone cannot support a source-native interval.  Request
     # the presentation records in the same measured payload so downstream
     # preparation can bind its endpoints to observed frame/packet PTS rather
@@ -190,80 +265,109 @@ def probe_real_source(
         "-show_streams", "-show_format", "-show_frames", "-show_packets",
         str(path),
     ]
-    try:
-        if runner is not None:
-            completed = runner(argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds)
-        elif timeout_seconds is None:
-            completed = _run_probe_process(argv, timeout_seconds=timeout_seconds)
-        else:
-            completed = subprocess.run(
-                argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds
-            )
-    except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
-        raise _refusal("PROBE_NONZERO_EXIT", str(exc)) from exc
-    if getattr(completed, "returncode", 1) != 0:
-        stderr = getattr(completed, "stderr", b"")
-        detail = stderr.decode("utf-8", errors="replace") if isinstance(stderr, bytes) else str(stderr)
-        raise _refusal("PROBE_NONZERO_EXIT", detail)
+    with tempfile.TemporaryDirectory(prefix="vip-fvs-probe-stage-") as stage_dir:
+        staged_raw = Path(stage_dir) / "probe-raw.json"
+        try:
+            if runner is not None:
+                completed = runner(argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds)
+            elif timeout_seconds is None:
+                with staged_raw.open("wb") as raw_handle:
+                    completed = _run_probe_process(
+                        argv, timeout_seconds=timeout_seconds, stdout_file=raw_handle,
+                    )
+            else:
+                with staged_raw.open("wb") as raw_handle:
+                    completed = subprocess.run(
+                        argv, shell=False, stdout=raw_handle, stderr=subprocess.PIPE,
+                        check=False, timeout=timeout_seconds,
+                    )
+        except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
+            raise _refusal("PROBE_NONZERO_EXIT", str(exc)) from exc
+        if getattr(completed, "returncode", 1) != 0:
+            stderr = getattr(completed, "stderr", b"")
+            detail = stderr.decode("utf-8", errors="replace") if isinstance(stderr, bytes) else str(stderr)
+            raise _refusal("PROBE_NONZERO_EXIT", detail)
 
-    stdout = getattr(completed, "stdout", b"")
-    if isinstance(stdout, bytes):
-        raw_probe = stdout
-    elif isinstance(stdout, str):
-        raw_probe = stdout.encode("utf-8")
-    else:
-        raise _refusal("PROBE_INVALID_JSON")
-    try:
-        payload = json.loads(raw_probe.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise _refusal("PROBE_INVALID_JSON") from exc
-    if not isinstance(payload, Mapping):
-        raise _refusal("PROBE_INVALID_JSON")
-    stream, stream_index = _select_stream(payload, selected_stream_index)
-    num, den = _timebase(stream.get("time_base"))
+        _write_captured_stdout_if_present(completed, staged_raw)
+        if not staged_raw.is_file():
+            raise _refusal("PROBE_INVALID_JSON")
 
-    after, after_digest = _read_source(path)
-    if after != before or after_digest != source_digest:
-        raise _refusal("SOURCE_DIGEST_MISMATCH")
+        try:
+            raw_byte_count, raw_digest = stream_file_sha256(staged_raw)
+        except OSError as exc:
+            raise _refusal("PROBE_INVALID_JSON", str(exc)) from exc
 
-    canonical = (json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
-    probe_digest = _sha256(canonical)
-    root = Path(run_dir) if run_dir is not None else path.parent / ".vip-fvs-probes"
-    artifact_root = root / "probe" / probe_digest
-    artifact_root.mkdir(parents=True, exist_ok=True)
-    raw_ref = artifact_root / "probe-raw.json"
-    canonical_ref = artifact_root / "probe-canonical.json"
-    raw_ref.write_bytes(raw_probe)
-    canonical_ref.write_bytes(canonical)
+        try:
+            parsed = stream_parse_raw_probe(staged_raw)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, FfprobePayloadShapeError) as exc:
+            raise _refusal("PROBE_INVALID_JSON") from exc
+
+        compact_ffprobe_json: dict[str, Any] = {}
+        if parsed.has_streams:
+            compact_ffprobe_json["streams"] = parsed.streams
+        if parsed.has_format:
+            compact_ffprobe_json["format"] = parsed.format_info
+
+        stream, stream_index = _select_stream(compact_ffprobe_json, selected_stream_index)
+        num, den = _timebase(stream.get("time_base"))
+
+        after_count, after_digest = _hash_source(path)
+        if after_count != before_count or after_digest != source_digest:
+            raise _refusal("SOURCE_DIGEST_MISMATCH")
+
+        pts_index = build_compact_pts_index(
+            raw_probe_sha256=raw_digest,
+            raw_probe_byte_count=raw_byte_count,
+            parsed=parsed,
+        )
+        pts_index_bytes = canonical_pts_index_bytes(pts_index)
+        probe_digest = _sha256(pts_index_bytes)
+
+        root = Path(run_dir) if run_dir is not None else path.parent / ".vip-fvs-probes"
+        artifact_root = root / "probe" / probe_digest
+        artifact_root.mkdir(parents=True, exist_ok=True)
+        raw_ref = artifact_root / "probe-raw.json"
+        pts_index_ref = artifact_root / "probe-pts-index.json"
+        _publish_streamed_file(
+            staged_raw, raw_ref,
+            expected_byte_count=raw_byte_count,
+            expected_sha256=raw_digest,
+        )
+        _publish_canonical_bytes(pts_index_ref, pts_index_bytes, expected_sha256=probe_digest)
+
     # Publication is part of the measured boundary: a source mutation during
     # artifact creation invalidates the entire observation and fails closed.
-    published, published_digest = _read_source(path)
-    if published != before or published_digest != source_digest:
+    published_count, published_digest = _hash_source(path)
+    if published_count != before_count or published_digest != source_digest:
         raise _refusal("SOURCE_DIGEST_MISMATCH")
     return RealSourceProbeBinding(
         source_path=path,
         source_revision_id=source_revision_id,
         source_sha256=source_digest,
-        source_byte_count=len(after),
+        source_byte_count=after_count,
         selected_stream_index=stream_index,
         timebase_num=num,
         timebase_den=den,
-        ffprobe_json=dict(payload),
+        ffprobe_json=compact_ffprobe_json,
         probe_digest=probe_digest,
-        probe_artifact_ref=str(canonical_ref),
+        probe_artifact_ref=str(pts_index_ref),
         raw_probe_artifact_ref=str(raw_ref),
-        canonical_probe_artifact_ref=str(canonical_ref),
+        canonical_probe_artifact_ref=str(pts_index_ref),
         policy_identity=policy_identity,
         source_locator=source_locator or str(path),
         snapshot_evidence=dict(snapshot_evidence) if snapshot_evidence is not None else None,
+        raw_probe_digest=raw_digest,
+        pts_index_artifact_ref=str(pts_index_ref),
+        pts_index_digest=probe_digest,
+        pts_index=pts_index,
     )
 
 
 def assert_source_unchanged(binding: RealSourceProbeBinding) -> None:
-    """Re-hash a measured source and refuse if its bytes changed."""
+    """Re-hash a measured source in 1 MiB chunks and refuse if its bytes changed."""
     try:
-        current = binding.source_path.read_bytes()
+        current_count, current_digest = stream_file_sha256(binding.source_path)
     except OSError as exc:
         raise _refusal("SOURCE_DIGEST_MISMATCH", str(exc)) from exc
-    if len(current) != binding.source_byte_count or _sha256(current) != binding.source_sha256:
+    if current_count != binding.source_byte_count or current_digest != binding.source_sha256:
         raise _refusal("SOURCE_DIGEST_MISMATCH")

@@ -33,6 +33,7 @@ from ._real_source_validation import (
     _validate_prepare_authorization,
     _verified_authoritative_refinement_scope,
 )
+from ._streaming_hash import stream_file_sha256
 from .corpus_admission import AdmissionBinding, SyntheticPreflightContext
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
 from persistent_local_index.model_space import semantic_space_id
@@ -141,7 +142,7 @@ def resume_multi_source_reconciliation(
 
 
 def _source_sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return stream_file_sha256(path)[1]
 
 
 def _refinement_id_filename(value: Any) -> str:
@@ -268,6 +269,17 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                 or probe.source_locator != str(source)
                 or dict(probe.snapshot_evidence or {}) != snapshot.as_evidence()):
             raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
+        if probe.pts_index_artifact_ref is not None or probe.pts_index_digest is not None:
+            if (probe.pts_index_artifact_ref != probe.canonical_probe_artifact_ref
+                    or probe.pts_index_artifact_ref != probe.probe_artifact_ref
+                    or probe.pts_index_digest != probe.probe_digest):
+                raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
+            try:
+                _, index_digest = stream_file_sha256(probe.pts_index_artifact_ref)
+            except OSError as exc:
+                raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH") from exc
+            if index_digest != probe.pts_index_digest:
+                raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
         assert_source_unchanged(probe)
         retrieved, hits = _retrieve_real_source_hits(request, probe)
     except RealSourcePreparationRefusal:
@@ -360,8 +372,10 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     if artifact_ref_length == 0 or artifact_ref_length > 256:
         raise _refuse("AUTHORITATIVE_REFINEMENT_ARTIFACT_REF_TOO_LONG")
     refinement_path.parent.mkdir(parents=True, exist_ok=True)
-    if refinement_path.exists() and refinement_path.read_bytes() != refinement_bytes:
-        raise _refuse("AUTHORITATIVE_REFINEMENT_ARTIFACT_CONFLICT")
+    if refinement_path.exists():
+        existing_size, existing_sha = stream_file_sha256(refinement_path)
+        if existing_size != len(refinement_bytes) or existing_sha != hashlib.sha256(refinement_bytes).hexdigest():
+            raise _refuse("AUTHORITATIVE_REFINEMENT_ARTIFACT_CONFLICT")
     refinement_path.write_bytes(refinement_bytes)
     refinement = {
         **compact_refinement,

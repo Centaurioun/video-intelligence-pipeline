@@ -263,14 +263,11 @@ def _create_audio_first_video_fixture(tmp_path: Path) -> Path:
 
 
 def _first_stream_pts(probe_binding: RealSourceProbeBinding) -> int:
-    from vip_fvs.ffprobe_frame_rows import normalized_frame_rows
+    from vip_fvs._real_source_temporal import _frame_presentation_pts
 
-    return next(
-        int(row["best_effort_timestamp"])
-        for row in normalized_frame_rows(probe_binding.ffprobe_json)
-        if int(row["stream_index"]) == probe_binding.selected_stream_index
-        and row.get("best_effort_timestamp") is not None
-    )
+    ticks = _frame_presentation_pts(probe_binding)
+    assert ticks, "expected at least one measured frame PTS tick"
+    return ticks[0]
 
 
 class _PersistedSyntheticEngine:
