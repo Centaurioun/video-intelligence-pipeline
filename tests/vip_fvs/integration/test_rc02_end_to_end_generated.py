@@ -71,6 +71,10 @@ from vip_fvs.personal_preview_adapter import (
 )
 
 
+def _short_socket_tmp_dir() -> str:
+    return "/private/tmp" if Path("/private/tmp").is_dir() else tempfile.gettempdir()
+
+
 def _make_library_id() -> str:
     return f"lib_{uuid.uuid4().hex}"
 
@@ -863,7 +867,7 @@ def _build_sealed_generated_library(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         def request(self, _request, *, timeout):
             return {"kind": "result", "result": {"vectors": [[1.0] + [0.0] * 767]}}
 
-    with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
+    with tempfile.TemporaryDirectory(dir=_short_socket_tmp_dir()) as sock_dir:
         sock_path = Path(sock_dir) / "o.sock"
         controller = PersonalModelController(sock_path, _StubWorker(), release)
         try:
@@ -955,7 +959,7 @@ def _stage_search_receipt_for_window(server: BridgeServer, env: dict, query: str
     window = env["window"]
     binding = env["binding"]
     release = production_release()
-    with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
+    with tempfile.TemporaryDirectory(dir=_short_socket_tmp_dir()) as sock_dir:
         sock_path = Path(sock_dir) / "s.sock"
         controller = PersonalModelController(sock_path, _SearchStubWorker(), release)
         search_client = PersonalModelExecutionClient(sock_path, release, client_id="test_7_search")
@@ -1051,6 +1055,14 @@ def _assert_bridge_collection_crud_and_seek(server, env: dict) -> tuple[str, str
     assert req["end_pts_exclusive"] == window["end_pts_exclusive"]
     assert req["timebase_num"] == window["timebase_num"]
     assert req["timebase_den"] == window["timebase_den"]
+
+    # 5b. Follow-up source_identity_playback -> exact Swift decodePersonalLocalPlaybackResponse shape
+    playback = _bridge_call(
+        server,
+        "source_identity_playback",
+        {"occurrence_id": req["occurrence_id"], "source_revision_id": req["source_revision_id"]},
+    )
+    _assert_personal_playback_ok(playback, env)
     return col_id, selection_id
 
 
@@ -1084,6 +1096,15 @@ def _assert_bridge_collection_restart_and_stale_detection(
         "error_code": "SOURCE_SEEK_UNAVAILABLE",
         "source_locator": None,
     }
+    stale_playback = _bridge_call(
+        server2,
+        "source_identity_playback",
+        {
+            "occurrence_id": env["binding"]["occurrence_id"],
+            "source_revision_id": env["binding"]["source_revision_id"],
+        },
+    )
+    _assert_personal_playback_unavailable(stale_playback)
 
     # 8. collection_remove_window
     removed = _bridge_call(
@@ -1545,3 +1566,163 @@ def test_10_rc03_bridge_staged_search_collection_hitkey_provenance_parity(
         server.close()
         env["jobs"].close()
         env["registry"].close()
+
+
+_EXPECTED_UNAVAILABLE_PLAYBACK = {
+    "status": "UNAVAILABLE",
+    "availability": "UNAVAILABLE",
+    "source_locator": None,
+    "playback_identity_continuity": "NOT_ESTABLISHED",
+    "error_code": "SOURCE_PLAYBACK_UNAVAILABLE",
+}
+
+
+def _assert_personal_playback_ok(response: dict, env: dict) -> None:
+    assert response["status"] == "OK", response
+    assert response.get("error_code") is None
+    result = response["result"]
+    assert result == {
+        "status": "OK",
+        "availability": "AVAILABLE",
+        "source_locator": str(env["clip"].resolve()),
+        "occurrence_id": env["binding"]["occurrence_id"],
+        "occurrence_identity_state": "VERIFIED",
+        "custody_state": "PRESERVED",
+        "source_revision_id": env["binding"]["source_revision_id"],
+        "playback_identity_continuity": "NOT_ESTABLISHED",
+    }
+    assert result["source_locator"].startswith("/")
+    assert "error_code" not in result
+
+
+def _assert_personal_playback_unavailable(response: dict) -> None:
+    assert response["status"] == "UNAVAILABLE", response
+    assert response.get("error_code") is None
+    assert response["result"] == _EXPECTED_UNAVAILABLE_PLAYBACK
+
+
+def _assert_ambiguous_personal_playback_refused(server: BridgeServer, env: dict) -> None:
+    service = env["service"]
+    original_libraries = service.registry.libraries
+    lib_entry = service.registry.get(env["library_id"])
+    service.registry.libraries = lambda: (lib_entry, lib_entry)
+    try:
+        ambiguous = _bridge_call(
+            server,
+            "source_identity_playback",
+            {
+                "occurrence_id": env["binding"]["occurrence_id"],
+                "source_revision_id": env["binding"]["source_revision_id"],
+            },
+        )
+        _assert_personal_playback_unavailable(ambiguous)
+    finally:
+        service.registry.libraries = original_libraries
+
+
+def _assert_scope_and_offline_playback_refused(
+    server: BridgeServer, env: dict, tmp_path: Path
+) -> None:
+    service = env["service"]
+    args = {
+        "occurrence_id": env["binding"]["occurrence_id"],
+        "source_revision_id": env["binding"]["source_revision_id"],
+    }
+    # Out-of-scope library (allowed points elsewhere) -> fail closed
+    other_root = tmp_path / "other_allowed_root"
+    other_root.mkdir(mode=0o700)
+    service.allowed = other_root
+    try:
+        _assert_personal_playback_unavailable(_bridge_call(server, "source_identity_playback", args))
+    finally:
+        service.allowed = None
+
+    # Offline library (persisted root binding removed) -> fail closed
+    binding_file = env["state"] / env["library_id"]
+    saved_binding = binding_file.read_bytes()
+    binding_file.unlink()
+    try:
+        _assert_personal_playback_unavailable(_bridge_call(server, "source_identity_playback", args))
+    finally:
+        binding_file.write_bytes(saved_binding)
+
+
+def _assert_legacy_source_identity_playback_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import vip_fvs.bridge as bridge_mod
+
+    seen: list[tuple[object, str, str | None]] = []
+
+    def _stub_legacy(context, occurrence_id, *, expected_source_revision_id=None):
+        seen.append((context, occurrence_id, expected_source_revision_id))
+        return {"status": "UNAVAILABLE", "availability": "UNAVAILABLE", "source_locator": None,
+                "playback_identity_continuity": "NOT_ESTABLISHED", "error_code": "SOURCE_PLAYBACK_UNAVAILABLE"}
+
+    monkeypatch.setattr(bridge_mod, "_identity_playback_response", _stub_legacy)
+    legacy_ctx = object()
+    legacy_server = BridgeServer(legacy_ctx)
+    try:
+        resp = _bridge_call(
+            legacy_server,
+            "source_identity_playback",
+            {"occurrence_id": "occ-legacy", "source_revision_id": "rev-legacy"},
+        )
+        _assert_personal_playback_unavailable(resp)
+        assert seen == [(legacy_ctx, "occ-legacy", "rev-legacy")]
+    finally:
+        legacy_server.close()
+
+
+def test_11_personal_source_identity_playback_authorization_and_refusals(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Personal-mode source_identity_playback after collection_seek_request:
+    valid authorization, revision mismatch, out-of-scope/offline library,
+    ambiguous match across admitted libraries, post-drift refusal, and legacy routing."""
+    env = _build_sealed_generated_library(tmp_path, monkeypatch)
+    server, _ws, _store = _open_rc02_collection_bridge(env)
+    try:
+        col_id, selection_id = _assert_bridge_collection_crud_and_seek(server, env)
+        seek = _bridge_call(
+            server, "collection_seek_request", {"collection_id": col_id, "selection_id": selection_id}
+        )
+        assert seek["status"] == "OK" and "source_locator" not in seek["result"]
+        req = seek["result"]["seek_request"]
+
+        # Valid playback without optional source_revision_id
+        ok_no_rev = _bridge_call(
+            server, "source_identity_playback", {"occurrence_id": req["occurrence_id"]}
+        )
+        _assert_personal_playback_ok(ok_no_rev, env)
+
+        # Revision mismatch -> fail closed
+        bad_rev = _bridge_call(
+            server,
+            "source_identity_playback",
+            {"occurrence_id": req["occurrence_id"], "source_revision_id": "rev-mismatch"},
+        )
+        _assert_personal_playback_unavailable(bad_rev)
+
+        # Out-of-scope and offline library -> fail closed
+        _assert_scope_and_offline_playback_refused(server, env, tmp_path)
+
+        # Ambiguous match across admitted libraries -> fail closed
+        _assert_ambiguous_personal_playback_refused(server, env)
+
+        # Post-drift refusal after source bytes mutate on disk
+        env["clip"].write_bytes(env["clip"].read_bytes() + b"drifted")
+        drifted = _bridge_call(
+            server,
+            "source_identity_playback",
+            {"occurrence_id": req["occurrence_id"], "source_revision_id": req["source_revision_id"]},
+        )
+        _assert_personal_playback_unavailable(drifted)
+    finally:
+        server.close()
+        env["jobs"].close()
+        env["registry"].close()
+
+    # Legacy research-mode BridgeServer (personal_workspace=None) remains unchanged
+    _assert_legacy_source_identity_playback_unchanged(monkeypatch)
+
