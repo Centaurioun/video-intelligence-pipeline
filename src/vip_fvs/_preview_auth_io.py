@@ -17,6 +17,7 @@ import sys
 import tempfile
 from typing import Any, Callable, Mapping
 
+_DARWIN_SYSTEM_ALIASES = frozenset({(os.sep, "tmp"), (os.sep, "var"), (os.sep, "etc")})
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 _LEGACY_DIGEST_FIELDS = ("plan_digest", "source_sha256", "placement_digest", "mapping_digest")
 _TOOL_DIGEST_FIELDS = ("ffprobe_tool_digest", "ffmpeg_tool_digest", "tool_config_digest")
@@ -51,22 +52,23 @@ def require_sha256_digest(
     suffix: str = "must be a lowercase SHA-256 digest",
 ) -> None:
     """Validate that ``value`` is a 64-character lowercase hexadecimal SHA-256 digest."""
-    if not isinstance(value, str) or not _DIGEST_RE.fullmatch(value):
+    if not isinstance(value, str):
+        raise ValueError(f"{name} {suffix}")
+    if _DIGEST_RE.fullmatch(value) is None:
         raise ValueError(f"{name} {suffix}")
 
 
 def _read_symlink_target(path: Path) -> str:
     try:
-        info = path.lstat()
-        return os.readlink(path) if stat.S_ISLNK(info.st_mode) else ""
+        return os.readlink(path)
     except OSError:
         return ""
 
 
 def _is_darwin_alias_candidate(ancestors: tuple[str, ...]) -> bool:
-    if sys.platform != "darwin" or len(ancestors) < 2:
+    if sys.platform != "darwin":
         return False
-    return ancestors[0] == os.sep and ancestors[1] in ("tmp", "var", "etc")
+    return ancestors[:2] in _DARWIN_SYSTEM_ALIASES
 
 
 def _darwin_private_alias(ancestors: tuple[str, ...]) -> tuple[Path, int]:
@@ -79,13 +81,23 @@ def _darwin_private_alias(ancestors: tuple[str, ...]) -> tuple[Path, int]:
     return Path(ancestors[0]), 1
 
 
+def _handle_missing_ancestor(
+    cur: Path,
+    *,
+    label: str,
+    allow_missing: bool,
+    exc: OSError,
+) -> None:
+    if not allow_missing:
+        raise ValueError(f"cannot stat {label} parent: {cur}") from exc
+
+
 def _lstat_ancestor(cur: Path, *, label: str, allow_missing: bool) -> os.stat_result | None:
     try:
         return os.lstat(cur)
     except FileNotFoundError as exc:
-        if allow_missing:
-            return None
-        raise ValueError(f"cannot stat {label} parent: {cur}") from exc
+        _handle_missing_ancestor(cur, label=label, allow_missing=allow_missing, exc=exc)
+        return None
     except OSError as exc:
         raise ValueError(f"cannot stat {label} parent: {cur}") from exc
 
@@ -123,6 +135,17 @@ def _raise_open_error(exc: OSError, target: Path, *, label: str) -> None:
     raise ValueError(f"cannot open {label} file: {target}") from exc
 
 
+def _handle_missing_open(
+    exc: OSError,
+    target: Path,
+    *,
+    label: str,
+    allow_missing: bool,
+) -> None:
+    if not allow_missing:
+        raise ValueError(f"cannot open {label} file: {target}") from exc
+
+
 def _open_nofollow_readonly(
     target: Path,
     *,
@@ -134,9 +157,8 @@ def _open_nofollow_readonly(
     try:
         return os.open(os.fspath(target), flags)
     except FileNotFoundError as exc:
-        if allow_missing:
-            return None
-        raise ValueError(f"cannot open {label} file: {target}") from exc
+        _handle_missing_open(exc, target, label=label, allow_missing=allow_missing)
+        return None
     except OSError as exc:
         _raise_open_error(exc, target, label=label)
         return None
@@ -167,6 +189,15 @@ def _verify_existing_evidence_target(target: Path, expected_data: bytes) -> bool
     return True
 
 
+def _reject_symlink_root(root_path: Path) -> None:
+    try:
+        root_lstat = os.lstat(root_path)
+    except FileNotFoundError:
+        return
+    if stat.S_ISLNK(root_lstat.st_mode):
+        raise ValueError(f"authorized_output_root is a symlink: {root_path}")
+
+
 def _ensure_within_output_root(
     target: Path,
     authorized_output_root: str | os.PathLike[str],
@@ -174,12 +205,7 @@ def _ensure_within_output_root(
     """Reject symlinked roots and paths escaping ``authorized_output_root``."""
     root_path = Path(authorized_output_root)
     reject_symlink_ancestors(root_path, label="preview evidence", allow_missing=True)
-    try:
-        root_lstat = os.lstat(root_path)
-    except FileNotFoundError:
-        root_lstat = None
-    if root_lstat is not None and stat.S_ISLNK(root_lstat.st_mode):
-        raise ValueError(f"authorized_output_root is a symlink: {root_path}")
+    _reject_symlink_root(root_path)
     candidate = target.parent.resolve() / target.name
     try:
         candidate.relative_to(root_path.resolve())
@@ -191,7 +217,9 @@ def _prepare_evidence_parent(target: Path) -> None:
     """Create parent directory if needed and verify it is a real directory."""
     target.parent.mkdir(parents=True, exist_ok=True)
     parent_stat = os.lstat(target.parent)
-    if stat.S_ISLNK(parent_stat.st_mode) or not stat.S_ISDIR(parent_stat.st_mode):
+    if stat.S_ISLNK(parent_stat.st_mode):
+        raise ValueError(f"preview evidence parent must be a real directory: {target.parent}")
+    if not stat.S_ISDIR(parent_stat.st_mode):
         raise ValueError(f"preview evidence parent must be a real directory: {target.parent}")
 
 
@@ -207,12 +235,16 @@ def _fsync_directory(directory: Path) -> None:
         os.close(directory_fd)
 
 
+def _confirm_existing_evidence(target: Path, data: bytes) -> None:
+    if not _verify_existing_evidence_target(target, data):
+        raise ValueError(f"sealed preview evidence conflict: {target}")
+
+
 def _link_or_verify_existing(temporary: str, target: Path, data: bytes) -> None:
     try:
         os.link(temporary, target)
     except FileExistsError:
-        if not _verify_existing_evidence_target(target, data):
-            raise ValueError(f"sealed preview evidence conflict: {target}")
+        _confirm_existing_evidence(target, data)
 
 
 def _unlink_if_exists(path: str) -> None:
@@ -281,11 +313,15 @@ def _validate_required_digests(auth: Any, names: tuple[str, ...]) -> None:
         require_sha256_digest(getattr(auth, name), name, suffix="must be a SHA-256 digest")
 
 
+def _validate_optional_digest(auth: Any, name: str) -> None:
+    value = getattr(auth, name)
+    if value:
+        require_sha256_digest(value, name, suffix="must be a SHA-256 digest when provided")
+
+
 def _validate_optional_digests(auth: Any, names: tuple[str, ...]) -> None:
     for name in names:
-        value = getattr(auth, name)
-        if value:
-            require_sha256_digest(value, name, suffix="must be a SHA-256 digest when provided")
+        _validate_optional_digest(auth, name)
 
 
 def _validate_non_production_flags(auth: Any) -> None:
@@ -369,9 +405,15 @@ def _validate_v2_fields(
         raise ValueError("v2 output_root must be canonical absolute path")
 
 
-def _validate_authorization_header(auth: Any) -> None:
-    if not auth.authorization_id.strip() or not auth.policy_identity.strip():
+def _validate_authorization_identity(auth: Any) -> None:
+    if not auth.authorization_id.strip():
         raise ValueError("authorization identity is required")
+    if not auth.policy_identity.strip():
+        raise ValueError("authorization identity is required")
+
+
+def _validate_authorization_header(auth: Any) -> None:
+    _validate_authorization_identity(auth)
     if auth.scope != "NON_PRODUCTION_PREVIEW":
         raise ValueError("authorization scope must be NON_PRODUCTION_PREVIEW")
     if auth.schema_version not in {"v1", "v2"}:
@@ -409,16 +451,22 @@ def _resolve_field_value(f: dataclasses.Field[Any], kwargs: Mapping[str, Any]) -
     return _resolve_field_default(f)
 
 
-def create_preview_authorization(cls: type[Any], kwargs: Mapping[str, Any]) -> Any:
-    """Validate fields once, compute ``record_digest``, and return a sealed instance."""
+def _validate_create_kwargs(
+    fields: tuple[dataclasses.Field[Any], ...],
+    kwargs: Mapping[str, Any],
+) -> None:
     if "record_digest" in kwargs:
         raise TypeError("PreviewAuthorization.create() got an unexpected keyword argument 'record_digest'")
-    fields = dataclasses.fields(cls)
-    valid_names = {f.name for f in fields if f.name != "record_digest"}
-    unknown = set(kwargs) - valid_names
+    valid_names = {f.name for f in fields} - {"record_digest"}
+    unknown = sorted(set(kwargs) - valid_names)
     if unknown:
-        name = sorted(unknown)[0]
-        raise TypeError(f"PreviewAuthorization.create() got an unexpected keyword argument {name!r}")
+        raise TypeError(f"PreviewAuthorization.create() got an unexpected keyword argument {unknown[0]!r}")
+
+
+def create_preview_authorization(cls: type[Any], kwargs: Mapping[str, Any]) -> Any:
+    """Validate fields once, compute ``record_digest``, and return a sealed instance."""
+    fields = dataclasses.fields(cls)
+    _validate_create_kwargs(fields, kwargs)
     candidate = object.__new__(cls)
     for f in fields:
         object.__setattr__(candidate, f.name, _resolve_field_value(f, kwargs))
@@ -426,29 +474,40 @@ def create_preview_authorization(cls: type[Any], kwargs: Mapping[str, Any]) -> A
     return cls(**kwargs, record_digest=candidate.compute_digest())
 
 
-def _parse_authorization_json(raw_bytes: bytes) -> dict[str, Any]:
+def _decode_json_object(raw_bytes: bytes) -> dict[str, Any]:
     try:
         raw = json.loads(raw_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("preview authorization JSON is invalid") from exc
     if not isinstance(raw, dict):
         raise ValueError("preview authorization must be an object")
-    record = raw["authorization"] if "authorization" in raw else raw
+    return raw
+
+
+def _parse_authorization_json(raw_bytes: bytes) -> dict[str, Any]:
+    raw = _decode_json_object(raw_bytes)
+    record = raw.get("authorization", raw)
     if not isinstance(record, dict):
         raise ValueError("preview authorization record is missing")
     return dict(record)
 
 
+def _coerce_source_pin(item: Any, pin_cls: type[Any]) -> Any:
+    if isinstance(item, pin_cls):
+        return item
+    if isinstance(item, Mapping):
+        return pin_cls(**item)
+    raise ValueError("ordered_source_pins entries must be objects")
+
+
 def _normalize_source_pins(raw_pins: Any, pin_cls: type[Any]) -> tuple[Any, ...]:
-    pins: list[Any] = []
-    for item in raw_pins:
-        if isinstance(item, pin_cls):
-            pins.append(item)
-        elif isinstance(item, Mapping):
-            pins.append(pin_cls(**item))
-        else:
-            raise ValueError("ordered_source_pins entries must be objects")
-    return tuple(pins)
+    return tuple(_coerce_source_pin(item, pin_cls) for item in raw_pins)
+
+
+def _coerce_list_field_to_tuple(record: dict[str, Any], field_name: str) -> None:
+    value = record.get(field_name)
+    if isinstance(value, list):
+        record[field_name] = tuple(value)
 
 
 def _normalize_v2_record_sequences(record: dict[str, Any], *, pin_cls: type[Any]) -> None:
@@ -456,19 +515,45 @@ def _normalize_v2_record_sequences(record: dict[str, Any], *, pin_cls: type[Any]
     if isinstance(raw_pins, (list, tuple)):
         record["ordered_source_pins"] = _normalize_source_pins(raw_pins, pin_cls)
     for seq_field in _V2_PIN_LIST_FIELDS:
-        if isinstance(record.get(seq_field), list):
-            record[seq_field] = tuple(record[seq_field])
+        _coerce_list_field_to_tuple(record, seq_field)
+
+
+def _require_record_digest_field(record: Mapping[str, Any]) -> None:
+    value = record.get("record_digest")
+    if not isinstance(value, str):
+        raise ValueError("preview authorization record_digest is required")
+    if not value:
+        raise ValueError("preview authorization record_digest is required")
+
+
+def _require_output_root_field(record: Mapping[str, Any]) -> str:
+    value = record.get("output_root")
+    if not isinstance(value, str):
+        raise ValueError("preview authorization output_root is required")
+    if not value.strip():
+        raise ValueError("preview authorization output_root is required")
+    return value
 
 
 def _normalize_authorization_record(record: dict[str, Any], *, pin_cls: type[Any]) -> dict[str, Any]:
-    if not isinstance(record.get("record_digest"), str) or not record["record_digest"]:
-        raise ValueError("preview authorization record_digest is required")
-    raw_output_root = record.get("output_root")
-    if not isinstance(raw_output_root, str) or not raw_output_root.strip():
-        raise ValueError("preview authorization output_root is required")
-    record["output_root"] = Path(raw_output_root)
+    _require_record_digest_field(record)
+    record["output_root"] = Path(_require_output_root_field(record))
     _normalize_v2_record_sequences(record, pin_cls=pin_cls)
     return record
+
+
+def _validate_expected_output_root(expected_output_root: Any) -> None:
+    if not isinstance(expected_output_root, Path):
+        raise ValueError("expected_output_root must be an absolute Path")
+    if not expected_output_root.is_absolute():
+        raise ValueError("expected_output_root must be an absolute Path")
+
+
+def _construct_authorization(cls: type[Any], record: Mapping[str, Any]) -> Any:
+    try:
+        return cls(**record)
+    except TypeError as exc:
+        raise ValueError(f"invalid preview authorization fields: {exc}") from exc
 
 
 def load_preview_authorization_file(
@@ -479,18 +564,14 @@ def load_preview_authorization_file(
     pin_cls: type[Any],
 ) -> Any:
     """Load and digest-verify a sealed preview authorization file without following symlinks."""
-    if not isinstance(expected_output_root, Path) or not expected_output_root.is_absolute():
-        raise ValueError("expected_output_root must be an absolute Path")
+    _validate_expected_output_root(expected_output_root)
     target = Path(path)
     reject_symlink_ancestors(target, label="preview authorization")
     fd = _open_nofollow_readonly(target, label="preview authorization")
     assert fd is not None
     raw_bytes = _read_regular_fd(fd, target, label="preview authorization")
     record = _normalize_authorization_record(_parse_authorization_json(raw_bytes), pin_cls=pin_cls)
-    try:
-        auth = cls(**record)
-    except TypeError as exc:
-        raise ValueError(f"invalid preview authorization fields: {exc}") from exc
+    auth = _construct_authorization(cls, record)
     if auth.output_root != expected_output_root:
         raise ValueError("preview authorization output root mismatch")
     return auth
