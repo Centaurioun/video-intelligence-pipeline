@@ -25,11 +25,18 @@ def _copy_minimal_repo(
     test_files: list[str],
     modules: list[dict],
     dedicated_workflows: dict | None = None,
+    *,
+    excluded_prefixes: list[str] | None = None,
+    out_of_scope_roots: dict[str, str] | None = None,
+    shards: dict[str, dict] | None = None,
 ) -> tuple[Path, Path]:
     for rel in test_files:
         target = tmp_path / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("def test_placeholder():\n    assert True\n", encoding="utf-8")
+
+    if excluded_prefixes is None:
+        (tmp_path / "tests/gate3").mkdir(parents=True, exist_ok=True)
 
     manifest_path = tmp_path / "docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -38,15 +45,19 @@ def _copy_minimal_repo(
         "lane_id": "active-synthetic-regressions",
         "owner_repository": "Centaurioun/video-intelligence-pipeline",
         "python_versions": ["3.11", "3.14"],
-        "excluded_prefixes": ["tests/gate3/"],
+        "excluded_prefixes": excluded_prefixes if excluded_prefixes is not None else ["tests/gate3/"],
         "tiers": {tier: {"description": tier} for tier in VALID_TIERS},
-        "shards": {
+        "shards": shards
+        if shards is not None
+        else {
             "fast-shard": {"tier": "linux-synthetic-fast"},
             "media-shard": {"tier": "linux-synthetic-media"},
         },
         "dedicated_workflows": dedicated_workflows or {},
         "modules": modules,
     }
+    if out_of_scope_roots is not None:
+        payload["out_of_scope_roots"] = out_of_scope_roots
     manifest_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return tmp_path, manifest_path
 
@@ -158,6 +169,122 @@ def test_manifest_structural_violations_fail_closed(
     errors, _ = audit_manifest(repo, manifest_path)
     for expected in expected_substrings:
         assert any(expected in err for err in errors), f"Missing {expected!r} in {errors}"
+
+
+@pytest.mark.parametrize(
+    ("repo_kwargs", "expected_substrings"),
+    [
+        (
+            {
+                "shards": {
+                    "fast-shard": {
+                        "tier": "linux-synthetic-fast",
+                        "description": "tests/adversarial, (tests/vip_fvs/unit).",
+                    },
+                    "media-shard": {
+                        "tier": "linux-synthetic-media",
+                        "description": "tests/vip_fvs/integration.",
+                    },
+                },
+            },
+            ["shard 'fast-shard' description references missing path: tests/adversarial"],
+        ),
+        (
+            {
+                "excluded_prefixes": ["tests/missing_parked/"],
+            },
+            ["excluded_prefixes references missing path: tests/missing_parked/"],
+        ),
+        (
+            {
+                "out_of_scope_roots": {
+                    "experiments/missing_root/tests/": "Non-existent out-of-scope test root.",
+                },
+            },
+            ["out_of_scope_roots references missing path: experiments/missing_root/tests/"],
+        ),
+        (
+            {
+                "dedicated_workflows": {
+                    ".github/workflows/gate0-broad.yml": {
+                        "covered_prefix": "tests/missing_gate0/",
+                        "expected_command": "python -m pytest -q tests/gate0",
+                    }
+                },
+            },
+            [
+                "dedicated workflow '.github/workflows/gate0-broad.yml' covered_prefix "
+                "references missing path: tests/missing_gate0/"
+            ],
+        ),
+    ],
+    ids=[
+        "missing_shard_description_dir",
+        "missing_excluded_prefix_dir",
+        "missing_out_of_scope_root_dir",
+        "missing_dedicated_workflow_covered_prefix",
+    ],
+)
+def test_manifest_missing_metadata_paths_fail_closed(
+    tmp_path: Path,
+    repo_kwargs: dict,
+    expected_substrings: list[str],
+) -> None:
+    if "dedicated_workflows" in repo_kwargs:
+        wf_file = tmp_path / ".github/workflows/gate0-broad.yml"
+        wf_file.parent.mkdir(parents=True, exist_ok=True)
+        wf_file.write_text("run: python -m pytest -q tests/gate0\n", encoding="utf-8")
+
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=["tests/vip_fvs/unit/test_alpha.py", "tests/vip_fvs/integration/test_media.py"],
+        modules=_base_valid_modules(),
+        **repo_kwargs,
+    )
+    errors, _ = audit_manifest(repo, manifest_path)
+    for expected in expected_substrings:
+        assert any(expected in err for err in errors), f"Missing {expected!r} in {errors}"
+
+    shard_errors, shard_paths = list_shard_modules(repo, manifest_path, "fast-shard")
+    assert shard_paths == []
+    for expected in expected_substrings:
+        assert any(expected in err for err in shard_errors), f"Missing {expected!r} in {shard_errors}"
+
+
+def test_manifest_valid_metadata_paths_pass(tmp_path: Path) -> None:
+    (tmp_path / "experiments/local_exp/tests").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "tests/gate0").mkdir(parents=True, exist_ok=True)
+    wf_file = tmp_path / ".github/workflows/gate0-broad.yml"
+    wf_file.parent.mkdir(parents=True, exist_ok=True)
+    wf_file.write_text("run: python -m pytest -q tests/gate0\n", encoding="utf-8")
+
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=["tests/vip_fvs/unit/test_alpha.py", "tests/vip_fvs/integration/test_media.py"],
+        modules=_base_valid_modules(),
+        out_of_scope_roots={"experiments/local_exp/tests/": "Valid out-of-scope root."},
+        shards={
+            "fast-shard": {
+                "tier": "linux-synthetic-fast",
+                "description": "Covers (tests/vip_fvs/unit), and tests/vip_fvs/unit/test_alpha.py.",
+            },
+            "media-shard": {
+                "tier": "linux-synthetic-media",
+                "description": "Covers tests/vip_fvs/integration.",
+            },
+        },
+        dedicated_workflows={
+            ".github/workflows/gate0-broad.yml": {
+                "covered_prefix": "tests/gate0/",
+                "expected_command": "python -m pytest -q tests/gate0",
+            }
+        },
+    )
+    errors, _ = audit_manifest(repo, manifest_path)
+    assert errors == []
+    shard_errors, shard_paths = list_shard_modules(repo, manifest_path, "fast-shard")
+    assert shard_errors == []
+    assert shard_paths == ["tests/vip_fvs/unit/test_alpha.py"]
 
 
 @pytest.mark.parametrize(

@@ -43,12 +43,67 @@ def check_header(payload: dict[str, Any], errors: list[str]) -> None:
     errors.extend(f"missing required top-level key: {key}" for key in missing_keys)
 
 
-def parse_excluded_prefixes(payload: dict[str, Any], errors: list[str]) -> tuple[str, ...]:
+_TOKEN_STRIP_CHARS = ".,;:()[]{}'\"`"
+
+
+def _extract_tests_path_tokens(description: str) -> list[str]:
+    tokens: list[str] = []
+    for raw_token in description.split():
+        cleaned = raw_token.strip(_TOKEN_STRIP_CHARS)
+        if cleaned.startswith("tests/") and len(cleaned) > len("tests/"):
+            tokens.append(cleaned)
+    return tokens
+
+
+def _check_repo_path_exists(
+    repo_root: Path,
+    rel_path: str,
+    label: str,
+    errors: list[str],
+) -> bool:
+    rel = Path(rel_path)
+    if rel.is_absolute() or ".." in rel.parts:
+        errors.append(f"{label} must be a repository-relative path without traversal: {rel_path}")
+        return False
+    if not (repo_root / rel).exists():
+        errors.append(f"{label} references missing path: {rel_path}")
+        return False
+    return True
+
+
+def parse_excluded_prefixes(
+    repo_root: Path,
+    payload: dict[str, Any],
+    errors: list[str],
+) -> tuple[str, ...]:
     excluded_raw = payload.get("excluded_prefixes")
     if isinstance(excluded_raw, list) and all(is_nonempty_str(item) for item in excluded_raw):
+        for prefix in excluded_raw:
+            _check_repo_path_exists(repo_root, prefix, "excluded_prefixes", errors)
         return tuple(excluded_raw)
     errors.append("excluded_prefixes must be a list of non-empty strings")
     return ("tests/gate3/",)
+
+
+def parse_out_of_scope_roots(
+    repo_root: Path,
+    payload: dict[str, Any],
+    errors: list[str],
+) -> dict[str, str]:
+    if "out_of_scope_roots" not in payload:
+        return {}
+    roots_raw = payload.get("out_of_scope_roots")
+    if not isinstance(roots_raw, dict):
+        errors.append("out_of_scope_roots must be a JSON object")
+        return {}
+    valid_roots: dict[str, str] = {}
+    for root_rel, rationale in roots_raw.items():
+        if not is_nonempty_str(root_rel) or not is_nonempty_str(rationale):
+            errors.append(f"out_of_scope_roots entry {root_rel!r} requires a non-empty path and rationale")
+            continue
+        if _check_repo_path_exists(repo_root, root_rel, "out_of_scope_roots", errors):
+            valid_roots[root_rel] = rationale
+    return valid_roots
 
 
 def _extract_shard_tier(shard_id: str, shard_def: Any, errors: list[str]) -> str | None:
@@ -59,7 +114,26 @@ def _extract_shard_tier(shard_id: str, shard_def: Any, errors: list[str]) -> str
     return None
 
 
-def parse_shards(payload: dict[str, Any], errors: list[str]) -> dict[str, str]:
+def _check_shard_description_paths(
+    repo_root: Path,
+    shard_id: str,
+    shard_def: Any,
+    errors: list[str],
+) -> None:
+    if not isinstance(shard_def, dict):
+        return
+    description = shard_def.get("description")
+    if not isinstance(description, str):
+        return
+    for rel_path in _extract_tests_path_tokens(description):
+        _check_repo_path_exists(repo_root, rel_path, f"shard {shard_id!r} description", errors)
+
+
+def parse_shards(
+    repo_root: Path,
+    payload: dict[str, Any],
+    errors: list[str],
+) -> dict[str, str]:
     shards_raw = payload.get("shards")
     if not isinstance(shards_raw, dict) or not shards_raw:
         errors.append("shards must be a non-empty JSON object mapping shard_id -> definition")
@@ -67,6 +141,7 @@ def parse_shards(payload: dict[str, Any], errors: list[str]) -> dict[str, str]:
     valid_shards: dict[str, str] = {}
     for shard_id, shard_def in shards_raw.items():
         tier = _extract_shard_tier(shard_id, shard_def, errors)
+        _check_shard_description_paths(repo_root, shard_id, shard_def, errors)
         if tier is not None:
             valid_shards[shard_id] = tier
     return valid_shards
@@ -102,6 +177,7 @@ def _validate_dedicated_workflow_entry(
     if not is_nonempty_str(prefix) or not is_nonempty_str(expected_cmd):
         errors.append(f"dedicated workflow {wf_rel!r} requires covered_prefix and expected_command")
         return None
+    _check_repo_path_exists(repo_root, prefix, f"dedicated workflow {wf_rel!r} covered_prefix", errors)
     if not _check_workflow_command(repo_root, wf_rel, expected_cmd, errors):
         return None
     return prefix

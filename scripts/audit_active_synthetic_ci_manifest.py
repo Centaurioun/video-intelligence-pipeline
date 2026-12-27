@@ -25,6 +25,7 @@ from _active_synthetic_ci_manifest_rules import (
     has_prefix,
     parse_dedicated_workflows,
     parse_excluded_prefixes,
+    parse_out_of_scope_roots,
     parse_shards,
 )
 
@@ -93,8 +94,9 @@ def _audit_loaded_manifest(
         return errors, summary, None
 
     check_header(payload, errors)
-    excluded_prefixes = parse_excluded_prefixes(payload, errors)
-    valid_shards = parse_shards(payload, errors)
+    excluded_prefixes = parse_excluded_prefixes(repo_root, payload, errors)
+    parse_out_of_scope_roots(repo_root, payload, errors)
+    valid_shards = parse_shards(repo_root, payload, errors)
     summary["shard_counts"] = {shard_id: 0 for shard_id in valid_shards}
     valid_workflows = parse_dedicated_workflows(repo_root, payload, errors)
 
