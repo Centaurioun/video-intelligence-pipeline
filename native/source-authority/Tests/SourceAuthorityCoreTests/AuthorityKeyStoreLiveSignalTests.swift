@@ -4,13 +4,20 @@ import Foundation
 import Testing
 @testable import SourceAuthorityCore
 
+#if DEBUG
+private let isDebugBuild = true
+#else
+private let isDebugBuild = false
+#endif
+
 /// Isolated child-process Darwin regression test exercising real live `sigaction` installation
 /// and cross-process `SIGTERM` delivery after synthetic permanent-key creation, without
 /// contaminating the Swift Testing runner's signal mask or dispositions and without creating
 /// a real Secure Enclave key or claiming `/dev/tty` `fgets` `EINTR` coverage.
 @Suite(.serialized)
 struct AuthorityKeyStoreLiveSignalTests {
-    @Test func liveDarwinSigtermInIsolatedChildRollsBackKeyAndRestoresHandlers() throws {
+    @Test(.enabled(if: isDebugBuild, "EnrollmentSignalProbe requires a DEBUG build for @testable import SourceAuthorityCore"))
+    func liveDarwinSigtermInIsolatedChildRollsBackKeyAndRestoresHandlers() throws {
         let probeURL = try #require(
             LiveSignalProbeSession.locateExecutable(),
             "EnrollmentSignalProbe helper executable not found beside test bundle"

@@ -20,5 +20,9 @@ let package = Package(
             name: "SourceAuthorityCoreTests",
             dependencies: ["SourceAuthorityCore", "EnrollmentSignalProbe"]
         ),
+        .testTarget(
+            name: "SourceAuthorityExecutableTests",
+            dependencies: ["SourceAuthority"]
+        ),
     ]
 )
