@@ -212,12 +212,15 @@ def test_real_probe_passes_contract_show_entries_projection(tmp_path):
     entries_value = argv[argv.index("-show_entries") + 1]
     assert entries_value == PROBE_SHOW_ENTRIES
     for token in (
-        "stream=index,codec_type,time_base,duration_ts,avg_frame_rate,r_frame_rate,nb_frames,codec_name,width,height",
+        "stream=index,id,codec_type,time_base,duration_ts,codec_name,width,height",
         "format=format_name,duration,size,bit_rate",
         "frame=stream_index,best_effort_timestamp,pts,pkt_pts,pkt_dts",
         "packet=stream_index,pts,dts",
     ):
         assert token in entries_value
+    assert "r_frame_rate" not in entries_value
+    assert "avg_frame_rate" not in entries_value
+    assert "nb_frames" not in entries_value
 
 
 def test_real_probe_single_byte_toctou_between_pre_and_post_probe_refuses(tmp_path):

@@ -322,8 +322,7 @@ def test_projected_ffprobe_payload_preserves_duplicate_pts_under_legacy_and_ffpr
     ]
     common = {
         "streams": [{
-            "index": 0, "codec_type": "video", "time_base": "1/1000", "duration_ts": 3000,
-            "avg_frame_rate": "30/1", "r_frame_rate": "30/1", "nb_frames": "4",
+            "index": 0, "id": "0x1", "codec_type": "video", "time_base": "1/1000", "duration_ts": 3000,
             "codec_name": "h264", "width": 1920, "height": 1080,
         }],
         "format": {"format_name": "mov,mp4", "duration": "3.0", "size": "1024", "bit_rate": "2730"},

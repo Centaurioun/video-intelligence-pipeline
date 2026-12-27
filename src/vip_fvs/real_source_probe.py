@@ -22,7 +22,7 @@ from ._streaming_digest import stream_file_sha256
 
 DEFAULT_PROBE_TIMEOUT_SECONDS = 600.0
 PROBE_SHOW_ENTRIES = (
-    "stream=index,codec_type,time_base,duration_ts,avg_frame_rate,r_frame_rate,nb_frames,codec_name,width,height:"
+    "stream=index,id,codec_type,time_base,duration_ts,codec_name,width,height:"
     "format=format_name,duration,size,bit_rate:"
     "frame=stream_index,best_effort_timestamp,pts,pkt_pts,pkt_dts:"
     "packet=stream_index,pts,dts"
