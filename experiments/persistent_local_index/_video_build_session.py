@@ -73,16 +73,24 @@ class _StagedVideoWindow:
     prepared: PreparedVideoWindow
 
 
-def _validated_vector_bytes(vector: np.ndarray, space: Mapping[str, object]) -> bytes:
+def _ensure_float32_array(vector: np.ndarray) -> np.ndarray:
     arr = np.asarray(vector)
     if arr.dtype.kind != "f" or arr.dtype.itemsize != 4:
         raise ValueError("VIDEO_VECTOR_MUST_BE_FLOAT32")
-    private = np.array(arr, dtype="<f4", order="C", copy=True)
+    return np.array(arr, dtype="<f4", order="C", copy=True)
+
+
+def _check_unit_norm(private: np.ndarray, tolerance: float) -> None:
+    norm = float(np.linalg.norm(private.astype(np.float64)))
+    if norm == 0 or abs(norm - 1.0) > tolerance:
+        raise ValueError("VIDEO_VECTOR_NORM_INVALID")
+
+
+def _validated_vector_bytes(vector: np.ndarray, space: Mapping[str, object]) -> bytes:
+    private = _ensure_float32_array(vector)
     if private.shape != (space["dimension"],) or not np.isfinite(private).all():
         raise ValueError("VIDEO_VECTOR_SHAPE_OR_FINITE_INVALID")
-    norm = float(np.linalg.norm(private.astype(np.float64)))
-    if norm == 0 or abs(norm - 1.0) > space["normalization_tolerance"]:
-        raise ValueError("VIDEO_VECTOR_NORM_INVALID")
+    _check_unit_norm(private, space["normalization_tolerance"])
     return private.tobytes(order="C")
 
 
@@ -100,6 +108,22 @@ def _validated_metadata(
     return canonical_json_bytes(metadata)
 
 
+def _validated_occurrence_bindings(
+    occurrences: Sequence[Mapping[str, object]], expected_bindings: Sequence[Mapping[str, object]]
+) -> tuple[dict[str, object], ...]:
+    from persistent_local_index import video_persistence as vp
+
+    actual = tuple(
+        vp._exact_object(value, vp._BINDING_FIELDS, "VIDEO_OCCURRENCE_BINDING") for value in occurrences
+    )
+    wanted = tuple(dict(binding) for binding in expected_bindings)
+    if sorted(actual, key=lambda x: x["occurrence_id"]) != sorted(
+        wanted, key=lambda x: x["occurrence_id"]
+    ):
+        raise ValueError("VIDEO_WINDOW_OCCURRENCE_BINDINGS_MISMATCH")
+    return actual
+
+
 def prepare_video_window(store: object, item: VideoWindowInput) -> PreparedVideoWindow:
     """Validate and serialize a single video window against VideoStore's O(1) index."""
     from persistent_local_index import video_persistence as vp
@@ -110,14 +134,7 @@ def prepare_video_window(store: object, item: VideoWindowInput) -> PreparedVideo
     if expected is None:
         raise ValueError("VIDEO_WINDOW_NOT_EXPECTED")
     metadata_bytes = _validated_metadata(item.window, expected, window_record["frames"], fingerprint)
-    actual_bindings = tuple(
-        vp._exact_object(value, vp._BINDING_FIELDS, "VIDEO_OCCURRENCE_BINDING") for value in item.occurrences
-    )
-    wanted_bindings = tuple(dict(binding) for binding in expected["occurrence_bindings"])
-    if sorted(actual_bindings, key=lambda x: x["occurrence_id"]) != sorted(
-        wanted_bindings, key=lambda x: x["occurrence_id"]
-    ):
-        raise ValueError("VIDEO_WINDOW_OCCURRENCE_BINDINGS_MISMATCH")
+    actual_bindings = _validated_occurrence_bindings(item.occurrences, expected["occurrence_bindings"])
     vector_bytes = _validated_vector_bytes(item.vector, store.identity.space)
     return PreparedVideoWindow(
         fingerprint=fingerprint,
@@ -133,6 +150,21 @@ def prepare_video_window(store: object, item: VideoWindowInput) -> PreparedVideo
         evidence_scope=item.receipt.evidence_scope,
         retained_frame_count=item.receipt.retained_frame_count,
     )
+
+
+def _mark_completed_occurrences(
+    conn: sqlite3.Connection,
+    last_ordinals: Mapping[str, int],
+    row_id: int,
+    bindings: Sequence[Mapping[str, object]],
+) -> None:
+    for binding in bindings:
+        if row_id == last_ordinals[binding["occurrence_id"]]:
+            conn.execute(
+                "UPDATE video_execution_outcomes SET status='COMMITTED' "
+                "WHERE subject_kind='OCCURRENCE' AND subject_id=?",
+                (binding["occurrence_id"],),
+            )
 
 
 def _insert_staged_window(
@@ -171,14 +203,7 @@ def _insert_staged_window(
         "UPDATE video_execution_outcomes SET status='COMMITTED',vector_row_id=? WHERE outcome_ordinal=?",
         (row_id, staged.outcome_ordinal),
     )
-    last_ordinals = store.last_expected_ordinal_by_occurrence
-    for binding in item.actual_bindings:
-        if row_id == last_ordinals[binding["occurrence_id"]]:
-            conn.execute(
-                "UPDATE video_execution_outcomes SET status='COMMITTED' "
-                "WHERE subject_kind='OCCURRENCE' AND subject_id=?",
-                (binding["occurrence_id"],),
-            )
+    _mark_completed_occurrences(conn, store.last_expected_ordinal_by_occurrence, row_id, item.actual_bindings)
 
 
 def _verify_unresolved_commit(
@@ -233,6 +258,32 @@ def maybe_passive_wal_checkpoint(store: object, threshold_bytes: int) -> bool:
     return True
 
 
+def _invoke_fault_hook(store: object, stage: str) -> None:
+    hook = getattr(store, "fault_hook", None)
+    if hook is not None:
+        hook(stage)
+
+
+def _validate_pending_window(
+    conn: sqlite3.Connection,
+    staged_fingerprints: set[str],
+    prepared: PreparedVideoWindow,
+    next_row_id: int,
+) -> int:
+    if prepared.fingerprint in staged_fingerprints:
+        raise ValueError("VIDEO_WINDOW_OUTCOME_NOT_PENDING")
+    outcome = conn.execute(
+        "SELECT outcome_ordinal FROM video_execution_outcomes "
+        "WHERE subject_kind='WINDOW' AND subject_id=? AND status='PENDING'",
+        (prepared.fingerprint,),
+    ).fetchone()
+    if outcome is None:
+        raise ValueError("VIDEO_WINDOW_OUTCOME_NOT_PENDING")
+    if prepared.expected_ordinal != next_row_id:
+        raise ValueError("VIDEO_WINDOW_OUT_OF_ORDER")
+    return int(outcome[0])
+
+
 def _require_positive_int(value: object, label: str) -> int:
     if type(value) is not int or value < 1:
         raise ValueError(f"{label}_INVALID")
@@ -281,6 +332,16 @@ class VideoBuildSession:
             or self._staged_bytes >= self._max_vector_bytes
         )
 
+    def _clear_buffer(self) -> None:
+        self._staged.clear()
+        self._staged_fingerprints.clear()
+        self._staged_bytes = 0
+
+    def _detach_from_store(self) -> None:
+        if self._store._active_build_session is self:
+            self._store._active_build_session = None
+        self._entered = False
+
     def __enter__(self) -> "VideoBuildSession":
         from persistent_local_index import video_persistence as vp
 
@@ -303,9 +364,7 @@ class VideoBuildSession:
             return
         leftover = bool(self._staged)
         self._close_handle()
-        if self._store._active_build_session is self:
-            self._store._active_build_session = None
-        self._entered = False
+        self._detach_from_store()
         if leftover:
             self._store._has_unflushed_exit_buffer = True
 
@@ -318,13 +377,9 @@ class VideoBuildSession:
 
     def discard(self) -> None:
         """Discard uncommitted buffered windows and close the open vector handle."""
-        self._staged.clear()
-        self._staged_fingerprints.clear()
-        self._staged_bytes = 0
+        self._clear_buffer()
         self._close_handle()
-        if self._store._active_build_session is self:
-            self._store._active_build_session = None
-        self._entered = False
+        self._detach_from_store()
 
     def _require_open(self) -> sqlite3.Connection:
         from persistent_local_index import video_persistence as vp
@@ -334,6 +389,25 @@ class VideoBuildSession:
         conn = self._store.require_writer()
         vp._read_finalization_intent(self._store)
         return conn
+
+    def _prepare_flush_state(self, conn: sqlite3.Connection) -> tuple[int, int]:
+        from persistent_local_index import video_persistence as vp
+
+        committed_rows, committed_bytes = vp._video_committed_counts(conn)
+        vp._require_video_geometry(committed_rows, committed_bytes, self._row_width)
+        if self._store.paths.vectors.stat().st_size != committed_bytes:
+            raise ValueError("VIDEO_VECTOR_LENGTH_REQUIRES_RECOVERY")
+        if self._staged[0].row_id != committed_rows:
+            raise ValueError("VIDEO_WINDOW_OUT_OF_ORDER")
+        return committed_rows, committed_bytes
+
+    def _write_and_fsync_vectors(self) -> int:
+        payload = b"".join(item.prepared.vector_bytes for item in self._staged)
+        self._vector_handle.write(payload)
+        self._vector_handle.flush()
+        os.fsync(self._vector_handle.fileno())
+        _invoke_fault_hook(self._store, "vector_fsynced")
+        return len(payload)
 
     def stage(
         self,
@@ -357,23 +431,11 @@ class VideoBuildSession:
             "COMMITTED_VECTOR_BYTES",
             minimum=0,
         )
-        if prepared.fingerprint in self._staged_fingerprints:
-            raise ValueError("VIDEO_WINDOW_OUTCOME_NOT_PENDING")
-        outcome = conn.execute(
-            "SELECT outcome_ordinal FROM video_execution_outcomes "
-            "WHERE subject_kind='WINDOW' AND subject_id=? AND status='PENDING'",
-            (prepared.fingerprint,),
-        ).fetchone()
-        if outcome is None:
-            raise ValueError("VIDEO_WINDOW_OUTCOME_NOT_PENDING")
-        if prepared.expected_ordinal != next_row_id:
-            raise ValueError("VIDEO_WINDOW_OUT_OF_ORDER")
-        self._staged.append(_StagedVideoWindow(next_row_id, int(outcome[0]), prepared))
+        outcome_ordinal = _validate_pending_window(conn, self._staged_fingerprints, prepared, next_row_id)
+        self._staged.append(_StagedVideoWindow(next_row_id, outcome_ordinal, prepared))
         self._staged_fingerprints.add(prepared.fingerprint)
         self._staged_bytes += len(prepared.vector_bytes)
-        if self.should_flush:
-            return self.flush()
-        return []
+        return self.flush() if self.should_flush else []
 
     def flush(self) -> list[str]:
         """Durably commit all buffered windows in one segment barrier and return their fingerprints."""
@@ -382,28 +444,14 @@ class VideoBuildSession:
         conn = self._require_open()
         if not self._staged:
             return []
-        committed_rows, committed_bytes = vp._video_committed_counts(conn)
-        vp._require_video_geometry(committed_rows, committed_bytes, self._row_width)
-        if self._store.paths.vectors.stat().st_size != committed_bytes:
-            raise ValueError("VIDEO_VECTOR_LENGTH_REQUIRES_RECOVERY")
-        if self._staged[0].row_id != committed_rows:
-            raise ValueError("VIDEO_WINDOW_OUT_OF_ORDER")
-        payload = b"".join(item.prepared.vector_bytes for item in self._staged)
-        self._vector_handle.write(payload)
-        self._vector_handle.flush()
-        os.fsync(self._vector_handle.fileno())
-        fault_hook = getattr(self._store, "fault_hook", None)
-        if fault_hook is not None:
-            fault_hook("vector_fsynced")
+        committed_rows, committed_bytes = self._prepare_flush_state(conn)
+        written_bytes = self._write_and_fsync_vectors()
         new_rows = committed_rows + len(self._staged)
-        new_bytes = committed_bytes + len(payload)
+        new_bytes = committed_bytes + written_bytes
         _commit_staged_sqlite(self._store, self._staged, new_rows, new_bytes)
-        if fault_hook is not None:
-            fault_hook("sqlite_committed")
+        _invoke_fault_hook(self._store, "sqlite_committed")
         maybe_passive_wal_checkpoint(self._store, self.wal_checkpoint_threshold_bytes)
         vp._write_committed_mirror(self._store.paths, self._store.identity, new_rows, new_bytes)
         committed_fingerprints = [item.prepared.fingerprint for item in self._staged]
-        self._staged.clear()
-        self._staged_fingerprints.clear()
-        self._staged_bytes = 0
+        self._clear_buffer()
         return committed_fingerprints

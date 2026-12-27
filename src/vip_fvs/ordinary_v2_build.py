@@ -1415,6 +1415,40 @@ class _OrdinaryV2BuildWorkerResult:
     binding: object
 
 
+def _next_encoded_chunk(
+    windows: Sequence[object], ordinal: int, remaining_budget: int, batch_size: int = 16
+) -> tuple[object, ...]:
+    if remaining_budget <= 0:
+        raise OrdinaryV2BuildDenied("BUILD_ENCODED_INPUT_BUDGET_EXCEEDED")
+    chunk_size = min(batch_size, len(windows) - ordinal, remaining_budget)
+    return tuple(windows[ordinal:ordinal + chunk_size])
+
+
+def _stage_encoded_chunk(
+    build_session: object,
+    chunk: Sequence[object],
+    batch: object,
+    expected_slice: Sequence[dict[str, object]],
+) -> None:
+    if len(batch.receipts) != len(chunk) or batch.vectors.shape[0] != len(chunk):
+        raise OrdinaryV2BuildDenied("FIXTURE_ENCODER_RETURN_CONTRACT_INVALID")
+    for offset, window in enumerate(chunk):
+        build_session.stage(
+            window, batch.receipts[offset], expected_slice[offset]["occurrence_bindings"], batch.vectors[offset]
+        )
+
+
+def _streaming_revision_inventory(paths: object) -> dict[str, str]:
+    from persistent_local_index.video_persistence import sha256_file_streaming
+
+    return {
+        "manifest": sha256_file_streaming(paths.manifest),
+        "database": sha256_file_streaming(paths.database),
+        "vectors": sha256_file_streaming(paths.vectors),
+        "seal": sha256_file_streaming(paths.seal_receipt),
+    }
+
+
 def _build_prepared_video_revision(
     *, model_root: str | Path, direct_identity: object, profiles: Sequence[object],
     release: object, reservation: object, binding: object, expected_scope: object,
@@ -1425,7 +1459,7 @@ def _build_prepared_video_revision(
     from persistent_local_index.video_persistence import (
         VideoBuildSession, VideoBuildSpec, begin_video_finalization,
         build_video_identity, open_video_revision, resume_video_finalization,
-        sha256_file_streaming, video_revision_paths,
+        video_revision_paths,
     )
     from .eg2_candidate_identity import _ordinary_v2_build_test_scope, ordinary_v2_build_loader_scope
     from .eg2_model_loader import load_controlled_local_eg2_runtime
@@ -1556,7 +1590,6 @@ def _build_prepared_video_revision(
     )
     validate_binding = (_validate_ordinary_v2_build_binding_for_test if test_fixture
                         else validate_ordinary_v2_build_binding)
-    encode_batch_size = 16
     with open_video_revision(paths, workload, create=True) as store:
         with VideoBuildSession(store) as build_session:
             ordinal = 0
@@ -1566,11 +1599,9 @@ def _build_prepared_video_revision(
                     binding, expected_digest=binding.sha256, expected_values=expected_scope.to_dict(),
                     release=release, reservation=reservation, now_utc=datetime.now(timezone.utc),
                 )
-                remaining_budget = expected_scope.max_encoded_inputs - encoded_input_debits
-                if remaining_budget <= 0:
-                    raise OrdinaryV2BuildDenied("BUILD_ENCODED_INPUT_BUDGET_EXCEEDED")
-                chunk_size = min(encode_batch_size, len(windows) - ordinal, remaining_budget)
-                chunk = tuple(windows[ordinal:ordinal + chunk_size])
+                chunk = _next_encoded_chunk(
+                    windows, ordinal, expected_scope.max_encoded_inputs - encoded_input_debits
+                )
                 # Debit before invocation. A failed encode remains an attempted input.
                 encoded_input_debits += len(chunk)
                 batch = video_runtime.encode_video_windows(chunk)
@@ -1579,13 +1610,9 @@ def _build_prepared_video_revision(
                     binding, expected_digest=binding.sha256, expected_values=expected_scope.to_dict(),
                     release=release, reservation=reservation, now_utc=datetime.now(timezone.utc),
                 )
-                if len(batch.receipts) != len(chunk) or batch.vectors.shape[0] != len(chunk):
-                    raise OrdinaryV2BuildDenied("FIXTURE_ENCODER_RETURN_CONTRACT_INVALID")
-                for offset, window in enumerate(chunk):
-                    expected = workload.expected_coverage[ordinal + offset]
-                    build_session.stage(
-                        window, batch.receipts[offset], expected["occurrence_bindings"], batch.vectors[offset]
-                    )
+                _stage_encoded_chunk(
+                    build_session, chunk, batch, workload.expected_coverage[ordinal:ordinal + len(chunk)]
+                )
                 ordinal += len(chunk)
                 sample_budget(paths)
             build_session.flush()
@@ -1601,12 +1628,7 @@ def _build_prepared_video_revision(
         binding, expected_digest=binding.sha256, expected_values=expected_scope.to_dict(),
         release=release, reservation=reservation, now_utc=datetime.now(timezone.utc),
     )
-    inventory = {
-        "manifest": sha256_file_streaming(paths.manifest),
-        "database": sha256_file_streaming(paths.database),
-        "vectors": sha256_file_streaming(paths.vectors),
-        "seal": sha256_file_streaming(paths.seal_receipt),
-    }
+    inventory = _streaming_revision_inventory(paths)
     output_inventory_sha256 = hashlib.sha256(canonical_bytes(inventory)).hexdigest()
     reservation_raw = Path(reservation.record_path).read_bytes()
     claim_raw = Path(reservation.record_path).with_name(

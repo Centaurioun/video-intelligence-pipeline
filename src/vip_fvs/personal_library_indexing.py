@@ -278,24 +278,38 @@ def execute_video_index_job(
                     unit.occurrence_bindings,
                     np.asarray(vector, dtype=np.float32),
                 )
-                for fingerprint in flushed:
-                    job_store.checkpoint(
-                        job_id,
-                        fingerprint,
-                        artifact_ref=references[fingerprint],
-                    )
-                    committed.add(fingerprint)
-        for fingerprint in build_session.flush():
-            job_store.checkpoint(
-                job_id,
-                fingerprint,
-                artifact_ref=references[fingerprint],
-            )
-            committed.add(fingerprint)
+                committed.update(_record_committed_fingerprints(job_store, job_id, references, flushed))
+        committed.update(_record_committed_fingerprints(job_store, job_id, references, build_session.flush()))
 
     job = job_store.get(job_id)
     if job.completed_units != job.total_units:
         raise IndexingError("INDEX_JOB_CHECKPOINTS_INCOMPLETE")
+    _verify_preseal_sources(inventory_root, units, stat_by_path)
+    _confirmed_job(job_store, job_id, execution_owner)
+    if cancellation_requested():
+        raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_FINALIZATION")
+    begin_video_finalization(video_store)
+    return job
+
+
+def _record_committed_fingerprints(
+    job_store: JobStore,
+    job_id: str,
+    references: Mapping[str, str],
+    fingerprints: Sequence[str],
+) -> set[str]:
+    recorded: set[str] = set()
+    for fingerprint in fingerprints:
+        job_store.checkpoint(job_id, fingerprint, artifact_ref=references[fingerprint])
+        recorded.add(fingerprint)
+    return recorded
+
+
+def _verify_preseal_sources(
+    inventory_root: InventoryRoot,
+    units: Sequence[VideoWindowUnit],
+    stat_by_path: Mapping[str, tuple[int, int]],
+) -> None:
     preseal_verified: set[str] = set()
     for unit in units:
         if unit.entry.occurrence_id not in preseal_verified:
@@ -307,11 +321,6 @@ def execute_video_index_job(
                 unit.entry,
                 expected_stat=stat_by_path.get(unit.entry.relative_path),
             )
-    _confirmed_job(job_store, job_id, execution_owner)
-    if cancellation_requested():
-        raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_FINALIZATION")
-    begin_video_finalization(video_store)
-    return job
 
 
 def _references(identity: VideoIdentity) -> dict[str, str]:

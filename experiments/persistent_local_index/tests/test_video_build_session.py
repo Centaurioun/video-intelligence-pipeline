@@ -30,6 +30,69 @@ from vip_fvs.eg2_runtime import (
 )
 
 
+def _build_synthetic_window_entry(
+    base_cov: dict[str, object],
+    inventory: tuple[dict[str, object], ...],
+    ordinal: int,
+):
+    start_pts = ordinal * 10
+    end_pts = start_pts + 10
+    frame = OrderedVideoFrame(f"frame-{ordinal}", start_pts, f"{ordinal + 1:064x}", None)
+    window = OrderedVideoWindow(
+        source_sha256=base_cov["source_sha256"],
+        stream_index=base_cov["stream_index"],
+        start_pts=start_pts,
+        end_pts_exclusive=end_pts,
+        timebase_num=base_cov["timebase_num"],
+        timebase_den=base_cov["timebase_den"],
+        construction_id=base_cov["construction_id"],
+        sampling_policy_id=base_cov["sampling_policy_id"],
+        sampling_policy_version=base_cov["sampling_policy_version"],
+        frames=(frame,),
+    )
+    fingerprint = ordered_video_window_fingerprint(window)
+    occ = inventory[ordinal % len(inventory)]
+    binding = {
+        "occurrence_id": occ["occurrence_id"],
+        "source_revision_id": occ["source_revision_id"],
+        "authorization_ref": occ["authorization_ref"],
+        "temporal_binding_sha256": temporal_binding_sha256(
+            window_fingerprint=fingerprint,
+            occurrence_id=occ["occurrence_id"],
+            source_revision_id=occ["source_revision_id"],
+            source_sha256=window.source_sha256,
+            authorization_ref=occ["authorization_ref"],
+            stream_index=window.stream_index,
+            start_pts=start_pts,
+            end_pts_exclusive=end_pts,
+            timebase_num=window.timebase_num,
+            timebase_den=window.timebase_den,
+        ),
+    }
+    coverage = {
+        **base_cov,
+        "expected_ordinal": ordinal,
+        "window_fingerprint": fingerprint,
+        "start_pts": start_pts,
+        "end_pts_exclusive": end_pts,
+        "occurrence_bindings": (binding,),
+    }
+    receipt = ProcessorReceipt(
+        window_fingerprint=fingerprint,
+        frame_ids=(frame.frame_id,),
+        decoded_input_sha256s=(frame.decoded_input_sha256,),
+        retained_frame_count=1,
+        output_frame_ids=None,
+        evidence_scope="preflight",
+        processor_tensor_sha256=None,
+        model_consumed_tensor_sha256=None,
+    )
+    angle = (ordinal + 1) * 0.13
+    vec = np.asarray([np.cos(angle), np.sin(angle)], dtype=np.float32)
+    vec = vec / np.linalg.norm(vec.astype(np.float64)).astype(np.float32)
+    return coverage, window, receipt, (binding,), vec
+
+
 def _multi_window_fixture(window_count: int, *, occurrence_count: int = 2):
     template = VideoBuildSpec.synthetic_fixture()
     base_inv = template.declared_inventory[0]
@@ -43,97 +106,56 @@ def _multi_window_fixture(window_count: int, *, occurrence_count: int = 2):
         }
         for idx in range(occurrence_count)
     )
-    expected_coverage = []
-    windows = []
-    receipts = []
-    bindings_list = []
-    vectors = []
-    for ordinal in range(window_count):
-        start_pts = ordinal * 10
-        end_pts = start_pts + 10
-        frame = OrderedVideoFrame(
-            f"frame-{ordinal}",
-            start_pts,
-            f"{ordinal + 1:064x}",
-            None,
-        )
-        window = OrderedVideoWindow(
-            source_sha256=base_cov["source_sha256"],
-            stream_index=base_cov["stream_index"],
-            start_pts=start_pts,
-            end_pts_exclusive=end_pts,
-            timebase_num=base_cov["timebase_num"],
-            timebase_den=base_cov["timebase_den"],
-            construction_id=base_cov["construction_id"],
-            sampling_policy_id=base_cov["sampling_policy_id"],
-            sampling_policy_version=base_cov["sampling_policy_version"],
-            frames=(frame,),
-        )
-        fingerprint = ordered_video_window_fingerprint(window)
-        occ = inventory[ordinal % occurrence_count]
-        binding = {
-            "occurrence_id": occ["occurrence_id"],
-            "source_revision_id": occ["source_revision_id"],
-            "authorization_ref": occ["authorization_ref"],
-            "temporal_binding_sha256": temporal_binding_sha256(
-                window_fingerprint=fingerprint,
-                occurrence_id=occ["occurrence_id"],
-                source_revision_id=occ["source_revision_id"],
-                source_sha256=window.source_sha256,
-                authorization_ref=occ["authorization_ref"],
-                stream_index=window.stream_index,
-                start_pts=start_pts,
-                end_pts_exclusive=end_pts,
-                timebase_num=window.timebase_num,
-                timebase_den=window.timebase_den,
-            ),
-        }
-        expected_coverage.append(
-            {
-                **base_cov,
-                "expected_ordinal": ordinal,
-                "window_fingerprint": fingerprint,
-                "start_pts": start_pts,
-                "end_pts_exclusive": end_pts,
-                "occurrence_bindings": (binding,),
-            }
-        )
-        windows.append(window)
-        receipts.append(
-            ProcessorReceipt(
-                window_fingerprint=fingerprint,
-                frame_ids=(frame.frame_id,),
-                decoded_input_sha256s=(frame.decoded_input_sha256,),
-                retained_frame_count=1,
-                output_frame_ids=None,
-                evidence_scope="preflight",
-                processor_tensor_sha256=None,
-                model_consumed_tensor_sha256=None,
-            )
-        )
-        bindings_list.append((binding,))
-        angle = (ordinal + 1) * 0.13
-        vec = np.asarray([np.cos(angle), np.sin(angle)], dtype=np.float32)
-        vec = vec / np.linalg.norm(vec.astype(np.float64)).astype(np.float32)
-        vectors.append(vec)
-    spec = replace(
-        template,
-        declared_inventory=inventory,
-        expected_coverage=tuple(expected_coverage),
-    )
-    identity = build_video_identity(spec)
-    return identity, windows, receipts, bindings_list, vectors
+    entries = [_build_synthetic_window_entry(base_cov, inventory, idx) for idx in range(window_count)]
+    expected_coverage, windows, receipts, bindings_list, vectors = zip(*entries, strict=True)
+    spec = replace(template, declared_inventory=inventory, expected_coverage=tuple(expected_coverage))
+    return build_video_identity(spec), list(windows), list(receipts), list(bindings_list), list(vectors)
+
+
+def _seal_reference_revision(paths, identity, items):
+    windows, receipts, bindings_list, vectors = items
+    with open_video_revision(paths, identity, create=True) as store:
+        for window, receipt, bindings, vector in zip(windows, receipts, bindings_list, vectors, strict=True):
+            append_video_window(store, window, receipt, bindings, vector)
+        begin_video_finalization(store)
+    return resume_video_finalization(paths, identity)
+
+
+def _stage_all_and_flush(session: VideoBuildSession, items) -> list[list[str]]:
+    windows, receipts, bindings_list, vectors = items
+    batches: list[list[str]] = []
+    for window, receipt, bindings, vector in zip(windows, receipts, bindings_list, vectors, strict=True):
+        committed = session.stage(window, receipt, bindings, vector)
+        if committed:
+            batches.append(committed)
+    tail = session.flush()
+    if tail:
+        batches.append(tail)
+    return batches
+
+
+def _make_segment_fault_hook(fault_point: str, target_flush: int):
+    flush_count = 0
+
+    def fault_hook(stage: str) -> None:
+        nonlocal flush_count
+        if stage == "vector_fsynced":
+            flush_count += 1
+        if stage == fault_point and flush_count == target_flush:
+            raise RuntimeError(f"SIMULATED_CRASH_{fault_point}")
+
+    return fault_hook
 
 
 def test_video_store_o1_maps_and_buffered_segment_parity(tmp_path, monkeypatch):
-    identity, windows, receipts, bindings_list, vectors = _multi_window_fixture(10, occurrence_count=2)
+    identity, *items = _multi_window_fixture(10, occurrence_count=2)
     base_paths = video_revision_paths(tmp_path / "baseline", identity.video_generation_id, identity.video_revision_id)
     seg_paths = video_revision_paths(tmp_path / "segmented", identity.video_generation_id, identity.video_revision_id)
 
     with open_video_revision(base_paths, identity, create=True) as store:
         assert len(store.expected_by_fingerprint) == 10
         assert store.last_expected_ordinal_by_occurrence == {"occ-0": 8, "occ-1": 9}
-        for window, receipt, bindings, vector in zip(windows, receipts, bindings_list, vectors, strict=True):
+        for window, receipt, bindings, vector in zip(*items, strict=True):
             append_video_window(store, window, receipt, bindings, vector)
         begin_video_finalization(store)
     baseline_seal = resume_video_finalization(base_paths, identity)
@@ -147,16 +169,9 @@ def test_video_store_o1_maps_and_buffered_segment_parity(tmp_path, monkeypatch):
         return original_mirror(*args, **kwargs)
 
     monkeypatch.setattr(vp, "_write_committed_mirror", counting_mirror)
-    flushed_batches: list[list[str]] = []
     with open_video_revision(seg_paths, identity, create=True) as store:
         with VideoBuildSession(store, max_windows=4) as session:
-            for window, receipt, bindings, vector in zip(windows, receipts, bindings_list, vectors, strict=True):
-                committed = session.stage(window, receipt, bindings, vector)
-                if committed:
-                    flushed_batches.append(committed)
-            tail = session.flush()
-            if tail:
-                flushed_batches.append(tail)
+            flushed_batches = _stage_all_and_flush(session, items)
         begin_video_finalization(store)
     segmented_seal = resume_video_finalization(seg_paths, identity)
 
@@ -170,20 +185,13 @@ def test_video_store_o1_maps_and_buffered_segment_parity(tmp_path, monkeypatch):
 
 
 def test_video_build_session_max_vector_bytes_threshold(tmp_path):
-    identity, windows, receipts, bindings_list, vectors = _multi_window_fixture(5, occurrence_count=1)
+    identity, *items = _multi_window_fixture(5, occurrence_count=1)
     paths = video_revision_paths(tmp_path / "idx", identity.video_generation_id, identity.video_revision_id)
-    flush_sizes: list[int] = []
 
     with open_video_revision(paths, identity, create=True) as store:
         # 2 float32 values = 8 bytes/vector -> max_vector_bytes=16 flushes every 2 windows
         with VideoBuildSession(store, max_windows=128, max_vector_bytes=16) as session:
-            for window, receipt, bindings, vector in zip(windows, receipts, bindings_list, vectors, strict=True):
-                committed = session.stage(window, receipt, bindings, vector)
-                if committed:
-                    flush_sizes.append(len(committed))
-            tail = session.flush()
-            if tail:
-                flush_sizes.append(len(tail))
+            flush_sizes = [len(batch) for batch in _stage_all_and_flush(session, items)]
         begin_video_finalization(store)
     seal = resume_video_finalization(paths, identity)
     assert flush_sizes == [2, 2, 1]
@@ -192,31 +200,17 @@ def test_video_build_session_max_vector_bytes_threshold(tmp_path):
 
 @pytest.mark.parametrize("fault_point", ["vector_fsynced", "sqlite_committed"])
 def test_video_build_session_crash_recovery_mid_segment(tmp_path, fault_point):
-    identity, windows, receipts, bindings_list, vectors = _multi_window_fixture(6, occurrence_count=2)
+    identity, *items = _multi_window_fixture(6, occurrence_count=2)
+    windows, receipts, bindings_list, vectors = items
     paths = video_revision_paths(tmp_path / "crash", identity.video_generation_id, identity.video_revision_id)
     ref_paths = video_revision_paths(tmp_path / "ref", identity.video_generation_id, identity.video_revision_id)
-
-    with open_video_revision(ref_paths, identity, create=True) as store:
-        for window, receipt, bindings, vector in zip(windows, receipts, bindings_list, vectors, strict=True):
-            append_video_window(store, window, receipt, bindings, vector)
-        begin_video_finalization(store)
-    ref_seal = resume_video_finalization(ref_paths, identity)
-
-    flush_count = 0
-
-    def fault_hook(stage: str) -> None:
-        nonlocal flush_count
-        if stage == "vector_fsynced":
-            flush_count += 1
-        if stage == fault_point and flush_count == 2:
-            raise RuntimeError(f"SIMULATED_CRASH_{fault_point}")
+    ref_seal = _seal_reference_revision(ref_paths, identity, items)
 
     with open_video_revision(paths, identity, create=True) as store:
-        store.fault_hook = fault_hook
+        store.fault_hook = _make_segment_fault_hook(fault_point, target_flush=2)
         with pytest.raises(RuntimeError, match=f"SIMULATED_CRASH_{fault_point}"):
             with VideoBuildSession(store, max_windows=3) as session:
-                for window, receipt, bindings, vector in zip(windows, receipts, bindings_list, vectors, strict=True):
-                    session.stage(window, receipt, bindings, vector)
+                _stage_all_and_flush(session, items)
 
     with open_video_revision(paths, identity, create=False) as store:
         rows, committed_bytes = recover_video_revision(store)
@@ -224,10 +218,9 @@ def test_video_build_session_crash_recovery_mid_segment(tmp_path, fault_point):
         assert rows == expected_after_recovery
         assert committed_bytes == expected_after_recovery * 8
         assert paths.vectors.stat().st_size == committed_bytes
+        remaining = (windows[rows:], receipts[rows:], bindings_list[rows:], vectors[rows:])
         with VideoBuildSession(store, max_windows=3) as session:
-            for idx in range(rows, len(windows)):
-                session.stage(windows[idx], receipts[idx], bindings_list[idx], vectors[idx])
-            session.flush()
+            _stage_all_and_flush(session, remaining)
         begin_video_finalization(store)
     recovered_seal = resume_video_finalization(paths, identity)
     assert recovered_seal["logical_records_sha256"] == ref_seal["logical_records_sha256"]
