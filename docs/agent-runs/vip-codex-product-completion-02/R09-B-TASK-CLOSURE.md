@@ -27,7 +27,7 @@ On the exact candidate above, these two generated tests passed:
 
 The first checks consent and identity before a fake construction. The second checks refusal of test-only build authority without a private fixture scope. They do not exercise real weights, MPS, or a real model pass.
 
-The first test environment (`/Users/yusuf/Repos/vip05-synthetic-fixture-20261202a/python-env/bin/python`, Python 3.13.18) lacked `torch`; its initial combined run stopped the generated subprocess test in fixture setup with `ModuleNotFoundError: No module named 'torch'` from `_fixed_fake_runtime_inputs()`. I then reused the existing compatible project environment at `/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python` (Python 3.13.18, `torch 2.15.0`, `pytest 8.3.3`) without modifying it. The generated subprocess test passed in the recovered run. No dependency was installed and no model or weights were accessed.
+The first test environment (`<initial-test-environment-python>`, Python 3.13.18) lacked `torch`; its initial combined run stopped the generated subprocess test in fixture setup with `ModuleNotFoundError: No module named 'torch'` from `_fixed_fake_runtime_inputs()`. I then reused the existing compatible project environment (`<existing-project-python>`, Python 3.13.18, `torch 2.15.0`, `pytest 8.3.3`) without modifying it. The generated subprocess test passed in the recovered run. Local interpreter paths are withheld. No dependency was installed and no model or weights were accessed.
 
 ### C12
 
@@ -40,7 +40,7 @@ The model-free implementation is in `src/vip_fvs/retrieval_study_run.py` and `sr
 On the exact candidate above, the scorer suites and generated composition test passed as part of this exact focused command:
 
 ```text
-PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q \
+PYTHONPATH=src:experiments <existing-project-python> -m pytest -q \
   tests/vip_fvs/unit/test_eg2_model_loader_ordinary_v2_build.py::test_personal_local_gate_checks_consent_and_identity_before_one_fake_construction \
   tests/vip_fvs/unit/test_eg2_model_loader_ordinary_v2_build.py::test_shared_loader_refuses_test_only_build_authority_without_private_fixture_scope \
   tests/vip_fvs/integration/test_personal_local_mcp.py::test_mcp_stdio_subprocess_fake_embedder_runs_library_search_end_to_end \
