@@ -324,6 +324,7 @@ def index_one_source(
                 if spec.schema_version != 2 or not unchanged_location:
                     with conn:
                         _upsert_location(conn, observation)
+                        _supersede_unreferenced_objects(conn, source_sha256)
                 return SourceIndexResult(
                     display_path, source_sha256, disposition,
                     int(existing["row_start"]), int(existing["row_end"]), None,
