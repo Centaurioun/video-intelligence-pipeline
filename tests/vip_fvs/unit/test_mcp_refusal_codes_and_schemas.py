@@ -486,3 +486,36 @@ def test_mcp_transport_unknown_tool_and_search_dict_error_passthrough() -> None:
         "error_code": "INVALID_MULTI_QUERY_SET",
         "candidates": [],
     }
+
+
+def test_personal_mcp_search_distinguishes_unavailable_model_and_missing_index(tmp_path):
+    registry = PersonalLibraryRegistry(tmp_path / "registry")
+    jobs = JobStore(tmp_path / "jobs")
+    folder = tmp_path / "generated"
+    folder.mkdir()
+    try:
+        service = LibraryManagement(registry, jobs, tmp_path / "index", (folder,))
+        key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+        server = mcp_server._make_server(service.mcp_handlers([key]))
+        args = {"library_id": key, "query": "sunset"}
+
+        def refusal(code):
+            result = _call_server_tool(server, "library_search", args)
+            assert result.is_error
+            assert json.loads(result.content[0].text) == {
+                "status": "ERROR", "error_code": code, "hits": [],
+            }
+
+        assert service.desktop("library_search", args) == {"status": "UNAVAILABLE"}
+        refusal("LIBRARY_MODEL_UNAVAILABLE")
+        service.client = object()
+        refusal("LIBRARY_NOT_INDEXED")
+        pointer = service.index / key / "current"
+        pointer.parent.mkdir(parents=True)
+        pointer.write_text("a" * 64)
+        refusal("LIBRARY_GENERATION_INVALID")
+        denied = _call_server_tool(server, "library_search", dict(args, library_id=LibraryId.new().value))
+        _assert_refusal_result(denied.content, denied.is_error, "LIBRARY_SCOPE_DENIED")
+    finally:
+        registry.close()
+        jobs.close()

@@ -6,7 +6,8 @@ from fractions import Fraction
 from pathlib import Path
 
 from .personal_library_publication import (
-    completed_generation, completed_generation_with_inventory, search, validate_library_query,
+    MissingSearchPublication, completed_generation, completed_generation_with_inventory,
+    search, validate_library_query,
 )
 from .personal_library_registry import LibraryId
 
@@ -89,14 +90,37 @@ class LibraryManagement:
         for key in scope:
             LibraryId(key)
         def handler(operation):
+            if operation == "library_search":
+                return lambda **args: self._mcp_search(scope, args)
             return lambda **args: self._dispatch(operation, args, scope)
         return {op: handler(op) for op in ("library_list", "library_status", "library_search")}
 
+    def _mcp_search(self, scope, args):
+        """Expose actionable failures only after the library scope check."""
+        options = {"mode": args.pop("mode")} if "mode" in args else {}
+        self.validate_arguments("library_search", args)
+        key = self._scoped_library(args["library_id"], scope).library_id
+        top_k = args.get("top_k", 10)
+        validate_library_query(args["query"], top_k)
+        if self.client is None:
+            return dict(status="ERROR", error_code="LIBRARY_MODEL_UNAVAILABLE", hits=[])
+        try:
+            result = search(self.index, key, self.jobs, self.client,
+                            args["query"], top_k=top_k, **options)
+        except MissingSearchPublication:
+            pointer = self.index / key / "current"
+            if os.path.lexists(pointer):
+                return dict(status="ERROR", error_code="LIBRARY_GENERATION_INVALID", hits=[])
+            return dict(status="ERROR", error_code="LIBRARY_NOT_INDEXED", hits=[])
+        return dict(status="OK", **result)
+
+    def _scoped_library(self, key, scope):
+        LibraryId(key)
+        if scope is not None and key not in scope:
+            raise ValueError("LIBRARY_SCOPE_DENIED")
+        return self.registry.get(key)
+
     def _dispatch(self, op, args, scope):
-        options = {}
-        if scope is not None and op == "library_search" and "mode" in args:
-            args = args.copy()
-            options["mode"] = args.pop("mode")
         self.validate_arguments(op, args)
         if op == "library_list":
             return dict(status="OK", libraries=[
@@ -112,15 +136,12 @@ class LibraryManagement:
                 library = self.registry.create(path.name, str(path))
                 return dict(status="OK", library_id=library.library_id)
         key = args["library_id"]
-        LibraryId(key)
-        if scope is not None and key not in scope:
-            raise ValueError("LIBRARY_SCOPE_DENIED")
-        library = self.registry.get(key)
+        library = self._scoped_library(key, scope)
         if op == "library_search":
             if self.client is None:
                 return dict(status="UNAVAILABLE")
             return dict(status="OK", **search(self.index, key, self.jobs, self.client,
-                                              args["query"], top_k=args.get("top_k", 10), **options))
+                                              args["query"], top_k=args.get("top_k", 10)))
         if op == "library_relink":
             with self.jobs.publication_guard(key):
                 latest = self.jobs.latest(key)

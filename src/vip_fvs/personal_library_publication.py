@@ -715,14 +715,18 @@ def _best_per_video(ranked, limit):
     return list(best.values())
 
 
-def search(index: Path, library_id: str, jobs, client, query: str, *, top_k: int, mode: str = "MOMENT"):
-    """Rank profile-bound sealed windows using the shared CP04 text client."""
-    import numpy as np
+class MissingSearchPublication(FileNotFoundError):
+    """A publication file was absent while loading the generation."""
 
-    validate_library_query(query, top_k)
-    if type(mode) is not str or mode not in ("MOMENT", "VIDEO"):
-        raise ValueError("LIBRARY_QUERY_INVALID")
-    manifest, identity, record_token = _completed_generation_for_caller(index, library_id, jobs)
+
+def _search_generation(index, library_id, jobs):
+    try:
+        return _completed_generation_for_caller(index, library_id, jobs)
+    except FileNotFoundError as exc:
+        raise MissingSearchPublication from exc
+
+
+def _validate_search_profile(identity, client):
     if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
         from .personal_production import production_release
         from .personal_model_client import PersonalModelExecutionClient
@@ -730,7 +734,11 @@ def search(index: Path, library_id: str, jobs, client, query: str, *, top_k: int
             raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
     elif getattr(getattr(client, "_release", None), "production_images", False):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
-    matrix = _matrix(index, manifest, identity, record_token=record_token)
+
+
+def _similarities(matrix, client, query):
+    import numpy as np
+
     text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
     if (text.shape != (1, matrix.shape[1]) or not np.isfinite(text).all()
             or not np.isclose(np.linalg.norm(text), 1.0, atol=1e-6)):
@@ -738,7 +746,10 @@ def search(index: Path, library_id: str, jobs, client, query: str, *, top_k: int
     lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
     if not np.isfinite(lengths).all() or np.any(lengths == 0):
         raise ValueError("LIBRARY_VECTOR_INVALID")
-    scores = np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
+    return np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
+
+
+def _ranked_windows(identity, scores):
     inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
     raw_hits = []
     for row in range(len(scores)):
@@ -776,9 +787,27 @@ def search(index: Path, library_id: str, jobs, client, query: str, *, top_k: int
         h["occurrence_id"],
         h["source_revision_id"],
     ))
+    return raw_hits
+
+
+def _select_hits(raw_hits, top_k, mode):
     hits = _best_per_video(raw_hits, top_k) if mode == "VIDEO" else raw_hits[:top_k]
     for rank, h in enumerate(hits, start=1):
         h["rank"] = rank
+    return hits
+
+
+def search(index: Path, library_id: str, jobs, client, query: str, *, top_k: int, mode: str = "MOMENT"):
+    """Rank profile-bound sealed windows using the shared CP04 text client."""
+
+    validate_library_query(query, top_k)
+    if type(mode) is not str or mode not in ("MOMENT", "VIDEO"):
+        raise ValueError("LIBRARY_QUERY_INVALID")
+    manifest, identity, record_token = _search_generation(index, library_id, jobs)
+    _validate_search_profile(identity, client)
+    matrix = _matrix(index, manifest, identity, record_token=record_token)
+    scores = _similarities(matrix, client, query)
+    hits = _select_hits(_ranked_windows(identity, scores), top_k, mode)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"
     compatibility_sha256 = hashlib.sha256(
