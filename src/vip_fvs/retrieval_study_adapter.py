@@ -735,7 +735,7 @@ def recompute_metrics(
 
     video_judgments = video_judgments or {}
     video_results: dict[tuple[str, str], dict[tuple[str, str], Mapping[str, Any] | None]] = {}
-    pooled_video_labels: dict[tuple[str, str], Mapping[str, Any] | None] = {}
+    pooled_video_labels: dict[tuple[str, str, str], Mapping[str, Any] | None] = {}
     video_ranks: set[tuple[str, str, int]] = set()
     video_candidate_ids: set[tuple[str, str, str]] = set()
     for ranking in video_rankings:
@@ -773,10 +773,11 @@ def recompute_metrics(
                     or judgeability == "CANNOT_JUDGE" and usefulness is not None):
                 raise ValueError("INVALID_POOLED_VIDEO_USEFULNESS")
         canonical_relevance = (MappingProxyType(dict(relevance)) if relevance is not None else None)
-        previous = pooled_video_labels.get(video_identity)
-        if video_identity in pooled_video_labels and previous != canonical_relevance:
+        pooled_key = (qid, video_identity[0], video_identity[1])
+        previous = pooled_video_labels.get(pooled_key)
+        if pooled_key in pooled_video_labels and previous != canonical_relevance:
             raise ValueError("CONFLICTING_POOLED_VIDEO_LABELS")
-        pooled_video_labels[video_identity] = canonical_relevance
+        pooled_video_labels[pooled_key] = canonical_relevance
         arm_results = video_results.setdefault((qid, arm), {})
         existing = arm_results.get(video_identity)
         if video_identity in arm_results and existing != canonical_relevance:

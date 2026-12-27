@@ -7,7 +7,7 @@ Exercises frozen C21 scorer contracts (`run_study`, `recompute_metrics`,
 Boundaries:
 - Pure synthetic fake fixtures only (zero real media, zero real models, zero MPS).
 - `GOLD_ACCEPTED = False`, `human_gold_accepted = False`, `STUDY_EXECUTION = NOT_AUTHORIZED`.
-- Does not modify `src/vip_fvs/retrieval_study_run.py` or `retrieval_study_adapter.py`.
+- Does not modify `src/vip_fvs/retrieval_study_run.py`.
 """
 from __future__ import annotations
 
@@ -415,8 +415,8 @@ def run_dry_run() -> dict[str, Any]:
         if not q.confirmed_no_match
     }
 
-    # Check 1: Reproduce pre-C22 multi-query shared-revision scorer constraint
-    # in frozen retrieval_study_adapter.py:776 (`CONFLICTING_POOLED_VIDEO_LABELS`).
+    # Check 1: Verify 28-query shared-revision `run_study()` succeeds over the single
+    # 5-video gallery (`|G|=5`) and intra-query conflicts still fail closed.
     shared_rev_pairs = []
     for idx, q in enumerate(queries):
         shared_rev_pairs.extend(_build_pairs_for_query(
@@ -429,17 +429,55 @@ def run_dry_run() -> dict[str, Any]:
     _check_blind_bundles(shared_initial.public_judgments, shared_seed, shared_initial)
     shared_adj, shared_ind = _build_synthetic_labels(shared_initial.private_resolvers, target_video_by_query)
     shared_labels = freeze_study_labels(shared_ind, shared_adj)
-    shared_pool_collision_observed = False
+    shared_study = run_study(
+        spec, shared_rev_pairs, run_seed=shared_seed,
+        adjudicated_labels=shared_labels.adjudicated,
+        independent_labels=shared_labels,
+    )
+    assert len(shared_study.ledger) == len(queries) * len(spec.arms)
+    assert shared_study.primary_metrics_k5["gallery_size"] == SYNTHETIC_GALLERY_SIZE
+
+    intra_query_conflict_rejected = False
     try:
-        run_study(
-            spec, shared_rev_pairs, run_seed=shared_seed,
-            adjudicated_labels=shared_labels.adjudicated,
-            independent_labels=shared_labels,
+        recompute_metrics(
+            top_k=5,
+            slots=(),
+            labels={},
+            queries=(queries[0],),
+            arms=("semantic", "metadata"),
+            execution_statuses={
+                (queries[0].query_id, "semantic"): "COMPLETED",
+                (queries[0].query_id, "metadata"): "COMPLETED",
+            },
+            video_rankings=(
+                {
+                    "kind": "video",
+                    "query_id": queries[0].query_id,
+                    "arm_id": "semantic",
+                    "video_id": "syn-vid-01",
+                    "source_revision_id": "syn-rev-01",
+                    "judge_id": "neg-j-sem",
+                    "rank": 1,
+                },
+                {
+                    "kind": "video",
+                    "query_id": queries[0].query_id,
+                    "arm_id": "metadata",
+                    "video_id": "syn-vid-01",
+                    "source_revision_id": "syn-rev-01",
+                    "judge_id": "neg-j-meta",
+                    "rank": 1,
+                },
+            ),
+            video_judgments={
+                "neg-j-sem": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+                "neg-j-meta": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+            },
         )
     except ValueError as exc:
         if "CONFLICTING_POOLED_VIDEO_LABELS" in str(exc):
-            shared_pool_collision_observed = True
-    assert shared_pool_collision_observed
+            intra_query_conflict_rejected = True
+    assert intra_query_conflict_rejected, "Intra-query cross-arm video label conflict must still raise"
 
     # Check 2: Per-query execution on the exact shared 5-video revisions (|G|=5)
     # proving Top-1/Top-3/Top-5/Top-10 behavior and per-query returned counts.
@@ -509,13 +547,13 @@ def run_dry_run() -> dict[str, Any]:
     assert pooled_moment_agreement["ordinal_weighted_agreement"]["LINEAR"]["status"] == "EVALUABLE"
 
     # Check 3: Full 28-query single-call StudyRunSpec + direct recompute_metrics(top_k=1/3/5/10)
-    # parity using query-scoped revision IDs so all 28 queries score together in one StudyRunResult.
+    # parity directly over the shared 5-video gallery revisions (|G|=5).
     scoped_pairs = []
     for idx, q in enumerate(queries):
         scoped_pairs.extend(_build_pairs_for_query(
             q, idx=idx, spec=spec, snapshot_sha=snapshot_sha,
             compat_sha=compat_sha, target_video_by_query=target_video_by_query,
-            revision_suffix=f"-{q.query_id}",
+            revision_suffix="",
         ))
     run_seed = secrets.token_bytes(32)
     initial = run_study(spec, scoped_pairs, run_seed=run_seed)
@@ -670,14 +708,17 @@ def run_dry_run() -> dict[str, Any]:
             "gap_d_run_seed_isolated_from_result": True,
         },
         "pre_c22_scorer_readiness_finding": {
-            "shared_revision_multi_query_collision_observed": shared_pool_collision_observed,
-            "location": "src/vip_fvs/retrieval_study_adapter.py:745-785",
+            "status": "FIXED_AND_VERIFIED_SYNTHETIC",
+            "shared_revision_multi_query_run_succeeded": True,
+            "shared_revision_multi_query_collision_observed": False,
+            "intra_query_conflict_negative_control_rejected": intra_query_conflict_rejected,
+            "location": "src/vip_fvs/retrieval_study_adapter.py:738-785",
             "error_code": "CONFLICTING_POOLED_VIDEO_LABELS",
             "detail": (
-                "recompute_metrics() keys pooled_video_labels by (video_id, source_revision_id) "
-                "without query_id. When a shared 5-10 video gallery receives differing video usefulness "
-                "judgments across multiple queries in one multi-query run_study() call, it raises "
-                "CONFLICTING_POOLED_VIDEO_LABELS. Frozen R09-B file left READ-ONLY; repair before C22."
+                "recompute_metrics() now keys pooled_video_labels by "
+                "(query_id, video_id, source_revision_id). The full 28-query shared-revision "
+                "run_study() over |G|=5 succeeds with zero cross-query contamination while "
+                "intra-query conflicts still fail closed with CONFLICTING_POOLED_VIDEO_LABELS."
             ),
         },
         "top_k_diagnostics": top_k_summary,
