@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ACTION_PATH = ROOT / ".github/actions/ensure-ffmpeg/action.yml"
 VIP_WORKFLOW_PATH = ROOT / ".github/workflows/vip-mega-goal-synthetic.yml"
 GATE0_WORKFLOW_PATH = ROOT / ".github/workflows/gate0-broad-synthetic-regressions.yml"
+ACTIVE_SYNTHETIC_WORKFLOW_PATH = ROOT / ".github/workflows/active-synthetic-regressions.yml"
 FORBIDDEN_TOKENS = ("continue-on-error", "xfail", "if [ -f", "|| true", "--ignore=")
 FFPROBE_REAL_TEST = (
     "tests/gate0/media/test_bounded_process.py"
@@ -138,6 +139,44 @@ def test_workflow_provisions_ffmpeg_and_enforces_skip_guard(
     )
     _assert_contains_all(text, required, str(workflow_path))
     assert text.index("uses: ./.github/actions/ensure-ffmpeg") < text.index("python -m pytest")
+
+
+def test_active_synthetic_workflow_uses_ensure_ffmpeg_and_skip_summaries() -> None:
+    text = _read_text(ACTIVE_SYNTHETIC_WORKFLOW_PATH)
+    _assert_no_forbidden_tokens(text, str(ACTIVE_SYNTHETIC_WORKFLOW_PATH))
+    _assert_contains_all(
+        text,
+        (
+            "python-version: ['3.11', '3.14']",
+            "linux-synthetic-fast:",
+            "linux-synthetic-media:",
+            "uses: ./.github/actions/ensure-ffmpeg",
+            'python -m pytest -q -rs "${shard_tests[@]}"',
+        ),
+        str(ACTIVE_SYNTHETIC_WORKFLOW_PATH),
+    )
+
+    _, after_fast = text.split("  linux-synthetic-fast:", 1)
+    fast_section, media_section = after_fast.split("  linux-synthetic-media:", 1)
+
+    for label, section in (
+        ("linux-synthetic-fast", fast_section),
+        ("linux-synthetic-media", media_section),
+    ):
+        assert 'python -m pytest -q -rs "${shard_tests[@]}"' in section, (
+            f"{label} must pass -rs to pytest"
+        )
+        assert 'python -m pytest -q "${shard_tests[@]}"' not in section, (
+            f"{label} must not omit -rs from pytest"
+        )
+
+    assert "uses: ./.github/actions/ensure-ffmpeg" in media_section
+    assert "apt-get" not in media_section, (
+        "linux-synthetic-media must provision FFmpeg via ensure-ffmpeg instead of inline apt-get"
+    )
+    assert media_section.index("uses: ./.github/actions/ensure-ffmpeg") < media_section.index(
+        'python -m pytest -q -rs "${shard_tests[@]}"'
+    )
 
 
 @pytest.mark.parametrize(
