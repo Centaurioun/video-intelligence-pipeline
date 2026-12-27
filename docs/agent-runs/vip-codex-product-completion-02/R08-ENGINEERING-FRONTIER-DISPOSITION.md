@@ -7,6 +7,44 @@
 
 This reconciles the seven VIP-FIN-26 rows named in RUL-014 against the current candidate and focused generated evidence. It does not close operational, real-model, real-corpus or product-wide acceptance.
 
+## Full 31-row current-candidate crosswalk
+
+| Task | Current disposition on `38b2e5b…` | Remaining action / boundary |
+|---|---|---|
+| A11 | Generated admission, indexing and persisted generation were observed in the R06 Workspace slice. | Full supported delivery and independent occurrence/revision matrix remain partial; continue R03-B synthetic lifecycle. |
+| A12 | Native POINT cold-reopen was accepted for the R06 Workspace slice. | Full publication compatibility and stale/incompatible generation cases remain open. |
+| A21 | Generated ingest components exist; complete current-candidate interruption/reconciliation journey not accepted. | Cover through bounded generated R03-B; no real ingest. |
+| A22 | Real/private generation remains `NOT_OBSERVED`. | Held for rights, private-source admission and runtime authority. |
+| B11 | Runtime identity and bounded routes exist; current installed real-runtime qualification is absent. | Carry pinned identity/refusal checks in synthetic delivery; no real model. |
+| B12 | Fake-runtime and identity/refusal implementation exists. | Real weights, MPS, execution and qualification held. |
+| B21 | Retrieval/fallback layers exist; semantic usefulness has no current human/real evidence. | Preserve current route and generated contract checks; utility study held. |
+| B22 | One named synthetic query has accepted source and temporal parity. | Broader query/relevance and real archive evidence remain unobserved. |
+| B23 | Live admitted-generation route is not qualified. | Held behind live source/model authority. |
+| C11 | No Owner-selected private corpus admission. | Held; no corpus selection or media read. |
+| C12 | Protocol readiness template is `PREPARED_ONLY`; no human gold. | Generated dry-run use only; no joint freeze or real study execution. |
+| C21 | Generated retrieval-to-scorer composition exists; focused synthetic tests pass. | No human relevance or real utility claim. |
+| C22 | No paired study has been frozen or executed. | Held behind admitted corpus, B12 and C12 joint freeze. |
+| C23 | No human panel judgments. | Held. |
+| C24 | No human/real study outputs or utility decision. | Held. |
+| D11 | Native generated search was observed; full counts/pages/stale/missing-index matrix is open. | Cover supported states during R03-B; keep real libraries out. |
+| D12 | Visible cached preview was accepted in the R06 Workspace slice. | Corrupt/missing and broader source-specific preview refusal cases remain open. |
+| D13 | Generated POINT save, cold reopen and PTS/timebase/stream handoff were accepted. | WINDOW and full validity matrix remain partial; player frame correspondence is not established. |
+| D21 | Headless refusal matrix and one native missing-policy refusal are accepted in their tested scopes. | Representative native stale/replaced, corrupt preview, incompatible ref and authority refusals remain open. |
+| D22 | Genuine SwiftUI Search, preview, playback, save/reopen and target seek accepted for the R06 synthetic Workspace slice. | Personal Local context remains blocked; no product-wide or real-media claim. |
+| D23 | P1/P2 generated-source behavior was reported/accepted within the R06 slice. | P3/P4 byte/frame correspondence remains `NOT_OBSERVED`; W06 sandbox remains held. |
+| D24 | A complete Workspace synthetic search-to-saved-reference journey is accepted in bounded scope. | Personal Local and full end-user operating contexts remain open; no exact-frame claim. |
+| E11 | Ordinary local stdio MCP retrieval was observed with GUI closed. | Full delivered startup, shutdown, interruption and restart rehearsal remains open. |
+| E12 | CLI-to-MCP same-query parity was accepted for one generated query. R07-A2 now preserves normalized rows. | No broad-query parity; keep capability/availability differences explicit. |
+| E21 | Ordinary local MCP client retrieval exists for the same synthetic slice. | Assisted/fallback and complete delivered-client route remain partial; cloud/provider route held. |
+| F11 | W06 sandbox harness is not qualified. | Held; no sandbox bypass. |
+| F12 | Sandboxed native startup path is not qualified. | Held pending F11; no sandbox mutation. |
+| F21 | Focused unchanged/changed/missing-source recovery cases pass. | Full assembled delivery interruption and restart remains open. |
+| F22 | Small generated CLI process latency and sampled RSS recorded; no archive-scale measurement. | Keep R08-B bounded; no stress workload or extrapolation. |
+| F23 | Applicable GitHub Actions workflows passed 6/6 on the published slice; CodeScene failed. | R06-D remains open; no canonical merge. |
+| F24 | Temporary generated packaging/restart/rollback test and component lifecycle tests pass. | Full integrated delivery evidence is partial; production release/signing remains held. |
+
+This crosswalk is a current evidence delta against the older published `R03-C / current-evidence-03` register, whose evaluated candidate is `0badbea…`. It preserves the distinctions among implementation, synthetic qualification, operational qualification and acceptance rather than rewriting historical evidence as current.
+
 | Task | Current implementation and evidence | Current disposition | Dependency-ready work |
 |---|---|---|---|
 | **B12** bounded EG2 model pass, MPS and teardown | Loader/runtime contracts are in `src/vip_fvs/eg2_model_loader.py` and `src/vip_fvs/eg2_runtime.py`; Personal Local transport has a deterministic fake text runtime. Existing fake-runtime, identity and refusal cases are in `tests/vip_fvs/unit/test_eg2_model_loader_ordinary_v2_build.py` and `tests/vip_fvs/integration/test_personal_local_mcp.py`. | Real weights, MPS, model execution and qualification remain **HELD**. Test-only fake construction does not qualify a real model or issue Personal Local authority. | Reuse fake-runtime, binding and refusal tests. No model operation is part of this packet. |
