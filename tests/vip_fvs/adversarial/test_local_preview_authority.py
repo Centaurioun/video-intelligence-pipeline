@@ -41,7 +41,9 @@ def test_authorization_pins_tool_identity_and_config_before_subprocess(monkeypat
     artifacts = _plan(monkeypatch)
     source, output, ffprobe, ffmpeg = _paths(tmp_path)
     auth = _auth(artifacts, source, output)
-    tampered = auth.__class__(**{**auth.__dict__, "ffmpeg_tool_digest": "0" * 64, "record_digest": ""})
+    tampered = auth.__class__.create(
+        **{**{k: v for k, v in auth.__dict__.items() if k != "record_digest"}, "ffmpeg_tool_digest": "0" * 64}
+    )
     runner = RecordingRunner()
     with pytest.raises(PreviewRefusal, match="TOOL_IDENTITY_MISMATCH"):
         LocalPreviewAdapter(runner=runner).render_preview(
@@ -55,7 +57,9 @@ def test_authorization_rejects_configuration_digest_drift_before_subprocess(monk
     artifacts = _plan(monkeypatch)
     source, output, ffprobe, ffmpeg = _paths(tmp_path)
     auth = _auth(artifacts, source, output)
-    tampered = auth.__class__(**{**auth.__dict__, "tool_config_digest": "0" * 64, "record_digest": ""})
+    tampered = auth.__class__.create(
+        **{**{k: v for k, v in auth.__dict__.items() if k != "record_digest"}, "tool_config_digest": "0" * 64}
+    )
     runner = RecordingRunner()
     with pytest.raises(PreviewRefusal, match="TOOL_CONFIG_MISMATCH"):
         LocalPreviewAdapter(runner=runner).render_preview(

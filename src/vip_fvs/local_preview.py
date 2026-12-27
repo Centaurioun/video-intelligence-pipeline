@@ -9,6 +9,7 @@ synthetic renderer and never grants export or production authority.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import errno
 import hashlib
 import json
 import math
@@ -16,7 +17,9 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
+import sys
 import tempfile
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
@@ -58,6 +61,41 @@ _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 def _require_digest(value: str, name: str) -> None:
     if not isinstance(value, str) or not _DIGEST_RE.fullmatch(value):
         raise ValueError(f"{name} must be a lowercase SHA-256 digest")
+
+
+def _reject_symlink_ancestors(target: Path, *, label: str) -> None:
+    """Reject any symlink in ancestor directory components of ``target``."""
+    raw = target if target.is_absolute() else Path(os.getcwd()) / target
+    parts = raw.parts
+    if len(parts) <= 2:
+        return
+    ancestors = parts[:-1]
+    start_idx = 1
+    cur = Path(ancestors[0])
+    if (
+        sys.platform == "darwin"
+        and len(ancestors) >= 2
+        and ancestors[0] == os.sep
+        and ancestors[1] in ("tmp", "var", "etc")
+    ):
+        alias_path = Path(os.sep, ancestors[1])
+        try:
+            info = alias_path.lstat()
+            if stat.S_ISLNK(info.st_mode) and os.readlink(alias_path) in (
+                f"private/{ancestors[1]}", f"/private/{ancestors[1]}"
+            ):
+                cur = Path(os.sep, "private", ancestors[1])
+                start_idx = 2
+        except OSError:
+            pass
+    for comp in ancestors[start_idx:]:
+        cur = cur / comp
+        try:
+            info = os.lstat(cur)
+        except OSError as exc:
+            raise ValueError(f"cannot stat {label} parent: {cur}") from exc
+        if stat.S_ISLNK(info.st_mode):
+            raise ValueError(f"{label} parent is a symlink: {cur}")
 
 
 @dataclass(frozen=True)
@@ -272,7 +310,7 @@ class PreviewAuthorization:
     human_decision_digests: tuple[str, ...] = ()
     audio_policy: str = "VIDEO_ONLY_DROP_AUDIO_V1"
 
-    def __post_init__(self) -> None:
+    def _validate_fields(self) -> None:
         if not self.authorization_id.strip() or not self.policy_identity.strip():
             raise ValueError("authorization identity is required")
         if self.scope != "NON_PRODUCTION_PREVIEW":
@@ -322,10 +360,169 @@ class PreviewAuthorization:
                 raise ValueError("ordered per-placement authorization pin cardinality mismatch")
             if str(self.output_root) != os.path.realpath(self.output_root):
                 raise ValueError("v2 output_root must be canonical absolute path")
+
+    def __post_init__(self) -> None:
+        self._validate_fields()
+        _require_digest(self.record_digest, "record_digest")
         expected = self.compute_digest()
-        if self.record_digest and self.record_digest != expected:
+        if self.record_digest != expected:
             raise ValueError("authorization digest mismatch")
-        object.__setattr__(self, "record_digest", expected)
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        authorization_id: str,
+        policy_identity: str,
+        scope: str,
+        plan_digest: str,
+        source_revision_id: str,
+        source_sha256: str,
+        placement_digest: str,
+        mapping_digest: str,
+        output_root: Path,
+        issued_at: str = "",
+        expires_at: str | None = None,
+        revoked: bool = False,
+        production_eligible: bool = False,
+        export_eligible: bool = False,
+        timeout_seconds: float = 60.0,
+        max_output_bytes: int = 100_000_000,
+        ffprobe_tool_digest: str = "",
+        ffmpeg_tool_digest: str = "",
+        tool_config_digest: str = "",
+        review_bundle_record_digest: str = "",
+        review_bundle_dependency_digest: str = "",
+        human_decision_digest: str = "",
+        review_bundle_ref: str = "",
+        decision_ref: str = "",
+        schema_version: str = "v1",
+        placement_set_digest: str = "",
+        source_set_digest: str = "",
+        composition_digest: str = "",
+        ordered_source_pins: tuple[PreviewSourcePin, ...] = (),
+        review_bundle_record_digests: tuple[str, ...] = (),
+        review_bundle_dependency_digests: tuple[str, ...] = (),
+        human_decision_digests: tuple[str, ...] = (),
+        audio_policy: str = "VIDEO_ONLY_DROP_AUDIO_V1",
+    ) -> "PreviewAuthorization":
+        """Validate fields once, compute ``record_digest``, and return a sealed instance."""
+        fields = {
+            "authorization_id": authorization_id,
+            "policy_identity": policy_identity,
+            "scope": scope,
+            "plan_digest": plan_digest,
+            "source_revision_id": source_revision_id,
+            "source_sha256": source_sha256,
+            "placement_digest": placement_digest,
+            "mapping_digest": mapping_digest,
+            "output_root": output_root,
+            "issued_at": issued_at,
+            "expires_at": expires_at,
+            "revoked": revoked,
+            "production_eligible": production_eligible,
+            "export_eligible": export_eligible,
+            "timeout_seconds": timeout_seconds,
+            "max_output_bytes": max_output_bytes,
+            "ffprobe_tool_digest": ffprobe_tool_digest,
+            "ffmpeg_tool_digest": ffmpeg_tool_digest,
+            "tool_config_digest": tool_config_digest,
+            "review_bundle_record_digest": review_bundle_record_digest,
+            "review_bundle_dependency_digest": review_bundle_dependency_digest,
+            "human_decision_digest": human_decision_digest,
+            "review_bundle_ref": review_bundle_ref,
+            "decision_ref": decision_ref,
+            "schema_version": schema_version,
+            "placement_set_digest": placement_set_digest,
+            "source_set_digest": source_set_digest,
+            "composition_digest": composition_digest,
+            "ordered_source_pins": ordered_source_pins,
+            "review_bundle_record_digests": review_bundle_record_digests,
+            "review_bundle_dependency_digests": review_bundle_dependency_digests,
+            "human_decision_digests": human_decision_digests,
+            "audio_policy": audio_policy,
+        }
+        candidate = object.__new__(cls)
+        for key, value in fields.items():
+            object.__setattr__(candidate, key, value)
+        object.__setattr__(candidate, "record_digest", "")
+        candidate._validate_fields()
+        digest = candidate.compute_digest()
+        return cls(**fields, record_digest=digest)
+
+    @classmethod
+    def from_json_file(
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        expected_output_root: Path,
+    ) -> "PreviewAuthorization":
+        """Load and digest-verify a sealed preview authorization file without following symlinks."""
+        if not isinstance(expected_output_root, Path) or not expected_output_root.is_absolute():
+            raise ValueError("expected_output_root must be an absolute Path")
+        target = Path(path)
+        _reject_symlink_ancestors(target, label="preview authorization")
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+        )
+        try:
+            fd = os.open(os.fspath(target), flags)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError(f"preview authorization path is a symlink: {target}") from exc
+            raise ValueError(f"cannot open preview authorization file: {target}") from exc
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise ValueError(f"preview authorization path must be a regular file: {target}")
+            with os.fdopen(fd, "rb") as stream:
+                fd = -1
+                raw_bytes = stream.read()
+        finally:
+            if fd >= 0:
+                os.close(fd)
+        try:
+            raw = json.loads(raw_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("preview authorization JSON is invalid") from exc
+        if not isinstance(raw, dict):
+            raise ValueError("preview authorization must be an object")
+        record = raw["authorization"] if "authorization" in raw else raw
+        if not isinstance(record, dict):
+            raise ValueError("preview authorization record is missing")
+        record = dict(record)
+        if not isinstance(record.get("record_digest"), str) or not record["record_digest"]:
+            raise ValueError("preview authorization record_digest is required")
+        raw_output_root = record.get("output_root")
+        if not isinstance(raw_output_root, str) or not raw_output_root.strip():
+            raise ValueError("preview authorization output_root is required")
+        record["output_root"] = Path(raw_output_root)
+        if "ordered_source_pins" in record and isinstance(record["ordered_source_pins"], (list, tuple)):
+            pins: list[PreviewSourcePin] = []
+            for item in record["ordered_source_pins"]:
+                if isinstance(item, PreviewSourcePin):
+                    pins.append(item)
+                elif isinstance(item, Mapping):
+                    pins.append(PreviewSourcePin(**item))
+                else:
+                    raise ValueError("ordered_source_pins entries must be objects")
+            record["ordered_source_pins"] = tuple(pins)
+        for seq_field in (
+            "review_bundle_record_digests",
+            "review_bundle_dependency_digests",
+            "human_decision_digests",
+        ):
+            if seq_field in record and isinstance(record[seq_field], list):
+                record[seq_field] = tuple(record[seq_field])
+        try:
+            auth = cls(**record)
+        except TypeError as exc:
+            raise ValueError(f"invalid preview authorization fields: {exc}") from exc
+        if auth.output_root != expected_output_root:
+            raise ValueError("preview authorization output root mismatch")
+        return auth
 
     def _preimage(self) -> dict[str, Any]:
         return {"authorization_id": self.authorization_id, "policy_identity": self.policy_identity,

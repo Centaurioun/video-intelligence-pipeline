@@ -290,7 +290,7 @@ def _preview(args: argparse.Namespace) -> dict[str, Any]:
     plan_path = save_real_plan(artifacts, output / "plan.json")
     probe_id, ffmpeg_id = {"sha256": _sha(ffprobe.read_bytes())}, {"sha256": _sha(ffmpeg.read_bytes())}
     refinement = artifacts.plan.pinned_refinements[decision.decided_on_refinement]
-    auth = PreviewAuthorization(authorization_id=f"fixture-auth:{args.run_id}", policy_identity="local-fixture-preview",
+    auth = PreviewAuthorization.create(authorization_id=f"fixture-auth:{args.run_id}", policy_identity="local-fixture-preview",
         scope="NON_PRODUCTION_PREVIEW", plan_digest=artifacts.plan_digest,
         source_revision_id=refinement["source_revision_id"], source_sha256=refinement["source_content_digest"],
         placement_digest=_digest(artifacts.placement.to_record()), mapping_digest=artifacts.mapping_digest,
