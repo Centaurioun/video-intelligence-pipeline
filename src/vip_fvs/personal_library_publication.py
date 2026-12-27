@@ -704,11 +704,24 @@ def validate_library_query(query, top_k):
         raise ValueError("LIBRARY_QUERY_TOO_LONG")
 
 
-def search(index: Path, library_id: str, jobs, client, query: str, *, top_k: int):
+def _best_per_video(ranked, limit):
+    """Keep the first ranked window for each occurrence and revision."""
+    best = {}
+    for hit in ranked:
+        key = (hit["occurrence_id"], hit["source_revision_id"])
+        best.setdefault(key, hit)
+        if len(best) == limit:
+            break
+    return list(best.values())
+
+
+def search(index: Path, library_id: str, jobs, client, query: str, *, top_k: int, mode: str = "MOMENT"):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
     import numpy as np
 
     validate_library_query(query, top_k)
+    if type(mode) is not str or mode not in ("MOMENT", "VIDEO"):
+        raise ValueError("LIBRARY_QUERY_INVALID")
     manifest, identity, record_token = _completed_generation_for_caller(index, library_id, jobs)
     if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
         from .personal_production import production_release
@@ -763,7 +776,7 @@ def search(index: Path, library_id: str, jobs, client, query: str, *, top_k: int
         h["occurrence_id"],
         h["source_revision_id"],
     ))
-    hits = raw_hits[:top_k]
+    hits = _best_per_video(raw_hits, top_k) if mode == "VIDEO" else raw_hits[:top_k]
     for rank, h in enumerate(hits, start=1):
         h["rank"] = rank
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()

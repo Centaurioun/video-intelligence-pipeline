@@ -54,9 +54,12 @@ _TOOLS = (
     types.Tool(name="library_status", description="Check job progress and verified coverage.", inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"}},
         "required": ["library_id"], "additionalProperties": False}, annotations=_READ_ONLY),
-    types.Tool(name="library_search", description="Search an authorized library by ID.", inputSchema={
+    types.Tool(name="library_search", description=(
+        "Search an authorized library. Use VIDEO for distinct source occurrences or MOMENT "
+        "for ranked time windows. Matches are candidates, not verified frames."), inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"},
-        "query": {"type": "string"}, "top_k": _TOP_K},
+        "query": {"type": "string"}, "top_k": _TOP_K,
+        "mode": {"type": "string", "enum": ["MOMENT", "VIDEO"], "default": "MOMENT"}},
         "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
     types.Tool(name="search", description="Search the trusted local VIP index.", inputSchema={

@@ -257,3 +257,40 @@ def test_library_reconcile_transitions_interrupted_uncertain_to_failed_and_unblo
     finally:
         registry.close()
         jobs.close()
+
+
+def test_mcp_video_mode_groups_before_limit_and_preserves_moments(management, monkeypatch):
+    import numpy as np
+    from vip_fvs import mcp_server, personal_library_publication as pub
+
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    service.client = SimpleNamespace(embed_texts=lambda texts, timeout: [[1., 0.]])
+    manifest = SimpleNamespace(sha256="a"*64, coverage_state="COMPLETE", excluded_occurrences=[])
+    windows = [
+        dict(window_fingerprint=str(i), stream_index=0, start_pts=i*90,
+             end_pts_exclusive=(i+1)*90, timebase_num=1, timebase_den=90,
+             occurrence_bindings=[dict(occurrence_id=occ, source_revision_id="same")])
+        for i, occ in enumerate(("A", "A", "B", "C"))
+    ]
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "GENERATED"}, video_generation_id="g",
+        video_revision_id="r", video_space_id="s", video_policy_id="p", runtime_identity={},
+        declared_inventory=[dict(occurrence_id=o, source_sha256="b"*64) for o in "ABC"],
+        expected_coverage=windows)
+    monkeypatch.setattr(pub, "_completed_generation_for_caller", lambda *a: (manifest, identity, "t"))
+    monkeypatch.setattr(pub, "_matrix", lambda *a, **kw: np.array([[1, 0], [4, 1], [2, 1], [1, 1]]))
+    search = service.mcp_handlers([key])["library_search"]
+    args = dict(library_id=key, query="dance", top_k=3)
+    assert mcp_server._valid_arguments("library_search", dict(args, mode="VIDEO"))
+    assert search(**args) == search(**args, mode="MOMENT")
+    assert [h["occurrence_id"] for h in search(**args)["hits"]] == ["A", "A", "B"]
+    hits = search(**args, mode="VIDEO")["hits"]
+    assert [(h["occurrence_id"], h["rank"], h["start_pts"]) for h in hits] == [
+        ("A", 1, 0), ("B", 2, 180), ("C", 3, 270)]
+    for bad in (True, "video", None, []):
+        assert not mcp_server._valid_arguments("library_search", dict(args, mode=bad))
+        with pytest.raises(ValueError):
+            search(**args, mode=bad)
+    with pytest.raises(ValueError, match="LIBRARY_SCOPE_DENIED"):
+        service.mcp_handlers([])["library_search"](**args, mode="VIDEO")

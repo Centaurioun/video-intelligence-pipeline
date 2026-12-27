@@ -223,10 +223,10 @@ def test_personal_library_mcp_transport_refusals_and_top_k_defaults(
     folder.mkdir()
     captured: list[dict[str, object]] = []
 
-    def fake_search(index, library_id, job_store, client, query, *, top_k):
+    def fake_search(index, library_id, job_store, client, query, *, top_k, mode="MOMENT"):
         if not query.strip():
             raise ValueError("LIBRARY_QUERY_INVALID")
-        captured.append({"library_id": library_id, "query": query, "top_k": top_k})
+        captured.append({"mode": mode, "library_id": library_id, "query": query, "top_k": top_k})
         return {"generation": "a" * 64, "hits": []}
 
     monkeypatch.setattr(management_module, "search", fake_search)
@@ -250,6 +250,16 @@ def test_personal_library_mcp_transport_refusals_and_top_k_defaults(
                 "status": "OK", "generation": "a" * 64, "hits": [],
             }
             assert captured[-1]["top_k"] == expected_top_k
+
+            assert captured[-1]["mode"] == "MOMENT"
+
+        video_args = {"library_id": lib_id, "query": "sunset", "mode": "VIDEO"}
+        assert not _call_server_tool(server, "library_search", video_args).is_error
+        assert captured[-1]["mode"] == "VIDEO"
+        before = len(captured)
+        invalid = _call_server_tool(server, "library_search", dict(video_args, mode="FRAME"))
+        _assert_refusal_result(invalid.content, invalid.is_error, "MCP_ARGUMENTS_INVALID")
+        assert len(captured) == before
 
         for tool_name, args, expected_code in (
             ("library_status", {"library_id": other_id}, "LIBRARY_SCOPE_DENIED"),

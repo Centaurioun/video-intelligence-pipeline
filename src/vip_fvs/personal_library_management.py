@@ -93,6 +93,10 @@ class LibraryManagement:
         return {op: handler(op) for op in ("library_list", "library_status", "library_search")}
 
     def _dispatch(self, op, args, scope):
+        options = {}
+        if scope is not None and op == "library_search" and "mode" in args:
+            args = args.copy()
+            options["mode"] = args.pop("mode")
         self.validate_arguments(op, args)
         if op == "library_list":
             return dict(status="OK", libraries=[
@@ -116,7 +120,7 @@ class LibraryManagement:
             if self.client is None:
                 return dict(status="UNAVAILABLE")
             return dict(status="OK", **search(self.index, key, self.jobs, self.client,
-                                              args["query"], top_k=args.get("top_k", 10)))
+                                              args["query"], top_k=args.get("top_k", 10), **options))
         if op == "library_relink":
             with self.jobs.publication_guard(key):
                 latest = self.jobs.latest(key)
