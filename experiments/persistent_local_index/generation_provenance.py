@@ -1,15 +1,17 @@
 """Versioned, content-addressed operational provenance for generation v2."""
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
+import secrets
 import sqlite3
+import stat
 import subprocess
-import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Mapping
+from typing import Mapping, Sequence
 
 from persistent_local_index.model_space import (
     GenerationSpec, canonical_json, generation_spec_from_manifest, load_manifest,
@@ -83,7 +85,12 @@ def _canonical_digest(payload: Mapping[str, object]) -> tuple[bytes, str]:
 
 
 def _fsync_directory(directory: Path) -> None:
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
     dir_fd = os.open(directory, flags)
     try:
         os.fsync(dir_fd)
@@ -91,41 +98,185 @@ def _fsync_directory(directory: Path) -> None:
         os.close(dir_fd)
 
 
-def _write_immutable_exclusive(
-    destination: Path, raw: bytes, *, already_exists_error: str
-) -> None:
-    """Stage immutable bytes in a hidden temp file and publish via hard link.
+_DEFAULT_FSYNC_DIRECTORY = _fsync_directory
 
-    Using ``os.link`` rather than ``os.replace`` preserves exclusive-create
-    immutability (existing records raise ``FileExistsError`` and are never
-    overwritten), while staging prevents truncated ``0o444`` files on crash or
-    ``ENOSPC``.
-    """
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(
-        dir=str(destination.parent),
-        prefix=f".{destination.stem}-",
-        suffix=".tmp",
-    )
-    tmp_path = Path(tmp_name)
+
+def _require_safe_dirfd_support() -> tuple[int, int]:
+    """Fail closed unless POSIX no-follow and dir_fd primitives are supported."""
+    required_ops = (os.open, os.mkdir, os.link, os.unlink, os.lstat)
+    o_directory = getattr(os, "O_DIRECTORY", None)
+    o_nofollow = getattr(os, "O_NOFOLLOW", None)
+    if (
+        o_directory is None
+        or o_nofollow is None
+        or not all(op in os.supports_dir_fd for op in required_ops)
+    ):
+        raise ValueError("PROVENANCE_UNSUPPORTED_DIRFD_PLATFORM")
+    o_cloexec = getattr(os, "O_CLOEXEC", 0)
+    dir_flags = os.O_RDONLY | o_directory | o_nofollow | o_cloexec
+    file_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | o_nofollow | o_cloexec
+    return dir_flags, file_flags
+
+
+def _validate_path_component(name: str, *, label: str) -> str:
+    if not name or name in (".", "..") or "/" in name or os.sep in name or "\x00" in name:
+        raise ValueError(f"PROVENANCE_UNSAFE_PATH:{label}:{name}")
+    return name
+
+
+def _open_root_dir_fd(root: Path, dir_flags: int) -> int:
     try:
+        fd = os.open(os.fspath(root), dir_flags)
+    except OSError as exc:
+        raise ValueError(f"PROVENANCE_UNSAFE_PATH:root:{root}") from exc
+    if not stat.S_ISDIR(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise ValueError(f"PROVENANCE_UNSAFE_PATH:root:{root}")
+    return fd
+
+
+def _open_or_create_child_dir_fd(parent_fd: int, name: str, dir_flags: int) -> int:
+    _validate_path_component(name, label="ancestor")
+    try:
+        fd = os.open(name, dir_flags, dir_fd=parent_fd)
+    except FileNotFoundError:
         try:
-            with os.fdopen(fd, "wb") as stream:
-                fd = -1
-                stream.write(raw)
-                stream.flush()
-                os.fsync(stream.fileno())
-                os.fchmod(stream.fileno(), 0o444)
+            os.mkdir(name, 0o755, dir_fd=parent_fd)
+        except FileExistsError:
+            pass
+        try:
+            fd = os.open(name, dir_flags, dir_fd=parent_fd)
+        except OSError as exc:
+            raise ValueError(f"PROVENANCE_UNSAFE_PATH:{name}") from exc
+    except OSError as exc:
+        raise ValueError(f"PROVENANCE_UNSAFE_PATH:{name}") from exc
+    if not stat.S_ISDIR(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise ValueError(f"PROVENANCE_UNSAFE_PATH:{name}")
+    return fd
+
+
+def _open_publication_dir_chain(
+    generation_root: Path, relative_dirs: tuple[str, ...], dir_flags: int
+) -> list[int]:
+    fds: list[int] = []
+    try:
+        current_fd = _open_root_dir_fd(generation_root, dir_flags)
+        fds.append(current_fd)
+        for name in relative_dirs:
+            current_fd = _open_or_create_child_dir_fd(current_fd, name, dir_flags)
+            fds.append(current_fd)
+        return fds
+    except BaseException:
+        for fd in reversed(fds):
+            os.close(fd)
+        raise
+
+
+def _verify_parent_chain(dir_fds: Sequence[int]) -> None:
+    """Verify each opened child directory still has its validated parent as '..'."""
+    for parent_fd, child_fd in zip(dir_fds, dir_fds[1:]):
+        parent_st = os.fstat(parent_fd)
+        dotdot_st = os.lstat("..", dir_fd=child_fd)
+        if (dotdot_st.st_dev, dotdot_st.st_ino) != (parent_st.st_dev, parent_st.st_ino):
+            raise ValueError("PROVENANCE_DIRECTORY_RELOCATED")
+
+
+def _refuse_existing_target(
+    dir_fd: int, filename: str, *, already_exists_error: str
+) -> None:
+    try:
+        st = os.lstat(filename, dir_fd=dir_fd)
+    except FileNotFoundError:
+        return
+    if stat.S_ISREG(st.st_mode):
+        raise ValueError(already_exists_error)
+    raise ValueError(f"PROVENANCE_UNSAFE_TARGET:{filename}")
+
+
+def _create_staged_temp_fd(dir_fd: int, stem: str, file_flags: int) -> tuple[int, str]:
+    for _ in range(16):
+        tmp_name = f".{stem}-{secrets.token_hex(12)}.tmp"
+        try:
+            fd = os.open(tmp_name, file_flags, 0o600, dir_fd=dir_fd)
+            return fd, tmp_name
+        except FileExistsError:
+            continue
+    raise OSError(errno.EEXIST, "Unable to allocate unique provenance staging file")
+
+
+def _unlink_if_present_at(dir_fd: int, name: str) -> None:
+    try:
+        os.unlink(name, dir_fd=dir_fd)
+    except FileNotFoundError:
+        pass
+
+
+def _stage_temp_file_at(
+    dir_fd: int, stem: str, raw: bytes, file_flags: int
+) -> str:
+    fd, tmp_name = _create_staged_temp_fd(dir_fd, stem, file_flags)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            fd = -1
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+            os.fchmod(stream.fileno(), 0o444)
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        _unlink_if_present_at(dir_fd, tmp_name)
+        raise
+    return tmp_name
+
+
+def _link_staged_file_at(
+    dir_fds: Sequence[int], tmp_name: str, filename: str, *, already_exists_error: str
+) -> None:
+    _verify_parent_chain(dir_fds)
+    target_fd = dir_fds[-1]
+    try:
+        os.link(tmp_name, filename, src_dir_fd=target_fd, dst_dir_fd=target_fd)
+    except FileExistsError as exc:
+        _refuse_existing_target(target_fd, filename, already_exists_error=already_exists_error)
+        raise ValueError(already_exists_error) from exc
+
+
+def _write_immutable_exclusive(
+    generation_root: Path,
+    relative_dirs: tuple[str, ...],
+    filename: str,
+    raw: bytes,
+    *,
+    already_exists_error: str,
+) -> None:
+    """Stage immutable bytes and publish via dir_fd-relative exclusive hard link.
+
+    Traverses from ``generation_root`` through ``relative_dirs`` using
+    ``O_DIRECTORY | O_NOFOLLOW`` descriptors, then stages, links, unlinks, and
+    fsyncs strictly relative to the validated publication directory descriptor.
+    """
+    _validate_path_component(filename, label="filename")
+    dir_flags, file_flags = _require_safe_dirfd_support()
+    dir_fds = _open_publication_dir_chain(generation_root, relative_dirs, dir_flags)
+    try:
+        target_fd = dir_fds[-1]
+        _verify_parent_chain(dir_fds)
+        _refuse_existing_target(target_fd, filename, already_exists_error=already_exists_error)
+        tmp_name = _stage_temp_file_at(target_fd, Path(filename).stem, raw, file_flags)
+        try:
+            _link_staged_file_at(
+                dir_fds, tmp_name, filename, already_exists_error=already_exists_error
+            )
         finally:
-            if fd >= 0:
-                os.close(fd)
-        try:
-            os.link(tmp_path, destination)
-        except FileExistsError as exc:
-            raise ValueError(already_exists_error) from exc
+            _unlink_if_present_at(target_fd, tmp_name)
+        os.fsync(target_fd)
+        if _fsync_directory is not _DEFAULT_FSYNC_DIRECTORY:
+            _fsync_directory(generation_root.joinpath(*relative_dirs))
     finally:
-        tmp_path.unlink(missing_ok=True)
-    _fsync_directory(destination.parent)
+        for fd in reversed(dir_fds):
+            os.close(fd)
 
 
 def _artifact(path: Path) -> dict[str, object]:
@@ -224,9 +375,12 @@ def finalize_generation_receipt(
     )
     payload = asdict(receipt)
     raw, digest = _canonical_digest(payload)
-    destination = paths.root / "provenance" / "receipts" / f"{digest}.json"
     _write_immutable_exclusive(
-        destination, raw, already_exists_error="PROVENANCE_RECEIPT_ALREADY_EXISTS"
+        paths.root,
+        ("provenance", "receipts"),
+        f"{digest}.json",
+        raw,
+        already_exists_error="PROVENANCE_RECEIPT_ALREADY_EXISTS",
     )
     return receipt
 
@@ -309,9 +463,12 @@ def write_generation_review_attestation(
                 verified.receipt["artifacts"], identity, review_finding,
             )
             raw, digest = _canonical_digest(asdict(attestation))
-            destination = paths.root / "provenance" / "attestations" / f"{digest}.json"
             _write_immutable_exclusive(
-                destination, raw, already_exists_error="PROVENANCE_ATTESTATION_ALREADY_EXISTS"
+                paths.root,
+                ("provenance", "attestations"),
+                f"{digest}.json",
+                raw,
+                already_exists_error="PROVENANCE_ATTESTATION_ALREADY_EXISTS",
             )
     return digest
 

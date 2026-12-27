@@ -9,6 +9,7 @@ import errno
 import hashlib
 import os
 import stat
+from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -34,7 +35,6 @@ from persistent_local_index.storage import (
     append_source_segment,
     connect_db,
     open_or_create_generation,
-    read_committed_counts,
     reconcile_vector_tail,
 )
 
@@ -516,3 +516,390 @@ def test_cli_query_rejects_invalid_attestation_digest_before_is_file_probe(
         f"CLI probed attestation path before digest validation: {probed_paths}"
     )
     assert not any(".." in p or "/etc/passwd" in p for p in probed_paths)
+
+
+# ---------------------------------------------------------------------------
+# 6. Provenance directory-custody & no-follow publication boundaries (R280)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("symlink_level", ["receipts", "provenance", "root"])
+def test_finalize_receipt_refuses_preexisting_symlink_ancestor_without_outside_artifact(
+    tmp_path: Path, monkeypatch, symlink_level: str
+):
+    """Pre-existing symlink at root/provenance/receipts fails closed with zero outside writes."""
+    _, spec, paths, session = _make_v2_generation_and_session(tmp_path)
+    monkeypatch.setattr(
+        generation_provenance, "authentic_session_matches_space", lambda s, sp: True
+    )
+    outside_dir = tmp_path / f"outside-{symlink_level}"
+    outside_dir.mkdir()
+
+    if symlink_level == "receipts":
+        prov_dir = paths.root / "provenance"
+        prov_dir.mkdir(parents=True, exist_ok=True)
+        (prov_dir / "receipts").symlink_to(outside_dir)
+    elif symlink_level == "provenance":
+        (paths.root / "provenance").symlink_to(outside_dir)
+    else:
+        symlink_root = tmp_path / "symlink-gen-root"
+        symlink_root.symlink_to(paths.root)
+        paths = GenerationPaths(
+            root=symlink_root,
+            manifest=paths.manifest,
+            database=paths.database,
+            vectors=paths.vectors,
+            thumbs=paths.thumbs,
+            staging=paths.staging,
+            lock=paths.lock,
+        )
+
+    with pytest.raises(ValueError, match="PROVENANCE_UNSAFE_PATH"):
+        generation_provenance.finalize_generation_receipt(
+            paths, spec, session, revision=1, execution_authorization_ref="auth-ref-symlink"
+        )
+
+    assert list(outside_dir.rglob("*")) == [], (
+        f"Refused symlink ({symlink_level}) must not create any artifact outside root"
+    )
+    if symlink_level == "root":
+        assert not (paths.root.resolve() / "provenance").exists()
+
+
+@pytest.mark.parametrize("symlink_level", ["attestations", "provenance"])
+def test_write_attestation_refuses_preexisting_symlink_ancestor_without_outside_artifact(
+    tmp_path: Path, monkeypatch, symlink_level: str
+):
+    """Pre-existing symlink at provenance/attestations fails closed with zero outside writes."""
+    _, spec, paths, session = _make_v2_generation_and_session(tmp_path)
+    monkeypatch.setattr(
+        generation_provenance, "authentic_session_matches_space", lambda s, sp: True
+    )
+    generation_provenance.finalize_generation_receipt(
+        paths, spec, session, revision=1, execution_authorization_ref="auth-ref-att-sym"
+    )
+    receipt_sha = next((paths.root / "provenance" / "receipts").glob("*.json")).stem
+
+    outside_dir = tmp_path / f"outside-att-{symlink_level}"
+    outside_dir.mkdir()
+
+    if symlink_level == "attestations":
+        (paths.root / "provenance" / "attestations").symlink_to(outside_dir)
+    else:
+        # Move real provenance aside and replace provenance with symlink to outside_dir
+        # that only mirrors receipts via symlink or real copy so _verify_generation_receipt passes.
+        real_prov = tmp_path / "moved-prov"
+        (paths.root / "provenance").rename(real_prov)
+        outside_receipts = outside_dir / "receipts"
+        outside_receipts.mkdir()
+        receipt_src = real_prov / "receipts" / f"{receipt_sha}.json"
+        (outside_receipts / f"{receipt_sha}.json").write_bytes(receipt_src.read_bytes())
+        (paths.root / "provenance").symlink_to(outside_dir)
+
+    before_outside = sorted(p.relative_to(outside_dir) for p in outside_dir.rglob("*"))
+    with pytest.raises(ValueError, match="PROVENANCE_UNSAFE_PATH"):
+        generation_provenance.write_generation_review_attestation(
+            paths, receipt_sha, reviewer_identity="reviewer-sym", finding="ok"
+        )
+
+    after_outside = sorted(p.relative_to(outside_dir) for p in outside_dir.rglob("*"))
+    assert after_outside == before_outside, (
+        f"Refused attestation symlink ({symlink_level}) must not create outside artifacts"
+    )
+
+
+@pytest.mark.parametrize("relocate_target", ["receipts", "provenance"])
+def test_intermediate_ancestor_relocation_during_staging_refuses_before_link(
+    tmp_path: Path, monkeypatch, relocate_target: str
+):
+    """Relocating receipts or provenance out of its validated parent during staging fails closed."""
+    _, spec, paths, session = _make_v2_generation_and_session(tmp_path)
+    monkeypatch.setattr(
+        generation_provenance, "authentic_session_matches_space", lambda s, sp: True
+    )
+    outside_symlink_target = tmp_path / "outside-symlink-target"
+    outside_symlink_target.mkdir()
+    relocated_dir = tmp_path / f"relocated-{relocate_target}"
+
+    real_fsync = os.fsync
+    swapped = False
+
+    def swap_during_file_fsync(fd: int) -> None:
+        nonlocal swapped
+        real_fsync(fd)
+        if not swapped:
+            swapped = True
+            if relocate_target == "receipts":
+                victim = paths.root / "provenance" / "receipts"
+            else:
+                victim = paths.root / "provenance"
+            victim.rename(relocated_dir)
+            victim.symlink_to(outside_symlink_target)
+
+    monkeypatch.setattr(os, "fsync", swap_during_file_fsync)
+    with pytest.raises(ValueError, match="PROVENANCE_DIRECTORY_RELOCATED"):
+        generation_provenance.finalize_generation_receipt(
+            paths, spec, session, revision=1, execution_authorization_ref="auth-ref-reloc"
+        )
+
+    assert swapped is True
+    assert list(outside_symlink_target.rglob("*")) == []
+    assert list(relocated_dir.rglob("*.json")) == []
+    assert list(relocated_dir.rglob("*.tmp")) == []
+
+
+def test_in_place_symlink_substitution_after_dirfd_open_never_writes_outside_root(
+    tmp_path: Path, monkeypatch
+):
+    """Replacing receipts pathname with a symlink while keeping parent custody never writes outside."""
+    _, spec, paths, session = _make_v2_generation_and_session(tmp_path)
+    monkeypatch.setattr(
+        generation_provenance, "authentic_session_matches_space", lambda s, sp: True
+    )
+    outside_dir = tmp_path / "outside-swap"
+    outside_dir.mkdir()
+    renamed_inside = paths.root / "provenance" / "receipts_renamed_inside"
+
+    real_fsync = os.fsync
+    swapped = False
+
+    def swap_to_symlink_same_parent(fd: int) -> None:
+        nonlocal swapped
+        real_fsync(fd)
+        if not swapped:
+            swapped = True
+            receipts_dir = paths.root / "provenance" / "receipts"
+            receipts_dir.rename(renamed_inside)
+            receipts_dir.symlink_to(outside_dir)
+
+    monkeypatch.setattr(os, "fsync", swap_to_symlink_same_parent)
+    generation_provenance.finalize_generation_receipt(
+        paths, spec, session, revision=1, execution_authorization_ref="auth-ref-same-parent"
+    )
+
+    assert swapped is True
+    assert list(outside_dir.rglob("*")) == [], (
+        "Publication must bind to opened dir_fd, never to the substituted symlink target"
+    )
+    published = list(renamed_inside.glob("*.json"))
+    assert len(published) == 1
+    assert list(renamed_inside.glob("*.tmp")) == []
+
+
+def test_publication_binds_stage_link_unlink_and_fsync_to_same_dir_fd_in_order(
+    tmp_path: Path, monkeypatch
+):
+    """Prove stage, link, temp unlink, and parent fsync all operate on the exact validated dir_fd."""
+    _, spec, paths, session = _make_v2_generation_and_session(tmp_path)
+    monkeypatch.setattr(
+        generation_provenance, "authentic_session_matches_space", lambda s, sp: True
+    )
+
+    events: list[tuple[str, object]] = []
+    real_open = os.open
+    real_link = os.link
+    real_unlink = os.unlink
+    real_fsync = os.fsync
+
+    def spy_open(path, flags, mode=0o777, *, dir_fd=None):
+        fd = real_open(path, flags, mode, dir_fd=dir_fd)
+        if dir_fd is not None and isinstance(path, str) and path.endswith(".tmp"):
+            st = os.fstat(dir_fd)
+            events.append(("stage_open", (dir_fd, st.st_dev, st.st_ino, path)))
+        return fd
+
+    def spy_link(src, dst, *, src_dir_fd=None, dst_dir_fd=None, follow_symlinks=True):
+        st_src = os.fstat(src_dir_fd) if src_dir_fd is not None else None
+        st_dst = os.fstat(dst_dir_fd) if dst_dir_fd is not None else None
+        events.append(
+            (
+                "link",
+                (
+                    src_dir_fd,
+                    dst_dir_fd,
+                    (st_src.st_dev, st_src.st_ino) if st_src else None,
+                    (st_dst.st_dev, st_dst.st_ino) if st_dst else None,
+                    src,
+                    dst,
+                ),
+            )
+        )
+        return real_link(
+            src, dst, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd, follow_symlinks=follow_symlinks
+        )
+
+    def spy_unlink(path, *, dir_fd=None):
+        if dir_fd is not None and isinstance(path, str) and path.endswith(".tmp"):
+            st = os.fstat(dir_fd)
+            events.append(("unlink_tmp", (dir_fd, st.st_dev, st.st_ino, path)))
+        return real_unlink(path, dir_fd=dir_fd)
+
+    def spy_fsync(fd: int) -> None:
+        st = os.fstat(fd)
+        kind = "dir" if stat.S_ISDIR(st.st_mode) else "file"
+        events.append(("fsync", (kind, fd, st.st_dev, st.st_ino)))
+        return real_fsync(fd)
+
+    monkeypatch.setattr(os, "open", spy_open)
+    monkeypatch.setattr(os, "link", spy_link)
+    monkeypatch.setattr(os, "unlink", spy_unlink)
+    monkeypatch.setattr(os, "fsync", spy_fsync)
+    monkeypatch.setattr(
+        os,
+        "supports_dir_fd",
+        set(os.supports_dir_fd) | {spy_open, spy_link, spy_unlink},
+    )
+
+    receipt = generation_provenance.finalize_generation_receipt(
+        paths, spec, session, revision=1, execution_authorization_ref="auth-ref-bind"
+    )
+    receipts_dir = paths.root / "provenance" / "receipts"
+    dir_st = receipts_dir.stat()
+    expected_dev_ino = (dir_st.st_dev, dir_st.st_ino)
+
+    assert [name for name, _ in events] == [
+        "stage_open",
+        "fsync",
+        "link",
+        "unlink_tmp",
+        "fsync",
+    ]
+    stage_fd, stage_dev, stage_ino, stage_name = events[0][1]
+    file_fsync_kind, _, _, _ = events[1][1]
+    link_src_fd, link_dst_fd, link_src_id, link_dst_id, link_src, link_dst = events[2][1]
+    unlink_fd, unlink_dev, unlink_ino, unlink_name = events[3][1]
+    dir_fsync_kind, dir_fsync_fd, dir_fsync_dev, dir_fsync_ino = events[4][1]
+
+    assert file_fsync_kind == "file"
+    assert dir_fsync_kind == "dir"
+    assert (stage_dev, stage_ino) == expected_dev_ino
+    assert link_src_id == expected_dev_ino
+    assert link_dst_id == expected_dev_ino
+    assert (unlink_dev, unlink_ino) == expected_dev_ino
+    assert (dir_fsync_dev, dir_fsync_ino) == expected_dev_ino
+    assert stage_fd == link_src_fd == link_dst_fd == unlink_fd == dir_fsync_fd
+    assert "/" not in link_src and "/" not in link_dst
+    assert unlink_name == stage_name
+
+    # Verify exact canonical bytes and digest match the published receipt file.
+    expected_raw = canonical_json(asdict(receipt)).encode("utf-8")
+    expected_digest = hashlib.sha256(expected_raw).hexdigest()
+    assert link_dst == f"{expected_digest}.json"
+    assert (receipts_dir / link_dst).read_bytes() == expected_raw
+
+    # Also prove attestation publication binds all four operations to the same dir_fd in order.
+    events.clear()
+    att_digest = generation_provenance.write_generation_review_attestation(
+        paths, expected_digest, reviewer_identity="reviewer-bind", finding="ok"
+    )
+    attestations_dir = paths.root / "provenance" / "attestations"
+    att_dir_st = attestations_dir.stat()
+    att_expected_dev_ino = (att_dir_st.st_dev, att_dir_st.st_ino)
+
+    assert [name for name, _ in events] == [
+        "stage_open",
+        "fsync",
+        "link",
+        "unlink_tmp",
+        "fsync",
+    ]
+    a_stage_fd, a_stage_dev, a_stage_ino, a_stage_name = events[0][1]
+    a_file_fsync_kind, _, _, _ = events[1][1]
+    a_src_fd, a_dst_fd, a_src_id, a_dst_id, a_src, a_dst = events[2][1]
+    a_unlink_fd, a_unlink_dev, a_unlink_ino, a_unlink_name = events[3][1]
+    a_dir_fsync_kind, a_dir_fsync_fd, a_dir_fsync_dev, a_dir_fsync_ino = events[4][1]
+
+    assert a_file_fsync_kind == "file"
+    assert a_dir_fsync_kind == "dir"
+    assert (a_stage_dev, a_stage_ino) == att_expected_dev_ino
+    assert a_src_id == att_expected_dev_ino
+    assert a_dst_id == att_expected_dev_ino
+    assert (a_unlink_dev, a_unlink_ino) == att_expected_dev_ino
+    assert (a_dir_fsync_dev, a_dir_fsync_ino) == att_expected_dev_ino
+    assert a_stage_fd == a_src_fd == a_dst_fd == a_unlink_fd == a_dir_fsync_fd
+    assert "/" not in a_src and "/" not in a_dst
+    assert a_unlink_name == a_stage_name
+    assert a_dst == f"{att_digest}.json"
+
+
+@pytest.mark.parametrize("artifact_kind", ["receipt", "attestation"])
+@pytest.mark.parametrize("target_kind", ["directory", "fifo", "symlink"])
+def test_provenance_publication_refuses_non_regular_targets_deterministically(
+    tmp_path: Path, monkeypatch, artifact_kind: str, target_kind: str
+):
+    """Existing directory, FIFO, or symlink at the target digest path fails closed safely."""
+    _, spec, paths, session = _make_v2_generation_and_session(tmp_path)
+    monkeypatch.setattr(
+        generation_provenance, "authentic_session_matches_space", lambda s, sp: True
+    )
+
+    if artifact_kind == "receipt":
+        generation_provenance.finalize_generation_receipt(
+            paths, spec, session, revision=1, execution_authorization_ref="auth-ref-target"
+        )
+        target_dir = paths.root / "provenance" / "receipts"
+        target_file = next(target_dir.glob("*.json"))
+        target_file.chmod(0o600)
+        target_file.unlink()
+    else:
+        generation_provenance.finalize_generation_receipt(
+            paths, spec, session, revision=1, execution_authorization_ref="auth-ref-target-att"
+        )
+        receipt_sha = next((paths.root / "provenance" / "receipts").glob("*.json")).stem
+        att_sha = generation_provenance.write_generation_review_attestation(
+            paths, receipt_sha, reviewer_identity="reviewer-target", finding="ok"
+        )
+        target_dir = paths.root / "provenance" / "attestations"
+        target_file = target_dir / f"{att_sha}.json"
+        target_file.chmod(0o600)
+        target_file.unlink()
+
+    outside_dir = tmp_path / f"outside-{artifact_kind}-{target_kind}"
+    outside_dir.mkdir()
+    outside_victim = outside_dir / "victim.json"
+
+    if target_kind == "directory":
+        target_file.mkdir()
+    elif target_kind == "fifo":
+        os.mkfifo(target_file)
+    else:
+        target_file.symlink_to(outside_victim)
+
+    with pytest.raises(ValueError, match="PROVENANCE_UNSAFE_TARGET"):
+        if artifact_kind == "receipt":
+            generation_provenance.finalize_generation_receipt(
+                paths, spec, session, revision=1, execution_authorization_ref="auth-ref-target"
+            )
+        else:
+            generation_provenance.write_generation_review_attestation(
+                paths, receipt_sha, reviewer_identity="reviewer-target", finding="ok"
+            )
+
+    assert not outside_victim.exists(), "Refused symlink target must not create outside artifact"
+    assert list(outside_dir.iterdir()) == []
+    assert list(target_dir.glob("*.tmp")) == []
+    st = os.lstat(target_file)
+    if target_kind == "directory":
+        assert stat.S_ISDIR(st.st_mode)
+    elif target_kind == "fifo":
+        assert stat.S_ISFIFO(st.st_mode)
+    else:
+        assert stat.S_ISLNK(st.st_mode)
+
+
+def test_provenance_publication_fails_closed_when_dirfd_primitives_unsupported(
+    tmp_path: Path, monkeypatch
+):
+    """If the platform lacks required dir_fd primitives, publication refuses without writing."""
+    _, spec, paths, session = _make_v2_generation_and_session(tmp_path)
+    monkeypatch.setattr(
+        generation_provenance, "authentic_session_matches_space", lambda s, sp: True
+    )
+    monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) - {os.link})
+
+    with pytest.raises(ValueError, match="PROVENANCE_UNSUPPORTED_DIRFD_PLATFORM"):
+        generation_provenance.finalize_generation_receipt(
+            paths, spec, session, revision=1, execution_authorization_ref="auth-ref-nodirfd"
+        )
+    assert not (paths.root / "provenance").exists()
+
