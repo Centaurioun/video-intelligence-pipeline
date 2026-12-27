@@ -64,6 +64,34 @@ check_file() {
   [[ -e "$check_path" ]] && pass "present: $check_path" || fail "missing: $check_path"
 }
 
+verify_sha256_file() {
+  local checksum_file="$1"
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 -c "$checksum_file" >/dev/null 2>&1
+  elif command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c "$checksum_file" >/dev/null 2>&1
+  else
+    return 1
+  fi
+}
+
+match_multiline_regex() {
+  local pattern="$1"
+  local target_file="$2"
+  python3 -c 'import re, sys; text = open(sys.argv[2], encoding="utf-8").read(); raise SystemExit(0 if re.search(sys.argv[1], text, re.DOTALL) else 1)' "$pattern" "$target_file" 2>/dev/null
+}
+
+verify_manifest_yaml() {
+  local manifest_file="$1"
+  if command -v ruby >/dev/null 2>&1; then
+    ruby -ryaml -e 'd=YAML.load_file(ARGV[0]); abort unless d.is_a?(Hash) && d.fetch("references").length == 15' "$manifest_file" >/dev/null 2>&1
+  elif python3 -c 'import yaml' >/dev/null 2>&1; then
+    python3 -c 'import sys, yaml; d=yaml.safe_load(open(sys.argv[1], encoding="utf-8")); raise SystemExit(0 if isinstance(d, dict) and isinstance(d.get("references"), list) and len(d["references"]) == 15 else 1)' "$manifest_file" >/dev/null 2>&1
+  else
+    return 1
+  fi
+}
+
 for required_path in \
   README.md AGENTS.md .gitignore .env.example Video_Intelligence_Pipeline_Raporu_v1.0.md \
   docs/INDEX.md docs/audits/ASTRA_ARCHITECTURE_REVIEW_BRIEF.md \
@@ -221,55 +249,55 @@ case "$origin_url" in
   *) fail "origin is unexpected or missing: ${origin_url:-<none>}" ;;
 esac
 
-if (cd "$workspace_root" && shasum -a 256 -c docs/audits/AUTHORITATIVE_REPORT_INTEGRITY.sha256 >/dev/null 2>&1); then
+if (cd "$workspace_root" && verify_sha256_file docs/audits/AUTHORITATIVE_REPORT_INTEGRITY.sha256); then
   pass 'authoritative v1.0 report matches pre-bootstrap SHA-256'
 else
   fail 'authoritative v1.0 report hash mismatch'
 fi
 
-if rg -q '^\*\*STATUS: GATE0_SPEC_DRAFT — REVIEW REQUIRED; IMPLEMENTATION NOT APPROVED\*\*$' docs/implementation-spec-v1.1.md; then
+if grep -Eq '^\*\*STATUS: GATE0_SPEC_DRAFT — REVIEW REQUIRED; IMPLEMENTATION NOT APPROVED\*\*$' docs/implementation-spec-v1.1.md; then
   pass 'implementation spec is a bounded Gate-0 draft and remains review-only'
 else
   fail 'implementation spec lifecycle status is missing or implementation-approved'
 fi
 
-if rg -q 'AUDIO_OBSERVED' AGENTS.md \
-  && rg -q 'MEASURED.*MATCHED' AGENTS.md \
-  && rg -q -U 'NOT_OBSERVED[[:space:][:print:]]{0,160}not[[:space:][:print:]]{0,80}evidence class' AGENTS.md; then
+if grep -Eq 'AUDIO_OBSERVED' AGENTS.md \
+  && grep -Eq 'MEASURED.*MATCHED' AGENTS.md \
+  && match_multiline_regex 'NOT_OBSERVED.{0,160}not.{0,80}evidence class' AGENTS.md; then
   pass 'workspace guidance reflects the approved assertion-level evidence taxonomy'
 else
   fail 'workspace guidance evidence taxonomy is stale or incomplete'
 fi
 
-if rg -q '0\.0, 0\.5, 1\.0' docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md \
-  && ! rg -q '0\.25-second steps.*2 FPS|0\.25 \+ 0\.5k.*2 FPS' docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md docs/research/astra/05-benchmark.md; then
+if grep -Eq '0\.0, 0\.5, 1\.0' docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md \
+  && ! grep -Eq '0\.25-second steps.*2 FPS|0\.25 \+ 0\.5k.*2 FPS' docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md docs/research/astra/05-benchmark.md; then
   pass 'Gate-0 2 FPS schedule is internally consistent at 0.5-second intervals'
 else
   fail 'Gate-0 sampling schedule contains a 2-FPS arithmetic inconsistency'
 fi
 
-if rg -q 'deepseek-v4-flash-vision-exp' docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md \
-  && rg -q 'deepseek-v4-flash-vision-exp' docs/research/astra/03-provider.md \
-  && rg -q 'retired|compatibility|V4\.1-Flash' docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md docs/research/astra/03-provider.md; then
+if grep -Eq 'deepseek-v4-flash-vision-exp' docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md \
+  && grep -Eq 'deepseek-v4-flash-vision-exp' docs/research/astra/03-provider.md \
+  && grep -Eq 'retired|compatibility|V4\.1-Flash' docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md docs/research/astra/03-provider.md; then
   pass 'current DeepSeek model retirement and compatibility-route correction is reflected in architecture artifacts'
 else
   fail 'DeepSeek model retirement/compatibility provenance correction is missing'
 fi
 
-if rg -q 'Architecture audit complete' README.md \
-  && rg -q 'GATE-0 IMPLEMENTATION SPECIFICATION' README.md; then
+if grep -Eq 'Architecture audit complete' README.md \
+  && grep -Eq 'GATE-0 IMPLEMENTATION SPECIFICATION' README.md; then
   pass 'README points to Gate-0 specification drafting as the next planning step'
 else
   fail 'README lifecycle state is stale'
 fi
 
-if rg -q '\| D28 \|.*\| `REVERSIBLE` \|' docs/architecture/ASTRA_DECISION_REGISTER.md; then
+if grep -Eq '\| D28 \|.*\| `REVERSIBLE` \|' docs/architecture/ASTRA_DECISION_REGISTER.md; then
   pass 'Gate-0 diagnostic thresholds are reversible across protocol versions and frozen per run'
 else
   fail 'D28 threshold lifecycle is inconsistent with the Gate-0 contract'
 fi
 
-if ruby -ryaml -e 'd=YAML.load_file(ARGV[0]); abort unless d.is_a?(Hash) && d.fetch("references").length == 15' reference-pack/manifest.yaml >/dev/null 2>&1; then
+if verify_manifest_yaml reference-pack/manifest.yaml; then
   pass 'manifest.yaml parses and records 15 references'
 else
   fail 'manifest.yaml does not parse or lacks 15 references'
@@ -457,18 +485,30 @@ else
   fail 'prototype .env.local exists but is not a regular file'
 fi
 
-if rg -q "gemini-2\.5-flash" prototypes/google-video-analyzer/api.ts \
-  && rg -q 'KNOWN SECURITY/ARCHITECTURE ISSUE' prototypes/google-video-analyzer/PHASE_0_RESEARCH_NOTE.md; then
+if grep -Eq "gemini-2\.5-flash" prototypes/google-video-analyzer/api.ts \
+  && grep -Eq 'KNOWN SECURITY/ARCHITECTURE ISSUE' prototypes/google-video-analyzer/PHASE_0_RESEARCH_NOTE.md; then
   pass 'prototype model state and client-key issue are documented'
 else
   fail 'prototype model state or client-key issue is undocumented'
 fi
 
-tracked_env_paths="$(git ls-files | rg '(^|/)\.env($|\.)' | rg -v '^\.env\.example$' || true)"
-if [[ -z "$tracked_env_paths" ]]; then
-  pass 'no tracked credential environment file is present'
+if tracked_env_paths="$(
+  git ls-files | python3 -c '
+import re, sys
+pat = re.compile(r"(^|/)\.env($|\.)")
+for line in sys.stdin:
+    path = line.rstrip("\r\n")
+    if pat.search(path) and path != ".env.example":
+        print(path)
+'
+)"; then
+  if [[ -z "$tracked_env_paths" ]]; then
+    pass 'no tracked credential environment file is present'
+  else
+    fail "tracked credential environment file(s): ${tracked_env_paths//$'\n'/, }"
+  fi
 else
-  fail "tracked credential environment file(s): ${tracked_env_paths//$'\n'/, }"
+  fail 'tracked credential environment file scan failed'
 fi
 
 secret_matches="$(git grep --cached -IlE \
