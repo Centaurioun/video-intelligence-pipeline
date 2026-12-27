@@ -21,7 +21,7 @@ from pathlib import Path
 import secrets
 import stat
 import threading
-from typing import Any
+from typing import Any, Callable
 
 from .source_adapter import (
     _macos_system_root_parts,
@@ -195,6 +195,7 @@ def atomic_write_regular_file(
     *,
     temp_prefix: str = ".vip-fvs-state-",
     code_prefix: str = "STATE",
+    dir_fsync: Callable[[int], None] | None = None,
 ) -> None:
     """Atomically write ``payload`` via ``dir_fd`` with fail-closed parent ``fsync``."""
     target = _validate_path_syntax(path, code_prefix=code_prefix)
@@ -207,7 +208,10 @@ def atomic_write_regular_file(
         _write_and_fsync_fd(descriptor, payload)
         os.replace(tmp_name, leaf_name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
         tmp_name = ""
-        os.fsync(parent_fd)
+        if dir_fsync is not None:
+            dir_fsync(parent_fd)
+        else:
+            os.fsync(parent_fd)
     finally:
         _unlink_quiet(parent_fd, tmp_name)
         os.close(parent_fd)
