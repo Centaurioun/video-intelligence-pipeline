@@ -232,3 +232,40 @@ def test_reconcile_interrupted_requires_exact_identity_and_preserves_checkpoints
     assert reconciled.completed_unit_ids == ("unit-1",)
     assert store.checkpoint_refs(job.job_id) == {"unit-1": "artifact-1"}
     store.close()
+
+
+def test_get_with_checkpoint_refs_executes_single_sqlite_query(tmp_path):
+    store = JobStore(tmp_path / "jobs.sqlite3")
+    lib_id = "lib_" + "9" * 32
+    job = store.create_job(lib_id, unit_ids=("unit-b", "unit-a"))
+    store.transition(job.job_id, "RUNNING", execution_id="exec-single-read")
+
+    queries: list[str] = []
+    store._db.set_trace_callback(queries.append)
+    try:
+        # 0 checkpoints: single LEFT JOIN query
+        record_empty, refs_empty = store.get_with_checkpoint_refs(job.job_id)
+        assert len(queries) == 1
+        assert record_empty.job_id == job.job_id
+        assert record_empty.completed_unit_ids == ()
+        assert refs_empty == {}
+
+        store._db.set_trace_callback(None)
+        store.checkpoint(job.job_id, "unit-b", artifact_ref="ref-b")
+        store.checkpoint(job.job_id, "unit-a", artifact_ref="ref-a")
+
+        queries.clear()
+        store._db.set_trace_callback(queries.append)
+        record_full, refs_full = store.get_with_checkpoint_refs(job.job_id)
+        assert len(queries) == 1
+        assert record_full.completed_unit_ids == ("unit-a", "unit-b")
+        assert refs_full == {"unit-a": "ref-a", "unit-b": "ref-b"}
+
+        queries.clear()
+        with pytest.raises(KeyError, match="JOB_NOT_FOUND"):
+            store.get_with_checkpoint_refs("job_missing")
+        assert len(queries) == 1
+    finally:
+        store._db.set_trace_callback(None)
+        store.close()
+

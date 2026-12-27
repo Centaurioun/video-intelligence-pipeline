@@ -212,12 +212,33 @@ class JobStore:
                                  ((job_id, unit_id) for unit_id in unit_ids))
         return self.get(job_id)
 
-    def _record(self, row: tuple) -> JobRecord:
-        job_id, library_id, state, total_units, execution_id, error_code = row
-        checkpoints = tuple(r[0] for r in self._db.execute(
-            "SELECT unit_id FROM job_checkpoints WHERE job_id=? ORDER BY unit_id", (job_id,)))
-        return JobRecord(job_id, library_id, state, total_units, execution_id,
-                         error_code, checkpoints)
+    def get_with_checkpoint_refs(self, job_id: str) -> tuple[JobRecord, dict[str, str]]:
+        """Fetch a job record and its checkpoint artifact refs in a single SQLite query."""
+        rows = self._db.execute(
+            "SELECT j.job_id, j.library_id, j.state, j.total_units, j.execution_id, j.error_code, "
+            "c.unit_id, c.artifact_ref "
+            "FROM jobs j "
+            "LEFT JOIN job_checkpoints c ON c.job_id = j.job_id "
+            "WHERE j.job_id = ? "
+            "ORDER BY c.unit_id",
+            (job_id,),
+        ).fetchall()
+        if not rows:
+            raise KeyError("JOB_NOT_FOUND")
+        first = rows[0]
+        if first[2] not in _STATES or type(first[3]) is not int or first[3] <= 0:
+            raise JobError("JOB_RECORD_INVALID")
+        unit_ids: list[str] = []
+        refs: dict[str, str] = {}
+        for row in rows:
+            unit_id = row[6]
+            if unit_id is not None:
+                unit_ids.append(unit_id)
+                refs[unit_id] = row[7]
+        record = JobRecord(
+            first[0], first[1], first[2], first[3], first[4], first[5], tuple(unit_ids),
+        )
+        return record, refs
 
     def latest(self, library_id: str) -> JobRecord | None:
         LibraryId(library_id)
@@ -227,13 +248,8 @@ class JobStore:
         return self.get(row[0]) if row else None
 
     def get(self, job_id: str) -> JobRecord:
-        row = self._db.execute("SELECT job_id,library_id,state,total_units,execution_id,error_code FROM jobs WHERE job_id=?",
-                               (job_id,)).fetchone()
-        if row is None:
-            raise KeyError("JOB_NOT_FOUND")
-        if row[2] not in _STATES or type(row[3]) is not int or row[3] <= 0:
-            raise JobError("JOB_RECORD_INVALID")
-        return self._record(row)
+        record, _refs = self.get_with_checkpoint_refs(job_id)
+        return record
 
     def checkpoint_refs(self, job_id: str) -> dict[str, str]:
         return dict(self._db.execute(

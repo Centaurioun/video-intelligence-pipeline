@@ -503,3 +503,50 @@ def test_require_compatible_snapshot_matches_persisted_build_video_identity():
         snapshot, snapshot.generation_id, snapshot.revision_id, runtime,
     )
 
+
+def test_score_video_window_vectors_chunked_float64_exact_parity():
+    from vip_fvs import video_retrieval
+
+    dim = 16
+    profile = _profile(dimension=dim)
+    rng = np.random.default_rng(42)
+    num_rows = video_retrieval._SCORE_CHUNK_ROWS + 37
+    raw = rng.standard_normal((num_rows, dim)).astype(np.float64)
+    raw /= np.linalg.norm(raw, axis=1, keepdims=True)
+    window_vectors = raw.astype(np.float32)
+    # Re-normalize in float32 if needed so every float32 row stays within 1e-6 of unit norm.
+    row_norms = np.linalg.norm(window_vectors.astype(np.float64), axis=1, keepdims=True)
+    window_vectors = (window_vectors.astype(np.float64) / row_norms).astype(np.float32)
+
+    q_raw = rng.standard_normal(dim).astype(np.float64)
+    q_raw /= np.linalg.norm(q_raw)
+    query_vector = q_raw.astype(np.float32)
+    query64 = query_vector.astype(np.float64)
+
+    expected = tuple(
+        (float(np.sum(query64 * row.astype(np.float64), dtype=np.float64)), idx)
+        for idx, row in enumerate(window_vectors)
+    )
+    actual = video_retrieval.score_video_window_vectors(query_vector, window_vectors, profile)
+    assert actual == expected
+
+
+@pytest.mark.parametrize("bad_row", [
+    np.asarray([np.nan, 0.0], dtype=np.float32),
+    np.asarray([np.inf, 0.0], dtype=np.float32),
+    np.asarray([0.0, 0.0], dtype=np.float32),
+    np.asarray([1.0 + 1e-4, 0.0], dtype=np.float32),
+])
+def test_score_video_window_vectors_rejects_invalid_row_in_later_chunk(bad_row):
+    from vip_fvs import video_retrieval
+
+    profile = _profile(dimension=2)
+    num_rows = video_retrieval._SCORE_CHUNK_ROWS + 10
+    window_vectors = np.tile(np.asarray([[1.0, 0.0]], dtype=np.float32), (num_rows, 1))
+    window_vectors[video_retrieval._SCORE_CHUNK_ROWS + 5] = bad_row
+    query_vector = np.asarray([1.0, 0.0], dtype=np.float32)
+
+    with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID"):
+        video_retrieval.score_video_window_vectors(query_vector, window_vectors, profile)
+
+

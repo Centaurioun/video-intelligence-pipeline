@@ -426,4 +426,56 @@ extension PersonalLibraryManagementTests {
         let omittedPayload = try XCTUnwrap(argsWithoutReceipt["hit"] as? [String: Any])
         XCTAssertNil(omittedPayload["search_receipt"])
     }
+
+    func testStatusPollBackoffProgressionResetAndListRefetchPolicy() {
+        let step1 = StatusPollBackoff.nextDelayMilliseconds(
+            previousState: "RUNNING",
+            previousCompleted: 2,
+            currentState: "RUNNING",
+            currentCompleted: 2,
+            currentDelayMilliseconds: StatusPollBackoff.initialDelayMilliseconds
+        )
+        XCTAssertEqual(step1, 1_300)
+
+        let step2 = StatusPollBackoff.nextDelayMilliseconds(
+            previousState: "RUNNING",
+            previousCompleted: 2,
+            currentState: "RUNNING",
+            currentCompleted: 2,
+            currentDelayMilliseconds: step1
+        )
+        XCTAssertEqual(step2, 2_500)
+
+        let capped = StatusPollBackoff.nextDelayMilliseconds(
+            previousState: "RUNNING",
+            previousCompleted: 2,
+            currentState: "RUNNING",
+            currentCompleted: 2,
+            currentDelayMilliseconds: step2
+        )
+        XCTAssertEqual(capped, 2_500)
+
+        let resetOnCompleted = StatusPollBackoff.nextDelayMilliseconds(
+            previousState: "RUNNING",
+            previousCompleted: 2,
+            currentState: "RUNNING",
+            currentCompleted: 3,
+            currentDelayMilliseconds: capped
+        )
+        XCTAssertEqual(resetOnCompleted, StatusPollBackoff.initialDelayMilliseconds)
+
+        let resetOnState = StatusPollBackoff.nextDelayMilliseconds(
+            previousState: "QUEUED",
+            previousCompleted: 0,
+            currentState: "RUNNING",
+            currentCompleted: 0,
+            currentDelayMilliseconds: capped
+        )
+        XCTAssertEqual(resetOnState, StatusPollBackoff.initialDelayMilliseconds)
+
+        XCTAssertFalse(StatusPollBackoff.shouldRefetchLibraryList(after: .library_search))
+        XCTAssertFalse(StatusPollBackoff.shouldRefetchLibraryList(after: .library_list))
+        XCTAssertTrue(StatusPollBackoff.shouldRefetchLibraryList(after: .library_index))
+        XCTAssertTrue(StatusPollBackoff.shouldRefetchLibraryList(after: .library_create))
+    }
 }

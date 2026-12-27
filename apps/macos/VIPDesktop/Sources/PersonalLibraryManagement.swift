@@ -855,12 +855,19 @@ struct PersonalLibraryManagementView: View {
         if panel.runModal() == .OK, let url = panel.url { request(operation, path: url.path) }
     }
 
-    private func observeStatus(library: String, job: String?, token: UUID) {
+    private func observeStatus(
+        library: String,
+        job: String?,
+        token: UUID,
+        delayMilliseconds: Int = StatusPollBackoff.initialDelayMilliseconds
+    ) {
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(650))
+            try? await Task.sleep(for: .milliseconds(delayMilliseconds))
             guard statusObservation.matches(token, library: library, job: job,
                 currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
             do {
+                let previousState = detail?.state
+                let previousCompleted = detail?.completed
                 let current = try await model.manageLibrary(.library_status, ["library_id": library])
                 try current.validateStatus(for: library)
                 guard statusObservation.matches(token, library: library, job: job,
@@ -868,7 +875,14 @@ struct PersonalLibraryManagementView: View {
                     current.job_id == job else { return }
                 detail = current
                 if ["PREPARING", "RUNNING", "QUEUED", "CANCELLING"].contains(current.state ?? "") {
-                    observeStatus(library: library, job: job, token: token)
+                    let nextDelay = StatusPollBackoff.nextDelayMilliseconds(
+                        previousState: previousState,
+                        previousCompleted: previousCompleted,
+                        currentState: current.state,
+                        currentCompleted: current.completed,
+                        currentDelayMilliseconds: delayMilliseconds
+                    )
+                    observeStatus(library: library, job: job, token: token, delayMilliseconds: nextDelay)
                 }
             } catch {
                 guard statusObservation.matches(token, library: library, job: job,
@@ -911,10 +925,16 @@ struct PersonalLibraryManagementView: View {
                         }
                     }
                 }
-                let listing = operation == .library_list ? result : try await model.manageLibrary(.library_list, [:])
-                libraries = listing.libraries ?? []
-                let key = result.library_id ?? selection
-                selection = libraries.contains { $0.id == key } ? key : libraries.first?.id ?? ""
+                if operation == .library_list {
+                    libraries = result.libraries ?? []
+                } else if StatusPollBackoff.shouldRefetchLibraryList(after: operation) {
+                    let listing = try await model.manageLibrary(.library_list, [:])
+                    libraries = listing.libraries ?? []
+                }
+                if operation != .library_search {
+                    let key = result.library_id ?? selection
+                    selection = libraries.contains { $0.id == key } ? key : libraries.first?.id ?? ""
+                }
                 guard !selection.isEmpty else { detail = nil; return }
                 let current = try await model.manageLibrary(.library_status, ["library_id": selection])
                 try current.validateStatus(for: selection)
@@ -926,5 +946,27 @@ struct PersonalLibraryManagementView: View {
                 message = personalLibraryErrorMessage(error)
             }
         }
+    }
+}
+
+struct StatusPollBackoff {
+    static let initialDelayMilliseconds = 650
+    static let maxDelayMilliseconds = 2_500
+
+    static func nextDelayMilliseconds(
+        previousState: String?,
+        previousCompleted: Int?,
+        currentState: String?,
+        currentCompleted: Int?,
+        currentDelayMilliseconds: Int
+    ) -> Int {
+        if currentState != previousState || currentCompleted != previousCompleted {
+            return initialDelayMilliseconds
+        }
+        return min(maxDelayMilliseconds, max(initialDelayMilliseconds, currentDelayMilliseconds) * 2)
+    }
+
+    static func shouldRefetchLibraryList(after operation: BridgeOperation) -> Bool {
+        operation != .library_list && operation != .library_search
     }
 }
