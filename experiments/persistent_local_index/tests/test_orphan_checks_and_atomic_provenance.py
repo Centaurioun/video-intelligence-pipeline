@@ -887,15 +887,23 @@ def test_provenance_publication_refuses_non_regular_targets_deterministically(
         assert stat.S_ISLNK(st.st_mode)
 
 
+@pytest.mark.parametrize(
+    ("support_attr", "removed_op"),
+    [
+        ("supports_dir_fd", os.link),
+        ("supports_dir_fd", os.stat),
+        ("supports_follow_symlinks", os.stat),
+    ],
+)
 def test_provenance_publication_fails_closed_when_dirfd_primitives_unsupported(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, monkeypatch, support_attr: str, removed_op
 ):
-    """If the platform lacks required dir_fd primitives, publication refuses without writing."""
+    """If the platform lacks required dir_fd or no-follow primitives, publication refuses."""
     _, spec, paths, session = _make_v2_generation_and_session(tmp_path)
     monkeypatch.setattr(
         generation_provenance, "authentic_session_matches_space", lambda s, sp: True
     )
-    monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) - {os.link})
+    monkeypatch.setattr(os, support_attr, set(getattr(os, support_attr)) - {removed_op})
 
     with pytest.raises(ValueError, match="PROVENANCE_UNSUPPORTED_DIRFD_PLATFORM"):
         generation_provenance.finalize_generation_receipt(

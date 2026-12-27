@@ -103,14 +103,13 @@ _DEFAULT_FSYNC_DIRECTORY = _fsync_directory
 
 def _require_safe_dirfd_support() -> tuple[int, int]:
     """Fail closed unless POSIX no-follow and dir_fd primitives are supported."""
-    required_ops = (os.open, os.mkdir, os.link, os.unlink, os.lstat)
+    required_ops = (os.open, os.mkdir, os.link, os.unlink, os.stat)
     o_directory = getattr(os, "O_DIRECTORY", None)
     o_nofollow = getattr(os, "O_NOFOLLOW", None)
-    if (
-        o_directory is None
-        or o_nofollow is None
-        or not all(op in os.supports_dir_fd for op in required_ops)
-    ):
+    has_flags = o_directory is not None and o_nofollow is not None
+    has_dirfd = all(op in os.supports_dir_fd for op in required_ops)
+    has_nofollow_stat = os.stat in os.supports_follow_symlinks
+    if not (has_flags and has_dirfd and has_nofollow_stat):
         raise ValueError("PROVENANCE_UNSUPPORTED_DIRFD_PLATFORM")
     o_cloexec = getattr(os, "O_CLOEXEC", 0)
     dir_flags = os.O_RDONLY | o_directory | o_nofollow | o_cloexec
@@ -177,7 +176,7 @@ def _verify_parent_chain(dir_fds: Sequence[int]) -> None:
     """Verify each opened child directory still has its validated parent as '..'."""
     for parent_fd, child_fd in zip(dir_fds, dir_fds[1:]):
         parent_st = os.fstat(parent_fd)
-        dotdot_st = os.lstat("..", dir_fd=child_fd)
+        dotdot_st = os.stat("..", dir_fd=child_fd, follow_symlinks=False)
         if (dotdot_st.st_dev, dotdot_st.st_ino) != (parent_st.st_dev, parent_st.st_ino):
             raise ValueError("PROVENANCE_DIRECTORY_RELOCATED")
 
@@ -186,7 +185,7 @@ def _refuse_existing_target(
     dir_fd: int, filename: str, *, already_exists_error: str
 ) -> None:
     try:
-        st = os.lstat(filename, dir_fd=dir_fd)
+        st = os.stat(filename, dir_fd=dir_fd, follow_symlinks=False)
     except FileNotFoundError:
         return
     if stat.S_ISREG(st.st_mode):
