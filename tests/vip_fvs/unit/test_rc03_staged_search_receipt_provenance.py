@@ -22,6 +22,28 @@ from vip_fvs.personal_delivery import (
 )
 from vip_fvs.personal_library_jobs import JobStore
 from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+from vip_fvs.video_retrieval import VideoSpaceBinding, derive_video_space_id
+
+
+def _synthetic_binding(model_identity: str = "synthetic-model-v1") -> tuple[dict[str, object], VideoSpaceBinding]:
+    space = VideoSpaceBinding(
+        runtime_identity="runtime_v1",
+        video_space_id="placeholder",
+        model_identity=model_identity,
+        processor_identity="synthetic-processor-v1",
+        encoder_contract_id="synthetic-encoder-v1",
+        dimension=2,
+    ).canonical_space()
+    space_id = derive_video_space_id(space)
+    binding = VideoSpaceBinding(
+        runtime_identity="runtime_v1",
+        video_space_id=space_id,
+        model_identity=model_identity,
+        processor_identity="synthetic-processor-v1",
+        encoder_contract_id="synthetic-encoder-v1",
+        dimension=2,
+    )
+    return space, binding
 
 
 def _bridge_call(server: BridgeServer, operation: str, arguments: dict) -> dict:
@@ -51,10 +73,11 @@ def _make_generation(
     *,
     manifest_sha: str,
     generation_id: str,
-    space_id: str = "space_v1",
+    model_identity: str = "synthetic-model-v1",
 ) -> tuple[SimpleNamespace, SimpleNamespace, SimpleNamespace]:
     w1 = _make_window("occ_001", "srev_001", "b" * 64, 0)
     w2 = _make_window("occ_002", "srev_002", "d" * 64, 1)
+    space, binding = _synthetic_binding(model_identity)
     manifest = SimpleNamespace(
         sha256=manifest_sha,
         coverage_state="COMPLETE",
@@ -65,12 +88,13 @@ def _make_generation(
         generation={"qualification_mode": "SYNTHETIC"},
         video_generation_id=generation_id,
         video_revision_id="rev_001",
-        video_space_id=space_id,
+        video_space_id=binding.video_space_id,
         video_policy_id="policy_v1",
-        runtime_identity="runtime_v1",
+        runtime_identity=binding.runtime_identity,
+        space=space,
         declared_inventory=(
-            {"occurrence_id": "occ_001", "source_revision_id": "srev_001", "relative_path": "a.mp4", "source_sha256": "3" * 64},
-            {"occurrence_id": "occ_002", "source_revision_id": "srev_002", "relative_path": "b.mp4", "source_sha256": "4" * 64},
+            {"occurrence_id": "occ_001", "source_revision_id": "srev_001", "source_sha256": "3" * 64},
+            {"occurrence_id": "occ_002", "source_revision_id": "srev_002", "source_sha256": "4" * 64},
         ),
         expected_coverage=(w1, w2),
     )
@@ -92,7 +116,11 @@ def _build_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
     lib_a_dir.mkdir(mode=0o700)
     lib_b_dir.mkdir(mode=0o700)
 
+    _space, binding = _synthetic_binding()
+
     class _UnitTextClient:
+        video_space_binding = binding
+
         def embed_texts(self, texts, timeout=10):
             return [[1.0, 0.0]]
 
@@ -170,11 +198,13 @@ def test_desktop_search_mints_receipt_and_preserves_mcp_search_shape(
         )
         assert mcp_res["status"] == "OK"
         assert all("search_receipt" not in hit for hit in mcp_res["hits"])
+        assert [hit["relative_path"] for hit in mcp_res["hits"]] == ["a.mp4", "b.mp4"]
 
         desktop_res = _bridge_call(
             env["server"], "library_search", {"library_id": env["lib_a"], "query": "blue ocean wave", "top_k": 2}
         )["result"]
         assert len(desktop_res["hits"]) == 2
+        assert [hit["relative_path"] for hit in desktop_res["hits"]] == ["a.mp4", "b.mp4"]
         receipts = [hit["search_receipt"] for hit in desktop_res["hits"]]
         assert all(isinstance(r, str) and r.startswith("sr-") and len(r) == 51 for r in receipts)
         assert receipts[0] != receipts[1]
@@ -191,7 +221,7 @@ def test_desktop_search_mints_receipt_and_preserves_mcp_search_shape(
         expected_q_sha = hashlib.sha256(b"blue ocean wave").hexdigest()
         manifest, identity, _ = env["active"][env["lib_a"]]
         assert ref["original_query"] == "blue ocean wave"
-        assert ref["evidence_class"] == "VISUALLY_OBSERVED"
+        assert ref["evidence_class"] == "MATCHED"
         assert hk["query_sha256"] == expected_q_sha == desktop_res["query_sha256"]
         assert hk["query_id"] == f"q-{expected_q_sha[:16]}" == desktop_res["query_id"]
         assert hk["snapshot_sha256"] == manifest.sha256 == desktop_res["snapshot_sha256"]
@@ -407,7 +437,7 @@ def test_changed_generation_republish_and_offline_invalidation(
 
         # 1b. Changed compatibility identity (same manifest + generation_id, different space_id) rejects old receipt
         env["active"][env["lib_a"]] = _make_generation(
-            manifest_sha=s1["generation"], generation_id=s1["generation_id"], space_id="space_v2"
+            manifest_sha=s1["generation"], generation_id=s1["generation_id"], model_identity="synthetic-model-v2"
         )
         stale_compat = _bridge_call(
             env["server"],
@@ -418,6 +448,9 @@ def test_changed_generation_republish_and_offline_invalidation(
         assert _error_code(stale_compat) == "COLLECTION_WINDOW_REFERENCE_UNVERIFIED"
 
         # 2. Republish invalidation clears receipts for the library
+        env["active"][env["lib_a"]] = _make_generation(
+            manifest_sha=s1["generation"], generation_id=s1["generation_id"]
+        )
         s2 = _bridge_call(
             env["server"], "library_search", {"library_id": env["lib_a"], "query": "forest", "top_k": 2}
         )["result"]
