@@ -72,8 +72,16 @@ struct SecurityScopedResolvedBookmark: Equatable, Sendable {
 
 enum SecurityScopedSlotState: Equatable, Sendable {
     case notConfigured
+    case persistedUnresolved
     case authorized(path: String)
     case reauthorizationRequired(reason: String)
+}
+
+struct ReauthorizationPrompt: Equatable, Sendable, Identifiable {
+    let slot: SecurityScopedBookmarkSlot
+    let message: String
+
+    var id: String { slot.storageKey }
 }
 
 protocol SecurityScopedBookmarkCodec: Sendable {
@@ -223,7 +231,7 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
         if let state = states[slot] {
             return state
         }
-        return readDataLocked(for: slot) == nil ? .notConfigured : .notConfigured
+        return readDataLocked(for: slot) == nil ? .notConfigured : .persistedUnresolved
     }
 
     func markReauthorizationRequired(for slot: SecurityScopedBookmarkSlot, reason: String) {

@@ -630,3 +630,112 @@ extension PersonalLibraryManagementTests {
         XCTAssertEqual(timing("MEASURED"), "PTS -10..<50 · timebase 1/600 · MEASURED")
     }
 }
+
+extension PersonalLibraryManagementTests {
+    func testDiscoverInlineRelinkPolicyCoversOfflinePlaybackPermissionAndActiveJobGuards() throws {
+        func makeDetail(state: String, availability: String, jobID: String? = "job-1") throws -> ManagedLibraryReply {
+            let jobField = jobID.map { #","job_id":"\#($0)""# } ?? ""
+            let total = (state == "IDLE" || state == "PREPARING") ? 0 : 2
+            let completed = state == "COMPLETE" ? total : 0
+            let json = #"{"status":"OK","library_id":"lib-1","state":"\#(state)"\#(jobField),"completed":\#(completed),"total":\#(total),"coverage":"COMPLETE","availability":"\#(availability)","can_index":true}"#
+            return try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(json.utf8))
+        }
+
+        let offlineIdle = try makeDetail(state: "IDLE", availability: "OFFLINE", jobID: nil)
+        let availableIdle = try makeDetail(state: "IDLE", availability: "AVAILABLE", jobID: nil)
+        XCTAssertTrue(PersonalLibraryRelinkPolicy.shouldShowDiscoverInlineRelink(
+            detail: offlineIdle, playbackPermissionDenied: false
+        ))
+        XCTAssertTrue(PersonalLibraryRelinkPolicy.shouldShowDiscoverInlineRelink(
+            detail: availableIdle, playbackPermissionDenied: true
+        ))
+        XCTAssertFalse(PersonalLibraryRelinkPolicy.shouldShowDiscoverInlineRelink(
+            detail: availableIdle, playbackPermissionDenied: false
+        ))
+
+        // Enabled when OFFLINE and idle/terminal and not busy.
+        XCTAssertFalse(PersonalLibraryRelinkPolicy.isRelinkDisabled(
+            detail: offlineIdle, libraryBusy: false, modelWorking: false
+        ))
+        XCTAssertFalse(PersonalLibraryRelinkPolicy.isRelinkDisabled(
+            detail: try makeDetail(state: "COMPLETE", availability: "OFFLINE"),
+            libraryBusy: false, modelWorking: false
+        ))
+        XCTAssertFalse(PersonalLibraryRelinkPolicy.isRelinkDisabled(
+            detail: try makeDetail(state: "FAILED", availability: "OFFLINE"),
+            libraryBusy: false, modelWorking: false
+        ))
+
+        // Disabled during active indexing, cancelling, interrupted, or busy states.
+        for guardedState in ["PREPARING", "QUEUED", "RUNNING", "CANCELLING", "INTERRUPTED_UNCERTAIN"] {
+            XCTAssertTrue(PersonalLibraryRelinkPolicy.isRelinkDisabled(
+                detail: try makeDetail(state: guardedState, availability: "OFFLINE"),
+                libraryBusy: false, modelWorking: false
+            ), "Expected relink disabled in state \(guardedState)")
+        }
+        XCTAssertTrue(PersonalLibraryRelinkPolicy.isRelinkDisabled(
+            detail: offlineIdle, libraryBusy: true, modelWorking: false
+        ))
+        XCTAssertTrue(PersonalLibraryRelinkPolicy.isRelinkDisabled(
+            detail: offlineIdle, libraryBusy: false, modelWorking: true
+        ))
+
+        // Playback error classification for permission/offline errors.
+        XCTAssertTrue(PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(
+            BridgeError.operationFailure("LIBRARY_OFFLINE")
+        ))
+        XCTAssertTrue(PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(
+            CocoaError(.fileReadNoPermission)
+        ))
+        XCTAssertTrue(PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(
+            NSError(domain: NSPOSIXErrorDomain, code: Int(POSIXErrorCode.EACCES.rawValue))
+        ))
+        let wrappedPermission = NSError(
+            domain: "AVFoundationErrorDomain",
+            code: -11800,
+            userInfo: [NSUnderlyingErrorKey: NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)]
+        )
+        XCTAssertTrue(PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(wrappedPermission))
+        XCTAssertFalse(PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(
+            BridgeError.operationFailure("STALE_PLAYBACK_GENERATION")
+        ))
+    }
+
+    @MainActor
+    func testPersonalLibraryCreateInvokesOnLibraryCreatedWithServerAssignedID() async throws {
+        var createdLibraryIDs: [String] = []
+        let libraryModel = PersonalLibraryManagementModel { operation, args in
+            switch operation {
+            case .library_create:
+                XCTAssertEqual(args["path"] as? String, "/private/tmp/synth-folder")
+                return try JSONDecoder().decode(
+                    ManagedLibraryReply.self,
+                    from: Data(#"{"status":"OK","library_id":"lib-created-99"}"#.utf8)
+                )
+            case .library_list:
+                return try JSONDecoder().decode(
+                    ManagedLibraryReply.self,
+                    from: Data(#"{"status":"OK","libraries":[{"library_id":"lib-created-99","name":"Synth"}]}"#.utf8)
+                )
+            case .library_status:
+                return try JSONDecoder().decode(
+                    ManagedLibraryReply.self,
+                    from: Data(#"{"status":"OK","library_id":"lib-created-99","state":"IDLE","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#.utf8)
+                )
+            default:
+                XCTFail("Unexpected operation \(operation)")
+                throw BridgeError.unsupportedOperation
+            }
+        }
+
+        let succeeded = await libraryModel.perform(
+            .library_create,
+            path: "/private/tmp/synth-folder",
+            onLibraryCreated: { createdLibraryIDs.append($0) }
+        )
+
+        XCTAssertTrue(succeeded)
+        XCTAssertEqual(createdLibraryIDs, ["lib-created-99"])
+        XCTAssertEqual(libraryModel.selection, "lib-created-99")
+    }
+}

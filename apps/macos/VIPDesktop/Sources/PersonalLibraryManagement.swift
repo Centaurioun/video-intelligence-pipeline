@@ -258,6 +258,48 @@ func formatSavedCollectionReference(library: String, generation: String?, hit: M
     return "\(library):\(gen):\(hit.occurrence_id):\(hit.window_fingerprint):\(hit.start_pts)-\(hit.end_pts_exclusive)@\(hit.timebase_num)/\(hit.timebase_den)"
 }
 
+enum PersonalLibraryRelinkPolicy {
+    static func isPlaybackPermissionOrOfflineError(_ error: Error) -> Bool {
+        if case BridgeError.operationFailure("LIBRARY_OFFLINE") = error {
+            return true
+        }
+        var current: NSError? = error as NSError
+        var depth = 0
+        while let nsError = current, depth < 4 {
+            if nsError.domain == NSCocoaErrorDomain && nsError.code == NSFileReadNoPermissionError {
+                return true
+            }
+            if nsError.domain == NSPOSIXErrorDomain &&
+                (nsError.code == Int(POSIXErrorCode.EACCES.rawValue) ||
+                 nsError.code == Int(POSIXErrorCode.EPERM.rawValue)) {
+                return true
+            }
+            current = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
+            depth += 1
+        }
+        return false
+    }
+
+    static func shouldShowDiscoverInlineRelink(
+        detail: ManagedLibraryReply,
+        playbackPermissionDenied: Bool
+    ) -> Bool {
+        detail.availability == "OFFLINE" || playbackPermissionDenied
+    }
+
+    static func isRelinkDisabled(
+        detail: ManagedLibraryReply,
+        libraryBusy: Bool,
+        modelWorking: Bool
+    ) -> Bool {
+        libraryBusy
+            || modelWorking
+            || detail.mayCancel
+            || detail.state == "CANCELLING"
+            || detail.state == "INTERRUPTED_UNCERTAIN"
+    }
+}
+
 @MainActor
 final class PersonalLibraryManagementModel: ObservableObject {
     typealias ManageHandler = @MainActor (BridgeOperation, [String: Any]) async throws -> ManagedLibraryReply
@@ -302,6 +344,7 @@ final class PersonalLibraryManagementModel: ObservableObject {
         path: String? = nil,
         query: String? = nil,
         using handler: ManageHandler? = nil,
+        onLibraryCreated: (@MainActor (String) -> Void)? = nil,
         onSearchResult: (@MainActor (ManagedLibraryReply) -> Void)? = nil
     ) async -> Bool {
         guard !busy, let manage = handler ?? manageHandler else { return false }
@@ -337,6 +380,9 @@ final class PersonalLibraryManagementModel: ObservableObject {
         }
         do {
             let result = try await manage(operation, args)
+            if operation == .library_create, let createdID = result.library_id, !createdID.isEmpty {
+                onLibraryCreated?(createdID)
+            }
             onSearchResult?(result)
             let listing = operation == .library_list ? result : try await manage(.library_list, [:])
             libraries = listing.libraries ?? []
@@ -403,6 +449,7 @@ struct PersonalLibraryManagementView: View {
     @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
     @State private var previewTasks: [String: Task<Void, Never>] = [:]
     @State private var previewInFlightCount = 0
+    @State private var playbackPermissionDenied = false
 
     nonisolated static func shouldEagerlyLoadPersonalLibraries(
         bundleWorkspace: String?,
@@ -498,6 +545,7 @@ struct PersonalLibraryManagementView: View {
                                 _ = previewCache.sync(library: libraryModel.selection, generation: nil)
                                 player?.pause(); player = nil
                                 playbackAccessLease?.release(); playbackAccessLease = nil
+                                playbackPermissionDenied = false
                                 libraryModel.clearDetail()
                                 if !libraryModel.busy && !libraryModel.selection.isEmpty { request(.library_status) }
                             }
@@ -590,6 +638,38 @@ struct PersonalLibraryManagementView: View {
                             }
                         }
                     }
+                    if destination == .discover,
+                       PersonalLibraryRelinkPolicy.shouldShowDiscoverInlineRelink(
+                           detail: detail,
+                           playbackPermissionDenied: playbackPermissionDenied
+                       ) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "folder.badge.questionmark")
+                                .foregroundStyle(.orange)
+                                .accessibilityHidden(true)
+                            Text(detail.availability == "OFFLINE"
+                                 ? "Source folder is offline. Reconnect the drive or relink the folder."
+                                 : "Folder access is required to play this media.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Relink folder…") {
+                                choose(.library_relink)
+                            }
+                            .disabled(
+                                PersonalLibraryRelinkPolicy.isRelinkDisabled(
+                                    detail: detail,
+                                    libraryBusy: libraryModel.busy,
+                                    modelWorking: model.isWorking
+                                )
+                            )
+                            .accessibilityLabel("Relink folder")
+                            .accessibilityHint("Opens a folder picker to restore access and relink this library.")
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+                    }
                     if destination == .library || destination == .index {
                         HStack {
                             let retry = detail.state == "FAILED" || detail.state == "CANCELLED"
@@ -605,6 +685,8 @@ struct PersonalLibraryManagementView: View {
                             Button("Relink folder…") { choose(.library_relink) }
                                 .disabled(detail.mayCancel || detail.state == "CANCELLING" ||
                                           detail.state == "INTERRUPTED_UNCERTAIN")
+                                .accessibilityLabel("Relink folder")
+                                .accessibilityHint("Opens a folder picker to update the folder for this library.")
                         }.disabled(libraryModel.busy || model.isWorking)
                     }
                 }
@@ -748,6 +830,26 @@ struct PersonalLibraryManagementView: View {
                minHeight: WorkspacePresentation.minimumWindowHeight)
         .background(Color(nsColor: .windowBackgroundColor))
         .preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
+        .sheet(item: activeReauthorizationPrompt) { prompt in
+            PersonalReauthorizationSheetView(
+                prompt: prompt,
+                pendingCount: model.reauthorizationPromptQueue.count,
+                isReauthorizing: model.isReauthorizing,
+                onReauthorize: {
+                    model.reauthorizeSlot(prompt.slot) { relinkedID, refreshedStatus in
+                        if libraryModel.selection == relinkedID {
+                            libraryModel.detail = refreshedStatus
+                            playbackPermissionDenied = false
+                        } else if !libraryModel.busy {
+                            request(.library_list)
+                        }
+                    }
+                },
+                onDismiss: {
+                    model.dismissCurrentReauthorizationPrompt()
+                }
+            )
+        }
         .onChange(of: libraryModel.detail?.generation) { _, generation in
             guard let detail = libraryModel.detail, let library = detail.library_id,
                   library == libraryModel.selection,
@@ -774,6 +876,7 @@ struct PersonalLibraryManagementView: View {
             player = nil
             playbackAccessLease?.release()
             playbackAccessLease = nil
+            playbackPermissionDenied = false
             if target == .collections { model.loadCollections() }
         }
         .onAppear {
@@ -794,6 +897,17 @@ struct PersonalLibraryManagementView: View {
             playbackAccessLease?.release(); playbackAccessLease = nil
             previewCache.clear(); previewStates = [:]
         }
+    }
+
+    private var activeReauthorizationPrompt: Binding<ReauthorizationPrompt?> {
+        Binding(
+            get: { model.reauthorizationPrompt },
+            set: { newValue in
+                if newValue == nil, model.reauthorizationPrompt != nil {
+                    model.dismissCurrentReauthorizationPrompt()
+                }
+            }
+        )
     }
 
     private func runtimeRelease(at workspace: String) -> String {
@@ -972,6 +1086,7 @@ struct PersonalLibraryManagementView: View {
         presentationState.invalidatePlayback()
         let context = presentationState.playbackContext
         libraryModel.message = ""
+        playbackPermissionDenied = false
         player?.pause()
         player = nil
         playbackAccessLease?.release()
@@ -1028,6 +1143,9 @@ struct PersonalLibraryManagementView: View {
             } catch {
                 guard presentationState.playbackContext == context, libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
+                if PersonalLibraryRelinkPolicy.isPlaybackPermissionOrOfflineError(error) {
+                    playbackPermissionDenied = true
+                }
                 libraryModel.message = personalPlaybackErrorMessage(error)
             }
         }
@@ -1055,7 +1173,7 @@ struct PersonalLibraryManagementView: View {
             url,
             libraryID: operation == .library_relink && !libraryModel.selection.isEmpty ? libraryModel.selection : nil
         )
-        request(operation, path: url.path)
+        request(operation, path: url.path, authorizedURL: url)
     }
 
     private func submitSearch() {
@@ -1068,17 +1186,24 @@ struct PersonalLibraryManagementView: View {
         request(.library_search)
     }
 
-    private func request(_ operation: BridgeOperation, path: String? = nil) {
+    private func request(_ operation: BridgeOperation, path: String? = nil, authorizedURL: URL? = nil) {
         guard !libraryModel.busy else { return }
         presentationState.selectLibrary(libraryModel.selection)
         let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
         let query = presentationState.query
         Task { @MainActor in
-            _ = await libraryModel.perform(
+            var rekeyedCreatedBookmark = false
+            let succeeded = await libraryModel.perform(
                 operation,
                 path: path,
                 query: query,
-                using: model.manageLibrary
+                using: model.manageLibrary,
+                onLibraryCreated: { createdID in
+                    if let authorizedURL {
+                        model.rekeyPersonalLibraryBookmark(for: authorizedURL, to: createdID)
+                        rekeyedCreatedBookmark = true
+                    }
+                }
             ) { result in
                 if let searchToken, let generationID = result.generation {
                     let found = result.hits ?? []
@@ -1093,6 +1218,91 @@ struct PersonalLibraryManagementView: View {
                     }
                 }
             }
+            if operation == .library_create, !succeeded, !rekeyedCreatedBookmark, let authorizedURL {
+                model.removePersonalLibraryBookmark(forKey: authorizedURL.standardizedFileURL.path)
+            }
+            if succeeded, operation == .library_relink {
+                playbackPermissionDenied = false
+            }
+        }
+    }
+}
+
+private struct PersonalReauthorizationSheetView: View {
+    private enum FocusTarget: Hashable {
+        case reauthorize
+        case dismiss
+    }
+
+    let prompt: ReauthorizationPrompt
+    let pendingCount: Int
+    let isReauthorizing: Bool
+    let onReauthorize: () -> Void
+    let onDismiss: () -> Void
+
+    @FocusState private var focusedControl: FocusTarget?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.title2)
+                    .foregroundStyle(.orange)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Folder access required")
+                        .font(.title3.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(prompt.slot.displayName)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Text(prompt.message)
+                .font(.body)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if pendingCount > 1 {
+                Text("1 of \(pendingCount) folders requiring access")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Prompt 1 of \(pendingCount) folders requiring access")
+            }
+
+            HStack(spacing: 12) {
+                if isReauthorizing {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("Reauthorizing folder")
+                }
+                Spacer()
+                Button("Dismiss") {
+                    onDismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+                .focused($focusedControl, equals: .dismiss)
+                .disabled(isReauthorizing)
+                .accessibilityLabel("Dismiss reauthorization prompt for \(prompt.slot.displayName)")
+                .accessibilityHint("Closes this prompt and moves to the next pending folder if any.")
+
+                Button("Reauthorize…") {
+                    onReauthorize()
+                }
+                .keyboardShortcut(.defaultAction)
+                .focused($focusedControl, equals: .reauthorize)
+                .disabled(isReauthorizing)
+                .accessibilityLabel("Reauthorize \(prompt.slot.displayName)")
+                .accessibilityHint("Opens a folder picker to restore access and relink this library.")
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 440, maxWidth: 520)
+        .onAppear {
+            focusedControl = .reauthorize
+        }
+        .onChange(of: prompt.id) { _, _ in
+            focusedControl = .reauthorize
         }
     }
 }
