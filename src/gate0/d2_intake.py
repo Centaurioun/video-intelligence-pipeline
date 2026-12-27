@@ -1104,7 +1104,21 @@ def _evidence_binding(package: D2Package, evidence: Sequence[Mapping[str, str]])
     return True, tuple(digests)
 
 
-def _run_field_validator(spec: D2FieldSpec, package: D2Package) -> tuple[bool, tuple[str, ...]]:
+def _has_required_artifacts(
+    spec: D2FieldSpec,
+    digests: Sequence[Mapping[str, str]],
+) -> bool:
+    bound_artifacts = {entry["artifact"] for entry in digests}
+    return set(spec.required_artifacts).issubset(bound_artifacts)
+
+
+def _run_field_validator(
+    spec: D2FieldSpec,
+    package: D2Package,
+    digests: Sequence[Mapping[str, str]],
+) -> tuple[bool, tuple[str, ...]]:
+    if not _has_required_artifacts(spec, digests):
+        return False, (D2_REASON_ARTIFACT_MISSING,)
     validator = _FIELD_VALIDATORS[spec.validator]
     try:
         return validator(package)
@@ -1152,11 +1166,7 @@ def _evaluate_field(package: D2Package, spec: D2FieldSpec) -> D2FieldResult:
         return result(STATE_PENDING, "INVALID", binding[1])
     digests = binding[1]
 
-    bound_artifacts = {entry["artifact"] for entry in digests}
-    if any(name not in bound_artifacts for name in spec.required_artifacts):
-        return result(STATE_PENDING, "INVALID", (D2_REASON_ARTIFACT_MISSING,), digests)
-
-    passed, reasons = _run_field_validator(spec, package)
+    passed, reasons = _run_field_validator(spec, package, digests)
     if not passed:
         return result(STATE_PENDING, "INVALID", reasons, digests)
     if package.fixture:

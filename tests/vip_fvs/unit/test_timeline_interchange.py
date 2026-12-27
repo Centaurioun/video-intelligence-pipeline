@@ -28,7 +28,7 @@ import vip_fvs.timeline_interchange as ti
 
 
 WORKTREE_ROOT = Path(__file__).resolve().parents[3]
-EXPECTED_GATE0_TREE_SHA256 = "198f035b78f17b6ab24aa86b5ca73eaa4ed7c95107697fa014fb934abe6f193c"
+EXPECTED_GATE0_TREE_SHA256 = "58cb178503408d793fbcfc685a3fb561c0092c3f1855c73ad57a6ff56791c3f3"
 EXPECTED_GATE3_TREE_SHA256 = "a25978c99d88ac0d86efd30c38bc832b4f649d6676fa1cd4a0a2b74e4fe17e0d"
 
 
