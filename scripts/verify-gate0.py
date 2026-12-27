@@ -354,23 +354,35 @@ def deduplicate_pytest_targets(flags: Sequence[str]) -> list[str]:
     return ordered
 
 
+def _build_pytest_env(root: Path) -> dict[str, str]:
+    env = dict(os.environ)
+    src_dir = str(root / "src")
+    existing = env.get("PYTHONPATH")
+    if not existing:
+        env["PYTHONPATH"] = src_dir
+        return env
+    if src_dir not in existing.split(os.pathsep):
+        env["PYTHONPATH"] = f"{src_dir}{os.pathsep}{existing}"
+    return env
+
+
+def _format_pytest_failure(proc: subprocess.CompletedProcess[str]) -> str:
+    detail = (proc.stderr or proc.stdout).strip()
+    if not detail:
+        return f"delegated pytest failed (rc={proc.returncode})"
+    last_line = detail.splitlines()[-1]
+    return f"delegated pytest failed (rc={proc.returncode}): {last_line}"
+
+
 def run_delegated_pytest(root: Path, targets: Sequence[str]) -> tuple[bool, str]:
     missing = [rel for rel in targets if not (root / rel).is_file()]
     if missing:
         return False, f"missing delegated pytest target(s): {', '.join(missing)}"
-    env = dict(os.environ)
-    src_dir = str(root / "src")
-    existing = env.get("PYTHONPATH")
-    if existing:
-        parts = existing.split(os.pathsep)
-        env["PYTHONPATH"] = existing if src_dir in parts else f"{src_dir}{os.pathsep}{existing}"
-    else:
-        env["PYTHONPATH"] = src_dir
     try:
         proc = subprocess.run(
             [sys.executable, "-m", "pytest", "-q", *targets],
             cwd=root,
-            env=env,
+            env=_build_pytest_env(root),
             capture_output=True,
             text=True,
             check=False,
@@ -378,10 +390,7 @@ def run_delegated_pytest(root: Path, targets: Sequence[str]) -> tuple[bool, str]
     except OSError as exc:
         return False, f"delegated pytest unavailable: {exc}"
     if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout).strip()
-        last_line = detail.splitlines()[-1] if detail else ""
-        suffix = f": {last_line}" if last_line else ""
-        return False, f"delegated pytest failed (rc={proc.returncode}){suffix}"
+        return False, _format_pytest_failure(proc)
     return True, ""
 
 

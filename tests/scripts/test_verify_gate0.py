@@ -124,7 +124,7 @@ def test_delegated_pytest_mapping_matches_gate0_plan() -> None:
 
 
 @pytest.mark.parametrize(
-    ("cli_flags", "expected_targets", "expected_tokens"),
+    "case",
     [
         (
             ["--sampling", "--target-conservation", "--selected-stream"],
@@ -159,13 +159,14 @@ def test_delegated_pytest_mapping_matches_gate0_plan() -> None:
     ],
 )
 def test_delegated_flags_deduplicate_targets_and_set_pythonpath(
-    monkeypatch, capsys, cli_flags: list[str], expected_targets: list[str], expected_tokens: list[str]
+    monkeypatch, capsys, case: tuple[list[str], list[str], list[str]]
 ) -> None:
+    cli_flags, expected_targets, expected_tokens = case
     mod = _load_verifier()
     calls: list[tuple[list[str], dict[str, str], Path]] = []
 
-    def fake_run(cmd, *, cwd, env, capture_output, text, check):
-        calls.append((list(cmd), dict(env), Path(cwd)))
+    def fake_run(cmd, **kwargs):
+        calls.append((list(cmd), dict(kwargs["env"]), Path(kwargs["cwd"])))
         return subprocess.CompletedProcess(cmd, 0, stdout="1 passed\n", stderr="")
 
     monkeypatch.setattr(mod.subprocess, "run", fake_run)
