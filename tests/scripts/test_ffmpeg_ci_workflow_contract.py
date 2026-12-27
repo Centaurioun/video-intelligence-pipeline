@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ACTION_PATH = ROOT / ".github/actions/ensure-ffmpeg/action.yml"
 VIP_WORKFLOW_PATH = ROOT / ".github/workflows/vip-mega-goal-synthetic.yml"
 GATE0_WORKFLOW_PATH = ROOT / ".github/workflows/gate0-broad-synthetic-regressions.yml"
+ACTIVE_SYNTHETIC_WORKFLOW_PATH = ROOT / ".github/workflows/active-synthetic-regressions.yml"
 FORBIDDEN_TOKENS = ("continue-on-error", "xfail", "if [ -f", "|| true", "--ignore=")
 FFPROBE_REAL_TEST = (
     "tests/gate0/media/test_bounded_process.py"
@@ -109,11 +110,12 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
 
 
 @pytest.mark.parametrize(
-    ("workflow_path", "extra_directives"),
+    ("workflow_path", "section_marker", "extra_directives"),
     [
-        (VIP_WORKFLOW_PATH, ("python -m pytest -q -rs",)),
+        (VIP_WORKFLOW_PATH, None, ("python -m pytest -q -rs",)),
         (
             GATE0_WORKFLOW_PATH,
+            None,
             (
                 "fetch-depth: 0",
                 "git cat-file -e d3d7a4611e375317e651049bceb345fe0d879744",
@@ -121,23 +123,51 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
                 "python -m pytest -q -rs tests/gate0",
             ),
         ),
+        (
+            ACTIVE_SYNTHETIC_WORKFLOW_PATH,
+            "  linux-synthetic-media:\n",
+            ('python -m pytest -q -rs "${shard_tests[@]}"',),
+        ),
     ],
-    ids=("vip-mega-goal", "gate0-broad"),
+    ids=("vip-mega-goal", "gate0-broad", "active-synthetic-media"),
 )
 def test_workflow_provisions_ffmpeg_and_enforces_skip_guard(
     workflow_path: Path,
+    section_marker: str | None,
     extra_directives: tuple[str, ...],
 ) -> None:
     text = _read_text(workflow_path)
     _assert_no_forbidden_tokens(text, str(workflow_path))
+    scoped = text
+    if section_marker is not None:
+        assert section_marker in text, f"{workflow_path} missing section {section_marker!r}"
+        scoped = text.split(section_marker, 1)[1]
     required = (
         "python-version: ['3.11', '3.14']",
         "uses: ./.github/actions/ensure-ffmpeg",
         "VIP_REQUIRE_FFMPEG: '1'",
         *extra_directives,
     )
-    _assert_contains_all(text, required, str(workflow_path))
-    assert text.index("uses: ./.github/actions/ensure-ffmpeg") < text.index("python -m pytest")
+    _assert_contains_all(scoped, required, str(workflow_path))
+    assert scoped.index("uses: ./.github/actions/ensure-ffmpeg") < scoped.index("python -m pytest")
+
+
+def test_active_synthetic_fast_reports_skips_without_requiring_ffmpeg() -> None:
+    text = _read_text(ACTIVE_SYNTHETIC_WORKFLOW_PATH)
+    _assert_no_forbidden_tokens(text, str(ACTIVE_SYNTHETIC_WORKFLOW_PATH))
+    fast_marker = "  linux-synthetic-fast:\n"
+    media_marker = "  linux-synthetic-media:\n"
+    assert fast_marker in text and media_marker in text
+    fast_section = text.split(fast_marker, 1)[1].split(media_marker, 1)[0]
+    _assert_contains_all(
+        fast_section,
+        (
+            "python-version: ['3.11', '3.14']",
+            'python -m pytest -q -rs "${shard_tests[@]}"',
+        ),
+        f"{ACTIVE_SYNTHETIC_WORKFLOW_PATH} (linux-synthetic-fast)",
+    )
+    assert "VIP_REQUIRE_FFMPEG" not in fast_section
 
 
 @pytest.mark.parametrize(
