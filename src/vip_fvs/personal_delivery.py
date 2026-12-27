@@ -1038,35 +1038,88 @@ def reconcile_interrupted_execution(
                 store.close()
 
 
+def _close_quietly(action, first_error):
+    try:
+        action()
+    except Exception as exc:
+        if first_error is None:
+            return exc
+    return first_error
+
+
+def _close_personal_desktop_resources(server, collection_store, service) -> None:
+    first_error = None
+    if server is not None:
+        first_error = _close_quietly(server.close, first_error)
+    if collection_store is not None:
+        first_error = _close_quietly(collection_store.close, first_error)
+    for thread in list(service.threads):
+        first_error = _close_quietly(thread.join, first_error)
+    if first_error is not None:
+        raise first_error
+
+
+def _run_personal_desktop_surface(state, service) -> None:
+    from .bridge import BridgeServer, run_stdio
+    from .collections import CollectionStore
+    from .personal_preview_adapter import PersonalPreviewService
+
+    preview_service = PersonalPreviewService(state, service=service)
+    service.preview_service = preview_service
+    verifier = DeliveryWindowReferenceVerifier(service)
+    collection_store = None
+    server = None
+    try:
+        collection_store = CollectionStore(
+            state / "collections.sqlite3",
+            window_reference_verifier=verifier,
+        )
+        workspace = PersonalCollectionWorkspace(collection_store, service, verifier)
+        server = BridgeServer(
+            object(),
+            library_management=service,
+            personal_workspace=workspace,
+            personal_preview_service=preview_service,
+        )
+        run_stdio(server)
+    finally:
+        _close_personal_desktop_resources(server, collection_store, service)
+
+
+def _launch_personal_owner(state) -> None:
+    import subprocess
+    import sys
+    import time
+
+    with _open_owner_log(state / "owner.log") as log:
+        process = subprocess.Popen(
+            [sys.executable, "-P", "-B", "-m", "vip_fvs.personal_delivery", "owner"],
+            cwd=state,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
+        )
+    until = time.monotonic() + 130
+    while True:
+        if _probe_unix_socket(state / "owner.sock", timeout=1.0):
+            return
+        if process.poll() is not None or time.monotonic() >= until:
+            raise RuntimeError("OWNER_START_FAILED")
+        time.sleep(.05)
+
+
 def run_surface(
     mode,
     state,
     config,
     allowed,
     *,
-    allow_frame_disclosure: bool = False,
-    max_frame_response_bytes: int | None = None,
+    frame_policy: FrameDisclosurePolicy | None = None,
 ):
-    import asyncio
-    import subprocess
-    import sys
-    import time
     from .personal_model_client import PersonalModelExecutionClient
     from .personal_model_ipc import Operation
     from .personal_library_registry import PersonalLibraryRegistry
-
-    def launch():
-        with _open_owner_log(state / "owner.log") as log:
-            process = subprocess.Popen([sys.executable, "-P", "-B", "-m", "vip_fvs.personal_delivery", "owner"],
-                                       cwd=state, stdin=subprocess.DEVNULL, stdout=log,
-                                       stderr=log, start_new_session=True)
-        until = time.monotonic() + 130
-        while True:
-            if _probe_unix_socket(state / "owner.sock", timeout=1.0):
-                return
-            if process.poll() is not None or time.monotonic() >= until:
-                raise RuntimeError("OWNER_START_FAILED")
-            time.sleep(.05)
 
     with attached(state):
         with WriterLock.blocking_exclusive(state / "init.lock"):
@@ -1076,57 +1129,16 @@ def run_surface(
         client = PersonalModelExecutionClient(state / "owner.sock", production_release(),
                                               client_id=mode + "-" + uuid.uuid4().hex)
         try:
-            ensure_owner(state, launch, lambda: client._exchange(Operation.HEALTH, (), timeout=5))
+            ensure_owner(
+                state,
+                lambda: _launch_personal_owner(state),
+                lambda: client._exchange(Operation.HEALTH, (), timeout=5),
+            )
             service = DeliveryService(state, registry, jobs, client, allowed=allowed, desktop=mode=="desktop")
             if mode == "desktop":
-                from .bridge import BridgeServer, run_stdio
-                from .collections import CollectionStore
-                from .personal_preview_adapter import PersonalPreviewService
-                preview_service = PersonalPreviewService(state, service=service)
-                service.preview_service = preview_service
-                verifier = DeliveryWindowReferenceVerifier(service)
-                collection_store = None
-                server = None
-                try:
-                    collection_store = CollectionStore(
-                        state / "collections.sqlite3",
-                        window_reference_verifier=verifier,
-                    )
-                    workspace = PersonalCollectionWorkspace(collection_store, service, verifier)
-                    server = BridgeServer(
-                        object(),
-                        library_management=service,
-                        personal_workspace=workspace,
-                        personal_preview_service=preview_service,
-                    )
-                    run_stdio(server)
-                finally:
-                    first_error = None
-                    if server is not None:
-                        try:
-                            server.close()
-                        except Exception as exc:
-                            first_error = exc
-                    if collection_store is not None:
-                        try:
-                            collection_store.close()
-                        except Exception as exc:
-                            if first_error is None:
-                                first_error = exc
-                    for thread in list(service.threads):
-                        try:
-                            thread.join()
-                        except Exception as exc:
-                            if first_error is None:
-                                first_error = exc
-                    if first_error is not None:
-                        raise first_error
+                _run_personal_desktop_surface(state, service)
             elif mode == "mcp":
-                _run_personal_mcp_surface(
-                    state, client, allowed, service,
-                    allow_frame_disclosure=allow_frame_disclosure,
-                    max_frame_response_bytes=max_frame_response_bytes,
-                )
+                _run_personal_mcp_surface(service, frame_policy=frame_policy)
         finally:
             client.close()
             jobs.close()
@@ -1134,6 +1146,7 @@ def run_surface(
 
 
 from .personal_frame_evidence import (
+    FrameDisclosurePolicy,
     _DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES,
     _PERSONAL_FRAME_MAX_FRAMES,
     inspect_personal_frame_evidence,
@@ -1147,32 +1160,21 @@ def _invoke_personal_mcp_operation(
     operation,
     args,
     *,
-    allow_frame_disclosure: bool = False,
-    max_frame_response_bytes: int | None = None,
+    frame_policy: FrameDisclosurePolicy | None = None,
 ):
     from .personal_library_registry import PersonalLibraryRegistry
 
-    if operation == "library_inspect_frame" and allow_frame_disclosure is not True:
+    effective_policy = frame_policy if frame_policy is not None else FrameDisclosurePolicy()
+    if operation == "library_inspect_frame" and effective_policy.allow_frame_disclosure is not True:
         return {"status": "ERROR", "error_code": "VISUAL_DISCLOSURE_UNAUTHORIZED"}
 
-    budget = (
-        _DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES
-        if max_frame_response_bytes is None
-        else max_frame_response_bytes
-    )
     db = PersonalLibraryRegistry(state / "registry")
     store = JobStore(state / "jobs")
     try:
         view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
         ids = [item.library_id for item in db.libraries() if view.restore(item)]
         if operation == "library_inspect_frame":
-            return inspect_personal_frame_evidence(
-                view,
-                ids,
-                args,
-                allow_frame_disclosure=allow_frame_disclosure,
-                max_serialized_response_bytes=budget,
-            )
+            return inspect_personal_frame_evidence(view, ids, args, effective_policy)
         return view.mcp_handlers(ids)[operation](**args)
     except (ValueError, KeyError) as exc:
         return _personal_mcp_error_response(operation, exc)
@@ -1182,13 +1184,9 @@ def _invoke_personal_mcp_operation(
 
 
 def _run_personal_mcp_surface(
-    state,
-    client,
-    allowed,
     service,
     *,
-    allow_frame_disclosure: bool = False,
-    max_frame_response_bytes: int | None = None,
+    frame_policy: FrameDisclosurePolicy | None = None,
 ) -> None:
     import asyncio
     from .mcp_server import _make_server, _serve
@@ -1196,13 +1194,12 @@ def _run_personal_mcp_surface(
     def dynamic(operation):
         def invoke(**args):
             return _invoke_personal_mcp_operation(
-                state,
-                client,
-                allowed,
+                service.state,
+                service.client,
+                service.allowed,
                 operation,
                 args,
-                allow_frame_disclosure=allow_frame_disclosure,
-                max_frame_response_bytes=max_frame_response_bytes,
+                frame_policy=frame_policy,
             )
         return invoke
 
@@ -1281,7 +1278,9 @@ def main():
             state,
             config,
             allowed,
-            allow_frame_disclosure=settings.get("allow_mcp_frame_disclosure") is True,
+            frame_policy=FrameDisclosurePolicy(
+                allow_frame_disclosure=settings.get("allow_mcp_frame_disclosure") is True,
+            ),
         )
 
 

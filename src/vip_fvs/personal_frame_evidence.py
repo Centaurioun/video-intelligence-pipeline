@@ -1,6 +1,7 @@
 """Bounded, fail-closed Personal MCP frame-evidence delivery helpers."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from fractions import Fraction
 import json
 import os
@@ -21,6 +22,37 @@ _PERSONAL_FRAME_ALLOWED_ARGS = frozenset({
 })
 
 
+@dataclass(frozen=True)
+class FrameDisclosurePolicy:
+    """Explicit opt-in policy and byte budget for Personal MCP frame evidence."""
+
+    allow_frame_disclosure: bool = False
+    max_serialized_response_bytes: int = _DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES
+
+
+@dataclass(frozen=True)
+class _SourceSelector:
+    source_ref: str | None
+    source_sha256: str | None
+    window_fingerprint: str | None
+
+
+@dataclass(frozen=True)
+class _FrameLookupContext:
+    library_id: str
+    generation_sha: str
+    profile: str
+
+
+@dataclass(frozen=True)
+class _MatchedWindowCandidate:
+    start_ms: Fraction
+    end_ms: Fraction
+    window: dict[str, Any]
+    binding: dict[str, Any]
+    entry: Any
+
+
 def _is_valid_opaque_id(value: object) -> bool:
     if type(value) is not str:
         return False
@@ -29,12 +61,27 @@ def _is_valid_opaque_id(value: object) -> bool:
     return len(value.encode("utf-8")) <= 256
 
 
+def _validate_required_opaque_id(value: object) -> str:
+    if not _is_valid_opaque_id(value):
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    return str(value)
+
+
 def _validate_optional_opaque_id(value: object) -> str | None:
     if value is None:
         return None
     if not _is_valid_opaque_id(value):
         raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     return str(value)
+
+
+def _validate_source_selectors(args: dict[str, object]) -> _SourceSelector:
+    source_ref = _validate_optional_opaque_id(args.get("source_ref"))
+    source_sha256 = _validate_optional_opaque_id(args.get("source_sha256"))
+    window_fingerprint = _validate_optional_opaque_id(args.get("window_fingerprint"))
+    if source_ref is None and source_sha256 is None:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    return _SourceSelector(source_ref, source_sha256, window_fingerprint)
 
 
 def _validate_timestamp_ms(value: object) -> int | None:
@@ -68,20 +115,12 @@ def _validate_frame_bounds(args: dict[str, object]) -> tuple[int | None, int, st
 def _validate_personal_frame_args(args: object) -> dict[str, object]:
     if type(args) is not dict or set(args) - _PERSONAL_FRAME_ALLOWED_ARGS:
         raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    library_id = args.get("library_id")
-    if not _is_valid_opaque_id(library_id):
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    source_ref = _validate_optional_opaque_id(args.get("source_ref"))
-    source_sha256 = _validate_optional_opaque_id(args.get("source_sha256"))
-    window_fingerprint = _validate_optional_opaque_id(args.get("window_fingerprint"))
-    if source_ref is None and source_sha256 is None:
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    library_id = _validate_required_opaque_id(args.get("library_id"))
+    selector = _validate_source_selectors(args)
     timestamp_ms, max_frames, profile = _validate_frame_bounds(args)
     return {
-        "library_id": str(library_id),
-        "source_ref": source_ref,
-        "source_sha256": source_sha256,
-        "window_fingerprint": window_fingerprint,
+        "library_id": library_id,
+        "selector": selector,
         "timestamp_ms": timestamp_ms,
         "max_frames": max_frames,
         "profile": profile,
@@ -161,15 +200,14 @@ def _window_time_bounds_ms(window: dict[str, Any]) -> tuple[Fraction, Fraction]:
 def _binding_entry_if_matched(
     binding: dict[str, Any],
     entries_by_key: dict[tuple[str, str], Any],
-    source_ref: str | None,
-    source_sha256: str | None,
+    selector: _SourceSelector,
 ) -> Any | None:
     entry = entries_by_key.get((binding["occurrence_id"], binding["source_revision_id"]))
     if entry is None:
         return None
-    if source_ref is not None and binding["occurrence_id"] != source_ref:
+    if selector.source_ref is not None and binding["occurrence_id"] != selector.source_ref:
         return None
-    if source_sha256 is not None and entry.sha256 != source_sha256:
+    if selector.source_sha256 is not None and entry.sha256 != selector.source_sha256:
         return None
     return entry
 
@@ -177,83 +215,76 @@ def _binding_entry_if_matched(
 def _matching_window_bindings(
     window: dict[str, Any],
     entries_by_key: dict[tuple[str, str], Any],
-    source_ref: str | None,
-    source_sha256: str | None,
-) -> list[tuple[Fraction, Fraction, dict[str, Any], dict[str, Any], Any]]:
-    matched: list[tuple[Fraction, Fraction, dict[str, Any], dict[str, Any], Any]] = []
+    selector: _SourceSelector,
+) -> list[_MatchedWindowCandidate]:
+    matched: list[_MatchedWindowCandidate] = []
     start_ms, end_ms = _window_time_bounds_ms(window)
     for binding in window["occurrence_bindings"]:
-        entry = _binding_entry_if_matched(binding, entries_by_key, source_ref, source_sha256)
+        entry = _binding_entry_if_matched(binding, entries_by_key, selector)
         if entry is not None:
-            matched.append((start_ms, end_ms, window, binding, entry))
+            matched.append(_MatchedWindowCandidate(start_ms, end_ms, window, binding, entry))
     return matched
 
 
 def _collect_matching_windows(
     identity: Any,
     snapshot: Any,
-    validated: dict[str, object],
-) -> list[tuple[Fraction, Fraction, dict[str, Any], dict[str, Any], Any]]:
+    selector: _SourceSelector,
+) -> list[_MatchedWindowCandidate]:
     entries_by_key = {
         (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
     }
-    window_fingerprint = validated["window_fingerprint"]
-    source_ref = validated["source_ref"]
-    source_sha256 = validated["source_sha256"]
-    candidates: list[tuple[Fraction, Fraction, dict[str, Any], dict[str, Any], Any]] = []
+    candidates: list[_MatchedWindowCandidate] = []
     for window in identity.expected_coverage:
-        if window_fingerprint is not None and window["window_fingerprint"] != window_fingerprint:
+        if (
+            selector.window_fingerprint is not None
+            and window["window_fingerprint"] != selector.window_fingerprint
+        ):
             continue
-        candidates.extend(
-            _matching_window_bindings(
-                window,
-                entries_by_key,
-                str(source_ref) if source_ref is not None else None,
-                str(source_sha256) if source_sha256 is not None else None,
-            )
-        )
+        candidates.extend(_matching_window_bindings(window, entries_by_key, selector))
     return candidates
 
 
 def _sort_window_candidates(
-    candidates: list[tuple[Fraction, Fraction, dict[str, Any], dict[str, Any], Any]],
+    candidates: list[_MatchedWindowCandidate],
     timestamp_ms: int | None,
-) -> list[tuple[Fraction, Fraction, dict[str, Any], dict[str, Any], Any]]:
+) -> list[_MatchedWindowCandidate]:
     if timestamp_ms is None:
         return sorted(
             candidates,
-            key=lambda c: (c[0], c[1], str(c[2]["window_fingerprint"]), str(c[3]["occurrence_id"])),
+            key=lambda c: (
+                c.start_ms,
+                c.end_ms,
+                str(c.window["window_fingerprint"]),
+                str(c.binding["occurrence_id"]),
+            ),
         )
     target = Fraction(int(timestamp_ms), 1)
     return sorted(
         candidates,
         key=lambda c: (
-            0 if c[0] <= target < c[1] else 1,
-            abs(target - c[0]),
-            c[0],
-            str(c[2]["window_fingerprint"]),
-            str(c[3]["occurrence_id"]),
+            0 if c.start_ms <= target < c.end_ms else 1,
+            abs(target - c.start_ms),
+            c.start_ms,
+            str(c.window["window_fingerprint"]),
+            str(c.binding["occurrence_id"]),
         ),
     )
 
 
 def _format_frame_metadata(
-    *,
-    library_id: str,
-    generation_sha: str,
-    window: dict[str, Any],
-    binding: dict[str, Any],
-    entry: Any,
+    ctx: _FrameLookupContext,
+    candidate: _MatchedWindowCandidate,
     sample: dict[str, Any],
     byte_length: int,
 ) -> dict[str, object]:
     return {
-        "library_id": library_id,
-        "generation": generation_sha,
-        "source_ref": binding["occurrence_id"],
-        "source_revision_id": binding["source_revision_id"],
-        "source_sha256": entry.sha256,
-        "window_fingerprint": window["window_fingerprint"],
+        "library_id": ctx.library_id,
+        "generation": ctx.generation_sha,
+        "source_ref": candidate.binding["occurrence_id"],
+        "source_revision_id": candidate.binding["source_revision_id"],
+        "source_sha256": candidate.entry.sha256,
+        "window_fingerprint": candidate.window["window_fingerprint"],
         "derivative_id": sample["derivative_id"],
         "artifact_sha256": sample["artifact_sha256"],
         "profile": sample["profile"],
@@ -261,7 +292,7 @@ def _format_frame_metadata(
         "byte_length": byte_length,
         "width": int(sample["width"]),
         "height": int(sample["height"]),
-        "stream_index": int(window["stream_index"]),
+        "stream_index": int(candidate.window["stream_index"]),
         "pts": int(sample["pts"]),
         "timebase_num": int(sample["timebase_num"]),
         "timebase_den": int(sample["timebase_den"]),
@@ -287,13 +318,8 @@ def _select_ready_sample(
 
 def _load_window_frame_sample(
     preview_service: Any,
-    *,
-    library_id: str,
-    generation_sha: str,
-    window: dict[str, Any],
-    binding: dict[str, Any],
-    entry: Any,
-    profile: str,
+    ctx: _FrameLookupContext,
+    candidate: _MatchedWindowCandidate,
 ) -> tuple[dict[str, object], dict[str, str]] | None:
     from .media_presentation_contracts import MediaScope
     from .personal_preview_adapter import PREVIEW_MAX_BYTES
@@ -301,11 +327,11 @@ def _load_window_frame_sample(
     scope_obj = MediaScope.from_dict({
         "kind": "RETAINED_WINDOW",
         "selection_id": (
-            f"personal:{library_id}:{generation_sha}:"
-            f"{binding['occurrence_id']}:{window['window_fingerprint']}"
+            f"personal:{ctx.library_id}:{ctx.generation_sha}:"
+            f"{candidate.binding['occurrence_id']}:{candidate.window['window_fingerprint']}"
         ),
     })
-    sample = _select_ready_sample(preview_service, scope_obj, profile)
+    sample = _select_ready_sample(preview_service, scope_obj, ctx.profile)
     if sample is None or sample.get("mime") != "image/jpeg":
         return None
     try:
@@ -315,39 +341,20 @@ def _load_window_frame_sample(
     byte_len = int(img_res["image_byte_length"])
     if not 0 < byte_len <= PREVIEW_MAX_BYTES:
         return None
-    meta = _format_frame_metadata(
-        library_id=library_id,
-        generation_sha=generation_sha,
-        window=window,
-        binding=binding,
-        entry=entry,
-        sample=sample,
-        byte_length=byte_len,
-    )
+    meta = _format_frame_metadata(ctx, candidate, sample, byte_len)
     image = {"data_base64": str(img_res["image_bytes_base64"]), "mime_type": "image/jpeg"}
     return meta, image
 
 
 def _collect_frame_samples(
     preview_service: Any,
-    *,
-    library_id: str,
-    generation_sha: str,
-    selected: list[tuple[Fraction, Fraction, dict[str, Any], dict[str, Any], Any]],
-    profile: str,
+    ctx: _FrameLookupContext,
+    selected: list[_MatchedWindowCandidate],
 ) -> tuple[list[dict[str, object]], list[dict[str, str]]]:
     frames: list[dict[str, object]] = []
     images: list[dict[str, str]] = []
-    for _start_ms, _end_ms, window, binding, entry in selected:
-        loaded_sample = _load_window_frame_sample(
-            preview_service,
-            library_id=library_id,
-            generation_sha=generation_sha,
-            window=window,
-            binding=binding,
-            entry=entry,
-            profile=profile,
-        )
+    for candidate in selected:
+        loaded_sample = _load_window_frame_sample(preview_service, ctx, candidate)
         if loaded_sample is not None:
             frames.append(loaded_sample[0])
             images.append(loaded_sample[1])
@@ -355,9 +362,7 @@ def _collect_frame_samples(
 
 
 def _build_frame_evidence_response(
-    *,
-    library_id: str,
-    generation_sha: str,
+    ctx: _FrameLookupContext,
     frames: list[dict[str, object]],
     images: list[dict[str, str]],
     max_serialized_response_bytes: int,
@@ -366,8 +371,8 @@ def _build_frame_evidence_response(
 
     bundle: dict[str, object] = {
         "status": "OK",
-        "library_id": library_id,
-        "generation": generation_sha,
+        "library_id": ctx.library_id,
+        "generation": ctx.generation_sha,
         "frame_count": len(frames),
         "frames": frames,
         "budget": {
@@ -385,14 +390,13 @@ def _authorize_and_validate_frame_request(
     view: Any,
     authorized_ids: frozenset[str] | list[str] | tuple[str, ...],
     args: dict[str, object],
-    *,
-    allow_frame_disclosure: bool,
-    max_serialized_response_bytes: int,
+    policy: FrameDisclosurePolicy,
 ) -> tuple[str, dict[str, object]] | dict[str, object]:
-    if allow_frame_disclosure is not True:
+    if policy.allow_frame_disclosure is not True:
         return {"status": "ERROR", "error_code": "VISUAL_DISCLOSURE_UNAUTHORIZED"}
     validated = _validate_personal_frame_args(args)
-    if type(max_serialized_response_bytes) is not int or max_serialized_response_bytes <= 0:
+    budget = policy.max_serialized_response_bytes
+    if type(budget) is not int or budget <= 0:
         return {"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"}
     library_id = str(validated["library_id"])
     if not _authorize_frame_library(view, authorized_ids, library_id):
@@ -404,24 +408,20 @@ def inspect_personal_frame_evidence(
     view: Any,
     authorized_ids: frozenset[str] | list[str] | tuple[str, ...],
     args: dict[str, object],
-    *,
-    allow_frame_disclosure: bool = False,
-    max_serialized_response_bytes: int = _DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES,
+    policy: FrameDisclosurePolicy | None = None,
 ) -> dict[str, object]:
     """Return bounded JPEG frame evidence for an authorized personal library.
 
-    Fails closed unless ``allow_frame_disclosure is True``. Never discloses
-    raw filesystem paths, library names, or existence for unauthorized/revoked
-    libraries, and never writes preview derivatives into ``index/``.
+    Fails closed unless ``policy.allow_frame_disclosure is True``. Never
+    discloses raw filesystem paths, library names, or existence for
+    unauthorized/revoked libraries, and never writes preview derivatives into
+    ``index/``.
     """
     from .personal_preview_adapter import PersonalPreviewService
 
+    effective_policy = policy if policy is not None else FrameDisclosurePolicy()
     prepared = _authorize_and_validate_frame_request(
-        view,
-        authorized_ids,
-        args,
-        allow_frame_disclosure=allow_frame_disclosure,
-        max_serialized_response_bytes=max_serialized_response_bytes,
+        view, authorized_ids, args, effective_policy,
     )
     if isinstance(prepared, dict):
         return prepared
@@ -432,27 +432,18 @@ def inspect_personal_frame_evidence(
         return loaded
     manifest, identity, snapshot = loaded
 
-    candidates = _collect_matching_windows(identity, snapshot, validated)
+    candidates = _collect_matching_windows(identity, snapshot, validated["selector"])
     if not candidates:
         return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
 
     ordered = _sort_window_candidates(candidates, validated["timestamp_ms"])
     selected = ordered[:int(validated["max_frames"])]
     preview_service = view.preview_service or PersonalPreviewService(view.state, service=view)
-    frames, images = _collect_frame_samples(
-        preview_service,
-        library_id=library_id,
-        generation_sha=manifest.sha256,
-        selected=selected,
-        profile=str(validated["profile"]),
-    )
+    ctx = _FrameLookupContext(library_id, manifest.sha256, str(validated["profile"]))
+    frames, images = _collect_frame_samples(preview_service, ctx, selected)
     if not frames:
         return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
 
     return _build_frame_evidence_response(
-        library_id=library_id,
-        generation_sha=manifest.sha256,
-        frames=frames,
-        images=images,
-        max_serialized_response_bytes=max_serialized_response_bytes,
+        ctx, frames, images, effective_policy.max_serialized_response_bytes,
     )

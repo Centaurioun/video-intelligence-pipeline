@@ -647,3 +647,132 @@ def test_compact_library_search_omits_paths_and_preserves_evidence(tmp_path, mon
     finally:
         registry.close()
         jobs.close()
+
+
+def test_personal_mcp_frame_evidence_fails_closed_when_unauthorized_or_revoked(
+    tmp_path, monkeypatch,
+) -> None:
+    from _personal_frame_evidence_test_helpers import (
+        assert_frame_refusal_no_leak,
+        setup_synthetic_frame_library,
+    )
+
+    fx = setup_synthetic_frame_library(tmp_path, monkeypatch)
+    unknown_id = LibraryId.new().value
+
+    default_server = mcp_server._make_server({
+        "library_inspect_frame": lambda **args: personal_delivery._invoke_personal_mcp_operation(
+            fx.state, None, fx.media, "library_inspect_frame", args,
+        ),
+    })
+    for target_id in (fx.lib_id, unknown_id):
+        res = _call_server_tool(
+            default_server,
+            "library_inspect_frame",
+            {"library_id": target_id, "source_ref": fx.occ_id, "timestamp_ms": 0},
+        )
+        assert_frame_refusal_no_leak(res, "VISUAL_DISCLOSURE_UNAUTHORIZED", tmp_path)
+
+    revoked_root = tmp_path / "different_allowed_root"
+    revoked_root.mkdir()
+    allow_policy = personal_delivery.FrameDisclosurePolicy(allow_frame_disclosure=True)
+    revoked_server = mcp_server._make_server({
+        "library_inspect_frame": lambda **args: personal_delivery._invoke_personal_mcp_operation(
+            fx.state, None, revoked_root, "library_inspect_frame", args, frame_policy=allow_policy,
+        ),
+    })
+    for target_id in (fx.lib_id, unknown_id):
+        res = _call_server_tool(
+            revoked_server,
+            "library_inspect_frame",
+            {"library_id": target_id, "source_ref": fx.occ_id},
+        )
+        assert_frame_refusal_no_leak(res, "LIBRARY_UNAUTHORIZED", tmp_path)
+
+
+def test_personal_mcp_frame_evidence_returns_bounded_jpeg_outside_index_and_no_paths(
+    tmp_path, monkeypatch,
+) -> None:
+    from _personal_frame_evidence_test_helpers import (
+        assert_bounded_jpeg_content,
+        setup_synthetic_frame_library,
+    )
+
+    fx = setup_synthetic_frame_library(tmp_path, monkeypatch)
+    allow_policy = personal_delivery.FrameDisclosurePolicy(allow_frame_disclosure=True)
+    server = mcp_server._make_server({
+        "library_inspect_frame": lambda **args: personal_delivery._invoke_personal_mcp_operation(
+            fx.state, None, fx.media, "library_inspect_frame", args, frame_policy=allow_policy,
+        ),
+    })
+    res = _call_server_tool(
+        server,
+        "library_inspect_frame",
+        {"library_id": fx.lib_id, "source_ref": fx.occ_id, "timestamp_ms": 5100, "max_frames": 2, "profile": "CARD"},
+    )
+    assert res.is_error is False
+    assert len(res.content) == 3
+    bundle_raw = res.content[0].text
+    for forbidden in (str(tmp_path), "private_media_vault", "secret_family_clip", "relative_path", "root_path"):
+        assert forbidden not in bundle_raw
+
+    bundle = json.loads(bundle_raw)
+    assert bundle["status"] == "OK"
+    assert bundle["library_id"] == fx.lib_id
+    assert bundle["frame_count"] == 2
+    assert [f["window_fingerprint"] for f in bundle["frames"]] == [fx.wf_late, fx.wf_early]
+    assert bundle["frames"][0]["evidence_class"] == "VISUALLY_OBSERVED"
+    assert bundle["frames"][0]["timing_basis"] == "SOURCE_NATIVE_PTS"
+    for idx, image_item in enumerate(res.content[1:]):
+        assert_bounded_jpeg_content(image_item, bundle["frames"][idx]["byte_length"])
+    assert list((fx.state / "index").rglob("*.jpg")) == []
+    assert len(list((fx.state / "preview-cache" / fx.lib_id).glob("*.jpg"))) >= 2
+
+    sha_res = _call_server_tool(
+        server, "library_inspect_frame", {"library_id": fx.lib_id, "source_sha256": fx.source_sha, "max_frames": 1},
+    )
+    assert sha_res.is_error is False
+    assert len(sha_res.content) == 2
+
+
+def test_personal_mcp_frame_evidence_enforces_response_byte_budget_and_arg_bounds(
+    tmp_path, monkeypatch,
+) -> None:
+    from _personal_frame_evidence_test_helpers import (
+        assert_frame_refusal_no_leak,
+        setup_synthetic_frame_library,
+    )
+
+    fx = setup_synthetic_frame_library(tmp_path, monkeypatch)
+    tight_policy = personal_delivery.FrameDisclosurePolicy(
+        allow_frame_disclosure=True, max_serialized_response_bytes=256,
+    )
+    tight_server = mcp_server._make_server({
+        "library_inspect_frame": lambda **args: personal_delivery._invoke_personal_mcp_operation(
+            fx.state, None, fx.media, "library_inspect_frame", args, frame_policy=tight_policy,
+        ),
+    })
+    res = _call_server_tool(tight_server, "library_inspect_frame", {"library_id": fx.lib_id, "source_ref": fx.occ_id})
+    assert_frame_refusal_no_leak(res, "RESPONSE_BUDGET_EXCEEDED", tmp_path)
+
+    overflow_payload = {
+        "status": "OK",
+        "bundle": {"status": "OK", "budget": {"max_serialized_response_bytes": 10}},
+        "images": [{"data_base64": "AAAA", "mime_type": "image/jpeg"}],
+    }
+    err_content, err_flag = mcp_server._invoke_handler(
+        lambda **_kw: overflow_payload, {}, tool_name="library_inspect_frame",
+    )
+    assert err_flag is True
+    assert json.loads(err_content[0].text) == {"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"}
+
+    for bad_args in (
+        {"library_id": fx.lib_id},
+        {"library_id": fx.lib_id, "source_ref": "occ-1", "max_frames": 0},
+        {"library_id": fx.lib_id, "source_ref": "occ-1", "max_frames": 5},
+        {"library_id": fx.lib_id, "source_ref": "occ-1", "max_frames": True},
+        {"library_id": fx.lib_id, "source_ref": "occ-1", "timestamp_ms": -1},
+        {"library_id": fx.lib_id, "source_ref": "occ-1", "profile": "ORIGINAL"},
+    ):
+        assert mcp_server._valid_arguments("library_inspect_frame", bad_args) is False
+
