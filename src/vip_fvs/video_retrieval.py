@@ -11,14 +11,18 @@ import numpy as np
 
 from persistent_local_index.video_persistence import (
     AdmissionTrustExpectation,
+    AdmittedVideoRevisionHandle,
     AdmittedVideoRevisionSnapshot,
     VideoRevisionPaths,
     VideoWindowOccurrence,
     _VIDEO_SPACE_DOMAIN,
     _domain_sha,
     canonical_json_bytes,
+    open_admitted_video_revision_handle,
     read_admitted_video_revision,
 )
+
+_DEFAULT_READ_ADMITTED_VIDEO_REVISION = read_admitted_video_revision
 from .local_semantic import (
     CheckedRealEG2Runtime,
     CheckedSyntheticEG2Runtime,
@@ -321,12 +325,16 @@ def _require_compatible_snapshot(
 
 
 def _score_video_window_snapshot(
-    snapshot: AdmittedVideoRevisionSnapshot,
+    snapshot: AdmittedVideoRevisionSnapshot | AdmittedVideoRevisionHandle,
     query_vector: np.ndarray,
     profile: SyntheticEG2Profile | RealEG2Profile,
     top_k: int,
 ) -> tuple[VideoWindowSearchHit, ...]:
-    """Score one already-authenticated snapshot without reopening persistence."""
+    """Score one already-authenticated snapshot or handle without reopening persistence."""
+    if isinstance(snapshot, AdmittedVideoRevisionHandle):
+        from ._video_lazy_scoring import score_video_window_handle
+
+        return score_video_window_handle(snapshot, query_vector, profile, top_k)
     if not isinstance(profile, (SyntheticEG2Profile, RealEG2Profile)):
         raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
     if type(top_k) is not int or top_k <= 0:
@@ -481,6 +489,7 @@ def rank_admitted_video_windows(
     query: str,
     *,
     top_k: int = 10,
+    handle_store: object | None = None,
     _allow_test_double_control_flow: bool = False,
 ) -> VideoWindowSearchResult:
     """Rank every admitted window using exact float64-accumulated inner product."""
@@ -508,7 +517,29 @@ def rank_admitted_video_windows(
             or not generation_id or not revision_id):
         raise ValueError("VIDEO_RETRIEVAL_REVISION_IDENTITY_INVALID")
 
+    if handle_store is not None:
+        mode = getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC")
+        key = (str(paths.root), generation_id, revision_id, mode, expected_trust.admission_receipt_sha256)
+        snapshot = handle_store.acquire(
+            key, lambda: open_admitted_video_revision_handle(paths, expected_trust),
+        )
+        return _rank_loaded_video_snapshot(snapshot, generation_id, revision_id, runtime, query, top_k)
+    use_handle = read_admitted_video_revision is _DEFAULT_READ_ADMITTED_VIDEO_REVISION
+    if use_handle:
+        with open_admitted_video_revision_handle(paths, expected_trust) as snapshot:
+            return _rank_loaded_video_snapshot(snapshot, generation_id, revision_id, runtime, query, top_k)
     snapshot = read_admitted_video_revision(paths, expected_trust)
+    return _rank_loaded_video_snapshot(snapshot, generation_id, revision_id, runtime, query, top_k)
+
+
+def _rank_loaded_video_snapshot(
+    snapshot: AdmittedVideoRevisionSnapshot | AdmittedVideoRevisionHandle,
+    generation_id: str,
+    revision_id: str,
+    runtime: CheckedSyntheticEG2Runtime | CheckedRealEG2Runtime,
+    query: str,
+    top_k: int,
+) -> VideoWindowSearchResult:
     _require_compatible_snapshot(snapshot, generation_id, revision_id, runtime)
 
     query_batch = runtime.embed_texts((query,))

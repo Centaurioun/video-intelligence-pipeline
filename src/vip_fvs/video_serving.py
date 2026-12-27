@@ -14,8 +14,11 @@ import numpy as np
 
 from persistent_local_index.video_persistence import (
     AdmissionTrustExpectation,
+    open_admitted_video_revision_handle,
+    read_admitted_video_revision as _DEFAULT_READ_ADMITTED_VIDEO_REVISION,
     video_revision_paths,
 )
+from ._video_handle_store import VideoRevisionHandleStore
 from .local_semantic import (
     CheckedRealEG2Runtime,
     CheckedSyntheticEG2Runtime,
@@ -37,6 +40,7 @@ class VideoReferenceServingContext:
     video_build_spec: object
     index_root: Path
     expected_admission_receipt_sha256: str
+    handle_store: VideoRevisionHandleStore | None = None
 
 
 def search_by_video_reference(
@@ -99,6 +103,7 @@ def search_by_video_reference(
         raise ValueError("VIDEO_QUERY_ADMISSION_IDENTITY_INVALID")
 
     _validate_index_root(Path(context.index_root))
+    owned_handle = None
     try:
         bound_spec = runtime.bind_video_build_spec(context.video_build_spec)
         identity = build_video_identity(bound_spec)
@@ -115,7 +120,22 @@ def search_by_video_reference(
             context.expected_admission_receipt_sha256,
             expected_qualification_mode="SYNTHETIC",
         )
-        snapshot = read_admitted_video_revision(paths, trust)
+        if context.handle_store is not None:
+            key = (
+                str(paths.root),
+                identity.video_generation_id,
+                identity.video_revision_id,
+                "SYNTHETIC",
+                context.expected_admission_receipt_sha256,
+            )
+            snapshot = context.handle_store.acquire(
+                key, lambda: open_admitted_video_revision_handle(paths, trust),
+            )
+        elif read_admitted_video_revision is _DEFAULT_READ_ADMITTED_VIDEO_REVISION:
+            owned_handle = open_admitted_video_revision_handle(paths, trust)
+            snapshot = owned_handle
+        else:
+            snapshot = read_admitted_video_revision(paths, trust)
         _validate_video_reference_snapshot(snapshot, identity, runtime)
 
         gate = ReferenceCapabilityGate(
@@ -222,6 +242,9 @@ def search_by_video_reference(
     except Exception as exc:
         public = project_public_reference_error(exc)
         raise ValueError(public["error_code"]) from None
+    finally:
+        if owned_handle is not None:
+            owned_handle.close()
 
 
 def _validate_video_reference_snapshot(snapshot: object, identity: object, runtime: object) -> None:
@@ -309,6 +332,7 @@ def search_admitted_video(
     runtime: CheckedSyntheticEG2Runtime | CheckedRealEG2Runtime,
     query: str,
     top_k: int = 10,
+    handle_store: VideoRevisionHandleStore | None = None,
     _allow_test_double_control_flow: bool = False,
 ) -> Mapping[str, object]:
     """Validate trust inputs and return the path-free admitted-window contract."""
@@ -347,6 +371,7 @@ def search_admitted_video(
             runtime,
             query,
             top_k=top_k,
+            handle_store=handle_store,
             _allow_test_double_control_flow=_allow_test_double_control_flow,
         )
     except sqlite3.DatabaseError as exc:
@@ -407,14 +432,14 @@ def search_admitted_ordinary_v2_video(
     query: str,
     top_k: int = 10,
     now_utc: object,
+    handle_store: VideoRevisionHandleStore | None = None,
 ) -> Mapping[str, object]:
-    """Reverify ordinary-V2 proof inputs, then serve only its authenticated snapshot."""
+    """Reverify ordinary-V2 proof inputs, then serve only its authenticated handle."""
     from persistent_local_index.video_persistence import (
         VideoRevisionPaths,
-        read_admitted_ordinary_v2_video_revision,
+        open_admitted_ordinary_v2_video_revision_handle,
     )
     from .local_semantic import is_controlled_real_runtime
-    from .public_projection import json_safe_value
     from .video_retrieval import search_admitted_ordinary_v2_video_snapshot
 
     if type(paths) is not VideoRevisionPaths:
@@ -425,18 +450,25 @@ def search_admitted_ordinary_v2_video(
         raise ValueError("REAL_EG2_VIDEO_WINDOW_PROFILE_REQUIRED")
     if type(top_k) is not int or not 1 <= top_k <= 100:
         raise ValueError("INVALID_TOP_K")
+    owned_handle = None
     try:
-        snapshot, capability = read_admitted_ordinary_v2_video_revision(
+        handle, capability = open_admitted_ordinary_v2_video_revision_handle(
             paths, commitment=commitment, source_rights=source_rights,
             output_evidence=output_evidence, source_rights_trust=source_rights_trust,
             output_trust=output_trust, source_rights_expected_scope=source_rights_expected_scope,
             output_expected_scope=output_expected_scope, now_utc=now_utc,
+            handle_store=handle_store,
         )
+        if handle_store is None:
+            owned_handle = handle
         result = search_admitted_ordinary_v2_video_snapshot(
-            snapshot=snapshot, capability=capability, runtime=runtime, query=query, top_k=top_k,
+            snapshot=handle, capability=capability, runtime=runtime, query=query, top_k=top_k,
         )
     except sqlite3.DatabaseError as exc:
         raise ValueError("VIDEO_QUERY_STORAGE_UNAVAILABLE") from exc
+    finally:
+        if owned_handle is not None:
+            owned_handle.close()
     return project_video_window_search_result(result)
 
 
@@ -563,6 +595,6 @@ def _validate_index_root(path: Path) -> None:
         raise ValueError("INDEX_ROOT_NOT_DIRECTORY")
 
 
-__all__ = ["search_admitted_video", "search_admitted_ordinary_v2_video",
+__all__ = ["VideoRevisionHandleStore", "search_admitted_video", "search_admitted_ordinary_v2_video",
            "project_video_window_search_result", "project_personal_local_video_window_search_result",
            "build_personal_local_playback_link"]

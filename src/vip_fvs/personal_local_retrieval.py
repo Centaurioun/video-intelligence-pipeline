@@ -65,6 +65,17 @@ class AuthenticatedPersonalLocalVideoSnapshot:
     def __setattr__(self, _name: str, _value: object) -> None:
         raise AttributeError("PERSONAL_LOCAL_AUTHENTICATED_SNAPSHOT_IMMUTABLE")
 
+    def close(self) -> None:
+        close_fn = getattr(self.snapshot, "close", None)
+        if callable(close_fn):
+            close_fn()
+
+    def __enter__(self) -> "AuthenticatedPersonalLocalVideoSnapshot":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
 
 @dataclass(frozen=True)
 class PersonalLocalRetrievalResult:

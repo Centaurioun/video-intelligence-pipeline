@@ -275,19 +275,29 @@ def require_ordinary_v2_proof_chain(
         raise OrdinaryV2AdmissionDenied("ordinary V2 rights/output commitments are not acyclic and aligned")
 
 
+def _is_authenticated_video_revision(snapshot: object) -> bool:
+    from persistent_local_index.video_persistence import (
+        AdmittedVideoRevisionHandle, AdmittedVideoRevisionSnapshot,
+        _ADMITTED_VIDEO_HANDLE_SEAL, _ADMITTED_VIDEO_SNAPSHOT_SEAL,
+    )
+
+    if type(snapshot) is AdmittedVideoRevisionSnapshot:
+        return snapshot._seal is _ADMITTED_VIDEO_SNAPSHOT_SEAL
+    if type(snapshot) is AdmittedVideoRevisionHandle:
+        return snapshot._seal is _ADMITTED_VIDEO_HANDLE_SEAL and not snapshot.is_closed
+    return False
+
+
 def issue_ordinary_v2_admission_capability(
     snapshot: object,
     *, commitment: OrdinaryV2AdmissionCommitmentV1,
     source_rights: VerifiedSourceRights,
     output_evidence: VerifiedOrdinaryV2OutputEvidence,
 ) -> VerifiedOrdinaryV2AdmissionCapability:
-    """Bind ordinary independently verified proofs to one authentic V2 snapshot."""
-    from persistent_local_index.video_persistence import (
-        AdmittedVideoRevisionSnapshot, _ADMITTED_VIDEO_SNAPSHOT_SEAL,
-        _authenticated_snapshot_digest,
-    )
+    """Bind ordinary independently verified proofs to one authentic V2 snapshot or handle."""
+    from persistent_local_index.video_persistence import _authenticated_snapshot_digest
 
-    if (type(snapshot) is not AdmittedVideoRevisionSnapshot or snapshot._seal is not _ADMITTED_VIDEO_SNAPSHOT_SEAL
+    if (not _is_authenticated_video_revision(snapshot)
             or type(commitment) is not OrdinaryV2AdmissionCommitmentV1):
         raise OrdinaryV2AdmissionDenied("ordinary V2 capability requires an internally authenticated snapshot")
     if source_rights.test_only or output_evidence.test_only:
@@ -377,12 +387,9 @@ def require_ordinary_v2_commitment_matches_proofs(
 def require_ordinary_v2_admission_capability(
     snapshot: object, capability: VerifiedOrdinaryV2AdmissionCapability,
 ) -> None:
-    from persistent_local_index.video_persistence import (
-        AdmittedVideoRevisionSnapshot, _ADMITTED_VIDEO_SNAPSHOT_SEAL,
-        _authenticated_snapshot_digest,
-    )
+    from persistent_local_index.video_persistence import _authenticated_snapshot_digest
 
-    if (type(snapshot) is not AdmittedVideoRevisionSnapshot or snapshot._seal is not _ADMITTED_VIDEO_SNAPSHOT_SEAL
+    if (not _is_authenticated_video_revision(snapshot)
             or type(capability) is not VerifiedOrdinaryV2AdmissionCapability
             or capability._seal is not _ADMISSION_SEAL
             or capability.snapshot_sha256 != _authenticated_snapshot_digest(snapshot)

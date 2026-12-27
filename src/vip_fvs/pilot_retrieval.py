@@ -14,11 +14,56 @@ from pathlib import Path
 from persistent_local_index.video_persistence import (
     ActualPilotAdmissionTrustExpectation,
     AdmissionTrustExpectation,
+    AdmittedVideoRevisionHandle,
     AdmittedVideoRevisionSnapshot,
+    _ADMITTED_VIDEO_HANDLE_SEAL,
+    open_actual_pilot_video_revision_handle,
+    open_admitted_video_revision_handle,
+    open_personal_local_video_revision_handle,
     read_admitted_video_revision,
     read_actual_pilot_video_revision,
     video_revision_paths,
 )
+
+_DEFAULT_READ_ADMITTED_VIDEO_REVISION = read_admitted_video_revision
+_DEFAULT_READ_ACTUAL_PILOT_VIDEO_REVISION = read_actual_pilot_video_revision
+
+
+def _is_admitted_video_source(snapshot: object) -> bool:
+    if type(snapshot) is AdmittedVideoRevisionSnapshot:
+        return True
+    return (
+        type(snapshot) is AdmittedVideoRevisionHandle
+        and snapshot._seal is _ADMITTED_VIDEO_HANDLE_SEAL
+        and not snapshot.is_closed
+    )
+
+
+def _snapshot_window_count(snapshot: object) -> int:
+    if isinstance(snapshot, AdmittedVideoRevisionHandle):
+        return snapshot.window_count
+    return len(snapshot.records)
+
+
+def _snapshot_window_fingerprints(snapshot: object) -> tuple[str, ...]:
+    if isinstance(snapshot, AdmittedVideoRevisionHandle):
+        return snapshot.window_fingerprints()
+    return tuple(record.metadata.get("window_fingerprint") for record in snapshot.records)
+
+
+def _snapshot_source_sha256s(snapshot: object) -> set[str]:
+    if isinstance(snapshot, AdmittedVideoRevisionHandle):
+        return set(snapshot.source_sha256s())
+    return {record.metadata.get("source_sha256") for record in snapshot.records}
+
+
+def _snapshot_asset_ids(snapshot: object) -> tuple[tuple[str, str], ...]:
+    if isinstance(snapshot, AdmittedVideoRevisionHandle):
+        return snapshot.source_occurrence_asset_ids()
+    return tuple(
+        (record.metadata.get("source_sha256"), binding.source_revision_id)
+        for record in snapshot.records for binding in record.occurrence_bindings
+    )
 
 from .local_semantic import CheckedSyntheticEG2Runtime
 from .pilot_authority import (
@@ -62,8 +107,16 @@ class AuthenticatedPilotVideoSnapshot:
     def __setattr__(self, _name, _value):
         raise AttributeError("AuthenticatedPilotVideoSnapshot is immutable")
 
-    def __setattr__(self, _name, _value):
-        raise AttributeError("AuthenticatedPilotVideoSnapshot is immutable")
+    def close(self) -> None:
+        close_fn = getattr(self.snapshot, "close", None)
+        if callable(close_fn):
+            close_fn()
+
+    def __enter__(self) -> "AuthenticatedPilotVideoSnapshot":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
 
 
 def authenticate_pilot_video_snapshot(
@@ -91,7 +144,10 @@ def authenticate_pilot_video_snapshot(
         generation, revision, admission_digest,
         expected_qualification_mode="SYNTHETIC",
     )
-    snapshot = read_admitted_video_revision(paths, trust)
+    if read_admitted_video_revision is _DEFAULT_READ_ADMITTED_VIDEO_REVISION:
+        snapshot = open_admitted_video_revision_handle(paths, trust)
+    else:
+        snapshot = read_admitted_video_revision(paths, trust)
     return AuthenticatedPilotVideoSnapshot(
         snapshot, authority.digest, admission_digest, _seal=AuthenticatedPilotVideoSnapshot._SEAL,
     )
@@ -121,24 +177,32 @@ def authenticate_actual_pilot_video_snapshot(
             admission_trust.admission_receipt_sha256) != (generation_id, revision_id, admission_digest):
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_ADMISSION_SCOPE_MISMATCH")
     paths = video_revision_paths(Path(index_root), generation_id, revision_id)
-    snapshot = read_actual_pilot_video_revision(paths, admission_trust)
-    expected_admission_commitment = (
-        hashlib.sha256(paths.admission_receipt.read_bytes()).hexdigest()
-        if paths.admission_receipt.is_file()
-        else admission_digest
-    )
-    expected_commitments = {
-        **dict(inventory),
-        "admission": expected_admission_commitment,
-    }
-    if (snapshot.generation_id != generation_id or snapshot.revision_id != revision_id
-            or snapshot.video_space_id != sealed["space_id"]
-            or dict(snapshot.artifact_commitments) != expected_commitments
-            or snapshot.seal.get("immutable_manifest_sha256") != sealed["immutable_manifest_sha256"]):
-        raise ValueError("ACTUAL_PILOT_RETRIEVAL_SEALED_OUTPUT_MISMATCH")
-    return AuthenticatedPilotVideoSnapshot(
-        snapshot, authority.digest, admission_digest, _seal=AuthenticatedPilotVideoSnapshot._SEAL,
-    )
+    if read_actual_pilot_video_revision is _DEFAULT_READ_ACTUAL_PILOT_VIDEO_REVISION:
+        snapshot = open_actual_pilot_video_revision_handle(paths, admission_trust)
+    else:
+        snapshot = read_actual_pilot_video_revision(paths, admission_trust)
+    try:
+        expected_admission_commitment = (
+            hashlib.sha256(paths.admission_receipt.read_bytes()).hexdigest()
+            if paths.admission_receipt.is_file()
+            else admission_digest
+        )
+        expected_commitments = {
+            **dict(inventory),
+            "admission": expected_admission_commitment,
+        }
+        if (snapshot.generation_id != generation_id or snapshot.revision_id != revision_id
+                or snapshot.video_space_id != sealed["space_id"]
+                or dict(snapshot.artifact_commitments) != expected_commitments
+                or snapshot.seal.get("immutable_manifest_sha256") != sealed["immutable_manifest_sha256"]):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_SEALED_OUTPUT_MISMATCH")
+        return AuthenticatedPilotVideoSnapshot(
+            snapshot, authority.digest, admission_digest, _seal=AuthenticatedPilotVideoSnapshot._SEAL,
+        )
+    except BaseException:
+        if isinstance(snapshot, AdmittedVideoRevisionHandle):
+            snapshot.close()
+        raise
 
 
 def authenticate_personal_local_video_snapshot(
@@ -164,16 +228,20 @@ def authenticate_personal_local_video_snapshot(
     ):
         raise ValueError("PERSONAL_LOCAL_INDEX_SCOPE_MISMATCH")
     paths = video_revision_paths(Path(index_root), authority.generation_id, authority.revision_id)
-    snapshot = read_personal_local_video_revision(paths, admission_trust)
-    if (snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id, snapshot.runtime_identity) != (
-        authority.generation_id, authority.revision_id, authority.video_space_id,
-        authority.profile_fingerprint,
-    ):
-        raise ValueError("PERSONAL_LOCAL_INDEX_IDENTITY_MISMATCH")
-    return AuthenticatedPersonalLocalVideoSnapshot(
-        snapshot, authority.admission_receipt_sha256,
-        _seal=AuthenticatedPersonalLocalVideoSnapshot._SNAPSHOT_SEAL,
-    )
+    snapshot = open_personal_local_video_revision_handle(paths, admission_trust)
+    try:
+        if (snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id, snapshot.runtime_identity) != (
+            authority.generation_id, authority.revision_id, authority.video_space_id,
+            authority.profile_fingerprint,
+        ):
+            raise ValueError("PERSONAL_LOCAL_INDEX_IDENTITY_MISMATCH")
+        return AuthenticatedPersonalLocalVideoSnapshot(
+            snapshot, authority.admission_receipt_sha256,
+            _seal=AuthenticatedPersonalLocalVideoSnapshot._SNAPSHOT_SEAL,
+        )
+    except BaseException:
+        snapshot.close()
+        raise
 
 
 def retrieve_personal_local_video_windows(
@@ -371,7 +439,7 @@ def _retrieve_actual_pilot_video_windows(
             or runtime.point_runtime.is_test_double or runtime.video_runtime.is_test_double):
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_RUNTIME_SESSION_MISMATCH")
     snapshot = authenticated_snapshot.snapshot
-    if (type(snapshot) is not AdmittedVideoRevisionSnapshot
+    if (not _is_admitted_video_source(snapshot)
             or authenticated_snapshot.admission_receipt_sha256
             != authority.payload["pilot_admission_receipt_sha256"]):
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHENTICATED_SNAPSHOT_REQUIRED")
@@ -389,8 +457,8 @@ def _retrieve_actual_pilot_video_windows(
             or hashlib.sha256(query.encode("utf-8")).hexdigest() != expected_query
             or (snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id)
             != (generation, revision, space_id)
-            or tuple(record.metadata.get("window_fingerprint") for record in snapshot.records) != expected_windows
-            or {record.metadata.get("source_sha256") for record in snapshot.records} != expected_sources):
+            or _snapshot_window_fingerprints(snapshot) != expected_windows
+            or _snapshot_source_sha256s(snapshot) != expected_sources):
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_QUERY_OR_CORPUS_SCOPE_MISMATCH")
     video_runtime = runtime.video_runtime
     _require_compatible_snapshot(snapshot, generation, revision, video_runtime)
@@ -467,7 +535,7 @@ def validate_pilot_snapshot_scope(
     if authenticated_snapshot.admission_receipt_sha256 != index_scope["admission_receipt_sha256"]:
         raise ValueError("PILOT_RETRIEVAL_ADMISSION_DIGEST_MISMATCH")
     snapshot = authenticated_snapshot.snapshot
-    if type(snapshot) is not AdmittedVideoRevisionSnapshot:
+    if not _is_admitted_video_source(snapshot):
         raise ValueError("PILOT_RETRIEVAL_AUTHENTICATED_SNAPSHOT_REQUIRED")
     if (snapshot.generation_id != index_scope["video_window_generation_id"]
             or snapshot.revision_id != index_scope["video_window_revision_id"]
@@ -500,18 +568,15 @@ def validate_pilot_snapshot_scope(
         raise ValueError("PILOT_RETRIEVAL_RUNTIME_SCOPE_MISMATCH")
     if any(snapshot.policy.get(key) != value for key, value in policy_expected.items()):
         raise ValueError("PILOT_RETRIEVAL_RUNTIME_SCOPE_MISMATCH")
-    if not snapshot.records:
+    if _snapshot_window_count(snapshot) == 0:
         raise ValueError("PILOT_RETRIEVAL_CORPUS_SCOPE_MISMATCH")
-    row_sources = tuple(record.metadata.get("source_sha256") for record in snapshot.records)
-    row_windows = tuple(record.metadata.get("window_fingerprint") for record in snapshot.records)
-    if (set(row_sources) != set(corpus_scope["source_sha256s"])
+    row_sources = _snapshot_source_sha256s(snapshot)
+    row_windows = _snapshot_window_fingerprints(snapshot)
+    if (row_sources != set(corpus_scope["source_sha256s"])
             or row_windows != index_scope["window_fingerprints"]
             or len(row_windows) != len(set(row_windows))):
         raise ValueError("PILOT_RETRIEVAL_CORPUS_SCOPE_MISMATCH")
-    asset_ids = tuple(
-        (record.metadata.get("source_sha256"), binding.source_revision_id)
-        for record in snapshot.records for binding in record.occurrence_bindings
-    )
+    asset_ids = _snapshot_asset_ids(snapshot)
     if any(type(source) is not str or type(revision) is not str or not revision
            for source, revision in asset_ids) or not asset_ids:
         raise ValueError("PILOT_RETRIEVAL_ASSET_IDENTITY_MISSING")
@@ -582,7 +647,7 @@ def _retrieve_pilot_video_windows(
         raise ValueError("PILOT_RETRIEVAL_RUNTIME_SCOPE_MISMATCH")
     validate_pilot_snapshot_scope(authenticated_snapshot, authority, profile, query)
     snapshot = authenticated_snapshot.snapshot
-    if type(snapshot) is not AdmittedVideoRevisionSnapshot:
+    if not _is_admitted_video_source(snapshot):
         raise ValueError("PILOT_RETRIEVAL_AUTHENTICATED_SNAPSHOT_REQUIRED")
     if type(query) is not str or not query:
         raise ValueError("PILOT_RETRIEVAL_QUERY_INVALID")
@@ -729,14 +794,14 @@ def verify_historical_build_evidence(
     if type(historical_build_evidence) is not HistoricalBuildEvidence:
         raise ValueError("ACTUAL_PILOT_HISTORICAL_BUILD_EVIDENCE_REQUIRED")
     snapshot = authenticated_snapshot.snapshot
-    if type(snapshot) is not AdmittedVideoRevisionSnapshot:
+    if not _is_admitted_video_source(snapshot):
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_AUTHENTICATED_SNAPSHOT_REQUIRED")
     if (
         not isinstance(snapshot.seal, Mapping)
         or not snapshot.seal
         or not isinstance(snapshot.artifact_commitments, Mapping)
         or not snapshot.artifact_commitments
-        or not snapshot.records
+        or _snapshot_window_count(snapshot) == 0
     ):
         raise ValueError("ACTUAL_PILOT_GENERATION_UNSEALED_OR_PARTIAL")
     payload = authority.payload
@@ -779,7 +844,7 @@ def verify_historical_build_evidence(
         or {k: v for k, v in snapshot_commitments.items() if k != "admission"} != expected_inventory
         or "admission" not in snapshot_commitments
         or historical_build_evidence.historical_video_inputs != len(expected_windows)
-        or len(snapshot.records) != len(expected_windows)
+        or _snapshot_window_count(snapshot) != len(expected_windows)
     ):
         raise ValueError("ACTUAL_PILOT_HISTORICAL_BUILD_EVIDENCE_MISMATCH")
     if (
@@ -940,8 +1005,8 @@ def retrieve_actual_pilot_video_windows_standalone(
         if (
             (snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id)
             != (generation, revision, space_id)
-            or tuple(record.metadata.get("window_fingerprint") for record in snapshot.records) != expected_windows
-            or {record.metadata.get("source_sha256") for record in snapshot.records} != expected_sources
+            or _snapshot_window_fingerprints(snapshot) != expected_windows
+            or _snapshot_source_sha256s(snapshot) != expected_sources
         ):
             raise ValueError("ACTUAL_PILOT_RETRIEVAL_QUERY_OR_CORPUS_SCOPE_MISMATCH")
         _require_compatible_snapshot(snapshot, generation, revision, text_runtime)
@@ -960,8 +1025,8 @@ def retrieve_actual_pilot_video_windows_standalone(
             or hashlib.sha256(query.encode("utf-8")).hexdigest() != expected_query
             or (snapshot.generation_id, snapshot.revision_id, snapshot.video_space_id)
             != (generation, revision, space_id)
-            or tuple(record.metadata.get("window_fingerprint") for record in snapshot.records) != expected_windows
-            or {record.metadata.get("source_sha256") for record in snapshot.records} != expected_sources
+            or _snapshot_window_fingerprints(snapshot) != expected_windows
+            or _snapshot_source_sha256s(snapshot) != expected_sources
         ):
             raise ValueError("ACTUAL_PILOT_RETRIEVAL_QUERY_OR_CORPUS_SCOPE_MISMATCH")
         query_digest = hashlib.sha256(query.encode("utf-8")).hexdigest()

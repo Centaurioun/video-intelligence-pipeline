@@ -136,7 +136,7 @@ def _resolve_authoritative_video_window(
 ) -> ResolvedCandidate:
     from persistent_local_index.video_persistence import (
         AdmissionTrustExpectation,
-        read_admitted_video_revision,
+        open_admitted_video_revision_handle,
         video_revision_paths,
     )
 
@@ -157,20 +157,16 @@ def _resolve_authoritative_video_window(
         index_context.video_admission_receipt_sha256,
         expected_qualification_mode=index_context.video_expected_mode,
     )
-    snapshot = read_admitted_video_revision(paths, trust)
-    if (
-        snapshot.generation_id != cand.generation_id
-        or snapshot.revision_id != cand.revision_id
-        or snapshot.video_space_id != cand.video_space_id
-        or snapshot.runtime_identity != cand.profile_fingerprint
-    ):
-        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
-
-    matched_win = None
-    for w in snapshot.records:
-        if w.metadata.get("window_fingerprint") == cand.window_fingerprint:
-            matched_win = w
-            break
+    with open_admitted_video_revision_handle(paths, trust) as handle:
+        if (
+            handle.generation_id != cand.generation_id
+            or handle.revision_id != cand.revision_id
+            or handle.video_space_id != cand.video_space_id
+            or handle.runtime_identity != cand.profile_fingerprint
+        ):
+            raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+        matched_win = handle.fetch_window_by_fingerprint(cand.window_fingerprint)
+        runtime_identity = handle.runtime_identity
     if matched_win is None:
         raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
     meta = matched_win.metadata
@@ -197,7 +193,7 @@ def _resolve_authoritative_video_window(
         authoritative_source_revision_id=auth_source_rev,
         authoritative_occurrence_id=cand.occurrence_id,
         trusted_coordinate_domain=index_context.trusted_coordinate_domain,
-        authoritative_runtime_identity=snapshot.runtime_identity,
+        authoritative_runtime_identity=runtime_identity,
     )
 
 
