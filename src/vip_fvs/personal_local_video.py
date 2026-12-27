@@ -1773,6 +1773,10 @@ def run_personal_local_video_workflow(
         root = _attempt_directory(startup, attempt_id)
         paths = video_revision_paths(root, identity.video_generation_id, identity.video_revision_id)
         with open_video_revision(paths, identity, create=True) as store:
+            expected_by_fingerprint = {
+                item["window_fingerprint"]: item
+                for item in identity.expected_coverage
+            }
             for window_index, window in enumerate(windows, 1):
                 if time.monotonic() - accounting.started_monotonic > preview.max_wall_clock_seconds:
                     raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_DEADLINE_EXCEEDED")
@@ -1785,8 +1789,7 @@ def run_personal_local_video_workflow(
                 if len(batch.receipts) != 1 or batch.vectors.shape[0] != 1:
                     raise PersonalLocalContractError("PERSONAL_LOCAL_BUILD_ENCODING_RESULT_INVALID")
                 accounting.build_success()
-                expected = next(item for item in identity.expected_coverage
-                                if item["window_fingerprint"] == batch.receipts[0].window_fingerprint)
+                expected = expected_by_fingerprint[batch.receipts[0].window_fingerprint]
                 append_video_window(store, window, batch.receipts[0], expected["occurrence_bindings"],
                                     batch.vectors[0])
                 persisted_window_count += 1

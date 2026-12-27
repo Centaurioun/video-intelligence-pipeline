@@ -1423,7 +1423,7 @@ def _build_prepared_video_revision(
 ) -> _OrdinaryV2BuildWorkerResult:
     """Shared ordered persistence path; authority classification is fixed by its private caller."""
     from persistent_local_index.video_persistence import (
-        VideoBuildSpec, append_video_window, begin_video_finalization,
+        VideoBuildSpec, _sha256_file, append_video_window, begin_video_finalization,
         build_video_identity, open_video_revision, resume_video_finalization,
         video_revision_paths,
     )
@@ -1591,10 +1591,10 @@ def _build_prepared_video_revision(
         release=release, reservation=reservation, now_utc=datetime.now(timezone.utc),
     )
     inventory = {
-        "manifest": hashlib.sha256(paths.manifest.read_bytes()).hexdigest(),
-        "database": hashlib.sha256(paths.database.read_bytes()).hexdigest(),
-        "vectors": hashlib.sha256(paths.vectors.read_bytes()).hexdigest(),
-        "seal": hashlib.sha256(paths.seal_receipt.read_bytes()).hexdigest(),
+        "manifest": _sha256_file(paths.manifest),
+        "database": _sha256_file(paths.database),
+        "vectors": _sha256_file(paths.vectors),
+        "seal": _sha256_file(paths.seal_receipt),
     }
     output_inventory_sha256 = hashlib.sha256(canonical_bytes(inventory)).hexdigest()
     reservation_raw = Path(reservation.record_path).read_bytes()
