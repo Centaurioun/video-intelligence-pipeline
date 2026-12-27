@@ -56,8 +56,61 @@ _MEDIA_CATALOG_FIELDS = {"filter", "limit", "offset"}
 _MEDIA_MANIFEST_FIELDS = {"scope", "limit", "offset"}
 _MEDIA_IMAGE_FIELDS = {"scope", "derivative_id"}
 _MEDIA_STATUS_FIELDS: set[str] = set()
+_SOURCE_IDENTITY_PLAYBACK_FIELDS = {
+    "occurrence_id", "source_revision_id", "collection_id", "selection_id", "window_fingerprint",
+}
+_SOURCE_IDENTITY_OPTIONAL_FIELDS = (
+    "source_revision_id", "collection_id", "selection_id", "window_fingerprint",
+)
 _MEDIA_OPERATIONS = {"media_accept_snapshot", "media_manifest", "media_image"}
 _STRICT_JSON_OPERATIONS = _MEDIA_OPERATIONS | {"media_catalog"}
+_DISPATCH_FIELDS: dict[str, set[str]] = {
+    "search": _SEARCH_FIELDS, "search_hybrid": _HYBRID_SEARCH_FIELDS,
+    "search_video": _VIDEO_SEARCH_FIELDS, "search_video_v2": _LOCAL_V2_VIDEO_SEARCH_FIELDS,
+    "search_personal_local": _PERSONAL_LOCAL_SEARCH_FIELDS,
+    "search_personal_local_library": _PERSONAL_LOCAL_SEARCH_FIELDS,
+    "search_actual_pilot_video": _ACTUAL_PILOT_VIDEO_SEARCH_FIELDS,
+    "search_by_image": _SEARCH_BY_IMAGE_FIELDS, "search_by_video": _SEARCH_BY_VIDEO_FIELDS,
+    "inspect_visual_evidence": _VISUAL_EVIDENCE_FIELDS, "candidate_detail": _DETAIL_FIELDS,
+    "source_playback": _DETAIL_FIELDS, "cached_preview": _CACHED_PREVIEW_FIELDS,
+    "similarity": _SIMILARITY_FIELDS, "library": _PAGED_FIELDS,
+    "source_identity_playback": _SOURCE_IDENTITY_PLAYBACK_FIELDS,
+    "cached_preview_identity": {"occurrence_id", "preview_kind"},
+    "collection_list": _PAGED_FIELDS, "collection_detail": {"collection_id"},
+    "collection_seek_request": {"collection_id", "selection_id"},
+    "collection_create": {"title"}, "collection_rename": {"collection_id", "title"},
+    "collection_add_candidate": {"collection_id", "candidate_ref"},
+    "collection_remove_selection": {"collection_id", "selection_id"},
+    "collection_add_window": {"collection_id", "hit"},
+    "collection_list_references": {"collection_id", "limit", "offset"},
+    "collection_remove_window": {"collection_id", "selection_id"},
+    "index_manager": set(), "index_manager_reconcile": set(),
+    "media_accept_snapshot": _MEDIA_SNAPSHOT_FIELDS, "media_catalog": _MEDIA_CATALOG_FIELDS,
+    "media_manifest": _MEDIA_MANIFEST_FIELDS, "media_image": _MEDIA_IMAGE_FIELDS,
+    "media_status": _MEDIA_STATUS_FIELDS,
+}
+_DISPATCH_REQUIRED_FIELDS: dict[str, set[str]] = {
+    "search": {"query"}, "search_hybrid": {"query"}, "search_video": {"query"},
+    "search_video_v2": {"query"}, "search_personal_local": {"query"},
+    "search_personal_local_library": {"query"}, "search_actual_pilot_video": {"query"},
+    "search_by_image": {"reference_id"}, "search_by_video": {"reference_id"},
+    "inspect_visual_evidence": {"candidates"}, "candidate_detail": _DETAIL_FIELDS,
+    "source_playback": _DETAIL_FIELDS, "cached_preview": _CACHED_PREVIEW_FIELDS,
+    "similarity": {"candidate_ref", "mode"}, "source_identity_playback": {"occurrence_id"},
+    "cached_preview_identity": {"occurrence_id", "preview_kind"},
+    "collection_detail": {"collection_id"}, "collection_create": {"title"},
+    "collection_seek_request": {"collection_id", "selection_id"},
+    "collection_rename": {"collection_id", "title"},
+    "collection_add_candidate": {"collection_id", "candidate_ref"},
+    "collection_remove_selection": {"collection_id", "selection_id"},
+    "collection_add_window": {"collection_id", "hit"},
+    "collection_list_references": {"collection_id"},
+    "collection_remove_window": {"collection_id", "selection_id"},
+    "library": set(), "collection_list": set(), "index_manager": set(),
+    "index_manager_reconcile": set(), "media_accept_snapshot": _MEDIA_SNAPSHOT_FIELDS,
+    "media_catalog": _MEDIA_CATALOG_FIELDS, "media_manifest": _MEDIA_MANIFEST_FIELDS,
+    "media_image": _MEDIA_IMAGE_FIELDS, "media_status": _MEDIA_STATUS_FIELDS,
+}
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -88,6 +141,29 @@ def _normalize_bridge_operation(result: dict[str, Any], operation: str) -> dict[
         normalized["operation"] = operation
         return normalized
     return result
+
+
+def _require_non_empty_str(value: Any) -> str:
+    if type(value) is not str or not value:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    return value
+
+
+def _optional_non_empty_str(value: Any) -> str | None:
+    if value is None:
+        return None
+    return _require_non_empty_str(value)
+
+
+def _parse_source_identity_playback_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
+    parsed: dict[str, Any] = {"occurrence_id": _require_non_empty_str(arguments.get("occurrence_id"))}
+    for key in _SOURCE_IDENTITY_OPTIONAL_FIELDS:
+        parsed[key] = _optional_non_empty_str(arguments.get(key))
+    has_collection = parsed["collection_id"] is not None
+    has_selection = parsed["selection_id"] is not None
+    if has_collection != has_selection:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    return parsed
 
 
 class BridgeServer:
@@ -361,78 +437,10 @@ class BridgeServer:
     def _dispatch(self, operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if self._library_management is not None and operation in self._library_management.operations:
             return self._library_management.desktop(operation, arguments)
-        fields = {
-            "search": _SEARCH_FIELDS,
-            "search_hybrid": _HYBRID_SEARCH_FIELDS,
-            "search_video": _VIDEO_SEARCH_FIELDS,
-            "search_video_v2": _LOCAL_V2_VIDEO_SEARCH_FIELDS,
-            "search_personal_local": _PERSONAL_LOCAL_SEARCH_FIELDS,
-            "search_personal_local_library": _PERSONAL_LOCAL_SEARCH_FIELDS,
-            "search_actual_pilot_video": _ACTUAL_PILOT_VIDEO_SEARCH_FIELDS,
-            "search_by_image": _SEARCH_BY_IMAGE_FIELDS,
-            "search_by_video": _SEARCH_BY_VIDEO_FIELDS,
-            "inspect_visual_evidence": _VISUAL_EVIDENCE_FIELDS,
-            "candidate_detail": _DETAIL_FIELDS,
-            "source_playback": _DETAIL_FIELDS,
-            "cached_preview": _CACHED_PREVIEW_FIELDS,
-            "similarity": _SIMILARITY_FIELDS,
-            "library": _PAGED_FIELDS,
-            "source_identity_playback": {
-                "occurrence_id", "source_revision_id", "collection_id", "selection_id", "window_fingerprint",
-            },
-            "cached_preview_identity": {"occurrence_id", "preview_kind"},
-            "collection_list": _PAGED_FIELDS,
-            "collection_detail": {"collection_id"},
-            "collection_seek_request": {"collection_id", "selection_id"},
-            "collection_create": {"title"},
-            "collection_rename": {"collection_id", "title"},
-            "collection_add_candidate": {"collection_id", "candidate_ref"},
-            "collection_remove_selection": {"collection_id", "selection_id"},
-            "collection_add_window": {"collection_id", "hit"},
-            "collection_list_references": {"collection_id", "limit", "offset"},
-            "collection_remove_window": {"collection_id", "selection_id"},
-            "index_manager": set(),
-            "index_manager_reconcile": set(),
-            "media_accept_snapshot": _MEDIA_SNAPSHOT_FIELDS,
-            "media_catalog": _MEDIA_CATALOG_FIELDS,
-            "media_manifest": _MEDIA_MANIFEST_FIELDS,
-            "media_image": _MEDIA_IMAGE_FIELDS,
-            "media_status": _MEDIA_STATUS_FIELDS,
-        }[operation]
+        fields = _DISPATCH_FIELDS[operation]
         if set(arguments) - fields:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-        required_fields = {
-            "search": {"query"},
-            "search_hybrid": {"query"},
-            "search_video": {"query"},
-            "search_video_v2": {"query"},
-            "search_personal_local": {"query"},
-            "search_personal_local_library": {"query"},
-            "search_actual_pilot_video": {"query"},
-            "search_by_image": {"reference_id"},
-            "search_by_video": {"reference_id"},
-            "inspect_visual_evidence": {"candidates"},
-            "candidate_detail": _DETAIL_FIELDS,
-            "source_playback": _DETAIL_FIELDS, "cached_preview": _CACHED_PREVIEW_FIELDS,
-            "similarity": {"candidate_ref", "mode"},
-            "source_identity_playback": {"occurrence_id"},
-            "cached_preview_identity": {"occurrence_id", "preview_kind"},
-            "collection_detail": {"collection_id"}, "collection_create": {"title"},
-            "collection_seek_request": {"collection_id", "selection_id"},
-            "collection_rename": {"collection_id", "title"},
-            "collection_add_candidate": {"collection_id", "candidate_ref"},
-            "collection_remove_selection": {"collection_id", "selection_id"},
-            "collection_add_window": {"collection_id", "hit"},
-            "collection_list_references": {"collection_id"},
-            "collection_remove_window": {"collection_id", "selection_id"},
-            "library": set(), "collection_list": set(), "index_manager": set(),
-            "index_manager_reconcile": set(),
-            "media_accept_snapshot": _MEDIA_SNAPSHOT_FIELDS,
-            "media_catalog": _MEDIA_CATALOG_FIELDS,
-            "media_manifest": _MEDIA_MANIFEST_FIELDS,
-            "media_image": _MEDIA_IMAGE_FIELDS,
-            "media_status": _MEDIA_STATUS_FIELDS,
-        }[operation]
+        required_fields = _DISPATCH_REQUIRED_FIELDS[operation]
         if not required_fields <= set(arguments):
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         if operation == "media_status":
@@ -596,11 +604,7 @@ class BridgeServer:
         if operation == "collection_detail":
             return self._desktop(lambda ws: ws.collection_detail(arguments["collection_id"]))
         if operation == "collection_seek_request":
-            if (type(arguments["collection_id"]) is not str or not arguments["collection_id"]
-                    or type(arguments["selection_id"]) is not str or not arguments["selection_id"]):
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            return self._desktop(lambda ws: ws.collection_seek_request(
-                arguments["collection_id"], arguments["selection_id"]))
+            return self._dispatch_collection_seek_request(arguments)
         if operation == "collection_create":
             return self._desktop(lambda ws: {"status": "OK", "collection": ws.collections.create(arguments["title"]).__dict__})
         if operation == "collection_rename":
@@ -692,30 +696,19 @@ class BridgeServer:
             "search_by_image",
         )
 
+    def _dispatch_collection_seek_request(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        collection_id = _require_non_empty_str(arguments["collection_id"])
+        selection_id = _require_non_empty_str(arguments["selection_id"])
+        return self._desktop(lambda ws: ws.collection_seek_request(collection_id, selection_id))
+
     def _dispatch_source_identity_playback(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        occurrence_id = arguments.get("occurrence_id")
-        if type(occurrence_id) is not str or not occurrence_id:
-            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-        optional_values: dict[str, str | None] = {}
-        for key in ("source_revision_id", "collection_id", "selection_id", "window_fingerprint"):
-            value = arguments.get(key)
-            if value is not None and (type(value) is not str or not value):
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            optional_values[key] = value
-        if (optional_values["collection_id"] is None) != (optional_values["selection_id"] is None):
-            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        parsed = _parse_source_identity_playback_arguments(arguments)
         if self._personal_workspace is not None:
-            return self._personal_workspace.authorize_source_identity_playback(
-                occurrence_id=occurrence_id,
-                source_revision_id=optional_values["source_revision_id"],
-                collection_id=optional_values["collection_id"],
-                selection_id=optional_values["selection_id"],
-                window_fingerprint=optional_values["window_fingerprint"],
-            )
+            return self._personal_workspace.authorize_source_identity_playback(**parsed)
         return _identity_playback_response(
             self._context,
-            occurrence_id,
-            expected_source_revision_id=optional_values["source_revision_id"],
+            parsed["occurrence_id"],
+            expected_source_revision_id=parsed["source_revision_id"],
         )
 
     def _dispatch_similarity(self, arguments: dict[str, Any]) -> dict[str, Any]:
