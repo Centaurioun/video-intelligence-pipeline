@@ -1339,6 +1339,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_stream_hash_manifest_filter_rank1.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_synthetic_recipe.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

@@ -26,6 +26,7 @@ a missing thumbnail is a regenerable cache defect, not evidence rollback.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import traceback
@@ -33,6 +34,7 @@ import uuid
 from contextlib import closing, contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -48,8 +50,9 @@ from persistent_local_index._index_inputs_helpers import (
     resolve_v2_permits,
 )
 from persistent_local_index._source_snapshot import (
-    copy_verified_snapshot,
+    check_regular_single_link_stat,
     hash_regular_file_nofollow,
+    is_regular_single_link,
     matches_expected_source_sha256,
     validate_discovered_inputs,
     validate_expected_source_sha256,
@@ -190,30 +193,132 @@ def _source_metadata(video: Path, stream) -> dict[str, object]:
     }
 
 
-def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
-    """Return metadata used to detect replacement and transient in-place writes.
-
-    ctime is filesystem supplied; filesystems with coarse ctime resolution can
-    miss multiple writes within one timestamp tick, so the digest check remains
-    necessary and metadata is a supplementary mutation guard.
-    """
-    stat = video.stat()
+def _stat_result_fingerprint(stat_result: os.stat_result) -> tuple[int, int, int, int, int]:
     return (
-        stat.st_dev,
-        stat.st_ino,
-        stat.st_size,
-        stat.st_mtime_ns,
-        stat.st_ctime_ns,
+        stat_result.st_dev,
+        stat_result.st_ino,
+        stat_result.st_size,
+        stat_result.st_mtime_ns,
+        stat_result.st_ctime_ns,
     )
 
 
-def _copy_source_snapshot(
-    locator: Path, snapshot: Path
+def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
+    """Return metadata used to detect replacement and transient in-place writes.
+
+    Uses ``lstat`` and requires a regular file so symlink swaps cannot spoof
+    target metadata.  ctime is filesystem supplied; filesystems with coarse
+    ctime resolution can miss multiple writes within one timestamp tick, so
+    the digest check remains necessary and metadata is a supplementary
+    mutation guard.
+    """
+    st = os.lstat(video)
+    check_regular_single_link_stat(st)
+    return _stat_result_fingerprint(st)
+
+
+@contextmanager
+def _open_regular_nofollow(locator: Path, error_code: str):
+    """Open ``locator`` without following symlinks and verify it is a regular file."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    try:
+        fd = os.open(locator, flags)
+    except OSError as exc:
+        raise ValueError(error_code) from exc
+    try:
+        if not is_regular_single_link(os.fstat(fd)):
+            raise ValueError(error_code)
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        yield handle
+
+
+def _check_fd_fingerprint(
+    fd: int,
+    expected: tuple[int, int, int, int, int],
+    error_code: str = "SOURCE_CHANGED_DURING_SNAPSHOT",
+) -> None:
+    if _stat_result_fingerprint(os.fstat(fd)) != expected:
+        raise ValueError(error_code)
+
+
+def _stream_hash_regular_nofollow(
+    locator: Path,
+    before: tuple[int, int, int, int, int],
+    *,
+    destination: Any = None,
+    error_code: str = "SOURCE_CHANGED_DURING_SNAPSHOT",
+) -> str:
+    """Hash (and optionally copy) a regular no-follow source bound to ``before``."""
+    hasher = hashlib.sha256()
+    bytes_read = 0
+    with _open_regular_nofollow(locator, error_code) as source:
+        _check_fd_fingerprint(source.fileno(), before, error_code)
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            bytes_read += len(chunk)
+            hasher.update(chunk)
+            if destination is not None:
+                destination.write(chunk)
+        _check_fd_fingerprint(source.fileno(), before, error_code)
+    if bytes_read != before[2]:
+        raise ValueError(error_code)
+    return hasher.hexdigest()
+
+
+def _observe_source_locator(
+    locator: Path,
 ) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
-    """Capture bytes privately via O_NOFOLLOW single-link fd and record observation."""
+    """Compute a single-pass streaming SHA-256 of ``locator`` with stat guard."""
+    locator = Path(locator)
+    before = _source_stat_fingerprint(locator)
+    source_sha256 = _stream_hash_regular_nofollow(locator, before)
+    after = _source_stat_fingerprint(locator)
+    if after != before:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    observation = _LocatorObservation(
+        source_path=locator,
+        source_sha256=source_sha256,
+        last_observed_size=before[2],
+        last_observed_mtime_ns=before[3],
+        last_observed_at=_utc_now(),
+    )
+    return observation, before
+
+
+def _verify_snapshot_identity(
+    locator: Path,
+    before: tuple[int, int, int, int, int],
+    source_sha256: str,
+    expected_sha256: str | None,
+) -> None:
+    if _source_stat_fingerprint(locator) != before:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    if expected_sha256 is not None and source_sha256 != expected_sha256:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+
+
+def _copy_source_snapshot(
+    locator: Path,
+    snapshot: Path,
+    *,
+    expected_sha256: str | None = None,
+    expected_fingerprint: tuple[int, int, int, int, int] | None = None,
+) -> tuple[_LocatorObservation, tuple[int, int, int, int, int]]:
+    """Capture bytes privately while computing SHA-256 in the same 1 MiB loop."""
     locator = Path(locator)
     snapshot = Path(snapshot)
-    source_sha256, before = copy_verified_snapshot(locator, snapshot)
+    before = _source_stat_fingerprint(locator)
+    if expected_fingerprint is not None and before != expected_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    snapshot.parent.mkdir(parents=True, exist_ok=True)
+    with snapshot.open("wb") as destination:
+        source_sha256 = _stream_hash_regular_nofollow(locator, before, destination=destination)
+        destination.flush()
+        os.fsync(destination.fileno())
+    _verify_snapshot_identity(locator, before, source_sha256, expected_sha256)
     observation = _LocatorObservation(
         source_path=locator,
         source_sha256=source_sha256,
@@ -237,6 +342,25 @@ def _check_locator_for_change_detection(
         raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
 
 
+def _revalidate_complete_reuse_locator(
+    observation: _LocatorObservation,
+    initial_fingerprint: tuple[int, int, int, int, int],
+) -> None:
+    """Re-verify regular no-follow locator bytes and digest before COMPLETE reuse."""
+    locator = observation.source_path
+    if _source_stat_fingerprint(locator) != initial_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+    revalidated_sha256 = _stream_hash_regular_nofollow(
+        locator,
+        initial_fingerprint,
+        error_code="SOURCE_CHANGED_DURING_INDEXING",
+    )
+    if _source_stat_fingerprint(locator) != initial_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+    if revalidated_sha256 != observation.source_sha256:
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+
+
 def _is_zero_arg_factory(obj: object) -> bool:
     return is_deferred_encoder(obj)
 
@@ -255,6 +379,35 @@ def _validate_v2_source_embedder(
         raise ValueError("V2_SOURCE_WRITE_REQUIRES_CHECKED_SESSION_AND_GATE")
     if not authentic_session_matches_space(session, spec.space):
         raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+
+
+def _commit_location_and_supersede(
+    conn, observation: _LocatorObservation, source_sha256: str
+) -> None:
+    _upsert_location(conn, observation)
+    _supersede_unreferenced_objects(conn, source_sha256)
+
+
+def _stage_frame_thumbnails(
+    frames: Sequence[Any], thumbs_dir: Path
+) -> tuple[list[Path], list[PersistedSample]]:
+    thumbnail_paths: list[Path] = []
+    samples: list[PersistedSample] = []
+    for index, frame in enumerate(frames):
+        thumbnail = thumbs_dir / f"{index:06d}.jpg"
+        make_thumbnail(frame.image_path, thumbnail)
+        thumbnail_paths.append(thumbnail)
+        samples.append(
+            PersistedSample(
+                pts=frame.pts,
+                timebase_num=frame.timebase_num,
+                timebase_den=frame.timebase_den,
+                pts_time=frame.pts_time,
+                timestamp_human=frame.timestamp_human,
+                thumbnail_stage_path=thumbnail,
+            )
+        )
+    return thumbnail_paths, samples
 
 
 @dataclass(frozen=True)
@@ -298,9 +451,12 @@ def _prepare_source_embedder(
 
 
 def _try_reuse_complete_source(
-    ctx: _SourceIndexContext, staged: _StagedSnapshot
+    ctx: _SourceIndexContext,
+    obs: _LocatorObservation,
+    initial_fingerprint: tuple[int, int, int, int, int],
 ) -> SourceIndexResult | None:
-    obs, sha256 = staged.observation, staged.observation.source_sha256
+    """Reuse an already COMPLETE source_object without staging or copying bytes."""
+    sha256 = obs.source_sha256
     with closing(connect_db(ctx.generation, _v2_write_permit=ctx.v2_permit)) as conn:
         reconcile_vector_tail(ctx.generation, conn, ctx.row_width_bytes, _v2_write_permit=ctx.v2_permit)
         existing = conn.execute(
@@ -316,11 +472,10 @@ def _try_reuse_complete_source(
             " AND last_observed_size=? AND last_observed_mtime_ns=?",
             (str(ctx.video), sha256, obs.last_observed_size, obs.last_observed_mtime_ns),
         ).fetchone() is not None
-        _check_locator_for_change_detection(obs, staged.initial_fingerprint)
+        _revalidate_complete_reuse_locator(obs, initial_fingerprint)
         if ctx.spec.schema_version != 2 or not unchanged:
             with conn:
-                _upsert_location(conn, obs)
-                _supersede_unreferenced_objects(conn, sha256)
+                _commit_location_and_supersede(conn, obs, sha256)
         return SourceIndexResult(
             str(ctx.video), sha256, disposition, int(existing["row_start"]), int(existing["row_end"]), None
         )
@@ -336,16 +491,7 @@ def _index_new_source(
     frames = sample_one_pass(staged.snapshot, ctx.spec.sampling_interval_seconds, staging / "frames")
     if not frames:
         raise ValueError("NO_SAMPLES")
-    thumbnail_paths: list[Path] = []
-    samples: list[PersistedSample] = []
-    for index, frame in enumerate(frames):
-        thumbnail = staging / "thumbs" / f"{index:06d}.jpg"
-        make_thumbnail(frame.image_path, thumbnail)
-        thumbnail_paths.append(thumbnail)
-        samples.append(PersistedSample(
-            pts=frame.pts, timebase_num=frame.timebase_num, timebase_den=frame.timebase_den,
-            pts_time=frame.pts_time, timestamp_human=frame.timestamp_human, thumbnail_stage_path=thumbnail,
-        ))
+    thumbnail_paths, samples = _stage_frame_thumbnails(frames, staging / "thumbs")
     vectors = np.asarray(resolved_embedder([f.image_path for f in frames]))
     sha256 = staged.observation.source_sha256
     conn = connect_db(ctx.generation, _v2_write_permit=ctx.v2_permit)
@@ -354,14 +500,21 @@ def _index_new_source(
         _mark_in_progress(conn, staged.snapshot, sha256, stream)
         reconcile_vector_tail(ctx.generation, conn, ctx.row_width_bytes, _v2_write_permit=ctx.v2_permit)
         row_start, row_end = append_source_segment(
-            ctx.generation, conn, source_sha256=sha256,
-            source_metadata=_source_metadata(staged.snapshot, stream), samples=samples,
-            normalized_vectors=vectors, expected_dim=ctx.spec.space.embedding_dim,
-            stream_index=stream.stream_index, _v2_write_permit=ctx.v2_permit,
+            ctx.generation,
+            conn,
+            source_sha256=sha256,
+            source_metadata=_source_metadata(staged.snapshot, stream),
+            samples=samples,
+            normalized_vectors=vectors,
+            expected_dim=ctx.spec.space.embedding_dim,
+            stream_index=stream.stream_index,
+            on_commit=partial(
+                _commit_location_and_supersede,
+                observation=staged.observation,
+                source_sha256=sha256,
+            ),
+            _v2_write_permit=ctx.v2_permit,
         )
-        with conn:
-            _upsert_location(conn, staged.observation)
-            _supersede_unreferenced_objects(conn, sha256)
     finally:
         conn.close()
     _publish_thumbnails(ctx.generation, row_start, thumbnail_paths)
@@ -398,15 +551,22 @@ def index_one_source(
     try:
         v2_permit = _V2_WRITE_PERMIT if spec.schema_version == 2 else None
         ctx = _SourceIndexContext(video, generation, spec, _row_width_bytes(spec), v2_permit)
-        staging.mkdir(parents=True, exist_ok=True)
-        snapshot = staging / "source.snapshot"
-        observation, initial_fingerprint = _copy_source_snapshot(video, snapshot)
+        observation, initial_fingerprint = _observe_source_locator(video)
         verify_expected_source_sha256(observation.source_sha256, expected_source_sha256)
         source_sha256 = observation.source_sha256
-        staged = _StagedSnapshot(snapshot, observation, initial_fingerprint)
-        reused = _try_reuse_complete_source(ctx, staged)
+        reused = _try_reuse_complete_source(ctx, observation, initial_fingerprint)
         if reused is not None:
             return reused
+        staging.mkdir(parents=True, exist_ok=True)
+        snapshot = staging / "source.snapshot"
+        observation, initial_fingerprint = _copy_source_snapshot(
+            video,
+            snapshot,
+            expected_sha256=source_sha256,
+            expected_fingerprint=initial_fingerprint,
+        )
+        source_sha256 = observation.source_sha256
+        staged = _StagedSnapshot(snapshot, observation, initial_fingerprint)
         return _index_new_source(ctx, staged, staging, resolved_embedder)
     except Exception as exc:  # noqa: BLE001 - a per-source failure must not abort the run
         return _handle_source_failure(generation, video, source_sha256, exc)

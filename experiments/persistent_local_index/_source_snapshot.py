@@ -71,12 +71,24 @@ def matches_expected_source_sha256(
     return expected_source_sha256 is None or observed_sha256 == expected_source_sha256
 
 
-def _check_regular_single_link(fd: int) -> os.stat_result:
-    info = os.fstat(fd)
+def is_regular_single_link(info: os.stat_result) -> bool:
+    """Return True iff stat_result describes a regular file with st_nlink == 1."""
+    return stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+
+
+def check_regular_single_link_stat(info: os.stat_result) -> None:
+    """Fail closed on symlinks, non-regular files, or hardlinked files."""
+    if stat.S_ISLNK(info.st_mode):
+        raise ValueError("SOURCE_SYMLINK_REFUSED")
     if not stat.S_ISREG(info.st_mode):
         raise ValueError("SOURCE_NOT_REGULAR_FILE")
     if info.st_nlink != 1:
         raise ValueError("SOURCE_HARDLINK_REFUSED")
+
+
+def _check_regular_single_link(fd: int) -> os.stat_result:
+    info = os.fstat(fd)
+    check_regular_single_link_stat(info)
     return info
 
 
