@@ -94,7 +94,13 @@ def _fsync_directory(directory: Path) -> None:
 def _write_immutable_exclusive(
     destination: Path, raw: bytes, *, already_exists_error: str
 ) -> None:
-    """Atomically publish immutable content-addressed bytes without overwrite."""
+    """Stage immutable bytes in a hidden temp file and publish via hard link.
+
+    Using ``os.link`` rather than ``os.replace`` preserves exclusive-create
+    immutability (existing records raise ``FileExistsError`` and are never
+    overwritten), while staging prevents truncated ``0o444`` files on crash or
+    ``ENOSPC``.
+    """
     destination.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(
         dir=str(destination.parent),
