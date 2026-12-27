@@ -1,6 +1,21 @@
 """Private helpers for library_catalog validation and response building."""
 from __future__ import annotations
 
+from fractions import Fraction
+
+SAMPLE_FIELDS = (
+    "window_fingerprint", "expected_ordinal", "stream_index", "start_pts",
+    "end_pts_exclusive", "timebase_num", "timebase_den",
+)
+
+
+def sample_sort_key(item):
+    return (
+        Fraction(item["start_pts"] * item["timebase_num"], item["timebase_den"]),
+        Fraction(item["end_pts_exclusive"] * item["timebase_num"], item["timebase_den"]),
+        item["expected_ordinal"],
+    )
+
 
 def _is_non_empty_str(value):
     return type(value) is str and bool(value.strip())
@@ -19,6 +34,8 @@ def validate_catalog_arguments(args):
     validate_page_bounds(args, 50, 100)
     if "occurrence_id" in args and not _is_non_empty_str(args["occurrence_id"]):
         raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    if "include_first_sample" in args and type(args["include_first_sample"]) is not bool:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
 
 
 def _matching_catalog_entries(entries, occurrence_id):
@@ -27,34 +44,86 @@ def _matching_catalog_entries(entries, occurrence_id):
     return [entry for entry in entries if entry.occurrence_id == occurrence_id]
 
 
-def _catalog_item(entry, included):
-    return dict(
+def _catalog_item(entry, included, *, include_first_sample=False, first_sample=None):
+    item = dict(
         occurrence_id=entry.occurrence_id,
         source_revision_id=entry.source_revision_id,
         relative_path=entry.relative_path,
         source_sha256=entry.sha256,
         index_state="INDEXED" if entry.occurrence_id in included else "EXCLUDED",
     )
+    if include_first_sample:
+        item["first_sample"] = first_sample
+    return item
 
 
-def _catalog_entries(occurrence_id, load_inventory):
-    try:
-        manifest, _, inventory = load_inventory()
-    except (FileNotFoundError, ValueError, OSError, TypeError, KeyError):
-        return None, []
-    included = set(manifest.included_occurrence_ids)
-    entries = _matching_catalog_entries(inventory.entries, occurrence_id)
-    return manifest.sha256, [_catalog_item(entry, included) for entry in entries]
+def _first_samples_for_page(identity, page_entries, included):
+    targets = {
+        (entry.occurrence_id, entry.source_revision_id)
+        for entry in page_entries
+        if entry.occurrence_id in included
+    }
+    if not targets:
+        return {}
+    best = {}
+    for window in identity.expected_coverage:
+        matched_pairs = None
+        for binding in window["occurrence_bindings"]:
+            pair = (binding["occurrence_id"], binding["source_revision_id"])
+            if pair in targets:
+                if matched_pairs is None:
+                    matched_pairs = [pair]
+                else:
+                    matched_pairs.append(pair)
+        if matched_pairs is None:
+            continue
+        order_key = sample_sort_key(window)
+        projected = None
+        for pair in matched_pairs:
+            current = best.get(pair)
+            if current is None or order_key < current[0]:
+                if projected is None:
+                    projected = {field: window[field] for field in SAMPLE_FIELDS}
+                best[pair] = (order_key, projected)
+    return {pair: value[1] for pair, value in best.items()}
 
 
 def build_library_catalog_reply(key, args, load_inventory):
     limit, offset = args.get("limit", 50), args.get("offset", 0)
-    generation, items = _catalog_entries(args.get("occurrence_id"), load_inventory)
+    occurrence_id = args.get("occurrence_id")
+    include_first_sample = args.get("include_first_sample", False)
+    try:
+        manifest, identity, inventory = load_inventory()
+    except (FileNotFoundError, ValueError, OSError, TypeError, KeyError):
+        return dict(
+            status="OK",
+            library_id=key,
+            generation=None,
+            items=[],
+            total=0,
+            offset=offset,
+        )
+    included = set(manifest.included_occurrence_ids)
+    entries = _matching_catalog_entries(inventory.entries, occurrence_id)
+    page_entries = entries[offset:offset + limit]
+    first_samples = (
+        _first_samples_for_page(identity, page_entries, included)
+        if include_first_sample else {}
+    )
+    items = [
+        _catalog_item(
+            entry,
+            included,
+            include_first_sample=include_first_sample,
+            first_sample=first_samples.get((entry.occurrence_id, entry.source_revision_id)),
+        )
+        for entry in page_entries
+    ]
     return dict(
         status="OK",
         library_id=key,
-        generation=generation,
-        items=items[offset:offset + limit],
-        total=len(items),
+        generation=manifest.sha256,
+        items=items,
+        total=len(entries),
         offset=offset,
     )

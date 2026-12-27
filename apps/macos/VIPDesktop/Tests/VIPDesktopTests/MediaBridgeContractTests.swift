@@ -210,13 +210,22 @@ final class MediaBridgeContractTests: XCTestCase {
 
     func testLibraryCatalogOptionalOccurrenceIDContract() throws {
         XCTAssertEqual(BridgeOperation.library_catalog.requiredArguments, ["library_id"])
-        XCTAssertEqual(BridgeOperation.library_catalog.allowedArguments, ["library_id", "limit", "offset", "occurrence_id"])
+        XCTAssertEqual(
+            BridgeOperation.library_catalog.allowedArguments,
+            ["library_id", "limit", "offset", "occurrence_id", "include_first_sample"]
+        )
 
         let unfiltered = try BridgeRequestContract.encode(
             requestID: "req-unfiltered", operation: "library_catalog",
             arguments: ["library_id": "lib-1", "limit": 50, "offset": 0]
         )
         XCTAssertFalse(unfiltered.isEmpty)
+
+        let withFirstSample = try BridgeRequestContract.encode(
+            requestID: "req-first-sample", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "limit": 50, "offset": 0, "include_first_sample": true]
+        )
+        XCTAssertFalse(withFirstSample.isEmpty)
 
         let targeted = try BridgeRequestContract.encode(
             requestID: "req-targeted", operation: "library_catalog",
@@ -234,6 +243,8 @@ final class MediaBridgeContractTests: XCTestCase {
             ["library_id": "lib-1", "occurrence_id": 42],
             ["library_id": "lib-1", "occurrence_id": "occ-1500", "limit": 101],
             ["library_id": "lib-1", "occurrence_id": "occ-1500", "offset": -1],
+            ["library_id": "lib-1", "include_first_sample": "true"],
+            ["library_id": "lib-1", "include_first_sample": 1],
         ] as [[String: Any]] {
             XCTAssertThrowsError(try BridgeRequestContract.encode(
                 requestID: "req-invalid", operation: "library_catalog", arguments: invalidArguments

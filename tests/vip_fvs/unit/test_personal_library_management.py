@@ -251,3 +251,132 @@ def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
     result = handlers["library_search"](library_id=key, query="dance")
     assert result == {"status": "OK", "hits": []}
     assert captured == {"library_id": key, "query": "dance", "top_k": 10}
+
+
+def test_library_catalog_include_first_sample_fraction_pts_parity_and_compat(management, monkeypatch):
+    import vip_fvs.personal_library_management as management_module
+    from vip_fvs.bridge import BridgeServer
+
+    service, folder = management
+    bridge = BridgeServer(object(), library_management=service)
+
+    def call(op, **args):
+        request = {
+            "protocol_version": 1,
+            "request_id": "test",
+            "operation": "library_" + op,
+            "arguments": args,
+        }
+        return json.loads(bridge.handle_line(json.dumps(request).encode()))
+
+    try:
+        key = call("create", path=str(folder))["result"]["library_id"]
+        generation = "c" * 64
+        entries = (
+            SimpleNamespace(occurrence_id="occ-1", source_revision_id="rev-1",
+                            relative_path="clips/a.mp4", sha256="1" * 64),
+            SimpleNamespace(occurrence_id="occ-2", source_revision_id="rev-2",
+                            relative_path="clips/b.mp4", sha256="2" * 64),
+            SimpleNamespace(occurrence_id="occ-excl", source_revision_id="rev-excl",
+                            relative_path="clips/excluded.mp4", sha256="3" * 64),
+        )
+        manifest = SimpleNamespace(sha256=generation, included_occurrence_ids=("occ-1", "occ-2"))
+        # Deliberately unsorted coverage with mixed timebases and equal start_pts ties
+        expected_coverage = (
+            # occ-1: 30/30 = 1.0s
+            {
+                "window_fingerprint": "wf-1-late",
+                "expected_ordinal": 10,
+                "stream_index": 0,
+                "start_pts": 30,
+                "end_pts_exclusive": 60,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "occurrence_bindings": ({"occurrence_id": "occ-1", "source_revision_id": "rev-1"},),
+            },
+            # occ-1: 1/2s = 0.5s, end = 2.0s (loses to shorter end below)
+            {
+                "window_fingerprint": "wf-1-early-long",
+                "expected_ordinal": 1,
+                "stream_index": 0,
+                "start_pts": 30,
+                "end_pts_exclusive": 120,
+                "timebase_num": 1,
+                "timebase_den": 60,
+                "occurrence_bindings": ({"occurrence_id": "occ-1", "source_revision_id": "rev-1"},),
+            },
+            # occ-1: 15/30 = 0.5s, end = 1.0s (wins by Fraction end_pts_exclusive!)
+            {
+                "window_fingerprint": "wf-1-winner",
+                "expected_ordinal": 5,
+                "stream_index": 0,
+                "start_pts": 15,
+                "end_pts_exclusive": 30,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "occurrence_bindings": ({"occurrence_id": "occ-1", "source_revision_id": "rev-1"},),
+            },
+            # occ-2: exact same start/end Fraction, broken by expected_ordinal (2 < 4)
+            {
+                "window_fingerprint": "wf-2-ord4",
+                "expected_ordinal": 4,
+                "stream_index": 0,
+                "start_pts": 10,
+                "end_pts_exclusive": 20,
+                "timebase_num": 1,
+                "timebase_den": 24,
+                "occurrence_bindings": ({"occurrence_id": "occ-2", "source_revision_id": "rev-2"},),
+            },
+            {
+                "window_fingerprint": "wf-2-ord2",
+                "expected_ordinal": 2,
+                "stream_index": 0,
+                "start_pts": 20,
+                "end_pts_exclusive": 40,
+                "timebase_num": 1,
+                "timebase_den": 48,
+                "occurrence_bindings": ({"occurrence_id": "occ-2", "source_revision_id": "rev-2"},),
+            },
+        )
+        identity = SimpleNamespace(
+            declared_inventory=(
+                {"occurrence_id": "occ-1", "source_revision_id": "rev-1"},
+                {"occurrence_id": "occ-2", "source_revision_id": "rev-2"},
+            ),
+            expected_coverage=expected_coverage,
+        )
+        inventory = SimpleNamespace(entries=entries)
+        monkeypatch.setattr(management_module, "completed_generation_with_inventory",
+                            lambda *_args: (manifest, identity, inventory))
+        monkeypatch.setattr(management_module, "completed_generation",
+                            lambda *_args: (manifest, identity))
+
+        # Backward compatibility: omitted or False does not include first_sample key
+        legacy = call("catalog", library_id=key, limit=10, offset=0)
+        assert legacy["status"] == "OK"
+        assert all("first_sample" not in item for item in legacy["result"]["items"])
+
+        explicit_false = call("catalog", library_id=key, limit=10, offset=0, include_first_sample=False)
+        assert explicit_false["status"] == "OK"
+        assert all("first_sample" not in item for item in explicit_false["result"]["items"])
+
+        # Batched first_sample matches library_samples(limit=1, offset=0) exactly
+        batched = call("catalog", library_id=key, limit=10, offset=0, include_first_sample=True)
+        assert batched["status"] == "OK"
+        by_occ = {item["occurrence_id"]: item for item in batched["result"]["items"]}
+        for occ_id, rev_id, expected_wf in (("occ-1", "rev-1", "wf-1-winner"), ("occ-2", "rev-2", "wf-2-ord2")):
+            sample_resp = call("samples", library_id=key, generation=generation,
+                               occurrence_id=occ_id, source_revision_id=rev_id, limit=1, offset=0)
+            assert sample_resp["status"] == "OK"
+            assert by_occ[occ_id]["first_sample"] == sample_resp["result"]["samples"][0]
+            assert by_occ[occ_id]["first_sample"]["window_fingerprint"] == expected_wf
+        assert by_occ["occ-excl"]["first_sample"] is None
+
+        # Non-bool include_first_sample rejected fail-closed
+        for bad in (1, 0, "true", None, []):
+            resp = call("catalog", library_id=key, include_first_sample=bad)
+            assert resp["status"] == "ERROR"
+            assert resp["error_code"] == "BRIDGE_ARGUMENTS_INVALID"
+    finally:
+        bridge.close()
+

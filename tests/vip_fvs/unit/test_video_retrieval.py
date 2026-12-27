@@ -503,3 +503,42 @@ def test_require_compatible_snapshot_matches_persisted_build_video_identity():
         snapshot, snapshot.generation_id, snapshot.revision_id, runtime,
     )
 
+
+def test_score_video_window_vectors_chunked_parity_and_fail_closed():
+    from vip_fvs import video_retrieval
+
+    dim = 16
+    row_count = video_retrieval._SCORE_CHUNK_ROWS + 257
+    rng = np.random.default_rng(42)
+    raw_windows = rng.standard_normal((row_count, dim)).astype(np.float32)
+    raw_windows /= np.linalg.norm(raw_windows.astype(np.float64), axis=1, keepdims=True).astype(np.float32)
+    # Re-normalize in float64 -> float32 so unit-norm tolerance <= 1e-6 holds strictly
+    norms64 = np.linalg.norm(raw_windows.astype(np.float64), axis=1, keepdims=True)
+    raw_windows = (raw_windows.astype(np.float64) / norms64).astype(np.float32)
+
+    raw_query = rng.standard_normal(dim).astype(np.float64)
+    raw_query = (raw_query / np.linalg.norm(raw_query)).astype(np.float32)
+
+    profile = _profile(dimension=dim)
+    scored = video_retrieval.score_video_window_vectors(raw_query, raw_windows, profile)
+    assert len(scored) == row_count
+
+    query64 = raw_query.astype(np.float64)
+    for ordinal, (score, idx) in enumerate(scored):
+        assert idx == ordinal
+        expected = float(np.sum(query64 * raw_windows[ordinal].astype(np.float64), dtype=np.float64))
+        assert score == expected
+
+    # Fail-closed non-unit norm in a later chunk
+    bad_windows = raw_windows.copy()
+    bad_windows[-1] *= 1.05
+    with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID"):
+        video_retrieval.score_video_window_vectors(raw_query, bad_windows, profile)
+
+    # Fail-closed zero vector in a later chunk
+    zero_windows = raw_windows.copy()
+    zero_windows[-1] = 0.0
+    with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID"):
+        video_retrieval.score_video_window_vectors(raw_query, zero_windows, profile)
+
+

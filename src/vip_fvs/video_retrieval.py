@@ -248,6 +248,9 @@ def _valid_unit_norm(vector64: np.ndarray, tolerance: float) -> bool:
     return math.isfinite(norm) and norm != 0.0 and abs(norm - 1.0) <= tolerance
 
 
+_SCORE_CHUNK_ROWS = 4096
+
+
 def score_video_window_vectors(
     query_vector: np.ndarray,
     window_vectors: np.ndarray,
@@ -271,14 +274,21 @@ def score_video_window_vectors(
     if not _valid_unit_norm(query64, tolerance):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     scored: list[tuple[float, int]] = []
-    for ordinal, vector in enumerate(window_vectors):
-        vector64 = vector.astype(np.float64, copy=False)
-        if not _valid_unit_norm(vector64, tolerance):
+    row_count = len(window_vectors)
+    for start in range(0, row_count, _SCORE_CHUNK_ROWS):
+        chunk64 = window_vectors[start:start + _SCORE_CHUNK_ROWS].astype(np.float64, copy=False)
+        norms = np.linalg.norm(chunk64, axis=1)
+        if (not np.isfinite(norms).all()
+                or np.any(norms == 0.0)
+                or np.any(np.abs(norms - 1.0) > tolerance)):
             raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
-        score = float(np.sum(query64 * vector64, dtype=np.float64))
-        if not math.isfinite(score):
+        chunk_scores = np.sum(chunk64 * query64, axis=1, dtype=np.float64)
+        if not np.isfinite(chunk_scores).all():
             raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
-        scored.append((score, ordinal))
+        scored.extend(
+            (float(score), ordinal)
+            for ordinal, score in enumerate(chunk_scores.tolist(), start=start)
+        )
     return tuple(scored)
 
 

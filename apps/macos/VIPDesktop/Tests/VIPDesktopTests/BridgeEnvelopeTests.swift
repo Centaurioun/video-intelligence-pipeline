@@ -3970,6 +3970,15 @@ final class BridgeEnvelopeTests: XCTestCase {
             arguments: ["library_id": "lib-1", "occurrence_id": "occ-1500", "limit": 1, "offset": 0]
         )
         XCTAssertFalse(catalogTargeted.isEmpty)
+        let catalogBatched = try BridgeRequestContract.encode(
+            requestID: "req-catalog-batched", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "limit": 50, "offset": 0, "include_first_sample": true]
+        )
+        XCTAssertFalse(catalogBatched.isEmpty)
+        XCTAssertThrowsError(try BridgeRequestContract.encode(
+            requestID: "req-catalog-bad-flag", operation: "library_catalog",
+            arguments: ["library_id": "lib-1", "include_first_sample": "yes"]
+        ))
         XCTAssertThrowsError(try BridgeRequestContract.encode(
             requestID: "req-catalog-blank-occ", operation: "library_catalog",
             arguments: ["library_id": "lib-1", "occurrence_id": "   "]

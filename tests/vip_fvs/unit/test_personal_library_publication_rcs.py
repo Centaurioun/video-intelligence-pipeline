@@ -615,3 +615,188 @@ def test_search_rejects_empty_persisted_matrix_preserving_readonly_flag(tmp_path
         with pytest.raises(ValueError, match="LIBRARY_VECTOR_INVALID"):
             pub.search(tmp_path, "lib-1", None, client, "hello", top_k=1)
     assert not empty_matrix.flags.writeable
+
+
+def test_generation_cache_bounded_lru_and_superseded_eviction(monkeypatch):
+    from collections import OrderedDict
+
+    assert isinstance(pub._GENERATION_CACHE, OrderedDict)
+    monkeypatch.setattr(pub, "_GENERATION_CACHE_MAX_ENTRIES", 3)
+    monkeypatch.setattr(pub, "_GENERATION_CACHE_MAX_MATRIX_BYTES", 32)
+
+    with pub._GENERATION_CACHE_LOCK:
+        saved = OrderedDict(pub._GENERATION_CACHE)
+        pub._GENERATION_CACHE.clear()
+    try:
+        with pub._GENERATION_CACHE_LOCK:
+            for idx in range(4):
+                key = ("/root", f"lib-{idx}", f"{idx:064x}")
+                pub._GENERATION_CACHE[key] = {"matrix": None}
+                pub._GENERATION_CACHE.move_to_end(key)
+                if idx == 1:
+                    # Touch lib-0 so lib-1 becomes the LRU victim when lib-3 is added
+                    pub._GENERATION_CACHE.move_to_end(("/root", "lib-0", f"{0:064x}"))
+                pub._enforce_cache_limits_locked()
+            assert len(pub._GENERATION_CACHE) == 3
+            assert ("/root", "lib-1", f"{1:064x}") not in pub._GENERATION_CACHE
+            assert ("/root", "lib-0", f"{0:064x}") in pub._GENERATION_CACHE
+
+            # Superseded digest eviction removes old digest for same (root, lib) only
+            new_key = ("/root", "lib-0", "f" * 64)
+            pub._evict_superseded_locked("/root", "lib-0", "f" * 64)
+            pub._GENERATION_CACHE[new_key] = {"matrix": None}
+            pub._enforce_cache_limits_locked()
+            assert ("/root", "lib-0", f"{0:064x}") not in pub._GENERATION_CACHE
+            assert new_key in pub._GENERATION_CACHE
+            assert ("/root", "lib-2", f"{2:064x}") in pub._GENERATION_CACHE
+
+            # Matrix byte budget eviction (each 4x1 float32 = 16 bytes; budget = 32 bytes)
+            pub._GENERATION_CACHE.clear()
+            for idx in range(3):
+                key = ("/root", f"mlib-{idx}", f"{idx:064x}")
+                mat = np.ones((4, 1), dtype="<f4")
+                pub._GENERATION_CACHE[key] = {"matrix": mat}
+                pub._GENERATION_CACHE.move_to_end(key)
+                pub._enforce_cache_limits_locked()
+            assert pub._cached_matrix_bytes_locked() <= 32
+            assert ("/root", "mlib-0", f"{0:064x}") not in pub._GENERATION_CACHE
+            assert len(pub._GENERATION_CACHE) == 2
+    finally:
+        with pub._GENERATION_CACHE_LOCK:
+            pub._GENERATION_CACHE.clear()
+            pub._GENERATION_CACHE.update(saved)
+
+
+def test_search_bounded_topk_preserves_kth_boundary_tie_breaking(tmp_path):
+    from types import SimpleNamespace
+    from vip_fvs.video_retrieval import derive_video_space_id
+
+    inv = 1.0 / np.sqrt(2.0)
+    # 12 windows: 2 high score (1.0), 8 tied at K-th boundary (inv), 2 low score (0.0)
+    vectors = [
+        [1.0, 0.0],
+        [1.0, 0.0],
+        [inv, inv],
+        [inv, inv],
+        [inv, inv],
+        [inv, inv],
+        [inv, inv],
+        [inv, inv],
+        [inv, inv],
+        [inv, inv],
+        [0.0, 1.0],
+        [0.0, 1.0],
+    ]
+    matrix = np.array(vectors, dtype="<f4")
+    matrix.setflags(write=False)
+
+    # Deliberately out-of-order fingerprints, occurrence_ids, and source_revision_ids
+    windows = []
+    declared = []
+    specs = [
+        ("wf-hi-b", "occ-b", "srev-2"),
+        ("wf-hi-a", "occ-a", "srev-1"),
+        ("wf-tie-d", "occ-4", "srev-4"),
+        ("wf-tie-b", "occ-2", "srev-2"),
+        ("wf-tie-b", "occ-2", "srev-1"),
+        ("wf-tie-b", "occ-1", "srev-9"),
+        ("wf-tie-a", "occ-9", "srev-9"),
+        ("wf-tie-c", "occ-3", "srev-3"),
+        ("wf-tie-e", "occ-5", "srev-5"),
+        ("wf-tie-a", "occ-0", "srev-1"),
+        ("wf-lo-b", "occ-8", "srev-8"),
+        ("wf-lo-a", "occ-7", "srev-7"),
+    ]
+    seen_occ = set()
+    for ordinal, (wf, occ_id, srev_id) in enumerate(specs):
+        if occ_id not in seen_occ:
+            seen_occ.add(occ_id)
+            declared.append(_occurrence(occ_id, srev_id, f"{occ_id}.mp4", "a"))
+        windows.append(_coverage_window(wf, ordinal, ({"occurrence_id": occ_id, "source_revision_id": srev_id},)))
+
+    space = _synthetic_space()
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_generation_id="gen-1",
+        video_revision_id="rev-1",
+        video_space_id=derive_video_space_id(space),
+        video_policy_id="policy-1",
+        runtime_identity="rt-1",
+        space=space,
+        declared_inventory=tuple(declared),
+        expected_coverage=tuple(windows),
+    )
+    manifest = _synthetic_manifest()
+    client = _BoundClient([1.0, 0.0])
+
+    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
+         patch.object(pub, "_matrix", return_value=matrix):
+        top5 = pub.search(tmp_path, "lib-1", None, client, "hello", top_k=5)["hits"]
+        full = pub.search(tmp_path, "lib-1", None, client, "hello", top_k=12)["hits"]
+
+    assert top5 == full[:5]
+    assert [
+        (h["window_fingerprint"], h["occurrence_id"], h["source_revision_id"], h["rank"])
+        for h in top5
+    ] == [
+        ("wf-hi-a", "occ-a", "srev-1", 1),
+        ("wf-hi-b", "occ-b", "srev-2", 2),
+        ("wf-tie-a", "occ-0", "srev-1", 3),
+        ("wf-tie-a", "occ-9", "srev-9", 4),
+        ("wf-tie-b", "occ-1", "srev-9", 5),
+    ]
+
+
+def test_hash_artifact_nofollow_streams_sha256_and_rejects_symlinks(tmp_path):
+    sub = tmp_path / "rev"
+    sub.mkdir()
+    artifact = sub / "vectors.bin"
+    payload = b"vip-rc03-stream-payload" * 1024
+    artifact.write_bytes(payload)
+
+    digest, size = pub._hash_artifact_nofollow(tmp_path, "rev/vectors.bin")
+    assert digest == hashlib.sha256(payload).hexdigest()
+    assert size == len(payload)
+
+    link = sub / "link.bin"
+    link.symlink_to(artifact)
+    with pytest.raises((OSError, ValueError)):
+        pub._hash_artifact_nofollow(tmp_path, "rev/link.bin")
+
+    with pytest.raises(ValueError, match="PUBLICATION_LINK"):
+        pub._hash_artifact_nofollow(tmp_path, "../escape.bin")
+
+
+def test_completed_generation_with_inventory_uses_single_job_read(tmp_path):
+    from types import SimpleNamespace
+
+    store = JobStore(tmp_path / "jobs.sqlite3")
+    lib_id = "lib_" + "7" * 32
+    try:
+        job = store.create_job(lib_id, unit_ids=("u1", "u2"))
+        store.transition(job.job_id, "RUNNING", execution_id="exec-1")
+        store.checkpoint(job.job_id, "u1", artifact_ref="ref-1")
+        store.checkpoint(job.job_id, "u2", artifact_ref="ref-2")
+        store.transition(job.job_id, "COMPLETE")
+
+        manifest = _synthetic_manifest()
+        identity = SimpleNamespace(
+            declared_inventory=(),
+            expected_coverage=(),
+        )
+        snapshot = object()
+        queries: list[str] = []
+        store._db.set_trace_callback(queries.append)
+        with patch.object(pub, "_load_with_snapshot", return_value=(manifest, identity, job.job_id, snapshot)), \
+             patch.object(pub, "_references", return_value={"u1": "ref-1", "u2": "ref-2"}):
+            got_manifest, got_identity, got_snapshot = pub.completed_generation_with_inventory(
+                tmp_path, lib_id, store
+            )
+        store._db.set_trace_callback(None)
+        assert got_manifest is manifest
+        assert got_identity is identity
+        assert got_snapshot is snapshot
+        assert len(queries) == 1
+    finally:
+        store.close()
+

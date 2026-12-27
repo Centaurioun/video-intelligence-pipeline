@@ -426,4 +426,50 @@ extension PersonalLibraryManagementTests {
         let omittedPayload = try XCTUnwrap(argsWithoutReceipt["hit"] as? [String: Any])
         XCTAssertNil(omittedPayload["search_receipt"])
     }
+
+    func testStatusPollingPolicyBacksOffWhenUnchangedAndResetsOnProgress() throws {
+        func status(state: String, completed: Int, total: Int) throws -> ManagedLibraryReply {
+            let data = Data("""
+            {"status":"OK","library_id":"a","state":"\(state)","job_id":"j","completed":\(completed),"total":\(total),"coverage":"UNPUBLISHED","availability":"AVAILABLE"}
+            """.utf8)
+            return try JSONDecoder().decode(ManagedLibraryReply.self, from: data)
+        }
+
+        let s1 = try status(state: "RUNNING", completed: 1, total: 10)
+        let s1Same = try status(state: "RUNNING", completed: 1, total: 10)
+        let s2 = try status(state: "RUNNING", completed: 2, total: 10)
+
+        var delay = PersonalStatusPollingPolicy.initialDelayMilliseconds
+        XCTAssertEqual(delay, 650)
+        delay = PersonalStatusPollingPolicy.nextDelayMilliseconds(currentDelayMilliseconds: delay, previous: s1, current: s1Same)
+        XCTAssertEqual(delay, 975)
+        delay = PersonalStatusPollingPolicy.nextDelayMilliseconds(currentDelayMilliseconds: delay, previous: s1, current: s1Same)
+        XCTAssertEqual(delay, 1462)
+        delay = PersonalStatusPollingPolicy.nextDelayMilliseconds(currentDelayMilliseconds: delay, previous: s1, current: s1Same)
+        XCTAssertEqual(delay, 2193)
+        delay = PersonalStatusPollingPolicy.nextDelayMilliseconds(currentDelayMilliseconds: delay, previous: s1, current: s1Same)
+        XCTAssertEqual(delay, 2500)
+        delay = PersonalStatusPollingPolicy.nextDelayMilliseconds(currentDelayMilliseconds: delay, previous: s1, current: s1Same)
+        XCTAssertEqual(delay, 2500)
+
+        // Progress resets backoff immediately
+        delay = PersonalStatusPollingPolicy.nextDelayMilliseconds(currentDelayMilliseconds: delay, previous: s1, current: s2)
+        XCTAssertEqual(delay, 650)
+    }
+
+    func testCatalogSourceDecodesWithAndWithoutOptionalFirstSample() throws {
+        let legacyJSON = Data("""
+        {"occurrence_id":"occ-1","source_revision_id":"rev-1","relative_path":"clip.mp4","index_state":"INDEXED"}
+        """.utf8)
+        let legacy = try JSONDecoder().decode(ManagedLibraryReply.CatalogSource.self, from: legacyJSON)
+        XCTAssertNil(legacy.first_sample)
+
+        let batchedJSON = Data("""
+        {"occurrence_id":"occ-1","source_revision_id":"rev-1","relative_path":"clip.mp4","index_state":"INDEXED","first_sample":{"window_fingerprint":"wf-1","expected_ordinal":0,"stream_index":0,"start_pts":15,"end_pts_exclusive":30,"timebase_num":1,"timebase_den":30}}
+        """.utf8)
+        let batched = try JSONDecoder().decode(ManagedLibraryReply.CatalogSource.self, from: batchedJSON)
+        XCTAssertEqual(batched.first_sample?.window_fingerprint, "wf-1")
+        XCTAssertEqual(batched.first_sample?.start_pts, 15)
+        XCTAssertEqual(batched.first_sample?.end_pts_exclusive, 30)
+    }
 }

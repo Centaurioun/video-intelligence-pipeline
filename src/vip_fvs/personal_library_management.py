@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import os
-from fractions import Fraction
 from pathlib import Path
 
 from ._personal_library_catalog import (
-    build_library_catalog_reply, validate_catalog_arguments, validate_page_bounds,
+    SAMPLE_FIELDS, build_library_catalog_reply, sample_sort_key,
+    validate_catalog_arguments, validate_page_bounds,
 )
 from .personal_library_publication import (
     completed_generation, completed_generation_with_inventory, search, validate_library_query,
@@ -18,14 +18,14 @@ _FIELDS = {
     "library_status": {"library_id"}, "library_search": {"library_id", "query", "top_k"},
     "library_index": {"library_id"}, "library_cancel": {"library_id", "job_id"},
     "library_retry": {"library_id", "job_id"},
-    "library_catalog": {"library_id", "limit", "offset", "occurrence_id"},
+    "library_catalog": {"library_id", "limit", "offset", "occurrence_id", "include_first_sample"},
     "library_samples": {"library_id", "generation", "occurrence_id", "source_revision_id", "limit", "offset"},
     "library_reconcile": {"library_id", "job_id"},
     "library_playback": {"library_id", "occurrence_id", "window_fingerprint", "generation"},
 }
 _OPTIONAL_FIELDS = {
     "library_search": {"top_k"},
-    "library_catalog": {"limit", "offset", "occurrence_id"},
+    "library_catalog": {"limit", "offset", "occurrence_id", "include_first_sample"},
     "library_samples": {"limit", "offset"},
     "library_reconcile": {"execution_id"},
 }
@@ -175,13 +175,8 @@ class LibraryManagement:
                            and binding["source_revision_id"] == source_revision_id
                            for binding in window["occurrence_bindings"]):
                     continue
-                samples.append({key: window[key] for key in (
-                    "window_fingerprint", "expected_ordinal", "stream_index", "start_pts",
-                    "end_pts_exclusive", "timebase_num", "timebase_den")})
-            samples.sort(key=lambda item: (
-                Fraction(item["start_pts"] * item["timebase_num"], item["timebase_den"]),
-                Fraction(item["end_pts_exclusive"] * item["timebase_num"], item["timebase_den"]),
-                item["expected_ordinal"]))
+                samples.append({field: window[field] for field in SAMPLE_FIELDS})
+            samples.sort(key=sample_sort_key)
             return dict(status="OK", library_id=key, generation=generation,
                         occurrence_id=occurrence_id, source_revision_id=source_revision_id,
                         samples=samples[offset:offset + limit], total=len(samples), offset=offset)

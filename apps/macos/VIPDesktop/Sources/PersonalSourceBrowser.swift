@@ -211,7 +211,7 @@ struct PersonalSourceBrowser: View {
         defer { if catalogLoadToken == token { catalogLoadToken = nil } }
         do {
             let reply = try await model.manageLibrary(.library_catalog,
-                ["library_id": libraryID, "limit": 50, "offset": offset])
+                ["library_id": libraryID, "limit": 50, "offset": offset, "include_first_sample": true])
             guard context.isCurrent(catalogContext, taskCancelled: Task.isCancelled) else { return }
             guard context.acceptsCatalogGeneration(reply.generation) else { failed = true; return }
             guard
@@ -310,9 +310,15 @@ struct PersonalSourceSamples: View {
             total = 0
             failed = false
             didFinishInitialLoad = false
-            await load(context: context)
-            if context.isCurrent(requestContext, taskCancelled: Task.isCancelled) {
+            if display == .cards, let batchedSample = source.first_sample {
+                samples = [batchedSample]
+                total = 1
                 didFinishInitialLoad = true
+            } else {
+                await load(context: context)
+                if context.isCurrent(requestContext, taskCancelled: Task.isCancelled) {
+                    didFinishInitialLoad = true
+                }
             }
             if let identity = matchingSelection { await loadSelectedWindow(identity, context: context) }
         }

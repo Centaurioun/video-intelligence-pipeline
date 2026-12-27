@@ -56,9 +56,24 @@ struct ManagedLibraryReply: Decodable {
     }
     struct CatalogSource: Decodable, Identifiable, Equatable {
         let occurrence_id, source_revision_id, relative_path, index_state: String
+        let first_sample: SourceSample?
         var id: String { occurrence_id }
+
+        init(
+            occurrence_id: String,
+            source_revision_id: String,
+            relative_path: String,
+            index_state: String,
+            first_sample: SourceSample? = nil
+        ) {
+            self.occurrence_id = occurrence_id
+            self.source_revision_id = source_revision_id
+            self.relative_path = relative_path
+            self.index_state = index_state
+            self.first_sample = first_sample
+        }
     }
-    struct SourceSample: Decodable, Identifiable {
+    struct SourceSample: Decodable, Identifiable, Equatable {
         let window_fingerprint: String
         let expected_ordinal, stream_index: Int
         let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
@@ -855,12 +870,18 @@ struct PersonalLibraryManagementView: View {
         if panel.runModal() == .OK, let url = panel.url { request(operation, path: url.path) }
     }
 
-    private func observeStatus(library: String, job: String?, token: UUID) {
+    private func observeStatus(
+        library: String,
+        job: String?,
+        token: UUID,
+        delayMilliseconds: Int = PersonalStatusPollingPolicy.initialDelayMilliseconds
+    ) {
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(650))
+            try? await Task.sleep(for: .milliseconds(delayMilliseconds))
             guard statusObservation.matches(token, library: library, job: job,
                 currentLibrary: selection, currentJob: detail?.job_id), !busy else { return }
             do {
+                let previous = detail
                 let current = try await model.manageLibrary(.library_status, ["library_id": library])
                 try current.validateStatus(for: library)
                 guard statusObservation.matches(token, library: library, job: job,
@@ -868,7 +889,12 @@ struct PersonalLibraryManagementView: View {
                     current.job_id == job else { return }
                 detail = current
                 if ["PREPARING", "RUNNING", "QUEUED", "CANCELLING"].contains(current.state ?? "") {
-                    observeStatus(library: library, job: job, token: token)
+                    let nextDelay = PersonalStatusPollingPolicy.nextDelayMilliseconds(
+                        currentDelayMilliseconds: delayMilliseconds,
+                        previous: previous,
+                        current: current
+                    )
+                    observeStatus(library: library, job: job, token: token, delayMilliseconds: nextDelay)
                 }
             } catch {
                 guard statusObservation.matches(token, library: library, job: job,
@@ -911,8 +937,10 @@ struct PersonalLibraryManagementView: View {
                         }
                     }
                 }
-                let listing = operation == .library_list ? result : try await model.manageLibrary(.library_list, [:])
-                libraries = listing.libraries ?? []
+                if operation != .library_search || libraries.isEmpty {
+                    let listing = operation == .library_list ? result : try await model.manageLibrary(.library_list, [:])
+                    libraries = listing.libraries ?? []
+                }
                 let key = result.library_id ?? selection
                 selection = libraries.contains { $0.id == key } ? key : libraries.first?.id ?? ""
                 guard !selection.isEmpty else { detail = nil; return }
@@ -926,5 +954,24 @@ struct PersonalLibraryManagementView: View {
                 message = personalLibraryErrorMessage(error)
             }
         }
+    }
+}
+
+enum PersonalStatusPollingPolicy {
+    static let initialDelayMilliseconds = 650
+    static let maximumDelayMilliseconds = 2500
+
+    static func nextDelayMilliseconds(
+        currentDelayMilliseconds: Int,
+        previous: ManagedLibraryReply?,
+        current: ManagedLibraryReply
+    ) -> Int {
+        let unchanged = previous != nil
+            && previous?.state == current.state
+            && previous?.completed == current.completed
+            && previous?.total == current.total
+        guard unchanged else { return initialDelayMilliseconds }
+        let base = max(initialDelayMilliseconds, currentDelayMilliseconds)
+        return min(maximumDelayMilliseconds, (base * 3) / 2)
     }
 }
