@@ -70,7 +70,17 @@
   },
   "modules": [
     {
+      "test_path": "experiments/persistent_local_index/tests/test_atomic_commit_and_provenance.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
       "test_path": "experiments/persistent_local_index/tests/test_cli_e2e.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_duplicate_reuse_supersession.py",
       "tier": "linux-synthetic-media",
       "shard": "persistent-local-index"
     },
@@ -81,6 +91,11 @@
     },
     {
       "test_path": "experiments/persistent_local_index/tests/test_indexer.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_indexer_stream_hash_prefilter.py",
       "tier": "linux-synthetic-media",
       "shard": "persistent-local-index"
     },
@@ -619,9 +634,8 @@
     },
     {
       "test_path": "tests/gate1/integration/test_generated_cli.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Hardcodes workstation-local interpreter /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python (line 15); cannot run on ubuntu-latest until parameterized to sys.executable."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
     },
     {
       "test_path": "tests/gate1/integration/test_generated_determinism.py",
@@ -854,9 +868,8 @@
     },
     {
       "test_path": "tests/scripts/test_verify_workspace.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "4 of 20 tests (test_02, test_04, test_05, test_08) invoke live scripts/verify-workspace.sh without mock_github_env and require authenticated gh CLI access to private repository metadata."
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
     },
     {
       "test_path": "tests/scripts/test_verify_workspace_source_authorization.py",
@@ -1429,6 +1442,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_source_snapshot_temporal_v2.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_stream_hash_manifest_filter_rank1.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },

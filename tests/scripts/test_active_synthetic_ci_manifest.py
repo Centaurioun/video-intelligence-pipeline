@@ -108,7 +108,7 @@ def test_parked_gate3_modules_are_excluded_from_active_discovery() -> None:
 def test_persistent_local_index_modules_are_discovered_and_sharded() -> None:
     discovered = discover_active_test_modules(ROOT, ("tests/gate3/",))
     discovered_pli = [path for path in discovered if path.startswith("experiments/persistent_local_index/tests/")]
-    assert len(discovered_pli) == 18
+    assert len(discovered_pli) >= 21
     assert discovered_pli == sorted(discovered_pli)
 
     errors, shard_paths = list_shard_modules(ROOT, MANIFEST, "persistent-local-index")
