@@ -315,11 +315,12 @@ def resolve_unscoped_playback_candidate(
 
 
 def _verify_saved_hit_matches(hit: object, query: _SourceIdentityQuery) -> None:
-    if hit.occurrence_id != query.occurrence_id:
-        raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
-    if query.source_revision_id is not None and hit.source_revision_id != query.source_revision_id:
-        raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
-    if query.window_fingerprint is not None and hit.window_fingerprint != query.window_fingerprint:
+    checks = (
+        hit.occurrence_id == query.occurrence_id,
+        query.source_revision_id in (None, hit.source_revision_id),
+        query.window_fingerprint in (None, hit.window_fingerprint),
+    )
+    if not all(checks):
         raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
 
 
