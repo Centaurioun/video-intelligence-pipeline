@@ -398,3 +398,237 @@ def seal_preview_evidence_pair(
         technical_qc, output_root / "technical-qc.json", authorized_output_root=output_root,
     )
     return verifier_path, qc_path
+
+
+def prepare_receipt_target(
+    target: Path,
+    authorized_output_root: str | os.PathLike[str] | None,
+) -> None:
+    """Reject symlink ancestors, enforce root containment, and prepare the receipt parent dir."""
+    reject_symlink_ancestors(target, label="preview receipt", allow_missing=True)
+    _check_optional_output_root(target, authorized_output_root)
+    prepare_sealed_parent(target)
+
+
+def fsync_receipt_parent(
+    target: Path,
+    durability_error_cls: type[Exception],
+) -> None:
+    """Confirm parent-directory durability without rolling back a visible receipt."""
+    try:
+        fsync_directory(target.parent)
+    except OSError as exc:
+        raise durability_error_cls(
+            f"RECEIPT_VISIBLE_DURABILITY_UNCONFIRMED: receipt visibly committed at {target} "
+            f"but parent-directory fsync failed: {exc}",
+            receipt_path=target,
+            receipt_visible=True,
+            durability_confirmed=False,
+        ) from exc
+
+
+def _write_temp_bytes(target: Path, data: bytes) -> str:
+    """Write ``data`` to a sibling temporary file and fsync it before linking."""
+    fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            fd = -1
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except BaseException:
+        _close_fd_safely(fd)
+        _unlink_if_exists(temporary)
+        raise
+    return temporary
+
+
+def _link_or_verify_receipt(temporary: str, target: Path, verify_existing: Any) -> None:
+    try:
+        os.link(temporary, target)
+    except FileExistsError:
+        verify_existing(target)
+
+
+def write_sealed_receipt_bytes(
+    target: Path,
+    data: bytes,
+    *,
+    verify_existing: Any,
+    durability_error_cls: type[Exception],
+) -> Path:
+    """Publish sealed receipt bytes atomically with collision checks and parent fsync."""
+    if lstat_path_exists(target):
+        verify_existing(target)
+        fsync_receipt_parent(target, durability_error_cls)
+        return target
+    temporary = _write_temp_bytes(target, data)
+    try:
+        _link_or_verify_receipt(temporary, target, verify_existing)
+    finally:
+        _unlink_if_exists(temporary)
+    fsync_receipt_parent(target, durability_error_cls)
+    return target
+
+
+def _check_optional_evidence_field(
+    evidence: Mapping[str, Any],
+    key: str,
+    allowed_values: set[Any],
+    error_message: str,
+) -> None:
+    if key not in evidence:
+        return
+    if evidence[key] not in allowed_values:
+        raise ValueError(error_message)
+
+
+def check_evidence_source_identity(
+    evidence: Mapping[str, Any],
+    receipt_value: Mapping[str, Any],
+    name: str,
+) -> None:
+    """Validate source and output identity fields when present in evidence JSON."""
+    source_err = f"SUCCEEDED preview {name} source identity mismatch"
+    _check_optional_evidence_field(
+        evidence,
+        "source_revision_id",
+        {receipt_value["source"]["source_revision_id"]},
+        source_err,
+    )
+    _check_optional_evidence_field(
+        evidence,
+        "source_sha256",
+        {
+            receipt_value["source"]["source_sha256"],
+            receipt_value["preview"]["source_sha256_before"],
+        },
+        source_err,
+    )
+    _check_optional_evidence_field(
+        evidence,
+        "output_sha256",
+        {receipt_value["preview"]["output_sha256"]},
+        f"SUCCEEDED preview {name} output digest mismatch",
+    )
+
+
+def _require_non_empty_str(value: Any, error_message: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError(error_message)  # noqa: TRY004
+    if not value.strip():
+        raise ValueError(error_message)
+    return value
+
+
+def require_pass_evidence_payload(
+    payload: Any,
+    attempt_id: str,
+    error_message: str,
+) -> Mapping[str, Any]:
+    """Verify an evidence JSON payload is a PASS mapping bound to ``attempt_id``."""
+    if not isinstance(payload, Mapping):
+        raise ValueError(error_message)  # noqa: TRY004
+    if payload.get("status") != "PASS":
+        raise ValueError(error_message)
+    supplied = _require_non_empty_str(payload.get("attempt_id"), error_message)
+    if supplied != attempt_id:
+        raise ValueError(error_message)
+    return payload
+
+
+def check_fixture_evidence(
+    value: Mapping[str, Any],
+    attempt_id: str,
+    receipt_value: Mapping[str, Any] | None = None,
+    name: str = "evidence",
+) -> None:
+    """Re-read one sealed fixture attestation without symlinks and require PASS."""
+    raw = read_regular_nofollow_bytes(
+        Path(value["artifact_ref"]), label=f"fixture preview {name}",
+    )
+    payload = require_pass_evidence_payload(
+        json.loads(raw.decode("utf-8")),
+        attempt_id,
+        "fixture preview attestation status or attempt mismatch",
+    )
+    if receipt_value is not None:
+        check_evidence_source_identity(payload, receipt_value, name)
+
+
+def _validate_succeeded_source_headers(value: Mapping[str, Any]) -> None:
+    _require_non_empty_str(
+        value["source"]["source_revision_id"],
+        "SUCCEEDED preview source_revision_id must be non-empty",
+    )
+    preview = value["preview"]
+    if preview["source_sha256_before"] != preview["source_sha256_after"]:
+        raise ValueError("SUCCEEDED preview source identity mismatch")
+    if preview["source_byte_count_before"] != preview["source_byte_count_after"]:
+        raise ValueError("SUCCEEDED preview source identity mismatch")
+
+
+def _validate_succeeded_attestation_headers(value: Mapping[str, Any]) -> None:
+    for name in ("verifier", "technical_qc"):
+        if value[name]["status"] != "PASS":
+            raise ValueError("SUCCEEDED preview receipt requires verifier and technical QC PASS")
+        if value[name]["attempt_id"] != value["attempt_id"]:
+            raise ValueError("SUCCEEDED preview receipt attempt identity mismatch")
+
+
+def _load_succeeded_evidence(value: Mapping[str, Any], name: str) -> Mapping[str, Any]:
+    try:
+        raw = read_regular_nofollow_bytes(
+            Path(value[name]["artifact_ref"]), label=f"SUCCEEDED preview {name}",
+        )
+        evidence = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"SUCCEEDED preview {name} artifact is unreadable") from exc
+    checked = require_pass_evidence_payload(
+        evidence, value["attempt_id"], f"SUCCEEDED preview {name} attempt/status mismatch",
+    )
+    check_evidence_source_identity(checked, value, name)
+    return checked
+
+
+def _check_verification_lineage(
+    artifact_id: Any,
+    qc_verify_id: Any,
+    receipt_error_cls: type[Exception],
+) -> None:
+    if artifact_id is None:
+        return
+    if qc_verify_id is None:
+        return
+    if qc_verify_id != artifact_id:
+        raise receipt_error_cls("REAL_PREVIEW_RECEIPT_UPSTREAM_LINEAGE_MISMATCH")
+
+
+def _validate_succeeded_evidence_lineage(
+    verifier_evidence: Mapping[str, Any],
+    qc_evidence: Mapping[str, Any],
+    receipt_error_cls: type[Exception],
+) -> None:
+    if verifier_evidence.get("independent_of_producer", True) is not True:
+        raise receipt_error_cls("REAL_PREVIEW_RECEIPT_NON_PASS_EVIDENCE")
+    _check_verification_lineage(
+        verifier_evidence.get("artifact_id"),
+        qc_evidence.get("verification_artifact_id"),
+        receipt_error_cls,
+    )
+
+
+def validate_succeeded_real_receipt(
+    value: Mapping[str, Any],
+    *,
+    authorized_output_root: str | os.PathLike[str] | None,
+    boundary_checker: Any,
+    receipt_error_cls: type[Exception],
+) -> None:
+    """Validate source identity, attestations, artifacts, and lineage for a SUCCEEDED receipt."""
+    _validate_succeeded_source_headers(value)
+    _validate_succeeded_attestation_headers(value)
+    boundary_checker(value, authorized_output_root=authorized_output_root)
+    verifier_evidence = _load_succeeded_evidence(value, "verifier")
+    qc_evidence = _load_succeeded_evidence(value, "technical_qc")
+    _validate_succeeded_evidence_lineage(verifier_evidence, qc_evidence, receipt_error_cls)
