@@ -531,6 +531,7 @@ def test_desktop_and_mcp_launch_harden_chdir_safe_path_no_bytecode_and_env_isola
     spec = importlib.util.spec_from_file_location("installed_launch_rehearsal", installed_launch_py)
     assert spec is not None and spec.loader is not None
     installed_launch = importlib.util.module_from_spec(spec)
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
     spec.loader.exec_module(installed_launch)
 
     monkeypatch.setenv("VIP_WORKSPACE", str(workspace))
