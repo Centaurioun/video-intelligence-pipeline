@@ -1439,6 +1439,12 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_frame_evidence.py",
+      "tier": "manual-qualification",
+      "shard": null,
+      "rationale": "Requires optional package 'anyio' outside requirements/ci-synthetic.lock; passed in full local .venv M0-M2 qualification gate."
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_library_compat_recovery.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
