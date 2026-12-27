@@ -379,35 +379,111 @@ def _digest_fd(fd: int, *, limit: int | None = None) -> tuple[int, str]:
     return total, digest.hexdigest()
 
 
-def _read_snapshot_bytes(path: Path, *, limit: int) -> memoryview:
-    """Materialize snapshot bytes once through an O_NOFOLLOW descriptor.
+_DEFAULT_MAX_MOOV_BYTES = 64 * 1024 * 1024
+_STREAM_INSPECTION_ERRORS = {
+    "SOURCE_QUOTA_EXCEEDED": "SOURCE_QUOTA_EXCEEDED",
+    "SNAPSHOT_READ_INCOMPLETE": "SNAPSHOT_READ_INCOMPLETE",
+    "MOOV_METADATA_LIMIT_EXCEEDED": "SNAPSHOT_TEMPORAL_METADATA_TOO_LARGE",
+    "invalid box": "SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID",
+    "invalid large-size box": "SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID",
+}
 
-    Returns a read-only view so the box-bounds validator and the timing parser
-    observe the same single materialization; the read is bounded by ``limit`` so
-    an oversized snapshot fails closed like the digest path does.
+
+def _close_open_fds(fds: tuple[int, ...]) -> None:
+    for fd in fds:
+        if fd < 0:
+            continue
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
+def _unlink_stage_file(child: Path) -> None:
+    if not child.is_file() or child.is_symlink():
+        return
+    try:
+        child.chmod(0o600)
+        child.unlink()
+    except OSError:
+        pass
+
+
+def _cleanup_unpublished_stage(stage_dir: Path, published: bool) -> None:
+    if published or stage_dir.is_symlink():
+        return
+    if not stage_dir.exists():
+        return
+    # This path is a fresh UUID created by this call only.
+    for child in stage_dir.iterdir():
+        _unlink_stage_file(child)
+    try:
+        stage_dir.rmdir()
+    except OSError:
+        pass
+
+
+def _read_snapshot_bytes(
+    path: Path, *, limit: int, max_moov_bytes: int = _DEFAULT_MAX_MOOV_BYTES,
+) -> Any:
+    """Stream-inspect a snapshot once through an O_NOFOLLOW descriptor.
+
+    Reads every byte in 1 MiB chunks to compute ``source_bytes_sha256`` and
+    validate top-level ISO-BMFF box bounds, while buffering only ``moov``
+    metadata boxes under ``max_moov_bytes`` instead of allocating a full-file
+    ``bytearray(size)``.
     """
+    from vip_fvs.iso_bmff_stream import IsoBmffStreamOptions, stream_iso_bmff_inspection_fd
+
     fd = _open_regular_nofollow(path)
     try:
         size = os.fstat(fd).st_size
         if size > limit:
             raise _error("SOURCE_QUOTA_EXCEEDED")
-        buffer = bytearray(size)
-        view = memoryview(buffer)
-        total = 0
-        while total < size:
-            # Bounded read chunks: ``os.read`` returns a ``bytes`` copy, so an
-            # unbounded read would transiently hold a second copy of the whole
-            # snapshot and defeat the single-copy peak contract.
-            chunk = os.read(fd, min(size - total, 1 << 20))
-            if not chunk:
-                break
-            buffer[total : total + len(chunk)] = chunk
-            total += len(chunk)
-        if total != size:
-            raise _error("SNAPSHOT_READ_INCOMPLETE")
-        return view.toreadonly()
+        opts = IsoBmffStreamOptions(
+            expected_size=size,
+            limit=limit,
+            max_moov_bytes=max_moov_bytes,
+            strict_top_level_bounds=True,
+        )
+        try:
+            return stream_iso_bmff_inspection_fd(fd, opts)
+        except ValueError as exc:
+            mapped = _STREAM_INSPECTION_ERRORS.get(str(exc))
+            if mapped is not None:
+                raise _error(mapped) from exc
+            raise
     finally:
         os.close(fd)
+
+
+def _measure_snapshot_timing(
+    snapshot: VerifiedSourceSnapshot, selected_stream_index: int,
+) -> dict[str, Any]:
+    """Read, validate, and parse ISO-BMFF timing via frozen ``gate3.container``."""
+    from gate3.container import parse_iso_bmff_timing_bytes
+    from vip_fvs.iso_bmff_stream import StreamedIsoBmffInspection
+
+    raw = _read_snapshot_bytes(
+        snapshot.snapshot_path, limit=snapshot.max_source_bytes,
+    )
+    if isinstance(raw, StreamedIsoBmffInspection):
+        if not raw.moov_boxes:
+            raise ValueError("moov missing")
+        for extra_moov in raw.moov_boxes[1:]:
+            _validate_iso_bmff_timing_bounds(extra_moov)
+        timing_buf = raw.moov_boxes[0]
+        _validate_iso_bmff_timing_bounds(timing_buf)
+        measured = parse_iso_bmff_timing_bytes(
+            timing_buf, selected_stream_index=selected_stream_index,
+        )
+        if measured.get("source_bytes_sha256") == hashlib.sha256(timing_buf).hexdigest():
+            measured["source_bytes_sha256"] = raw.source_bytes_sha256
+        return measured
+    _validate_iso_bmff_timing_bounds(raw)
+    return parse_iso_bmff_timing_bytes(
+        raw, selected_stream_index=selected_stream_index,
+    )
 
 
 def _owned_private_dir(path: Path, *, create: bool) -> None:
@@ -456,6 +532,9 @@ class SourceSnapshotStore:
         except OSError as exc:
             raise _error("SNAPSHOT_STORE_LOCK_UNAVAILABLE") from exc
         _fsync_dir(self.root)
+        from vip_fvs.snapshot_manifest_index import SnapshotManifestIndex
+
+        self._manifest_index = SnapshotManifestIndex(self.snapshots)
 
     def _lock(self) -> int:
         fd = os.open(self.lock_path, os.O_RDWR | getattr(os, "O_NOFOLLOW", 0))
@@ -592,6 +671,9 @@ class SourceSnapshotStore:
                 )
                 try:
                     self.verify(result)
+                    self._manifest_index.record(
+                        snapshot_dir.name, snapshot_sha256, str(source),
+                    )
                     return result
                 except BaseException:
                     # A published-but-unverifiable snapshot is not evidence and
@@ -605,25 +687,8 @@ class SourceSnapshotStore:
             except OSError as exc:
                 raise _error("SOURCE_SNAPSHOT_CAPTURE_FAILED") from exc
         finally:
-            for fd in (out_fd, source_fd, stage_fd):
-                if fd >= 0:
-                    try:
-                        os.close(fd)
-                    except OSError:
-                        pass
-            if not published and stage_dir.exists() and not stage_dir.is_symlink():
-                # This path is a fresh UUID created by this call only.
-                for child in stage_dir.iterdir():
-                    if child.is_file() and not child.is_symlink():
-                        try:
-                            child.chmod(0o600)
-                            child.unlink()
-                        except OSError:
-                            pass
-                try:
-                    stage_dir.rmdir()
-                except OSError:
-                    pass
+            _close_open_fds((out_fd, source_fd, stage_fd))
+            _cleanup_unpublished_stage(stage_dir, published)
             fcntl.flock(lock_fd, fcntl.LOCK_UN)
             os.close(lock_fd)
 
@@ -682,6 +747,13 @@ class SourceSnapshotStore:
         if supplied_manifest_digest != calculated:
             raise _error("SNAPSHOT_MANIFEST_DIGEST_MISMATCH")
 
+    def _load_verified_candidate(self, snapshot_id: str) -> VerifiedSourceSnapshot | None:
+        try:
+            return self.load_verified_snapshot(snapshot_id)
+        except SourceSnapshotError:
+            self._manifest_index.evict(snapshot_id)
+            return None
+
     def find_verified_snapshot(
         self,
         source_locator: str | Path,
@@ -690,21 +762,25 @@ class SourceSnapshotStore:
         authorization_id: str,
         source_revision_id: str | None = None,
     ) -> VerifiedSourceSnapshot | None:
-        """Find and return an existing verified snapshot matching criteria without copying."""
+        """Find and return an existing verified snapshot matching criteria without copying.
+
+        Filters candidates by validated ``manifest.json`` metadata first via a
+        lightweight rebuildable index keyed by ``(snapshot_sha256, source_locator)``,
+        running full cryptographic ``verify()`` (and ``_digest_fd``) only on
+        manifest-matched candidates.
+        """
         locator_str = str(Path(source_locator).expanduser().absolute())
         if not self.snapshots.is_dir():
             return None
-        for candidate in sorted(self.snapshots.iterdir()):
-            if not _is_snapshot_candidate(candidate):
-                continue
-            try:
-                snapshot = self.load_verified_snapshot(candidate.name)
-            except SourceSnapshotError:
-                continue
-            if _snapshot_matches(
-                snapshot,
-                (locator_str, expected_sha256, str(authorization_id), source_revision_id),
-            ):
+        expected_identity = (
+            locator_str,
+            expected_sha256,
+            str(authorization_id),
+            source_revision_id,
+        )
+        for snapshot_id in self._manifest_index.matching_candidates(expected_identity):
+            snapshot = self._load_verified_candidate(snapshot_id)
+            if snapshot is not None and _snapshot_matches(snapshot, expected_identity):
                 return snapshot
         return None
 
@@ -807,15 +883,7 @@ class SourceSnapshotStore:
                 or not snapshot.source_revision_id.strip()):
             raise _error("SNAPSHOT_TEMPORAL_DECLARATION_INVALID")
         try:
-            from gate3.container import parse_iso_bmff_timing_bytes
-
-            raw = _read_snapshot_bytes(
-                snapshot.snapshot_path, limit=snapshot.max_source_bytes,
-            )
-            _validate_iso_bmff_timing_bounds(raw)
-            measured = parse_iso_bmff_timing_bytes(
-                raw, selected_stream_index=selected_stream_index,
-            )
+            measured = _measure_snapshot_timing(snapshot, selected_stream_index)
         except (OSError, ValueError, struct.error) as exc:
             raise _error("SNAPSHOT_TEMPORAL_MEASUREMENT_REFUSED") from exc
         if measured.get("source_bytes_sha256") != snapshot.sha256:
@@ -915,15 +983,7 @@ class SourceSnapshotStore:
                 or not snapshot.source_revision_id.strip()):
             raise _error("SNAPSHOT_TEMPORAL_DECLARATION_INVALID")
         try:
-            from gate3.container import parse_iso_bmff_timing_bytes
-
-            raw = _read_snapshot_bytes(
-                snapshot.snapshot_path, limit=snapshot.max_source_bytes,
-            )
-            _validate_iso_bmff_timing_bounds(raw)
-            measured = parse_iso_bmff_timing_bytes(
-                raw, selected_stream_index=selected_stream_index,
-            )
+            measured = _measure_snapshot_timing(snapshot, selected_stream_index)
         except (OSError, ValueError, struct.error) as exc:
             raise _error("SNAPSHOT_TEMPORAL_MEASUREMENT_REFUSED") from exc
         if measured.get("source_bytes_sha256") != snapshot.sha256:
