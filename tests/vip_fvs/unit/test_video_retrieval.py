@@ -503,3 +503,39 @@ def test_require_compatible_snapshot_matches_persisted_build_video_identity():
         snapshot, snapshot.generation_id, snapshot.revision_id, runtime,
     )
 
+
+def test_score_video_window_vectors_chunked_float64_parity_and_boundary_rejections():
+    from vip_fvs import video_retrieval
+
+    dim = 16
+    row_count = video_retrieval._SCORING_CHUNK_ROWS * 2 + 17
+    rng = np.random.default_rng(20261226)
+    raw = rng.standard_normal((row_count, dim)).astype(np.float64)
+    raw /= np.linalg.norm(raw, axis=1, keepdims=True)
+    window_vectors = raw.astype(np.float32)
+    # Re-normalize in float64? Keep float32 rows within 1e-6 unit tolerance.
+    norms32 = np.linalg.norm(window_vectors.astype(np.float64), axis=1)
+    assert np.all(np.abs(norms32 - 1.0) <= 1e-6)
+
+    query_raw = rng.standard_normal(dim).astype(np.float64)
+    query_vec = (query_raw / np.linalg.norm(query_raw)).astype(np.float32)
+    profile = _profile(dimension=dim)
+
+    actual = video_retrieval.score_video_window_vectors(query_vec, window_vectors, profile)
+    query64 = query_vec.astype(np.float64)
+    expected = tuple(
+        (float(np.sum(query64 * row.astype(np.float64), dtype=np.float64)), idx)
+        for idx, row in enumerate(window_vectors)
+    )
+    assert actual == expected
+
+    # Malformed rows in later chunks (beyond first chunk boundary) must fail closed.
+    late_idx = video_retrieval._SCORING_CHUNK_ROWS + 5
+    for bad_value in (float("nan"), float("inf"), 0.0, 2.0):
+        corrupted = window_vectors.copy()
+        corrupted[late_idx] = 0.0
+        corrupted[late_idx, 0] = bad_value
+        with pytest.raises(ValueError, match="VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID"):
+            video_retrieval.score_video_window_vectors(query_vec, corrupted, profile)
+
+

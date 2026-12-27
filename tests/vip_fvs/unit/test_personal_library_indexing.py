@@ -474,3 +474,32 @@ def test_multi_window_indexing_hashes_source_os_not_ows(tmp_path, monkeypatch):
     # O(S): full-file SHA-256 verification called strictly twice (1× admission + 1× pre-seal), not W=3 times per loop.
     assert rev_calls == 2
     assert stat_calls > 0
+
+
+def test_publish_verifies_artifacts_once_before_switch_without_inner_generation_rehash(
+    sealed_job, monkeypatch,
+):
+    from vip_fvs import personal_library_publication as pub
+
+    index, root, inventory, jobs, job_id, identity, _paths = sealed_job
+    events: list[str] = []
+    real_verify = pub.verify_generation_artifacts
+    real_switch = pub._switch
+
+    def traced_verify(*args, **kwargs):
+        events.append("verify")
+        return real_verify(*args, **kwargs)
+
+    def traced_switch(*args, **kwargs):
+        events.append("switch")
+        return real_switch(*args, **kwargs)
+
+    monkeypatch.setattr(pub, "verify_generation_artifacts", traced_verify)
+    monkeypatch.setattr(pub, "_switch", traced_switch)
+
+    pub._generation(index, inventory, identity.video_generation_id, identity.video_revision_id, job_id)
+    assert events == []
+
+    pub.publish(index, root, inventory, jobs, job_id, identity, expected_current=None)
+    assert events == ["verify", "switch"]
+
