@@ -262,34 +262,21 @@ def execute_video_index_job(
             raise IndexingCancelled("INDEX_JOB_CANCELLED_AFTER_OWNER_RESPONSE")
         if len(vectors) != len(batch):
             raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
-        if cancellation_requested():
-            raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_WINDOW_COMMIT")
-        for unit in batch:
-            verify_source_stat(
-                inventory_root,
-                unit.entry,
-                expected_stat=stat_by_path.get(unit.entry.relative_path),
-            )
-        _confirmed_job(job_store, job_id, execution_owner)
-        append_video_windows(
-            video_store,
-            tuple(
-                (
-                    unit.window,
-                    _unit_receipt(unit),
-                    unit.occurrence_bindings,
-                    np.asarray(vector, dtype=np.float32),
-                )
-                for unit, vector in zip(batch, vectors, strict=True)
+        _commit_video_window_batch(
+            _BatchCommitContext(
+                inventory_root=inventory_root,
+                stat_by_path=stat_by_path,
+                job_store=job_store,
+                job_id=job_id,
+                execution_owner=execution_owner,
+                video_store=video_store,
+                references=references,
+                cancellation_requested=cancellation_requested,
             ),
+            batch,
+            vectors,
+            committed,
         )
-        for unit in batch:
-            job_store.checkpoint(
-                job_id,
-                unit.fingerprint,
-                artifact_ref=references[unit.fingerprint],
-            )
-            committed.add(unit.fingerprint)
 
     job = job_store.get(job_id)
     if job.completed_units != job.total_units:
@@ -310,6 +297,52 @@ def execute_video_index_job(
         raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_FINALIZATION")
     begin_video_finalization(video_store)
     return job
+
+
+@dataclass(frozen=True)
+class _BatchCommitContext:
+    inventory_root: InventoryRoot
+    stat_by_path: Mapping[str, object]
+    job_store: JobStore
+    job_id: str
+    execution_owner: ExecutionOwner
+    video_store: VideoStore
+    references: Mapping[str, str]
+    cancellation_requested: Callable[[], bool]
+
+
+def _commit_video_window_batch(
+    ctx: _BatchCommitContext,
+    batch: Sequence[VideoWindowUnit],
+    vectors: Sequence[object],
+    committed: set[str],
+) -> None:
+    if ctx.cancellation_requested():
+        raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_WINDOW_COMMIT")
+    for unit in batch:
+        verify_source_stat(
+            ctx.inventory_root,
+            unit.entry,
+            expected_stat=ctx.stat_by_path.get(unit.entry.relative_path),
+        )
+    _confirmed_job(ctx.job_store, ctx.job_id, ctx.execution_owner)
+    batch_items = tuple(
+        (
+            unit.window,
+            _unit_receipt(unit),
+            unit.occurrence_bindings,
+            np.asarray(vector, dtype=np.float32),
+        )
+        for unit, vector in zip(batch, vectors, strict=True)
+    )
+    append_video_windows(ctx.video_store, batch_items)
+    for unit in batch:
+        ctx.job_store.checkpoint(
+            ctx.job_id,
+            unit.fingerprint,
+            artifact_ref=ctx.references[unit.fingerprint],
+        )
+        committed.add(unit.fingerprint)
 
 
 def _references(identity: VideoIdentity) -> dict[str, str]:

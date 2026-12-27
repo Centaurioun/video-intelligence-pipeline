@@ -1703,7 +1703,7 @@ def run_personal_local_video_workflow(
         model_root=preview.model_root,
     )
     accounting = PersonalLocalExecutionAccounting()
-    persisted_window_count = 0
+    persisted_window_counter = [0]
     failure_evidence_published = False
     gate, reservation = open_personal_local_construction_gate(
         startup=startup, preview=preview, consent=consent, attempt_id=attempt_id,
@@ -1772,27 +1772,23 @@ def run_personal_local_video_workflow(
             raise PersonalLocalContractError("PERSONAL_LOCAL_CONTROLLED_RUNTIME_MISMATCH")
         root = _attempt_directory(startup, attempt_id)
         paths = video_revision_paths(root, identity.video_generation_id, identity.video_revision_id)
+        from ._personal_local_video_batch import (
+            PersonalLocalWindowBatchContext, persist_personal_local_windows,
+        )
         with open_video_revision(paths, identity, create=True) as store:
-            expected_by_fingerprint = {
-                item["window_fingerprint"]: item for item in identity.expected_coverage
-            }
-            for window_index, window in enumerate(windows, 1):
-                if time.monotonic() - accounting.started_monotonic > preview.max_wall_clock_seconds:
-                    raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_DEADLINE_EXCEEDED")
-                accounting.reserve_build_encoding(budget=preview.encoding_budget)
-                if time.monotonic() - accounting.started_monotonic > preview.max_wall_clock_seconds:
-                    raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_DEADLINE_EXCEEDED")
-                batch = runtime.encode_video_windows((window,))
-                if time.monotonic() - accounting.started_monotonic > preview.max_wall_clock_seconds:
-                    raise PersonalLocalContractError("PERSONAL_LOCAL_WORKFLOW_DEADLINE_EXCEEDED")
-                if len(batch.receipts) != 1 or batch.vectors.shape[0] != 1:
-                    raise PersonalLocalContractError("PERSONAL_LOCAL_BUILD_ENCODING_RESULT_INVALID")
-                accounting.build_success()
-                expected = expected_by_fingerprint[batch.receipts[0].window_fingerprint]
-                append_video_window(store, window, batch.receipts[0], expected["occurrence_bindings"],
-                                    batch.vectors[0])
-                persisted_window_count += 1
-                observe("WINDOW_COMPLETED", completed_windows=window_index, total_windows=len(windows))
+            persist_personal_local_windows(
+                PersonalLocalWindowBatchContext(
+                    store=store,
+                    identity=identity,
+                    runtime=runtime,
+                    preview=preview,
+                    accounting=accounting,
+                    observe=observe,
+                    error_cls=PersonalLocalContractError,
+                    persisted_window_counter=persisted_window_counter,
+                ),
+                windows,
+            )
             begin_video_finalization(store)
         resume_video_finalization(paths, identity)
         session = open_personal_local_video_session(
@@ -1883,7 +1879,7 @@ def run_personal_local_video_workflow(
                 expected_attempt_sha256=reservation.sha256,
             ) == "RESERVED":
                 if not failure_evidence_published:
-                    snapshot = accounting.completion_snapshot(persisted_window_count=persisted_window_count)
+                    snapshot = accounting.completion_snapshot(persisted_window_count=persisted_window_counter[0])
                     publish_personal_local_failure_evidence(
                         startup=startup, attempt_id=attempt_id, failure_phase="PRODUCER",
                         failure_code="INTERRUPTED" if isinstance(exc, KeyboardInterrupt) else "FAILED",
