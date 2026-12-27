@@ -11,7 +11,7 @@
 The GitHub check diagnostics for the exact PR head report these failed gates:
 
 - **Prevent hotspot decline:** five hotspots declined. `src/vip_fvs/cli.py` 3.70 → 2.07 (5 rules); `experiments/persistent_local_index/search.py` 2.84 → 2.16 (3); `src/vip_fvs/multi_source_index.py` 5.52 → 4.94 (3); `src/vip_fvs/real_source_service.py` 6.92 → 6.43 (2); and `src/vip_fvs/multi_source_lifecycle.py` 8.54 → 8.31 (1).
-- **New code is healthy:** 174 new files have Code Health below 10.00. The changed unit test file `tests/vip_fvs/unit/test_personal_local_retrieval_capability.py` is listed at 7.24 with five file rules. The branch adds 1,067 lines to this file relative to the PR base.
+- **New code is healthy:** the diagnostic summary labels 174 files as “new files” with Code Health below 10.00. The returned summary does not expose the metric’s exact comparison scope or baseline, so campaign attribution is not established. The changed unit test file `tests/vip_fvs/unit/test_personal_local_retrieval_capability.py` is listed at 7.24 with five file rules. The branch adds 1,067 lines to this file relative to the PR base.
 - **Critical rules:** 105 files are reported with Bumpy Road Ahead, Deep, Nested Complexity, Low Cohesion or Brain Method findings.
 - **Advisory rules:** 186 files are reported with Complex Method, Complex Conditional, overall complexity, duplication, Large Method and other advisory findings.
 - **Supervised goals:** five supervised files have findings in the hotspot rule set.
