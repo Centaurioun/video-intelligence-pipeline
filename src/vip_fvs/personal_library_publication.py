@@ -7,10 +7,7 @@ import hashlib
 import heapq
 import json
 import os
-from pathlib import Path
 import re
-import stat
-import tempfile
 import threading
 from typing import Any
 
@@ -18,6 +15,25 @@ from persistent_local_index.storage import WriterLock
 from gate0.canonical_json import canonical_bytes
 from persistent_local_index.video_persistence import (
     _identity_from_persisted, _validate_seal_payload, video_revision_paths,
+)
+from ._personal_library_artifact_io import (
+    _fstat_tuple,
+    _hash_artifact_streaming,
+    _read,
+    _store,
+    _sync,
+)
+from ._personal_library_search import (
+    _build_hit_context,
+    _build_search_hit,
+    _iter_candidate_keys,
+    _production_space_binding as _production_space_binding,
+    _resolve_search_binding,
+    _score_search_vectors,
+    _select_candidate_rows,
+    _validate_search_compatibility,
+    compatibility_digest,
+    validate_library_query,
 )
 from .personal_library_generation import (
     inventory_issue_occurrence_id, inventory_snapshot_sha256,
@@ -99,91 +115,10 @@ def _enforce_generation_cache_limits(*, protect_key: tuple[str, str, str] | None
     _evict_excess_matrix_bytes(max(0, int(_GENERATION_CACHE_MAX_MATRIX_BYTES)), protect_key)
 
 
-def _open_artifact_leaf_fd(root_fd: int, relative_path: str) -> int:
-    parts = relative_path.split("/")
-    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    leaf_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    parent_fd = os.dup(root_fd)
-    try:
-        for component in parts[:-1]:
-            child_fd = os.open(component, dir_flags, dir_fd=parent_fd)
-            os.close(parent_fd)
-            parent_fd = child_fd
-        return os.open(parts[-1], leaf_flags, dir_fd=parent_fd)
-    finally:
-        os.close(parent_fd)
-
-
-def _stream_fd_sha256(fd: int, max_artifact_bytes: int) -> tuple[str, int]:
-    digest = hashlib.sha256()
-    total = 0
-    while True:
-        block = os.read(fd, min(1024 * 1024, max_artifact_bytes + 1 - total))
-        if not block:
-            return digest.hexdigest(), total
-        total += len(block)
-        if total > max_artifact_bytes:
-            raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
-        digest.update(block)
-
-
-def _stat_signature(meta: os.stat_result) -> tuple[int, int, int, int, int]:
-    return (meta.st_dev, meta.st_ino, meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns)
-
-
-def _hash_artifact_streaming(
-    root_fd: int,
-    relative_path: str,
-    *,
-    max_artifact_bytes: int = 1_000_000_000,
-) -> tuple[str, int, tuple[int, int, int, int, int]]:
-    fd = _open_artifact_leaf_fd(root_fd, relative_path)
-    try:
-        before = os.fstat(fd)
-        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
-            raise ValueError("PUBLICATION_METADATA")
-        if before.st_size > max_artifact_bytes:
-            raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
-        sha256_hex, total = _stream_fd_sha256(fd, max_artifact_bytes)
-        after = os.fstat(fd)
-        before_sig = _stat_signature(before)
-        after_sig = _stat_signature(after)
-        if before_sig != after_sig or total != before.st_size:
-            raise ValueError("LIBRARY_GENERATION_ARTIFACT_CHANGED_DURING_READ")
-        return sha256_hex, total, after_sig
-    finally:
-        os.close(fd)
-
-
 def _job_and_checkpoint_refs(jobs, job_id):
     if hasattr(jobs, "get_with_checkpoint_refs"):
         return jobs.get_with_checkpoint_refs(job_id)
     return jobs.get(job_id), jobs.checkpoint_refs(job_id)
-
-
-def _fstat_tuple(path: Path) -> tuple[int, int, int, int, int]:
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    try:
-        meta = os.fstat(fd)
-    finally:
-        os.close(fd)
-    if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
-        raise ValueError("PUBLICATION_METADATA")
-    return (meta.st_dev, meta.st_ino, meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns)
-
-
-def _read(path: Path, limit=8_000_000):
-    if path.resolve(strict=True) != path.absolute():
-        raise ValueError("PUBLICATION_LINK")
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as f:
-        meta = os.fstat(fd)
-        if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1 or meta.st_size > limit:
-            raise ValueError("PUBLICATION_METADATA")
-        raw = f.read(limit + 1)
-        if len(raw) != meta.st_size:
-            raise ValueError("PUBLICATION_CHANGED")
-        return raw
 
 
 def _directory(index, library_id):
@@ -194,31 +129,6 @@ def _directory(index, library_id):
     if directory.is_symlink():
         raise ValueError("PUBLICATION_LINK")
     return directory
-
-
-def _sync(directory):
-    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
-def _store(path, raw, *, immutable=False):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        temp = Path(f.name)
-        try:
-            f.write(raw)
-            f.flush()
-            os.fsync(f.fileno())
-            if immutable and path.exists():
-                if _read(path) != raw:
-                    raise ValueError("GENERATION_COLLISION")
-            else:
-                os.replace(temp, path)
-        finally:
-            temp.unlink(missing_ok=True)
-    _sync(path.parent)
 
 
 def _switch(directory, digest):
@@ -512,217 +422,6 @@ def reusable_windows(index, library_id, jobs, target, prior):
     return result
 
 
-def validate_library_query(query, top_k):
-    if (type(query) is not str or not query.strip()
-            or type(top_k) is not int or not 1 <= top_k <= 100):
-        raise ValueError("LIBRARY_QUERY_INVALID")
-    if len(query.encode("utf-8")) > 1024:
-        raise ValueError("LIBRARY_QUERY_TOO_LONG")
-
-
-def compatibility_digest(identity) -> str:
-    """Compute canonical compatibility SHA-256 over space, policy, and runtime identity."""
-    return hashlib.sha256(
-        canonical_bytes({
-            "video_space_id": identity.video_space_id,
-            "video_policy_id": identity.video_policy_id,
-            "runtime_identity": identity.runtime_identity,
-        })
-    ).hexdigest()
-
-
-_SCORE_ERROR_MAP = {
-    "VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID": "QUERY_VECTOR_INVALID",
-    "VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID": "LIBRARY_VECTOR_INVALID",
-    "VIDEO_RETRIEVAL_SCORE_NONFINITE": "LIBRARY_VECTOR_INVALID",
-    "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE": "LIBRARY_CLIENT_PROFILE_MISMATCH",
-}
-
-
-def _binding_from_space(runtime_identity, video_space_id, space):
-    from .video_retrieval import video_space_binding_from_space
-
-    try:
-        return video_space_binding_from_space(
-            runtime_identity, space, video_space_id=video_space_id,
-        )
-    except ValueError as exc:
-        if str(exc) == "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE":
-            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH") from exc
-        raise
-
-
-def _production_space_binding():
-    from .personal_production import production_profile
-    from .video_retrieval import video_space_binding_from_space
-
-    space, _policy, runtime_identity = production_profile()
-    return video_space_binding_from_space(runtime_identity, space)
-
-
-def _synthetic_client_binding(client):
-    from .video_retrieval import VideoSpaceBinding
-
-    explicit = getattr(client, "video_space_binding", None)
-    if isinstance(explicit, VideoSpaceBinding):
-        return explicit
-    video_space_id = getattr(client, "video_space_id", None)
-    if video_space_id is None:
-        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-    return _binding_from_space(
-        getattr(client, "runtime_identity", None),
-        video_space_id,
-        getattr(client, "space", None),
-    )
-
-
-def _require_production_client(client):
-    from .personal_production import production_release
-    from .personal_model_client import PersonalModelExecutionClient
-
-    if type(client) is not PersonalModelExecutionClient:
-        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-    if client._release != production_release():
-        raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-    return _production_space_binding()
-
-
-def _resolve_search_binding(identity, client):
-    generation = getattr(identity, "generation", None)
-    mode = getattr(generation, "get", lambda _k: None)("qualification_mode")
-    if mode == "PERSONAL_LOCAL":
-        return _require_production_client(client)
-    if getattr(getattr(client, "_release", None), "production_images", False):
-        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
-    if mode != "SYNTHETIC":
-        raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
-    return _synthetic_client_binding(client)
-
-
-def _validate_search_compatibility(identity, binding):
-    from .video_retrieval import validate_video_space_compatibility
-
-    try:
-        validate_video_space_compatibility(
-            getattr(identity, "runtime_identity", None),
-            getattr(identity, "video_space_id", None),
-            getattr(identity, "space", None),
-            binding,
-        )
-    except ValueError as exc:
-        if str(exc) == "VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE":
-            raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH") from exc
-        raise
-
-
-def _parse_query_vector(query_batch, dimension):
-    import numpy as np
-
-    try:
-        text = np.asarray(query_batch, dtype=np.float64)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("QUERY_VECTOR_INVALID") from exc
-    if text.shape != (1, dimension):
-        raise ValueError("QUERY_VECTOR_INVALID")
-    return text[0]
-
-
-def _score_search_vectors(query_batch, matrix, binding):
-    from .video_retrieval import score_video_window_vectors
-
-    query_vec = _parse_query_vector(query_batch, binding.dimension)
-    try:
-        scored = score_video_window_vectors(query_vec, matrix, binding)
-    except ValueError as exc:
-        translated = _SCORE_ERROR_MAP.get(str(exc))
-        if translated is not None:
-            raise ValueError(translated) from exc
-        raise
-    return [max(-1.0, min(1.0, score)) for score, _ordinal in scored]
-
-
-def _select_candidate_rows(scores, expected_coverage, top_k):
-    import numpy as np
-
-    scores_arr = np.asarray(scores, dtype=np.float64)
-    total_rows = len(scores_arr)
-    if total_rows <= top_k:
-        return range(total_rows)
-    threshold = float(np.partition(scores_arr, total_rows - top_k)[total_rows - top_k])
-    candidate_rows = np.flatnonzero(scores_arr >= threshold).tolist()
-    if sum(len(expected_coverage[r]["occurrence_bindings"]) for r in candidate_rows) < top_k:
-        return range(total_rows)
-    return candidate_rows
-
-
-def _iter_candidate_keys(scores, expected_coverage, candidate_rows):
-    for row in candidate_rows:
-        window = expected_coverage[row]
-        neg_score = -float(scores[row])
-        window_fp = window["window_fingerprint"]
-        for binding_idx, occ_binding in enumerate(window["occurrence_bindings"]):
-            yield (
-                neg_score,
-                window_fp,
-                occ_binding["occurrence_id"],
-                occ_binding["source_revision_id"],
-                row,
-                binding_idx,
-            )
-
-
-def _build_inventory_lookups(identity, snapshot):
-    inventory_by_key = {
-        (m["occurrence_id"], m["source_revision_id"]): m
-        for m in identity.declared_inventory
-    }
-    snapshot_by_key = {
-        (entry.occurrence_id, entry.source_revision_id): entry
-        for entry in snapshot.entries
-    }
-    return inventory_by_key, snapshot_by_key
-
-
-def _resolve_hit_inventory_fields(inventory_by_key, snapshot_by_key, occ_id, src_rev_id):
-    key = (occ_id, src_rev_id)
-    inv = inventory_by_key.get(key, {})
-    entry = snapshot_by_key.get(key)
-    relative_path = (entry.relative_path or "") if entry is not None else ""
-    entry_sha256 = (entry.sha256 or "") if entry is not None else ""
-    source_sha256 = inv.get("source_sha256") or entry_sha256
-    return relative_path, source_sha256
-
-
-def _build_search_hit(rank, candidate, scores, identity, inventory_lookups):
-    _neg, _fp, occ_id, src_rev_id, row, _bidx = candidate
-    window = identity.expected_coverage[row]
-    inventory_by_key, snapshot_by_key = inventory_lookups
-    relative_path, source_sha256 = _resolve_hit_inventory_fields(
-        inventory_by_key, snapshot_by_key, occ_id, src_rev_id
-    )
-    return {
-        "rank": rank,
-        "score": float(scores[row]),
-        "generation_id": identity.video_generation_id,
-        "revision_id": identity.video_revision_id,
-        "video_space_id": identity.video_space_id,
-        "window_fingerprint": window["window_fingerprint"],
-        "expected_ordinal": window.get("expected_ordinal", row),
-        "vector_row_id": row,
-        "stream_index": window["stream_index"],
-        "start_pts": window["start_pts"],
-        "end_pts_exclusive": window["end_pts_exclusive"],
-        "timebase_num": window["timebase_num"],
-        "timebase_den": window["timebase_den"],
-        "occurrence_id": occ_id,
-        "source_revision_id": src_rev_id,
-        "relative_path": relative_path,
-        "source_sha256": source_sha256,
-        "evidence_class": "MATCHED",
-        "binding_eligible": False,
-    }
-
-
 def search(index, library_id, jobs, client, query, *, top_k):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
     validate_library_query(query, top_k)
@@ -731,13 +430,10 @@ def search(index, library_id, jobs, client, query, *, top_k):
     _validate_search_compatibility(identity, binding)
     matrix = _matrix(index, manifest, identity)
     scores = _score_search_vectors(client.embed_texts([query], timeout=10), matrix, binding)
-    inventory_lookups = _build_inventory_lookups(identity, snapshot)
+    hit_ctx = _build_hit_context(scores, identity, snapshot)
     candidate_rows = _select_candidate_rows(scores, identity.expected_coverage, top_k)
     selected = heapq.nsmallest(top_k, _iter_candidate_keys(scores, identity.expected_coverage, candidate_rows))
-    hits = [
-        _build_search_hit(rank, candidate, scores, identity, inventory_lookups)
-        for rank, candidate in enumerate(selected, start=1)
-    ]
+    hits = [_build_search_hit(rank, candidate, hit_ctx) for rank, candidate in enumerate(selected, start=1)]
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     return dict(
         generation=manifest.sha256,
