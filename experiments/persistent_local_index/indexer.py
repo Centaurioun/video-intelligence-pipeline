@@ -252,7 +252,9 @@ def _copy_source_snapshot(
         os.fsync(destination.fileno())
     after = _source_stat_fingerprint(locator)
     source_sha256 = hasher.hexdigest()
-    if after != before or (expected_sha256 is not None and source_sha256 != expected_sha256):
+    if after != before:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    if expected_sha256 is not None and source_sha256 != expected_sha256:
         raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
     observation = _LocatorObservation(
         source_path=locator,
