@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 
 import pytest
@@ -15,14 +14,15 @@ import gate0.media.source_guard
 import gate3
 import gate3.container
 import gate3.refinement
+from tests.vip_fvs.tool_paths import resolve_ffmpeg, resolve_ffprobe
 import vip_fvs
 import vip_fvs.reels_contracts as rc
 import vip_fvs.temporal_handles as th
 
 
 WORKTREE_ROOT = Path(__file__).resolve().parents[3]
-FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
-FFPROBE = shutil.which("ffprobe") or "/opt/homebrew/bin/ffprobe"
+FFMPEG = str(resolve_ffmpeg())
+FFPROBE = str(resolve_ffprobe())
 
 _INV_DIGEST = "3" * 64
 _MAN_DIGEST = "4" * 64

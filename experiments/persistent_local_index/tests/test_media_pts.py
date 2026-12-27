@@ -27,13 +27,33 @@ from persistent_local_index.media import (
     sha256_file,
 )
 
-MEDIA = Path("/tmp/opt_media")
+MEDIA: Path | None = None
+
+
+@pytest.fixture(scope="module", autouse=True)
+def generated_media(tmp_path_factory):
+    """Generate independent CFR/VFR sources for the inherited regression cases."""
+    global MEDIA
+    media = tmp_path_factory.mktemp("synthetic-pts")
+    for name, vfr in (("cfr.mp4", False), ("vfr.mp4", True)):
+        command = [
+            "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+            "testsrc2=size=32x32:rate=25:duration=16",
+        ]
+        if vfr:
+            command += ["-vf", "setpts='if(lt(N,50),N,50+(N-50)*1.37)'",
+                        "-fps_mode", "vfr"]
+        command += ["-c:v", "mpeg4", str(media / name)]
+        subprocess.run(command, check=True)
+    MEDIA = media
+    yield
+    MEDIA = None
 
 
 def _fixture(name: str) -> Path:
+    assert MEDIA is not None
     path = MEDIA / name
-    if not path.is_file():
-        pytest.skip(f"missing inherited synthetic fixture {path}")
+    assert path.is_file(), f"missing generated synthetic fixture {path}"
     return path
 
 
@@ -47,6 +67,23 @@ def _full_enumeration_pts_time(video: Path) -> list[float]:
         float(f["pts_time"]) for f in json.loads(out)["frames"]
         if f.get("pts_time") is not None
     )
+
+
+def _decoded_pixels_by_pts(video: Path, destination: Path) -> dict[int, Path]:
+    """Independent test-only full decode, keyed by ffprobe's integer frame PTS."""
+    output = subprocess.run([
+        "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+        "frame=pts", "-of", "json", str(video),
+    ], capture_output=True, text=True, check=True).stdout
+    timestamps = [int(frame["pts"]) for frame in json.loads(output)["frames"]]
+    destination.mkdir()
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-copyts", "-i", str(video), "-map", "0:v:0",
+        "-fps_mode", "passthrough", str(destination / "%06d.png"),
+    ], check=True)
+    images = sorted(destination.glob("*.png"))
+    assert len(images) == len(timestamps) == len(set(timestamps))
+    return dict(zip(timestamps, images))
 
 
 # --- sha256 / probe --------------------------------------------------------
@@ -79,6 +116,7 @@ def _check_measured(video: Path, name: str, tmp_path: Path):
     assert frames, f"{name}: no samples"
     truth = _full_enumeration_pts_time(video)
     assert truth, f"{name}: ground-truth enumeration empty"
+    pixels = _decoded_pixels_by_pts(video, tmp_path / (name + "-oracle"))
     for frame in frames:
         assert isinstance(frame, SampledFrame)
         assert isinstance(frame.pts, int), f"{name}: pts not int"
@@ -91,6 +129,10 @@ def _check_measured(video: Path, name: str, tmp_path: Path):
             f"{name}: emitted pts_time {frame.pts_time} is NOT source-native"
         )
         assert frame.image_path.is_file()
+        assert frame.pts in pixels
+        with Image.open(frame.image_path) as actual, Image.open(pixels[frame.pts]) as expected:
+            assert actual.size == expected.size
+            assert actual.tobytes() == expected.tobytes(), f"{name}: wrong pixels for PTS {frame.pts}"
     times = [f.pts_time for f in frames]
     assert times == sorted(times), f"{name}: not in presentation order"
     return frames

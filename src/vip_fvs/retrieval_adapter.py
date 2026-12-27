@@ -43,6 +43,10 @@ class RetrievalResult:
     invocation_ref: str
     fake_embedder_used: bool
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.fake_embedder_used, bool):
+            raise ValueError("INVALID_FAKE_MODE")
+
 
 class UnsupportedModalityError(ValueError):
     """A declared query modality is not executable by this retrieval path."""
@@ -128,8 +132,16 @@ def index_inputs(input_path, index_root, spec, image_embedder):
     )
 
 
-def query_generation(index_root, spec, texts, text_embedder, *, top_k):
+def query_generation(
+    index_root, spec, texts, text_embedder, *, top_k,
+    expected_attestation_sha256: str | None = None,
+):
     """Compatibility hook delegating read-only queries through the seam."""
+    if expected_attestation_sha256 is not None:
+        return PersistentLocalSemanticIndexEngine().query(
+            index_root, spec, texts, text_embedder, top_k=top_k,
+            expected_attestation_sha256=expected_attestation_sha256,
+        )
     return PersistentLocalSemanticIndexEngine().query(
         index_root, spec, texts, text_embedder, top_k=top_k
     )
@@ -141,7 +153,15 @@ class _DefaultFvsSemanticIndexEngine(PersistentLocalSemanticIndexEngine):
     def index_source(self, input_path, index_root, spec, image_embedder):
         return index_inputs(input_path, index_root, spec, image_embedder)
 
-    def query(self, index_root, spec, texts, text_embedder, *, top_k):
+    def query(
+        self, index_root, spec, texts, text_embedder, *, top_k,
+        expected_attestation_sha256: str | None = None,
+    ):
+        if expected_attestation_sha256 is not None:
+            return query_generation(
+                index_root, spec, texts, text_embedder, top_k=top_k,
+                expected_attestation_sha256=expected_attestation_sha256,
+            )
         return query_generation(index_root, spec, texts, text_embedder, top_k=top_k)
 
 
@@ -169,17 +189,20 @@ def retrieve(
     texts = _query_texts(query)
     if top_k < 1:
         raise ValueError("INVALID_TOP_K")
-    # An explicit semantic runtime is authoritative even if a compatibility
-    # caller leaves the historical ``fake_embedder`` flag enabled.  Never
-    # replace supplied real callables/space with the synthetic seam: doing so
-    # would make the result provenance claim fake execution incorrectly.
+    # Explicit seams select the implementation. The caller's flag records
+    # provenance and must survive when a checked fake runtime supplies seams.
     explicit_real = any(value is not None for value in (image_embedder, text_embedder, semantic_space))
     if explicit_real:
         if image_embedder is None or text_embedder is None:
             raise ValueError("EMBEDDERS_REQUIRED")
         if semantic_space is None:
             raise ValueError("SEMANTIC_SPACE_REQUIRED")
-        fake_embedder = False
+        if not fake_embedder and (
+            image_embedder is fake_image_embedder
+            or text_embedder is fake_text_embedder
+            or getattr(semantic_space, "model_identity", None) == fake_semantic_space().model_identity
+        ):
+            raise ValueError("FAKE_EMBEDDER_PROVENANCE_MISMATCH")
     elif not fake_embedder:
         raise ValueError("EMBEDDERS_REQUIRED")
     else:

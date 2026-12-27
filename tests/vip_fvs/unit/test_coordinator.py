@@ -111,3 +111,70 @@ def test_direct_run_rechecks_source_digest_after_preflight_before_output(tmp_pat
         run_vertical_slice(source, "q", tmp_path / "index", fake_embedder=True, run_dir=run_dir,
                            synthetic_preflight=preflight, admission_bindings=(binding,))
     assert not run_dir.exists()
+
+
+@pytest.mark.parametrize("runtime_fake", [True, False])
+def test_synthetic_vertical_slice_forwards_local_semantic_runtime_provenance(
+    tmp_path, monkeypatch, runtime_fake
+):
+    from tests.vip_fvs.fixtures.materialize import materialize_fixture
+    from vip_fvs import retrieval_adapter as adapter
+    from vip_fvs.coordinator import SyntheticVerticalSliceServices
+    from vip_fvs.local_semantic import checked_runtime, fake_runtime
+    from vip_fvs.semantic_index import SemanticSpace
+
+    input_dir = tmp_path / "input"
+    input_dir.mkdir(parents=True, exist_ok=True)
+    source = materialize_fixture("cfr_4s_shape", input_dir)
+    if runtime_fake:
+        runtime = fake_runtime()
+    else:
+        space = SemanticSpace(
+            model_identity="local-test-model",
+            frozen_revision="test-revision",
+            weights_sha256="1" * 64,
+            processor_digest="2" * 64,
+            image_preprocessing_digest="3" * 64,
+            text_preprocessing_contract="padding=max_length",
+            embedding_dim=768,
+            dtype="float32",
+            normalization="l2",
+        )
+        runtime = checked_runtime(
+            image_embedder=lambda paths: adapter.fake_image_embedder(paths),
+            text_embedder=lambda texts: adapter.fake_text_embedder(texts),
+            semantic_space=space,
+            fake=False,
+            runtime_identity="test-real-runtime",
+        )
+
+    observed = {}
+    original_retrieve = adapter.retrieve
+
+    def spy_retrieve(*args, **kwargs):
+        observed["kwargs"] = dict(kwargs)
+        return original_retrieve(*args, **kwargs)
+
+    monkeypatch.setattr(adapter, "retrieve", spy_retrieve)
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", lambda *_args: None)
+    monkeypatch.setattr(
+        adapter.PersistentLocalSemanticIndexEngine,
+        "query",
+        lambda _self, _root, _spec, texts, _text_embedder, *, top_k: {texts[0]: ()},
+    )
+
+    result = SyntheticVerticalSliceServices().run(
+        source,
+        "target phrase",
+        tmp_path / "index",
+        fake_embedder=False,
+        scenario="cfr_4s_shape",
+        run_dir=tmp_path / "run",
+        local_semantic_runtime=runtime,
+    )
+
+    assert observed["kwargs"]["fake_embedder"] is runtime_fake
+    assert observed["kwargs"]["image_embedder"] is runtime.image_embedder
+    assert observed["kwargs"]["text_embedder"] is runtime.text_embedder
+    assert observed["kwargs"]["semantic_space"] == runtime.semantic_space
+    assert result["retrieval"]["fake_embedder_used"] is runtime_fake

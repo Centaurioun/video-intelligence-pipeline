@@ -24,14 +24,15 @@ from vip_fvs.ffprobe_frame_rows import (
 )
 from vip_fvs.real_preview_verifier import _evidence_facts
 from vip_fvs.real_source_probe import RealSourceProbeBinding
+from tests.vip_fvs.tool_paths import resolve_ffmpeg, resolve_ffprobe
 from vip_fvs.real_source_service import (
     RealSourcePreparationRefusal,
     _frame_presentation_pts,
     _observed_pts,
 )
 
-FFMPEG = Path("/opt/homebrew/bin/ffmpeg")
-FFPROBE = Path("/opt/homebrew/bin/ffprobe")
+FFMPEG = resolve_ffmpeg()
+FFPROBE = resolve_ffprobe()
 
 
 def _frame(tick: int, stream: int = 0, alias: str = "best_effort_timestamp") -> dict:
@@ -305,4 +306,4 @@ def test_real_ffprobe_merged_payload_exposes_all_presentation_rows(tmp_path):
 
     service_rows = _frame_presentation_pts(_probe(tmp_path, payload))
     assert len(service_rows) == 60
-    assert service_rows == tuple(row["best_effort_timestamp"] for row in frame_rows)
+    assert service_rows == tuple(sorted(row["best_effort_timestamp"] for row in frame_rows))
