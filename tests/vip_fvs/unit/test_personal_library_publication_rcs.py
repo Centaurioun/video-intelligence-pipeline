@@ -309,13 +309,35 @@ def test_search_matched_hits_never_binding_eligible(tmp_path):
          patch.object(pub, "_matrix", return_value=matrix):
         res = pub.search(tmp_path, "lib-2", None, equal_client, "hello", top_k=5)
 
-    assert len(res["hits"]) == 3
+    assert len(res["hits"]) == 2
     assert [
-        (h["window_fingerprint"], h["occurrence_id"]) for h in res["hits"]
+        (h["rank"], h["window_fingerprint"], h["occurrence_id"], h["relative_path"], h["source_sha256"])
+        for h in res["hits"]
     ] == [
-        ("wf-multi", "occ-dup-a"),
-        ("wf-multi", "occ-dup-b"),
-        ("wf-single", "occ-single"),
+        (1, "wf-multi", "occ-dup-a", "dup_a.mp4", "2" * 64),
+        (2, "wf-single", "occ-single", "single.mp4", "1" * 64),
+    ]
+    assert res["hits"][0]["occurrence_bindings"] == [
+        {
+            "occurrence_id": "occ-dup-a",
+            "source_revision_id": "srev-dup",
+            "relative_path": "dup_a.mp4",
+            "source_sha256": "2" * 64,
+        },
+        {
+            "occurrence_id": "occ-dup-b",
+            "source_revision_id": "srev-dup",
+            "relative_path": "dup_b.mp4",
+            "source_sha256": "2" * 64,
+        },
+    ]
+    assert res["hits"][1]["occurrence_bindings"] == [
+        {
+            "occurrence_id": "occ-single",
+            "source_revision_id": "srev-single",
+            "relative_path": "single.mp4",
+            "source_sha256": "1" * 64,
+        },
     ]
     for hit in res["hits"]:
         assert hit["evidence_class"] == "MATCHED"
@@ -615,3 +637,198 @@ def test_search_rejects_empty_persisted_matrix_preserving_readonly_flag(tmp_path
         with pytest.raises(ValueError, match="LIBRARY_VECTOR_INVALID"):
             pub.search(tmp_path, "lib-1", None, client, "hello", top_k=1)
     assert not empty_matrix.flags.writeable
+
+
+def _make_duplicate_crowding_generation():
+    from types import SimpleNamespace
+    from vip_fvs.video_retrieval import derive_video_space_id
+
+    space = _synthetic_space()
+    manifest = SimpleNamespace(
+        sha256="d" * 64,
+        coverage_state="COMPLETE",
+        excluded_occurrences=(),
+    )
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_generation_id="gen-crowd",
+        video_revision_id="rev-crowd",
+        video_space_id=derive_video_space_id(space),
+        video_policy_id="policy-crowd",
+        runtime_identity="rt-crowd",
+        space=space,
+        declared_inventory=(
+            _occurrence("occ-c", "srev-dup", "copies/c.mp4", "a"),
+            _occurrence("occ-a", "srev-dup", "copies/a.mp4", "a"),
+            _occurrence("occ-b", "srev-dup", "copies/b.mp4", "a"),
+            _occurrence("occ-other", "srev-other", "distinct.mp4", "b"),
+        ),
+        expected_coverage=(
+            _coverage_window(
+                "wf-dup",
+                0,
+                (
+                    {"occurrence_id": "occ-c", "source_revision_id": "srev-dup"},
+                    {"occurrence_id": "occ-a", "source_revision_id": "srev-dup"},
+                    {"occurrence_id": "occ-b", "source_revision_id": "srev-dup"},
+                ),
+            ),
+            _coverage_window(
+                "wf-distinct",
+                1,
+                ({"occurrence_id": "occ-other", "source_revision_id": "srev-other"},),
+            ),
+        ),
+    )
+    return manifest, identity
+
+
+def test_search_duplicate_occurrences_do_not_crowd_out_distinct_top_k_windows(tmp_path):
+    matrix = np.array([[1.0, 0.0], [0.6, 0.8]], dtype="<f4")
+    matrix.setflags(write=False)
+    manifest, identity = _make_duplicate_crowding_generation()
+    client = _BoundClient([1.0, 0.0], runtime_identity="rt-crowd")
+
+    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
+         patch.object(pub, "_matrix", return_value=matrix):
+        res_top2 = pub.search(tmp_path, "lib-crowd", None, client, "sunset", top_k=2)
+        res_top1 = pub.search(tmp_path, "lib-crowd", None, client, "sunset", top_k=1)
+
+    assert len(res_top2["hits"]) == 2
+    assert [(h["rank"], h["window_fingerprint"], h["occurrence_id"]) for h in res_top2["hits"]] == [
+        (1, "wf-dup", "occ-a"),
+        (2, "wf-distinct", "occ-other"),
+    ]
+    dup_hit = res_top2["hits"][0]
+    assert dup_hit["relative_path"] == "copies/a.mp4"
+    assert dup_hit["source_sha256"] == "a" * 64
+    assert [b["occurrence_id"] for b in dup_hit["occurrence_bindings"]] == ["occ-a", "occ-b", "occ-c"]
+    assert [b["relative_path"] for b in dup_hit["occurrence_bindings"]] == [
+        "copies/a.mp4",
+        "copies/b.mp4",
+        "copies/c.mp4",
+    ]
+    assert all(b["source_sha256"] == "a" * 64 for b in dup_hit["occurrence_bindings"])
+    assert len(res_top1["hits"]) == 1
+    assert res_top1["hits"][0]["window_fingerprint"] == "wf-dup"
+    assert len(res_top1["hits"][0]["occurrence_bindings"]) == 3
+
+
+def test_search_deterministic_window_and_binding_tie_breaking(tmp_path):
+    from types import SimpleNamespace
+    from vip_fvs.video_retrieval import derive_video_space_id
+
+    space = _synthetic_space()
+    manifest = _synthetic_manifest()
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_generation_id="gen-tie",
+        video_revision_id="rev-tie",
+        video_space_id=derive_video_space_id(space),
+        video_policy_id="policy-tie",
+        runtime_identity="rt-tie",
+        space=space,
+        declared_inventory=(
+            _occurrence("occ-1", "srev-b", "one.mp4", "1"),
+            _occurrence("occ-2", "srev-a", "two.mp4", "2"),
+        ),
+        expected_coverage=(
+            _coverage_window(
+                "wf-same",
+                5,
+                (
+                    {"occurrence_id": "occ-1", "source_revision_id": "srev-z"},
+                    {"occurrence_id": "occ-1", "source_revision_id": "srev-a"},
+                ),
+            ),
+            _coverage_window(
+                "wf-same",
+                2,
+                ({"occurrence_id": "occ-2", "source_revision_id": "srev-a"},),
+            ),
+        ),
+    )
+    matrix = np.array([[1.0, 0.0], [1.0, 0.0]], dtype="<f4")
+    matrix.setflags(write=False)
+    client = _BoundClient([1.0, 0.0], runtime_identity="rt-tie")
+
+    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
+         patch.object(pub, "_matrix", return_value=matrix):
+        res = pub.search(tmp_path, "lib-tie", None, client, "tie", top_k=2)
+
+    assert [(h["rank"], h["expected_ordinal"], h["occurrence_id"], h["source_revision_id"]) for h in res["hits"]] == [
+        (1, 2, "occ-2", "srev-a"),
+        (2, 5, "occ-1", "srev-a"),
+    ]
+    assert [
+        (b["occurrence_id"], b["source_revision_id"])
+        for b in res["hits"][1]["occurrence_bindings"]
+    ] == [("occ-1", "srev-a"), ("occ-1", "srev-z")]
+
+
+def test_search_raises_sealed_source_mismatch_on_empty_occurrence_bindings(tmp_path):
+    from types import SimpleNamespace
+    from vip_fvs.video_retrieval import derive_video_space_id
+
+    space = _synthetic_space()
+    manifest = _synthetic_manifest()
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "SYNTHETIC"},
+        video_generation_id="gen-empty-bind",
+        video_revision_id="rev-empty-bind",
+        video_space_id=derive_video_space_id(space),
+        video_policy_id="policy-empty-bind",
+        runtime_identity="rt-empty-bind",
+        space=space,
+        declared_inventory=(),
+        expected_coverage=(_coverage_window("wf-empty", 0, ()),),
+    )
+    matrix = np.array([[1.0, 0.0]], dtype="<f4")
+    matrix.setflags(write=False)
+    client = _BoundClient([1.0, 0.0], runtime_identity="rt-empty-bind")
+
+    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
+         patch.object(pub, "_matrix", return_value=matrix):
+        with pytest.raises(ValueError, match="SEALED_SOURCE_MISMATCH"):
+            pub.search(tmp_path, "lib-empty-bind", None, client, "hello", top_k=1)
+
+
+def test_search_nested_bindings_stage_receipt_and_record_mcp_history_unambiguously(tmp_path):
+    from vip_fvs._mcp_session_history import _record_video_hit
+    from vip_fvs.personal_search_receipts import _SearchHitReceiptStore
+
+    matrix = np.array([[1.0, 0.0], [0.0, 1.0]], dtype="<f4")
+    matrix.setflags(write=False)
+    manifest, identity = _make_binding_eligibility_generation()
+    inv = 1.0 / np.sqrt(2.0)
+    client = _BoundClient([inv, inv], runtime_identity="rt-2")
+
+    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
+         patch.object(pub, "_matrix", return_value=matrix):
+        res = pub.search(tmp_path, "lib-2", None, client, "beach", top_k=5)
+
+    store = _SearchHitReceiptStore()
+    store.stage_search_result("beach", res)
+    multi_hit = res["hits"][0]
+    receipt_id = multi_hit["search_receipt"]
+    assert isinstance(receipt_id, str) and receipt_id.startswith("sr-")
+    staged = store.resolve_receipt(receipt_id)
+    assert staged is not None
+    assert staged.occurrence_id == "occ-dup-a"
+    assert staged.source_revision_id == "srev-dup"
+    assert staged.window_fingerprint == "wf-multi"
+    assert staged.rank == 1
+
+    session_history: dict = {}
+    for hit in res["hits"]:
+        _record_video_hit(session_history, hit, "beach", hit["rank"])
+    for occ_id in ("occ-dup-a", "occ-dup-b"):
+        rec = session_history[("wf-multi", occ_id)]
+        assert rec.get("retrieval_history_status") != "AMBIGUOUS"
+        assert rec["occurrence_id"] == occ_id
+        assert rec["source_revision_id"] == "srev-dup"
+        assert rec["rank"] == 1
+    single_rec = session_history[("wf-single", "occ-single")]
+    assert single_rec.get("retrieval_history_status") != "AMBIGUOUS"
+    assert single_rec["rank"] == 2
+

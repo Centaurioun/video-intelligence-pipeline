@@ -448,6 +448,53 @@ def _score_search_vectors(query_batch, matrix, binding):
     return [max(-1.0, min(1.0, score)) for score, _ordinal in scored]
 
 
+def _enriched_occurrence_bindings(window, inventory_by_occ):
+    raw_bindings = window["occurrence_bindings"]
+    if not raw_bindings:
+        raise ValueError("SEALED_SOURCE_MISMATCH")
+    ordered = sorted(
+        raw_bindings,
+        key=lambda item: (item["occurrence_id"], item["source_revision_id"]),
+    )
+    return [
+        {
+            "occurrence_id": item["occurrence_id"],
+            "source_revision_id": item["source_revision_id"],
+            "relative_path": inventory_by_occ.get(item["occurrence_id"], {}).get("relative_path", ""),
+            "source_sha256": inventory_by_occ.get(item["occurrence_id"], {}).get("source_sha256", ""),
+        }
+        for item in ordered
+    ]
+
+
+def _build_window_hit(identity, candidate, inventory_by_occ, rank):
+    score_val, window_fingerprint, expected_ordinal, row, window = candidate
+    occurrence_bindings = _enriched_occurrence_bindings(window, inventory_by_occ)
+    primary = occurrence_bindings[0]
+    return {
+        "rank": rank,
+        "score": score_val,
+        "generation_id": identity.video_generation_id,
+        "revision_id": identity.video_revision_id,
+        "video_space_id": identity.video_space_id,
+        "window_fingerprint": window_fingerprint,
+        "expected_ordinal": expected_ordinal,
+        "vector_row_id": row,
+        "stream_index": window["stream_index"],
+        "start_pts": window["start_pts"],
+        "end_pts_exclusive": window["end_pts_exclusive"],
+        "timebase_num": window["timebase_num"],
+        "timebase_den": window["timebase_den"],
+        "occurrence_id": primary["occurrence_id"],
+        "source_revision_id": primary["source_revision_id"],
+        "relative_path": primary["relative_path"],
+        "source_sha256": primary["source_sha256"],
+        "occurrence_bindings": occurrence_bindings,
+        "evidence_class": "MATCHED",
+        "binding_eligible": False,
+    }
+
+
 def search(index, library_id, jobs, client, query, *, top_k):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
     validate_library_query(query, top_k)
@@ -457,44 +504,23 @@ def search(index, library_id, jobs, client, query, *, top_k):
     matrix = _matrix(index, manifest, identity)
     scores = _score_search_vectors(client.embed_texts([query], timeout=10), matrix, binding)
     inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
-    raw_hits = []
-    for row in range(len(scores)):
-        window = identity.expected_coverage[row]
-        score_val = float(scores[row])
-        bindings = window["occurrence_bindings"]
-        for binding in bindings:
-            occ_id = binding["occurrence_id"]
-            src_rev_id = binding["source_revision_id"]
-            inv = inventory_by_occ.get(occ_id, {})
-            raw_hits.append({
-                "score": score_val,
-                "generation_id": identity.video_generation_id,
-                "revision_id": identity.video_revision_id,
-                "video_space_id": identity.video_space_id,
-                "window_fingerprint": window["window_fingerprint"],
-                "expected_ordinal": window.get("expected_ordinal", row),
-                "vector_row_id": row,
-                "stream_index": window["stream_index"],
-                "start_pts": window["start_pts"],
-                "end_pts_exclusive": window["end_pts_exclusive"],
-                "timebase_num": window["timebase_num"],
-                "timebase_den": window["timebase_den"],
-                "occurrence_id": occ_id,
-                "source_revision_id": src_rev_id,
-                "relative_path": inv.get("relative_path", ""),
-                "source_sha256": inv.get("source_sha256", ""),
-                "evidence_class": "MATCHED",
-                "binding_eligible": False,
-            })
-    raw_hits.sort(key=lambda h: (
-        -h["score"],
-        h["window_fingerprint"],
-        h["occurrence_id"],
-        h["source_revision_id"],
-    ))
-    hits = raw_hits[:top_k]
-    for rank, h in enumerate(hits, start=1):
-        h["rank"] = rank
+    ranked_windows = sorted(
+        (
+            (
+                float(scores[row]),
+                window["window_fingerprint"],
+                window.get("expected_ordinal", row),
+                row,
+                window,
+            )
+            for row, window in enumerate(identity.expected_coverage[:len(scores)])
+        ),
+        key=lambda item: (-item[0], item[1], item[2]),
+    )[:top_k]
+    hits = [
+        _build_window_hit(identity, candidate, inventory_by_occ, rank)
+        for rank, candidate in enumerate(ranked_windows, start=1)
+    ]
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"
     compatibility_sha256 = compatibility_digest(identity)
