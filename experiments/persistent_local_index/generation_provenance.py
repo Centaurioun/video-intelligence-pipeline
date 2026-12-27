@@ -106,10 +106,11 @@ def _require_safe_dirfd_support() -> tuple[int, int]:
     required_ops = (os.open, os.mkdir, os.link, os.unlink, os.stat)
     o_directory = getattr(os, "O_DIRECTORY", None)
     o_nofollow = getattr(os, "O_NOFOLLOW", None)
-    has_flags = o_directory is not None and o_nofollow is not None
-    has_dirfd = all(op in os.supports_dir_fd for op in required_ops)
-    has_nofollow_stat = os.stat in os.supports_follow_symlinks
-    if not (has_flags and has_dirfd and has_nofollow_stat):
+    if o_directory is None or o_nofollow is None:
+        raise ValueError("PROVENANCE_UNSUPPORTED_DIRFD_PLATFORM")
+    if not all(op in os.supports_dir_fd for op in required_ops):
+        raise ValueError("PROVENANCE_UNSUPPORTED_DIRFD_PLATFORM")
+    if os.stat not in os.supports_follow_symlinks:
         raise ValueError("PROVENANCE_UNSUPPORTED_DIRFD_PLATFORM")
     o_cloexec = getattr(os, "O_CLOEXEC", 0)
     dir_flags = os.O_RDONLY | o_directory | o_nofollow | o_cloexec
@@ -118,9 +119,19 @@ def _require_safe_dirfd_support() -> tuple[int, int]:
 
 
 def _validate_path_component(name: str, *, label: str) -> str:
-    if not name or name in (".", "..") or "/" in name or os.sep in name or "\x00" in name:
+    forbidden = ("/", os.sep, "\x00")
+    if not name or name in (".", ".."):
+        raise ValueError(f"PROVENANCE_UNSAFE_PATH:{label}:{name}")
+    if any(sep in name for sep in forbidden):
         raise ValueError(f"PROVENANCE_UNSAFE_PATH:{label}:{name}")
     return name
+
+
+def _verify_dir_fd(fd: int, label: str) -> int:
+    if not stat.S_ISDIR(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise ValueError(f"PROVENANCE_UNSAFE_PATH:{label}")
+    return fd
 
 
 def _open_root_dir_fd(root: Path, dir_flags: int) -> int:
@@ -128,31 +139,39 @@ def _open_root_dir_fd(root: Path, dir_flags: int) -> int:
         fd = os.open(os.fspath(root), dir_flags)
     except OSError as exc:
         raise ValueError(f"PROVENANCE_UNSAFE_PATH:root:{root}") from exc
-    if not stat.S_ISDIR(os.fstat(fd).st_mode):
-        os.close(fd)
-        raise ValueError(f"PROVENANCE_UNSAFE_PATH:root:{root}")
-    return fd
+    return _verify_dir_fd(fd, f"root:{root}")
+
+
+def _open_existing_child_dir_fd(parent_fd: int, name: str, dir_flags: int) -> int | None:
+    try:
+        return os.open(name, dir_flags, dir_fd=parent_fd)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise ValueError(f"PROVENANCE_UNSAFE_PATH:{name}") from exc
+
+
+def _ensure_child_dir_at(parent_fd: int, name: str) -> None:
+    try:
+        os.mkdir(name, 0o755, dir_fd=parent_fd)
+    except FileExistsError:
+        return
+
+
+def _open_child_dir_fd_strict(parent_fd: int, name: str, dir_flags: int) -> int:
+    try:
+        return os.open(name, dir_flags, dir_fd=parent_fd)
+    except OSError as exc:
+        raise ValueError(f"PROVENANCE_UNSAFE_PATH:{name}") from exc
 
 
 def _open_or_create_child_dir_fd(parent_fd: int, name: str, dir_flags: int) -> int:
     _validate_path_component(name, label="ancestor")
-    try:
-        fd = os.open(name, dir_flags, dir_fd=parent_fd)
-    except FileNotFoundError:
-        try:
-            os.mkdir(name, 0o755, dir_fd=parent_fd)
-        except FileExistsError:
-            pass
-        try:
-            fd = os.open(name, dir_flags, dir_fd=parent_fd)
-        except OSError as exc:
-            raise ValueError(f"PROVENANCE_UNSAFE_PATH:{name}") from exc
-    except OSError as exc:
-        raise ValueError(f"PROVENANCE_UNSAFE_PATH:{name}") from exc
-    if not stat.S_ISDIR(os.fstat(fd).st_mode):
-        os.close(fd)
-        raise ValueError(f"PROVENANCE_UNSAFE_PATH:{name}")
-    return fd
+    fd = _open_existing_child_dir_fd(parent_fd, name, dir_flags)
+    if fd is None:
+        _ensure_child_dir_at(parent_fd, name)
+        fd = _open_child_dir_fd_strict(parent_fd, name, dir_flags)
+    return _verify_dir_fd(fd, name)
 
 
 def _open_publication_dir_chain(
