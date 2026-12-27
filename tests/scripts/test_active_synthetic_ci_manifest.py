@@ -410,11 +410,11 @@ def test_tiered_workflow_enforces_guardrails_and_references_all_shards() -> None
 def test_persistent_local_index_discovery_and_manifest_classification() -> None:
     discovered = discover_active_test_modules(ROOT, ("tests/gate3/",))
     pli_discovered = [p for p in discovered if p.startswith("experiments/persistent_local_index/tests/")]
-    assert len(pli_discovered) == 18
+    assert len(pli_discovered) == 21
 
     errors, shard_paths = list_shard_modules(ROOT, MANIFEST, "persistent-local-index")
     assert errors == [], f"persistent-local-index list-shard failed: {errors}"
-    assert len(shard_paths) == 16
+    assert len(shard_paths) == 19
 
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
     assert "experiments/persistent_local_index/tests/" not in payload.get("out_of_scope_roots", {})

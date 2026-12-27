@@ -103,7 +103,7 @@ jobs:
           for test_path in "${shard_tests[@]}"; do
             test -f "$test_path"
           done
-          python -m pytest -q "${shard_tests[@]}"
+          python -m pytest -q -rs "${shard_tests[@]}"
 
   linux-synthetic-media:
     name: Linux media (runner FFmpeg) / Python ${{ matrix.python-version }}
@@ -127,15 +127,13 @@ jobs:
           cache: pip
           cache-dependency-path: requirements/ci-synthetic.lock
 
-      - name: Verify or install runner-provided FFmpeg and FFprobe (not pip-pinned)
+      - name: Ensure FFmpeg and FFprobe are available
+        uses: ./.github/actions/ensure-ffmpeg
+
+      - name: Log resolved FFmpeg and FFprobe versions
+        shell: bash
         run: |
           set -euo pipefail
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          command -v ffmpeg
-          command -v ffprobe
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
 
@@ -148,6 +146,7 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: src:experiments:scripts
+          VIP_REQUIRE_FFMPEG: '1'
         run: |
           set -euo pipefail
           shard_list_file="$(mktemp)"
@@ -163,7 +162,7 @@ jobs:
           for test_path in "${shard_tests[@]}"; do
             test -f "$test_path"
           done
-          python -m pytest -q "${shard_tests[@]}"
+          python -m pytest -q -rs "${shard_tests[@]}"
 
   linux-persistent-local-index:
     name: Linux persistent local index (runner FFmpeg) / Python ${{ matrix.python-version }}
@@ -189,6 +188,13 @@ jobs:
 
       - name: Ensure FFmpeg and FFprobe are available
         uses: ./.github/actions/ensure-ffmpeg
+
+      - name: Log resolved FFmpeg and FFprobe versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
 
       - name: Install pinned synthetic CI prerequisites only (no model weights or authentic media)
         run: |
