@@ -19,6 +19,7 @@ from typing import Callable, Mapping
 from gate0.canonical_json import canonical_bytes
 
 
+_OP06_OUTPUT = "/Users/yusuf/VIP-Workspace/evidence/vip_op06_b12/attempt-001"
 _TOP_LEVEL_FIELDS = frozenset({
     "schema_id", "task_id", "campaign_id", "operational_scope", "resource_ceilings",
     "source_commit", "source_tree", "source_implementation_digests", "model_revision",
@@ -695,6 +696,10 @@ class EG2CandidatePrecallBinding:
             "vip07-r223-eg2-shared-retrieval-007", "attempt-007",
             "/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval/attempt-007",
         )
+        op06_identity = (
+            value.get("task_id"), value.get("campaign_id"), value.get("attempt_id"),
+            value.get("output_root"),
+        ) == ("VIP-OP06-B12", "vip-op06-b12", "attempt-001", _OP06_OUTPUT)
         operational_identity = (
             value.get("schema_id") == "vip07.eg2-operational-pilot-binding.v1"
             and value.get("task_id") == "VIP07-R234-OPERATIONAL-LOADER-AUTHORITY-AND-PILOT-EXECUTION-BOUNDARY"
@@ -705,14 +710,14 @@ class EG2CandidatePrecallBinding:
             and value.get("task_id") == "VIP07-R251-ISOLATED-LOCAL-EXPLORATORY-EXECUTION"
             and value.get("operational_scope") == "LOCAL_EXPLORATORY"
         )
-        historical_identity = (
+        synthetic_identity = (
             value.get("schema_id") == "vip07.eg2-candidate-precall-binding.v3"
-            and (legacy_identity or r223_identity)
+            and (legacy_identity or r223_identity or op06_identity)
             and value.get("operational_scope") == "SYNTHETIC_ONLY"
         )
         if ((operational and not operational_identity)
                 or (exploratory and not exploratory_identity)
-                or (not operational and not exploratory and not historical_identity)):
+                or (not operational and not exploratory and not synthetic_identity)):
             raise ValueError("EG2_PRECALL_BINDING_INVALID:AUTHORITY")
         if operational:
             execution = value.get("operational_execution")
@@ -856,6 +861,12 @@ class EG2CandidatePrecallBinding:
                 "/Users/yusuf/VIP-Workspace/evidence/vip07_r223_shared_retrieval/attempt-007"
                 if r223_identity else "/Users/yusuf/VIP-Workspace/evidence/vip07_r221_shared_retrieval/attempt-006"
             )
+            if op06_identity:
+                expected_evidence_parent = _OP06_OUTPUT
+                command = value["command"]
+                for flag, key in (("--campaign-id", "campaign_id"), ("--work-root", "output_root")):
+                    if command.count(flag) != 1 or command[command.index(flag) + 1:][:1] != [value[key]]:
+                        raise ValueError("EG2_PRECALL_BINDING_INVALID:OP06_COMMAND")
             if (value["command"][0] != value["lexical_interpreter"]
                     or (not operational and value["output_root"] != expected_evidence_parent)
                     or value["command"][1:4] != ["-m", "vip_fvs.eg2_qualification", "--representation-version"]
@@ -1023,6 +1034,21 @@ def validate_mode_bound_release(
         raise ValueError("EG2_EXECUTION_MODE_BINDING_MISMATCH") from exc
     if command.count("--execution-mode") != 1 or bound_mode != requested_mode or release_mode != requested_mode:
         raise ValueError("EG2_EXECUTION_MODE_BINDING_MISMATCH")
+
+
+def validate_qualification_candidate(
+    binding: EG2CandidatePrecallBinding, *, expected_digest: str, expected_values: Mapping[str, object],
+) -> None:
+    """Check OP06 metadata only. Model construction requires a separate B12 claim."""
+    if type(binding) is not EG2CandidatePrecallBinding:
+        raise ValueError("EG2_PRECALL_BINDING_INVALID:TYPE")
+    record = binding.canonical_record()
+    if record.get("task_id") != "VIP-OP06-B12":
+        validate_trusted_precall_binding(binding, expected_digest=expected_digest, expected_values=expected_values)
+        return
+    validated = EG2CandidatePrecallBinding.from_mapping(record)
+    if validated.sha256 != expected_digest or not isinstance(expected_values, Mapping) or record != expected_values:
+        raise ValueError("EG2_PRECALL_BINDING_MISMATCH")
 
 
 def validate_trusted_precall_binding(
@@ -1441,13 +1467,18 @@ def _validate_b12_fields(record: Mapping[str, object]) -> None:
     for field in _B12_DIGEST_FIELDS:
         if not _is_digest(record.get(field)):
             raise ValueError(f"EG2_B12_QUALIFICATION_BINDING_INVALID:{field.upper()}")
-    for field in ("max_rss_bytes", "max_mps_bytes", "max_scratch_bytes"):
+    for field, ceiling in (("max_rss_bytes", 6 << 30), ("max_mps_bytes", 8 << 30),
+                           ("max_scratch_bytes", 64 << 20)):
         val = record.get(field)
-        if type(val) is not int or val <= 0:
+        if type(val) is not int or not 0 < val <= ceiling:
             raise ValueError(f"EG2_B12_QUALIFICATION_BINDING_INVALID:{field.upper()}")
     deadline = record.get("deadline_seconds")
-    if type(deadline) not in (int, float) or not math.isfinite(deadline) or deadline <= 0:
+    if type(deadline) not in (int, float) or not math.isfinite(deadline) or not 0 < deadline <= 60:
         raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:DEADLINE_SECONDS")
+    if record["release_id"] == "VIP-OP06-B12" and (
+        record["max_rss_bytes"], record["max_mps_bytes"], record["max_scratch_bytes"], deadline
+    ) != (6 << 30, 8 << 30, 64 << 20, 60):
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:RESOURCE_CEILINGS")
     marker = record.get("attempt_marker_path")
     if type(marker) is not str or not marker or "\x00" in marker:
         raise ValueError("EG2_B12_QUALIFICATION_BINDING_INVALID:ATTEMPT_MARKER_PATH")
@@ -1608,7 +1639,10 @@ def _verify_b12_authority_binding_file(
     if computed_digest != expected_trusted_binding_sha256 or computed_digest != binding.authority_binding_sha256:
         raise ValueError("EG2_B12_QUALIFICATION_AUTHORITY_DIGEST_MISMATCH")
     binding_record = binding.canonical_record()
-    for field in _B12_AUTHORITY_MATCH_REQUIRED_FIELDS:
+    required = _B12_AUTHORITY_MATCH_REQUIRED_FIELDS
+    if binding.release_id == "VIP-OP06-B12":
+        required = tuple(key for key in binding_record if key not in {"schema_id", "authority_binding_sha256"})
+    for field in required:
         if field not in authority_obj or authority_obj[field] != binding_record[field]:
             raise ValueError(f"EG2_B12_QUALIFICATION_AUTHORITY_FIELD_MISMATCH:{field.upper()}")
     for field in _B12_AUTHORITY_MATCH_OPTIONAL_FIELDS:

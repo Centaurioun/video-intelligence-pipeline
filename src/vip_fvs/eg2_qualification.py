@@ -595,7 +595,7 @@ def run_bounded_eg2_qualification(
     if direct_modality:
         from .eg2_candidate_identity import (
             EG2CandidatePrecallBinding,
-            validate_trusted_precall_binding,
+            validate_qualification_candidate,
         )
 
         if (type(precall_binding) is not EG2CandidatePrecallBinding
@@ -612,7 +612,7 @@ def run_bounded_eg2_qualification(
         }
         if any(expected_binding_values.get(name) != value for name, value in expected_derived.items()):
             raise ValueError("EG2_PRECALL_INDEX_IDENTITY_MISMATCH")
-        validate_trusted_precall_binding(
+        validate_qualification_candidate(
             precall_binding,
             expected_digest=str(expected_binding_digest or ""),
             expected_values=expected_binding_values,
@@ -782,15 +782,22 @@ def run_with_process_watchdog(
         stderr=subprocess.PIPE,
         text=True,
         env=env,
+        start_new_session=True,
     )
     try:
         stdout, stderr = proc.communicate(timeout=float(timeout_seconds))
     except subprocess.TimeoutExpired as exc:
-        proc.kill()
-        proc.wait()
+        if os.name == "posix":
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        else:
+            proc.kill()
+        proc.wait(timeout=2)
         work_root.mkdir(parents=True, exist_ok=True)
-        (work_root / "stdout.partial.log").write_text(exc.stdout or "", encoding="utf-8")
-        (work_root / "stderr.partial.log").write_text(exc.stderr or "", encoding="utf-8")
+        (work_root / "stdout.partial.log").write_bytes(exc.stdout or b"")
+        (work_root / "stderr.partial.log").write_bytes(exc.stderr or b"")
         (work_root / "eg2_failure_receipt.json").write_text(
             json.dumps(
                 {
@@ -809,12 +816,12 @@ def run_with_process_watchdog(
     return subprocess.CompletedProcess(list(command), proc.returncode, stdout, stderr)
 
 
-def _r221_execution_log_paths(log_root: Path, binding_sha256: str) -> tuple[Path, Path]:
+def _r221_execution_log_paths(log_root: Path, binding_sha256: str, *, op06: bool = False) -> tuple[Path, Path]:
     """Return candidate-bound logs without colliding with prior evidence."""
     if (len(binding_sha256) != 64
             or any(char not in "0123456789abcdef" for char in binding_sha256)):
         raise ValueError("R221_EXECUTION_LOG_BINDING_DIGEST_INVALID")
-    prefix = f"attempt-007-{binding_sha256}"
+    prefix = ("attempt-001-" if op06 else "attempt-007-") + binding_sha256
     return log_root / f"{prefix}.stdout.log", log_root / f"{prefix}.stderr.log"
 
 
@@ -883,7 +890,7 @@ def _run_direct_modality_attempt(args: object) -> int:
         b12_synthetic_qualification_loader_scope,
         load_trusted_precall_binding,
         validate_mode_bound_release,
-        validate_trusted_precall_binding,
+        validate_qualification_candidate,
     )
     from .eg2_model_loader import (
         PINNED_EG2_MODEL_REVISION,
@@ -963,6 +970,11 @@ def _run_direct_modality_attempt(args: object) -> int:
             args.b12_qualification_binding, args.expected_b12_binding_sha256,
         )
         _validate_candidate_bound_b12_harness(b12_binding, source_digests["observer"])
+        if args.campaign_id == "vip-op06-b12" and (
+            b12_binding.release_id != record["task_id"] or b12_binding.attempt_id != record["attempt_id"]
+            or b12_binding.attempt_marker_path != str(Path(record["output_root"]).with_suffix(".marker"))
+        ):
+            raise ValueError("EG2_B12_QUALIFICATION_ATTEMPT_MISMATCH")
         if b12_binding.authority_binding_sha256 != args.expected_b12_authority_sha256:
             raise ValueError("EG2_B12_QUALIFICATION_AUTHORITY_DIGEST_MISMATCH")
     else:
@@ -1130,7 +1142,7 @@ def _run_direct_modality_attempt(args: object) -> int:
         "fixture_inventory_sha256": fixture_sha,
         "expected_coverage_sha256": video_identity.expected_coverage_sha256,
     }
-    validate_trusted_precall_binding(binding, expected_digest=release["binding_sha256"],
+    validate_qualification_candidate(binding, expected_digest=release["binding_sha256"],
                                      expected_values=live)
     expected_command = list(release["command"])
     if type(expected_command) is not list or any(not isinstance(part, str) for part in expected_command):
@@ -1158,7 +1170,7 @@ def _run_direct_modality_attempt(args: object) -> int:
         # trusted identity, source, artifact, profile, fixture and command check.
         # It deliberately precedes the model factory, qualification runner and
         # work-root creation.
-        preflight_path = Path(record["output_root"]).parent / f"attempt-007-preflight-result-{observed_commit}.json"
+        preflight_path = Path(record["output_root"]).parent / f"{record['attempt_id']}-preflight-result-{observed_commit}.json"
         if preflight_path.exists() or preflight_path.is_symlink():
             raise ValueError("R221_PREFLIGHT_RESULT_ALREADY_EXISTS")
         preflight = {
@@ -1267,7 +1279,7 @@ def _main() -> int:
         if (not all((args.precall_binding, args.expected_binding_sha256, args.execution_release))
                 or args.execution_mode not in {"preflight-only", "actual-qualification"}):
             raise ValueError("R221_MODE_BOUND_PRECALL_ARGUMENTS_REQUIRED")
-        if args.timeout_seconds != 60.0 or args.campaign_id != "vip07-r223-eg2-shared-retrieval-007":
+        if args.timeout_seconds != 60.0 or args.campaign_id not in {"vip07-r223-eg2-shared-retrieval-007", "vip-op06-b12"}:
             raise ValueError("R221_EXECUTION_CAMPAIGN_OR_TIMEOUT_MISMATCH")
         b12_args = (
             args.b12_qualification_binding,
@@ -1307,7 +1319,7 @@ def _main() -> int:
             )
             log_root = Path(args.work_root).parent
             log_root.mkdir(parents=True, exist_ok=True)
-            log_paths = _r221_execution_log_paths(log_root, args.expected_binding_sha256)
+            log_paths = _r221_execution_log_paths(log_root, args.expected_binding_sha256, op06=args.campaign_id == "vip-op06-b12")
             for log_path, content in zip(log_paths, (completed.stdout, completed.stderr), strict=True):
                 if log_path.exists() or log_path.is_symlink():
                     raise ValueError("R221_EXECUTION_LOG_ALREADY_EXISTS")

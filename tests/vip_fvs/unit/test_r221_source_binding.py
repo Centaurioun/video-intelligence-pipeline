@@ -400,3 +400,39 @@ def test_actual_direct_modality_loader_consumes_b12_claim_before_stub_constructo
             )
     assert mismatch_entries == []
     assert not Path(mismatch_binding.attempt_marker_path).exists()
+
+
+@pytest.mark.parametrize("field,limit", [("max_rss_bytes", 6 << 30), ("max_mps_bytes", 8 << 30),
+                                         ("max_scratch_bytes", 64 << 20), ("deadline_seconds", 60)])
+def test_b12_refuses_limits_above_grant(tmp_path, field, limit):
+    from dataclasses import replace
+    binding, *_ = _b12_binding_and_authority(tmp_path)
+    with pytest.raises(ValueError, match=field.upper()):
+        replace(binding, **{field: limit + 1})
+
+
+def test_timeout_preserves_partial_output_and_reaps_child(tmp_path):
+    import sys
+    from vip_fvs.eg2_qualification import run_with_process_watchdog
+    root = tmp_path / "evidence"
+    with pytest.raises(TimeoutError, match="EG2_WATCHDOG_PROCESS_TIMEOUT"):
+        run_with_process_watchdog([sys.executable, "-c", "import time; print('ready', flush=True); time.sleep(10)"],
+                                  timeout_seconds=0.5, work_root=root, campaign_id="vip-op06-b12")
+    assert (root / "stdout.partial.log").read_text().strip() == "ready"
+
+
+def test_op06_requires_exact_resource_grant_and_authority(tmp_path):
+    from dataclasses import replace
+    from vip_fvs.eg2_candidate_identity import _verify_b12_authority_binding_file
+    binding, authority, digest, _ = _b12_binding_and_authority(tmp_path)
+    current = replace(binding, release_id="VIP-OP06-B12", attempt_id="attempt-001")
+    with pytest.raises(ValueError, match="RESOURCE"):
+        replace(current, deadline_seconds=5)
+    payload = {**json.loads(authority.read_text()), "release_id": current.release_id,
+               "attempt_id": current.attempt_id, "max_rss_bytes": 128}
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    authority.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    with pytest.raises(ValueError, match="FIELD_MISMATCH"):
+        _verify_b12_authority_binding_file(binding=replace(current, authority_binding_sha256=digest),
+            authority_binding_path=authority, expected_trusted_binding_sha256=digest)

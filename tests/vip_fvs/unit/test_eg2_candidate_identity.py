@@ -1180,3 +1180,22 @@ def test_ordinary_build_binding_parser_is_closed_and_rejects_other_authority_sch
             '{"schema_id":"vip07.ordinary-v2-build-precall.v1",'
             '"schema_id":"vip07.ordinary-v2-build-precall.v1"}'
         )
+
+
+def test_op06_candidate_is_distinct_from_retired_attempt_and_never_grants_load():
+    from vip_fvs import eg2_candidate_identity as identity
+
+    record = _record()
+    record.update(task_id="VIP-OP06-B12", campaign_id="vip-op06-b12", attempt_id="attempt-001",
+                  output_root="/Users/yusuf/VIP-Workspace/evidence/vip_op06_b12/attempt-001")
+    record["command"][5:5] = ["--campaign-id", record["campaign_id"], "--work-root", record["output_root"]]
+    binding = identity.EG2CandidatePrecallBinding.from_mapping(record)
+    identity.validate_qualification_candidate(binding, expected_digest=binding.sha256, expected_values=record)
+    for field in ("task_id", "campaign_id", "attempt_id", "output_root"):
+        with pytest.raises(ValueError):
+            identity.EG2CandidatePrecallBinding.from_mapping({**record, field: _record()[field]})
+    for bad in ({}, {**record, "source_tree": "d" * 40}):
+        with pytest.raises(ValueError):
+            identity.validate_qualification_candidate(binding, expected_digest=binding.sha256, expected_values=bad)
+    with pytest.raises(ValueError, match="RETIRED"):
+        identity.validate_trusted_precall_binding(binding, expected_digest=binding.sha256, expected_values=record)
