@@ -121,6 +121,114 @@ def test_library_catalog_binds_published_generation(management, monkeypatch):
     assert catalog["generation"] == generation
 
 
+def _setup_catalog_bridge(management, monkeypatch, *, count=75):
+    import vip_fvs.personal_library_management as management_module
+    from vip_fvs.bridge import BridgeServer
+
+    service, folder = management
+    bridge = BridgeServer(object(), library_management=service)
+
+    def call(op, **args):
+        request = {
+            "protocol_version": 1,
+            "request_id": "test",
+            "operation": "library_" + op,
+            "arguments": args,
+        }
+        return json.loads(bridge.handle_line(json.dumps(request).encode()))
+
+    key = call("create", path=str(folder))["result"]["library_id"]
+    generation = "b" * 64
+    entries = tuple(
+        SimpleNamespace(
+            occurrence_id=f"occ-{idx:03d}",
+            source_revision_id=f"rev-{idx:03d}",
+            relative_path=f"clips/video_{idx:03d}.mp4",
+            sha256=f"{idx:064x}",
+        )
+        for idx in range(count)
+    )
+    manifest = SimpleNamespace(sha256=generation, included_occurrence_ids=tuple(e.occurrence_id for e in entries[:-1]))
+    inventory = SimpleNamespace(entries=entries)
+    monkeypatch.setattr(management_module, "completed_generation_with_inventory",
+                        lambda *_args: (manifest, object(), inventory))
+    return service, bridge, call, key, generation
+
+
+def test_library_catalog_pagination_and_targeted_occurrence_lookup(management, monkeypatch):
+    _, bridge, call, key, generation = _setup_catalog_bridge(management, monkeypatch)
+    try:
+        page = call("catalog", library_id=key, limit=10, offset=50)
+        assert page["status"] == "OK"
+        assert page["result"]["generation"] == generation
+        assert page["result"]["total"] == 75
+        assert page["result"]["offset"] == 50
+        assert [item["occurrence_id"] for item in page["result"]["items"]] == [f"occ-{i:03d}" for i in range(50, 60)]
+
+        targeted = call("catalog", library_id=key, occurrence_id="occ-074", limit=1, offset=0)
+        assert targeted["status"] == "OK"
+        assert targeted["result"]["generation"] == generation
+        assert targeted["result"]["total"] == 1
+        assert targeted["result"]["offset"] == 0
+        assert targeted["result"]["items"] == [{
+            "occurrence_id": "occ-074",
+            "source_revision_id": "rev-074",
+            "relative_path": "clips/video_074.mp4",
+            "source_sha256": f"{74:064x}",
+            "index_state": "EXCLUDED",
+        }]
+
+        indexed_hit = call("catalog", library_id=key, occurrence_id="occ-060", limit=1, offset=0)
+        assert indexed_hit["status"] == "OK"
+        assert indexed_hit["result"]["total"] == 1
+        assert indexed_hit["result"]["items"][0]["occurrence_id"] == "occ-060"
+        assert indexed_hit["result"]["items"][0]["index_state"] == "INDEXED"
+    finally:
+        bridge.close()
+
+
+def test_library_catalog_targeted_occurrence_missing_and_offset(management, monkeypatch):
+    _, bridge, call, key, generation = _setup_catalog_bridge(management, monkeypatch)
+    try:
+        missing = call("catalog", library_id=key, occurrence_id="occ-missing", limit=1, offset=0)
+        assert missing["status"] == "OK"
+        assert missing["result"]["generation"] == generation
+        assert missing["result"]["items"] == []
+        assert missing["result"]["total"] == 0
+        assert missing["result"]["offset"] == 0
+
+        past_offset = call("catalog", library_id=key, occurrence_id="occ-060", limit=1, offset=1)
+        assert past_offset["status"] == "OK"
+        assert past_offset["result"]["items"] == []
+        assert past_offset["result"]["total"] == 1
+        assert past_offset["result"]["offset"] == 1
+    finally:
+        bridge.close()
+
+
+def test_library_catalog_rejects_invalid_arguments_and_stays_off_mcp(management, monkeypatch):
+    service, bridge, call, key, _ = _setup_catalog_bridge(management, monkeypatch)
+    try:
+        for bad_args in (
+            {"occurrence_id": ""},
+            {"occurrence_id": "   "},
+            {"occurrence_id": None},
+            {"occurrence_id": 123},
+            {"occurrence_id": True},
+            {"occurrence_id": ["occ-060"]},
+            {"occurrence_id": "occ-060", "limit": 0},
+            {"occurrence_id": "occ-060", "limit": 101},
+            {"occurrence_id": "occ-060", "offset": -1},
+        ):
+            resp = call("catalog", library_id=key, **bad_args)
+            assert resp["status"] == "ERROR"
+            assert resp["error_code"] == "BRIDGE_ARGUMENTS_INVALID"
+
+        assert "library_catalog" not in service.mcp_handlers(frozenset({key}))
+    finally:
+        bridge.close()
+
+
 def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
     from vip_fvs import mcp_server
     import vip_fvs.personal_library_management as management_module
@@ -143,3 +251,114 @@ def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
     result = handlers["library_search"](library_id=key, query="dance")
     assert result == {"status": "OK", "hits": []}
     assert captured == {"library_id": key, "query": "dance", "top_k": 10}
+
+
+def _status_pair(service, key):
+    desktop_status = service.desktop("library_status", {"library_id": key})
+    mcp_status = service.mcp_handlers(frozenset({key}))["library_status"](library_id=key)
+    return desktop_status, mcp_status
+
+
+def test_library_status_masks_pre_unit_totals_and_emits_error_code_for_desktop_and_mcp(management):
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+
+    # IDLE omits error_code and reports total == 0
+    for status in _status_pair(service, key):
+        assert status["state"] == "IDLE"
+        assert status["completed"] == 0
+        assert status["total"] == 0
+        assert "error_code" not in status
+
+    # Pre-unit FAILED with persisted error_code masks placeholder total to 0 and emits error_code
+    failed_prep = service.jobs.begin_preparation(key)
+    service.jobs.transition(failed_prep.job_id, "FAILED", error_code="DECODE_TIMEOUT")
+    for status in _status_pair(service, key):
+        assert status["state"] == "FAILED"
+        assert status["job_id"] == failed_prep.job_id
+        assert status["completed"] == 0
+        assert status["total"] == 0
+        assert status["error_code"] == "DECODE_TIMEOUT"
+
+    # Pre-unit CANCELLED via library_cancel masks placeholder total to 0 and omits error_code
+    cancelled_prep = service.jobs.begin_preparation(key)
+    cancel_reply = service.desktop("library_cancel", {"library_id": key, "job_id": cancelled_prep.job_id})
+    assert cancel_reply["state"] == "CANCELLED"
+    for status in _status_pair(service, key):
+        assert status["state"] == "CANCELLED"
+        assert status["job_id"] == cancelled_prep.job_id
+        assert status["completed"] == 0
+        assert status["total"] == 0
+        assert "error_code" not in status
+
+    # Pre-unit INTERRUPTED_UNCERTAIN masks placeholder total to 0 and emits LIVE_OWNERSHIP_UNCONFIRMED
+    interrupted_prep = service.jobs.begin_preparation(key)
+    service.jobs.transition(interrupted_prep.job_id, "INTERRUPTED_UNCERTAIN")
+    for status in _status_pair(service, key):
+        assert status["state"] == "INTERRUPTED_UNCERTAIN"
+        assert status["job_id"] == interrupted_prep.job_id
+        assert status["completed"] == 0
+        assert status["total"] == 0
+        assert status["error_code"] == "LIVE_OWNERSHIP_UNCONFIRMED"
+
+
+def test_library_status_preserves_genuine_one_unit_total_and_omits_none_error_code(management):
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+
+    # Genuine 1-unit post-preparation job that fails preserves total == 1 and emits error_code
+    prep = service.jobs.begin_preparation(key)
+    queued = service.jobs.finish_preparation(prep.job_id, prep.execution_id, ("a" * 64,))
+    service.jobs.transition(queued.job_id, "RUNNING", execution_id="exec-1")
+    service.jobs.transition(queued.job_id, "FAILED", error_code="MODEL_EXECUTION_FAILED")
+    for status in _status_pair(service, key):
+        assert status["state"] == "FAILED"
+        assert status["job_id"] == queued.job_id
+        assert status["completed"] == 0
+        assert status["total"] == 1
+        assert status["error_code"] == "MODEL_EXECUTION_FAILED"
+
+    # Genuine 1-unit post-preparation job that fails with error_code=None preserves total == 1 and omits error_code
+    clean_job = service.jobs.create_job(key, unit_ids=("b" * 64,))
+    service.jobs.transition(clean_job.job_id, "RUNNING", execution_id="exec-2")
+    service.jobs.transition(clean_job.job_id, "FAILED", error_code=None)
+    for status in _status_pair(service, key):
+        assert status["state"] == "FAILED"
+        assert status["job_id"] == clean_job.job_id
+        assert status["completed"] == 0
+        assert status["total"] == 1
+        assert "error_code" not in status
+
+
+def test_delivery_service_library_status_reads_latest_job_once(tmp_path, monkeypatch):
+    from vip_fvs.personal_delivery import DeliveryService
+
+    state = tmp_path / "state"
+    state.mkdir()
+    folder = tmp_path / "generated"
+    folder.mkdir()
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    try:
+        service = DeliveryService(state, registry, jobs, client=None, allowed=folder, desktop=True)
+        key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+        prep = jobs.begin_preparation(key)
+        jobs.transition(prep.job_id, "FAILED", error_code="STAGING_EXHAUSTED")
+
+        latest_calls = []
+        original_latest = jobs.latest
+
+        def counted_latest(library_id):
+            latest_calls.append(library_id)
+            return original_latest(library_id)
+
+        monkeypatch.setattr(jobs, "latest", counted_latest)
+        status = service.desktop("library_status", {"library_id": key})
+        assert status["state"] == "FAILED"
+        assert status["total"] == 0
+        assert status["completed"] == 0
+        assert status["error_code"] == "STAGING_EXHAUSTED"
+        assert latest_calls == [key]
+    finally:
+        registry.close()
+        jobs.close()

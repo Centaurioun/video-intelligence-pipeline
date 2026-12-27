@@ -72,6 +72,29 @@ extension PersonalLibraryManagementTests {
         XCTAssertNotNil(BridgeOperation(rawValue: "library_playback"))
     }
 
+    func testAcceptsZeroPreUnitTotalsAndFormatsErrorCodeInSummary() throws {
+        let cases: [(state: String, errorCode: String?, expectedSummary: String)] = [
+            ("FAILED", "DECODE_TIMEOUT", "Decode Timeout"),
+            ("CANCELLED", nil, "Cancelled"),
+            ("INTERRUPTED_UNCERTAIN", "LIVE_OWNERSHIP_UNCONFIRMED", "Live Ownership Unconfirmed"),
+        ]
+        for testCase in cases {
+            let errorField = testCase.errorCode.map { #","error_code":"\#($0)""# } ?? ""
+            let payload = #"{"status":"OK","library_id":"a","state":"\#(testCase.state)","job_id":"j","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true\#(errorField)}"#
+            let reply = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(payload.utf8))
+            try reply.validateStatus(for: "a")
+            XCTAssertTrue(reply.summary.contains(testCase.expectedSummary), "Expected \(testCase.expectedSummary) in \(reply.summary)")
+        }
+    }
+
+    func testRejectsZeroTotalForPostPreparationStates() throws {
+        for state in ["QUEUED", "RUNNING", "CANCELLING", "COMPLETE"] {
+            let payload = #"{"status":"OK","library_id":"a","state":"\#(state)","job_id":"j","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#
+            let reply = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(payload.utf8))
+            XCTAssertThrowsError(try reply.validateStatus(for: "a"), "Expected \(state) with total == 0 to fail validation")
+        }
+    }
+
     func testPlaybackControllerMapsContiguousMultiSegmentSourceTimes() {
         let seg1 = PlaybackSegmentMapping(
             isEmpty: false,
@@ -400,5 +423,30 @@ extension PersonalLibraryManagementTests {
         } catch {
             XCTAssertEqual(model.personalCollectionError, personalLibraryErrorMessage(BridgeError.invalidArguments))
         }
+    }
+
+    func testManagedLibraryHitDecodesAndSerializesExactSearchReceipt() throws {
+        let receipt = "sr-0123456789abcdef0123456789abcdef0123456789abcdef"
+        let withReceipt = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"fp-1","score":0.9,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30,"search_receipt":"\(receipt)"}
+        """.utf8))
+        XCTAssertEqual(withReceipt.search_receipt, receipt)
+
+        let argsWithReceipt = personalCollectionAddWindowArguments(
+            collectionID: "col-1", libraryID: "lib-1", generationID: "gen-1", hit: withReceipt
+        )
+        let hitPayload = try XCTUnwrap(argsWithReceipt["hit"] as? [String: Any])
+        XCTAssertEqual(hitPayload["search_receipt"] as? String, receipt)
+
+        let withoutReceipt = try JSONDecoder().decode(ManagedLibraryReply.Hit.self, from: Data("""
+        {"occurrence_id":"occ-1","window_fingerprint":"fp-1","score":0.9,"start_pts":10,"end_pts_exclusive":20,"timebase_num":1,"timebase_den":30}
+        """.utf8))
+        XCTAssertNil(withoutReceipt.search_receipt)
+
+        let argsWithoutReceipt = personalCollectionAddWindowArguments(
+            collectionID: "col-1", libraryID: "lib-1", generationID: "gen-1", hit: withoutReceipt
+        )
+        let omittedPayload = try XCTUnwrap(argsWithoutReceipt["hit"] as? [String: Any])
+        XCTAssertNil(omittedPayload["search_receipt"])
     }
 }
