@@ -263,26 +263,15 @@ def _load_accessible_library_identity(service: object, library: object) -> objec
     return identity
 
 
-def _select_unique_revision_candidate(
-    raw_matches: list[tuple[str, str, str]],
-) -> tuple[str, str, str]:
-    candidates: dict[tuple[str, str], str] = {}
-    for library_id, wf, rev in raw_matches:
-        candidates.setdefault((library_id, rev), wf)
-    if len(candidates) != 1:
-        raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
-    (library_id, rev), wf = next(iter(candidates.items()))
-    return library_id, wf, rev
-
-
-def _select_unique_unscoped_candidate(
-    raw_matches: list[tuple[str, str, str]], *, exact_window: bool
-) -> tuple[str, str, str]:
-    if not exact_window:
-        return _select_unique_revision_candidate(raw_matches)
-    if len(raw_matches) != 1:
-        raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
-    return raw_matches[0]
+def _dedup_library_matches(
+    library_id: str, matches: list[tuple[str, str]], *, exact_window: bool
+) -> list[tuple[str, str, str]]:
+    if exact_window:
+        return [(library_id, wf, rev) for wf, rev in matches]
+    by_rev: dict[str, str] = {}
+    for wf, rev in matches:
+        by_rev.setdefault(rev, wf)
+    return [(library_id, wf, rev) for rev, wf in by_rev.items()]
 
 
 def _collect_library_matches(
@@ -291,21 +280,21 @@ def _collect_library_matches(
     identity = _load_accessible_library_identity(service, library)
     if identity is None:
         return []
-    return [
-        (library.library_id, wf, rev)
-        for wf, rev in _matching_window_bindings(identity, query)
-    ]
+    matches = _matching_window_bindings(identity, query)
+    return _dedup_library_matches(
+        library.library_id, matches, exact_window=query.window_fingerprint is not None
+    )
 
 
 def resolve_unscoped_playback_candidate(
     service: object, query: _SourceIdentityQuery
 ) -> _PlaybackTargetQuery:
-    raw_matches: list[tuple[str, str, str]] = []
+    candidates: list[tuple[str, str, str]] = []
     for library in service.registry.libraries():
-        raw_matches.extend(_collect_library_matches(service, library, query))
-    library_id, wf, rev = _select_unique_unscoped_candidate(
-        raw_matches, exact_window=query.window_fingerprint is not None
-    )
+        candidates.extend(_collect_library_matches(service, library, query))
+    if len(candidates) != 1:
+        raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
+    library_id, wf, rev = candidates[0]
     return _PlaybackTargetQuery(
         library_id=library_id,
         occurrence_id=query.occurrence_id,
@@ -361,6 +350,14 @@ def _authorized_seek_response(hit: object) -> dict:
     }
 
 
+def _assert_hit_coordinates_match(hit: object, window: dict) -> None:
+    keys = ("stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den")
+    verified = tuple(window.get(key) for key in keys)
+    actual = tuple(getattr(hit, key, None) for key in keys)
+    if not all(type(value) is int for value in verified) or actual != verified:
+        raise ValueError("WINDOW_TIMING_MISMATCH")
+
+
 def build_collection_seek_response(
     workspace: object, collection_id: str, selection_id: str
 ) -> dict:
@@ -380,6 +377,7 @@ def build_collection_seek_response(
                 expected_source_sha256=hit.source_sha256,
             )
         )
+        _assert_hit_coordinates_match(hit, target.window)
         _verify_pinned_source_metadata(target.root, target.window, target.entry)
         return _authorized_seek_response(hit)
     except (OSError, RuntimeError, TypeError, ValueError, KeyError):
