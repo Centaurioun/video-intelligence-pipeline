@@ -1,13 +1,22 @@
-"""Unit tests for MultiSourceRunJournal UNCHANGED batching and PENDING rewrite elision."""
+"""Unit tests for MultiSourceRunJournal UNCHANGED batching and transition sidecar recovery."""
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
-from vip_fvs.multi_source_recovery import MultiSourceRunJournal, SCHEMA, start_or_resume
+from vip_fvs.multi_source_recovery import (
+    JournalRefusal,
+    MultiSourceRunJournal,
+    SCHEMA,
+    SIDECAR_SCHEMA,
+    start_or_resume,
+)
 
 
 class _Entry:
@@ -46,6 +55,16 @@ def _count_persists(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     return calls
 
 
+def _canonical_bytes(value: object) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def _signed_sidecar_line(body: dict[str, object]) -> bytes:
+    payload = dict(body)
+    payload["checksum"] = hashlib.sha256(_canonical_bytes(body)).hexdigest()
+    return _canonical_bytes(payload) + b"\n"
+
+
 def test_unchanged_batch_persists_once_for_1000_videos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     entries = _make_entries("vid", 1000)
     old = _Manifest("old-1000", *entries)
@@ -60,13 +79,14 @@ def test_unchanged_batch_persists_once_for_1000_videos(tmp_path: Path, monkeypat
     journal.run(lambda e: index_calls.append(str(e.source_path)), lambda loc: remove_calls.append(loc))
 
     assert len(persist_calls) == 1
+    assert not journal.transition_log_path.exists()
     assert index_calls == []
     assert remove_calls == []
     assert all(op.state == "COMPLETE" and op.error is None for op in journal.operations)
 
     # Verify canonical JSON schema and bytes on disk
     raw_bytes = path.read_bytes()
-    assert raw_bytes == json.dumps(journal.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    assert raw_bytes == _canonical_bytes(journal.to_dict())
     parsed = json.loads(raw_bytes.decode("utf-8"))
     assert parsed["schema"] == SCHEMA
     assert len(parsed["operations"]) == 1000
@@ -198,4 +218,150 @@ def test_failed_and_deferred_replay_persists_pending_before_callback(tmp_path: P
     assert observed_disk_states_in_callback["A"] == ("PENDING", None)
     assert observed_disk_states_in_callback["added"] == ("PENDING", None)
     assert observed_disk_states_in_callback["gone"] == ("PENDING", None)
+    assert not reloaded.transition_log_path.exists()
     assert all(op.state == "COMPLETE" and op.error is None for op in reloaded.operations)
+
+
+@pytest.mark.parametrize(
+    "malformed_state",
+    [
+        pytest.param(["COMPLETE"], id="array"),
+        pytest.param({"state": "COMPLETE"}, id="object"),
+        pytest.param(None, id="null"),
+        pytest.param(123, id="number"),
+        pytest.param(True, id="boolean"),
+    ],
+)
+def test_malformed_sidecar_state_types_fail_closed_with_journal_refusal(
+    tmp_path: Path, malformed_state: object
+) -> None:
+    entries = _make_entries("item", 2)
+    old = _Manifest("empty")
+    new = _Manifest("two", *entries)
+    path = tmp_path / "journal.json"
+    journal = start_or_resume(path, old, new, generation_id="g1", space_id="s1")
+
+    header = _signed_sidecar_line(
+        {
+            "kind": "header",
+            "schema": SIDECAR_SCHEMA,
+            "previous_manifest_digest": old.manifest_digest,
+            "current_manifest_digest": new.manifest_digest,
+            "generation_id": "g1",
+            "space_id": "s1",
+        }
+    )
+    transition = _signed_sidecar_line(
+        {
+            "kind": "transition",
+            "operation_id": journal.operations[0].operation_id,
+            "state": malformed_state,
+            "error": None,
+        }
+    )
+    journal.transition_log_path.write_bytes(header + transition)
+
+    with pytest.raises(JournalRefusal, match="invalid transition state"):
+        start_or_resume(path, old, new, generation_id="g1", space_id="s1")
+
+
+_ABRUPT_EXIT_CODE = 99
+_ABRUPT_EXIT_CHILD_SCRIPT = """
+import hashlib
+import os
+from pathlib import Path
+import sys
+
+from vip_fvs.multi_source_recovery import start_or_resume
+
+
+class _Entry:
+    def __init__(self, locator: str, digest: str, revision: str):
+        self.source_path = Path(locator)
+        self.source_sha256 = digest
+        self.revision_id = revision
+
+
+class _Manifest:
+    def __init__(self, label: str, *entries: _Entry):
+        self.entries = tuple(entries)
+        self.manifest_digest = hashlib.sha256(label.encode("utf-8")).hexdigest()
+
+
+entries = [
+    _Entry(
+        f"/archive/abrupt_{idx:04d}.mp4",
+        hashlib.sha256(f"abrupt:{idx}".encode("utf-8")).hexdigest(),
+        f"r1:{idx}",
+    )
+    for idx in range(6)
+]
+old = _Manifest("empty")
+new = _Manifest("abrupt-6", *entries)
+journal = start_or_resume(Path(sys.argv[1]), old, new, generation_id="g1", space_id="s1")
+seen = 0
+
+
+def index_then_abort(_entry: _Entry) -> str:
+    global seen
+    seen += 1
+    if seen == 4:
+        os._exit(99)
+    return "INDEXED"
+
+
+journal.run(index_then_abort, lambda _loc: None)
+"""
+
+
+def _run_abrupt_exit_child(journal_path: Path) -> subprocess.CompletedProcess[str]:
+    repo_root = Path(__file__).resolve().parents[3]
+    env = os.environ.copy()
+    pythonpath_parts = [str(repo_root), str(repo_root / "src"), str(repo_root / "experiments")]
+    existing = env.get("PYTHONPATH")
+    if existing:
+        pythonpath_parts.append(existing)
+    env["PYTHONPATH"] = os.pathsep.join(pythonpath_parts)
+    return subprocess.run(
+        [sys.executable, "-c", _ABRUPT_EXIT_CHILD_SCRIPT, str(journal_path)],
+        env=env,
+        timeout=15,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+def _op_states(journal: MultiSourceRunJournal) -> list[str]:
+    return [op.state for op in journal.operations]
+
+
+def test_abrupt_process_exit_preserves_transition_log_and_resumes_cleanly(tmp_path: Path) -> None:
+    """Verify abrupt process termination (os._exit) leaves committed transitions that replay cleanly."""
+    entries = _make_entries("abrupt", 6)
+    old = _Manifest("empty")
+    new = _Manifest("abrupt-6", *entries)
+    path = tmp_path / "journal.json"
+
+    proc = _run_abrupt_exit_child(path)
+    assert proc.returncode == _ABRUPT_EXIT_CODE, proc.stderr
+
+    sidecar = path.with_name(f"{path.name}.transitions.ndjson")
+    assert sidecar.exists()
+
+    snapshot = json.loads(path.read_text(encoding="utf-8"))
+    assert [op["state"] for op in snapshot["operations"]] == ["PENDING"] * 6
+
+    resumed = start_or_resume(path, old, new, generation_id="g1", space_id="s1")
+    assert _op_states(resumed) == ["COMPLETE"] * 3 + ["PENDING"] * 3
+
+    replayed_locators: list[str] = []
+
+    def record_index(entry: _Entry) -> str:
+        replayed_locators.append(str(entry.source_path))
+        return "INDEXED"
+
+    resumed.run(record_index, lambda _loc: None)
+    assert replayed_locators == [str(e.source_path) for e in entries[3:]]
+    assert not sidecar.exists()
+    assert _op_states(resumed) == ["COMPLETE"] * 6

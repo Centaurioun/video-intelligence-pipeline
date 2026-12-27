@@ -241,7 +241,8 @@ def test_prepare_real_cli_scopes_unbounded_probe_to_explicit_local_opt_in(
         capture=lambda *a, **k: store_calls.append("capture"),
         load_verified_snapshot=lambda snapshot_id: store_calls.append(("load", snapshot_id)) or snapshot,
     ))
-    monkeypatch.setattr(cli, "_real_runtime", lambda _args: runtime)
+    monkeypatch.setattr(cli, "_validate_real_model_space", lambda _args: (object(), runtime.semantic_space))
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args, **_kwargs: runtime)
     monkeypatch.setattr("persistent_local_index.model_space.semantic_space_id", lambda _space: "space-test")
 
     class CapturedRequest(Exception):
@@ -273,6 +274,57 @@ def test_prepare_real_cli_scopes_unbounded_probe_to_explicit_local_opt_in(
     )
     assert observed["request"].preverified_snapshot is snapshot
     assert store_calls == [("load", "1" * 32)]
+
+
+def test_prepare_real_rejects_mismatched_semantic_space_before_opening_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+    from vip_fvs import cli
+    from vip_fvs.pilot_authorization import PilotAuthorizationError
+
+    authorization = SimpleNamespace(
+        source_sha256="a" * 64, authorization_id="authorization-test",
+        source_revision_id="revision-test", selected_stream_index=0,
+    )
+    snapshot = SimpleNamespace(
+        snapshot_path=tmp_path / "snapshot.mp4", sha256="a" * 64,
+        source_locator=str((tmp_path / "source.mp4").absolute()),
+        authorization_id="authorization-test", source_revision_id="revision-test",
+    )
+    space = SimpleNamespace(
+        model_identity="model", frozen_revision="a" * 40, weights_sha256="b" * 64,
+    )
+    monkeypatch.setattr("vip_fvs.pilot_authorization.load_pilot_authorization", lambda _path: authorization)
+
+    def _check_auth(*_args, **kwargs):
+        if kwargs.get("semantic_space_id") is not None:
+            raise PilotAuthorizationError("SEMANTIC_SPACE_ID_MISMATCH")
+
+    monkeypatch.setattr("vip_fvs.pilot_authorization.require_prepare_authorization", _check_auth)
+    monkeypatch.setattr("vip_fvs.source_snapshot.SourceSnapshotStore", lambda *a, **kwargs: SimpleNamespace(
+        load_verified_snapshot=lambda _snapshot_id: snapshot,
+    ))
+    monkeypatch.setattr(cli, "_validate_real_model_space", lambda _args: (object(), space))
+    monkeypatch.setattr("persistent_local_index.model_space.semantic_space_id", lambda _space: "wrong-space")
+
+    runtime_calls = []
+    monkeypatch.setattr(cli, "_real_runtime", lambda *a, **k: runtime_calls.append(True))
+
+    args = cli._parser().parse_args([
+        "prepare-real", "--source", str(tmp_path / "source.mp4"), "--query", "query",
+        "--index-root", str(tmp_path / "index"), "--output-root", str(tmp_path / "out"),
+        "--run-dir", str(tmp_path / "run"), "--source-revision-id", "revision-test",
+        "--attempt-id", "attempt-test", "--pilot-authorization", str(tmp_path / "auth.json"),
+        "--model-root", str(tmp_path / "model"), "--model-identity", "model",
+        "--model-revision", "a" * 40, "--weights-sha256", "b" * 64,
+        "--probe-executable", "/usr/bin/ffprobe", "--source-snapshot-root", str(tmp_path / "snapshots"),
+        "--preverified-snapshot-id", "1" * 32,
+        "--max-source-bytes", "1000000", "--max-store-bytes", "2000000",
+    ])
+    with pytest.raises(SystemExit, match="PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:SEMANTIC_SPACE_ID_MISMATCH"):
+        cli._prepare_real(args)
+    assert runtime_calls == []
 
 
 def test_unbounded_local_pilot_requires_reused_snapshot_id(tmp_path: Path) -> None:
