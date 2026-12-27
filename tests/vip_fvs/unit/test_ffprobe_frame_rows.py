@@ -307,3 +307,34 @@ def test_real_ffprobe_merged_payload_exposes_all_presentation_rows(tmp_path):
     service_rows = _frame_presentation_pts(_probe(tmp_path, payload))
     assert len(service_rows) == 60
     assert service_rows == tuple(sorted(row["best_effort_timestamp"] for row in frame_rows))
+
+
+def test_projected_ffprobe_payload_preserves_duplicate_pts_under_legacy_and_ffprobe9_layouts(tmp_path):
+    projected_frames = [
+        {"stream_index": 0, "best_effort_timestamp": 0, "pts": 0, "pkt_pts": 0, "pkt_dts": 0},
+        {"stream_index": 0, "best_effort_timestamp": 1000, "pts": 1000, "pkt_pts": 1000, "pkt_dts": 1000},
+        {"stream_index": 0, "best_effort_timestamp": 1000, "pts": 1000, "pkt_pts": 1000, "pkt_dts": 1000},
+        {"stream_index": 0, "best_effort_timestamp": 2000, "pts": 2000, "pkt_pts": 2000, "pkt_dts": 2000},
+    ]
+    projected_packets = [
+        {"stream_index": 0, "pts": 0, "dts": 0},
+        {"stream_index": 0, "pts": 1000, "dts": 1000},
+    ]
+    common = {
+        "streams": [{
+            "index": 0, "codec_type": "video", "time_base": "1/1000", "duration_ts": 3000,
+            "avg_frame_rate": "30/1", "r_frame_rate": "30/1", "nb_frames": "4",
+            "codec_name": "h264", "width": 1920, "height": 1080,
+        }],
+        "format": {"format_name": "mov,mp4", "duration": "3.0", "size": "1024", "bit_rate": "2730"},
+    }
+    legacy_payload = {**common, "frames": projected_frames, "packets": projected_packets}
+    ffprobe9_payload = {**common, "packets_and_frames": _merged(projected_frames, projected_packets)}
+
+    for payload in (legacy_payload, ffprobe9_payload):
+        assert len(normalized_frame_rows(payload)) == 4
+        assert len(normalized_packet_rows(payload)) == 2
+        assert _frame_presentation_pts(_probe(tmp_path, payload)) == (0, 1000, 1000, 2000)
+        evidence_path, digest = _evidence_file(tmp_path, payload)
+        _, verified_pts = _evidence_facts(evidence_path, digest, selected_stream=0)
+        assert verified_pts == (0, 0, 1000, 1000, 1000, 2000)

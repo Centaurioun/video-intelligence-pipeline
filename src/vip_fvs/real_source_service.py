@@ -41,6 +41,7 @@ from .real_source_probe import (DEFAULT_PROBE_TIMEOUT_SECONDS, RealSourceProbeBi
 from .refinement_adapter import refine_retrieval_candidate
 from .review_bundle import ReviewBundle, save_review_bundle
 from .source_snapshot import SourceSnapshotStore, VerifiedSourceSnapshot
+from ._streaming_digest import stream_file_sha256
 
 
 @dataclass(frozen=True)
@@ -141,7 +142,7 @@ def resume_multi_source_reconciliation(
 
 
 def _source_sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return stream_file_sha256(path)[1]
 
 
 def _refinement_id_filename(value: Any) -> str:

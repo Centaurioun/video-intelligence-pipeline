@@ -6,11 +6,17 @@ loading a model, or contacting a provider.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 from pathlib import Path
+import sys
+import tracemalloc
 
 import pytest
 
+from vip_fvs._streaming_digest import STREAMING_DIGEST_CHUNK_BYTES, stream_file_sha256
+from vip_fvs.real_source_probe import PROBE_SHOW_ENTRIES, assert_source_unchanged
 from vip_fvs.source_adapter import ProbeFailure, probe_real_source
 
 
@@ -153,3 +159,167 @@ def test_real_probe_fails_closed_when_no_video_stream_is_eligible(tmp_path):
             source, executable=tmp_path / "ffprobe", source_revision_id="rev-no-video", policy_identity="policy-no-video",
             runner=_completed_probe(payload),
         )
+
+
+def _write_large_fixture(path: Path, size_mib: int) -> str:
+    chunk = (b"VIPFVS01" * (1024 * 128))
+    digest = hashlib.sha256()
+    with path.open("wb") as handle:
+        for index in range(size_mib):
+            block = bytes([index % 251]) + chunk[1:]
+            handle.write(block)
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _flip_single_byte(path: Path, offset: int = 0) -> None:
+    with path.open("r+b") as handle:
+        handle.seek(offset)
+        byte = handle.read(1)
+        handle.seek(offset)
+        handle.write(bytes([byte[0] ^ 0xFF]))
+
+
+def test_stream_file_sha256_matches_hashlib_across_chunk_boundaries(tmp_path):
+    fixture = tmp_path / "multi-chunk.bin"
+    expected_sha = _write_large_fixture(fixture, size_mib=3)
+
+    byte_count, digest = stream_file_sha256(fixture)
+
+    assert STREAMING_DIGEST_CHUNK_BYTES == 1024 * 1024
+    assert byte_count == 3 * 1024 * 1024
+    assert digest == expected_sha
+    with pytest.raises(ValueError, match="chunk_size"):
+        stream_file_sha256(fixture, chunk_size=0)
+
+
+def test_real_probe_passes_contract_show_entries_projection(tmp_path):
+    source = _synthetic_source(tmp_path)
+    observed = {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/600"}], "format": {}}
+    calls: list[list[str]] = []
+
+    def runner(argv, **kwargs):
+        calls.append(list(argv))
+        return _completed_probe(observed)(argv, **kwargs)
+
+    probe_real_source(
+        source, executable=tmp_path / "ffprobe", source_revision_id="rev-entries",
+        policy_identity="policy-entries", runner=runner,
+    )
+
+    argv = calls[0]
+    assert "-show_entries" in argv
+    entries_value = argv[argv.index("-show_entries") + 1]
+    assert entries_value == PROBE_SHOW_ENTRIES
+    for token in (
+        "stream=index,codec_type,time_base,duration_ts,avg_frame_rate,r_frame_rate,nb_frames,codec_name,width,height",
+        "format=format_name,duration,size,bit_rate",
+        "frame=stream_index,best_effort_timestamp,pts,pkt_pts,pkt_dts",
+        "packet=stream_index,pts,dts",
+    ):
+        assert token in entries_value
+
+
+def test_real_probe_single_byte_toctou_between_pre_and_post_probe_refuses(tmp_path):
+    source = _synthetic_source(tmp_path)
+    observed = {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/600"}]}
+
+    def mutating_runner(argv, **kwargs):
+        _flip_single_byte(source, offset=5)
+        return _completed_probe(observed)(argv, **kwargs)
+
+    with pytest.raises(ProbeFailure, match="SOURCE_DIGEST_MISMATCH"):
+        probe_real_source(
+            source, executable=tmp_path / "ffprobe", source_revision_id="rev-toctou",
+            policy_identity="policy-toctou", runner=mutating_runner,
+        )
+
+
+def test_real_probe_single_byte_toctou_after_probe_refuses_in_assert_unchanged(tmp_path):
+    source = _synthetic_source(tmp_path)
+    observed = {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/600"}]}
+    binding = probe_real_source(
+        source, executable=tmp_path / "ffprobe", source_revision_id="rev-toctou-after",
+        policy_identity="policy-toctou-after", runner=_completed_probe(observed),
+    )
+
+    _flip_single_byte(source, offset=0)
+    with pytest.raises(ProbeFailure, match="SOURCE_DIGEST_MISMATCH"):
+        assert_source_unchanged(binding)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="executable script double requires POSIX")
+def test_real_probe_spools_subprocess_stdout_to_disk_and_cleans_staging(tmp_path):
+    source = _synthetic_source(tmp_path)
+    payload = {
+        "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
+        "format": {"format_name": "mp4"},
+        "packets_and_frames": [
+            {"type": "packet", "stream_index": 0, "pts": 0, "dts": 0},
+            {"type": "frame", "stream_index": 0, "best_effort_timestamp": 0, "pts": 0},
+        ],
+    }
+    executable = tmp_path / "fake-ffprobe"
+    executable.write_text(
+        f"#!{sys.executable}\nimport json, sys\nsys.stdout.write({json.dumps(json.dumps(payload))})\n",
+        encoding="utf-8",
+    )
+    executable.chmod(0o700)
+    run_dir = tmp_path / "run"
+
+    binding = probe_real_source(
+        source, executable=executable, source_revision_id="rev-spool",
+        policy_identity="policy-spool", run_dir=run_dir,
+    )
+
+    assert binding.ffprobe_json == payload
+    assert Path(binding.raw_probe_artifact_ref).is_file()
+    assert json.loads(Path(binding.raw_probe_artifact_ref).read_text(encoding="utf-8")) == payload
+    assert not list((run_dir / "probe").glob(".probe-raw.*.tmp"))
+
+    # Idempotent re-probe with same run_dir succeeds without overwriting.
+    second = probe_real_source(
+        source, executable=executable, source_revision_id="rev-spool",
+        policy_identity="policy-spool", run_dir=run_dir,
+    )
+    assert second.probe_digest == binding.probe_digest
+
+
+@pytest.mark.skipif(os.name != "posix", reason="executable script double requires POSIX")
+def test_real_probe_cleans_staged_file_on_subprocess_failure(tmp_path):
+    source = _synthetic_source(tmp_path)
+    executable = tmp_path / "failing-ffprobe"
+    executable.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(2)\n", encoding="utf-8")
+    executable.chmod(0o700)
+    run_dir = tmp_path / "failed-run"
+
+    with pytest.raises(ProbeFailure, match="PROBE_NONZERO_EXIT"):
+        probe_real_source(
+            source, executable=executable, source_revision_id="rev-fail",
+            policy_identity="policy-fail", run_dir=run_dir,
+        )
+    assert not run_dir.exists()
+
+
+def test_real_probe_tracemalloc_heap_stays_bounded_on_multi_mb_source(tmp_path):
+    source = tmp_path / "large-synthetic-source.mp4"
+    expected_sha = _write_large_fixture(source, size_mib=12)
+    observed = {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "format": {}}
+
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        binding = probe_real_source(
+            source, executable=tmp_path / "ffprobe", source_revision_id="rev-mem",
+            policy_identity="policy-mem", run_dir=tmp_path / "run",
+            runner=_completed_probe(observed),
+        )
+        assert_source_unchanged(binding)
+        _, peak_bytes = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert binding.source_sha256 == expected_sha
+    assert binding.source_byte_count == 12 * 1024 * 1024
+    # Streaming 1 MiB chunks must keep peak Python heap well below the 12 MiB file size.
+    assert peak_bytes < 4 * 1024 * 1024

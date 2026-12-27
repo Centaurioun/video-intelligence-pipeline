@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 import tempfile
+import tracemalloc
 from dataclasses import replace
 
 import pytest
@@ -255,3 +256,71 @@ def test_expired_authorization_refuses_before_source_probe(monkeypatch, tmp_path
             ffprobe_executable=ffprobe, ffmpeg_executable=ffmpeg,
         )
     assert runner.calls == []
+
+
+def test_render_preview_single_byte_toctou_during_ffmpeg_refuses(monkeypatch, tmp_path: Path):
+    artifacts = _plan(monkeypatch)
+    source, output = tmp_path / "source.mp4", tmp_path / "previews"
+    source.write_bytes((Path(tempfile.gettempdir()) / "vip-fvs-v3-plan-fixture.mp4").read_bytes())
+    ffprobe, ffmpeg = tmp_path / "ffprobe", tmp_path / "ffmpeg"
+    ffprobe.write_bytes(b"probe-tool"); ffmpeg.write_bytes(b"ffmpeg-tool")
+
+    class MutatingRunner(Runner):
+        def __call__(self, argv, **kwargs):
+            result = super().__call__(argv, **kwargs)
+            if argv[0].endswith("ffmpeg"):
+                with source.open("r+b") as handle:
+                    first = handle.read(1)
+                    handle.seek(0)
+                    handle.write(bytes([first[0] ^ 0xFF]))
+            return result
+
+    with pytest.raises(PreviewRefusal, match="SOURCE_DIGEST_MISMATCH"):
+        LocalPreviewAdapter(runner=MutatingRunner()).render_preview(
+            artifacts, authorization=_auth(artifacts, source, output), source_path=source,
+            output_root=output, ffprobe_executable=ffprobe, ffmpeg_executable=ffmpeg,
+        )
+
+
+def test_render_preview_tracemalloc_heap_stays_bounded_on_multi_mb_fixture(monkeypatch, tmp_path: Path):
+    artifacts = _plan(monkeypatch)
+    source, output = tmp_path / "large-source.mp4", tmp_path / "previews"
+    chunk = b"PREVIEW0" * (1024 * 128)
+    with source.open("wb") as handle:
+        for index in range(12):
+            handle.write(bytes([index % 251]) + chunk[1:])
+    ffprobe, ffmpeg = tmp_path / "ffprobe", tmp_path / "ffmpeg"
+    ffprobe.write_bytes(b"probe-tool"); ffmpeg.write_bytes(b"ffmpeg-tool")
+    auth = _auth(artifacts, source, output)
+
+    class LargeOutputRunner(Runner):
+        def __call__(self, argv, **kwargs):
+            self.calls.append(list(argv))
+            from subprocess import CompletedProcess
+            if argv[0].endswith("ffprobe"):
+                return CompletedProcess(
+                    argv, 0,
+                    stdout=json.dumps({"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000", "duration_ts": 40}]}).encode(),
+                    stderr=b"",
+                )
+            with Path(argv[-1]).open("wb") as handle:
+                for index in range(12):
+                    handle.write(bytes([(index + 7) % 251]) + chunk[1:])
+            return CompletedProcess(argv, 0, stdout=b"", stderr=b"")
+
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        artifact = LocalPreviewAdapter(runner=LargeOutputRunner()).render_preview(
+            artifacts, authorization=auth, source_path=source,
+            output_root=output, ffprobe_executable=ffprobe, ffmpeg_executable=ffmpeg,
+        )
+        _, peak_bytes = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert artifact.source_byte_count_before == 12 * 1024 * 1024
+    assert artifact.output_bytes == 12 * 1024 * 1024
+    assert artifact.source_sha256_before == artifact.source_sha256_after
+    # Streaming 1 MiB chunks must keep peak Python heap well below the 12 MiB input/output sizes.
+    assert peak_bytes < 4 * 1024 * 1024
