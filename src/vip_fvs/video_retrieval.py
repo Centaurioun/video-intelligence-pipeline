@@ -5,13 +5,14 @@ from dataclasses import dataclass
 import math
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Mapping
+from typing import TYPE_CHECKING, Mapping, Sequence
 
 import numpy as np
 
 from persistent_local_index.video_persistence import (
     AdmissionTrustExpectation,
     AdmittedVideoRevisionSnapshot,
+    ReadOnlyVectorSequence,
     VideoRevisionPaths,
     VideoWindowOccurrence,
     _VIDEO_SPACE_DOMAIN,
@@ -77,7 +78,7 @@ class ProfileNeutralVideoSnapshot:
     space: Mapping[str, object]
     policy: Mapping[str, object]
     records: tuple[object, ...]
-    vectors: tuple[bytes, ...]
+    vectors: Sequence[bytes | memoryview]
 
 
 _VIDEO_SPACE_SCHEMA_ID = "vip07.video-space.v1"
@@ -243,9 +244,25 @@ def _scoring_profile_spec(
     raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
 
 
+_VECTOR_SCORE_CHUNK_ROWS = 4096
+
+
 def _valid_unit_norm(vector64: np.ndarray, tolerance: float) -> bool:
     norm = float(np.linalg.norm(vector64))
     return math.isfinite(norm) and norm != 0.0 and abs(norm - 1.0) <= tolerance
+
+
+def _validate_vector_matrix_chunks(matrix: np.ndarray, tolerance: float) -> bool:
+    """Validate finiteness and unit L2 norms in bounded float64 chunks."""
+    total_rows = len(matrix)
+    for start in range(0, total_rows, _VECTOR_SCORE_CHUNK_ROWS):
+        chunk = matrix[start:start + _VECTOR_SCORE_CHUNK_ROWS]
+        if not np.isfinite(chunk).all():
+            return False
+        norms = np.linalg.norm(chunk.astype(np.float64), axis=1)
+        if not np.isfinite(norms).all() or np.any(norms == 0.0) or np.any(np.abs(norms - 1.0) > tolerance):
+            return False
+    return True
 
 
 def score_video_window_vectors(
@@ -265,20 +282,26 @@ def score_video_window_vectors(
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     if (not isinstance(window_vectors, np.ndarray) or window_vectors.ndim != 2
             or window_vectors.shape[1] != dimension or window_vectors.dtype != np.dtype("float32")
-            or not np.isfinite(window_vectors).all() or len(window_vectors) == 0):
+            or len(window_vectors) == 0):
         raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
     query64 = query_vector.astype(np.float64, copy=False)
     if not _valid_unit_norm(query64, tolerance):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     scored: list[tuple[float, int]] = []
-    for ordinal, vector in enumerate(window_vectors):
-        vector64 = vector.astype(np.float64, copy=False)
-        if not _valid_unit_norm(vector64, tolerance):
+    total_rows = len(window_vectors)
+    for start in range(0, total_rows, _VECTOR_SCORE_CHUNK_ROWS):
+        chunk = window_vectors[start:start + _VECTOR_SCORE_CHUNK_ROWS]
+        if not np.isfinite(chunk).all():
             raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
-        score = float(np.sum(query64 * vector64, dtype=np.float64))
-        if not math.isfinite(score):
+        chunk64 = chunk.astype(np.float64)
+        norms = np.linalg.norm(chunk64, axis=1)
+        if not np.isfinite(norms).all() or np.any(norms == 0.0) or np.any(np.abs(norms - 1.0) > tolerance):
+            raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
+        chunk_scores = np.sum(chunk64 * query64, axis=1, dtype=np.float64)
+        if not np.isfinite(chunk_scores).all():
             raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
-        scored.append((score, ordinal))
+        for offset, score_val in enumerate(chunk_scores.tolist()):
+            scored.append((float(score_val), start + offset))
     return tuple(scored)
 
 
@@ -343,21 +366,29 @@ def _score_video_window_snapshot(
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     if len(snapshot.records) != len(snapshot.vectors):
         raise ValueError("VIDEO_RETRIEVAL_SNAPSHOT_ROW_COUNT_INVALID")
-
-    row_vectors: list[np.ndarray] = []
-    for record, vector_bytes in zip(snapshot.records, snapshot.vectors, strict=True):
-        vector = np.frombuffer(vector_bytes, dtype="<f4")
-        if vector.shape != (dimension,) or not np.isfinite(vector).all():
-            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-        vector64 = vector.astype(np.float64, copy=False)
-        vector_norm = float(np.linalg.norm(vector64))
-        if (not math.isfinite(vector_norm) or vector_norm == 0.0
-                or abs(vector_norm - 1.0) > profile.normalization_tolerance):
-            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-        row_vectors.append(vector)
-    if not row_vectors:
+    if not snapshot.records:
         return ()
-    scored_rows = score_video_window_vectors(query_vector, np.stack(row_vectors), profile)
+
+    if isinstance(snapshot.vectors, ReadOnlyVectorSequence):
+        matrix = snapshot.vectors.as_float32_matrix()
+        if matrix.shape != (len(snapshot.records), dimension):
+            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+        if not _validate_vector_matrix_chunks(matrix, profile.normalization_tolerance):
+            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+        scored_rows = score_video_window_vectors(query_vector, matrix, profile)
+    else:
+        row_vectors: list[np.ndarray] = []
+        for record, vector_bytes in zip(snapshot.records, snapshot.vectors, strict=True):
+            vector = np.frombuffer(vector_bytes, dtype="<f4")
+            if vector.shape != (dimension,) or not np.isfinite(vector).all():
+                raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+            vector64 = vector.astype(np.float64, copy=False)
+            vector_norm = float(np.linalg.norm(vector64))
+            if (not math.isfinite(vector_norm) or vector_norm == 0.0
+                    or abs(vector_norm - 1.0) > profile.normalization_tolerance):
+                raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+            row_vectors.append(vector)
+        scored_rows = score_video_window_vectors(query_vector, np.stack(row_vectors), profile)
     scored_rows = tuple(sorted(
         scored_rows,
         key=lambda item: (
