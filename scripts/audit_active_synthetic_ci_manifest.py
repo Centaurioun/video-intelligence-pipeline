@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Fail-closed auditor and shard resolver for ACTIVE_SYNTHETIC_CI_MANIFEST.json.
 
-Scans ``tests/**/test_*.py`` (excluding configured parked prefixes such as
-``tests/gate3/``) and verifies 1:1 coverage against the versioned JSON manifest.
+Scans ``tests/**/test_*.py`` and ``experiments/persistent_local_index/tests/test_*.py``
+(excluding configured parked prefixes such as ``tests/gate3/``) and verifies 1:1
+coverage against the versioned JSON manifest.
 Exits non-zero on any unclassified active test module, dangling manifest path,
 duplicate entry, parked path inclusion, invalid or inconsistent tier/shard/
 workflow assignment, empty shard, or missing rationale for non-sharded tiers.
@@ -29,6 +30,7 @@ from _active_synthetic_ci_manifest_rules import (
 )
 
 DEFAULT_MANIFEST_REL = "docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json"
+PERSISTENT_INDEX_TESTS_REL = Path("experiments/persistent_local_index/tests")
 
 
 def _is_active_test_file(
@@ -42,6 +44,18 @@ def _is_active_test_file(
     return None if has_prefix(rel, excluded_prefixes) else rel
 
 
+def _discover_root_modules(
+    repo_root: Path,
+    root_dir: Path,
+    excluded_prefixes: tuple[str, ...],
+) -> list[str]:
+    return [
+        rel
+        for path in sorted(root_dir.rglob("test_*.py"))
+        if (rel := _is_active_test_file(repo_root, path, excluded_prefixes)) is not None
+    ]
+
+
 def discover_active_test_modules(
     repo_root: Path,
     excluded_prefixes: tuple[str, ...],
@@ -51,11 +65,10 @@ def discover_active_test_modules(
     if not tests_dir.is_dir():
         raise FileNotFoundError(f"tests directory not found: {tests_dir}")
 
-    discovered = [
-        rel
-        for path in sorted(tests_dir.rglob("test_*.py"))
-        if (rel := _is_active_test_file(repo_root, path, excluded_prefixes)) is not None
-    ]
+    discovered = _discover_root_modules(repo_root, tests_dir, excluded_prefixes)
+    persistent_index_dir = repo_root / PERSISTENT_INDEX_TESTS_REL
+    if persistent_index_dir.is_dir():
+        discovered.extend(_discover_root_modules(repo_root, persistent_index_dir, excluded_prefixes))
     return sorted(discovered)
 
 

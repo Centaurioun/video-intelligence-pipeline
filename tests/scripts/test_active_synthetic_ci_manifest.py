@@ -382,3 +382,69 @@ def test_tiered_workflow_enforces_guardrails_and_references_all_shards() -> None
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
     for shard_id in payload["shards"]:
         assert shard_id in text, f"Manifest shard {shard_id!r} is not wired into active-synthetic-regressions.yml"
+
+
+def test_persistent_local_index_discovery_and_manifest_classification() -> None:
+    discovered = discover_active_test_modules(ROOT, ("tests/gate3/",))
+    pli_discovered = [p for p in discovered if p.startswith("experiments/persistent_local_index/tests/")]
+    assert len(pli_discovered) == 18
+
+    errors, shard_paths = list_shard_modules(ROOT, MANIFEST, "persistent-local-index")
+    assert errors == [], f"persistent-local-index list-shard failed: {errors}"
+    assert len(shard_paths) == 16
+    session_test = "experiments/persistent_local_index/tests/test_siglip2_session.py"
+    embedding_test = "experiments/persistent_local_index/tests/test_embedding.py"
+    for manual_test in (session_test, embedding_test):
+        assert manual_test in pli_discovered
+        assert manual_test not in shard_paths
+
+    payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    assert "experiments/persistent_local_index/tests/" not in payload.get("out_of_scope_roots", {})
+    by_path = {entry["test_path"]: entry for entry in payload["modules"]}
+    session_entry = by_path[session_test]
+    assert session_entry["tier"] == "manual-qualification"
+    assert session_entry["shard"] is None
+    assert "import torch" in session_entry["rationale"]
+    assert "550" in session_entry["rationale"]
+    embedding_entry = by_path[embedding_test]
+    assert embedding_entry["tier"] == "manual-qualification"
+    assert embedding_entry["shard"] is None
+    assert "import torch" in embedding_entry["rationale"]
+    assert "embedding.py" in embedding_entry["rationale"]
+
+
+def test_unlisted_persistent_local_index_test_fails_closed(tmp_path: Path) -> None:
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=[
+            "tests/vip_fvs/unit/test_alpha.py",
+            "tests/vip_fvs/integration/test_media.py",
+            "experiments/persistent_local_index/tests/test_unclassified_pli.py",
+        ],
+        modules=_base_valid_modules(),
+    )
+    proc = _run_script("audit", "--repo-root", str(repo), "--manifest", str(manifest_path))
+    assert proc.returncode == 1
+    assert "experiments/persistent_local_index/tests/test_unclassified_pli.py" in proc.stderr
+
+
+def test_persistent_local_index_job_wiring_in_workflow() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    job_marker = "  linux-persistent-local-index:"
+    assert job_marker in text
+    job_section = text.split(job_marker, maxsplit=1)[1]
+    for required in (
+        "needs: manifest-audit",
+        "runs-on: ubuntu-latest",
+        "python-version: ['3.11', '3.14']",
+        "uses: ./.github/actions/ensure-ffmpeg",
+        "requirements/ci-synthetic.lock",
+        "PYTHONPATH: src:experiments:scripts",
+        "VIP_REQUIRE_FFMPEG: '1'",
+        "OPENBLAS_NUM_THREADS: '1'",
+        "--shard persistent-local-index",
+        "--output-file",
+        'python -m pytest -q -rs "${shard_tests[@]}"',
+    ):
+        assert required in job_section, f"Missing {required!r} in linux-persistent-local-index job"
+    assert job_section.index("uses: ./.github/actions/ensure-ffmpeg") < job_section.index("python -m pytest")

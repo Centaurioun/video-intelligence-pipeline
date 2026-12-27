@@ -32,8 +32,14 @@ def is_nonempty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+VALID_TEST_PATH_PREFIXES = (
+    "tests/",
+    "experiments/persistent_local_index/tests/",
+)
+
+
 def is_valid_test_path(value: Any) -> bool:
-    return isinstance(value, str) and value.startswith("tests/") and value.endswith(".py")
+    return isinstance(value, str) and has_prefix(value, VALID_TEST_PATH_PREFIXES) and value.endswith(".py")
 
 
 def check_header(payload: dict[str, Any], errors: list[str]) -> None:

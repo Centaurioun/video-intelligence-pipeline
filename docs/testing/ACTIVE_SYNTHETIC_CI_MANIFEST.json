@@ -14,9 +14,7 @@
   "excluded_prefixes": [
     "tests/gate3/"
   ],
-  "out_of_scope_roots": {
-    "experiments/persistent_local_index/tests/": "Separate experimental test root with optional torch/mps/ffmpeg dependencies outside requirements/ci-synthetic.lock and conftest.py isolation from tests/vip_fvs/."
-  },
+  "out_of_scope_roots": {},
   "tiers": {
     "linux-synthetic-fast": {
       "description": "Fast synthetic Linux tests executed in active-synthetic-regressions.yml with pinned requirements/ci-synthetic.lock (no FFmpeg, models, or native binaries)."
@@ -54,6 +52,10 @@
     "linux-synthetic-media": {
       "tier": "linux-synthetic-media",
       "description": "Generated-media tests across tests/gate0 and tests/vip_fvs requiring runner-provided ffmpeg/ffprobe (including 3 modules made portable in PR #445)."
+    },
+    "persistent-local-index": {
+      "tier": "linux-synthetic-media",
+      "description": "16 torch-free experiments/persistent_local_index/tests modules (359 tests) executed with requirements/ci-synthetic.lock, runner-provided ffmpeg/ffprobe, OPENBLAS_NUM_THREADS=1, and VIP_REQUIRE_FFMPEG=1 (isolated from tests/vip_fvs/ conftest.py)."
     }
   },
   "dedicated_workflows": {
@@ -67,6 +69,98 @@
     }
   },
   "modules": [
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_cli_e2e.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_embedding.py",
+      "tier": "manual-qualification",
+      "shard": null,
+      "rationale": "Transitively triggers `import torch` in experiments/persistent_local_index/embedding.py at lines 165 (_move_adapter_to_mps), 313 (embed_images), and 349 (embed_texts) across 5 tests; torch is intentionally excluded from requirements/ci-synthetic.lock, so this module remains manual-qualification until a follow-up decouples those paths from torch."
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_indexer.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_local_model.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_media_pts.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_model_profile.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_model_space.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_read_geometry_refusal.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_search.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_search_attestation.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_search_materialization.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_search_score_memory.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_showinfo_time_text.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_siglip2_native.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_siglip2_session.py",
+      "tier": "manual-qualification",
+      "shard": null,
+      "rationale": "Performs `import torch` at line 550 to construct SimpleNamespace(dtype=torch.float16) while transformers is mocked; torch is intentionally excluded from requirements/ci-synthetic.lock, so this module remains manual-qualification until a follow-up removes the direct torch import."
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_storage.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
+      "test_path": "experiments/persistent_local_index/tests/test_supersession_and_chunked_metadata.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
     {
       "test_path": "tests/contracts/test_mega_goal_historical_compatibility.py",
       "tier": "linux-synthetic-fast",
