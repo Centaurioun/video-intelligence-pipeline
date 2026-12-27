@@ -51,7 +51,6 @@ def _make_window_entry(row: int, spec: tuple[list[float], str, str, str, str]):
     inv = {
         "occurrence_id": occ,
         "source_revision_id": srev,
-        "relative_path": rel_path,
         "source_sha256": f"{row:064x}",
     }
     cov = {
@@ -64,7 +63,13 @@ def _make_window_entry(row: int, spec: tuple[list[float], str, str, str, str]):
         "timebase_den": 30,
         "occurrence_bindings": ({"occurrence_id": occ, "source_revision_id": srev},),
     }
-    return inv, cov
+    snap_entry = SimpleNamespace(
+        occurrence_id=occ,
+        source_revision_id=srev,
+        relative_path=rel_path,
+        sha256=f"{row:064x}",
+    )
+    return inv, cov, snap_entry
 
 
 def _build_boundary_tie_fixture():
@@ -84,7 +89,7 @@ def _build_boundary_tie_fixture():
         ([0.0, 1.0], "wf-low-3", "occ-low-3", "srev-l-3", "low_3.mp4"),
     ]
     vectors = [vec for vec, *_ in specs]
-    pairs = [_make_window_entry(row, spec) for row, spec in enumerate(specs)]
+    entries = [_make_window_entry(row, spec) for row, spec in enumerate(specs)]
     matrix = np.asarray(vectors, dtype="<f4")
     matrix.setflags(write=False)
     identity = SimpleNamespace(
@@ -95,10 +100,11 @@ def _build_boundary_tie_fixture():
         video_policy_id="policy-1",
         runtime_identity="rt-1",
         space=space,
-        declared_inventory=tuple(inv for inv, _ in pairs),
-        expected_coverage=tuple(cov for _, cov in pairs),
+        declared_inventory=tuple(inv for inv, _, _ in entries),
+        expected_coverage=tuple(cov for _, cov, _ in entries),
     )
-    return space, identity, matrix
+    snapshot = SimpleNamespace(entries=tuple(snap for _, _, snap in entries))
+    return space, identity, snapshot, matrix
 
 
 def test_generation_cache_bounded_lru_count_and_byte_budget_eviction(monkeypatch):
@@ -158,22 +164,22 @@ def test_generation_cache_evicts_superseded_digest_for_same_library():
 
 
 def test_search_bounded_topk_preserves_kth_boundary_ties_and_parity(tmp_path):
-    space, identity, matrix = _build_boundary_tie_fixture()
+    space, identity, snapshot, matrix = _build_boundary_tie_fixture()
     manifest = _synthetic_manifest()
     client = _BoundClient([1.0, 0.0], space=space)
 
-    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
+    with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, identity, snapshot)), \
          patch.object(pub, "_matrix", return_value=matrix):
         result = pub.search(tmp_path, "lib-1", None, client, "boundary tie query", top_k=5)
 
     hits = result["hits"]
     assert [h["rank"] for h in hits] == [1, 2, 3, 4, 5]
-    assert [(h["window_fingerprint"], h["occurrence_id"]) for h in hits] == [
-        ("wf-high-0", "occ-high-1"),
-        ("wf-high-1", "occ-high-0"),
-        ("wf-tie-a", "occ-tie-0"),
-        ("wf-tie-a", "occ-tie-3"),
-        ("wf-tie-b", "occ-tie-4"),
+    assert [(h["window_fingerprint"], h["occurrence_id"], h["relative_path"]) for h in hits] == [
+        ("wf-high-0", "occ-high-1", "high_1.mp4"),
+        ("wf-high-1", "occ-high-0", "high_0.mp4"),
+        ("wf-tie-a", "occ-tie-0", "tie_5.mp4"),
+        ("wf-tie-a", "occ-tie-3", "tie_2.mp4"),
+        ("wf-tie-b", "occ-tie-4", "tie_1.mp4"),
     ]
 
 

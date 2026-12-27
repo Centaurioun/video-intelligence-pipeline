@@ -671,11 +671,38 @@ def _iter_candidate_keys(scores, expected_coverage, candidate_rows):
             )
 
 
-def _build_search_hit(rank, score, identity, window, occ_id, src_rev_id, row, inventory_by_occ):
-    inv = inventory_by_occ.get(occ_id, {})
+def _build_inventory_lookups(identity, snapshot):
+    inventory_by_key = {
+        (m["occurrence_id"], m["source_revision_id"]): m
+        for m in identity.declared_inventory
+    }
+    snapshot_by_key = {
+        (entry.occurrence_id, entry.source_revision_id): entry
+        for entry in snapshot.entries
+    }
+    return inventory_by_key, snapshot_by_key
+
+
+def _resolve_hit_inventory_fields(inventory_by_key, snapshot_by_key, occ_id, src_rev_id):
+    key = (occ_id, src_rev_id)
+    inv = inventory_by_key.get(key, {})
+    entry = snapshot_by_key.get(key)
+    relative_path = (entry.relative_path or "") if entry is not None else ""
+    entry_sha256 = (entry.sha256 or "") if entry is not None else ""
+    source_sha256 = inv.get("source_sha256") or entry_sha256
+    return relative_path, source_sha256
+
+
+def _build_search_hit(rank, candidate, scores, identity, inventory_lookups):
+    _neg, _fp, occ_id, src_rev_id, row, _bidx = candidate
+    window = identity.expected_coverage[row]
+    inventory_by_key, snapshot_by_key = inventory_lookups
+    relative_path, source_sha256 = _resolve_hit_inventory_fields(
+        inventory_by_key, snapshot_by_key, occ_id, src_rev_id
+    )
     return {
         "rank": rank,
-        "score": float(score),
+        "score": float(scores[row]),
         "generation_id": identity.video_generation_id,
         "revision_id": identity.video_revision_id,
         "video_space_id": identity.video_space_id,
@@ -689,8 +716,8 @@ def _build_search_hit(rank, score, identity, window, occ_id, src_rev_id, row, in
         "timebase_den": window["timebase_den"],
         "occurrence_id": occ_id,
         "source_revision_id": src_rev_id,
-        "relative_path": inv.get("relative_path", ""),
-        "source_sha256": inv.get("source_sha256", ""),
+        "relative_path": relative_path,
+        "source_sha256": source_sha256,
         "evidence_class": "MATCHED",
         "binding_eligible": False,
     }
@@ -699,20 +726,17 @@ def _build_search_hit(rank, score, identity, window, occ_id, src_rev_id, row, in
 def search(index, library_id, jobs, client, query, *, top_k):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
     validate_library_query(query, top_k)
-    manifest, identity = completed_generation(index, library_id, jobs)
+    manifest, identity, snapshot = completed_generation_with_inventory(index, library_id, jobs)
     binding = _resolve_search_binding(identity, client)
     _validate_search_compatibility(identity, binding)
     matrix = _matrix(index, manifest, identity)
     scores = _score_search_vectors(client.embed_texts([query], timeout=10), matrix, binding)
-    inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
+    inventory_lookups = _build_inventory_lookups(identity, snapshot)
     candidate_rows = _select_candidate_rows(scores, identity.expected_coverage, top_k)
     selected = heapq.nsmallest(top_k, _iter_candidate_keys(scores, identity.expected_coverage, candidate_rows))
     hits = [
-        _build_search_hit(
-            rank, scores[row], identity, identity.expected_coverage[row],
-            occ_id, src_rev_id, row, inventory_by_occ,
-        )
-        for rank, (_neg, _fp, occ_id, src_rev_id, row, _bidx) in enumerate(selected, start=1)
+        _build_search_hit(rank, candidate, scores, identity, inventory_lookups)
+        for rank, candidate in enumerate(selected, start=1)
     ]
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     return dict(

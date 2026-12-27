@@ -586,14 +586,7 @@ class BridgeServer:
         if operation == "library":
             return self._desktop(lambda ws: ws.library(**_page_arguments(arguments)))
         if operation == "source_identity_playback":
-            if set(arguments) not in ({"occurrence_id"}, {"occurrence_id", "source_revision_id"}):
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            source_revision_id = arguments.get("source_revision_id")
-            if source_revision_id is not None and (type(source_revision_id) is not str or not source_revision_id):
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            return _identity_playback_response(
-                self._context, arguments["occurrence_id"], expected_source_revision_id=source_revision_id,
-            )
+            return self._dispatch_source_identity_playback(arguments)
         if operation == "cached_preview_identity":
             return _identity_preview_response(self._context, arguments["occurrence_id"], arguments["preview_kind"])
         if operation == "collection_list":
@@ -640,6 +633,16 @@ class BridgeServer:
         if operation == "index_manager_reconcile":
             return self._desktop(lambda ws: ws.reconcile_index())
         return self._dispatch_similarity(arguments)
+
+    def _dispatch_source_identity_playback(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        source_revision_id = _extract_optional_revision_id(arguments)
+        if self._personal_workspace is not None:
+            return self._personal_workspace.source_identity_playback(
+                arguments["occurrence_id"], expected_source_revision_id=source_revision_id,
+            )
+        return _identity_playback_response(
+            self._context, arguments["occurrence_id"], expected_source_revision_id=source_revision_id,
+        )
 
     def _record_point_retrieval_hits(self, query: str, response: dict[str, Any]) -> None:
         from .mcp_tools import _record_session_retrieval_hits
@@ -1239,6 +1242,17 @@ def _page_arguments(arguments: dict[str, Any]) -> dict[str, int]:
 def _remove_selection(workspace: object, arguments: dict[str, Any]) -> dict[str, Any]:
     workspace.collections.remove_selection(arguments["collection_id"], arguments["selection_id"])
     return {"status": "OK"}
+
+
+def _extract_optional_revision_id(arguments: dict[str, Any]) -> str | None:
+    if set(arguments) not in ({"occurrence_id"}, {"occurrence_id", "source_revision_id"}):
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    revision_id = arguments.get("source_revision_id")
+    if revision_id is None:
+        return None
+    if type(revision_id) is not str or not revision_id:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    return revision_id
 
 
 def _identity_playback_response(
