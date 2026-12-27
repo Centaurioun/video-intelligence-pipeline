@@ -67,15 +67,19 @@ def _decode_wal_line(raw_line: bytes, refusal_cls: type[Exception]) -> dict[str,
     return parsed
 
 
+def _check_wal_state(state: Any) -> str | None:
+    if not isinstance(state, str) or state not in VALID_STATES:
+        return "invalid wal operation state"
+    return None
+
+
 def _check_wal_metadata(raw: Mapping[str, Any], last_seq: int) -> str | None:
     if raw["schema"] != WAL_SCHEMA:
         return "wal schema mismatch"
     seq = raw["seq"]
     if type(seq) is not int or seq <= last_seq:
         return "non-monotonic wal seq"
-    if raw["state"] not in VALID_STATES:
-        return "invalid wal operation state"
-    return None
+    return _check_wal_state(raw["state"])
 
 
 def _check_wal_target(raw: Mapping[str, Any], records: Mapping[str, Any]) -> str | None:

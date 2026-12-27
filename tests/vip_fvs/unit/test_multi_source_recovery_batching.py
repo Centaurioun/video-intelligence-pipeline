@@ -3,12 +3,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
 from vip_fvs._multi_source_wal import (
     JournalWalWriter,
+    WAL_SCHEMA,
+    canonical_json_bytes,
     encode_wal_record,
     wal_path_for,
 )
@@ -398,4 +403,153 @@ def test_mid_run_compaction_triggers_when_wal_entries_exceed_threshold(
     assert len(persist_calls) == 2
     assert not wal_path_for(path).exists()
     assert all(op.state == "COMPLETE" for op in journal.operations)
+
+
+@pytest.mark.parametrize(
+    "malformed_state",
+    [
+        pytest.param(["COMPLETE"], id="array"),
+        pytest.param({"state": "COMPLETE"}, id="object"),
+        pytest.param(None, id="null"),
+        pytest.param(123, id="number"),
+        pytest.param(True, id="boolean"),
+    ],
+)
+def test_malformed_wal_state_types_fail_closed_with_journal_refusal(
+    tmp_path: Path, malformed_state: object
+) -> None:
+    entries = _make_entries("item", 2)
+    old = _Manifest("empty")
+    new = _Manifest("two", *entries)
+    path = tmp_path / "journal.json"
+    journal = start_or_resume(path, old, new, generation_id="g1", space_id="s1")
+
+    body = {
+        "schema": WAL_SCHEMA,
+        "seq": 1,
+        "operation_id": journal.operations[0].operation_id,
+        "state": malformed_state,
+        "error": None,
+    }
+    record = dict(
+        body,
+        record_sha256=hashlib.sha256(canonical_json_bytes(body)).hexdigest(),
+    )
+    wal_path_for(path).write_bytes(canonical_json_bytes(record) + b"\n")
+
+    with pytest.raises(JournalRefusal, match="invalid wal operation state"):
+        start_or_resume(path, old, new, generation_id="g1", space_id="s1")
+
+
+_ABRUPT_EXIT_CODE = 99
+_ABRUPT_EXIT_CHILD_SCRIPT = """
+import hashlib
+import os
+from pathlib import Path
+import sys
+
+from vip_fvs.multi_source_recovery import start_or_resume
+
+
+class _Entry:
+    def __init__(self, locator: str, digest: str, revision: str):
+        self.source_path = Path(locator)
+        self.source_sha256 = digest
+        self.revision_id = revision
+
+
+class _Manifest:
+    def __init__(self, label: str, *entries: _Entry):
+        self.entries = tuple(entries)
+        self.manifest_digest = hashlib.sha256(label.encode("utf-8")).hexdigest()
+
+
+entries = [
+    _Entry(
+        f"/archive/abrupt_{idx:04d}.mp4",
+        hashlib.sha256(f"abrupt:{idx}".encode("utf-8")).hexdigest(),
+        f"r1:{idx}",
+    )
+    for idx in range(6)
+]
+old = _Manifest("empty")
+new = _Manifest("abrupt-6", *entries)
+journal = start_or_resume(Path(sys.argv[1]), old, new, generation_id="g1", space_id="s1")
+seen = 0
+
+
+def index_then_abort(_entry: _Entry) -> str:
+    global seen
+    seen += 1
+    if seen == 4:
+        os._exit(99)
+    return "INDEXED"
+
+
+journal.run(index_then_abort, lambda _loc: None)
+"""
+
+
+def _run_abrupt_exit_child(journal_path: Path) -> subprocess.CompletedProcess[str]:
+    repo_root = Path(__file__).resolve().parents[3]
+    env = os.environ.copy()
+    pythonpath_parts = [str(repo_root), str(repo_root / "src"), str(repo_root / "experiments")]
+    existing = env.get("PYTHONPATH")
+    if existing:
+        pythonpath_parts.append(existing)
+    env["PYTHONPATH"] = os.pathsep.join(pythonpath_parts)
+    return subprocess.run(
+        [sys.executable, "-c", _ABRUPT_EXIT_CHILD_SCRIPT, str(journal_path)],
+        env=env,
+        timeout=15,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+def _read_wal_seq_states(wal_path: Path) -> list[tuple[int, str]]:
+    raw_wal = wal_path.read_bytes()
+    assert raw_wal.endswith(b"\n")
+    pairs: list[tuple[int, str]] = []
+    for line in raw_wal.splitlines():
+        rec = json.loads(line.decode("utf-8"))
+        pairs.append((rec["seq"], rec["state"]))
+    return pairs
+
+
+def _op_states(journal: MultiSourceRunJournal) -> list[str]:
+    return [op.state for op in journal.operations]
+
+
+def test_abrupt_process_exit_preserves_wal_and_resumes_cleanly(tmp_path: Path) -> None:
+    """Verify abrupt process termination (os._exit) leaves committed WAL records that replay cleanly."""
+    entries = _make_entries("abrupt", 6)
+    old = _Manifest("empty")
+    new = _Manifest("abrupt-6", *entries)
+    path = tmp_path / "journal.json"
+
+    proc = _run_abrupt_exit_child(path)
+    assert proc.returncode == _ABRUPT_EXIT_CODE, proc.stderr
+
+    wal = wal_path_for(path)
+    assert wal.exists()
+    assert _read_wal_seq_states(wal) == [(1, "COMPLETE"), (2, "COMPLETE"), (3, "COMPLETE")]
+
+    snapshot = json.loads(path.read_text(encoding="utf-8"))
+    assert [op["state"] for op in snapshot["operations"]] == ["PENDING"] * 6
+
+    resumed = start_or_resume(path, old, new, generation_id="g1", space_id="s1")
+    assert _op_states(resumed) == ["COMPLETE"] * 3 + ["PENDING"] * 3
+
+    replayed_locators: list[str] = []
+
+    def record_index(entry: _Entry) -> str:
+        replayed_locators.append(str(entry.source_path))
+        return "INDEXED"
+
+    resumed.run(record_index, lambda _loc: None)
+    assert replayed_locators == [str(e.source_path) for e in entries[3:]]
+    assert not wal.exists()
+    assert _op_states(resumed) == ["COMPLETE"] * 6
 
