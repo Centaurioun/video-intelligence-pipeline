@@ -448,25 +448,51 @@ def _score_search_vectors(query_batch, matrix, binding):
     return [max(-1.0, min(1.0, score)) for score, _ordinal in scored]
 
 
-def _build_occurrence_bindings(window, inventory_by_occ):
+def _build_inventory_lookups(identity, snapshot):
+    inventory_by_key = {
+        (m["occurrence_id"], m["source_revision_id"]): m
+        for m in identity.declared_inventory
+    }
+    snapshot_by_key = {
+        (entry.occurrence_id, entry.source_revision_id): entry
+        for entry in snapshot.entries
+    }
+    return inventory_by_key, snapshot_by_key
+
+
+def _resolve_hit_inventory_fields(inventory_by_key, snapshot_by_key, occ_id, src_rev_id):
+    key = (occ_id, src_rev_id)
+    inv = inventory_by_key.get(key, {})
+    entry = snapshot_by_key.get(key)
+    relative_path = (entry.relative_path or "") if entry is not None else ""
+    entry_sha256 = (entry.sha256 or "") if entry is not None else ""
+    source_sha256 = inv.get("source_sha256") or entry_sha256
+    return relative_path, source_sha256
+
+
+def _build_occurrence_bindings(window, lookups):
+    inventory_by_key, snapshot_by_key = lookups
     sorted_bindings = []
     for binding in sorted(
         window["occurrence_bindings"],
         key=lambda b: (b["occurrence_id"], b["source_revision_id"]),
     ):
         occ_id = binding["occurrence_id"]
-        inv = inventory_by_occ.get(occ_id, {})
+        src_rev_id = binding["source_revision_id"]
+        relative_path, source_sha256 = _resolve_hit_inventory_fields(
+            inventory_by_key, snapshot_by_key, occ_id, src_rev_id,
+        )
         sorted_bindings.append({
             "occurrence_id": occ_id,
-            "source_revision_id": binding["source_revision_id"],
-            "relative_path": inv.get("relative_path", ""),
-            "source_sha256": inv.get("source_sha256", window.get("source_sha256", "")),
+            "source_revision_id": src_rev_id,
+            "relative_path": relative_path,
+            "source_sha256": source_sha256 or window.get("source_sha256", ""),
         })
     return sorted_bindings
 
 
-def _build_search_hit(rank, row, score, window, identity, inventory_by_occ):
-    sorted_bindings = _build_occurrence_bindings(window, inventory_by_occ)
+def _build_search_hit(rank, row, score, window, identity, lookups):
+    sorted_bindings = _build_occurrence_bindings(window, lookups)
     has_unique_occurrence = len(sorted_bindings) == 1
     first_binding = sorted_bindings[0] if sorted_bindings else None
     top_occ_id = first_binding["occurrence_id"] if has_unique_occurrence else None
@@ -504,12 +530,12 @@ def _build_search_hit(rank, row, score, window, identity, inventory_by_occ):
 def search(index, library_id, jobs, client, query, *, top_k):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
     validate_library_query(query, top_k)
-    manifest, identity = completed_generation(index, library_id, jobs)
+    manifest, identity, snapshot = completed_generation_with_inventory(index, library_id, jobs)
     binding = _resolve_search_binding(identity, client)
     _validate_search_compatibility(identity, binding)
     matrix = _matrix(index, manifest, identity)
     scores = _score_search_vectors(client.embed_texts([query], timeout=10), matrix, binding)
-    inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
+    lookups = _build_inventory_lookups(identity, snapshot)
     ranked_rows = sorted(
         range(len(scores)),
         key=lambda row: (
@@ -520,7 +546,7 @@ def search(index, library_id, jobs, client, query, *, top_k):
     )[:top_k]
     hits = [
         _build_search_hit(
-            rank, row, scores[row], identity.expected_coverage[row], identity, inventory_by_occ
+            rank, row, scores[row], identity.expected_coverage[row], identity, lookups
         )
         for rank, row in enumerate(ranked_rows, start=1)
     ]

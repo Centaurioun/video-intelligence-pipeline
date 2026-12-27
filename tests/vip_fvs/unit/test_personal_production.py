@@ -164,6 +164,7 @@ def _assert_duplicate_occurrence_hit(result):
     assert hit["relative_path"] == ""
     assert len(hit["occurrence_bindings"]) == 2
     assert len({b["occurrence_id"] for b in hit["occurrence_bindings"]}) == 2
+    assert {b["relative_path"] for b in hit["occurrence_bindings"]} == {"a.mp4", "b.mp4"}
 
 
 def _assert_reuse_and_invalidation(index, root, jobs, job_id):

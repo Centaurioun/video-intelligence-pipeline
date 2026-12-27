@@ -17,6 +17,10 @@ from vip_fvs.mcp_tools import build_search_by_image_tool
 from vip_fvs.personal_library_jobs import JobStore
 from vip_fvs.personal_library_management import LibraryManagement
 from vip_fvs.personal_library_registry import LibraryId, PersonalLibraryRegistry
+from vip_fvs.personal_model_client import (
+    PersonalModelExecutionError,
+    PersonalModelReleaseMismatch,
+)
 from vip_fvs.query_modality import QueryModality
 from vip_fvs.reference_admission import _ALLOWED_PUBLIC_ERROR_CODES
 
@@ -50,19 +54,34 @@ def _call_server_tool(server, name: str, arguments: dict[str, object] | None = N
     return anyio.run(_run)
 
 
-def _assert_refusal_result(content, is_error: bool, expected_code: str) -> None:
+def _assert_refusal_result(
+    content, is_error: bool, expected_code: str, *, tool_name: str | None = None,
+) -> None:
     assert is_error is True
     payload = json.loads(content[0].text)
-    assert payload == {"status": "ERROR", "error_code": expected_code}
+    expected: dict[str, object] = {"status": "ERROR", "error_code": expected_code}
+    if tool_name == "library_search":
+        expected["hits"] = []
+    assert payload == expected
     assert "candidates" not in payload
 
 
 def _assert_unexpected_error(
-    content, is_error: bool, *, forbidden_tokens: tuple[str, ...] = (),
+    content,
+    is_error: bool,
+    *,
+    tool_name: str | None = None,
+    forbidden_tokens: tuple[str, ...] = (),
 ) -> None:
     assert is_error is True
     raw = content[0].text
-    assert json.loads(raw) == _UNEXPECTED_ENVELOPE
+    if tool_name == "library_search":
+        expected: dict[str, object] = {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "hits": []}
+    elif tool_name in mcp_server._PERSONAL_LIBRARY_TOOLS:
+        expected = {"status": "ERROR", "error_code": "DISCOVERY_FAILED"}
+    else:
+        expected = _UNEXPECTED_ENVELOPE
+    assert json.loads(raw) == expected
     for token in forbidden_tokens:
         assert token not in raw
 
@@ -151,6 +170,7 @@ def test_unexpected_internal_and_wrong_provenance_exceptions_collapse_to_discove
     _assert_unexpected_error(
         content,
         is_error,
+        tool_name=tool_name,
         forbidden_tokens=("/private", "/etc", "/tmp", "secret", "Bearer", "sk-"),
     )
 
@@ -257,7 +277,7 @@ def test_personal_library_mcp_transport_refusals_and_top_k_defaults(
             ("library_search", {"library_id": lib_id, "query": "   "}, "LIBRARY_QUERY_INVALID"),
         ):
             res = _call_server_tool(server, tool_name, args)
-            _assert_refusal_result(res.content, res.is_error, expected_code)
+            _assert_refusal_result(res.content, res.is_error, expected_code, tool_name=tool_name)
 
         # Direct non-MCP caller still receives the original exception.
         with pytest.raises(KeyError, match="LIBRARY_NOT_FOUND"):
@@ -287,6 +307,143 @@ def test_personal_delivery_456_envelope_preserved_over_mcp_transport(tmp_path) -
     }
     status_res = _call_server_tool(server, "library_status", {"library_id": unknown_id})
     _assert_refusal_result(status_res.content, status_res.is_error, "LIBRARY_SCOPE_DENIED")
+
+
+def _make_personal_delivery_server(state, *, client=None, allowed=None):
+    def invoke(op: str):
+        return lambda **args: personal_delivery._invoke_personal_mcp_operation(
+            state, client, allowed, op, args,
+        )
+
+    return mcp_server._make_server(
+        {op: invoke(op) for op in ("library_list", "library_status", "library_search")},
+    )
+
+
+def _register_delivery_library(state, folder, *, allowed=None) -> str:
+    db = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    try:
+        svc = personal_delivery.DeliveryService(state, db, jobs, None, allowed=allowed, desktop=True)
+        return svc.desktop("library_create", {"path": str(folder)})["library_id"]
+    finally:
+        jobs.close()
+        db.close()
+
+
+def test_personal_mcp_offline_registered_library_listed_and_reports_offline_status(tmp_path) -> None:
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    authorized_dir = tmp_path / "authorized_drive"
+    other_dir = tmp_path / "other_drive"
+    authorized_dir.mkdir()
+    other_dir.mkdir()
+
+    authorized_id = _register_delivery_library(state, authorized_dir, allowed=authorized_dir)
+    other_id = _register_delivery_library(state, other_dir, allowed=other_dir)
+    # Simulate an unmounted/offline external drive for the authorized library.
+    authorized_dir.rmdir()
+
+    server = _make_personal_delivery_server(state, client=object(), allowed=authorized_dir)
+    list_res = _call_server_tool(server, "library_list", {})
+    assert list_res.is_error is False
+    listed_ids = [item["library_id"] for item in json.loads(list_res.content[0].text)["libraries"]]
+    assert listed_ids == [authorized_id]
+
+    status_res = _call_server_tool(server, "library_status", {"library_id": authorized_id})
+    assert status_res.is_error is False
+    status_payload = json.loads(status_res.content[0].text)
+    assert status_payload["status"] == "OK"
+    assert status_payload["availability"] == "OFFLINE"
+    assert status_payload["can_index"] is False
+    assert status_payload["coverage"] == "UNPUBLISHED"
+
+    denied_status = _call_server_tool(server, "library_status", {"library_id": other_id})
+    _assert_refusal_result(
+        denied_status.content, denied_status.is_error, "LIBRARY_SCOPE_DENIED", tool_name="library_status",
+    )
+    denied_search = _call_server_tool(
+        server, "library_search", {"library_id": other_id, "query": "sunset"},
+    )
+    _assert_refusal_result(
+        denied_search.content, denied_search.is_error, "LIBRARY_SCOPE_DENIED", tool_name="library_search",
+    )
+
+
+def test_personal_mcp_unpublished_library_search_returns_governed_refusal(tmp_path) -> None:
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    folder = tmp_path / "media_root"
+    folder.mkdir()
+    lib_id = _register_delivery_library(state, folder, allowed=folder)
+
+    server = _make_personal_delivery_server(state, client=object(), allowed=folder)
+    unpublished_res = _call_server_tool(
+        server, "library_search", {"library_id": lib_id, "query": "sunset"},
+    )
+    _assert_refusal_result(
+        unpublished_res.content, unpublished_res.is_error, "LIBRARY_UNPUBLISHED", tool_name="library_search",
+    )
+
+    # When current pointer exists but points to a missing generation record, fail closed as DISCOVERY_FAILED.
+    pointer_dir = state / "index" / lib_id
+    pointer_dir.mkdir(parents=True, exist_ok=True)
+    (pointer_dir / "current").write_text("0" * 64, encoding="ascii")
+    corrupt_res = _call_server_tool(
+        server, "library_search", {"library_id": lib_id, "query": "sunset"},
+    )
+    _assert_unexpected_error(corrupt_res.content, corrupt_res.is_error, tool_name="library_search")
+
+
+@pytest.mark.parametrize(
+    "model_exc",
+    [
+        PersonalModelExecutionError("SHARED_OWNER_UNAVAILABLE"),
+        PersonalModelExecutionError("SHARED_OWNER_REFUSED"),
+        PersonalModelExecutionError("CLIENT_CLOSED"),
+        PersonalModelReleaseMismatch("RELEASE_MISMATCH"),
+    ],
+)
+def test_personal_mcp_model_execution_error_maps_to_library_model_unavailable(
+    tmp_path, monkeypatch, model_exc: Exception,
+) -> None:
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    folder = tmp_path / "media_root"
+    folder.mkdir()
+    lib_id = _register_delivery_library(state, folder, allowed=folder)
+
+    def _failing_search(*_args, **_kwargs):
+        raise model_exc
+
+    monkeypatch.setattr(management_module, "search", _failing_search)
+    server = _make_personal_delivery_server(state, client=object(), allowed=folder)
+    res = _call_server_tool(server, "library_search", {"library_id": lib_id, "query": "sunset"})
+    _assert_refusal_result(
+        res.content, res.is_error, "LIBRARY_MODEL_UNAVAILABLE", tool_name="library_search",
+    )
+
+
+@pytest.mark.parametrize(
+    "tool_name,args,exc",
+    [
+        ("library_search", {"library_id": "lib_" + "a" * 32, "query": "sunset"}, RuntimeError("/tmp/secret boom")),
+        ("library_search", {"library_id": "lib_" + "a" * 32, "query": "sunset"}, OSError("/tmp/secret io")),
+        ("library_status", {"library_id": "lib_" + "a" * 32}, RuntimeError("/tmp/secret boom")),
+        ("library_list", {}, RuntimeError("/tmp/secret boom")),
+    ],
+)
+def test_personal_mcp_unexpected_errors_match_tool_schema_without_candidates(
+    tool_name: str, args: dict[str, object], exc: Exception,
+) -> None:
+    def _boom(**_kwargs):
+        raise exc
+
+    server = mcp_server._make_server({tool_name: _boom})
+    res = _call_server_tool(server, tool_name, args)
+    _assert_unexpected_error(
+        res.content, res.is_error, tool_name=tool_name, forbidden_tokens=("/tmp", "secret", "boom"),
+    )
 
 
 def test_search_by_image_transport_refusals_and_internal_code_projection() -> None:
