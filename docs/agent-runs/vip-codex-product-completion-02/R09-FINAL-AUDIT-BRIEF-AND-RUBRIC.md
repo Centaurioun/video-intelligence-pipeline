@@ -24,7 +24,7 @@ Preserve immutable source media, source-native PTS and rational timebase, assert
 - **Phase:** `FINAL_AUDIT`, after the remaining material synthetic packets converge on one exact candidate.
 - **Intent:** `REVIEW_ONLY` for the final acceptance decision. Any material repair before the frozen audit starts belongs to the released R09 execution packets and requires a new exact candidate plus brief/rubric version if scope changes.
 - **Cycles:** exactly six cumulative Critic cycles, followed by a separate final Quality verification gate.
-- **Independence:** a fresh isolated Critic context for every cycle and a distinct final Quality verifier, when available and permitted. Reviewers receive this brief, the stable rubric, exact candidate, primary evidence, and relevant governing references; they do not receive Builder justifications or prior Critic conclusions before their independent assessment.
+- **Independence:** every cycle requires a fresh isolated Critic context, followed by a distinct final Quality verifier. If either is unavailable, the final audit stays blocked and cannot issue PASS. Reviewers receive this brief, the stable rubric, exact candidate, primary evidence, and relevant governing references; they do not receive Builder justifications or prior Critic conclusions before their independent assessment.
 
 ## Stable weighted rubric
 
