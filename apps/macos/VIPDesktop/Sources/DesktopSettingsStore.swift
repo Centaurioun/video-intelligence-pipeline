@@ -5,6 +5,7 @@ import Foundation
 /// credentials, and opt-in model activation are deliberately not represented here.
 struct DesktopSettingsDocument: Codable, Equatable, Sendable {
     var schemaVersion: Int = 1
+    var presentation: WorkspacePreferenceRecord?
     var manifestPath: String = ""
     var indexRoot: String = ""
     var modelProfilePath: String = ""
@@ -37,6 +38,11 @@ struct DesktopSettingsDocument: Codable, Equatable, Sendable {
         schemaVersion = try values.decode(Int.self, forKey: .schemaVersion)
         guard schemaVersion == 1 else {
             throw DecodingError.dataCorruptedError(forKey: .schemaVersion, in: values, debugDescription: "Unsupported VIP desktop settings version.")
+        }
+        presentation = try values.decodeIfPresent(WorkspacePreferenceRecord.self, forKey: .presentation)
+        if let presentation, presentation.version != WorkspacePreferenceRecord.currentVersion {
+            throw DecodingError.dataCorruptedError(forKey: .presentation, in: values,
+                debugDescription: "Unsupported appearance version.")
         }
         manifestPath = try values.decodeIfPresent(String.self, forKey: .manifestPath) ?? ""
         indexRoot = try values.decodeIfPresent(String.self, forKey: .indexRoot) ?? ""

@@ -474,6 +474,12 @@ struct PersonalLibraryManagementView: View {
                         selectedLibraryName: libraryModel.libraries.first(where: { $0.id == libraryModel.selection })?.name,
                         coverage: libraryModel.detail?.coverage, completedWindows: libraryModel.detail?.completed,
                         totalWindows: libraryModel.detail?.total)
+                    GroupBox("Settings file") {
+                        DesktopSettingsFileControls(model: model)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .disabled(libraryModel.busy)
+                    }
+                    .padding(.horizontal, 16)
                 }
                 if destination == .discover || destination == .library || destination == .index {
                     HStack {

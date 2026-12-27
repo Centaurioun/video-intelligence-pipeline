@@ -2701,11 +2701,15 @@ final class DiscoveryModel: ObservableObject {
             settingsFileStatus = "Could not locate the application settings folder."
             return
         }
+        guard FileManager.default.fileExists(atPath: desktopSettingsStore.fileURL.path) else {
+            settingsFileStatus = "Choose Save Settings to create the JSON file before opening it in Finder."
+            return
+        }
         NSWorkspace.shared.activateFileViewerSelecting([desktopSettingsStore.fileURL])
     }
 
     private var currentDesktopSettingsDocument: DesktopSettingsDocument {
-        DesktopSettingsDocument(
+        var document = DesktopSettingsDocument(
             manifestPath: manifestPath,
             indexRoot: indexRoot, modelProfilePath: modelProfilePath,
             sourceManifestPaths: sourceManifestPaths,
@@ -2714,6 +2718,8 @@ final class DiscoveryModel: ObservableObject {
             attributeVerifiedOccurrences: attributeVerifiedOccurrences,
             hybridConfigPath: hybridConfigPath, videoConfigPath: videoConfigPath
         )
+        document.presentation = WorkspacePreferenceRecord(workspacePresentation)
+        return document
     }
 
     private func loadDesktopSettings(showStatus: Bool) {
@@ -2726,6 +2732,7 @@ final class DiscoveryModel: ObservableObject {
                 if showStatus { settingsFileStatus = "No saved settings file exists yet." }
                 return
             }
+            if let record = settings.presentation { workspacePresentation = record.presentation }
             let overrides = coreStartupOverrides
             manifestPath = overrides.flatMap { $0.manifestPath.isEmpty ? nil : $0.manifestPath } ?? settings.manifestPath
             indexRoot = overrides.flatMap { $0.indexRoot.isEmpty ? nil : $0.indexRoot } ?? settings.indexRoot
@@ -6580,18 +6587,7 @@ struct DiscoveryView: View {
             TextField("Expected local V2 config SHA-256", text: $model.expectedLocalV2ConfigSHA256).textFieldStyle(.roundedBorder)
             Text("Requests cannot replace these startup paths.")
                 .font(.caption2).foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                Button("Save Settings") { model.saveDesktopSettings() }
-                Button("Open Settings File in Finder") { model.revealDesktopSettings() }
-                Button("Reload File") { model.reloadDesktopSettings() }
-                Button("Clear Saved File") { model.clearDesktopSettings() }
-            }
-            .controlSize(.small)
-            .disabled(model.isWorking)
-            Text("Editable JSON in private Application Support. It stores paths and optional config paths only; file edits are read on restart or Reload. Paths do not grant folder access.")
-                .font(.caption2).foregroundStyle(.secondary)
-            Text(model.settingsFileStatus)
-                .font(.caption2).foregroundStyle(.secondary)
+            DesktopSettingsFileControls(model: model)
         }
         .disabled(model.isWorking)
     }
@@ -6955,5 +6951,26 @@ struct NativePlayerView: NSViewRepresentable {
 
     func updateNSView(_ view: AVPlayerView, context: Context) {
         if view.player !== player { view.player = player }
+    }
+}
+
+struct DesktopSettingsFileControls: View {
+    @ObservedObject var model: DiscoveryModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Button("Save Settings") { model.saveDesktopSettings() }
+                Button("Open Settings File in Finder") { model.revealDesktopSettings() }
+                Button("Reload File") { model.reloadDesktopSettings() }
+                Button("Clear Saved File") { model.clearDesktopSettings() }
+            }
+            .controlSize(.small)
+            .disabled(model.isWorking)
+            Text("Save to keep this appearance and any configured paths in JSON. The saved file takes precedence on restart or Reload. Folder access stays separate.")
+                .font(.caption2).foregroundStyle(.secondary)
+            Text(model.settingsFileStatus)
+                .font(.caption2).foregroundStyle(.secondary)
+        }
     }
 }

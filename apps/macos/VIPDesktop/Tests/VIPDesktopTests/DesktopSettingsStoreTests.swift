@@ -112,3 +112,49 @@ final class DesktopSettingsStoreTests: XCTestCase {
         XCTAssertTrue(model.settingsFileStatus.contains("not been saved"))
     }
 }
+
+extension DesktopSettingsStoreTests {
+    @MainActor
+    func testSavedAppearanceSurvivesRestartAndManualReload() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DesktopSettingsStore(fileURL: directory.appendingPathComponent("settings.json"))
+        let original = DiscoveryModel(desktopSettingsStore: store)
+        let desired = WorkspacePresentation(layout: .research, display: .filmstrip,
+            inspectorOpen: false, appearance: .dark, density: .compact)
+        original.workspacePresentation = desired
+        original.saveDesktopSettings()
+        let reopened = DiscoveryModel(desktopSettingsStore: store)
+        XCTAssertEqual(reopened.workspacePresentation, desired)
+        reopened.workspacePresentation = WorkspacePresentation()
+        reopened.reloadDesktopSettings()
+        XCTAssertEqual(reopened.workspacePresentation, desired)
+        try store.save(DesktopSettingsDocument(manifestPath: "/legacy"))
+        reopened.reloadDesktopSettings()
+        XCTAssertEqual(reopened.workspacePresentation, desired)
+        XCTAssertEqual(reopened.manifestPath, "/legacy")
+    }
+}
+
+extension DesktopSettingsStoreTests {
+    @MainActor
+    func testFinderExplainsMissingSettingsAndRejectsFutureAppearanceVersion() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DesktopSettingsStore(fileURL: directory.appendingPathComponent("settings.json"))
+        let model = DiscoveryModel(desktopSettingsStore: store)
+        model.saveDesktopSettings()
+        var document = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: store.fileURL)) as? [String: Any])
+        var appearance = try XCTUnwrap(document["presentation"] as? [String: Any])
+        appearance["version"] = 77
+        document["presentation"] = appearance
+        try JSONSerialization.data(withJSONObject: document).write(to: store.fileURL)
+        XCTAssertThrowsError(try store.load())
+        model.workspacePresentation.appearance = .light
+        model.reloadDesktopSettings()
+        XCTAssertEqual(model.workspacePresentation.appearance, .light)
+        model.clearDesktopSettings()
+        model.revealDesktopSettings()
+        XCTAssertTrue(model.settingsFileStatus.contains("Save Settings"))
+    }
+}
