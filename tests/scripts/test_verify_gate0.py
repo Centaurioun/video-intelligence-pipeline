@@ -1,6 +1,7 @@
 """Unit tests for scripts/verify-gate0.py fail-closed flag handling and static checks."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 import importlib.util
 import json
 import subprocess
@@ -12,6 +13,8 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts/verify-gate0.py"
+VALID_CATALOG_TEXT = (REPO_ROOT / "tests/gate0/fixtures/catalog.json").read_text(encoding="utf-8")
+FAKE_SK_SECRET = "sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2"
 UNIMPLEMENTED_FLAGS = (
     "--sampling",
     "--target-conservation",
@@ -25,6 +28,18 @@ UNIMPLEMENTED_FLAGS = (
     "--rollback",
     "--invalidation",
 )
+
+
+@dataclass(frozen=True)
+class _VerifierHarness:
+    root: Path
+    module: ModuleType
+    capsys: pytest.CaptureFixture[str]
+
+    def run(self, *flags: str) -> tuple[int, str, str]:
+        code = self.module.main(list(flags))
+        captured = self.capsys.readouterr()
+        return code, captured.out, captured.err
 
 
 def _load_verifier_module() -> ModuleType:
@@ -45,22 +60,28 @@ def _run_cli(*flags: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _init_git_repo(repo_dir: Path, files: dict[str, str]) -> None:
-    subprocess.run(["git", "init", "-q", str(repo_dir)], check=True)
+def _write_files(root: Path, files: dict[str, str]) -> None:
     for rel_path, content in files.items():
-        target = repo_dir / rel_path
+        target = root / rel_path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
+
+
+def _init_git_repo(repo_dir: Path, files: dict[str, str]) -> None:
+    subprocess.run(["git", "init", "-q", str(repo_dir)], check=True)
+    _write_files(repo_dir, files)
     subprocess.run(["git", "-C", str(repo_dir), "add", "."], check=True)
 
 
-def _write_valid_fixture_catalog(root: Path) -> Path:
-    fixtures_dir = root / "tests/gate0/fixtures"
-    fixtures_dir.mkdir(parents=True, exist_ok=True)
-    source_catalog = REPO_ROOT / "tests/gate0/fixtures/catalog.json"
-    target = fixtures_dir / "catalog.json"
-    target.write_text(source_catalog.read_text(encoding="utf-8"), encoding="utf-8")
-    return fixtures_dir
+@pytest.fixture
+def verifier_harness(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> _VerifierHarness:
+    module = _load_verifier_module()
+    monkeypatch.setattr(module, "_repo_root", lambda: tmp_path)
+    return _VerifierHarness(root=tmp_path, module=module, capsys=capsys)
 
 
 @pytest.mark.parametrize("flag", UNIMPLEMENTED_FLAGS)
@@ -85,99 +106,108 @@ def test_synthetic_only_passes_on_repository_fixture_catalog() -> None:
     assert "synthetic_only=PASS" in result.stdout
 
 
-def test_synthetic_only_fails_when_catalog_is_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@dataclass(frozen=True)
+class _FailClosedCase:
+    flag: str
+    files: dict[str, str]
+    init_git: bool
+    expected_err: tuple[str, ...]
+
+
+STATIC_FAILURE_CASES = [
+    pytest.param(
+        _FailClosedCase("--synthetic-only", {}, False, ("VERIFY_INVALID:",)),
+        id="synthetic-missing-catalog",
+    ),
+    pytest.param(
+        _FailClosedCase(
+            "--synthetic-only",
+            {"tests/gate0/fixtures/catalog.json": "{not-valid-json"},
+            False,
+            ("VERIFY_INVALID:",),
+        ),
+        id="synthetic-invalid-json",
+    ),
+    pytest.param(
+        _FailClosedCase(
+            "--synthetic-only",
+            {"tests/gate0/fixtures/catalog.json": json.dumps({"fixtures": [{"id": "cfr_4s"}]})},
+            False,
+            ("VERIFY_INVALID:",),
+        ),
+        id="synthetic-incomplete-catalog",
+    ),
+    pytest.param(
+        _FailClosedCase(
+            "--synthetic-only",
+            {"tests/gate0/fixtures/catalog.json": json.dumps({"fixtures": "not-a-list"})},
+            False,
+            ("VERIFY_INVALID:",),
+        ),
+        id="synthetic-non-list-fixtures",
+    ),
+    pytest.param(
+        _FailClosedCase(
+            "--synthetic-only",
+            {
+                "tests/gate0/fixtures/catalog.json": VALID_CATALOG_TEXT,
+                "tests/gate0/fixtures/nested/policy.json": "{}",
+            },
+            False,
+            ("policy.json",),
+        ),
+        id="synthetic-forbidden-policy-json",
+    ),
+    pytest.param(
+        _FailClosedCase(
+            "--secrets",
+            {"leaked.env": f"API_KEY={FAKE_SK_SECRET}\n"},
+            True,
+            ("VERIFY_INVALID:",),
+        ),
+        id="secrets-standalone-sk-key",
+    ),
+    pytest.param(
+        _FailClosedCase(
+            "--secrets",
+            {},
+            False,
+            ("VERIFY_INVALID:", "git ls-files failed"),
+        ),
+        id="secrets-git-ls-files-nonzero",
+    ),
+]
+
+
+@pytest.mark.parametrize("case", STATIC_FAILURE_CASES)
+def test_static_check_fails_closed(
+    verifier_harness: _VerifierHarness,
+    case: _FailClosedCase,
 ) -> None:
-    mod = _load_verifier_module()
-    monkeypatch.setattr(mod, "_repo_root", lambda: tmp_path)
-    code = mod.main(["--synthetic-only"])
-    captured = capsys.readouterr()
+    if case.init_git:
+        _init_git_repo(verifier_harness.root, case.files)
+    elif case.files:
+        _write_files(verifier_harness.root, case.files)
+    code, stdout, stderr = verifier_harness.run(case.flag)
     assert code == 30
-    assert "VERIFY_INVALID:" in captured.err
-    assert "synthetic_only=PASS" not in captured.out
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [
-        "{not-valid-json",
-        json.dumps({"fixtures": [{"id": "cfr_4s"}]}),
-        json.dumps({"fixtures": "not-a-list"}),
-    ],
-)
-def test_synthetic_only_fails_on_corrupted_or_incomplete_catalog(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    payload: str,
-) -> None:
-    mod = _load_verifier_module()
-    fixtures_dir = tmp_path / "tests/gate0/fixtures"
-    fixtures_dir.mkdir(parents=True, exist_ok=True)
-    (fixtures_dir / "catalog.json").write_text(payload, encoding="utf-8")
-    monkeypatch.setattr(mod, "_repo_root", lambda: tmp_path)
-    code = mod.main(["--synthetic-only"])
-    captured = capsys.readouterr()
-    assert code == 30
-    assert "VERIFY_INVALID:" in captured.err
-    assert "synthetic_only=PASS" not in captured.out
-
-
-def test_synthetic_only_fails_when_forbidden_policy_json_exists(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    mod = _load_verifier_module()
-    fixtures_dir = _write_valid_fixture_catalog(tmp_path)
-    nested = fixtures_dir / "nested"
-    nested.mkdir(parents=True, exist_ok=True)
-    (nested / "policy.json").write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(mod, "_repo_root", lambda: tmp_path)
-    code = mod.main(["--synthetic-only"])
-    captured = capsys.readouterr()
-    assert code == 30
-    assert "policy.json" in captured.err
-    assert "synthetic_only=PASS" not in captured.out
+    for fragment in case.expected_err:
+        assert fragment in stderr
+    pass_token = f"{case.flag.lstrip('-').replace('-', '_')}=PASS"
+    assert pass_token not in stdout
 
 
 def test_secrets_passes_on_repository_and_ignores_task_packet_strings(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    verifier_harness: _VerifierHarness,
 ) -> None:
     repo_result = _run_cli("--secrets", "--redaction")
     assert repo_result.returncode == 0, repo_result.stderr
     assert "secrets=PASS" in repo_result.stdout
     assert "redaction=PASS" in repo_result.stdout
 
-    mod = _load_verifier_module()
-    _init_git_repo(tmp_path, {"notes.txt": "task-packet-20261007-0002 and desk-lamp-12345678901234567890\n"})
-    monkeypatch.setattr(mod, "_repo_root", lambda: tmp_path)
-    code = mod.main(["--secrets"])
-    captured = capsys.readouterr()
-    assert code == 0, captured.err
-    assert "secrets=PASS" in captured.out
-
-
-def test_secrets_catches_real_standalone_sk_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    mod = _load_verifier_module()
-    fake_secret = "sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2"
-    _init_git_repo(tmp_path, {"leaked.env": f"API_KEY={fake_secret}\n"})
-    monkeypatch.setattr(mod, "_repo_root", lambda: tmp_path)
-    code = mod.main(["--secrets"])
-    captured = capsys.readouterr()
-    assert code == 30
-    assert "VERIFY_INVALID:" in captured.err
-    assert "secrets=PASS" not in captured.out
-
-
-def test_secrets_fails_closed_when_git_ls_files_exits_nonzero(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    mod = _load_verifier_module()
-    monkeypatch.setattr(mod, "_repo_root", lambda: tmp_path)
-    code = mod.main(["--secrets"])
-    captured = capsys.readouterr()
-    assert code == 30
-    assert "VERIFY_INVALID:" in captured.err
-    assert "git ls-files failed" in captured.err
-    assert "secrets=PASS" not in captured.out
+    _init_git_repo(
+        verifier_harness.root,
+        {"notes.txt": "task-packet-20261007-0002 and desk-lamp-12345678901234567890\n"},
+    )
+    code, stdout, stderr = verifier_harness.run("--secrets")
+    assert code == 0, stderr
+    assert "secrets=PASS" in stdout
