@@ -284,6 +284,7 @@ def _upsert_reused_location(
         return
     with conn:
         _upsert_location(conn, observation)
+        _supersede_unreferenced_objects(conn, observation.source_sha256)
 
 
 def _reuse_if_complete(
