@@ -29,6 +29,7 @@ from .personal_search_receipts import (
     _LiveReceiptContext,
     _SearchHitReceiptStore,
     _StagedSearchAttribution,
+    _find_window_binding,
     _match_sealed_window,
     _resolve_personal_library_id,
     _validate_hit_dict_fields,
@@ -184,8 +185,6 @@ class DeliveryService(LibraryManagement):
             self._maybe_stage_search_result(arguments, result)
         elif operation == "library_cancel":
             self._cancel_active_live_request(arguments)
-        elif operation == "library_status":
-            self._attach_latest_job_error(arguments, result)
         return result
 
     def _maybe_stage_search_result(self, arguments, result) -> None:
@@ -212,11 +211,6 @@ class DeliveryService(LibraryManagement):
         except PersonalModelExecutionError as exc:
             if exc.code != "CLIENT_CLOSED":
                 raise
-
-    def _attach_latest_job_error(self, arguments, result) -> None:
-        job = self.jobs.latest(arguments["library_id"])
-        if job and job.error_code:
-            result["error_code"] = job.error_code
 
     def start(self, item):
         source = InventoryRoot.create(Path(item.root_path), item.library_id)
@@ -562,6 +556,111 @@ def _open_owner_log(path: Path):
     return os.fdopen(fd, "ab")
 
 
+def _require_matched_evidence_class(evidence_class: object) -> str:
+    if type(evidence_class) is not str or evidence_class != "MATCHED":
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    return evidence_class
+
+
+def _restore_registered_library(service: DeliveryService, library_id: str) -> object:
+    try:
+        item = service.registry.get(library_id)
+    except KeyError as exc:
+        raise ValueError("LIBRARY_NOT_FOUND") from exc
+    if not service.restore(item):
+        raise ValueError("LIBRARY_OFFLINE")
+    return item
+
+
+def _verified_window_coordinates(window: dict) -> tuple[int, int, int, int, int]:
+    coords = tuple(
+        window.get(key)
+        for key in ("stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den")
+    )
+    if not all(type(value) is int for value in coords):
+        raise ValueError("WINDOW_TIMING_MISMATCH")
+    return coords  # type: ignore[return-value]
+
+
+def _require_verified_hit_key_library(service: DeliveryService, hit_key) -> tuple[str, object]:
+    from .media_presentation_contracts import HitKey
+
+    if type(hit_key) is not HitKey:
+        raise ValueError("INVALID_HIT_KEY")
+    library_id = _resolve_personal_library_id(service, hit_key)
+    if not isinstance(library_id, str) or not library_id:
+        raise ValueError("INVALID_LIBRARY_ID")
+    item = _restore_registered_library(service, library_id)
+    return library_id, item
+
+
+def _lookup_snapshot_entry(snapshot, binding: dict):
+    target = (binding["occurrence_id"], binding["source_revision_id"])
+    for entry in snapshot.entries:
+        if (entry.occurrence_id, entry.source_revision_id) == target:
+            return entry
+    return None
+
+
+def _expected_sealed_hit_fields(manifest, identity, entry, row_window: tuple[int, dict]) -> tuple:
+    from .personal_library_publication import compatibility_digest
+
+    row_idx, window = row_window
+    expected_ordinal = window.get("expected_ordinal", row_idx)
+    if type(expected_ordinal) is not int:
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+    try:
+        verified_coords = _verified_window_coordinates(window)
+    except ValueError as exc:
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED") from exc
+    return (
+        manifest.sha256,
+        compatibility_digest(identity),
+        identity.video_generation_id,
+        identity.video_revision_id,
+        int(row_idx),
+        expected_ordinal,
+        entry.sha256,
+        *verified_coords,
+    )
+
+
+def _actual_sealed_hit_fields(hit_key) -> tuple:
+    return (
+        hit_key.snapshot_sha256,
+        hit_key.compatibility_sha256,
+        hit_key.generation_id,
+        hit_key.revision_id,
+        hit_key.row_id,
+        hit_key.expected_ordinal,
+        hit_key.source_sha256,
+        hit_key.stream_index,
+        hit_key.start_pts,
+        hit_key.end_pts_exclusive,
+        hit_key.timebase_num,
+        hit_key.timebase_den,
+    )
+
+
+def _build_seek_response(binding: dict, entry, verified_coords: tuple[int, int, int, int, int]) -> dict:
+    stream_index, start_pts, end_pts_exclusive, timebase_num, timebase_den = verified_coords
+    return {
+        "status": "OK",
+        "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME",
+        "seek_request": {
+            "selection_kind": "WINDOW",
+            "occurrence_id": binding["occurrence_id"],
+            "source_revision_id": binding["source_revision_id"],
+            "source_sha256": entry.sha256,
+            "stream_index": stream_index,
+            "target_pts": start_pts,
+            "end_pts_exclusive": end_pts_exclusive,
+            "timebase_num": timebase_num,
+            "timebase_den": timebase_den,
+        },
+    }
+
+
 class DeliveryWindowReferenceVerifier:
     """Verify window references against current sealed generations (UIR-R02)."""
 
@@ -570,46 +669,34 @@ class DeliveryWindowReferenceVerifier:
 
     def verify(self, candidate) -> object:
         from .collections import VerifiedWindowReference
-        from .media_presentation_contracts import HitKey
-        from .personal_library_publication import completed_generation
+        from .personal_library_publication import completed_generation_with_inventory
         from .personal_production import validate_identity
 
+        _require_matched_evidence_class(getattr(candidate, "evidence_class", None))
         hit_key = candidate.hit_key
-        library_id = _resolve_personal_library_id(self._service, hit_key)
-        if not isinstance(library_id, str) or not library_id:
-            raise ValueError("INVALID_LIBRARY_ID")
-        try:
-            item = self._service.registry.get(library_id)
-        except KeyError as exc:
-            raise ValueError("LIBRARY_NOT_FOUND") from exc
-        if not self._service.restore(item):
-            raise ValueError("LIBRARY_OFFLINE")
-        manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
+        library_id, _item = _require_verified_hit_key_library(self._service, hit_key)
+        manifest, identity, snapshot = completed_generation_with_inventory(
+            self._service.index, library_id, self._service.jobs
+        )
         validate_identity(identity)
-        if isinstance(hit_key, HitKey):
-            target_fp = hit_key.window_fingerprint
-            target_occ = hit_key.occurrence_id
-            target_rev = hit_key.source_revision_id
-        elif isinstance(hit_key, dict):
-            target_fp = hit_key.get("window_fingerprint")
-            target_occ = hit_key.get("occurrence_id")
-            target_rev = hit_key.get("source_revision_id")
-        else:
-            raise ValueError("INVALID_HIT_KEY")
-        for window in identity.expected_coverage:
-            if window["window_fingerprint"] == target_fp:
-                for binding in window["occurrence_bindings"]:
-                    if binding["occurrence_id"] == target_occ:
-                        if target_rev is not None and binding["source_revision_id"] != target_rev:
-                            raise ValueError("SOURCE_REVISION_DRIFT")
-                        return VerifiedWindowReference(
-                            hit_key=candidate.hit_key,
-                            original_query=candidate.original_query,
-                            original_rank=candidate.original_rank,
-                            score=candidate.score,
-                            evidence_class=candidate.evidence_class,
-                        )
-        raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        row_idx, window, binding = _find_window_binding(
+            identity, hit_key.window_fingerprint, hit_key.occurrence_id
+        )
+        if binding["source_revision_id"] != hit_key.source_revision_id:
+            raise ValueError("SOURCE_REVISION_DRIFT")
+        entry = _lookup_snapshot_entry(snapshot, binding)
+        if entry is None:
+            raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        expected_sealed = _expected_sealed_hit_fields(manifest, identity, entry, (row_idx, window))
+        if _actual_sealed_hit_fields(hit_key) != expected_sealed:
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+        return VerifiedWindowReference(
+            hit_key=hit_key,
+            original_query=candidate.original_query,
+            original_rank=candidate.original_rank,
+            score=candidate.score,
+            evidence_class=candidate.evidence_class,
+        )
 
 
 class PersonalCollectionWorkspace:
@@ -733,13 +820,9 @@ class PersonalCollectionWorkspace:
         from .personal_library_publication import compatibility_digest, completed_generation_with_inventory
         from .personal_production import validate_identity
 
-        library_id, generation, occurrence_id, window_fingerprint = _validate_hit_dict_fields(hit)
-        try:
-            item = self._service.registry.get(library_id)
-        except KeyError as exc:
-            raise ValueError("LIBRARY_NOT_FOUND") from exc
-        if not self._service.restore(item):
-            raise ValueError("LIBRARY_OFFLINE")
+        library_id, generation, _occurrence_id, _window_fingerprint = _validate_hit_dict_fields(hit)
+        evidence_class = _require_matched_evidence_class(hit.get("evidence_class", "MATCHED"))
+        _restore_registered_library(self._service, library_id)
         manifest, identity, snapshot = completed_generation_with_inventory(
             self._service.index, library_id, self._service.jobs
         )
@@ -781,7 +864,7 @@ class PersonalCollectionWorkspace:
             original_query=attribution.original_query,
             original_rank=attribution.rank,
             score=attribution.score,
-            evidence_class="VISUALLY_OBSERVED",
+            evidence_class=evidence_class,
         )
 
     def add_window_reference(self, collection_id: str, hit: object) -> dict:
@@ -812,8 +895,60 @@ class PersonalCollectionWorkspace:
         self.store.remove_window_reference(collection_id, selection_id)
         return {"status": "OK"}
 
+    def _find_unique_window_reference(self, collection_id: str, selection_id: str):
+        self.store.get(collection_id)
+        matches = []
+        offset = 0
+        while True:
+            page = self.store.list_window_references(collection_id, limit=100, offset=offset)
+            matches.extend(ref for ref in page if ref.selection_id == selection_id)
+            if len(page) < 100 or len(matches) > 1:
+                break
+            offset += len(page)
+        return matches[0] if len(matches) == 1 else None
+
+    def _match_seek_target(self, identity, snapshot, hit):
+        _row_idx, window, binding = _find_window_binding(
+            identity, hit.window_fingerprint, hit.occurrence_id
+        )
+        if binding["source_revision_id"] != hit.source_revision_id:
+            return None
+        entry = _lookup_snapshot_entry(snapshot, binding)
+        if entry is None or entry.sha256 != hit.source_sha256:
+            return None
+        verified_coords = _verified_window_coordinates(window)
+        hit_coords = (
+            hit.stream_index,
+            hit.start_pts,
+            hit.end_pts_exclusive,
+            hit.timebase_num,
+            hit.timebase_den,
+        )
+        if hit_coords != verified_coords:
+            return None
+        return window, binding, entry, verified_coords
+
+    def _resolve_live_seek(self, item, target) -> dict | None:
+        window, binding, entry, verified_coords = target
+        root = InventoryRoot.create(Path(item.root_path), item.library_id)
+        if not os.path.samestat(root._selected, self._service._roots[root.path]):
+            return None
+        stage_dir = self._service.state / "stage"
+        stage_dir.mkdir(exist_ok=True, mode=0o700)
+        enriched = dict(window)
+        enriched["relative_path"] = enriched.get("relative_path") or entry.relative_path
+        enriched["source_sha256"] = enriched.get("source_sha256") or entry.sha256
+        # Re-verify live pinned source & timing; discard raw path from seek payload.
+        resolve_playback(
+            root,
+            binding["occurrence_id"],
+            binding["source_revision_id"],
+            enriched,
+            stage=stage_dir,
+        )
+        return _build_seek_response(binding, entry, verified_coords)
+
     def collection_seek_request(self, collection_id: str, selection_id: str) -> dict:
-        from .media_presentation_contracts import HitKey
         from .personal_library_publication import completed_generation_with_inventory
         from .personal_production import validate_identity
 
@@ -823,82 +958,33 @@ class PersonalCollectionWorkspace:
             "source_locator": None,
         }
         try:
-            self.store.get(collection_id)
-            matches = []
-            offset = 0
-            while True:
-                page = self.store.list_window_references(collection_id, limit=100, offset=offset)
-                matches.extend(ref for ref in page if ref.selection_id == selection_id)
-                if len(page) < 100 or len(matches) > 1:
-                    break
-                offset += len(page)
-            if len(matches) != 1:
+            ref = self._find_unique_window_reference(collection_id, selection_id)
+            if ref is None:
                 return denied
-            hit = matches[0].hit_key
-            if not isinstance(hit, HitKey):
-                return denied
-            library_id = _resolve_personal_library_id(self._service, hit)
-            if not isinstance(library_id, str) or not library_id:
-                return denied
-            item = self._service.registry.get(library_id)
-            if not self._service.restore(item):
-                return denied
-            manifest, identity, snapshot = completed_generation_with_inventory(
+            hit = ref.hit_key
+            library_id, item = _require_verified_hit_key_library(self._service, hit)
+            _manifest, identity, snapshot = completed_generation_with_inventory(
                 self._service.index, library_id, self._service.jobs
             )
             validate_identity(identity)
-            entries_by_key = {
-                (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-            }
-            stage_dir = self._service.state / "stage"
-            stage_dir.mkdir(exist_ok=True, mode=0o700)
-            for window in identity.expected_coverage:
-                if window["window_fingerprint"] != hit.window_fingerprint:
-                    continue
-                for binding in window["occurrence_bindings"]:
-                    if binding["occurrence_id"] != hit.occurrence_id:
-                        continue
-                    if binding["source_revision_id"] != hit.source_revision_id:
-                        return denied
-                    entry = entries_by_key.get(
-                        (binding["occurrence_id"], binding["source_revision_id"])
-                    )
-                    if entry is None or entry.sha256 != hit.source_sha256:
-                        return denied
-                    root = InventoryRoot.create(Path(item.root_path), item.library_id)
-                    if not os.path.samestat(root._selected, self._service._roots[root.path]):
-                        return denied
-                    enriched = dict(window)
-                    if not enriched.get("relative_path"):
-                        enriched["relative_path"] = entry.relative_path
-                    if not enriched.get("source_sha256"):
-                        enriched["source_sha256"] = entry.sha256
-                    # Re-verify live pinned source & timing; discard raw path from seek payload.
-                    resolve_playback(
-                        root,
-                        binding["occurrence_id"],
-                        binding["source_revision_id"],
-                        enriched,
-                        stage=stage_dir,
-                    )
-                    return {
-                        "status": "OK",
-                        "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME",
-                        "seek_request": {
-                            "selection_kind": "WINDOW",
-                            "occurrence_id": hit.occurrence_id,
-                            "source_revision_id": hit.source_revision_id,
-                            "source_sha256": hit.source_sha256,
-                            "stream_index": hit.stream_index,
-                            "target_pts": hit.start_pts,
-                            "end_pts_exclusive": hit.end_pts_exclusive,
-                            "timebase_num": hit.timebase_num,
-                            "timebase_den": hit.timebase_den,
-                        },
-                    }
-            return denied
+            target = self._match_seek_target(identity, snapshot, hit)
+            if target is None:
+                return denied
+            resolved = self._resolve_live_seek(item, target)
+            return resolved if resolved is not None else denied
         except (OSError, RuntimeError, TypeError, ValueError, KeyError):
             return denied
+
+    def source_identity_playback(
+        self, occurrence_id: str, expected_source_revision_id: str | None = None
+    ) -> dict:
+        from ._personal_identity_playback import resolve_personal_source_identity_playback
+
+        return resolve_personal_source_identity_playback(
+            self._service,
+            occurrence_id,
+            expected_source_revision_id=expected_source_revision_id,
+        )
 
 
 def reconcile_interrupted_execution(
@@ -1009,6 +1095,29 @@ def run_surface(mode, state, config, allowed):
             registry.close()
 
 
+def _authorized_personal_mcp_ids(db, allowed) -> list[str]:
+    return [
+        item.library_id
+        for item in db.libraries()
+        if allowed is None or Path(item.root_path) == allowed
+    ]
+
+
+def _is_unpublished_library(state: Path | None, operation: str, args: dict | None) -> bool:
+    from .personal_library_registry import LibraryId
+
+    if state is None or operation != "library_search":
+        return False
+    library_id = args.get("library_id") if isinstance(args, dict) else None
+    if type(library_id) is not str:
+        return False
+    try:
+        LibraryId(library_id)
+    except ValueError:
+        return False
+    return not os.path.lexists(state / "index" / library_id / "current")
+
+
 def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
     from .personal_library_registry import PersonalLibraryRegistry
 
@@ -1016,10 +1125,10 @@ def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
     store = JobStore(state / "jobs")
     try:
         view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
-        ids = [item.library_id for item in db.libraries() if view.restore(item)]
+        ids = _authorized_personal_mcp_ids(db, allowed)
         return view.mcp_handlers(ids)[operation](**args)
-    except (ValueError, KeyError) as exc:
-        return _personal_mcp_error_response(operation, exc)
+    except (ValueError, KeyError, FileNotFoundError, PersonalModelExecutionError) as exc:
+        return _personal_mcp_error_response(operation, exc, state=state, args=args)
     finally:
         store.close()
         db.close()
@@ -1046,6 +1155,8 @@ _PERSONAL_MCP_ERROR_CODES = frozenset({
     "LIBRARY_CLIENT_PROFILE_MISMATCH",
     "LIBRARY_INDEX_PROFILE_MISMATCH",
     "BRIDGE_ARGUMENTS_INVALID",
+    "LIBRARY_UNPUBLISHED",
+    "LIBRARY_MODEL_UNAVAILABLE",
 })
 
 
@@ -1058,10 +1169,29 @@ def _extract_personal_mcp_error_text(exc: Exception) -> str:
     return first if isinstance(first, str) else str(exc)
 
 
-def _personal_mcp_error_response(operation: str, exc: Exception) -> dict[str, object]:
+def _map_personal_mcp_error_code(
+    operation: str,
+    exc: Exception,
+    *,
+    state: Path | None = None,
+    args: dict | None = None,
+) -> str:
+    if isinstance(exc, PersonalModelExecutionError):
+        return "LIBRARY_MODEL_UNAVAILABLE"
+    if isinstance(exc, FileNotFoundError):
+        return "LIBRARY_UNPUBLISHED" if _is_unpublished_library(state, operation, args) else "DISCOVERY_FAILED"
     code = _extract_personal_mcp_error_text(exc).partition(":")[0].strip()
-    if code not in _PERSONAL_MCP_ERROR_CODES:
-        code = "DISCOVERY_FAILED"
+    return code if code in _PERSONAL_MCP_ERROR_CODES else "DISCOVERY_FAILED"
+
+
+def _personal_mcp_error_response(
+    operation: str,
+    exc: Exception,
+    *,
+    state: Path | None = None,
+    args: dict | None = None,
+) -> dict[str, object]:
+    code = _map_personal_mcp_error_code(operation, exc, state=state, args=args)
     payload: dict[str, object] = {"status": "ERROR", "error_code": code}
     if operation == "library_search":
         payload["hits"] = []
