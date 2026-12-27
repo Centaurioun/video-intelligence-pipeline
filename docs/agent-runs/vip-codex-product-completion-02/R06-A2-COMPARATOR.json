@@ -9,6 +9,7 @@
   },
   "rows": [
     {
+      "candidate_detail_candidate_ref_matches_search": true,
       "candidate_detail_identity_matches_search": {
         "occurrence": true,
         "revision": true
@@ -71,6 +72,7 @@
       }
     },
     {
+      "candidate_detail_candidate_ref_matches_search": true,
       "candidate_detail_identity_matches_search": {
         "occurrence": true,
         "revision": true
@@ -133,6 +135,7 @@
       }
     },
     {
+      "candidate_detail_candidate_ref_matches_search": true,
       "candidate_detail_identity_matches_search": {
         "occurrence": true,
         "revision": true
@@ -195,6 +198,7 @@
       }
     },
     {
+      "candidate_detail_candidate_ref_matches_search": true,
       "candidate_detail_identity_matches_search": {
         "occurrence": true,
         "revision": true
@@ -257,6 +261,7 @@
       }
     },
     {
+      "candidate_detail_candidate_ref_matches_search": true,
       "candidate_detail_identity_matches_search": {
         "occurrence": true,
         "revision": true
@@ -319,6 +324,7 @@
       }
     },
     {
+      "candidate_detail_candidate_ref_matches_search": true,
       "candidate_detail_identity_matches_search": {
         "occurrence": true,
         "revision": true
@@ -381,6 +387,7 @@
       }
     },
     {
+      "candidate_detail_candidate_ref_matches_search": true,
       "candidate_detail_identity_matches_search": {
         "occurrence": true,
         "revision": true
@@ -443,6 +450,7 @@
       }
     },
     {
+      "candidate_detail_candidate_ref_matches_search": true,
       "candidate_detail_identity_matches_search": {
         "occurrence": true,
         "revision": true
