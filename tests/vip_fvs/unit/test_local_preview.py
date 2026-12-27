@@ -51,7 +51,7 @@ def test_aggregate_digest_preimages_are_canonical_and_ordered():
 
 
 def test_v1_authorization_digest_preimage_remains_byte_compatible(tmp_path):
-    auth = PreviewAuthorization(
+    auth = PreviewAuthorization.create(
         authorization_id="compat", policy_identity="policy", scope="NON_PRODUCTION_PREVIEW",
         plan_digest="a" * 64, source_revision_id="rev-1", source_sha256="b" * 64,
         placement_digest="c" * 64, mapping_digest="d" * 64, output_root=tmp_path,
@@ -73,7 +73,7 @@ def test_v1_authorization_digest_preimage_remains_byte_compatible(tmp_path):
 
 def test_v2_authorization_rejects_malformed_aggregate_pins(tmp_path):
     with pytest.raises(ValueError, match="placement_set_digest"):
-        PreviewAuthorization(
+        PreviewAuthorization.create(
             authorization_id="v2", policy_identity="policy", scope="NON_PRODUCTION_PREVIEW",
             plan_digest="a" * 64, source_revision_id="", source_sha256="b" * 64,
             placement_digest="c" * 64, mapping_digest="d" * 64, output_root=tmp_path,
@@ -95,7 +95,7 @@ def _auth(artifacts, source: Path, output: Path) -> PreviewAuthorization:
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     probe_id = {"sha256": hashlib.sha256(b"probe-tool").hexdigest()}
     ffmpeg_id = {"sha256": hashlib.sha256(b"ffmpeg-tool").hexdigest()}
-    return PreviewAuthorization(
+    return PreviewAuthorization.create(
         authorization_id="preview-auth-1", policy_identity="policy-preview-1",
         scope="NON_PRODUCTION_PREVIEW", plan_digest=artifacts.plan.digest,
         source_revision_id="rev-1", source_sha256=digest,
@@ -228,7 +228,7 @@ def test_missing_or_stale_authorization_refuses_before_subprocess(monkeypatch, t
     runner = Runner()
     with pytest.raises(PreviewRefusal, match="STALE"):
         LocalPreviewAdapter(runner=runner).render_preview(
-            artifacts, authorization=PreviewAuthorization(
+            artifacts, authorization=PreviewAuthorization.create(
                 authorization_id="preview-auth-1", policy_identity="policy-preview-1",
                 scope="NON_PRODUCTION_PREVIEW", plan_digest="0" * 64,
                 source_revision_id="rev-1", source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
@@ -249,7 +249,9 @@ def test_expired_authorization_refuses_before_source_probe(monkeypatch, tmp_path
     ffprobe.write_bytes(b"probe-tool"); ffmpeg.write_bytes(b"ffmpeg-tool")
     runner = Runner()
     auth = _auth(artifacts, source, output)
-    expired = PreviewAuthorization(**{**auth.__dict__, "expires_at": "2000-01-01T00:00:00Z", "record_digest": ""})
+    expired = PreviewAuthorization.create(
+        **{**{k: v for k, v in auth.__dict__.items() if k != "record_digest"}, "expires_at": "2000-01-01T00:00:00Z"}
+    )
     with pytest.raises(PreviewRefusal, match="STALE"):
         LocalPreviewAdapter(runner=runner).render_preview(
             artifacts, authorization=expired, source_path=source, output_root=output,
@@ -324,3 +326,147 @@ def test_render_preview_tracemalloc_heap_stays_bounded_on_multi_mb_fixture(monke
     assert artifact.source_sha256_before == artifact.source_sha256_after
     # Streaming 1 MiB chunks must keep peak Python heap well below the 12 MiB input/output sizes.
     assert peak_bytes < 4 * 1024 * 1024
+
+
+def test_direct_preview_authorization_requires_valid_record_digest(tmp_path: Path):
+    base_kwargs = dict(
+        authorization_id="direct-auth",
+        policy_identity="policy",
+        scope="NON_PRODUCTION_PREVIEW",
+        plan_digest="a" * 64,
+        source_revision_id="rev-1",
+        source_sha256="b" * 64,
+        placement_digest="c" * 64,
+        mapping_digest="d" * 64,
+        output_root=tmp_path,
+        ffprobe_tool_digest="e" * 64,
+        ffmpeg_tool_digest="f" * 64,
+        tool_config_digest="0" * 64,
+    )
+    with pytest.raises(ValueError, match="record_digest"):
+        PreviewAuthorization(**base_kwargs)
+    with pytest.raises(ValueError, match="record_digest"):
+        PreviewAuthorization(**base_kwargs, record_digest="")
+    with pytest.raises(ValueError, match="record_digest"):
+        PreviewAuthorization(**base_kwargs, record_digest="A" * 64)
+    with pytest.raises(ValueError, match="authorization digest mismatch"):
+        PreviewAuthorization(**base_kwargs, record_digest="1" * 64)
+    sealed = PreviewAuthorization.create(**base_kwargs)
+    verified = PreviewAuthorization(**base_kwargs, record_digest=sealed.record_digest)
+    assert verified == sealed
+
+
+def test_preview_authorization_from_json_file_enforces_digest_output_root_and_no_symlinks(tmp_path: Path):
+    import os
+
+    output_root = (tmp_path / "out").resolve()
+    auth = PreviewAuthorization.create(
+        authorization_id="file-auth",
+        policy_identity="policy",
+        scope="NON_PRODUCTION_PREVIEW",
+        plan_digest="a" * 64,
+        source_revision_id="rev-1",
+        source_sha256="b" * 64,
+        placement_digest="c" * 64,
+        mapping_digest="d" * 64,
+        output_root=output_root,
+        ffprobe_tool_digest="e" * 64,
+        ffmpeg_tool_digest="f" * 64,
+        tool_config_digest="0" * 64,
+    )
+    record = {**auth.__dict__, "output_root": str(output_root)}
+    direct_path = tmp_path / "auth-direct.json"
+    direct_path.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+    assert PreviewAuthorization.from_json_file(direct_path, expected_output_root=output_root) == auth
+
+    wrapped_path = tmp_path / "auth-wrapped.json"
+    wrapped_path.write_text(json.dumps({"authorization": record}, sort_keys=True) + "\n", encoding="utf-8")
+    assert PreviewAuthorization.from_json_file(wrapped_path, expected_output_root=output_root) == auth
+
+    # Missing or blank record_digest must fail closed.
+    no_digest = tmp_path / "no-digest.json"
+    no_digest.write_text(json.dumps({k: v for k, v in record.items() if k != "record_digest"}) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="record_digest"):
+        PreviewAuthorization.from_json_file(no_digest, expected_output_root=output_root)
+
+    blank_digest = tmp_path / "blank-digest.json"
+    blank_digest.write_text(json.dumps({**record, "record_digest": ""}) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="record_digest"):
+        PreviewAuthorization.from_json_file(blank_digest, expected_output_root=output_root)
+
+    tampered = tmp_path / "tampered.json"
+    tampered.write_text(json.dumps({**record, "max_output_bytes": 999}) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="authorization digest mismatch"):
+        PreviewAuthorization.from_json_file(tampered, expected_output_root=output_root)
+
+    # Missing or mismatched output_root must fail closed.
+    no_root = tmp_path / "no-root.json"
+    no_root.write_text(json.dumps({k: v for k, v in record.items() if k != "output_root"}) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="output_root"):
+        PreviewAuthorization.from_json_file(no_root, expected_output_root=output_root)
+
+    with pytest.raises(ValueError, match="output root mismatch"):
+        PreviewAuthorization.from_json_file(direct_path, expected_output_root=(tmp_path / "other-out").resolve())
+
+    # Symlink leaf, symlink parent, directory, and FIFO must all fail closed.
+    symlink_leaf = tmp_path / "auth-link.json"
+    symlink_leaf.symlink_to(direct_path)
+    with pytest.raises(ValueError, match="symlink"):
+        PreviewAuthorization.from_json_file(symlink_leaf, expected_output_root=output_root)
+
+    real_dir = tmp_path / "real-dir"
+    real_dir.mkdir()
+    nested = real_dir / "auth.json"
+    nested.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+    symlink_dir = tmp_path / "link-dir"
+    symlink_dir.symlink_to(real_dir)
+    with pytest.raises(ValueError, match="symlink"):
+        PreviewAuthorization.from_json_file(symlink_dir / "auth.json", expected_output_root=output_root)
+
+    with pytest.raises(ValueError, match="regular file"):
+        PreviewAuthorization.from_json_file(real_dir, expected_output_root=output_root)
+
+    fifo_path = tmp_path / "auth.fifo"
+    os.mkfifo(fifo_path)
+    with pytest.raises(ValueError, match="regular file"):
+        PreviewAuthorization.from_json_file(fifo_path, expected_output_root=output_root)
+
+
+def test_v2_preview_authorization_create_and_from_json_file_round_trip(tmp_path: Path):
+    output_root = (tmp_path / "out-v2").resolve()
+    pins = (PreviewSourcePin("rev-1", "1" * 64, 128),)
+    auth = PreviewAuthorization.create(
+        authorization_id="v2-file-auth",
+        policy_identity="policy",
+        scope="NON_PRODUCTION_PREVIEW",
+        plan_digest="a" * 64,
+        source_revision_id="",
+        source_sha256="",
+        placement_digest="",
+        mapping_digest="",
+        output_root=output_root,
+        ffprobe_tool_digest="e" * 64,
+        ffmpeg_tool_digest="f" * 64,
+        tool_config_digest="0" * 64,
+        schema_version="v2",
+        placement_set_digest="2" * 64,
+        source_set_digest=source_set_digest(pins),
+        composition_digest="3" * 64,
+        ordered_source_pins=pins,
+        review_bundle_record_digests=("4" * 64,),
+        review_bundle_dependency_digests=("5" * 64,),
+        human_decision_digests=("6" * 64,),
+    )
+    assert auth.record_digest == auth.compute_digest()
+    payload = {
+        **auth.__dict__,
+        "output_root": str(output_root),
+        "ordered_source_pins": [p.to_record() for p in pins],
+        "review_bundle_record_digests": list(auth.review_bundle_record_digests),
+        "review_bundle_dependency_digests": list(auth.review_bundle_dependency_digests),
+        "human_decision_digests": list(auth.human_decision_digests),
+    }
+    path = tmp_path / "v2-auth.json"
+    path.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+    loaded = PreviewAuthorization.from_json_file(path, expected_output_root=output_root)
+    assert loaded == auth
