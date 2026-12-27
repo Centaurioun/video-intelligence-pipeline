@@ -20,7 +20,7 @@ import tempfile
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
-from ._preview_auth_io import (
+from ._preview_auth_validation import (
     create_preview_authorization,
     load_preview_authorization_file,
     validate_preview_authorization_fields,
