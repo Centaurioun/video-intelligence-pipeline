@@ -556,6 +556,85 @@ def _verified_window_coordinates(window: dict) -> tuple[int, int, int, int, int]
     return coords  # type: ignore[return-value]
 
 
+def _require_verified_hit_key_library(service: DeliveryService, hit_key) -> tuple[str, object]:
+    from .media_presentation_contracts import HitKey
+
+    if type(hit_key) is not HitKey:
+        raise ValueError("INVALID_HIT_KEY")
+    library_id = _resolve_personal_library_id(service, hit_key)
+    if not isinstance(library_id, str) or not library_id:
+        raise ValueError("INVALID_LIBRARY_ID")
+    item = _restore_registered_library(service, library_id)
+    return library_id, item
+
+
+def _lookup_snapshot_entry(snapshot, binding: dict):
+    target = (binding["occurrence_id"], binding["source_revision_id"])
+    for entry in snapshot.entries:
+        if (entry.occurrence_id, entry.source_revision_id) == target:
+            return entry
+    return None
+
+
+def _expected_sealed_hit_fields(manifest, identity, entry, row_window: tuple[int, dict]) -> tuple:
+    from .personal_library_publication import compatibility_digest
+
+    row_idx, window = row_window
+    expected_ordinal = window.get("expected_ordinal", row_idx)
+    if type(expected_ordinal) is not int:
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+    try:
+        verified_coords = _verified_window_coordinates(window)
+    except ValueError as exc:
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED") from exc
+    return (
+        manifest.sha256,
+        compatibility_digest(identity),
+        identity.video_generation_id,
+        identity.video_revision_id,
+        int(row_idx),
+        expected_ordinal,
+        entry.sha256,
+        *verified_coords,
+    )
+
+
+def _actual_sealed_hit_fields(hit_key) -> tuple:
+    return (
+        hit_key.snapshot_sha256,
+        hit_key.compatibility_sha256,
+        hit_key.generation_id,
+        hit_key.revision_id,
+        hit_key.row_id,
+        hit_key.expected_ordinal,
+        hit_key.source_sha256,
+        hit_key.stream_index,
+        hit_key.start_pts,
+        hit_key.end_pts_exclusive,
+        hit_key.timebase_num,
+        hit_key.timebase_den,
+    )
+
+
+def _build_seek_response(binding: dict, entry, verified_coords: tuple[int, int, int, int, int]) -> dict:
+    stream_index, start_pts, end_pts_exclusive, timebase_num, timebase_den = verified_coords
+    return {
+        "status": "OK",
+        "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME",
+        "seek_request": {
+            "selection_kind": "WINDOW",
+            "occurrence_id": binding["occurrence_id"],
+            "source_revision_id": binding["source_revision_id"],
+            "source_sha256": entry.sha256,
+            "stream_index": stream_index,
+            "target_pts": start_pts,
+            "end_pts_exclusive": end_pts_exclusive,
+            "timebase_num": timebase_num,
+            "timebase_den": timebase_den,
+        },
+    }
+
+
 class DeliveryWindowReferenceVerifier:
     """Verify window references against current sealed generations (UIR-R02)."""
 
@@ -564,21 +643,12 @@ class DeliveryWindowReferenceVerifier:
 
     def verify(self, candidate) -> object:
         from .collections import VerifiedWindowReference
-        from .media_presentation_contracts import HitKey
-        from .personal_library_publication import (
-            compatibility_digest,
-            completed_generation_with_inventory,
-        )
+        from .personal_library_publication import completed_generation_with_inventory
         from .personal_production import validate_identity
 
         _require_matched_evidence_class(getattr(candidate, "evidence_class", None))
         hit_key = candidate.hit_key
-        if type(hit_key) is not HitKey:
-            raise ValueError("INVALID_HIT_KEY")
-        library_id = _resolve_personal_library_id(self._service, hit_key)
-        if not isinstance(library_id, str) or not library_id:
-            raise ValueError("INVALID_LIBRARY_ID")
-        _restore_registered_library(self._service, library_id)
+        library_id, _item = _require_verified_hit_key_library(self._service, hit_key)
         manifest, identity, snapshot = completed_generation_with_inventory(
             self._service.index, library_id, self._service.jobs
         )
@@ -588,44 +658,11 @@ class DeliveryWindowReferenceVerifier:
         )
         if binding["source_revision_id"] != hit_key.source_revision_id:
             raise ValueError("SOURCE_REVISION_DRIFT")
-        entries_by_key = {
-            (entry.occurrence_id, entry.source_revision_id): entry for entry in snapshot.entries
-        }
-        entry = entries_by_key.get((binding["occurrence_id"], binding["source_revision_id"]))
+        entry = _lookup_snapshot_entry(snapshot, binding)
         if entry is None:
             raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
-        expected_ordinal = window.get("expected_ordinal", row_idx)
-        if type(expected_ordinal) is not int:
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
-        try:
-            verified_coords = _verified_window_coordinates(window)
-        except ValueError as exc:
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED") from exc
-        expected_sealed = (
-            manifest.sha256,
-            compatibility_digest(identity),
-            identity.video_generation_id,
-            identity.video_revision_id,
-            int(row_idx),
-            expected_ordinal,
-            entry.sha256,
-            *verified_coords,
-        )
-        actual_sealed = (
-            hit_key.snapshot_sha256,
-            hit_key.compatibility_sha256,
-            hit_key.generation_id,
-            hit_key.revision_id,
-            hit_key.row_id,
-            hit_key.expected_ordinal,
-            hit_key.source_sha256,
-            hit_key.stream_index,
-            hit_key.start_pts,
-            hit_key.end_pts_exclusive,
-            hit_key.timebase_num,
-            hit_key.timebase_den,
-        )
-        if actual_sealed != expected_sealed:
+        expected_sealed = _expected_sealed_hit_fields(manifest, identity, entry, (row_idx, window))
+        if _actual_sealed_hit_fields(hit_key) != expected_sealed:
             raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
         return VerifiedWindowReference(
             hit_key=hit_key,
@@ -832,8 +869,60 @@ class PersonalCollectionWorkspace:
         self.store.remove_window_reference(collection_id, selection_id)
         return {"status": "OK"}
 
+    def _find_unique_window_reference(self, collection_id: str, selection_id: str):
+        self.store.get(collection_id)
+        matches = []
+        offset = 0
+        while True:
+            page = self.store.list_window_references(collection_id, limit=100, offset=offset)
+            matches.extend(ref for ref in page if ref.selection_id == selection_id)
+            if len(page) < 100 or len(matches) > 1:
+                break
+            offset += len(page)
+        return matches[0] if len(matches) == 1 else None
+
+    def _match_seek_target(self, identity, snapshot, hit):
+        _row_idx, window, binding = _find_window_binding(
+            identity, hit.window_fingerprint, hit.occurrence_id
+        )
+        if binding["source_revision_id"] != hit.source_revision_id:
+            return None
+        entry = _lookup_snapshot_entry(snapshot, binding)
+        if entry is None or entry.sha256 != hit.source_sha256:
+            return None
+        verified_coords = _verified_window_coordinates(window)
+        hit_coords = (
+            hit.stream_index,
+            hit.start_pts,
+            hit.end_pts_exclusive,
+            hit.timebase_num,
+            hit.timebase_den,
+        )
+        if hit_coords != verified_coords:
+            return None
+        return window, binding, entry, verified_coords
+
+    def _resolve_live_seek(self, item, target) -> dict | None:
+        window, binding, entry, verified_coords = target
+        root = InventoryRoot.create(Path(item.root_path), item.library_id)
+        if not os.path.samestat(root._selected, self._service._roots[root.path]):
+            return None
+        stage_dir = self._service.state / "stage"
+        stage_dir.mkdir(exist_ok=True, mode=0o700)
+        enriched = dict(window)
+        enriched["relative_path"] = enriched.get("relative_path") or entry.relative_path
+        enriched["source_sha256"] = enriched.get("source_sha256") or entry.sha256
+        # Re-verify live pinned source & timing; discard raw path from seek payload.
+        resolve_playback(
+            root,
+            binding["occurrence_id"],
+            binding["source_revision_id"],
+            enriched,
+            stage=stage_dir,
+        )
+        return _build_seek_response(binding, entry, verified_coords)
+
     def collection_seek_request(self, collection_id: str, selection_id: str) -> dict:
-        from .media_presentation_contracts import HitKey
         from .personal_library_publication import completed_generation_with_inventory
         from .personal_production import validate_identity
 
@@ -843,96 +932,20 @@ class PersonalCollectionWorkspace:
             "source_locator": None,
         }
         try:
-            self.store.get(collection_id)
-            matches = []
-            offset = 0
-            while True:
-                page = self.store.list_window_references(collection_id, limit=100, offset=offset)
-                matches.extend(ref for ref in page if ref.selection_id == selection_id)
-                if len(page) < 100 or len(matches) > 1:
-                    break
-                offset += len(page)
-            if len(matches) != 1:
+            ref = self._find_unique_window_reference(collection_id, selection_id)
+            if ref is None:
                 return denied
-            hit = matches[0].hit_key
-            if type(hit) is not HitKey:
-                return denied
-            library_id = _resolve_personal_library_id(self._service, hit)
-            if not isinstance(library_id, str) or not library_id:
-                return denied
-            item = self._service.registry.get(library_id)
-            if not self._service.restore(item):
-                return denied
-            manifest, identity, snapshot = completed_generation_with_inventory(
+            hit = ref.hit_key
+            library_id, item = _require_verified_hit_key_library(self._service, hit)
+            _manifest, identity, snapshot = completed_generation_with_inventory(
                 self._service.index, library_id, self._service.jobs
             )
             validate_identity(identity)
-            entries_by_key = {
-                (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-            }
-            stage_dir = self._service.state / "stage"
-            stage_dir.mkdir(exist_ok=True, mode=0o700)
-            for window in identity.expected_coverage:
-                if window["window_fingerprint"] != hit.window_fingerprint:
-                    continue
-                for binding in window["occurrence_bindings"]:
-                    if binding["occurrence_id"] != hit.occurrence_id:
-                        continue
-                    if binding["source_revision_id"] != hit.source_revision_id:
-                        return denied
-                    entry = entries_by_key.get(
-                        (binding["occurrence_id"], binding["source_revision_id"])
-                    )
-                    if entry is None or entry.sha256 != hit.source_sha256:
-                        return denied
-                    verified_coords = _verified_window_coordinates(window)
-                    if (
-                        hit.stream_index,
-                        hit.start_pts,
-                        hit.end_pts_exclusive,
-                        hit.timebase_num,
-                        hit.timebase_den,
-                    ) != verified_coords:
-                        return denied
-                    (
-                        verified_stream_index,
-                        verified_start_pts,
-                        verified_end_pts_exclusive,
-                        verified_timebase_num,
-                        verified_timebase_den,
-                    ) = verified_coords
-                    root = InventoryRoot.create(Path(item.root_path), item.library_id)
-                    if not os.path.samestat(root._selected, self._service._roots[root.path]):
-                        return denied
-                    enriched = dict(window)
-                    if not enriched.get("relative_path"):
-                        enriched["relative_path"] = entry.relative_path
-                    if not enriched.get("source_sha256"):
-                        enriched["source_sha256"] = entry.sha256
-                    # Re-verify live pinned source & timing; discard raw path from seek payload.
-                    resolve_playback(
-                        root,
-                        binding["occurrence_id"],
-                        binding["source_revision_id"],
-                        enriched,
-                        stage=stage_dir,
-                    )
-                    return {
-                        "status": "OK",
-                        "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME",
-                        "seek_request": {
-                            "selection_kind": "WINDOW",
-                            "occurrence_id": binding["occurrence_id"],
-                            "source_revision_id": binding["source_revision_id"],
-                            "source_sha256": entry.sha256,
-                            "stream_index": verified_stream_index,
-                            "target_pts": verified_start_pts,
-                            "end_pts_exclusive": verified_end_pts_exclusive,
-                            "timebase_num": verified_timebase_num,
-                            "timebase_den": verified_timebase_den,
-                        },
-                    }
-            return denied
+            target = self._match_seek_target(identity, snapshot, hit)
+            if target is None:
+                return denied
+            resolved = self._resolve_live_seek(item, target)
+            return resolved if resolved is not None else denied
         except (OSError, RuntimeError, TypeError, ValueError, KeyError):
             return denied
 
