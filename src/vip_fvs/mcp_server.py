@@ -16,6 +16,11 @@ from mcp.server.stdio import stdio_server
 import mcp.types as types
 
 from .mcp_tools import build_product_handlers
+from .personal_mcp_adapter import (
+    build_personal_mcp_error_envelope,
+    is_valid_personal_mcp_error_envelope,
+    project_personal_mcp_refusal_code,
+)
 
 # The pinned MCP SDK serializes the aliased JSON field as ``inputSchema`` but
 # exposes it as ``input_schema`` in Python. Keep the existing adapter's public
@@ -245,20 +250,16 @@ def _json_result(value: object, *, is_error: bool = False) -> list[types.TextCon
     )]
 
 
-def _unexpected_error_result() -> tuple[list[types.TextContent], bool]:
+def _unexpected_error_result(
+    tool_name: str | None = None,
+) -> tuple[list[types.TextContent], bool]:
+    if tool_name in _PERSONAL_LIBRARY_TOOLS:
+        return _json_result(
+            build_personal_mcp_error_envelope(tool_name, "DISCOVERY_FAILED"),
+        ), True
     return _json_result(
         {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []},
     ), True
-
-
-def _personal_library_refusal_code(exc_type: type[BaseException], code: str) -> str | None:
-    from .personal_delivery import _PERSONAL_MCP_ERROR_CODES
-
-    if exc_type is KeyError:
-        return code if code == "LIBRARY_NOT_FOUND" else None
-    if exc_type is ValueError and code != "LIBRARY_NOT_FOUND":
-        return code if code in _PERSONAL_MCP_ERROR_CODES else None
-    return None
 
 
 def _image_reference_refusal_code(exc_type: type[BaseException], code: str) -> str | None:
@@ -274,13 +275,12 @@ def _image_reference_refusal_code(exc_type: type[BaseException], code: str) -> s
 
 def _project_public_refusal_code(exc: Exception, *, tool_name: str | None) -> str | None:
     """Project intentional public refusal exceptions using governed domain contracts."""
+    if tool_name in _PERSONAL_LIBRARY_TOOLS:
+        return project_personal_mcp_refusal_code(exc)
     if len(exc.args) != 1 or type(exc.args[0]) is not str:
         return None
-    code = exc.args[0]
-    if tool_name in _PERSONAL_LIBRARY_TOOLS:
-        return _personal_library_refusal_code(type(exc), code)
     if tool_name == "search_by_image":
-        return _image_reference_refusal_code(type(exc), code)
+        return _image_reference_refusal_code(type(exc), exc.args[0])
     return None
 
 
@@ -334,16 +334,29 @@ def _format_visual_bundle(
     return content, False
 
 
+def _serialize_error_payload(
+    payload: dict[str, Any],
+    tool_name: str | None,
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    if tool_name in _PERSONAL_LIBRARY_TOOLS:
+        if not is_valid_personal_mcp_error_envelope(tool_name, payload):
+            return _unexpected_error_result(tool_name)
+        return _json_result(payload), True
+    error_code = payload.get("error_code")
+    if type(error_code) is not str or not error_code.strip():
+        return _unexpected_error_result(tool_name)
+    return _json_result(payload), True
+
+
 def _serialize_handler_payload(
     payload: object,
+    *,
+    tool_name: str | None = None,
 ) -> tuple[list[types.TextContent | types.ImageContent], bool]:
     if not isinstance(payload, dict):
-        return _unexpected_error_result()
+        return _unexpected_error_result(tool_name)
     if payload.get("status") == "ERROR":
-        error_code = payload.get("error_code")
-        if type(error_code) is not str or not error_code.strip():
-            return _unexpected_error_result()
-        return _json_result(payload), True
+        return _serialize_error_payload(payload, tool_name)
     if "bundle" in payload and "images" in payload:
         return _format_visual_bundle(payload)
     return _json_result(payload), False
@@ -360,12 +373,17 @@ def _invoke_handler(
     except Exception as exc:
         code = _project_public_refusal_code(exc, tool_name=tool_name)
         if code is not None:
-            return _json_result({"status": "ERROR", "error_code": code}), True
-        return _unexpected_error_result()
+            envelope = (
+                build_personal_mcp_error_envelope(tool_name, code)
+                if tool_name in _PERSONAL_LIBRARY_TOOLS
+                else {"status": "ERROR", "error_code": code}
+            )
+            return _json_result(envelope), True
+        return _unexpected_error_result(tool_name)
     try:
-        return _serialize_handler_payload(payload)
+        return _serialize_handler_payload(payload, tool_name=tool_name)
     except Exception:
-        return _unexpected_error_result()
+        return _unexpected_error_result(tool_name)
 
 
 def _build_server(

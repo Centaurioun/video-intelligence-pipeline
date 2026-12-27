@@ -23,6 +23,11 @@ from .personal_library_indexing import (
     IndexingCancelled, execute_video_index_job, finish_video_index_job, live_index_execution,
 )
 from .personal_library_publication import reopen, publish
+from .personal_mcp_adapter import (
+    PERSONAL_MCP_ERROR_CODES as _PERSONAL_MCP_ERROR_CODES,
+    PersonalMcpAdapter,
+    is_library_authorized,
+)
 from .personal_model_client import PersonalModelExecutionError
 from .personal_production import prepare_library, production_release
 from .personal_search_receipts import (
@@ -68,7 +73,7 @@ class DeliveryService(LibraryManagement):
         path = Path(item.root_path)
         # Scope is checked before reading the persisted binding or touching
         # the root. Startup restoration also visits registry entries.
-        if self.allowed is not None and path != self.allowed:
+        if not is_library_authorized(item, self.allowed):
             self.clear_staged_search_hits(item.library_id)
             return False
         try:
@@ -105,12 +110,12 @@ class DeliveryService(LibraryManagement):
                 target = self.registry.get(arguments["library_id"])
             except KeyError:
                 raise ValueError("LIBRARY_SCOPE_DENIED") from None
-            if Path(target.root_path) != self.allowed:
+            if not is_library_authorized(target, self.allowed):
                 raise ValueError("LIBRARY_SCOPE_DENIED")
         if operation == "library_list" and self.allowed is not None:
             return dict(status="OK", libraries=[
                 dict(library_id=item.library_id, name=item.name)
-                for item in self.registry.libraries() if Path(item.root_path) == self.allowed
+                for item in self.registry.libraries() if is_library_authorized(item, self.allowed)
             ])
         if operation in ("library_create", "library_relink"):
             if self.allowed is not None and arguments["path"] != str(self.allowed):
@@ -989,62 +994,15 @@ def run_surface(mode, state, config, allowed):
 
 
 def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
-    from .personal_library_registry import PersonalLibraryRegistry
-
-    db = PersonalLibraryRegistry(state / "registry")
-    store = JobStore(state / "jobs")
-    try:
-        view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
-        ids = [item.library_id for item in db.libraries() if view.restore(item)]
-        return view.mcp_handlers(ids)[operation](**args)
-    except (ValueError, KeyError) as exc:
-        return _personal_mcp_error_response(operation, exc)
-    finally:
-        store.close()
-        db.close()
+    return PersonalMcpAdapter(state, client, allowed).invoke(operation, args)
 
 
-def _run_personal_mcp_surface(state, client, allowed, service) -> None:
+def _run_personal_mcp_surface(state, client, allowed, _service) -> None:
     import asyncio
     from .mcp_server import _make_server, _serve
 
-    def dynamic(operation):
-        def invoke(**args):
-            return _invoke_personal_mcp_operation(state, client, allowed, operation, args)
-        return invoke
-
-    handlers = {op: dynamic(op) for op in service.mcp_handlers([])}
+    handlers = PersonalMcpAdapter(state, client, allowed).handlers()
     asyncio.run(_serve(_make_server(handlers)))
-
-
-_PERSONAL_MCP_ERROR_CODES = frozenset({
-    "LIBRARY_SCOPE_DENIED",
-    "LIBRARY_NOT_FOUND",
-    "LIBRARY_QUERY_INVALID",
-    "LIBRARY_QUERY_TOO_LONG",
-    "LIBRARY_CLIENT_PROFILE_MISMATCH",
-    "LIBRARY_INDEX_PROFILE_MISMATCH",
-    "BRIDGE_ARGUMENTS_INVALID",
-})
-
-
-def _extract_personal_mcp_error_text(exc: Exception) -> str:
-    if not isinstance(exc, KeyError):
-        return str(exc)
-    if not exc.args:
-        return str(exc)
-    first = exc.args[0]
-    return first if isinstance(first, str) else str(exc)
-
-
-def _personal_mcp_error_response(operation: str, exc: Exception) -> dict[str, object]:
-    code = _extract_personal_mcp_error_text(exc).partition(":")[0].strip()
-    if code not in _PERSONAL_MCP_ERROR_CODES:
-        code = "DISCOVERY_FAILED"
-    payload: dict[str, object] = {"status": "ERROR", "error_code": code}
-    if operation == "library_search":
-        payload["hits"] = []
-    return payload
 
 
 def main():
