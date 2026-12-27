@@ -988,6 +988,29 @@ def run_surface(mode, state, config, allowed):
             registry.close()
 
 
+def _authorized_personal_mcp_ids(db, allowed) -> list[str]:
+    return [
+        item.library_id
+        for item in db.libraries()
+        if allowed is None or Path(item.root_path) == allowed
+    ]
+
+
+def _is_unpublished_library(state: Path | None, operation: str, args: dict | None) -> bool:
+    from .personal_library_registry import LibraryId
+
+    if state is None or operation != "library_search":
+        return False
+    library_id = args.get("library_id") if isinstance(args, dict) else None
+    if type(library_id) is not str:
+        return False
+    try:
+        LibraryId(library_id)
+    except ValueError:
+        return False
+    return not os.path.lexists(state / "index" / library_id / "current")
+
+
 def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
     from .personal_library_registry import PersonalLibraryRegistry
 
@@ -995,10 +1018,10 @@ def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
     store = JobStore(state / "jobs")
     try:
         view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
-        ids = [item.library_id for item in db.libraries() if view.restore(item)]
+        ids = _authorized_personal_mcp_ids(db, allowed)
         return view.mcp_handlers(ids)[operation](**args)
-    except (ValueError, KeyError) as exc:
-        return _personal_mcp_error_response(operation, exc)
+    except (ValueError, KeyError, FileNotFoundError, PersonalModelExecutionError) as exc:
+        return _personal_mcp_error_response(operation, exc, state=state, args=args)
     finally:
         store.close()
         db.close()
@@ -1025,6 +1048,8 @@ _PERSONAL_MCP_ERROR_CODES = frozenset({
     "LIBRARY_CLIENT_PROFILE_MISMATCH",
     "LIBRARY_INDEX_PROFILE_MISMATCH",
     "BRIDGE_ARGUMENTS_INVALID",
+    "LIBRARY_UNPUBLISHED",
+    "LIBRARY_MODEL_UNAVAILABLE",
 })
 
 
@@ -1037,10 +1062,29 @@ def _extract_personal_mcp_error_text(exc: Exception) -> str:
     return first if isinstance(first, str) else str(exc)
 
 
-def _personal_mcp_error_response(operation: str, exc: Exception) -> dict[str, object]:
+def _map_personal_mcp_error_code(
+    operation: str,
+    exc: Exception,
+    *,
+    state: Path | None = None,
+    args: dict | None = None,
+) -> str:
+    if isinstance(exc, PersonalModelExecutionError):
+        return "LIBRARY_MODEL_UNAVAILABLE"
+    if isinstance(exc, FileNotFoundError):
+        return "LIBRARY_UNPUBLISHED" if _is_unpublished_library(state, operation, args) else "DISCOVERY_FAILED"
     code = _extract_personal_mcp_error_text(exc).partition(":")[0].strip()
-    if code not in _PERSONAL_MCP_ERROR_CODES:
-        code = "DISCOVERY_FAILED"
+    return code if code in _PERSONAL_MCP_ERROR_CODES else "DISCOVERY_FAILED"
+
+
+def _personal_mcp_error_response(
+    operation: str,
+    exc: Exception,
+    *,
+    state: Path | None = None,
+    args: dict | None = None,
+) -> dict[str, object]:
+    code = _map_personal_mcp_error_code(operation, exc, state=state, args=args)
     payload: dict[str, object] = {"status": "ERROR", "error_code": code}
     if operation == "library_search":
         payload["hits"] = []
