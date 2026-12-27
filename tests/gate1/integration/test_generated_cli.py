@@ -12,7 +12,7 @@ from gate1.artifacts import ARTIFACT_FILENAMES
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-PYTHON = Path("/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python")
+PYTHON = Path(sys.executable)
 CLAIM_TEXT = (
     "protocol readiness",
     "no real benchmark",
