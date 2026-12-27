@@ -37,6 +37,7 @@ from ._streaming_hash import stream_file_sha256
 from .corpus_admission import AdmissionBinding, SyntheticPreflightContext
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
 from persistent_local_index.model_space import semantic_space_id
+from .probe_pts_index import verify_probe_pts_index_binding
 from .real_source_probe import (DEFAULT_PROBE_TIMEOUT_SECONDS, RealSourceProbeBinding,
                                 assert_source_unchanged, probe_real_source)
 from .refinement_adapter import refine_retrieval_candidate
@@ -214,21 +215,6 @@ def _require_measured_authoritative_evidence_class(authoritative_evidence_class:
     return authoritative_evidence_class
 
 
-def _verify_probe_pts_index_binding(probe: RealSourceProbeBinding) -> None:
-    if probe.pts_index_artifact_ref is None and probe.pts_index_digest is None:
-        return
-    if (probe.pts_index_artifact_ref != probe.canonical_probe_artifact_ref
-            or probe.pts_index_artifact_ref != probe.probe_artifact_ref
-            or probe.pts_index_digest != probe.probe_digest):
-        raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
-    try:
-        _, index_digest = stream_file_sha256(probe.pts_index_artifact_ref)
-    except OSError as exc:
-        raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH") from exc
-    if index_digest != probe.pts_index_digest:
-        raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
-
-
 def _write_refinement_artifact(refinement_path: Path, refinement_bytes: bytes) -> None:
     refinement_path.parent.mkdir(parents=True, exist_ok=True)
     if refinement_path.exists():
@@ -293,7 +279,8 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                 or probe.source_locator != str(source)
                 or dict(probe.snapshot_evidence or {}) != snapshot.as_evidence()):
             raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
-        _verify_probe_pts_index_binding(probe)
+        if not verify_probe_pts_index_binding(probe):
+            raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
         assert_source_unchanged(probe)
         retrieved, hits = _retrieve_real_source_hits(request, probe)
     except RealSourcePreparationRefusal:
