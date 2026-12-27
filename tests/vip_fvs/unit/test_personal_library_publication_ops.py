@@ -64,10 +64,10 @@ def test_generation_cache_bounded_lru_byte_budget_and_superseded_eviction():
 def _build_kth_tie_identity():
     space = _synthetic_space()
     declared = (
-        _occurrence("occ-a", "srev-1", "a.mp4", "1"),
-        _occurrence("occ-b", "srev-2", "b.mp4", "2"),
-        _occurrence("occ-c", "srev-1", "c.mp4", "3"),
-        _occurrence("occ-d", "srev-1", "d.mp4", "4"),
+        _occurrence("occ-a", "srev-1", "1"),
+        _occurrence("occ-b", "srev-2", "2"),
+        _occurrence("occ-c", "srev-1", "3"),
+        _occurrence("occ-d", "srev-1", "4"),
     )
     coverage = (
         _coverage_window("wf-top", 0, ({"occurrence_id": "occ-a", "source_revision_id": "srev-1"},)),
@@ -110,19 +110,27 @@ def test_search_bounded_top_k_preserves_exact_kth_boundary_ties(tmp_path):
     matrix.setflags(write=False)
     manifest = _synthetic_manifest()
     identity = _build_kth_tie_identity()
+    snapshot = SimpleNamespace(
+        entries=(
+            SimpleNamespace(occurrence_id="occ-a", source_revision_id="srev-1", relative_path="a.mp4", sha256="1" * 64),
+            SimpleNamespace(occurrence_id="occ-b", source_revision_id="srev-1", relative_path="b_v1.mp4", sha256="2" * 64),
+            SimpleNamespace(occurrence_id="occ-b", source_revision_id="srev-2", relative_path="b_v2.mp4", sha256="2" * 64),
+            SimpleNamespace(occurrence_id="occ-d", source_revision_id="srev-1", relative_path="d.mp4", sha256="4" * 64),
+        ),
+    )
     client = _BoundClient([1.0, 0.0], runtime_identity="rt-tie")
 
-    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
+    with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, identity, snapshot)), \
          patch.object(pub, "_matrix", return_value=matrix):
         res = pub.search(tmp_path, "lib-tie", None, client, "hello", top_k=3)
 
     assert [
-        (h["rank"], h["window_fingerprint"], h["occurrence_id"], h["source_revision_id"])
+        (h["rank"], h["window_fingerprint"], h["occurrence_id"], h["source_revision_id"], h["relative_path"])
         for h in res["hits"]
     ] == [
-        (1, "wf-top", "occ-a", "srev-1"),
-        (2, "wf-tie-a", "occ-a", "srev-1"),
-        (3, "wf-tie-a", "occ-b", "srev-1"),
+        (1, "wf-top", "occ-a", "srev-1", "a.mp4"),
+        (2, "wf-tie-a", "occ-a", "srev-1", "a.mp4"),
+        (3, "wf-tie-a", "occ-b", "srev-1", "b_v1.mp4"),
     ]
 
 

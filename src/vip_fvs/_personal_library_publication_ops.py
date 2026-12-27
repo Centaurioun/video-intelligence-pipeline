@@ -198,10 +198,44 @@ def _iter_ranked_candidates(rows: Any, scores_arr: Any, expected_coverage: Any):
             )
 
 
-def _materialize_hit(identity: Any, inventory_by_occ: dict[str, Any], winner: tuple, rank: int) -> dict[str, Any]:
+def _build_inventory_lookups(
+    identity: Any, snapshot: Any,
+) -> tuple[dict[tuple[str, str], Any], dict[tuple[str, str], Any]]:
+    inventory_by_key = {
+        (m["occurrence_id"], m["source_revision_id"]): m
+        for m in identity.declared_inventory
+    }
+    snapshot_by_key = {
+        (entry.occurrence_id, entry.source_revision_id): entry
+        for entry in snapshot.entries
+    }
+    return inventory_by_key, snapshot_by_key
+
+
+def _resolve_hit_inventory_fields(
+    lookups: tuple[dict[tuple[str, str], Any], dict[tuple[str, str], Any]],
+    occ_id: str,
+    src_rev_id: str,
+) -> tuple[str, str]:
+    inventory_by_key, snapshot_by_key = lookups
+    key = (occ_id, src_rev_id)
+    inv = inventory_by_key.get(key, {})
+    entry = snapshot_by_key.get(key)
+    relative_path = (entry.relative_path or "") if entry is not None else ""
+    entry_sha256 = (entry.sha256 or "") if entry is not None else ""
+    source_sha256 = inv.get("source_sha256") or entry_sha256
+    return relative_path, source_sha256
+
+
+def _materialize_hit(
+    identity: Any,
+    lookups: tuple[dict[tuple[str, str], Any], dict[tuple[str, str], Any]],
+    winner: tuple,
+    rank: int,
+) -> dict[str, Any]:
     neg_score, wf, occ_id, src_rev_id, row, _binding_idx = winner
     window = identity.expected_coverage[row]
-    inv = inventory_by_occ.get(occ_id, {})
+    relative_path, source_sha256 = _resolve_hit_inventory_fields(lookups, occ_id, src_rev_id)
     return {
         "rank": rank,
         "score": -neg_score,
@@ -218,14 +252,14 @@ def _materialize_hit(identity: Any, inventory_by_occ: dict[str, Any], winner: tu
         "timebase_den": window["timebase_den"],
         "occurrence_id": occ_id,
         "source_revision_id": src_rev_id,
-        "relative_path": inv.get("relative_path", ""),
-        "source_sha256": inv.get("source_sha256", ""),
+        "relative_path": relative_path,
+        "source_sha256": source_sha256,
         "evidence_class": "MATCHED",
         "binding_eligible": False,
     }
 
 
-def select_top_k_hits(scores: Any, identity: Any, top_k: int) -> list[dict[str, Any]]:
+def select_top_k_hits(scores: Any, identity: Any, snapshot: Any, top_k: int) -> list[dict[str, Any]]:
     """Bounded top-K selection preserving exact tie-breaking including K-th boundary ties."""
     import numpy as np
 
@@ -240,8 +274,8 @@ def select_top_k_hits(scores: Any, identity: Any, top_k: int) -> list[dict[str, 
             top_k,
             _iter_ranked_candidates(range(len(scores_arr)), scores_arr, identity.expected_coverage),
         )
-    inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
+    lookups = _build_inventory_lookups(identity, snapshot)
     return [
-        _materialize_hit(identity, inventory_by_occ, winner, rank)
+        _materialize_hit(identity, lookups, winner, rank)
         for rank, winner in enumerate(winners, start=1)
     ]
