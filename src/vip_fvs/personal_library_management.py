@@ -8,6 +8,7 @@ from ._personal_library_catalog import (
     SAMPLE_FIELDS, build_library_catalog_reply, sample_sort_key,
     validate_catalog_arguments, validate_page_bounds,
 )
+from ._personal_library_status import status_coverage_fields, status_job_fields
 from .personal_library_publication import (
     completed_generation, completed_generation_with_inventory, search, validate_library_query,
 )
@@ -129,23 +130,17 @@ class LibraryManagement:
         job = self.jobs.latest(key)
         available = self._available(Path(library.root_path))
         if op == "library_status":
-            result = dict(status="OK", library_id=key,
-                          availability="AVAILABLE" if available else "OFFLINE",
-                          state=job.state if job else "IDLE", job_id=job.job_id if job else None,
-                          completed=job.completed_units if job else 0, total=job.total_units if job and job.state != "PREPARING" else 0,
-                          can_index=available and self.enqueue is not None)
-            try:
-                manifest, _ = completed_generation(self.index, key, self.jobs)
-            except FileNotFoundError:
-                pointer = self.index / key / "current"
-                result["coverage"] = "INVALID" if os.path.lexists(pointer) else "UNPUBLISHED"
-            except (ValueError, OSError, TypeError, KeyError):
-                result["coverage"] = "INVALID"
-            else:
-                result.update(generation=manifest.sha256, coverage=manifest.coverage_state,
-                              included=len(manifest.included_occurrence_ids),
-                              excluded=len(manifest.excluded_occurrences))
-            return result
+            return dict(
+                status="OK",
+                library_id=key,
+                availability="AVAILABLE" if available else "OFFLINE",
+                can_index=available and self.enqueue is not None,
+                **status_job_fields(job, self.jobs.declared_unit_ids),
+                **status_coverage_fields(
+                    lambda: completed_generation(self.index, key, self.jobs),
+                    self.index / key / "current",
+                ),
+            )
         if op == "library_catalog":
             self.validate_arguments(op, args, values=True)
             return build_library_catalog_reply(

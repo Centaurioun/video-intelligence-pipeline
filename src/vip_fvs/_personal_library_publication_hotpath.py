@@ -229,10 +229,32 @@ def select_top_k_hits(scores, expected_coverage, top_k: int) -> list[_WorstFirst
     return bounded.ranked()
 
 
-def _build_search_hit(rank: int, item: _WorstFirstHit, identity, inventory_by_occ: dict[str, Any]) -> dict[str, Any]:
+def _build_inventory_lookups(identity, snapshot):
+    inventory_by_key = {
+        (m["occurrence_id"], m["source_revision_id"]): m
+        for m in identity.declared_inventory
+    }
+    snapshot_by_key = {
+        (entry.occurrence_id, entry.source_revision_id): entry
+        for entry in snapshot.entries
+    }
+    return inventory_by_key, snapshot_by_key
+
+
+def _resolve_hit_inventory_fields(lookups, key):
+    inventory_by_key, snapshot_by_key = lookups
+    inv = inventory_by_key.get(key, {})
+    entry = snapshot_by_key.get(key)
+    relative_path = (entry.relative_path or "") if entry is not None else ""
+    entry_sha256 = (entry.sha256 or "") if entry is not None else ""
+    source_sha256 = inv.get("source_sha256") or entry_sha256
+    return relative_path, source_sha256
+
+
+def _build_search_hit(rank: int, item: _WorstFirstHit, identity, lookups) -> dict[str, Any]:
     window = item.window
     neg_score, _wf, occ_id, src_rev_id = item.key
-    inv = inventory_by_occ.get(occ_id, {})
+    relative_path, source_sha256 = _resolve_hit_inventory_fields(lookups, (occ_id, src_rev_id))
     return {
         "score": -neg_score,
         "generation_id": identity.video_generation_id,
@@ -248,17 +270,21 @@ def _build_search_hit(rank: int, item: _WorstFirstHit, identity, inventory_by_oc
         "timebase_den": window["timebase_den"],
         "occurrence_id": occ_id,
         "source_revision_id": src_rev_id,
-        "relative_path": inv.get("relative_path", ""),
-        "source_sha256": inv.get("source_sha256", ""),
+        "relative_path": relative_path,
+        "source_sha256": source_sha256,
         "evidence_class": "MATCHED",
         "binding_eligible": False,
         "rank": rank,
     }
 
 
-def materialize_search_hits(ranked_items: list[_WorstFirstHit], identity) -> list[dict[str, Any]]:
-    inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
+def materialize_search_hits(
+    ranked_items: list[_WorstFirstHit],
+    identity,
+    snapshot,
+) -> list[dict[str, Any]]:
+    lookups = _build_inventory_lookups(identity, snapshot)
     return [
-        _build_search_hit(rank, item, identity, inventory_by_occ)
+        _build_search_hit(rank, item, identity, lookups)
         for rank, item in enumerate(ranked_items, start=1)
     ]

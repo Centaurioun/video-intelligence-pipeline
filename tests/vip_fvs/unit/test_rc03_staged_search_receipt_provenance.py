@@ -93,8 +93,8 @@ def _make_generation(
         runtime_identity=binding.runtime_identity,
         space=space,
         declared_inventory=(
-            {"occurrence_id": "occ_001", "source_revision_id": "srev_001", "relative_path": "a.mp4", "source_sha256": "3" * 64},
-            {"occurrence_id": "occ_002", "source_revision_id": "srev_002", "relative_path": "b.mp4", "source_sha256": "4" * 64},
+            {"occurrence_id": "occ_001", "source_revision_id": "srev_001", "source_sha256": "3" * 64},
+            {"occurrence_id": "occ_002", "source_revision_id": "srev_002", "source_sha256": "4" * 64},
         ),
         expected_coverage=(w1, w2),
     )
@@ -198,11 +198,13 @@ def test_desktop_search_mints_receipt_and_preserves_mcp_search_shape(
         )
         assert mcp_res["status"] == "OK"
         assert all("search_receipt" not in hit for hit in mcp_res["hits"])
+        assert [hit["relative_path"] for hit in mcp_res["hits"]] == ["a.mp4", "b.mp4"]
 
         desktop_res = _bridge_call(
             env["server"], "library_search", {"library_id": env["lib_a"], "query": "blue ocean wave", "top_k": 2}
         )["result"]
         assert len(desktop_res["hits"]) == 2
+        assert [hit["relative_path"] for hit in desktop_res["hits"]] == ["a.mp4", "b.mp4"]
         receipts = [hit["search_receipt"] for hit in desktop_res["hits"]]
         assert all(isinstance(r, str) and r.startswith("sr-") and len(r) == 51 for r in receipts)
         assert receipts[0] != receipts[1]

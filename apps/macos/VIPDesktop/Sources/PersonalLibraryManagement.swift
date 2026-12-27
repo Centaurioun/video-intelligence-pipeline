@@ -93,12 +93,24 @@ struct ManagedLibraryReply: Decodable {
     let source_pts, stream_start_pts: Int64?
     let relative_pts, timebase_num, timebase_den: Int64?
 
+    private static func isValidTotal(_ total: Int, for state: String) -> Bool {
+        switch state {
+        case "IDLE", "PREPARING":
+            return total == 0
+        case "FAILED", "CANCELLED", "INTERRUPTED_UNCERTAIN":
+            return total >= 0
+        default:
+            return total > 0
+        }
+    }
+
     func validateStatus(for key: String) throws {
         guard status == "OK", library_id == key, let state,
               ["IDLE", "PREPARING", "QUEUED", "RUNNING", "CANCELLING", "CANCELLED", "FAILED",
                "COMPLETE", "INTERRUPTED_UNCERTAIN"].contains(state),
               let completed, let total, completed >= 0, completed <= total,
-              state == "IDLE" ? (job_id == nil && total == 0) : (job_id?.isEmpty == false && (state == "PREPARING" ? total == 0 : total > 0)),
+              state == "IDLE" ? job_id == nil : job_id?.isEmpty == false,
+              Self.isValidTotal(total, for: state),
               state != "COMPLETE" || completed == total,
               let availability, ["AVAILABLE", "OFFLINE"].contains(availability),
               let coverage, ["COMPLETE", "PARTIAL", "INVALID", "UNPUBLISHED"].contains(coverage),
