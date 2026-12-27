@@ -158,15 +158,15 @@ def _persist_admitted_archive(index_root: Path, *, revision_id: str, seed_tag: s
 
 def _search_cached(target: tuple, runtime, query: str, cache: VideoServingSessionCache):
     index_root, identity, trust = target
-    return video_serving.search_admitted_video(
-        index_root=index_root,
-        generation_id=identity.video_generation_id,
-        revision_id=identity.video_revision_id,
-        admission_receipt_sha256=trust.admission_receipt_sha256,
-        runtime=runtime,
-        query=query,
-        session_cache=cache,
-    )
+    with video_serving.use_video_serving_session_cache(cache):
+        return video_serving.search_admitted_video(
+            index_root=index_root,
+            generation_id=identity.video_generation_id,
+            revision_id=identity.video_revision_id,
+            admission_receipt_sha256=trust.admission_receipt_sha256,
+            runtime=runtime,
+            query=query,
+        )
 
 
 def test_session_cache_reuses_snapshot_on_warm_queries_and_evicts_lru_with_cleanup(tmp_path: Path, monkeypatch):
@@ -355,18 +355,19 @@ def test_ordinary_v2_serving_reuses_cached_snapshot_and_revalidates_proofs_per_q
     kwargs = dict(
         paths=paths, commitment=commitment, source_rights=fake_rights, output_evidence=fake_output,
         source_rights_trust=object(), output_trust=object(), source_rights_expected_scope=object(),
-        output_expected_scope=object(), runtime=fake_runtime, query="dancer", top_k=5, session_cache=cache,
+        output_expected_scope=object(), runtime=fake_runtime, query="dancer", top_k=5,
     )
-    res1 = video_serving.search_admitted_ordinary_v2_video(**kwargs, now_utc=datetime(2026, 12, 26, tzinfo=timezone.utc))
-    assert res1["generation_id"] == gen_id and len(counters["disk_reads"]) == 1
-    assert len(counters["proofs"]) == 1 and len(counters["capabilities"]) == 0
+    with video_serving.use_video_serving_session_cache(cache):
+        res1 = video_serving.search_admitted_ordinary_v2_video(**kwargs, now_utc=datetime(2026, 12, 26, tzinfo=timezone.utc))
+        assert res1["generation_id"] == gen_id and len(counters["disk_reads"]) == 1
+        assert len(counters["proofs"]) == 1 and len(counters["capabilities"]) == 0
 
-    res2 = video_serving.search_admitted_ordinary_v2_video(**kwargs, now_utc=datetime(2026, 12, 27, tzinfo=timezone.utc))
-    assert res2["generation_id"] == gen_id and len(counters["disk_reads"]) == 1
-    assert len(counters["proofs"]) == 2 and len(counters["capabilities"]) == 1
+        res2 = video_serving.search_admitted_ordinary_v2_video(**kwargs, now_utc=datetime(2026, 12, 27, tzinfo=timezone.utc))
+        assert res2["generation_id"] == gen_id and len(counters["disk_reads"]) == 1
+        assert len(counters["proofs"]) == 2 and len(counters["capabilities"]) == 1
 
-    with pytest.raises(OrdinaryV2AdmissionDenied, match="expired"):
-        video_serving.search_admitted_ordinary_v2_video(**kwargs, now_utc=datetime(2027, 1, 1, tzinfo=timezone.utc))
+        with pytest.raises(OrdinaryV2AdmissionDenied, match="expired"):
+            video_serving.search_admitted_ordinary_v2_video(**kwargs, now_utc=datetime(2027, 1, 1, tzinfo=timezone.utc))
     assert len(counters["proofs"]) == 3 and len(counters["disk_reads"]) == 1
     cache.close()
     assert fake_snapshot.vectors.closed is True

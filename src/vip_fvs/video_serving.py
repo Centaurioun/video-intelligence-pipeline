@@ -20,7 +20,7 @@ from ._video_serving_cache import (
     OrdinaryV2ProofBundle, VideoServingSessionCache, clear_video_serving_session_cache,
     get_video_serving_session_cache, load_cached_ordinary_v2_snapshot,
     load_cached_video_reference_snapshot, make_cached_admitted_snapshot_loader,
-    project_video_reference_search_response,
+    project_video_reference_search_response, use_video_serving_session_cache,
 )
 from .local_semantic import (
     CheckedRealEG2Runtime,
@@ -47,7 +47,6 @@ class VideoReferenceServingContext:
 
 def search_by_video_reference(
     context: VideoReferenceServingContext, reference_id: str, top_k: int = 10,
-    *, session_cache: VideoServingSessionCache | None = None,
 ) -> Mapping[str, object]:
     """Consume one registered video reference and rank one trusted captured snapshot."""
     from persistent_local_index.video_persistence import (
@@ -125,7 +124,6 @@ def search_by_video_reference(
             Path(context.index_root),
             (identity.video_generation_id, identity.video_revision_id, context.expected_admission_receipt_sha256),
             (read_admitted_video_revision, paths, trust),
-            session_cache,
         )
         _validate_video_reference_snapshot(snapshot, identity, runtime)
 
@@ -257,7 +255,6 @@ def search_admitted_video(
     query: str,
     top_k: int = 10,
     _allow_test_double_control_flow: bool = False,
-    session_cache: VideoServingSessionCache | None = None,
 ) -> Mapping[str, object]:
     """Validate trust inputs and return the path-free admitted-window contract."""
     if type(runtime) is CheckedSyntheticEG2Runtime:
@@ -287,7 +284,7 @@ def search_admitted_video(
     from . import video_retrieval
     snapshot_loader = make_cached_admitted_snapshot_loader(
         Path(index_root), (generation_id, revision_id, admission_receipt_sha256, f"ADMITTED:{expected_mode}"),
-        video_retrieval.read_admitted_video_revision, session_cache,
+        video_retrieval.read_admitted_video_revision,
     )
     try:
         result = video_retrieval.rank_admitted_video_windows(
@@ -352,7 +349,6 @@ def search_admitted_ordinary_v2_video(
     query: str,
     top_k: int = 10,
     now_utc: object,
-    session_cache: VideoServingSessionCache | None = None,
 ) -> Mapping[str, object]:
     """Reverify ordinary-V2 proof inputs on every query, then serve its authenticated snapshot."""
     from persistent_local_index.video_persistence import (
@@ -376,7 +372,7 @@ def search_admitted_ordinary_v2_video(
     )
     try:
         snapshot, capability = load_cached_ordinary_v2_snapshot(
-            paths, proof_bundle, read_admitted_ordinary_v2_video_revision, session_cache,
+            paths, proof_bundle, read_admitted_ordinary_v2_video_revision,
         )
         result = search_admitted_ordinary_v2_video_snapshot(
             snapshot=snapshot, capability=capability, runtime=runtime, query=query, top_k=top_k,
@@ -510,7 +506,7 @@ def _validate_index_root(path: Path) -> None:
 
 
 __all__ = ["VideoServingSessionCache", "get_video_serving_session_cache",
-           "clear_video_serving_session_cache",
+           "clear_video_serving_session_cache", "use_video_serving_session_cache",
            "search_admitted_video", "search_admitted_ordinary_v2_video",
            "project_video_window_search_result", "project_personal_local_video_window_search_result",
            "build_personal_local_playback_link"]

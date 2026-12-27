@@ -8,36 +8,34 @@ import numpy as np
 _SCORE_CHUNK_ROWS = 1024
 
 
+def _require_persisted_vector(valid: bool) -> None:
+    if not valid:
+        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+
+
 def _validate_chunk_norms(chunk64: np.ndarray, tolerance: float) -> None:
     norms = np.linalg.norm(chunk64, axis=1)
-    if not np.isfinite(norms).all():
-        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-    if bool(np.any(norms == 0.0)):
-        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-    if bool(np.any(np.abs(norms - 1.0) > tolerance)):
-        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    valid = np.isfinite(norms) & (norms != 0.0) & (np.abs(norms - 1.0) <= tolerance)
+    _require_persisted_vector(bool(valid.all()))
 
 
 def _validate_and_score_chunk(
     chunk: np.ndarray, query64: np.ndarray, tolerance: float,
 ) -> list[float]:
-    if not np.isfinite(chunk).all():
-        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    _require_persisted_vector(bool(np.isfinite(chunk).all()))
     chunk64 = chunk.astype(np.float64, copy=False)
     _validate_chunk_norms(chunk64, tolerance)
     chunk_scores = np.sum(chunk64 * query64, axis=1, dtype=np.float64)
     if not np.isfinite(chunk_scores).all():
         raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
-    return [float(score) for score in chunk_scores.tolist()]
+    return chunk_scores.tolist()
 
 
 def _validate_matrix_contract(matrix: object, row_count: int, dimension: int) -> np.ndarray:
-    if not isinstance(matrix, np.ndarray):
-        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-    if matrix.ndim != 2 or matrix.shape != (row_count, dimension):
-        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-    if matrix.dtype != np.dtype("<f4"):
-        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    _require_persisted_vector(isinstance(matrix, np.ndarray))
+    _require_persisted_vector(matrix.ndim == 2)
+    _require_persisted_vector(matrix.shape == (row_count, dimension))
+    _require_persisted_vector(matrix.dtype == np.dtype("<f4"))
     return matrix
 
 
@@ -50,16 +48,26 @@ def _extract_valid_matrix(
     return _validate_matrix_contract(as_array(), row_count, dimension)
 
 
+def _decode_sequence_vector(raw: bytes, dimension: int) -> np.ndarray:
+    vector = np.frombuffer(raw, dtype="<f4")
+    _require_persisted_vector(vector.shape == (dimension,))
+    _require_persisted_vector(bool(np.isfinite(vector).all()))
+    return vector
+
+
 def _stack_sequence_chunk(
     vectors: Sequence[bytes], start: int, end: int, dimension: int,
 ) -> np.ndarray:
-    rows: list[np.ndarray] = []
-    for idx in range(start, end):
-        vector = np.frombuffer(vectors[idx], dtype="<f4")
-        if vector.shape != (dimension,) or not np.isfinite(vector).all():
-            raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-        rows.append(vector)
-    return np.stack(rows)
+    return np.stack([_decode_sequence_vector(vectors[idx], dimension) for idx in range(start, end)])
+
+
+def _select_vector_chunk(
+    vectors: Sequence[bytes], matrix: np.ndarray | None, bounds: tuple[int, int], dimension: int,
+) -> np.ndarray:
+    start, end = bounds
+    if matrix is not None:
+        return matrix[start:end]
+    return _stack_sequence_chunk(vectors, start, end, dimension)
 
 
 def score_snapshot_vectors_chunked(
@@ -75,9 +83,9 @@ def score_snapshot_vectors_chunked(
     scored: list[tuple[float, int]] = []
     for start in range(0, row_count, _SCORE_CHUNK_ROWS):
         end = min(row_count, start + _SCORE_CHUNK_ROWS)
-        chunk = matrix[start:end] if matrix is not None else _stack_sequence_chunk(vectors, start, end, dimension)
+        chunk = _select_vector_chunk(vectors, matrix, (start, end), dimension)
         scores = _validate_and_score_chunk(chunk, query64, tolerance)
-        scored.extend((score, start + offset) for offset, score in enumerate(scores))
+        scored.extend(zip(scores, range(start, end)))
     return scored
 
 

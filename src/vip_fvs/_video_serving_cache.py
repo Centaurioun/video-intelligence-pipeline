@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import atexit
 from collections import OrderedDict
+import contextlib
+import contextvars
 from dataclasses import dataclass
 from pathlib import Path
 import threading
-from typing import Callable, TypeVar
+from typing import Callable, Iterator, TypeVar
 
 _CacheKey = tuple[str, str, str, str, str]
 _T = TypeVar("_T")
@@ -98,17 +100,34 @@ class VideoServingSessionCache:
 
 
 _DEFAULT_SESSION_CACHE = VideoServingSessionCache(max_entries=4)
+_ACTIVE_SESSION_CACHE: contextvars.ContextVar[VideoServingSessionCache | None] = contextvars.ContextVar(
+    "vip_fvs_active_video_serving_session_cache",
+    default=None,
+)
 atexit.register(_DEFAULT_SESSION_CACHE.close)
 
 
 def get_video_serving_session_cache() -> VideoServingSessionCache:
-    """Return the process-scoped bounded serving-session cache."""
-    return _DEFAULT_SESSION_CACHE
+    """Return the active or process-scoped bounded serving-session cache."""
+    active = _ACTIVE_SESSION_CACHE.get()
+    return active if active is not None else _DEFAULT_SESSION_CACHE
 
 
 def clear_video_serving_session_cache() -> None:
     """Release all cached authenticated snapshots and pinned mmap views."""
-    _DEFAULT_SESSION_CACHE.clear()
+    get_video_serving_session_cache().clear()
+
+
+@contextlib.contextmanager
+def use_video_serving_session_cache(cache: VideoServingSessionCache) -> Iterator[VideoServingSessionCache]:
+    """Bind an explicit bounded serving-session cache for the current execution context."""
+    if not isinstance(cache, VideoServingSessionCache):
+        raise ValueError("VIDEO_SERVING_SESSION_CACHE_INVALID")
+    token = _ACTIVE_SESSION_CACHE.set(cache)
+    try:
+        yield cache
+    finally:
+        _ACTIVE_SESSION_CACHE.reset(token)
 
 
 def _canonical_root_key(index_root: Path) -> str:
@@ -118,9 +137,9 @@ def _canonical_root_key(index_root: Path) -> str:
         return str(index_root.resolve(strict=False))
 
 
-def _resolve_session_cache(session_cache: VideoServingSessionCache | None) -> VideoServingSessionCache:
+def _resolve_session_cache(session_cache: VideoServingSessionCache | None = None) -> VideoServingSessionCache:
     if session_cache is None:
-        return _DEFAULT_SESSION_CACHE
+        return get_video_serving_session_cache()
     if not isinstance(session_cache, VideoServingSessionCache):
         raise ValueError("VIDEO_SERVING_SESSION_CACHE_INVALID")
     return session_cache
