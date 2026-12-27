@@ -177,60 +177,64 @@ def hash_artifact_nofollow(
 class _WorstFirstHit:
     """Invert ordering so heapq retains the top-K smallest keys in O(K) memory."""
 
-    __slots__ = ("key", "occ_id", "row", "score", "src_rev_id", "window")
+    __slots__ = ("key", "row", "window")
 
-    def __init__(self, key, score, row, window, occ_id, src_rev_id):
+    def __init__(self, key: tuple[float, str, str, str], row: int, window: dict[str, Any]) -> None:
         self.key = key
-        self.score = score
         self.row = row
         self.window = window
-        self.occ_id = occ_id
-        self.src_rev_id = src_rev_id
 
     def __lt__(self, other: _WorstFirstHit) -> bool:
         return self.key > other.key
 
 
-def _push_bounded_hit(heap: list[_WorstFirstHit], top_k: int, candidate: _WorstFirstHit) -> None:
-    if len(heap) < top_k:
-        heapq.heappush(heap, candidate)
-        return
-    if candidate.key < heap[0].key:
-        heapq.heapreplace(heap, candidate)
+class _TopKHeap:
+    """Bounded heap retaining the top-K smallest hit keys in O(K) memory."""
 
+    __slots__ = ("heap", "top_k")
 
-def _collect_window_hits(
-    heap: list[_WorstFirstHit],
-    top_k: int,
-    row: int,
-    score_float: float,
-    window: dict[str, Any],
-) -> None:
-    neg_score = -score_float
-    wf = window["window_fingerprint"]
-    for occ_binding in window["occurrence_bindings"]:
-        occ_id = occ_binding["occurrence_id"]
-        src_rev_id = occ_binding["source_revision_id"]
-        key = (neg_score, wf, occ_id, src_rev_id)
-        _push_bounded_hit(heap, top_k, _WorstFirstHit(key, score_float, row, window, occ_id, src_rev_id))
+    def __init__(self, top_k: int) -> None:
+        self.heap: list[_WorstFirstHit] = []
+        self.top_k = top_k
+
+    def can_skip(self, neg_score: float) -> bool:
+        return len(self.heap) == self.top_k and neg_score > self.heap[0].key[0]
+
+    def push(self, candidate: _WorstFirstHit) -> None:
+        if len(self.heap) < self.top_k:
+            heapq.heappush(self.heap, candidate)
+            return
+        if candidate.key < self.heap[0].key:
+            heapq.heapreplace(self.heap, candidate)
+
+    def collect_window(self, row: int, score_float: float, window: dict[str, Any]) -> None:
+        neg_score = -score_float
+        wf = window["window_fingerprint"]
+        for occ_binding in window["occurrence_bindings"]:
+            key = (neg_score, wf, occ_binding["occurrence_id"], occ_binding["source_revision_id"])
+            self.push(_WorstFirstHit(key, row, window))
+
+    def ranked(self) -> list[_WorstFirstHit]:
+        self.heap.sort(key=lambda item: item.key)
+        return self.heap
 
 
 def select_top_k_hits(scores, expected_coverage, top_k: int) -> list[_WorstFirstHit]:
-    heap: list[_WorstFirstHit] = []
+    bounded = _TopKHeap(top_k)
     for row, score_val in enumerate(scores):
         score_float = float(score_val)
-        if len(heap) == top_k and -score_float > heap[0].key[0]:
+        if bounded.can_skip(-score_float):
             continue
-        _collect_window_hits(heap, top_k, row, score_float, expected_coverage[row])
-    heap.sort(key=lambda item: item.key)
-    return heap
+        bounded.collect_window(row, score_float, expected_coverage[row])
+    return bounded.ranked()
 
 
 def _build_search_hit(rank: int, item: _WorstFirstHit, identity, inventory_by_occ: dict[str, Any]) -> dict[str, Any]:
     window = item.window
-    inv = inventory_by_occ.get(item.occ_id, {})
+    neg_score, _wf, occ_id, src_rev_id = item.key
+    inv = inventory_by_occ.get(occ_id, {})
     return {
-        "score": item.score,
+        "score": -neg_score,
         "generation_id": identity.video_generation_id,
         "revision_id": identity.video_revision_id,
         "video_space_id": identity.video_space_id,
@@ -242,8 +246,8 @@ def _build_search_hit(rank: int, item: _WorstFirstHit, identity, inventory_by_oc
         "end_pts_exclusive": window["end_pts_exclusive"],
         "timebase_num": window["timebase_num"],
         "timebase_den": window["timebase_den"],
-        "occurrence_id": item.occ_id,
-        "source_revision_id": item.src_rev_id,
+        "occurrence_id": occ_id,
+        "source_revision_id": src_rev_id,
         "relative_path": inv.get("relative_path", ""),
         "source_sha256": inv.get("source_sha256", ""),
         "evidence_class": "MATCHED",

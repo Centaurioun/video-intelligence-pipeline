@@ -253,7 +253,14 @@ def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
     assert captured == {"library_id": key, "query": "dance", "top_k": 10}
 
 
-def _sample_window(wf, ordinal, start_pts, end_pts, den, occ_id, rev_id):
+def _sample_window(
+    window_id: tuple[str, int],
+    pts_span: tuple[int, int, int],
+    binding: tuple[str, str],
+) -> dict[str, object]:
+    wf, ordinal = window_id
+    start_pts, end_pts, den = pts_span
+    occ_id, rev_id = binding
     return {
         "window_fingerprint": wf,
         "expected_ordinal": ordinal,
@@ -289,11 +296,11 @@ def _setup_first_sample_catalog_bridge(management, monkeypatch):
     )
     manifest = SimpleNamespace(sha256=generation, included_occurrence_ids=("occ-1", "occ-2"))
     expected_coverage = (
-        _sample_window("wf-1-late", 10, 30, 60, 30, "occ-1", "rev-1"),
-        _sample_window("wf-1-early-long", 1, 30, 120, 60, "occ-1", "rev-1"),
-        _sample_window("wf-1-winner", 5, 15, 30, 30, "occ-1", "rev-1"),
-        _sample_window("wf-2-ord4", 4, 10, 20, 24, "occ-2", "rev-2"),
-        _sample_window("wf-2-ord2", 2, 20, 40, 48, "occ-2", "rev-2"),
+        _sample_window(("wf-1-late", 10), (30, 60, 30), ("occ-1", "rev-1")),
+        _sample_window(("wf-1-early-long", 1), (30, 120, 60), ("occ-1", "rev-1")),
+        _sample_window(("wf-1-winner", 5), (15, 30, 30), ("occ-1", "rev-1")),
+        _sample_window(("wf-2-ord4", 4), (10, 20, 24), ("occ-2", "rev-2")),
+        _sample_window(("wf-2-ord2", 2), (20, 40, 48), ("occ-2", "rev-2")),
     )
     identity = SimpleNamespace(
         declared_inventory=(

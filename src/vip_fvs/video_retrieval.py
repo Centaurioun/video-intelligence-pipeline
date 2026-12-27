@@ -251,15 +251,25 @@ def _valid_unit_norm(vector64: np.ndarray, tolerance: float) -> bool:
 _SCORE_CHUNK_ROWS = 4096
 
 
+def _has_valid_query_array(
+    query_vector: object,
+    dimension: int,
+    query_dtypes: tuple[np.dtype, ...],
+) -> bool:
+    return (
+        isinstance(query_vector, np.ndarray)
+        and query_vector.shape == (dimension,)
+        and query_vector.dtype in query_dtypes
+    )
+
+
 def _validate_query_vector(
     query_vector: np.ndarray,
     dimension: int,
     query_dtypes: tuple[np.dtype, ...],
     tolerance: float,
 ) -> np.ndarray:
-    if not isinstance(query_vector, np.ndarray):
-        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
-    if query_vector.shape != (dimension,) or query_vector.dtype not in query_dtypes:
+    if not _has_valid_query_array(query_vector, dimension, query_dtypes):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     if not np.isfinite(query_vector).all():
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
@@ -269,12 +279,16 @@ def _validate_query_vector(
     return query64
 
 
-def _validate_window_vectors(window_vectors: np.ndarray, dimension: int) -> None:
+def _has_valid_window_matrix(window_vectors: object, dimension: int) -> bool:
     if not isinstance(window_vectors, np.ndarray):
+        return False
+    return window_vectors.ndim == 2 and window_vectors.shape[1] == dimension and len(window_vectors) > 0
+
+
+def _validate_window_vectors(window_vectors: np.ndarray, dimension: int) -> None:
+    if not _has_valid_window_matrix(window_vectors, dimension):
         raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
-    if window_vectors.ndim != 2 or window_vectors.shape[1] != dimension:
-        raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
-    if window_vectors.dtype != np.dtype("float32") or len(window_vectors) == 0:
+    if window_vectors.dtype != np.dtype("float32"):
         raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
     if not np.isfinite(window_vectors).all():
         raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
