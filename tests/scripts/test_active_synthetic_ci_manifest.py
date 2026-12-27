@@ -116,36 +116,45 @@ def test_persistent_local_index_modules_are_discovered_and_sharded() -> None:
     assert shard_paths == discovered_pli
 
 
-def test_unlisted_persistent_local_index_test_file_fails_closed(tmp_path: Path) -> None:
-    repo, manifest_path = _copy_minimal_repo(
-        tmp_path,
-        test_files=[
-            "tests/vip_fvs/unit/test_alpha.py",
-            "tests/vip_fvs/integration/test_media.py",
-            "experiments/persistent_local_index/tests/test_new_unlisted.py",
-        ],
-        modules=_base_valid_modules(),
-    )
-    proc = _run_script("audit", "--repo-root", str(repo), "--manifest", str(manifest_path))
-    assert proc.returncode == 1
-    assert "experiments/persistent_local_index/tests/test_new_unlisted.py" in proc.stderr
-
-
-def test_unlisted_active_test_file_causes_audit_to_fail_closed(tmp_path: Path) -> None:
-    repo, manifest_path = _copy_minimal_repo(
-        tmp_path,
-        test_files=[
-            "tests/vip_fvs/unit/test_alpha.py",
-            "tests/vip_fvs/integration/test_media.py",
+@pytest.mark.parametrize(
+    ("extra_test_files", "expected_in_stderr", "forbidden_in_stderr"),
+    [
+        (
+            [
+                "tests/vip_fvs/adversarial/test_new_unclassified.py",
+                "tests/gate3/test_parked_ignored.py",
+            ],
             "tests/vip_fvs/adversarial/test_new_unclassified.py",
             "tests/gate3/test_parked_ignored.py",
+        ),
+        (
+            ["experiments/persistent_local_index/tests/test_new_unlisted.py"],
+            "experiments/persistent_local_index/tests/test_new_unlisted.py",
+            None,
+        ),
+    ],
+    ids=["tests_root", "persistent_local_index_root"],
+)
+def test_unlisted_active_test_file_causes_audit_to_fail_closed(
+    tmp_path: Path,
+    extra_test_files: list[str],
+    expected_in_stderr: str,
+    forbidden_in_stderr: str | None,
+) -> None:
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=[
+            "tests/vip_fvs/unit/test_alpha.py",
+            "tests/vip_fvs/integration/test_media.py",
+            *extra_test_files,
         ],
         modules=_base_valid_modules(),
     )
     proc = _run_script("audit", "--repo-root", str(repo), "--manifest", str(manifest_path))
     assert proc.returncode == 1
-    assert "tests/vip_fvs/adversarial/test_new_unclassified.py" in proc.stderr
-    assert "tests/gate3/test_parked_ignored.py" not in proc.stderr
+    assert expected_in_stderr in proc.stderr
+    if forbidden_in_stderr is not None:
+        assert forbidden_in_stderr not in proc.stderr
 
 
 @pytest.mark.parametrize(
