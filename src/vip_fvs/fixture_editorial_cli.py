@@ -301,10 +301,12 @@ def _preview(args: argparse.Namespace) -> dict[str, Any]:
     verification = verify_preview(preview, source_path=source, attempt_id=args.attempt_id,
         plan_artifacts=artifacts, authorization=auth, strict_artifact_digests=True,
         probe_runner=subprocess.run, source_probe_runner=subprocess.run)
+    from ._preview_auth_io import seal_preview_evidence_pair
+
     qc = TechnicalQC.evaluate(verification, attempt_id=args.attempt_id)
-    verifier_path, qc_path = output / "verifier.json", output / "technical-qc.json"
-    verifier_path.write_bytes(_canonical(verification.to_record()) + b"\n")
-    qc_path.write_bytes(_canonical(qc.to_record()) + b"\n")
+    verifier_path, qc_path = seal_preview_evidence_pair(
+        verification.to_record(), qc.to_record(), output_root=output,
+    )
     receipt = build_fixture_preview_receipt(plan_artifacts=artifacts, authorization=auth, preview=preview,
         verifier=verification.to_record(), technical_qc=qc.to_record(), run_id=args.run_id,
         attempt_id=args.attempt_id, plan_ref=str(plan_path), verifier_ref=str(verifier_path), technical_qc_ref=str(qc_path))

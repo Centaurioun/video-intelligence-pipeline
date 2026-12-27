@@ -6,6 +6,7 @@ regular-file reading, and atomic evidence publication in small, flat helpers.
 from __future__ import annotations
 
 import errno
+import hashlib
 import json
 import os
 import stat
@@ -191,6 +192,31 @@ def read_regular_nofollow_bytes(target: Path, *, label: str) -> bytes:
     return _read_regular_fd(fd, target, label=label)
 
 
+def _hash_regular_fd(fd: int, target: Path, *, label: str) -> tuple[int, str]:
+    """Verify ``fd`` is a regular file, stream SHA-256 and byte count, and always close ``fd``."""
+    try:
+        _assert_regular_fd(fd, target, label=label)
+        digest = hashlib.sha256()
+        total = 0
+        with os.fdopen(fd, "rb") as stream:
+            fd = -1
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                total += len(chunk)
+                digest.update(chunk)
+        return total, digest.hexdigest()
+    finally:
+        _close_fd_safely(fd)
+
+
+def sha256_regular_nofollow(target: Path, *, label: str) -> tuple[int, str]:
+    """Reject symlink ancestors, open ``target`` with O_NOFOLLOW, and return (size, sha256)."""
+    reject_symlink_ancestors(target, label=label)
+    fd = _open_nofollow_readonly(target, label=label)
+    if fd is None:
+        raise ValueError(f"cannot open {label} file: {target}")
+    return _hash_regular_fd(fd, target, label=label)
+
+
 def _assert_matching_bytes(existing: bytes, expected_data: bytes, target: Path) -> None:
     if existing != expected_data:
         raise ValueError(f"sealed preview evidence differs: {target}")
@@ -213,6 +239,11 @@ def _lstat_if_exists(path: Path) -> os.stat_result | None:
         return None
 
 
+def lstat_path_exists(target: Path) -> bool:
+    """Return True if ``target`` exists as any directory entry (including symlinks)."""
+    return _lstat_if_exists(target) is not None
+
+
 def _reject_symlink_root(root_path: Path) -> None:
     root_lstat = _lstat_if_exists(root_path)
     if root_lstat is None:
@@ -220,11 +251,17 @@ def _reject_symlink_root(root_path: Path) -> None:
     _reject_symlink_mode(root_lstat.st_mode, f"authorized_output_root is a symlink: {root_path}")
 
 
-def _ensure_within_output_root(
+def _reject_parent_traversal(target: Path) -> None:
+    if ".." in target.parts:
+        raise ValueError(f"preview evidence path outside authorized output root: {target}")
+
+
+def ensure_within_output_root(
     target: Path,
     authorized_output_root: str | os.PathLike[str],
 ) -> None:
     """Reject symlinked roots and paths escaping ``authorized_output_root``."""
+    _reject_parent_traversal(target)
     root_path = Path(authorized_output_root)
     reject_symlink_ancestors(root_path, label="preview evidence", allow_missing=True)
     _reject_symlink_root(root_path)
@@ -235,7 +272,7 @@ def _ensure_within_output_root(
         raise ValueError(f"preview evidence path outside authorized output root: {target}") from exc
 
 
-def _prepare_evidence_parent(target: Path) -> None:
+def prepare_sealed_parent(target: Path) -> None:
     """Create parent directory if needed and verify it is a real directory."""
     target.parent.mkdir(parents=True, exist_ok=True)
     parent_stat = os.lstat(target.parent)
@@ -245,12 +282,10 @@ def _prepare_evidence_parent(target: Path) -> None:
         raise ValueError(msg)
 
 
-def _fsync_directory(directory: Path) -> None:
-    """Best-effort fsync of ``directory`` after linking a sealed artifact."""
-    try:
-        directory_fd = os.open(directory, os.O_RDONLY)
-    except OSError:
-        return
+def fsync_directory(directory: Path) -> None:
+    """Fsync ``directory`` after linking a sealed artifact without swallowing failures."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    directory_fd = os.open(directory, flags)
     try:
         os.fsync(directory_fd)
     finally:
@@ -302,7 +337,7 @@ def _check_optional_output_root(
     authorized_output_root: str | os.PathLike[str] | None,
 ) -> None:
     if authorized_output_root is not None:
-        _ensure_within_output_root(target, authorized_output_root)
+        ensure_within_output_root(target, authorized_output_root)
 
 
 def seal_preview_evidence_file(
@@ -316,12 +351,36 @@ def seal_preview_evidence_file(
     target = Path(path)
     reject_symlink_ancestors(target, label="preview evidence", allow_missing=True)
     _check_optional_output_root(target, authorized_output_root)
-    _prepare_evidence_parent(target)
-    if _verify_existing_evidence_target(target, data):
-        return target
-    _write_temp_and_link(target, data)
-    _fsync_directory(target.parent)
+    prepare_sealed_parent(target)
+    if not _verify_existing_evidence_target(target, data):
+        _write_temp_and_link(target, data)
+    fsync_directory(target.parent)
     return target
+
+
+def _extract_optional_attempt_id(record: Mapping[str, Any], label: str) -> str | None:
+    if "attempt_id" not in record:
+        return None
+    value = record["attempt_id"]
+    if not isinstance(value, str):
+        raise ValueError(f"{label} attempt_id must be a non-empty string")  # noqa: TRY004
+    if not value.strip():
+        raise ValueError(f"{label} attempt_id must be a non-empty string")
+    return value
+
+
+def _validate_pair_attempt_ids(
+    verifier: Mapping[str, Any],
+    technical_qc: Mapping[str, Any],
+) -> None:
+    verifier_attempt = _extract_optional_attempt_id(verifier, "verifier")
+    qc_attempt = _extract_optional_attempt_id(technical_qc, "technical_qc")
+    if verifier_attempt is None:
+        return
+    if qc_attempt is None:
+        return
+    if verifier_attempt != qc_attempt:
+        raise ValueError("preview evidence pair attempt_id mismatch")
 
 
 def seal_preview_evidence_pair(
@@ -331,6 +390,7 @@ def seal_preview_evidence_pair(
     output_root: Path,
 ) -> tuple[Path, Path]:
     """Seal verifier.json and technical-qc.json atomically inside ``output_root``."""
+    _validate_pair_attempt_ids(verifier, technical_qc)
     verifier_path = seal_preview_evidence_file(
         verifier, output_root / "verifier.json", authorized_output_root=output_root,
     )
