@@ -31,11 +31,6 @@ from vip_fvs._snapshot_cas import (
     restore_or_discard_index,
     write_private_readonly_file,
 )
-from vip_fvs._streaming_iso_bmff import (
-    StreamReadConfig,
-    measure_iso_bmff_timing_bytes,
-    read_iso_bmff_moov_from_fd,
-)
 
 
 class SourceSnapshotError(ValueError):
@@ -459,19 +454,77 @@ def _digest_fd(fd: int, *, limit: int | None = None) -> tuple[int, str]:
     return total, digest.hexdigest()
 
 
-def _read_snapshot_bytes(path: Path, *, limit: int) -> bytes:
-    """Stream snapshot through an O_NOFOLLOW descriptor, buffering only ISO-BMFF metadata."""
-    cfg = StreamReadConfig(
-        limit=limit,
-        box_bounds_error=lambda: _error("SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID"),
-        quota_error=lambda: _error("SOURCE_QUOTA_EXCEEDED"),
-        incomplete_error=lambda: _error("SNAPSHOT_READ_INCOMPLETE"),
-    )
+_DEFAULT_MAX_MOOV_BYTES = 64 * 1024 * 1024
+_STREAM_INSPECTION_ERRORS = {
+    "SOURCE_QUOTA_EXCEEDED": "SOURCE_QUOTA_EXCEEDED",
+    "SNAPSHOT_READ_INCOMPLETE": "SNAPSHOT_READ_INCOMPLETE",
+    "MOOV_METADATA_LIMIT_EXCEEDED": "SNAPSHOT_TEMPORAL_METADATA_TOO_LARGE",
+    "invalid box": "SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID",
+    "invalid large-size box": "SNAPSHOT_TEMPORAL_BOX_BOUNDS_INVALID",
+}
+
+
+def _read_snapshot_bytes(
+    path: Path, *, limit: int, max_moov_bytes: int = _DEFAULT_MAX_MOOV_BYTES,
+) -> Any:
+    """Stream-inspect a snapshot once through an O_NOFOLLOW descriptor.
+
+    Reads every byte in 1 MiB chunks to compute ``source_bytes_sha256`` and
+    validate top-level ISO-BMFF box bounds, while buffering only ``moov``
+    metadata boxes under ``max_moov_bytes`` instead of allocating a full-file
+    ``bytearray(size)``.
+    """
+    from vip_fvs.iso_bmff_stream import IsoBmffStreamOptions, stream_iso_bmff_inspection_fd
+
     fd = _open_regular_nofollow(path)
     try:
-        return read_iso_bmff_moov_from_fd(fd, cfg)
+        size = os.fstat(fd).st_size
+        if size > limit:
+            raise _error("SOURCE_QUOTA_EXCEEDED")
+        opts = IsoBmffStreamOptions(
+            expected_size=size,
+            limit=limit,
+            max_moov_bytes=max_moov_bytes,
+            strict_top_level_bounds=True,
+        )
+        try:
+            return stream_iso_bmff_inspection_fd(fd, opts)
+        except ValueError as exc:
+            mapped = _STREAM_INSPECTION_ERRORS.get(str(exc))
+            if mapped is not None:
+                raise _error(mapped) from exc
+            raise
     finally:
         os.close(fd)
+
+
+def _measure_snapshot_timing(
+    snapshot: VerifiedSourceSnapshot, selected_stream_index: int,
+) -> dict[str, Any]:
+    """Read, validate, and parse ISO-BMFF timing via frozen ``gate3.container``."""
+    from gate3.container import parse_iso_bmff_timing_bytes
+    from vip_fvs.iso_bmff_stream import StreamedIsoBmffInspection
+
+    raw = _read_snapshot_bytes(
+        snapshot.snapshot_path, limit=snapshot.max_source_bytes,
+    )
+    if isinstance(raw, StreamedIsoBmffInspection):
+        if not raw.moov_boxes:
+            raise ValueError("moov missing")
+        for extra_moov in raw.moov_boxes[1:]:
+            _validate_iso_bmff_timing_bounds(extra_moov)
+        timing_buf = raw.moov_boxes[0]
+        _validate_iso_bmff_timing_bounds(timing_buf)
+        measured = parse_iso_bmff_timing_bytes(
+            timing_buf, selected_stream_index=selected_stream_index,
+        )
+        if measured.get("source_bytes_sha256") == hashlib.sha256(timing_buf).hexdigest():
+            measured["source_bytes_sha256"] = raw.source_bytes_sha256
+        return measured
+    _validate_iso_bmff_timing_bounds(raw)
+    return parse_iso_bmff_timing_bytes(
+        raw, selected_stream_index=selected_stream_index,
+    )
 
 
 def _owned_private_dir(path: Path, *, create: bool) -> None:
@@ -1201,13 +1254,7 @@ class SourceSnapshotStore:
                 or not snapshot.source_revision_id.strip()):
             raise _error("SNAPSHOT_TEMPORAL_DECLARATION_INVALID")
         try:
-            raw = _read_snapshot_bytes(
-                snapshot.snapshot_path, limit=snapshot.max_source_bytes,
-            )
-            _validate_iso_bmff_timing_bounds(raw)
-            measured = measure_iso_bmff_timing_bytes(
-                raw, selected_stream_index=selected_stream_index,
-            )
+            measured = _measure_snapshot_timing(snapshot, selected_stream_index)
         except (OSError, ValueError, struct.error) as exc:
             raise _error("SNAPSHOT_TEMPORAL_MEASUREMENT_REFUSED") from exc
         if measured.get("source_bytes_sha256") != snapshot.sha256:
@@ -1307,13 +1354,7 @@ class SourceSnapshotStore:
                 or not snapshot.source_revision_id.strip()):
             raise _error("SNAPSHOT_TEMPORAL_DECLARATION_INVALID")
         try:
-            raw = _read_snapshot_bytes(
-                snapshot.snapshot_path, limit=snapshot.max_source_bytes,
-            )
-            _validate_iso_bmff_timing_bounds(raw)
-            measured = measure_iso_bmff_timing_bytes(
-                raw, selected_stream_index=selected_stream_index,
-            )
+            measured = _measure_snapshot_timing(snapshot, selected_stream_index)
         except (OSError, ValueError, struct.error) as exc:
             raise _error("SNAPSHOT_TEMPORAL_MEASUREMENT_REFUSED") from exc
         if measured.get("source_bytes_sha256") != snapshot.sha256:

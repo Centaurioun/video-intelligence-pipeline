@@ -615,25 +615,34 @@ def test_indexer_skips_copy_and_double_hash_for_unchanged_and_duplicate_sources(
     generation, spec, src_a, src_b, digest = _seed_complete_indexer_generation(tmp_path)
     dummy_embedder = _forbid_copy_and_embed(monkeypatch)
 
-    hash_calls: list[Path] = []
+    observe_calls: list[Path] = []
+    sha256_calls: list[Path] = []
+    real_observe = indexer_module._observe_source_locator
     real_sha256 = indexer_module.sha256_file
 
+    def counting_observe(path: Path):
+        observe_calls.append(Path(path))
+        return real_observe(path)
+
     def counting_sha256(path: Path) -> str:
-        hash_calls.append(Path(path))
+        sha256_calls.append(Path(path))
         return real_sha256(path)
 
+    monkeypatch.setattr(indexer_module, "_observe_source_locator", counting_observe)
     monkeypatch.setattr(indexer_module, "sha256_file", counting_sha256)
 
     res_unchanged = indexer_module.index_one_source(src_a, generation, spec, dummy_embedder)
     assert res_unchanged.disposition == "SKIPPED_UNCHANGED"
     assert res_unchanged.source_sha256 == digest
-    assert hash_calls == [src_a]
+    assert observe_calls == [src_a]
+    assert sha256_calls == []
 
-    hash_calls.clear()
+    observe_calls.clear()
     res_dup = indexer_module.index_one_source(src_b, generation, spec, dummy_embedder)
     assert res_dup.disposition == "REUSED_DUPLICATE"
     assert res_dup.source_sha256 == digest
-    assert hash_calls == [src_b]
+    assert observe_calls == [src_b]
+    assert sha256_calls == []
 
 
 def test_indexer_reuse_fails_closed_on_mid_check_mutation(

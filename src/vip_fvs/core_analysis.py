@@ -79,11 +79,11 @@ def _query_digest(query: str) -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
-def _sha256_file_streaming(path: Path) -> str:
-    """Compute SHA-256 of ``path`` using bounded 1 MiB streaming chunks."""
+def _sha256_file_streaming(source_path: Path) -> str:
+    """Compute SHA-256 of ``source_path`` in bounded 1 MiB streaming chunks."""
     digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
+    with source_path.open("rb") as source_file:
+        for chunk in iter(lambda: source_file.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
 
@@ -333,11 +333,7 @@ def _analyze_real_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutco
             "editorial suitability",
         ],
     }
-    try:
-        current_source_sha256 = _sha256_file_streaming(source_path)
-    except OSError as exc:
-        raise _refuse("SOURCE_CHANGED_BEFORE_PUBLICATION") from exc
-    if current_source_sha256 != source_sha256:
+    if _sha256_file_streaming(source_path) != source_sha256:
         raise _refuse("SOURCE_CHANGED_BEFORE_PUBLICATION")
     try:
         if request.authorization_path is not None:
@@ -549,11 +545,7 @@ def analyze_local_video(request: CoreAnalysisRequest) -> CoreAnalysisOutcome:
         "NOT_OBSERVED": ["authentic model inference", "semantic event bounds", "editorial suitability"],
     }
     # Recheck exact synthetic source bytes before publishing its report.
-    try:
-        current_source_sha256 = _sha256_file_streaming(source_path)
-    except OSError as exc:
-        raise _refuse("SOURCE_CHANGED_BEFORE_PUBLICATION") from exc
-    if current_source_sha256 != source_sha256:
+    if _sha256_file_streaming(source_path) != source_sha256:
         raise _refuse("SOURCE_CHANGED_BEFORE_PUBLICATION")
     try:
         if request.fixture_grant_path is not None:
