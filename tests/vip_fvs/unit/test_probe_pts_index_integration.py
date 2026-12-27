@@ -116,6 +116,14 @@ def _write_preview_evidence(tmp_path: Path, artifact_mode: str) -> tuple[Path, s
     return evidence_path, hashlib.sha256(evidence_bytes).hexdigest()
 
 
+def _apply_optional_mutation(mutate_source: Path | None, mutated_bytes: bytes | None) -> None:
+    if mutate_source is None:
+        return
+    if mutated_bytes is None:
+        return
+    mutate_source.write_bytes(mutated_bytes)
+
+
 def _make_preview_runner(mutate_source: Path | None = None, mutated_bytes: bytes | None = None):
     def runner(argv, **kwargs):
         if argv[0].endswith("ffprobe"):
@@ -124,8 +132,7 @@ def _make_preview_runner(mutate_source: Path | None = None, mutated_bytes: bytes
             }).encode()
             return CompletedProcess(argv, 0, stdout=stdout, stderr=b"")
         Path(argv[-1]).write_bytes(b"rendered-preview-bytes")
-        if mutate_source is not None and mutated_bytes is not None:
-            mutate_source.write_bytes(mutated_bytes)
+        _apply_optional_mutation(mutate_source, mutated_bytes)
         return CompletedProcess(argv, 0, stdout=b"", stderr=b"")
 
     return runner
@@ -283,13 +290,15 @@ def test_sealed_probe_artifacts_are_never_mutated_in_place(tmp_path: Path) -> No
     }
 
     first = probe_real_source(source, **kwargs)
-    index_path = Path(first.pts_index_artifact_ref or "")
+    assert first.pts_index_artifact_ref is not None
+    index_path = Path(first.pts_index_artifact_ref)
     raw_path = Path(first.raw_probe_artifact_ref)
     index_ino, raw_ino = index_path.stat().st_ino, raw_path.stat().st_ino
 
     second = probe_real_source(source, **kwargs)
     assert second.probe_digest == first.probe_digest
-    assert index_path.stat().st_ino == index_ino and raw_path.stat().st_ino == raw_ino
+    assert index_path.stat().st_ino == index_ino
+    assert raw_path.stat().st_ino == raw_ino
 
     index_path.write_bytes(b"tampered sealed index")
     with pytest.raises(MeasuredProbeRefusal, match="PROBE_ARTIFACT_CONFLICT"):
