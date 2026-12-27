@@ -21,6 +21,7 @@ import tempfile
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
+from ._streaming_hash import sha256_file
 from .corpus_admission import (
     AdmissionBinding,
     CorpusAdmissionError,
@@ -184,10 +185,10 @@ def _tool_identity(path: Path, label: str) -> dict[str, Any]:
     if not path.is_absolute() or not path.is_file():
         raise _refuse("MISSING_TOOL_IDENTITY", label)
     try:
-        data = path.read_bytes()
+        _, digest = sha256_file(path)
     except OSError as exc:
         raise _refuse("MISSING_TOOL_IDENTITY", str(exc)) from exc
-    return {"path": str(path), "sha256": _sha(data), "version": "INJECTED_OR_NOT_OBSERVED"}
+    return {"path": str(path), "sha256": digest, "version": "INJECTED_OR_NOT_OBSERVED"}
 
 
 def tool_configuration_digest(probe_id: Mapping[str, Any], ffmpeg_id: Mapping[str, Any], *,
@@ -613,7 +614,7 @@ class LocalPreviewAdapter:
             raise _refuse("PATH_ESCAPE", "output root is not authorized")
         pins: list[PreviewSourcePin] = []
         source_items: list[dict[str, Any]] = []
-        source_hashes: list[tuple[Path, bytes, str]] = []
+        source_hashes: list[tuple[Path, int, str]] = []
         input_paths: list[Path] = []
         timebase = None
         composition: list[dict[str, Any]] = []
@@ -669,12 +670,11 @@ class LocalPreviewAdapter:
             except (OSError, TypeError, ValueError, KeyError, json.JSONDecodeError) as exc:
                 raise _refuse("SOURCE_PTS_EVIDENCE_INVALID", str(exc)) from exc
             try:
-                before_bytes = source.read_bytes()
+                before_count, source_sha = sha256_file(source)
             except OSError as exc:
                 raise _refuse("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
-            source_sha = _sha(before_bytes)
             if (source_sha != payload["source"]["source_sha256"] or
-                    len(before_bytes) != payload["source"].get("source_byte_count")):
+                    before_count != payload["source"].get("source_byte_count")):
                 raise _refuse("SOURCE_DIGEST_MISMATCH", revision_id)
             source_probe_argv = (str(probe), "-v", "error", "-of", "json", "-show_streams", "-show_format", str(source))
             try:
@@ -695,12 +695,12 @@ class LocalPreviewAdapter:
                 raise _refuse("PROBE_MISMATCH", str(exc)) from exc
             if revision_id in {p.source_revision_id for p in pins}:
                 raise _refuse("SOURCE_REVISION_SET_MISMATCH", "duplicate source revision")
-            pins.append(PreviewSourcePin(revision_id, source_sha, len(before_bytes)))
-            source_hashes.append((source, before_bytes, source_sha)); input_paths.append(source)
+            pins.append(PreviewSourcePin(revision_id, source_sha, before_count))
+            source_hashes.append((source, before_count, source_sha)); input_paths.append(source)
             stream_index = refinement["selected_stream_index"]
             source_items.append({"order_index": i, "placement_id": placement.placement_id,
                                  "source_revision_id": revision_id, "source_sha256": source_sha,
-                                 "byte_count": len(before_bytes), "stream_index": stream_index,
+                                 "byte_count": before_count, "stream_index": stream_index,
                                  "source_pts_start": interval["start"], "source_pts_end_exclusive": interval["end"]})
             duration = interval["end"] - interval["start"]
             if placement.timeline_end_ticks - placement.timeline_start_ticks != duration or placement.timeline_start_ticks != total_duration:
@@ -779,16 +779,16 @@ class LocalPreviewAdapter:
                     raise ValueError(f"output stream, timebase, or duration mismatch: {videos}")
             except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
                 raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
-            for source, before_bytes, before_sha in source_hashes:
-                after_bytes = source.read_bytes()
-                if _sha(after_bytes) != before_sha or len(after_bytes) != len(before_bytes):
+            for source, before_count, before_sha in source_hashes:
+                after_count, after_sha = sha256_file(source)
+                if after_sha != before_sha or after_count != before_count:
                     raise _refuse("SOURCE_DIGEST_MISMATCH")
-            output_bytes = temp.read_bytes(); output_sha = _sha(output_bytes)
+            output_count, output_sha = sha256_file(temp)
             try: os.link(temp, final)
             except FileExistsError as exc: raise _refuse("OUTPUT_EXISTS") from exc
             ordered_inputs = tuple(source_items)
-            return PreviewArtifact(final, len(output_bytes), output_sha, source_hashes[0][2], source_hashes[0][2],
-                len(source_hashes[0][1]), len(source_hashes[0][1]), pins[0].source_revision_id,
+            return PreviewArtifact(final, output_count, output_sha, source_hashes[0][2], source_hashes[0][2],
+                source_hashes[0][1], source_hashes[0][1], pins[0].source_revision_id,
                 composition[0]["stream_index"], timebase[0], timebase[1], composition[0]["source_pts_start"],
                 composition[0]["source_pts_end_exclusive"], artifacts.plan.digest,
                 _digest(placements[0].to_record()), mappings[0].record_digest, authorization.record_digest,
@@ -941,10 +941,9 @@ class LocalPreviewAdapter:
             except (OSError, TypeError, ValueError, json.JSONDecodeError) as exc:
                 raise _refuse("SOURCE_PTS_EVIDENCE_INVALID", str(exc)) from exc
         try:
-            before_bytes = source.read_bytes()
+            before_count, before = sha256_file(source)
         except OSError as exc:
             raise _refuse("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
-        before = _sha(before_bytes)
         if before != authorization.source_sha256:
             raise _refuse("SOURCE_DIGEST_MISMATCH")
         stream_index = int(refinement["selected_stream_index"])
@@ -1017,18 +1016,18 @@ class LocalPreviewAdapter:
                     raise ValueError("output duration mismatch")
             except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
                 raise _refuse("OUTPUT_PROBE_FAILED", str(exc)) from exc
-            after_bytes = source.read_bytes(); after = _sha(after_bytes)
-            if after != before or len(after_bytes) != len(before_bytes):
+            after_count, after = sha256_file(source)
+            if after != before or after_count != before_count:
                 raise _refuse("SOURCE_DIGEST_MISMATCH")
-            output_bytes = temp.read_bytes(); output_hash = _sha(output_bytes)
+            output_count, output_hash = sha256_file(temp)
             # Hard-link publication never overwrites an existing authoritative preview.
             try:
                 os.link(temp, final)
             except FileExistsError as exc:
                 raise _refuse("OUTPUT_EXISTS") from exc
             temp.unlink(missing_ok=True)
-            return PreviewArtifact(final, len(output_bytes), output_hash, before, after,
-                                   len(before_bytes), len(after_bytes),
+            return PreviewArtifact(final, output_count, output_hash, before, after,
+                                   before_count, after_count,
                                    authorization.source_revision_id, stream_index, tb["num"], tb["den"],
                                    start, end, artifacts.plan.digest,
                                    authorization.placement_digest, artifacts.mapping.record_digest,

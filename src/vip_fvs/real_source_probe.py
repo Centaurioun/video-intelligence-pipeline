@@ -16,6 +16,8 @@ import re
 import subprocess
 from typing import Any, Callable, Mapping
 
+from ._streaming_hash import sha256_file
+
 DEFAULT_PROBE_TIMEOUT_SECONDS = 600.0
 
 
@@ -72,12 +74,11 @@ def _refusal(reason: str, detail: str = "") -> MeasuredProbeRefusal:
     return MeasuredProbeRefusal(f"{label}{(': ' + detail) if detail else ''}")
 
 
-def _read_source(path: Path) -> tuple[bytes, str]:
+def _read_source(path: Path) -> tuple[int, str]:
     try:
-        data = path.read_bytes()
+        return sha256_file(path)
     except (OSError, ValueError) as exc:
         raise _refusal("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
-    return data, _sha256(data)
 
 
 def _run_probe_process(argv: list[str], *, timeout_seconds: float | None) -> subprocess.CompletedProcess:
@@ -180,7 +181,7 @@ def probe_real_source(
         if not valid_timeout:
             raise _refusal("INVALID_PROBE_TIMEOUT")
 
-    before, source_digest = _read_source(path)
+    before_bytes, source_digest = _read_source(path)
     # Stream metadata alone cannot support a source-native interval.  Request
     # the presentation records in the same measured payload so downstream
     # preparation can bind its endpoints to observed frame/packet PTS rather
@@ -222,8 +223,8 @@ def probe_real_source(
     stream, stream_index = _select_stream(payload, selected_stream_index)
     num, den = _timebase(stream.get("time_base"))
 
-    after, after_digest = _read_source(path)
-    if after != before or after_digest != source_digest:
+    after_bytes, after_digest = _read_source(path)
+    if after_bytes != before_bytes or after_digest != source_digest:
         raise _refusal("SOURCE_DIGEST_MISMATCH")
 
     canonical = (json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
@@ -237,14 +238,14 @@ def probe_real_source(
     canonical_ref.write_bytes(canonical)
     # Publication is part of the measured boundary: a source mutation during
     # artifact creation invalidates the entire observation and fails closed.
-    published, published_digest = _read_source(path)
-    if published != before or published_digest != source_digest:
+    published_bytes, published_digest = _read_source(path)
+    if published_bytes != before_bytes or published_digest != source_digest:
         raise _refusal("SOURCE_DIGEST_MISMATCH")
     return RealSourceProbeBinding(
         source_path=path,
         source_revision_id=source_revision_id,
         source_sha256=source_digest,
-        source_byte_count=len(after),
+        source_byte_count=after_bytes,
         selected_stream_index=stream_index,
         timebase_num=num,
         timebase_den=den,
@@ -262,8 +263,8 @@ def probe_real_source(
 def assert_source_unchanged(binding: RealSourceProbeBinding) -> None:
     """Re-hash a measured source and refuse if its bytes changed."""
     try:
-        current = binding.source_path.read_bytes()
+        current_bytes, current_digest = sha256_file(binding.source_path)
     except OSError as exc:
         raise _refusal("SOURCE_DIGEST_MISMATCH", str(exc)) from exc
-    if len(current) != binding.source_byte_count or _sha256(current) != binding.source_sha256:
+    if current_bytes != binding.source_byte_count or current_digest != binding.source_sha256:
         raise _refusal("SOURCE_DIGEST_MISMATCH")
