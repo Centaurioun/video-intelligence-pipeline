@@ -39,6 +39,14 @@ from _active_synthetic_ci_manifest_rules import (
 DEFAULT_MANIFEST_REL = "docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json"
 PERSISTENT_INDEX_TESTS_REL = Path("experiments/persistent_local_index/tests")
 _PLUGIN_MODULE = "audit_active_synthetic_ci_manifest"
+_CALL_OUTCOME_MAP: dict[tuple[str, bool], str] = {
+    ("failed", False): "failed",
+    ("failed", True): "failed",
+    ("skipped", False): "skipped",
+    ("skipped", True): "xfailed",
+    ("passed", False): "passed",
+    ("passed", True): "xpassed",
+}
 
 
 def _is_active_test_file(
@@ -322,12 +330,9 @@ class _OutcomeAccountingPlugin:
             self.reported_modules.add(rel)
 
     def _record_call_report(self, report: Any, wasxfail: bool) -> None:
-        if report.failed:
-            self.item_outcomes[report.nodeid] = "failed"
-        elif report.skipped:
-            self.item_outcomes[report.nodeid] = "xfailed" if wasxfail else "skipped"
-        elif report.passed:
-            self.item_outcomes[report.nodeid] = "xpassed" if wasxfail else "passed"
+        outcome = _CALL_OUTCOME_MAP.get((getattr(report, "outcome", None), wasxfail))
+        if outcome is not None:
+            self.item_outcomes[report.nodeid] = outcome
 
     def _record_setup_report(self, report: Any, wasxfail: bool) -> None:
         if report.failed:
