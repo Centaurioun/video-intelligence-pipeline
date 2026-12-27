@@ -572,41 +572,79 @@ _EVIDENCE_KEYS = frozenset({"artifact", "digest"})
 _SUSPICIOUS_KEY_FRAGMENTS = ("authoriz", "grant", "approv", "frozen", "d3_")
 
 
-def load_d2_package(package_dir: str | Path) -> D2Package:
-    """Load and lexically validate a D-2 intake package directory.
-
-    Nothing outside ``package_dir`` is read, and no declared corpus path is ever
-    resolved.  Malformed packages are refused with :class:`D2IntakeError`.
-    """
-
+def _resolve_existing_path(path: Path, display: str) -> Path:
     try:
-        root = Path(package_dir).resolve(strict=True)
+        return path.resolve(strict=True)
     except FileNotFoundError as exc:
-        raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(package_dir)) from exc
+        raise D2IntakeError("D2_PACKAGE_NOT_FOUND", display) from exc
     except OSError as exc:
-        raise D2IntakeError("D2_PACKAGE_INVALID", f"{package_dir}: {exc}") from exc
+        raise D2IntakeError("D2_PACKAGE_INVALID", f"{display}: {exc}") from exc
+
+
+def _resolve_d2_manifest(package_dir: str | Path) -> tuple[Path, Path]:
+    root = _resolve_existing_path(Path(package_dir), str(package_dir))
     if not root.is_dir():
         raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(root))
     raw_manifest = root / D2_PACKAGE_FILE
-    try:
-        manifest_path = raw_manifest.resolve(strict=True)
-    except FileNotFoundError as exc:
-        raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(raw_manifest)) from exc
-    except OSError as exc:
-        raise D2IntakeError("D2_PACKAGE_INVALID", f"{raw_manifest}: {exc}") from exc
+    manifest_path = _resolve_existing_path(raw_manifest, str(raw_manifest))
     if not manifest_path.is_relative_to(root):
         raise D2IntakeError("D2_PACKAGE_PATH_ESCAPE", str(manifest_path))
     if not manifest_path.is_file():
         raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(manifest_path))
+    return root, manifest_path
 
-    document = _load_strict_json(manifest_path)
-    unknown = set(document) - _ALLOWED_PACKAGE_KEYS
-    if unknown:
-        detail = ", ".join(sorted(unknown))
-        if any(fragment in key.lower() for key in unknown for fragment in _SUSPICIOUS_KEY_FRAGMENTS):
-            raise D2IntakeError("D2_AUTHORIZATION_CLAIMED", detail)
-        raise D2IntakeError("D2_PACKAGE_INVALID", f"unknown package members: {detail}")
 
+def _has_suspicious_key(keys: set[str]) -> bool:
+    return any(
+        fragment in key.lower()
+        for key in keys
+        for fragment in _SUSPICIOUS_KEY_FRAGMENTS
+    )
+
+
+def _check_unknown_keys(
+    keys: set[str],
+    allowed: frozenset[str],
+    invalid_reason: str,
+    *,
+    auth_prefix: str = "",
+    invalid_prefix: str = "",
+) -> None:
+    unknown = keys - allowed
+    if not unknown:
+        return
+    detail = ", ".join(sorted(unknown))
+    if _has_suspicious_key(unknown):
+        raise D2IntakeError("D2_AUTHORIZATION_CLAIMED", f"{auth_prefix}{detail}")
+    raise D2IntakeError(invalid_reason, f"{invalid_prefix}{detail}")
+
+
+def _validate_attestation(attestation: Any, fixture: bool) -> tuple[str, str]:
+    _require(isinstance(attestation, Mapping), "D2_ATTESTATION_INVALID",
+             "attestation must be an object")
+    _require(set(attestation) == _ATTESTATION_KEYS, "D2_ATTESTATION_INVALID",
+             "attestation members are exactly attester_id and attester_kind")
+    attester_id = attestation["attester_id"]
+    attester_kind = attestation["attester_kind"]
+    _require(isinstance(attester_id, str), "D2_ATTESTATION_INVALID", "attester_id must be a string")
+    try:
+        validate_opaque_id(attester_id)
+    except ValueError as exc:
+        raise D2IntakeError("D2_ATTESTATION_INVALID", f"attester_id: {exc}") from exc
+    _require(attester_kind in _ATTESTER_KINDS, "D2_ATTESTATION_INVALID",
+             f"attester_kind must be one of {sorted(_ATTESTER_KINDS)}")
+    _require(fixture == (attester_kind == "SYNTHETIC_FIXTURE"), "D2_ATTESTATION_INVALID",
+             "fixture marker must match attester_kind")
+    return attester_id, attester_kind
+
+
+def _validate_package_header(document: Mapping[str, Any]) -> tuple[str, bool, str, str]:
+    _check_unknown_keys(
+        set(document),
+        _ALLOWED_PACKAGE_KEYS,
+        "D2_PACKAGE_INVALID",
+        invalid_prefix="unknown package members: ",
+    )
     _require(document.get("schema_version") == D2_PACKAGE_SCHEMA_VERSION,
              "D2_PACKAGE_SCHEMA_MISMATCH", str(document.get("schema_version")))
 
@@ -624,27 +662,54 @@ def load_d2_package(package_dir: str | Path) -> D2Package:
     _require(isinstance(package_notes, str), "D2_PACKAGE_INVALID", "notes must be text")
     _scan_text_claims(package_notes, "package notes")
 
-    attestation = document.get("attestation")
-    _require(isinstance(attestation, Mapping), "D2_ATTESTATION_INVALID",
-             "attestation must be an object")
-    _require(set(attestation) == _ATTESTATION_KEYS, "D2_ATTESTATION_INVALID",
-             "attestation members are exactly attester_id and attester_kind")
-    attester_id = attestation["attester_id"]
-    attester_kind = attestation["attester_kind"]
-    _require(isinstance(attester_id, str), "D2_ATTESTATION_INVALID", "attester_id must be a string")
-    try:
-        validate_opaque_id(attester_id)
-    except ValueError as exc:
-        raise D2IntakeError("D2_ATTESTATION_INVALID", f"attester_id: {exc}") from exc
-    _require(attester_kind in _ATTESTER_KINDS, "D2_ATTESTATION_INVALID",
-             f"attester_kind must be one of {sorted(_ATTESTER_KINDS)}")
-    _require(fixture == (attester_kind == "SYNTHETIC_FIXTURE"), "D2_ATTESTATION_INVALID",
-             "fixture marker must match attester_kind")
+    attester_id, attester_kind = _validate_attestation(document.get("attestation"), fixture)
+    return package_id, fixture, attester_id, attester_kind
 
+
+def _parse_field_record(field_id: str, record: Any) -> tuple[Mapping[str, Any], set[str]]:
+    _require(isinstance(record, Mapping), "D2_FIELD_RECORD_INVALID",
+             f"{field_id}: record must be an object")
+    _check_unknown_keys(
+        set(record),
+        _ALLOWED_FIELD_KEYS,
+        "D2_FIELD_RECORD_INVALID",
+        auth_prefix=f"{field_id}: ",
+        invalid_prefix=f"{field_id}: ",
+    )
+    declared_status = record.get("declared_status", "ABSENT")
+    if declared_status in FORBIDDEN_OUTPUT_STATES:
+        raise D2IntakeError("D2_AUTHORIZATION_CLAIMED", f"{field_id}: {declared_status}")
+    _require(declared_status in DECLARED_STATUSES, "D2_FIELD_RECORD_INVALID",
+             f"{field_id}: unsupported declared_status {declared_status!r}")
+    notes = record.get("notes", "")
+    _require(isinstance(notes, str), "D2_FIELD_RECORD_INVALID", f"{field_id}: notes must be text")
+    _scan_text_claims(notes, f"{field_id} notes")
+    evidence = record.get("evidence", [])
+    _require(isinstance(evidence, list), "D2_FIELD_RECORD_INVALID",
+             f"{field_id}: evidence must be a list")
+    artifact_names: set[str] = set()
+    for entry in evidence:
+        _require(isinstance(entry, Mapping) and set(entry) == _EVIDENCE_KEYS,
+                 "D2_EVIDENCE_INVALID",
+                 f"{field_id}: evidence entries are exactly artifact and digest")
+        artifact = _validate_artifact_reference(entry["artifact"], field_id)
+        if not _is_hex_digest(entry["digest"]):
+            raise D2IntakeError("D2_PLACEHOLDER_EVIDENCE",
+                                f"{field_id}: {artifact} digest is a placeholder or malformed")
+        artifact_names.add(artifact)
+    return {
+        "declared_status": declared_status,
+        "evidence": tuple(dict(entry) for entry in evidence),
+        "notes": notes,
+    }, artifact_names
+
+
+def _parse_field_records(
+    document: Mapping[str, Any],
+) -> tuple[dict[str, Mapping[str, Any]], tuple[str, ...]]:
     fields = document.get("fields")
     _require(isinstance(fields, Mapping), "D2_PACKAGE_INVALID", "fields must be an object")
-    field_ids = list(fields)
-    unknown_fields = [field_id for field_id in field_ids if field_id not in D2_FIELD_BY_ID]
+    unknown_fields = [field_id for field_id in fields if field_id not in D2_FIELD_BY_ID]
     if unknown_fields:
         raise D2IntakeError("D2_FIELD_ID_UNKNOWN", ", ".join(sorted(unknown_fields)))
     missing_fields = [field_id for field_id in D2_FIELD_IDS if field_id not in fields]
@@ -654,41 +719,23 @@ def load_d2_package(package_dir: str | Path) -> D2Package:
     records: dict[str, Mapping[str, Any]] = {}
     artifact_names: set[str] = set()
     for field_id in D2_FIELD_IDS:
-        record = fields[field_id]
-        _require(isinstance(record, Mapping), "D2_FIELD_RECORD_INVALID",
-                 f"{field_id}: record must be an object")
-        declarable = set(record) - _ALLOWED_FIELD_KEYS
-        if declarable:
-            detail = ", ".join(sorted(declarable))
-            if any(fragment in key.lower() for key in declarable
-                   for fragment in _SUSPICIOUS_KEY_FRAGMENTS):
-                raise D2IntakeError("D2_AUTHORIZATION_CLAIMED", f"{field_id}: {detail}")
-            raise D2IntakeError("D2_FIELD_RECORD_INVALID", f"{field_id}: {detail}")
-        declared_status = record.get("declared_status", "ABSENT")
-        if declared_status in FORBIDDEN_OUTPUT_STATES:
-            raise D2IntakeError("D2_AUTHORIZATION_CLAIMED", f"{field_id}: {declared_status}")
-        _require(declared_status in DECLARED_STATUSES, "D2_FIELD_RECORD_INVALID",
-                 f"{field_id}: unsupported declared_status {declared_status!r}")
-        notes = record.get("notes", "")
-        _require(isinstance(notes, str), "D2_FIELD_RECORD_INVALID", f"{field_id}: notes must be text")
-        _scan_text_claims(notes, f"{field_id} notes")
-        evidence = record.get("evidence", [])
-        _require(isinstance(evidence, list), "D2_FIELD_RECORD_INVALID",
-                 f"{field_id}: evidence must be a list")
-        for entry in evidence:
-            _require(isinstance(entry, Mapping) and set(entry) == _EVIDENCE_KEYS,
-                     "D2_EVIDENCE_INVALID",
-                     f"{field_id}: evidence entries are exactly artifact and digest")
-            artifact = _validate_artifact_reference(entry["artifact"], field_id)
-            if not _is_hex_digest(entry["digest"]):
-                raise D2IntakeError("D2_PLACEHOLDER_EVIDENCE",
-                                    f"{field_id}: {artifact} digest is a placeholder or malformed")
-            artifact_names.add(artifact)
-        records[field_id] = {
-            "declared_status": declared_status,
-            "evidence": tuple(dict(entry) for entry in evidence),
-            "notes": notes,
-        }
+        parsed_record, field_artifacts = _parse_field_record(field_id, fields[field_id])
+        records[field_id] = parsed_record
+        artifact_names.update(field_artifacts)
+    return records, tuple(sorted(artifact_names))
+
+
+def load_d2_package(package_dir: str | Path) -> D2Package:
+    """Load and lexically validate a D-2 intake package directory.
+
+    Nothing outside ``package_dir`` is read, and no declared corpus path is ever
+    resolved.  Malformed packages are refused with :class:`D2IntakeError`.
+    """
+
+    root, manifest_path = _resolve_d2_manifest(package_dir)
+    document = _load_strict_json(manifest_path)
+    package_id, fixture, attester_id, attester_kind = _validate_package_header(document)
+    records, artifact_names = _parse_field_records(document)
 
     package = D2Package(
         package_dir=root,
@@ -698,7 +745,7 @@ def load_d2_package(package_dir: str | Path) -> D2Package:
         attester_kind=attester_kind,
         package_digest=_document_digest(document),
         field_records=records,
-        artifact_names=tuple(sorted(artifact_names)),
+        artifact_names=artifact_names,
     )
     # Pre-load every referenced artifact so a D-3 grant, absolute root, media
     # path, symlink escape or malformed artifact refuses the whole package
