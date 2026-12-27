@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS samples (
 CREATE INDEX IF NOT EXISTS samples_source_idx ON samples(source_sha256);
 CREATE INDEX IF NOT EXISTS samples_active_idx ON samples(active, row_id);
 CREATE INDEX IF NOT EXISTS source_locations_sha_idx ON source_locations(source_sha256);
+CREATE INDEX IF NOT EXISTS source_objects_active_idx ON source_objects(active);
 """
 
 _GENERATION_STATE_COLUMNS = (

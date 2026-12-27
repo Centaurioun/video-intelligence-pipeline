@@ -7,12 +7,17 @@ Transformers/Torch import or model acquisition is performed here.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import hashlib
+import inspect
 import json
+import os
 import re
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterator, Mapping
 
 from .model_space import (
     PROCESSOR_ASSETS,
@@ -24,6 +29,162 @@ from .model_space import (
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
 _SUPPORTED_DEVICES = frozenset({"cpu", "mps"})
+_VERIFIED_OPEN_CAPABILITY = object()
+_ACTIVE_VERIFIED_OPEN: contextvars.ContextVar[Any] = contextvars.ContextVar(
+    "vip_active_verified_open", default=None
+)
+
+
+class _VerifiedOpenLeaseState:
+    """Private mutable lifecycle state ensuring single-use, scope-bound revocation."""
+
+    __slots__ = ("active", "consumed")
+
+    def __init__(self) -> None:
+        self.active = True
+        self.consumed = False
+
+
+@dataclass(frozen=True)
+class _VerifiedOpenContext:
+    """Private single-use token minted only at a verified consumption handoff."""
+
+    model_root: Path
+    weights_sha256: str
+    processor_digest: str | None
+    frozen_revision: str | None
+    device: str
+    weights_name: str
+    processor_assets: tuple[str, ...] | None
+    weights_stat: tuple[int, int, int, int, int] | None = None
+    operation: str = "siglip2-authentic-session"
+    owner_thread_id: int = 0
+    _capability: object = field(default=None, repr=False, compare=False)
+    _lease: _VerifiedOpenLeaseState | None = field(default=None, repr=False, compare=False)
+
+
+def _weights_stat_identity(path: Path) -> tuple[int, int, int, int, int]:
+    st = os.stat(path)
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+def _get_active_verified_open() -> Any:
+    return _ACTIVE_VERIFIED_OPEN.get()
+
+
+@contextlib.contextmanager
+def _bind_verified_open_context(token: _VerifiedOpenContext) -> Iterator[None]:
+    reset_token = _ACTIVE_VERIFIED_OPEN.set(token)
+    try:
+        yield
+    finally:
+        _ACTIVE_VERIFIED_OPEN.reset(reset_token)
+
+
+@dataclass(frozen=True)
+class _VerifiedOpenTarget:
+    """Expected target identity for minting or consuming a verified-open lease."""
+
+    model_root: Path
+    weights_sha256: str | None = None
+    device: str | None = None
+    weights_stat: tuple[int, int, int, int, int] | None = None
+    operation: str | None = "siglip2-authentic-session"
+
+
+@contextlib.contextmanager
+def _mint_verified_open_lease(
+    target: _VerifiedOpenTarget,
+) -> Iterator[_VerifiedOpenContext]:
+    lease = _VerifiedOpenLeaseState()
+    token = _VerifiedOpenContext(
+        model_root=Path(target.model_root),
+        weights_sha256=target.weights_sha256 or "",
+        processor_digest=None,
+        frozen_revision=None,
+        device=target.device or "",
+        weights_name="model.safetensors",
+        processor_assets=None,
+        weights_stat=target.weights_stat,
+        operation=target.operation or "siglip2-authentic-session",
+        owner_thread_id=threading.get_ident(),
+        _capability=_VERIFIED_OPEN_CAPABILITY,
+        _lease=lease,
+    )
+    try:
+        yield token
+    finally:
+        lease.active = False
+
+
+def _has_verified_open_capability(token: object) -> bool:
+    return (
+        type(token) is _VerifiedOpenContext
+        and token._capability is _VERIFIED_OPEN_CAPABILITY
+    )
+
+
+def _has_live_verified_open_lease(token: _VerifiedOpenContext) -> bool:
+    lease = token._lease
+    if type(lease) is not _VerifiedOpenLeaseState:
+        return False
+    if not lease.active or lease.consumed:
+        return False
+    return token.owner_thread_id == threading.get_ident()
+
+
+def _canonical_absolute_root(model_root: Path) -> Path | None:
+    root = Path(model_root)
+    if not root.is_absolute():
+        return None
+    if root != root.resolve(strict=False):
+        return None
+    return root
+
+
+def _optional_binding_matches(actual: object, expected: object) -> bool:
+    return expected is None or actual == expected
+
+
+def _matches_optional_bindings(
+    token: _VerifiedOpenContext, target: _VerifiedOpenTarget
+) -> bool:
+    checks = (
+        (token.weights_sha256, target.weights_sha256),
+        (token.device, target.device),
+        (token.operation, target.operation),
+        (token.weights_stat, target.weights_stat),
+    )
+    return all(_optional_binding_matches(actual, expected) for actual, expected in checks)
+
+
+def _is_valid_verified_open_context(
+    token: object, target: _VerifiedOpenTarget
+) -> bool:
+    """Return True only for a live, unconsumed, loader-minted token matching the exact target."""
+    if not _has_verified_open_capability(token):
+        return False
+    assert isinstance(token, _VerifiedOpenContext)
+    if not _has_live_verified_open_lease(token):
+        return False
+    root = _canonical_absolute_root(target.model_root)
+    if root is None or token.model_root != root:
+        return False
+    if token.weights_name != "model.safetensors":
+        return False
+    return _matches_optional_bindings(token, target)
+
+
+def _consume_verified_open_context(
+    token: object, target: _VerifiedOpenTarget
+) -> _VerifiedOpenContext:
+    """Validate and atomically consume a live single-use verification token."""
+    if not _is_valid_verified_open_context(token, target):
+        raise ValueError("INVALID_VERIFIED_OPEN_CONTEXT")
+    assert isinstance(token, _VerifiedOpenContext)
+    assert token._lease is not None
+    token._lease.consumed = True
+    return token
 
 
 @dataclass(frozen=True)
@@ -156,9 +317,19 @@ def validate_local_model(spec: LocalModelSpec) -> tuple[str, str, str]:
     return observed_weights, observed_processor, observed_revision
 
 
+def _accepts_verified_open(fn: Callable[..., Any]) -> bool:
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return "_verified_open" in params or any(
+        param.kind is inspect.Parameter.VAR_KEYWORD for param in params.values()
+    )
+
+
 def open_local_model(
     spec: LocalModelSpec,
-    loader: Callable[[Path, str], Any] | None = None,
+    loader: Callable[..., Any] | None = None,
 ) -> LocalModelHandle:
     """Open through an injected loader, with runtime-open identity revalidation.
 
@@ -168,7 +339,10 @@ def open_local_model(
     """
     before = validate_local_model(spec)
     runtime = loader(spec.model_root, spec.device) if loader is not None else None
-    after = validate_local_model(spec)
+    try:
+        after = validate_local_model(spec)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"MODEL_IDENTITY_CHANGED_DURING_OPEN:{exc}") from exc
     if before != after:
         raise ValueError("MODEL_IDENTITY_CHANGED_DURING_OPEN")
     return LocalModelHandle(runtime=runtime, spec=spec, identity=after)
