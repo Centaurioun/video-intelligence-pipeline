@@ -245,9 +245,18 @@ def _json_result(value: object, *, is_error: bool = False) -> list[types.TextCon
     )]
 
 
-def _unexpected_error_result() -> tuple[list[types.TextContent], bool]:
+def _error_payload(code: str, *, tool_name: str | None = None) -> dict[str, object]:
+    payload: dict[str, object] = {"status": "ERROR", "error_code": code}
+    if tool_name == "library_search":
+        payload["hits"] = []
+    return payload
+
+
+def _unexpected_error_result(
+    tool_name: str | None = None,
+) -> tuple[list[types.TextContent], bool]:
     return _json_result(
-        {"status": "ERROR", "error_code": "DISCOVERY_FAILED"},
+        _error_payload("DISCOVERY_FAILED", tool_name=tool_name),
     ), True
 
 
@@ -336,13 +345,15 @@ def _format_visual_bundle(
 
 def _serialize_handler_payload(
     payload: object,
+    *,
+    tool_name: str | None = None,
 ) -> tuple[list[types.TextContent | types.ImageContent], bool]:
     if not isinstance(payload, dict):
-        return _unexpected_error_result()
+        return _unexpected_error_result(tool_name)
     if payload.get("status") == "ERROR":
         error_code = payload.get("error_code")
         if type(error_code) is not str or not error_code.strip():
-            return _unexpected_error_result()
+            return _unexpected_error_result(tool_name)
         return _json_result(payload), True
     if "bundle" in payload and "images" in payload:
         return _format_visual_bundle(payload)
@@ -360,12 +371,12 @@ def _invoke_handler(
     except Exception as exc:
         code = _project_public_refusal_code(exc, tool_name=tool_name)
         if code is not None:
-            return _json_result({"status": "ERROR", "error_code": code}), True
-        return _unexpected_error_result()
+            return _json_result(_error_payload(code, tool_name=tool_name)), True
+        return _unexpected_error_result(tool_name)
     try:
-        return _serialize_handler_payload(payload)
+        return _serialize_handler_payload(payload, tool_name=tool_name)
     except Exception:
-        return _unexpected_error_result()
+        return _unexpected_error_result(tool_name)
 
 
 def _build_server(
