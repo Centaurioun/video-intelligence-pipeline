@@ -20,6 +20,13 @@ def _copy_c11_generation_fixture(tmp_path):
     The receipt shape exercises the historical reader contract; its sentinel values
     are not operational evidence or a production-valid authorization.
     """
+    identity, fixture, seal, inventory = _build_c11_generation_fixture(tmp_path)
+    _write_c11_test_admission_receipt(identity, fixture, seal, inventory)
+    trust = _trust_c11_generation_fixture(identity, fixture)
+    return identity.video_generation_id, identity.video_revision_id, fixture, trust
+
+
+def _build_c11_generation_fixture(tmp_path):
     from dataclasses import replace
     import hashlib
     import numpy as np
@@ -66,6 +73,13 @@ def _copy_c11_generation_fixture(tmp_path):
         ("manifest", fixture.manifest), ("database", fixture.database),
         ("vectors", fixture.vectors), ("seal", fixture.seal_receipt),
     )}
+    return identity, fixture, seal, inventory
+
+
+def _write_c11_test_admission_receipt(identity, fixture, seal, inventory):
+    import hashlib
+    from persistent_local_index.video_persistence import canonical_json_bytes
+
     output_evidence = hashlib.sha256(b"generated-test-only-output-evidence").hexdigest()
     runtime_identity = identity.runtime_identity
     source_authorization = hashlib.sha256(b"generated-test-only-source-authorization").hexdigest()
@@ -95,10 +109,18 @@ def _copy_c11_generation_fixture(tmp_path):
         "coverage_state": "COMPLETE", "decision": "ACTUAL_PILOT_ONLY_ADMITTED",
     }
     fixture.admission_receipt.write_bytes(canonical_json_bytes(admission))
+
+
+def _trust_c11_generation_fixture(identity, fixture):
+    import hashlib
+    from persistent_local_index.video_persistence import canonical_json_bytes
+    from vip_fvs.personal_local_retrieval import issue_personal_local_admission_trust_expectation
+
+    admission = json.loads(fixture.admission_receipt.read_bytes())
     admission_digest = hashlib.sha256(
         b"VIP07:ACTUAL-PILOT-VIDEO-ADMISSION-RECEIPT:v1\x00" + canonical_json_bytes(admission)
     ).hexdigest()
-    trust = issue_personal_local_admission_trust_expectation(
+    return issue_personal_local_admission_trust_expectation(
         generation_id=identity.video_generation_id, revision_id=identity.video_revision_id,
         admission_receipt_sha256=admission_digest,
         manifest_sha256=hashlib.sha256(fixture.manifest.read_bytes()).hexdigest(),
@@ -107,7 +129,6 @@ def _copy_c11_generation_fixture(tmp_path):
         seal_sha256=hashlib.sha256(fixture.seal_receipt.read_bytes()).hexdigest(),
         model_identity=identity.runtime_identity,
     )
-    return identity.video_generation_id, identity.video_revision_id, fixture, trust
 
 
 def test_personal_authority_is_explicit_and_sealed() -> None:
