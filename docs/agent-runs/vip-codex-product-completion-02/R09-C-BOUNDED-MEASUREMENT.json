@@ -13,7 +13,7 @@
     "python_implementation": "CPython",
     "python_version": "3.13.18",
     "python_environment": "existing project-local .venv; source imported from this candidate worktree",
-    "ffmpeg": "/opt/homebrew/bin/ffmpeg"
+    "ffmpeg": "ffmpeg executable available on PATH"
   },
   "workload": {
     "fixture": "one generated 1-second 64x48 red H.264 clip at 2 fps",
