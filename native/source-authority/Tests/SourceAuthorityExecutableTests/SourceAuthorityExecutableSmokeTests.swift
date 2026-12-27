@@ -9,39 +9,37 @@ import Testing
 @Suite
 struct SourceAuthorityExecutableSmokeTests {
     @Test func capabilitiesOperationReturnsOkAndReadOnlyMetadata() throws {
-        let executableURL = try #require(
-            ExecutableSmokeSession.locateExecutable(),
-            "SourceAuthority executable not found beside test bundle"
+        let stdoutData = try runSmokeRequest(
+            #"{"operation":"capabilities","version":1}"#,
+            expectedStatus: 0
         )
-        let request = Data(#"{"operation":"capabilities","version":1}"#.utf8)
-        let run = try ExecutableSmokeSession.run(executableURL: executableURL, input: request)
-
-        #expect(run.completedWithinWatchdog)
-        #expect(run.terminationReason == .exit)
-        #expect(run.terminationStatus == 0)
-
-        let response = try JSONDecoder().decode(CapabilitiesResponse.self, from: run.stdoutData)
+        let response = try JSONDecoder().decode(CapabilitiesResponse.self, from: stdoutData)
         #expect(response.version == 1)
         #expect(response.ok == true)
         #expect(response.secureEnclaveSigning == "NOT_OBSERVED")
     }
 
     @Test func unknownOperationExitsTwoWithUnsupportedOperationCode() throws {
+        let stdoutData = try runSmokeRequest(
+            #"{"operation":"unknown","version":1}"#,
+            expectedStatus: 2
+        )
+        let response = try JSONDecoder().decode(RefusalResponse.self, from: stdoutData)
+        #expect(response.version == 1)
+        #expect(response.ok == false)
+        #expect(response.code == "UNSUPPORTED_OPERATION")
+    }
+
+    private func runSmokeRequest(_ json: String, expectedStatus: Int32) throws -> Data {
         let executableURL = try #require(
             ExecutableSmokeSession.locateExecutable(),
             "SourceAuthority executable not found beside test bundle"
         )
-        let request = Data(#"{"operation":"unknown","version":1}"#.utf8)
-        let run = try ExecutableSmokeSession.run(executableURL: executableURL, input: request)
-
+        let run = try ExecutableSmokeSession.run(executableURL: executableURL, input: Data(json.utf8))
         #expect(run.completedWithinWatchdog)
         #expect(run.terminationReason == .exit)
-        #expect(run.terminationStatus == 2)
-
-        let response = try JSONDecoder().decode(RefusalResponse.self, from: run.stdoutData)
-        #expect(response.version == 1)
-        #expect(response.ok == false)
-        #expect(response.code == "UNSUPPORTED_OPERATION")
+        #expect(run.terminationStatus == expectedStatus)
+        return run.stdoutData
     }
 }
 
@@ -175,60 +173,151 @@ private final class ExecutableSmokeSession {
         try? writer.close()
     }
 
+    private struct PipeStreamState {
+        let fd: Int32
+        var isOpen = true
+        var data = Data()
+
+        mutating func append(_ chunk: [UInt8], count: Int, limit: Int) -> Bool {
+            data.append(contentsOf: chunk.prefix(count))
+            return data.count <= limit
+        }
+    }
+
+    private enum PollOutcome {
+        case ready
+        case retry
+        case failed
+    }
+
+    private enum ReadOutcome {
+        case ok
+        case closed
+        case failed
+    }
+
     private func drainOutputPipes() -> Bool {
-        let stdoutFd = stdoutPipe.fileHandleForReading.fileDescriptor
-        let stderrFd = stderrPipe.fileHandleForReading.fileDescriptor
-        var stdoutOpen = true
-        var stderrOpen = true
+        var streams = [
+            PipeStreamState(fd: stdoutPipe.fileHandleForReading.fileDescriptor),
+            PipeStreamState(fd: stderrPipe.fileHandleForReading.fileDescriptor),
+        ]
+        defer {
+            stdoutData = streams[0].data
+            stderrData = streams[1].data
+        }
         var chunk = [UInt8](repeating: 0, count: 4096)
 
-        while (stdoutOpen || stderrOpen) && DispatchTime.now().uptimeNanoseconds < deadlineNs {
-            var descriptors: [pollfd] = []
-            if stdoutOpen {
-                descriptors.append(pollfd(fd: stdoutFd, events: Int16(POLLIN), revents: 0))
-            }
-            if stderrOpen {
-                descriptors.append(pollfd(fd: stderrFd, events: Int16(POLLIN), revents: 0))
-            }
-            let ready = descriptors.withUnsafeMutableBufferPointer { buffer in
-                poll(buffer.baseAddress, nfds_t(buffer.count), 25)
-            }
-            if ready == 0 { continue }
-            if ready < 0 {
-                if errno == EINTR { continue }
+        while hasOpenStream(streams) && isWithinWatchdog() {
+            if !drainPollCycle(streams: &streams, buffer: &chunk) {
                 return false
             }
+        }
+        return !hasOpenStream(streams)
+    }
 
-            for descriptor in descriptors {
-                let revents = descriptor.revents
-                if (revents & Int16(POLLNVAL)) != 0 {
-                    if descriptor.fd == stdoutFd { stdoutOpen = false } else { stderrOpen = false }
-                    continue
-                }
-                if (revents & Int16(POLLIN | POLLHUP | POLLERR)) == 0 {
-                    continue
-                }
-                let bytesRead = Darwin.read(descriptor.fd, &chunk, chunk.count)
-                if bytesRead > 0 {
-                    if descriptor.fd == stdoutFd {
-                        stdoutData.append(contentsOf: chunk.prefix(bytesRead))
-                        if stdoutData.count > Self.maximumReadBytes { return false }
-                    } else {
-                        stderrData.append(contentsOf: chunk.prefix(bytesRead))
-                        if stderrData.count > Self.maximumReadBytes { return false }
-                    }
-                } else if bytesRead == 0 {
-                    if descriptor.fd == stdoutFd { stdoutOpen = false } else { stderrOpen = false }
-                } else if errno != EINTR {
-                    return false
-                }
+    private func isWithinWatchdog() -> Bool {
+        DispatchTime.now().uptimeNanoseconds < deadlineNs
+    }
+
+    private func hasOpenStream(_ streams: [PipeStreamState]) -> Bool {
+        streams.contains { $0.isOpen }
+    }
+
+    private func activePollDescriptors(for streams: [PipeStreamState]) -> [pollfd] {
+        streams
+            .filter { $0.isOpen }
+            .map { pollfd(fd: $0.fd, events: Int16(POLLIN), revents: 0) }
+    }
+
+    private func pollOnce(_ descriptors: inout [pollfd]) -> PollOutcome {
+        let ready = descriptors.withUnsafeMutableBufferPointer { buffer in
+            poll(buffer.baseAddress, nfds_t(buffer.count), 25)
+        }
+        if ready > 0 { return .ready }
+        if ready == 0 { return .retry }
+        return errno == EINTR ? .retry : .failed
+    }
+
+    private func drainPollCycle(streams: inout [PipeStreamState], buffer: inout [UInt8]) -> Bool {
+        var descriptors = activePollDescriptors(for: streams)
+        switch pollOnce(&descriptors) {
+        case .retry:
+            return true
+        case .failed:
+            return false
+        case .ready:
+            return processDescriptors(descriptors, streams: &streams, buffer: &buffer)
+        }
+    }
+
+    private func processDescriptors(
+        _ descriptors: [pollfd],
+        streams: inout [PipeStreamState],
+        buffer: inout [UInt8]
+    ) -> Bool {
+        for descriptor in descriptors {
+            if !processDescriptor(descriptor, streams: &streams, buffer: &buffer) {
+                return false
             }
         }
-        return !stdoutOpen && !stderrOpen
+        return true
+    }
+
+    private func processDescriptor(
+        _ descriptor: pollfd,
+        streams: inout [PipeStreamState],
+        buffer: inout [UInt8]
+    ) -> Bool {
+        guard let index = streams.firstIndex(where: { $0.fd == descriptor.fd }) else {
+            return true
+        }
+        if isInvalidDescriptor(descriptor.revents) {
+            streams[index].isOpen = false
+            return true
+        }
+        guard isReadableOrClosed(descriptor.revents) else {
+            return true
+        }
+        let outcome = readAndAppend(into: &streams[index], buffer: &buffer)
+        return applyReadOutcome(outcome, to: &streams[index])
+    }
+
+    private func isInvalidDescriptor(_ revents: Int16) -> Bool {
+        (revents & Int16(POLLNVAL)) != 0
+    }
+
+    private func isReadableOrClosed(_ revents: Int16) -> Bool {
+        let readyMask = Int16(POLLIN | POLLHUP | POLLERR)
+        return (revents & readyMask) != 0
+    }
+
+    private func readAndAppend(
+        into stream: inout PipeStreamState,
+        buffer: inout [UInt8]
+    ) -> ReadOutcome {
+        let bytesRead = Darwin.read(stream.fd, &buffer, buffer.count)
+        if bytesRead > 0 {
+            let withinBound = stream.append(buffer, count: bytesRead, limit: Self.maximumReadBytes)
+            return withinBound ? .ok : .failed
+        }
+        if bytesRead == 0 { return .closed }
+        return errno == EINTR ? .ok : .failed
+    }
+
+    private func applyReadOutcome(_ outcome: ReadOutcome, to stream: inout PipeStreamState) -> Bool {
+        switch outcome {
+        case .ok:
+            return true
+        case .closed:
+            stream.isOpen = false
+            return true
+        case .failed:
+            return false
+        }
     }
 
     private func waitForExit() -> Bool {
-        while process.isRunning && DispatchTime.now().uptimeNanoseconds < deadlineNs {
+        while process.isRunning && isWithinWatchdog() {
             _ = usleep(5_000)
         }
         if process.isRunning {
