@@ -130,6 +130,7 @@ jobs:
         uses: ./.github/actions/ensure-ffmpeg
 
       - name: Log resolved FFmpeg and FFprobe versions
+        shell: bash
         run: |
           set -euo pipefail
           ffmpeg -version | head -n 1
@@ -144,6 +145,7 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: src:experiments:scripts
+          VIP_REQUIRE_FFMPEG: '1'
         run: |
           set -euo pipefail
           shard_list_file="$(mktemp)"
