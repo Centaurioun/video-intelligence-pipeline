@@ -29,6 +29,7 @@ _OPTIONAL_FIELDS = {
     "library_samples": {"limit", "offset"},
     "library_reconcile": {"execution_id"},
 }
+_PRE_UNIT_MASKABLE_STATES = frozenset({"FAILED", "CANCELLED", "INTERRUPTED_UNCERTAIN"})
 
 
 class LibraryManagement:
@@ -83,6 +84,42 @@ class LibraryManagement:
         except OSError:
             return False
 
+    def _status_total(self, job):
+        if not job or job.state == "PREPARING":
+            return 0
+        if job.state in _PRE_UNIT_MASKABLE_STATES and not self.jobs.declared_unit_ids(job.job_id):
+            return 0
+        return job.total_units
+
+    def _library_status(self, key, available, job):
+        result = dict(
+            status="OK",
+            library_id=key,
+            availability="AVAILABLE" if available else "OFFLINE",
+            state=job.state if job else "IDLE",
+            job_id=job.job_id if job else None,
+            completed=job.completed_units if job else 0,
+            total=self._status_total(job),
+            can_index=available and self.enqueue is not None,
+        )
+        if job and job.error_code:
+            result["error_code"] = job.error_code
+        try:
+            manifest, _ = completed_generation(self.index, key, self.jobs)
+        except FileNotFoundError:
+            pointer = self.index / key / "current"
+            result["coverage"] = "INVALID" if os.path.lexists(pointer) else "UNPUBLISHED"
+        except (ValueError, OSError, TypeError, KeyError):
+            result["coverage"] = "INVALID"
+        else:
+            result.update(
+                generation=manifest.sha256,
+                coverage=manifest.coverage_state,
+                included=len(manifest.included_occurrence_ids),
+                excluded=len(manifest.excluded_occurrences),
+            )
+        return result
+
     def desktop(self, operation, arguments):
         return self._dispatch(operation, arguments, None)
 
@@ -129,23 +166,7 @@ class LibraryManagement:
         job = self.jobs.latest(key)
         available = self._available(Path(library.root_path))
         if op == "library_status":
-            result = dict(status="OK", library_id=key,
-                          availability="AVAILABLE" if available else "OFFLINE",
-                          state=job.state if job else "IDLE", job_id=job.job_id if job else None,
-                          completed=job.completed_units if job else 0, total=job.total_units if job and job.state != "PREPARING" else 0,
-                          can_index=available and self.enqueue is not None)
-            try:
-                manifest, _ = completed_generation(self.index, key, self.jobs)
-            except FileNotFoundError:
-                pointer = self.index / key / "current"
-                result["coverage"] = "INVALID" if os.path.lexists(pointer) else "UNPUBLISHED"
-            except (ValueError, OSError, TypeError, KeyError):
-                result["coverage"] = "INVALID"
-            else:
-                result.update(generation=manifest.sha256, coverage=manifest.coverage_state,
-                              included=len(manifest.included_occurrence_ids),
-                              excluded=len(manifest.excluded_occurrences))
-            return result
+            return self._library_status(key, available, job)
         if op == "library_catalog":
             self.validate_arguments(op, args, values=True)
             return build_library_catalog_reply(
