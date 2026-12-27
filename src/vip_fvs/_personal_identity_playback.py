@@ -27,17 +27,26 @@ def _unavailable_response() -> dict[str, object]:
     return dict(_UNAVAILABLE_RESPONSE)
 
 
+def _is_nonempty_str(value: object) -> bool:
+    return type(value) is str and bool(value)
+
+
 def _valid_identity_args(occurrence_id: object, expected_revision: object) -> bool:
-    if type(occurrence_id) is not str or not occurrence_id:
+    if not _is_nonempty_str(occurrence_id):
         return False
     if expected_revision is None:
         return True
-    return type(expected_revision) is str and bool(expected_revision)
+    return _is_nonempty_str(expected_revision)
 
 
 def _is_admitted_library(service: object, library: object) -> bool:
     allowed = service.allowed
     return allowed is None or Path(library.root_path) == allowed
+
+
+def _raise_if_current_pointer_exists(service: object, library: object) -> None:
+    if os.path.lexists(service.index / library.library_id / "current"):
+        raise ValueError("LIBRARY_GENERATION_INVALID")
 
 
 def _load_library_snapshot(service: object, library: object):
@@ -48,8 +57,7 @@ def _load_library_snapshot(service: object, library: object):
             service.index, library.library_id, service.jobs
         )
     except FileNotFoundError:
-        if os.path.lexists(service.index / library.library_id / "current"):
-            raise ValueError("LIBRARY_GENERATION_INVALID") from None
+        _raise_if_current_pointer_exists(service, library)
         return None
     validate_identity(identity)
     return snapshot
@@ -58,9 +66,17 @@ def _load_library_snapshot(service: object, library: object):
 def _entry_matches(entry: object, occurrence_id: str, expected_revision: str | None) -> bool:
     if entry.occurrence_id != occurrence_id:
         return False
-    if expected_revision is not None and entry.source_revision_id != expected_revision:
-        return False
-    return True
+    return expected_revision is None or entry.source_revision_id == expected_revision
+
+
+def _filter_snapshot_entries(
+    library: object, entries: object, occurrence_id: str, expected_revision: str | None
+) -> list[tuple[object, object]]:
+    return [
+        (library, entry)
+        for entry in entries
+        if _entry_matches(entry, occurrence_id, expected_revision)
+    ]
 
 
 def _matching_entries_in_library(
@@ -71,11 +87,7 @@ def _matching_entries_in_library(
     snapshot = _load_library_snapshot(service, library)
     if snapshot is None:
         return []
-    return [
-        (library, entry)
-        for entry in snapshot.entries
-        if _entry_matches(entry, occurrence_id, expected_revision)
-    ]
+    return _filter_snapshot_entries(library, snapshot.entries, occurrence_id, expected_revision)
 
 
 def _find_matching_entries(
@@ -97,35 +109,56 @@ def _verify_pinned_root(service: object, library: object) -> InventoryRoot:
     return root
 
 
-def _resolve_safe_source_path(root: InventoryRoot, entry: object) -> Path:
-    rel = entry.relative_path
-    if type(rel) is not str or not rel:
+def _parse_relative_source_path(rel: object) -> Path:
+    if not _is_nonempty_str(rel):
         raise ValueError("STALE_PLAYBACK_SOURCE")
     rel_path = Path(rel)
     if rel_path.is_absolute() or ".." in rel_path.parts:
         raise ValueError("STALE_PLAYBACK_SOURCE")
+    return rel_path
+
+
+def _resolve_safe_source_path(root: InventoryRoot, entry: object) -> Path:
+    rel_path = _parse_relative_source_path(entry.relative_path)
     source_path = root.path / rel_path
     if not source_path.is_absolute() or not source_path.is_relative_to(root.path):
         raise ValueError("STALE_PLAYBACK_SOURCE")
     return source_path
 
 
+def _assert_staged_regular_file(copy_path: Path) -> None:
+    staged_stat = os.lstat(copy_path)
+    if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
+        raise ValueError("INVALID_STAGING_FILE")
+
+
 def _verify_live_custody(source_path: Path, stage_dir: Path, expected_sha256: object) -> None:
-    if type(expected_sha256) is not str or not expected_sha256:
+    if not _is_nonempty_str(expected_sha256):
         raise ValueError("STALE_PLAYBACK_SOURCE")
     stage_dir.mkdir(exist_ok=True, mode=0o700)
     fd, before = _open_pinned_source(source_path)
     copy_dir = None
     try:
         copy_dir, copy_path = _stage_verified_copy(fd, stage_dir, expected_sha256)
-        staged_stat = os.lstat(copy_path)
-        if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
-            raise ValueError("INVALID_STAGING_FILE")
+        _assert_staged_regular_file(copy_path)
         _assert_source_stable(fd, before)
     finally:
         if copy_dir is not None:
             copy_dir.cleanup()
         os.close(fd)
+
+
+def _ok_playback_response(source_path: Path, entry: object) -> dict[str, object]:
+    return {
+        "status": "OK",
+        "availability": "AVAILABLE",
+        "source_locator": str(source_path),
+        "occurrence_id": entry.occurrence_id,
+        "occurrence_identity_state": "VERIFIED",
+        "custody_state": "PRESERVED",
+        "source_revision_id": entry.source_revision_id,
+        "playback_identity_continuity": "NOT_ESTABLISHED",
+    }
 
 
 def resolve_personal_source_identity_playback(
@@ -144,15 +177,6 @@ def resolve_personal_source_identity_playback(
         root = _verify_pinned_root(service, library)
         source_path = _resolve_safe_source_path(root, entry)
         _verify_live_custody(source_path, service.state / "stage", entry.sha256)
-        return {
-            "status": "OK",
-            "availability": "AVAILABLE",
-            "source_locator": str(source_path),
-            "occurrence_id": entry.occurrence_id,
-            "occurrence_identity_state": "VERIFIED",
-            "custody_state": "PRESERVED",
-            "source_revision_id": entry.source_revision_id,
-            "playback_identity_continuity": "NOT_ESTABLISHED",
-        }
+        return _ok_playback_response(source_path, entry)
     except Exception:
         return _unavailable_response()
