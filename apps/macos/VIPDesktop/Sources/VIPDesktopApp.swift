@@ -3074,6 +3074,17 @@ final class DiscoveryModel: ObservableObject {
             activeLibraryCatalogRequestID = nil
             isWorking = false
         }
+        resetCollectionsAndMediaStatusForStartupChange()
+        resetSourceMediaAndPersonalLocalForStartupChange()
+        invalidateDiscoveryRequestState()
+        resetLibraryCatalogForStartupChange()
+        libraryPresentation.invalidateForContextChange()
+        libraryPreviewPresentation.invalidateForStartupContextChange()
+        clearPresentationAndSelection()
+        status = "Startup configuration changed. Current library presentation cleared."
+    }
+
+    private func resetCollectionsAndMediaStatusForStartupChange() {
         collections = []
         selectedCollection = nil
         newCollectionTitle = ""
@@ -3088,6 +3099,9 @@ final class DiscoveryModel: ObservableObject {
         mediaStatusPreviewCounts = [:]
         indexMutationCapability = "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
         indexSummary = "Index status not checked."
+    }
+
+    private func resetSourceMediaAndPersonalLocalForStartupChange() {
         mediaRequestGeneration &+= 1
         sourceMediaRequestGeneration &+= 1
         sourceMediaScopeKeys.removeAll()
@@ -3119,7 +3133,9 @@ final class DiscoveryModel: ObservableObject {
         if let configuration = personalLocalLibrarySearchStartupConfiguration {
             personalLocalLibrarySearchCapability = .configured(configuration)
         }
-        invalidateDiscoveryRequestState()
+    }
+
+    private func resetLibraryCatalogForStartupChange() {
         activeLibraryRequestID = nil
         activeLibraryCatalogRequestID = nil
         libraryCatalogItems = []
@@ -3129,10 +3145,6 @@ final class DiscoveryModel: ObservableObject {
         libraryCatalogNextOffset = nil
         libraryCatalogScope = .unobserved
         selectedLibraryCatalogKey = nil
-        libraryPresentation.invalidateForContextChange()
-        libraryPreviewPresentation.invalidateForStartupContextChange()
-        clearPresentationAndSelection()
-        status = "Startup configuration changed. Current library presentation cleared."
     }
 
     private func clearPlayer() {

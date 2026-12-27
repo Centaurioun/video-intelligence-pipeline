@@ -427,98 +427,60 @@ extension PersonalLibraryManagementTests {
         XCTAssertNil(omittedPayload["search_receipt"])
     }
 
-    func testPlaybackCompletionEligibilityRequiresDiscoverDestinationAndUncancelledCurrentToken() {
+    private func makePlaybackCompletionFixture() -> (PersonalDiscoveryState, ManagedLibraryReply.Hit) {
         var state = PersonalDiscoveryState()
         state.selectLibrary("lib-1")
         state.setQuery("moment")
         let searchToken = state.beginSearch()
         let hit = ManagedLibraryReply.Hit(
-            occurrence_id: "occ-1",
-            window_fingerprint: "fp-1",
-            score: 0.9,
-            stream_index: 0,
-            start_pts: 10,
-            end_pts_exclusive: 20,
-            timebase_num: 1,
-            timebase_den: 30,
-            source_revision_id: nil,
-            relative_path: nil
+            occurrence_id: "occ-1", window_fingerprint: "fp-1", score: 0.9,
+            stream_index: 0, start_pts: 10, end_pts_exclusive: 20,
+            timebase_num: 1, timebase_den: 30, source_revision_id: nil, relative_path: nil
         )
         XCTAssertTrue(state.accept(searchToken, generation: "gen-1", hits: [hit]))
+        return (state, hit)
+    }
+
+    func testPlaybackCompletionEligibilityRequiresDiscoverDestinationAndUncancelledCurrentToken() {
+        let (state, hit) = makePlaybackCompletionFixture()
         let token = UUID()
-
-        XCTAssertTrue(PersonalLibraryManagementView.isPlaybackCompletionEligible(
-            destination: .discover,
-            isCancelled: false,
-            activeRequestToken: token,
-            requestToken: token,
-            currentLibrary: "lib-1",
-            expectedLibrary: "lib-1",
-            presentationState: state,
-            generation: "gen-1",
-            hitID: hit.id
-        ))
-
-        for nonDiscover in PersonalLibraryManagementView.Destination.allCases where nonDiscover != .discover {
-            XCTAssertFalse(PersonalLibraryManagementView.isPlaybackCompletionEligible(
-                destination: nonDiscover,
-                isCancelled: false,
-                activeRequestToken: token,
-                requestToken: token,
-                currentLibrary: "lib-1",
-                expectedLibrary: "lib-1",
-                presentationState: state,
-                generation: "gen-1",
-                hitID: hit.id
-            ), "Playback completion must be rejected on \(nonDiscover.rawValue)")
+        let request = PersonalLibraryManagementView.PlaybackRequest(
+            token: token, library: "lib-1", generation: "gen-1", hitID: hit.id
+        )
+        func completionState(
+            destination: PersonalLibraryManagementView.Destination = .discover,
+            activeToken: UUID? = token,
+            library: String = "lib-1",
+            isCancelled: Bool = false
+        ) -> PersonalLibraryManagementView.PlaybackCompletionState {
+            PersonalLibraryManagementView.PlaybackCompletionState(
+                destination: destination, activeRequestToken: activeToken,
+                currentLibrary: library, presentationState: state, isCancelled: isCancelled
+            )
         }
 
-        XCTAssertFalse(PersonalLibraryManagementView.isPlaybackCompletionEligible(
-            destination: .discover,
-            isCancelled: true,
-            activeRequestToken: token,
-            requestToken: token,
-            currentLibrary: "lib-1",
-            expectedLibrary: "lib-1",
-            presentationState: state,
-            generation: "gen-1",
-            hitID: hit.id
+        XCTAssertTrue(PersonalLibraryManagementView.isPlaybackCompletionEligible(
+            for: request, in: completionState()
         ))
-
+        for nonDiscover in PersonalLibraryManagementView.Destination.allCases where nonDiscover != .discover {
+            XCTAssertFalse(
+                PersonalLibraryManagementView.isPlaybackCompletionEligible(
+                    for: request, in: completionState(destination: nonDiscover)
+                ),
+                "Playback completion must be rejected on \(nonDiscover.rawValue)"
+            )
+        }
         XCTAssertFalse(PersonalLibraryManagementView.isPlaybackCompletionEligible(
-            destination: .discover,
-            isCancelled: false,
-            activeRequestToken: nil,
-            requestToken: token,
-            currentLibrary: "lib-1",
-            expectedLibrary: "lib-1",
-            presentationState: state,
-            generation: "gen-1",
-            hitID: hit.id
+            for: request, in: completionState(isCancelled: true)
         ))
-
         XCTAssertFalse(PersonalLibraryManagementView.isPlaybackCompletionEligible(
-            destination: .discover,
-            isCancelled: false,
-            activeRequestToken: UUID(),
-            requestToken: token,
-            currentLibrary: "lib-1",
-            expectedLibrary: "lib-1",
-            presentationState: state,
-            generation: "gen-1",
-            hitID: hit.id
+            for: request, in: completionState(activeToken: nil)
         ))
-
         XCTAssertFalse(PersonalLibraryManagementView.isPlaybackCompletionEligible(
-            destination: .discover,
-            isCancelled: false,
-            activeRequestToken: token,
-            requestToken: token,
-            currentLibrary: "lib-2",
-            expectedLibrary: "lib-1",
-            presentationState: state,
-            generation: "gen-1",
-            hitID: hit.id
+            for: request, in: completionState(activeToken: UUID())
+        ))
+        XCTAssertFalse(PersonalLibraryManagementView.isPlaybackCompletionEligible(
+            for: request, in: completionState(library: "lib-2")
         ))
     }
 }

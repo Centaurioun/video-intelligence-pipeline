@@ -781,41 +781,46 @@ struct PersonalLibraryManagementView: View {
         }
     }
 
-    static func isPlaybackCompletionEligible(
-        destination: Destination,
-        isCancelled: Bool,
-        activeRequestToken: UUID?,
-        requestToken: UUID,
-        currentLibrary: String,
-        expectedLibrary: String,
-        presentationState: PersonalDiscoveryState,
-        generation: String,
-        hitID: String
-    ) -> Bool {
-        !isCancelled &&
-            destination == .discover &&
-            activeRequestToken == requestToken &&
-            currentLibrary == expectedLibrary &&
-            presentationState.isCurrentPlayback(library: expectedLibrary, generation: generation, hit: hitID)
+    struct PlaybackRequest: Equatable {
+        let token: UUID
+        let library: String
+        let generation: String
+        let hitID: String
     }
 
-    private func canCompletePlayback(
-        requestToken: UUID,
-        library: String,
-        generation: String,
-        hitID: String,
-        isCancelled: Bool
+    struct PlaybackCompletionState {
+        let destination: Destination
+        let activeRequestToken: UUID?
+        let currentLibrary: String
+        let presentationState: PersonalDiscoveryState
+        let isCancelled: Bool
+    }
+
+    static func isPlaybackCompletionEligible(
+        for request: PlaybackRequest,
+        in state: PlaybackCompletionState
     ) -> Bool {
+        !state.isCancelled &&
+            state.destination == .discover &&
+            state.activeRequestToken == request.token &&
+            state.currentLibrary == request.library &&
+            state.presentationState.isCurrentPlayback(
+                library: request.library,
+                generation: request.generation,
+                hit: request.hitID
+            )
+    }
+
+    private func canCompletePlayback(_ request: PlaybackRequest, isCancelled: Bool) -> Bool {
         Self.isPlaybackCompletionEligible(
-            destination: destination,
-            isCancelled: isCancelled,
-            activeRequestToken: playbackRequestToken,
-            requestToken: requestToken,
-            currentLibrary: selection,
-            expectedLibrary: library,
-            presentationState: presentationState,
-            generation: generation,
-            hitID: hitID
+            for: request,
+            in: PlaybackCompletionState(
+                destination: destination,
+                activeRequestToken: playbackRequestToken,
+                currentLibrary: selection,
+                presentationState: presentationState,
+                isCancelled: isCancelled
+            )
         )
     }
 
@@ -832,16 +837,65 @@ struct PersonalLibraryManagementView: View {
         playbackFailure = nil
     }
 
+    private func resolvePlaybackTarget(
+        reply: ManagedLibraryReply,
+        offset: CMTime,
+        trackSegments: [AVAssetTrackSegment]
+    ) throws -> CMTime {
+        if let sourcePTS = reply.source_pts,
+           let streamStartPTS = reply.stream_start_pts,
+           let pts = reply.relative_pts,
+           let n = reply.timebase_num,
+           let d = reply.timebase_den {
+            let (relativePTS, overflow) = sourcePTS.subtractingReportingOverflow(streamStartPTS)
+            guard !overflow, relativePTS == pts,
+                  let presentationTime = sourcePTSAsCMTime(
+                    pts: Int(sourcePTS), timebaseNumerator: Int(n), timebaseDenominator: Int(d)
+                  ) else {
+                throw PersonalPlaybackVerificationError.coordinateMismatch
+            }
+            return try PlaybackController.mapPresentationTimeToTargetResult(
+                presentationTime, trackSegments: trackSegments
+            ).get()
+        }
+        // RC02 response compatibility: retain its established
+        // source-coordinate path for old bridge runtimes.
+        return try PlaybackController.mapSourceOffsetToTargetResult(
+            offset, trackSegments: trackSegments
+        ).get()
+    }
+
+    private func preparePlaybackPlayer(from reply: ManagedLibraryReply) async throws -> AVPlayer {
+        guard let path = reply.source_path, !path.isEmpty,
+              let pts = reply.relative_pts, pts >= 0,
+              let n = reply.timebase_num, let d = reply.timebase_den,
+              let offset = sourcePTSAsCMTime(pts: Int(pts), timebaseNumerator: Int(n),
+                                             timebaseDenominator: Int(d)) else {
+            throw PersonalPlaybackVerificationError.invalidPayload
+        }
+        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+            throw PersonalPlaybackVerificationError.missingVideoTrack
+        }
+        let segments = try await track.load(.segments)
+        let target = try resolvePlaybackTarget(reply: reply, offset: offset, trackSegments: segments)
+        let next = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+        let seekResult = await PlaybackController.seekWhenReadyResult(player: next, to: target)
+        try seekResult.get()
+        return next
+    }
+
     private func play(_ hit: ManagedLibraryReply.Hit) {
         stopPlayback()
         guard destination == .discover, let generation = presentationState.generation else { return }
-        let library = selection
-        let token = UUID()
-        playbackRequestToken = token
+        let request = PlaybackRequest(
+            token: UUID(), library: selection, generation: generation, hitID: hit.id
+        )
+        playbackRequestToken = request.token
         busy = true
         playbackTask = Task { @MainActor in
             defer {
-                if playbackRequestToken == token {
+                if playbackRequestToken == request.token {
                     playbackTask = nil
                     playbackRequestToken = nil
                     busy = false
@@ -849,50 +903,11 @@ struct PersonalLibraryManagementView: View {
             }
             do {
                 let reply = try await model.manageLibrary(.library_playback, [
-                    "library_id": library, "occurrence_id": hit.occurrence_id,
-                    "window_fingerprint": hit.window_fingerprint, "generation": generation])
-                guard canCompletePlayback(
-                    requestToken: token, library: library, generation: generation,
-                    hitID: hit.id, isCancelled: Task.isCancelled
-                ) else { return }
-                guard let path = reply.source_path, !path.isEmpty,
-                      let pts = reply.relative_pts, pts >= 0,
-                      let n = reply.timebase_num, let d = reply.timebase_den,
-                      let offset = sourcePTSAsCMTime(pts: Int(pts), timebaseNumerator: Int(n),
-                                                     timebaseDenominator: Int(d)) else {
-                    throw PersonalPlaybackVerificationError.invalidPayload
-                }
-                let asset = AVURLAsset(url: URL(fileURLWithPath: path))
-                guard let track = try await asset.loadTracks(withMediaType: .video).first else {
-                    throw PersonalPlaybackVerificationError.missingVideoTrack
-                }
-                let segments = try await track.load(.segments)
-                let target: CMTime
-                if let sourcePTS = reply.source_pts, let streamStartPTS = reply.stream_start_pts {
-                    let (relativePTS, overflow) = sourcePTS.subtractingReportingOverflow(streamStartPTS)
-                    guard !overflow, relativePTS == pts,
-                          let presentationTime = sourcePTSAsCMTime(
-                            pts: Int(sourcePTS), timebaseNumerator: Int(n), timebaseDenominator: Int(d)
-                          ) else {
-                        throw PersonalPlaybackVerificationError.coordinateMismatch
-                    }
-                    target = try PlaybackController.mapPresentationTimeToTargetResult(
-                        presentationTime, trackSegments: segments
-                    ).get()
-                } else {
-                    // RC02 response compatibility: retain its established
-                    // source-coordinate path for old bridge runtimes.
-                    target = try PlaybackController.mapSourceOffsetToTargetResult(
-                        offset, trackSegments: segments
-                    ).get()
-                }
-                let next = AVPlayer(playerItem: AVPlayerItem(asset: asset))
-                let seekResult = await PlaybackController.seekWhenReadyResult(player: next, to: target)
-                try seekResult.get()
-                guard canCompletePlayback(
-                    requestToken: token, library: library, generation: generation,
-                    hitID: hit.id, isCancelled: Task.isCancelled
-                ) else {
+                    "library_id": request.library, "occurrence_id": hit.occurrence_id,
+                    "window_fingerprint": hit.window_fingerprint, "generation": request.generation])
+                guard canCompletePlayback(request, isCancelled: Task.isCancelled) else { return }
+                let next = try await preparePlaybackPlayer(from: reply)
+                guard canCompletePlayback(request, isCancelled: Task.isCancelled) else {
                     next.pause()
                     return
                 }
@@ -900,10 +915,7 @@ struct PersonalLibraryManagementView: View {
                 player = next
                 next.play()
             } catch {
-                guard canCompletePlayback(
-                    requestToken: token, library: library, generation: generation,
-                    hitID: hit.id, isCancelled: Task.isCancelled
-                ) else { return }
+                guard canCompletePlayback(request, isCancelled: Task.isCancelled) else { return }
                 playbackFailure = makePersonalPlaybackFailure(error)
             }
         }
