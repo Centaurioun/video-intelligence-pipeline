@@ -1,7 +1,7 @@
 # R09 final audit brief and rubric
 
-**Campaign:** `VIP-CODEX-PRODUCT-COMPLETION-02`  
-**Preparation ruling:** RUL-015  
+**Campaign:** `VIP-CODEX-PRODUCT-COMPLETION-02`
+**Preparation ruling:** RUL-015
 **State:** FROZEN FOR THE FUTURE INTEGRATED FINAL AUDIT; NOT AN AUDIT RESULT
 
 ## Canonical task brief
@@ -62,4 +62,3 @@ Each cycle records the exact artifact version, brief and rubric versions, eviden
 ## Final Quality gate
 
 After cycle six, a distinct Quality verifier checks the exact candidate against this brief and rubric, every explicit acceptance item, review coverage, tests and runtime evidence, final diffs, unsupported claims, regressions, privacy/security boundaries, artifact hashes, and the workspace/remote state. Final acceptance requires score ≥ 8.0 unrounded, no hard-gate failure, sufficient direct evidence for every claimed behavior, no material regression, and an explicit verdict for each of the two conclusions.
-
