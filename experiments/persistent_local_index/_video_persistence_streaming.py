@@ -60,6 +60,11 @@ def _append_bounded_chunk(
     return None
 
 
+def _check_stream_size(total_read: int, expected_size: int | None) -> None:
+    if expected_size is not None and total_read > expected_size:
+        raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+
+
 def _stream_sha256_fd(
     fd: int, *, expected_size: int | None = None, capture_limit: int | None = None,
 ) -> tuple[str, int, bytes | None]:
@@ -73,8 +78,7 @@ def _stream_sha256_fd(
         hasher.update(chunk)
         total_read += len(chunk)
         captured = _append_bounded_chunk(captured, chunk, total_read, capture_limit)
-        if expected_size is not None and total_read > expected_size:
-            raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+        _check_stream_size(total_read, expected_size)
     raw = b"".join(captured) if captured is not None else None
     return hasher.hexdigest(), total_read, raw
 
@@ -92,6 +96,22 @@ def _stream_sha256_path(path: Path) -> tuple[str, int]:
         os.close(fd)
 
 
+def _view_readonly_buffer(
+    buf: mmap.mmap | bytes, row_count: int, dimension: int,
+) -> np.ndarray:
+    arr = np.frombuffer(buf, dtype="<f4", count=row_count * dimension).reshape(row_count, dimension)
+    arr.flags.writeable = False
+    return arr
+
+
+def _build_inline_vector_array(
+    inline_buffer: bytes, row_count: int, dimension: int,
+) -> tuple[np.ndarray, str]:
+    if len(inline_buffer) != row_count * dimension * 4:
+        raise ValueError("VIDEO_VECTOR_VIEW_GEOMETRY_INVALID")
+    return _view_readonly_buffer(inline_buffer, row_count, dimension), "buffer"
+
+
 def _build_readonly_vector_array(
     row_count: int, dimension: int, mapping: mmap.mmap | None, inline_buffer: bytes | None,
 ) -> tuple[np.ndarray, str]:
@@ -100,15 +120,9 @@ def _build_readonly_vector_array(
         arr.flags.writeable = False
         return arr, "empty"
     if mapping is not None:
-        arr = np.frombuffer(mapping, dtype="<f4", count=row_count * dimension).reshape(row_count, dimension)
-        arr.flags.writeable = False
-        return arr, "mmap"
+        return _view_readonly_buffer(mapping, row_count, dimension), "mmap"
     if inline_buffer is not None:
-        if len(inline_buffer) != row_count * dimension * 4:
-            raise ValueError("VIDEO_VECTOR_VIEW_GEOMETRY_INVALID")
-        arr = np.frombuffer(inline_buffer, dtype="<f4", count=row_count * dimension).reshape(row_count, dimension)
-        arr.flags.writeable = False
-        return arr, "buffer"
+        return _build_inline_vector_array(inline_buffer, row_count, dimension)
     raise ValueError("VIDEO_VECTOR_VIEW_BACKING_REQUIRED")
 
 
@@ -169,13 +183,7 @@ class MappedVideoVectorSequence(Sequence[bytes]):
             raise IndexError("vector index out of range")
         return index
 
-    def __getitem__(self, index: int | slice) -> bytes | tuple[bytes, ...]:
-        if self._closed:
-            raise ValueError("VIDEO_SNAPSHOT_CLOSED")
-        if isinstance(index, slice):
-            return tuple(self[i] for i in range(*index.indices(self._row_count)))
-        if not isinstance(index, int):
-            raise TypeError("vector index must be int or slice")
+    def _read_row_bytes(self, index: int) -> bytes:
         norm_idx = self._normalize_index(index)
         start = norm_idx * self._row_bytes
         end = start + self._row_bytes
@@ -183,6 +191,15 @@ class MappedVideoVectorSequence(Sequence[bytes]):
             return bytes(self._mmap[start:end])
         assert self._inline_buffer is not None
         return self._inline_buffer[start:end]
+
+    def __getitem__(self, index: int | slice) -> bytes | tuple[bytes, ...]:
+        if self._closed:
+            raise ValueError("VIDEO_SNAPSHOT_CLOSED")
+        if isinstance(index, slice):
+            return tuple(self[i] for i in range(*index.indices(self._row_count)))
+        if not isinstance(index, int):
+            raise TypeError("vector index must be int or slice")
+        return self._read_row_bytes(index)
 
     def _equals_mapped(self, other: "MappedVideoVectorSequence") -> bool:
         if self._closed or other._closed:
@@ -244,16 +261,18 @@ class _CapturedAdmittedVideoArtifacts:
                 pass
 
 
-def _stream_artifact_fd(key: str, fd: int, expected_size: int) -> tuple[str, int, bytes | None]:
-    if key in _CONTROL_KEYS:
-        if expected_size > MAX_ADMITTED_VIDEO_CONTROL_FILE_BYTES:
-            raise ValueError("VIDEO_ADMITTED_CONTROL_FILE_LIMIT_EXCEEDED")
-        digest, total_read, raw = _stream_sha256_fd(
-            fd, expected_size=expected_size, capture_limit=MAX_ADMITTED_VIDEO_CONTROL_FILE_BYTES,
-        )
-        if raw is None or total_read != expected_size:
-            raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
-        return digest, total_read, raw
+def _stream_control_artifact_fd(fd: int, expected_size: int) -> tuple[str, int, bytes]:
+    if expected_size > MAX_ADMITTED_VIDEO_CONTROL_FILE_BYTES:
+        raise ValueError("VIDEO_ADMITTED_CONTROL_FILE_LIMIT_EXCEEDED")
+    digest, total_read, raw = _stream_sha256_fd(
+        fd, expected_size=expected_size, capture_limit=MAX_ADMITTED_VIDEO_CONTROL_FILE_BYTES,
+    )
+    if raw is None or total_read != expected_size:
+        raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+    return digest, total_read, raw
+
+
+def _stream_data_artifact_fd(key: str, fd: int, expected_size: int) -> tuple[str, int, bytes | None]:
     capture_limit = _INLINE_VECTOR_SNAPSHOT_BYTES if key == "vectors" else None
     digest, total_read, raw = _stream_sha256_fd(
         fd, expected_size=expected_size, capture_limit=capture_limit,
@@ -264,19 +283,38 @@ def _stream_artifact_fd(key: str, fd: int, expected_size: int) -> tuple[str, int
     return digest, total_read, raw
 
 
+def _stream_artifact_fd(key: str, fd: int, expected_size: int) -> tuple[str, int, bytes | None]:
+    if key in _CONTROL_KEYS:
+        return _stream_control_artifact_fd(fd, expected_size)
+    return _stream_data_artifact_fd(key, fd, expected_size)
+
+
+def _verify_opened_artifact_fd(
+    fd: int, expected_sig: tuple[int, int, int, int, int],
+) -> tuple[os.stat_result, tuple[int, int, int, int, int]]:
+    before, before_sig = _fstat_signature(fd)
+    if not stat.S_ISREG(before.st_mode) or before_sig != expected_sig:
+        raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+    return before, before_sig
+
+
+def _verify_unchanged_after_stream(
+    fd: int, path: Path, before_sig: tuple[int, int, int, int, int],
+) -> None:
+    _, after_sig = _fstat_signature(fd)
+    if before_sig != after_sig or _file_signature(path) != before_sig:
+        raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+
+
 def _capture_single_artifact(
     key: str, path: Path, expected_sig: tuple[int, int, int, int, int],
 ) -> tuple[str, int, bytes | None, int | None]:
     nofollow = getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(path, os.O_RDONLY | nofollow)
     try:
-        before, before_sig = _fstat_signature(fd)
-        if not stat.S_ISREG(before.st_mode) or before_sig != expected_sig:
-            raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+        before, before_sig = _verify_opened_artifact_fd(fd, expected_sig)
         digest, total_read, raw = _stream_artifact_fd(key, fd, before.st_size)
-        _, after_sig = _fstat_signature(fd)
-        if before_sig != after_sig or _file_signature(path) != before_sig:
-            raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+        _verify_unchanged_after_stream(fd, path, before_sig)
     except BaseException:
         os.close(fd)
         raise
@@ -294,18 +332,31 @@ def _close_fds(fds: Mapping[str, int]) -> None:
             pass
 
 
+def _require_files_present(
+    named_paths: Mapping[str, Path], keys: tuple[str, ...], error_code: str,
+) -> None:
+    for key in keys:
+        if not named_paths[key].is_file():
+            raise ValueError(error_code)
+
+
+def _require_control_sizes_bounded(
+    signatures: Mapping[str, tuple[int, int, int, int, int]],
+) -> None:
+    for key in _CONTROL_KEYS:
+        if signatures[key][2] > MAX_ADMITTED_VIDEO_CONTROL_FILE_BYTES:
+            raise ValueError("VIDEO_ADMITTED_CONTROL_FILE_LIMIT_EXCEEDED")
+
+
 def _validate_and_stat_artifacts(paths: object) -> tuple[dict[str, Path], dict[str, tuple[int, int, int, int, int]]]:
     named_paths = {
         "manifest": paths.manifest, "database": paths.database, "vectors": paths.vectors,
         "seal": paths.seal_receipt, "admission": paths.admission_receipt,
     }
-    if any(not named_paths[k].is_file() for k in ("manifest", "database", "vectors")):
-        raise ValueError("VIDEO_REVISION_INCOMPLETE")
-    if any(not named_paths[k].is_file() for k in ("seal", "admission")):
-        raise ValueError("VIDEO_ADMISSION_RECEIPT_MISSING")
+    _require_files_present(named_paths, ("manifest", "database", "vectors"), "VIDEO_REVISION_INCOMPLETE")
+    _require_files_present(named_paths, ("seal", "admission"), "VIDEO_ADMISSION_RECEIPT_MISSING")
     initial = {key: _file_signature(path) for key, path in named_paths.items()}
-    if any(initial[k][2] > MAX_ADMITTED_VIDEO_CONTROL_FILE_BYTES for k in _CONTROL_KEYS):
-        raise ValueError("VIDEO_ADMITTED_CONTROL_FILE_LIMIT_EXCEEDED")
+    _require_control_sizes_bounded(initial)
     return named_paths, initial
 
 
@@ -429,6 +480,32 @@ def _read_vector_chunk(
     return handle.read(chunk_byte_len)
 
 
+def _verify_chunk_vector_digests(
+    chunk_bytes: bytes,
+    chunk_windows: Sequence[sqlite3.Row],
+    row_width: int,
+    domain_sha: Callable[[bytes, bytes | memoryview], str],
+) -> None:
+    chunk_mv = memoryview(chunk_bytes)
+    for local_idx, row in enumerate(chunk_windows):
+        row_slice = chunk_mv[local_idx * row_width:(local_idx + 1) * row_width]
+        if domain_sha(b"VIP07:VIDEO-WINDOW-VECTOR:v1\x00", row_slice) != row["vector_sha256"]:
+            raise ValueError("VIDEO_COMMITTED_VECTOR_CORRUPT")
+
+
+def _verify_chunk_vector_norms(
+    chunk_bytes: bytes, chunk_count: int, dimension: int, tolerance: float,
+) -> None:
+    chunk_vectors = np.frombuffer(chunk_bytes, dtype="<f4").reshape(chunk_count, dimension)
+    if not np.isfinite(chunk_vectors).all():
+        raise ValueError("VIDEO_COMMITTED_VECTOR_CONTRACT_INVALID")
+    chunk_norms = np.linalg.norm(chunk_vectors.astype(np.float64), axis=1)
+    if not np.isfinite(chunk_norms).all():
+        raise ValueError("VIDEO_COMMITTED_VECTOR_CONTRACT_INVALID")
+    if np.any(np.abs(chunk_norms - 1.0) > tolerance):
+        raise ValueError("VIDEO_COMMITTED_VECTOR_CONTRACT_INVALID")
+
+
 def _validate_vector_chunk(
     chunk_bytes: bytes, chunk_windows: Sequence[sqlite3.Row],
     source: _VectorValidationSource, domain_sha: Callable[[bytes, bytes | memoryview], str],
@@ -437,17 +514,19 @@ def _validate_vector_chunk(
     chunk_count = len(chunk_windows)
     if len(chunk_bytes) != chunk_count * row_width:
         raise ValueError("VIDEO_COMMITTED_VECTOR_CORRUPT")
-    chunk_mv = memoryview(chunk_bytes)
-    for local_idx, row in enumerate(chunk_windows):
-        row_slice = chunk_mv[local_idx * row_width:(local_idx + 1) * row_width]
-        if domain_sha(b"VIP07:VIDEO-WINDOW-VECTOR:v1\x00", row_slice) != row["vector_sha256"]:
-            raise ValueError("VIDEO_COMMITTED_VECTOR_CORRUPT")
-    chunk_vectors = np.frombuffer(chunk_bytes, dtype="<f4").reshape(chunk_count, source.dimension)
-    if not np.isfinite(chunk_vectors).all():
-        raise ValueError("VIDEO_COMMITTED_VECTOR_CONTRACT_INVALID")
-    chunk_norms = np.linalg.norm(chunk_vectors.astype(np.float64), axis=1)
-    if not np.isfinite(chunk_norms).all() or np.any(np.abs(chunk_norms - 1.0) > source.tolerance):
-        raise ValueError("VIDEO_COMMITTED_VECTOR_CONTRACT_INVALID")
+    _verify_chunk_vector_digests(chunk_bytes, chunk_windows, row_width, domain_sha)
+    _verify_chunk_vector_norms(chunk_bytes, chunk_count, source.dimension, source.tolerance)
+
+
+def _open_optional_vector_handle(source: _VectorValidationSource) -> object | None:
+    if source.vector_payload is not None or source.vector_fd is not None:
+        return None
+    return source.vectors_path.open("rb")
+
+
+def _seek_vector_fd_start(source: _VectorValidationSource) -> None:
+    if source.vector_fd is not None:
+        os.lseek(source.vector_fd, 0, os.SEEK_SET)
 
 
 def _validate_committed_vectors_chunked(
@@ -458,10 +537,9 @@ def _validate_committed_vectors_chunked(
     rows = len(windows)
     row_width = source.dimension * 4
     chunk_rows = max(1, _VECTOR_VALIDATION_CHUNK_BYTES // row_width)
-    handle = source.vectors_path.open("rb") if (source.vector_payload is None and source.vector_fd is None) else None
+    handle = _open_optional_vector_handle(source)
     try:
-        if source.vector_fd is not None:
-            os.lseek(source.vector_fd, 0, os.SEEK_SET)
+        _seek_vector_fd_start(source)
         for chunk_start in range(0, rows, chunk_rows):
             chunk_end = min(rows, chunk_start + chunk_rows)
             chunk_bytes = _read_vector_chunk(source, handle, chunk_start, (chunk_end - chunk_start) * row_width)

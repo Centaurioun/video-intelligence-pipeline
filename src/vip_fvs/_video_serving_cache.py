@@ -129,14 +129,77 @@ def _resolve_session_cache(session_cache: VideoServingSessionCache | None) -> Vi
 def load_cached_video_reference_snapshot(
     index_root: Path,
     identity_tuple: tuple[str, str, str],
-    loader: Callable[[], _T],
+    read_call: tuple[Callable[[object, object], _T], object, object],
     session_cache: VideoServingSessionCache | None = None,
 ) -> _T:
     """Fetch or load a verified snapshot for video-reference serving."""
     cache = _resolve_session_cache(session_cache)
     gen_id, rev_id, receipt_sha = identity_tuple
+    read_fn, paths, trust = read_call
     cache_key = (_canonical_root_key(index_root), gen_id, rev_id, receipt_sha, "VIDEO_REFERENCE")
-    return cache.get_or_load(cache_key, loader)
+    return cache.get_or_load(cache_key, lambda: read_fn(paths, trust))
+
+
+def _project_video_reference_hit(hit: object, json_safe: Callable[[object], object]) -> dict[str, object]:
+    return {
+        "rank": hit.rank, "score": hit.score, "dense_score": hit.score, "rrf_score": None,
+        "representation_kind": "VIDEO_WINDOW", "generation_id": hit.generation_id,
+        "revision_id": hit.revision_id, "video_space_id": hit.video_space_id,
+        "profile_fingerprint": hit.profile_fingerprint, "vector_row_id": hit.vector_row_id,
+        "expected_ordinal": hit.expected_ordinal, "window_fingerprint": hit.window_fingerprint,
+        "source_sha256": hit.source_sha256, "stream_index": hit.stream_index,
+        "start_pts": hit.start_pts, "end_pts_exclusive": hit.end_pts_exclusive,
+        "timebase_num": hit.timebase_num, "timebase_den": hit.timebase_den,
+        "occurrence_bindings": json_safe(hit.occurrence_bindings),
+        "frames": json_safe(hit.frames), "policy": json_safe(hit.policy),
+        "processor_receipt": json_safe(hit.processor_receipt),
+        "evidence_class": hit.evidence_class, "binding_eligible": hit.binding_eligible,
+    }
+
+
+def _build_video_reference_provenance(
+    prepared: object, entry: object, ordered_media_sha256: str, json_safe: Callable[[object], object],
+) -> dict[str, object]:
+    return {
+        "query_modality": "VIDEO_REFERENCE", "reference_id": prepared.reference_id,
+        "query_media_sha256": entry.expected_sha256,
+        "ordered_reference_media_sha256": ordered_media_sha256,
+        "query_stream_index": entry.stream_index,
+        "query_timebase_num": entry.timebase.num, "query_timebase_den": entry.timebase.den,
+        "query_start_pts": entry.start_pts, "query_end_pts_exclusive": entry.end_pts_exclusive,
+        "source_revision_id": prepared.source_revision_id, "source_sha256": prepared.source_sha256,
+        "video_manifest_sha256": prepared.video_manifest_sha256,
+        "ordered_frame_digests": prepared.ordered_frame_digests,
+        "ordered_frame_pts": prepared.ordered_frame_pts,
+        "generation_id": prepared.generation_id, "revision_id": prepared.video_revision_id,
+        "video_space_id": prepared.space_id, "profile_fingerprint": prepared.profile_fingerprint,
+        "runtime_identity": prepared.runtime_implementation_id,
+        "processor_receipt": json_safe(prepared.processor_receipt),
+        "original_query": None, "rrf_score": None,
+    }
+
+
+def project_video_reference_search_response(
+    scored: object,
+    prepared: object,
+    entry: object,
+    identity_and_profile: tuple[object, object, str],
+) -> dict[str, object]:
+    """Project scored video-reference hits and query provenance into the public response dict."""
+    from .public_projection import json_safe_value
+
+    identity, profile, ordered_media_sha256 = identity_and_profile
+    projected_hits = [_project_video_reference_hit(hit, json_safe_value) for hit in scored]
+    provenance = _build_video_reference_provenance(prepared, entry, ordered_media_sha256, json_safe_value)
+    return {
+        "operation": "search_by_video",
+        "status": "OK" if projected_hits else "NO_MATCH",
+        "query": None, "original_query": None, "query_modality": "VIDEO_REFERENCE",
+        "query_media_sha256": entry.expected_sha256, "rrf_score": None,
+        "generation_id": identity.video_generation_id, "revision_id": identity.video_revision_id,
+        "video_space_id": identity.video_space_id, "profile_fingerprint": profile.profile_fingerprint,
+        "representation_kind": "VIDEO_WINDOW", "query_provenance": provenance, "hits": projected_hits,
+    }
 
 
 def make_cached_admitted_snapshot_loader(

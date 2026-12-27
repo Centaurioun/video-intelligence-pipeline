@@ -274,47 +274,68 @@ def _make_v2_proof_fakes():
     return fake_rights, fake_output, fake_runtime
 
 
-def _install_v2_stubs(monkeypatch, fake_snapshot, proofs, valid_until: datetime) -> dict[str, list]:
-    from vip_fvs import ordinary_v2_admission as v2_adm
+def _make_v2_rights_verifier(fake_rights, valid_until: datetime, log: list):
     from vip_fvs.ordinary_v2_admission import OrdinaryV2AdmissionDenied
-    from vip_fvs.video_retrieval import VideoWindowSearchResult
 
-    fake_rights, fake_output = proofs
-    counters: dict[str, list] = {"proofs": [], "disk_reads": [], "capabilities": []}
-
-    def stub_verify_rights(*_a, now_utc, **_kw):
-        counters["proofs"].append(now_utc)
+    def _verify(*_a, now_utc, **_kw):
+        log.append(now_utc)
         if now_utc >= valid_until:
             raise OrdinaryV2AdmissionDenied("proof trust/status snapshot expired")
         return fake_rights
 
-    def stub_verify_output(*_a, now_utc, **_kw):
+    return _verify
+
+
+def _make_v2_output_verifier(fake_output, valid_until: datetime):
+    from vip_fvs.ordinary_v2_admission import OrdinaryV2AdmissionDenied
+
+    def _verify(*_a, now_utc, **_kw):
         if now_utc >= valid_until:
             raise OrdinaryV2AdmissionDenied("proof trust/status snapshot expired")
         return fake_output
 
-    def stub_disk_reader(*_a, **_kw):
-        counters["disk_reads"].append(1)
+    return _verify
+
+
+def _make_v2_disk_reader(fake_snapshot, log: list):
+    def _read(*_a, **_kw):
+        log.append(1)
         return fake_snapshot, SimpleNamespace(kind="cap")
 
-    def stub_issue_capability(snapshot, **_kw):
+    return _read
+
+
+def _make_v2_cap_issuer(fake_snapshot, log: list):
+    def _issue(snapshot, **_kw):
         assert snapshot is fake_snapshot
-        counters["capabilities"].append(1)
+        log.append(1)
         return SimpleNamespace(kind="cap-reissued")
 
-    def stub_search(*, snapshot, capability, runtime, query, top_k):
-        return VideoWindowSearchResult(
-            query=query, generation_id=snapshot.generation_id, revision_id=snapshot.revision_id,
-            video_space_id=snapshot.video_space_id, profile_fingerprint="b" * 64, hits=(),
-        )
+    return _issue
 
+
+def _stub_v2_search(**kwargs):
+    from vip_fvs.video_retrieval import VideoWindowSearchResult
+
+    snapshot = kwargs["snapshot"]
+    return VideoWindowSearchResult(
+        query=kwargs["query"], generation_id=snapshot.generation_id, revision_id=snapshot.revision_id,
+        video_space_id=snapshot.video_space_id, profile_fingerprint="b" * 64, hits=(),
+    )
+
+
+def _install_v2_stubs(monkeypatch, fake_snapshot, proofs, valid_until: datetime) -> dict[str, list]:
+    from vip_fvs import ordinary_v2_admission as v2_adm
+
+    fake_rights, fake_output = proofs
+    counters: dict[str, list] = {"proofs": [], "disk_reads": [], "capabilities": []}
     monkeypatch.setattr("vip_fvs.local_semantic.is_controlled_real_runtime", lambda _rt: True)
-    monkeypatch.setattr(v2_adm, "verify_ordinary_v2_source_rights", stub_verify_rights)
-    monkeypatch.setattr(v2_adm, "verify_ordinary_v2_output_attestation", stub_verify_output)
+    monkeypatch.setattr(v2_adm, "verify_ordinary_v2_source_rights", _make_v2_rights_verifier(fake_rights, valid_until, counters["proofs"]))
+    monkeypatch.setattr(v2_adm, "verify_ordinary_v2_output_attestation", _make_v2_output_verifier(fake_output, valid_until))
     monkeypatch.setattr(v2_adm, "require_ordinary_v2_commitment_matches_proofs", lambda *_: None)
-    monkeypatch.setattr(v2_adm, "issue_ordinary_v2_admission_capability", stub_issue_capability)
-    monkeypatch.setattr(vp, "read_admitted_ordinary_v2_video_revision", stub_disk_reader)
-    monkeypatch.setattr(video_retrieval, "search_admitted_ordinary_v2_video_snapshot", stub_search)
+    monkeypatch.setattr(v2_adm, "issue_ordinary_v2_admission_capability", _make_v2_cap_issuer(fake_snapshot, counters["capabilities"]))
+    monkeypatch.setattr(vp, "read_admitted_ordinary_v2_video_revision", _make_v2_disk_reader(fake_snapshot, counters["disk_reads"]))
+    monkeypatch.setattr(video_retrieval, "search_admitted_ordinary_v2_video_snapshot", _stub_v2_search)
     return counters
 
 

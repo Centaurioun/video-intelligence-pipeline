@@ -8,24 +8,37 @@ import numpy as np
 _SCORE_CHUNK_ROWS = 1024
 
 
+def _validate_chunk_norms(chunk64: np.ndarray, tolerance: float) -> None:
+    norms = np.linalg.norm(chunk64, axis=1)
+    if not np.isfinite(norms).all():
+        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    if bool(np.any(norms == 0.0)):
+        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    if bool(np.any(np.abs(norms - 1.0) > tolerance)):
+        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+
+
 def _validate_and_score_chunk(
     chunk: np.ndarray, query64: np.ndarray, tolerance: float,
 ) -> list[float]:
     if not np.isfinite(chunk).all():
         raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
     chunk64 = chunk.astype(np.float64, copy=False)
-    norms = np.linalg.norm(chunk64, axis=1)
-    invalid_norm = (
-        not np.isfinite(norms).all()
-        or bool(np.any(norms == 0.0))
-        or bool(np.any(np.abs(norms - 1.0) > tolerance))
-    )
-    if invalid_norm:
-        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    _validate_chunk_norms(chunk64, tolerance)
     chunk_scores = np.sum(chunk64 * query64, axis=1, dtype=np.float64)
     if not np.isfinite(chunk_scores).all():
         raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
     return [float(score) for score in chunk_scores.tolist()]
+
+
+def _validate_matrix_contract(matrix: object, row_count: int, dimension: int) -> np.ndarray:
+    if not isinstance(matrix, np.ndarray):
+        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    if matrix.ndim != 2 or matrix.shape != (row_count, dimension):
+        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    if matrix.dtype != np.dtype("<f4"):
+        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    return matrix
 
 
 def _extract_valid_matrix(
@@ -34,15 +47,7 @@ def _extract_valid_matrix(
     as_array = getattr(vectors, "as_float32_array", None)
     if not callable(as_array):
         return None
-    matrix = as_array()
-    invalid_shape = (
-        not isinstance(matrix, np.ndarray)
-        or matrix.ndim != 2
-        or matrix.shape != (row_count, dimension)
-    )
-    if invalid_shape or matrix.dtype != np.dtype("<f4"):
-        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
-    return matrix
+    return _validate_matrix_contract(as_array(), row_count, dimension)
 
 
 def _stack_sequence_chunk(
@@ -59,12 +64,12 @@ def _stack_sequence_chunk(
 
 def score_snapshot_vectors_chunked(
     vectors: Sequence[bytes],
-    row_count: int,
     query_vector: np.ndarray,
     dimension: int,
     tolerance: float,
 ) -> list[tuple[float, int]]:
     """Score contiguous mmap/buffer or legacy byte-sequence vectors in bounded float64 chunks."""
+    row_count = len(vectors)
     query64 = query_vector.astype(np.float64, copy=False)
     matrix = _extract_valid_matrix(vectors, row_count, dimension)
     scored: list[tuple[float, int]] = []

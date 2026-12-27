@@ -350,7 +350,7 @@ def _score_video_window_snapshot(
     from ._video_retrieval_scoring import score_snapshot_vectors_chunked
 
     scored_list = score_snapshot_vectors_chunked(
-        snapshot.vectors, row_count, query_vector, dimension, profile.normalization_tolerance,
+        snapshot.vectors, query_vector, dimension, profile.normalization_tolerance,
     )
     scored_rows = tuple(sorted(
         scored_list,

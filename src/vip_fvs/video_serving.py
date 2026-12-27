@@ -20,6 +20,7 @@ from ._video_serving_cache import (
     OrdinaryV2ProofBundle, VideoServingSessionCache, clear_video_serving_session_cache,
     get_video_serving_session_cache, load_cached_ordinary_v2_snapshot,
     load_cached_video_reference_snapshot, make_cached_admitted_snapshot_loader,
+    project_video_reference_search_response,
 )
 from .local_semantic import (
     CheckedRealEG2Runtime,
@@ -57,7 +58,6 @@ def search_by_video_reference(
     )
     from .eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ordered_video_window_fingerprint
     from .local_semantic import CheckedSyntheticEG2Runtime
-    from .public_projection import json_safe_value
     from .query_modality import QueryEnvelope, QueryModality, ReferenceCapabilityGate, ReferenceQuery
     from .reference_admission import (
         ServerReferenceRegistry,
@@ -122,8 +122,10 @@ def search_by_video_reference(
             expected_qualification_mode="SYNTHETIC",
         )
         snapshot = load_cached_video_reference_snapshot(
-            Path(context.index_root), (identity.video_generation_id, identity.video_revision_id, context.expected_admission_receipt_sha256),
-            lambda: read_admitted_video_revision(paths, trust), session_cache,
+            Path(context.index_root),
+            (identity.video_generation_id, identity.video_revision_id, context.expected_admission_receipt_sha256),
+            (read_admitted_video_revision, paths, trust),
+            session_cache,
         )
         _validate_video_reference_snapshot(snapshot, identity, runtime)
 
@@ -146,7 +148,7 @@ def search_by_video_reference(
             startup_context=startup,
             runtime=runtime,
         )
-        _validate_prepared_video_reference(prepared, entry, startup, identity, profile)
+        _validate_prepared_video_reference(prepared, entry, context, identity)
         ordered_reference_media_sha256 = hashlib.sha256(
             "".join(frame.expected_sha256 for frame in entry.frames).encode("ascii")
         ).hexdigest()
@@ -159,75 +161,9 @@ def search_by_video_reference(
 
         from .video_retrieval import _score_video_window_snapshot
         scored = _score_video_window_snapshot(snapshot, query_vector, profile, top_k)
-        projected_hits = []
-        for hit in scored:
-            projected_hits.append({
-                "rank": hit.rank,
-                "score": hit.score,
-                "dense_score": hit.score,
-                "rrf_score": None,
-                "representation_kind": "VIDEO_WINDOW",
-                "generation_id": hit.generation_id,
-                "revision_id": hit.revision_id,
-                "video_space_id": hit.video_space_id,
-                "profile_fingerprint": hit.profile_fingerprint,
-                "vector_row_id": hit.vector_row_id,
-                "expected_ordinal": hit.expected_ordinal,
-                "window_fingerprint": hit.window_fingerprint,
-                "source_sha256": hit.source_sha256,
-                "stream_index": hit.stream_index,
-                "start_pts": hit.start_pts,
-                "end_pts_exclusive": hit.end_pts_exclusive,
-                "timebase_num": hit.timebase_num,
-                "timebase_den": hit.timebase_den,
-                "occurrence_bindings": json_safe_value(hit.occurrence_bindings),
-                "frames": json_safe_value(hit.frames),
-                "policy": json_safe_value(hit.policy),
-                "processor_receipt": json_safe_value(hit.processor_receipt),
-                "evidence_class": hit.evidence_class,
-                "binding_eligible": hit.binding_eligible,
-            })
-        receipt = prepared.processor_receipt
-        query_provenance = {
-            "query_modality": "VIDEO_REFERENCE",
-            "reference_id": prepared.reference_id,
-            "query_media_sha256": entry.expected_sha256,
-            "ordered_reference_media_sha256": ordered_reference_media_sha256,
-            "query_stream_index": entry.stream_index,
-            "query_timebase_num": entry.timebase.num,
-            "query_timebase_den": entry.timebase.den,
-            "query_start_pts": entry.start_pts,
-            "query_end_pts_exclusive": entry.end_pts_exclusive,
-            "source_revision_id": prepared.source_revision_id,
-            "source_sha256": prepared.source_sha256,
-            "video_manifest_sha256": prepared.video_manifest_sha256,
-            "ordered_frame_digests": prepared.ordered_frame_digests,
-            "ordered_frame_pts": prepared.ordered_frame_pts,
-            "generation_id": prepared.generation_id,
-            "revision_id": prepared.video_revision_id,
-            "video_space_id": prepared.space_id,
-            "profile_fingerprint": prepared.profile_fingerprint,
-            "runtime_identity": prepared.runtime_implementation_id,
-            "processor_receipt": json_safe_value(receipt),
-            "original_query": None,
-            "rrf_score": None,
-        }
-        return {
-            "operation": "search_by_video",
-            "status": "OK" if projected_hits else "NO_MATCH",
-            "query": None,
-            "original_query": None,
-            "query_modality": "VIDEO_REFERENCE",
-            "query_media_sha256": entry.expected_sha256,
-            "rrf_score": None,
-            "generation_id": identity.video_generation_id,
-            "revision_id": identity.video_revision_id,
-            "video_space_id": identity.video_space_id,
-            "profile_fingerprint": profile.profile_fingerprint,
-            "representation_kind": "VIDEO_WINDOW",
-            "query_provenance": query_provenance,
-            "hits": projected_hits,
-        }
+        return project_video_reference_search_response(
+            scored, prepared, entry, (identity, profile, ordered_reference_media_sha256),
+        )
     except Exception as exc:
         public = project_public_reference_error(exc)
         raise ValueError(public["error_code"]) from None
@@ -260,9 +196,11 @@ def _validate_video_reference_snapshot(snapshot: object, identity: object, runti
         raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
 
 
-def _validate_prepared_video_reference(prepared, entry, startup, identity, profile) -> None:
+def _validate_prepared_video_reference(prepared, entry, context, identity) -> None:
     from .query_modality import QueryModality
     from .eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ordered_video_window_fingerprint
+    startup = context.startup_context
+    profile = context.runtime.profile
     expected_admitted_media_sha256 = hashlib.sha256(
         "".join(frame.expected_sha256 for frame in entry.frames).encode("ascii")
     ).hexdigest()
