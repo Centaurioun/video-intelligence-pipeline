@@ -3,15 +3,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import hashlib
-import json
 import os
 from pathlib import Path
 import tempfile
 from typing import Any, Callable, Mapping, Sequence
 
+from ._multi_source_journal_io import (
+    OP_KEYS as _OP_KEYS,
+    PreflightConfig,
+    SCHEMA,
+    read_snapshot_operations,
+    run_preflight,
+    validate_identities,
+)
 from ._multi_source_wal import (
     JournalWalWriter,
-    VALID_STATES,
     WAL_SCHEMA,
     WalReplayState,
     canonical_json_bytes as _canonical,
@@ -22,9 +28,6 @@ from ._multi_source_wal import (
 )
 from .multi_source_lifecycle import plan_multi_source_reconciliation
 
-SCHEMA = "vip_fvs.multi_source_run_journal.v1"
-_TOP_KEYS = {"schema", "previous_manifest_digest", "current_manifest_digest", "generation_id", "space_id", "operations"}
-_OP_KEYS = {"operation_id", "action", "locator", "old_digest", "old_revision", "new_digest", "new_revision", "state", "error"}
 _MIN_WAL_COMPACTION_THRESHOLD = 256
 
 
@@ -78,29 +81,16 @@ class MultiSourceRunJournal:
     _snapshot_dirty: bool = field(default=False, repr=False)
 
     def _require_fresh_preflight(self) -> None:
-        opted_in = self._synthetic_attestations is not None or self._synthetic_authorizations is not None
-        if not opted_in:
+        if self._synthetic_attestations is None and self._synthetic_authorizations is None:
             return
-        if self._authorize_source is None or self._preflight_output_root is None:
-            from .corpus_admission import CorpusAdmissionError
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        from .multi_source_index import _preflight_batch, _preflight_source_bytes
         plan = plan_multi_source_reconciliation(self._previous, self._current)
-        body = [{"locator": op.locator, "kind": op.kind,
-                 "old_revision": getattr(op.previous_entry, "revision_id", None),
-                 "old_digest": getattr(op.previous_entry, "source_sha256", None),
-                 "new_revision": getattr(op.current_entry, "revision_id", None),
-                 "new_digest": getattr(op.current_entry, "source_sha256", None)}
-                for op in plan.operations]
-        plan_digest = hashlib.sha256(_canonical(body)).hexdigest()
-        _preflight_batch(
-            self._current.entries, attestations=self._synthetic_attestations,
-            authorizations=self._synthetic_authorizations, operation="multi-source-reconcile",
-            output_root=self._preflight_output_root,
-            manifest_digest=self._current.manifest_digest, plan_digest=plan_digest,
-            schema_version=getattr(self._current, "schema_version", None),
+        config = PreflightConfig(
+            self._synthetic_attestations,
+            self._synthetic_authorizations,
+            self._authorize_source,
+            self._preflight_output_root,
         )
-        _preflight_source_bytes(self._current.entries, self._authorize_source)
+        run_preflight(plan, self._current, config)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -293,6 +283,28 @@ class MultiSourceRunJournal:
         return self
 
 
+def _expected_operations(plan: Any) -> list[OperationRecord]:
+    expected = []
+    for item in plan.operations:
+        payload = _operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)
+        expected.append(OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload))
+    return expected
+
+
+def _load_or_init_operations(
+    target: Path,
+    identities: tuple[str, str, str, str],
+    expected: list[OperationRecord],
+) -> tuple[list[OperationRecord], WalReplayState]:
+    if not target.exists():
+        return expected, reject_orphan_wal(wal_path_for(target), JournalRefusal)
+    expected_dicts = [item.to_dict() for item in expected]
+    saved_dicts = read_snapshot_operations(target, identities, expected_dicts, JournalRefusal)
+    operations = [OperationRecord(**item) for item in saved_dicts]
+    records = {item.operation_id: item for item in operations}
+    return operations, replay_wal(wal_path_for(target), records, JournalRefusal)
+
+
 def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation_id: str, space_id: str,
                     synthetic_attestations: Sequence[Mapping[str, Any]] | None = None,
                     synthetic_authorizations: Sequence[Mapping[str, Any]] | None = None,
@@ -300,66 +312,16 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
                     preflight_output_root: str | Path | None = None) -> MultiSourceRunJournal:
     """Load only a closed, exact-input journal or atomically create one."""
     target = Path(path)
-    old_digest, new_digest = previous.manifest_digest, current.manifest_digest
-    if not all(isinstance(value, str) and value for value in (old_digest, new_digest, generation_id, space_id)):
-        raise JournalRefusal("manifest, generation, and space identities are required")
+    identities = (previous.manifest_digest, current.manifest_digest, generation_id, space_id)
+    validate_identities(identities, JournalRefusal)
     plan = plan_multi_source_reconciliation(previous, current)
-    opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
-    if opted_in:
-        if authorize_source is None or preflight_output_root is None:
-            from .corpus_admission import CorpusAdmissionError
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        from .multi_source_index import _preflight_batch, _preflight_source_bytes
-        body = [{"locator": op.locator, "kind": op.kind,
-                 "old_revision": getattr(op.previous_entry, "revision_id", None),
-                 "old_digest": getattr(op.previous_entry, "source_sha256", None),
-                 "new_revision": getattr(op.current_entry, "revision_id", None),
-                 "new_digest": getattr(op.current_entry, "source_sha256", None)}
-                for op in plan.operations]
-        plan_digest = hashlib.sha256(_canonical(body)).hexdigest()
-        _preflight_batch(
-            current.entries, attestations=synthetic_attestations,
-            authorizations=synthetic_authorizations, operation="multi-source-reconcile",
-            output_root=Path(preflight_output_root), manifest_digest=current.manifest_digest,
-            plan_digest=plan_digest,
-            schema_version=getattr(current, "schema_version", None),
-        )
-        _preflight_source_bytes(current.entries, authorize_source)
-    expected = []
-    for item in plan.operations:
-        payload = _operation_payload(item.kind, item.locator, item.previous_entry, item.current_entry)
-        expected.append(OperationRecord(hashlib.sha256(_canonical(payload)).hexdigest(), **payload))
-    if target.exists():
-        try:
-            raw = json.loads(target.read_text(encoding="utf-8"))
-            if not isinstance(raw, dict) or set(raw) != _TOP_KEYS or raw.get("schema") != SCHEMA:
-                raise ValueError("closed schema mismatch")
-            if (raw["previous_manifest_digest"], raw["current_manifest_digest"], raw["generation_id"], raw["space_id"]) != (old_digest, new_digest, generation_id, space_id):
-                raise JournalRefusal("journal identity mismatch")
-            if not isinstance(raw["operations"], list) or len(raw["operations"]) != len(expected):
-                raise ValueError("operation set mismatch")
-            operations = []
-            for saved, derived in zip(raw["operations"], expected):
-                if not isinstance(saved, dict) or set(saved) != _OP_KEYS:
-                    raise ValueError("operation closed schema mismatch")
-                if any(saved[key] != derived.to_dict()[key] for key in _OP_KEYS - {"state", "error"}):
-                    raise ValueError("operation identity mismatch")
-                if saved["state"] not in VALID_STATES:
-                    raise ValueError("invalid operation state")
-                operations.append(OperationRecord(**saved))
-        except JournalRefusal:
-            raise
-        except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
-            raise JournalRefusal(f"invalid journal: {exc}") from exc
-        records = {item.operation_id: item for item in operations}
-        wal_state = replay_wal(wal_path_for(target), records, JournalRefusal)
-    else:
-        operations = expected
-        wal_state = reject_orphan_wal(wal_path_for(target), JournalRefusal)
+    output_root = Path(preflight_output_root) if preflight_output_root is not None else None
+    preflight = PreflightConfig(synthetic_attestations, synthetic_authorizations, authorize_source, output_root)
+    run_preflight(plan, current, preflight)
+    operations, wal_state = _load_or_init_operations(target, identities, _expected_operations(plan))
     journal = MultiSourceRunJournal(
-        target, old_digest, new_digest, generation_id, space_id, operations, previous, current,
-        synthetic_attestations, synthetic_authorizations, authorize_source,
-        Path(preflight_output_root) if preflight_output_root is not None else None,
+        target, identities[0], identities[1], generation_id, space_id, operations, previous, current,
+        synthetic_attestations, synthetic_authorizations, authorize_source, output_root,
         _wal_state=wal_state,
     )
     if not target.exists():
