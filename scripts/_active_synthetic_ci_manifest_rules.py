@@ -32,10 +32,11 @@ def is_nonempty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-VALID_TEST_PATH_PREFIXES = (
-    "tests/",
-    "experiments/persistent_local_index/tests/",
+REQUIRED_TEST_ROOTS: tuple[str, ...] = (
+    "tests",
+    "experiments/persistent_local_index/tests",
 )
+VALID_TEST_PATH_PREFIXES = tuple(f"{root}/" for root in REQUIRED_TEST_ROOTS)
 
 
 def is_valid_test_path(value: Any) -> bool:
@@ -274,3 +275,114 @@ def check_coverage_and_shards(
     errors.extend(f"unclassified active test module (missing from manifest): {path}" for path in unclassified)
     errors.extend(f"dangling manifest entry (file does not exist on disk): {path}" for path in dangling)
     _check_nonempty_shards(summary["shard_counts"], errors)
+
+
+OUTCOME_SCHEMA_VERSION = 1
+REQUIRED_OUTCOME_INT_KEYS = (
+    "collected",
+    "passed",
+    "skipped",
+    "xfailed",
+    "xpassed",
+    "failed",
+    "errors",
+    "collection_errors",
+    "setup_errors",
+    "teardown_errors",
+    "deselected",
+    "pytest_exit_code",
+)
+
+
+def _is_nonneg_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _is_str_list(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def _check_selected_modules(
+    coverage: dict[str, Any],
+    expected_shard: str,
+    expected_modules: list[str],
+    errors: list[str],
+) -> None:
+    if coverage.get("shard_id") != expected_shard:
+        errors.append(f"outcome shard_id mismatch: {coverage.get('shard_id')!r} != {expected_shard!r}")
+    selected = coverage.get("selected_modules")
+    valid_selected = _is_str_list(selected) and sorted(selected) == sorted(expected_modules)
+    if not valid_selected:
+        errors.append("outcome module_coverage.selected_modules does not match resolved shard list")
+    if coverage.get("selected_module_count") != len(expected_modules):
+        errors.append("outcome module_coverage.selected_module_count mismatch")
+
+
+def _check_observed_modules(coverage: dict[str, Any], errors: list[str]) -> None:
+    collected_mods = coverage.get("collected_modules")
+    valid_collected = _is_str_list(collected_mods) and coverage.get("collected_module_count") == len(collected_mods)
+    if not valid_collected:
+        errors.append("outcome module_coverage.collected_modules or count is invalid")
+    omitted = coverage.get("omitted_modules")
+    if not _is_str_list(omitted):
+        errors.append("outcome module_coverage.omitted_modules must be a list of strings")
+    elif omitted:
+        errors.append(f"selected shard modules omitted from pytest execution: {', '.join(omitted)}")
+
+
+def _validate_module_coverage(
+    coverage: Any,
+    expected_shard: str,
+    expected_modules: list[str],
+    errors: list[str],
+) -> None:
+    if not isinstance(coverage, dict):
+        errors.append("outcome accounting missing object: module_coverage")
+        return
+    _check_selected_modules(coverage, expected_shard, expected_modules, errors)
+    _check_observed_modules(coverage, errors)
+
+
+def _validate_outcome_counts(outcomes: dict[str, Any], errors: list[str]) -> bool:
+    invalid = [key for key in REQUIRED_OUTCOME_INT_KEYS if not _is_nonneg_int(outcomes.get(key))]
+    errors.extend(f"outcome test_outcomes.{key} must be a non-negative integer" for key in invalid)
+    return not invalid
+
+
+def _validate_outcome_invariants(
+    outcomes: dict[str, Any],
+    expected_exit_code: int,
+    errors: list[str],
+) -> None:
+    phase_errors = outcomes["collection_errors"] + outcomes["setup_errors"] + outcomes["teardown_errors"]
+    if outcomes["errors"] != phase_errors:
+        errors.append(f"outcome errors ({outcomes['errors']}) != collection+setup+teardown ({phase_errors})")
+    if outcomes["pytest_exit_code"] != expected_exit_code:
+        errors.append(
+            f"outcome pytest_exit_code ({outcomes['pytest_exit_code']}) != observed exit code ({expected_exit_code})"
+        )
+    if outcomes["deselected"] > 0:
+        errors.append(f"unexpected pytest deselection: {outcomes['deselected']} test case(s) deselected")
+    if expected_exit_code == 0 and outcomes["collected"] == 0:
+        errors.append("pytest exited 0 with zero collected test cases")
+
+
+def validate_outcome_record(
+    record: Any,
+    expected_shard: str,
+    expected_modules: list[str],
+    expected_exit_code: int,
+) -> list[str]:
+    """Validate a machine-readable pytest outcome record fail-closed."""
+    if not isinstance(record, dict):
+        return ["outcome accounting root must be a JSON object"]
+    errors: list[str] = []
+    if record.get("schema_version") != OUTCOME_SCHEMA_VERSION:
+        errors.append(f"unsupported outcome schema_version: {record.get('schema_version')!r}")
+    _validate_module_coverage(record.get("module_coverage"), expected_shard, expected_modules, errors)
+    outcomes = record.get("test_outcomes")
+    if not isinstance(outcomes, dict):
+        errors.append("outcome accounting missing object: test_outcomes")
+    elif _validate_outcome_counts(outcomes, errors):
+        _validate_outcome_invariants(outcomes, expected_exit_code, errors)
+    return errors

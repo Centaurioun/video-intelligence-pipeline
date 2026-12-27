@@ -91,7 +91,8 @@ jobs:
         run: |
           set -euo pipefail
           shard_list_file="$(mktemp)"
-          trap 'rm -f "$shard_list_file"' EXIT
+          outcome_file="$(mktemp)"
+          trap 'rm -f "$shard_list_file" "$outcome_file"' EXIT
           python scripts/audit_active_synthetic_ci_manifest.py list-shard \
             --repo-root . \
             --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
@@ -103,7 +104,19 @@ jobs:
           for test_path in "${shard_tests[@]}"; do
             test -f "$test_path"
           done
-          python -m pytest -q -rs "${shard_tests[@]}"
+          pytest_rc=0
+          VIP_SHARD_ID="${{ matrix.shard }}" \
+          VIP_SELECTED_MODULES_FILE="$shard_list_file" \
+          VIP_OUTCOME_SUMMARY_FILE="$outcome_file" \
+          PYTEST_ADDOPTS="-p audit_active_synthetic_ci_manifest" \
+          python -m pytest -q -rs "${shard_tests[@]}" || pytest_rc=$?
+          python scripts/audit_active_synthetic_ci_manifest.py verify-outcomes \
+            --repo-root . \
+            --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
+            --shard "${{ matrix.shard }}" \
+            --selected-modules-file "$shard_list_file" \
+            --outcomes-file "$outcome_file" \
+            --pytest-exit-code "$pytest_rc"
 
   linux-synthetic-media:
     name: Linux media (runner FFmpeg) / Python ${{ matrix.python-version }}
@@ -150,7 +163,8 @@ jobs:
         run: |
           set -euo pipefail
           shard_list_file="$(mktemp)"
-          trap 'rm -f "$shard_list_file"' EXIT
+          outcome_file="$(mktemp)"
+          trap 'rm -f "$shard_list_file" "$outcome_file"' EXIT
           python scripts/audit_active_synthetic_ci_manifest.py list-shard \
             --repo-root . \
             --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
@@ -162,7 +176,19 @@ jobs:
           for test_path in "${shard_tests[@]}"; do
             test -f "$test_path"
           done
-          python -m pytest -q -rs "${shard_tests[@]}"
+          pytest_rc=0
+          VIP_SHARD_ID="linux-synthetic-media" \
+          VIP_SELECTED_MODULES_FILE="$shard_list_file" \
+          VIP_OUTCOME_SUMMARY_FILE="$outcome_file" \
+          PYTEST_ADDOPTS="-p audit_active_synthetic_ci_manifest" \
+          python -m pytest -q -rs "${shard_tests[@]}" || pytest_rc=$?
+          python scripts/audit_active_synthetic_ci_manifest.py verify-outcomes \
+            --repo-root . \
+            --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
+            --shard linux-synthetic-media \
+            --selected-modules-file "$shard_list_file" \
+            --outcomes-file "$outcome_file" \
+            --pytest-exit-code "$pytest_rc"
 
   linux-persistent-local-index:
     name: Linux persistent local index (runner FFmpeg) / Python ${{ matrix.python-version }}
@@ -210,7 +236,8 @@ jobs:
         run: |
           set -euo pipefail
           shard_list_file="$(mktemp)"
-          trap 'rm -f "$shard_list_file"' EXIT
+          outcome_file="$(mktemp)"
+          trap 'rm -f "$shard_list_file" "$outcome_file"' EXIT
           python scripts/audit_active_synthetic_ci_manifest.py list-shard \
             --repo-root . \
             --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
@@ -222,4 +249,16 @@ jobs:
           for test_path in "${shard_tests[@]}"; do
             test -f "$test_path"
           done
-          python -m pytest -q -rs "${shard_tests[@]}"
+          pytest_rc=0
+          VIP_SHARD_ID="persistent-local-index" \
+          VIP_SELECTED_MODULES_FILE="$shard_list_file" \
+          VIP_OUTCOME_SUMMARY_FILE="$outcome_file" \
+          PYTEST_ADDOPTS="-p audit_active_synthetic_ci_manifest" \
+          python -m pytest -q -rs "${shard_tests[@]}" || pytest_rc=$?
+          python scripts/audit_active_synthetic_ci_manifest.py verify-outcomes \
+            --repo-root . \
+            --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
+            --shard persistent-local-index \
+            --selected-modules-file "$shard_list_file" \
+            --outcomes-file "$outcome_file" \
+            --pytest-exit-code "$pytest_rc"

@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 from audit_active_synthetic_ci_manifest import (
+    REQUIRED_TEST_ROOTS,
     VALID_TIERS,
     audit_manifest,
     discover_active_test_modules,
@@ -51,8 +54,21 @@ def _copy_minimal_repo(
     return tmp_path, manifest_path
 
 
+def _base_valid_files() -> list[str]:
+    return [
+        "experiments/persistent_local_index/tests/test_pli_alpha.py",
+        "tests/vip_fvs/integration/test_media.py",
+        "tests/vip_fvs/unit/test_alpha.py",
+    ]
+
+
 def _base_valid_modules() -> list[dict]:
     return [
+        {
+            "test_path": "experiments/persistent_local_index/tests/test_pli_alpha.py",
+            "tier": "linux-synthetic-media",
+            "shard": "media-shard",
+        },
         {"test_path": "tests/vip_fvs/integration/test_media.py", "tier": "linux-synthetic-media", "shard": "media-shard"},
         {"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
     ]
@@ -131,11 +147,7 @@ def test_unlisted_active_test_file_causes_audit_to_fail_closed(
     extra_files, expected_unlisted, expected_absent = case
     repo, manifest_path = _copy_minimal_repo(
         tmp_path,
-        test_files=[
-            "tests/vip_fvs/unit/test_alpha.py",
-            "tests/vip_fvs/integration/test_media.py",
-            *extra_files,
-        ],
+        test_files=[*_base_valid_files(), *extra_files],
         modules=_base_valid_modules(),
     )
     proc = _run_script("audit", "--repo-root", str(repo), "--manifest", str(manifest_path))
@@ -175,9 +187,8 @@ def test_manifest_structural_violations_fail_closed(
     extra_modules: list[dict],
     expected_substrings: list[str],
 ) -> None:
-    base_files = ["tests/vip_fvs/unit/test_alpha.py", "tests/vip_fvs/integration/test_media.py"]
     modules = sorted(_base_valid_modules() + extra_modules, key=lambda item: item["test_path"])
-    repo, manifest_path = _copy_minimal_repo(tmp_path, test_files=base_files + extra_files, modules=modules)
+    repo, manifest_path = _copy_minimal_repo(tmp_path, test_files=_base_valid_files() + extra_files, modules=modules)
     errors, _ = audit_manifest(repo, manifest_path)
     for expected in expected_substrings:
         assert any(expected in err for err in errors), f"Missing {expected!r} in {errors}"
@@ -225,8 +236,7 @@ def test_unauthorized_shard_and_workflow_assignments_fail_closed(tmp_path: Path)
     repo, manifest_path = _copy_minimal_repo(
         tmp_path,
         test_files=[
-            "tests/vip_fvs/unit/test_alpha.py",
-            "tests/vip_fvs/integration/test_media.py",
+            *_base_valid_files(),
             "tests/vip_fvs/unit/test_wrong_shard.py",
             "tests/vip_fvs/unit/test_macos_only.py",
             "tests/vip_fvs/unit/test_wrong_wf.py",
@@ -250,19 +260,32 @@ def test_unauthorized_shard_and_workflow_assignments_fail_closed(tmp_path: Path)
     "case",
     [
         (
-            ["tests/vip_fvs/unit/test_alpha.py"],
-            [{"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"}],
+            [
+                "experiments/persistent_local_index/tests/test_pli_alpha.py",
+                "tests/vip_fvs/unit/test_alpha.py",
+            ],
+            [
+                {
+                    "test_path": "experiments/persistent_local_index/tests/test_pli_alpha.py",
+                    "tier": "linux-synthetic-fast",
+                    "shard": "fast-shard",
+                },
+                {"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
+            ],
             "fast-shard",
             "zero assigned test modules",
         ),
         (
-            ["tests/vip_fvs/unit/test_alpha.py", "tests/vip_fvs/integration/test_media.py"],
+            _base_valid_files(),
             _base_valid_modules(),
             "nonexistent-shard",
             "unknown shard id",
         ),
         (
-            ["tests/vip_fvs/unit/test_alpha.py"],
+            [
+                "experiments/persistent_local_index/tests/test_pli_alpha.py",
+                "tests/vip_fvs/unit/test_alpha.py",
+            ],
             _base_valid_modules(),
             "media-shard",
             "dangling manifest entry",
@@ -396,6 +419,9 @@ def test_tiered_workflow_enforces_guardrails_and_references_all_shards() -> None
         "python -m pip list",
         "scripts/audit_active_synthetic_ci_manifest.py audit",
         "scripts/audit_active_synthetic_ci_manifest.py list-shard",
+        "scripts/audit_active_synthetic_ci_manifest.py verify-outcomes",
+        "VIP_OUTCOME_SUMMARY_FILE",
+        'PYTEST_ADDOPTS="-p audit_active_synthetic_ci_manifest"',
         "--output-file",
         "ffmpeg -version",
         "ffprobe -version",
@@ -409,16 +435,24 @@ def test_tiered_workflow_enforces_guardrails_and_references_all_shards() -> None
 
 def test_persistent_local_index_discovery_and_manifest_classification() -> None:
     discovered = discover_active_test_modules(ROOT, ("tests/gate3/",))
-    pli_discovered = [p for p in discovered if p.startswith("experiments/persistent_local_index/tests/")]
-    assert len(pli_discovered) == 21
+    payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest_paths = [entry["test_path"] for entry in payload["modules"]]
+    assert len(manifest_paths) == len(set(manifest_paths))
+    assert set(discovered) == set(manifest_paths)
 
+    pli_prefix = "experiments/persistent_local_index/tests/"
+    pli_discovered = {path for path in discovered if path.startswith(pli_prefix)}
+    pli_entries = {entry["test_path"]: entry for entry in payload["modules"] if entry["test_path"].startswith(pli_prefix)}
+    assert pli_discovered
+    assert pli_discovered == set(pli_entries)
+
+    expected_shard = sorted(path for path, entry in pli_entries.items() if entry.get("shard") == "persistent-local-index")
     errors, shard_paths = list_shard_modules(ROOT, MANIFEST, "persistent-local-index")
     assert errors == [], f"persistent-local-index list-shard failed: {errors}"
-    assert len(shard_paths) == 19
-
-    payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    assert shard_paths == expected_shard
+    assert len(shard_paths) > 0
     assert "experiments/persistent_local_index/tests/" not in payload.get("out_of_scope_roots", {})
-    by_path = {entry["test_path"]: entry for entry in payload["modules"]}
+
     manual_cases = (
         ("experiments/persistent_local_index/tests/test_siglip2_session.py", "550"),
         ("experiments/persistent_local_index/tests/test_embedding.py", "embedding.py"),
@@ -426,7 +460,7 @@ def test_persistent_local_index_discovery_and_manifest_classification() -> None:
     for manual_test, expected_detail in manual_cases:
         assert manual_test in pli_discovered
         assert manual_test not in shard_paths
-        entry = by_path[manual_test]
+        entry = pli_entries[manual_test]
         assert entry["tier"] == "manual-qualification"
         assert entry["shard"] is None
         assert "import torch" in entry["rationale"]
@@ -449,7 +483,326 @@ def test_persistent_local_index_job_wiring_in_workflow() -> None:
         "OPENBLAS_NUM_THREADS: '1'",
         "--shard persistent-local-index",
         "--output-file",
+        'PYTEST_ADDOPTS="-p audit_active_synthetic_ci_manifest"',
         'python -m pytest -q -rs "${shard_tests[@]}"',
+        "verify-outcomes",
     ):
         assert required in job_section, f"Missing {required!r} in linux-persistent-local-index job"
     assert job_section.index("uses: ./.github/actions/ensure-ffmpeg") < job_section.index("python -m pytest")
+
+
+@pytest.mark.parametrize(
+    ("new_path", "tier", "shard"),
+    [
+        ("experiments/persistent_local_index/tests/test_future_classified.py", "linux-synthetic-media", "media-shard"),
+        ("tests/vip_fvs/unit/test_future_fast.py", "linux-synthetic-fast", "fast-shard"),
+    ],
+    ids=["new_pli_module", "new_tests_module"],
+)
+def test_newly_added_classified_module_passes_without_fixed_count(
+    tmp_path: Path,
+    new_path: str,
+    tier: str,
+    shard: str,
+) -> None:
+    modules = sorted(
+        [*_base_valid_modules(), {"test_path": new_path, "tier": tier, "shard": shard}],
+        key=lambda item: item["test_path"],
+    )
+    repo, manifest_path = _copy_minimal_repo(tmp_path, test_files=[*_base_valid_files(), new_path], modules=modules)
+    errors, summary = audit_manifest(repo, manifest_path)
+    assert errors == [], errors
+    assert summary["missing_roots"] == []
+    assert summary["empty_roots"] == []
+    _, shard_paths = list_shard_modules(repo, manifest_path, shard)
+    assert new_path in shard_paths
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        *[(root, False, "required test root missing") for root in REQUIRED_TEST_ROOTS],
+        *[(root, True, "required test root is empty") for root in REQUIRED_TEST_ROOTS],
+    ],
+    ids=["missing_tests_root", "missing_pli_root", "empty_tests_root", "empty_pli_root"],
+)
+def test_missing_and_empty_required_roots_fail_distinctly(
+    tmp_path: Path,
+    case: tuple[str, bool, str],
+) -> None:
+    root_rel, create_empty_dir, expected_err = case
+    prefix = f"{root_rel}/"
+    remaining_files = [path for path in _base_valid_files() if not path.startswith(prefix)]
+    remaining_modules = [entry for entry in _base_valid_modules() if not entry["test_path"].startswith(prefix)]
+    repo, manifest_path = _copy_minimal_repo(tmp_path, test_files=remaining_files, modules=remaining_modules)
+    if create_empty_dir:
+        (repo / root_rel).mkdir(parents=True, exist_ok=True)
+    errors, summary = audit_manifest(repo, manifest_path)
+    assert any(expected_err in err and root_rel in err for err in errors)
+    if create_empty_dir:
+        assert summary["missing_roots"] == []
+        assert summary["empty_roots"] == [root_rel]
+        assert summary["root_module_counts"][root_rel] == 0
+    else:
+        assert summary["missing_roots"] == [root_rel]
+        assert summary["empty_roots"] == []
+        with pytest.raises(FileNotFoundError, match=root_rel):
+            discover_active_test_modules(repo, ("tests/gate3/",))
+
+
+def test_zero_module_execution_shard_and_manual_torch_exclusion_in_fixture(tmp_path: Path) -> None:
+    modules = sorted(
+        [
+            {
+                "test_path": "experiments/persistent_local_index/tests/test_pli_alpha.py",
+                "tier": "linux-synthetic-fast",
+                "shard": "fast-shard",
+            },
+            {
+                "test_path": "experiments/persistent_local_index/tests/test_torch_manual.py",
+                "tier": "manual-qualification",
+                "shard": None,
+                "rationale": "Direct import torch requires manual qualification.",
+            },
+            {"test_path": "tests/vip_fvs/unit/test_alpha.py", "tier": "linux-synthetic-fast", "shard": "fast-shard"},
+        ],
+        key=lambda item: item["test_path"],
+    )
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=[entry["test_path"] for entry in modules],
+        modules=modules,
+    )
+    errors, summary = audit_manifest(repo, manifest_path)
+    assert summary["shard_counts"]["media-shard"] == 0
+    assert any("shard 'media-shard' has zero assigned test modules" in err for err in errors)
+    list_errors, shard_paths = list_shard_modules(repo, manifest_path, "fast-shard")
+    assert list_errors and shard_paths == []
+
+
+@dataclass(frozen=True)
+class _OutcomeProbeResult:
+    pytest_rc: int
+    verify_proc: subprocess.CompletedProcess[str]
+    report: dict
+
+
+def _run_outcome_probe(
+    repo: Path,
+    manifest_path: Path,
+    pytest_args: list[str],
+    selected_paths: list[str] | None = None,
+) -> _OutcomeProbeResult:
+    shard_file = repo / "selected.txt"
+    outcome_file = repo / "outcomes.json"
+    if selected_paths is None:
+        list_proc = _run_list_shard(repo, manifest_path, "fast-shard", shard_file)
+        assert list_proc.returncode == 0, list_proc.stderr
+        targets = shard_file.read_text(encoding="utf-8").splitlines()
+    else:
+        shard_file.write_text("\n".join(selected_paths) + "\n", encoding="utf-8")
+        targets = selected_paths
+
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(ROOT / "scripts")
+    env["VIP_SHARD_ID"] = "fast-shard"
+    env["VIP_SELECTED_MODULES_FILE"] = str(shard_file)
+    env["VIP_OUTCOME_SUMMARY_FILE"] = str(outcome_file)
+    env["PYTEST_ADDOPTS"] = "-p audit_active_synthetic_ci_manifest"
+    pytest_proc = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-rs", *pytest_args, *targets],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    verify_proc = _run_script(
+        "verify-outcomes",
+        "--repo-root",
+        str(repo),
+        "--manifest",
+        str(manifest_path),
+        "--shard",
+        "fast-shard",
+        "--selected-modules-file",
+        str(shard_file),
+        "--outcomes-file",
+        str(outcome_file),
+        "--pytest-exit-code",
+        str(pytest_proc.returncode),
+    )
+    return _OutcomeProbeResult(pytest_proc.returncode, verify_proc, json.loads(verify_proc.stdout))
+
+
+def _write_outcome_fixture(tmp_path: Path, extra_fast_files: dict[str, str]) -> tuple[Path, Path]:
+    modules = sorted(
+        [
+            *_base_valid_modules(),
+            *[
+                {"test_path": rel, "tier": "linux-synthetic-fast", "shard": "fast-shard"}
+                for rel in extra_fast_files
+            ],
+        ],
+        key=lambda item: item["test_path"],
+    )
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=[*_base_valid_files(), *extra_fast_files],
+        modules=modules,
+    )
+    for rel, body in extra_fast_files.items():
+        (repo / rel).write_text(body, encoding="utf-8")
+    return repo, manifest_path
+
+
+def test_outcome_accounting_separates_module_coverage_from_mixed_test_outcomes(tmp_path: Path) -> None:
+    mixed_body = (
+        "import pytest\n\n"
+        "def test_pass() -> None:\n    assert True\n\n"
+        "@pytest.mark.skip(reason='platform skip')\n"
+        "def test_skip() -> None:\n    assert True\n\n"
+        "@pytest.mark.xfail(reason='known bug')\n"
+        "def test_xfail() -> None:\n    assert False\n\n"
+        "@pytest.mark.xfail(reason='fixed bug', strict=False)\n"
+        "def test_xpass() -> None:\n    assert True\n"
+    )
+    repo, manifest_path = _write_outcome_fixture(tmp_path, {"tests/vip_fvs/unit/test_mixed.py": mixed_body})
+    result = _run_outcome_probe(repo, manifest_path, [])
+    assert result.pytest_rc == 0
+    assert result.verify_proc.returncode == 0, result.verify_proc.stderr
+    assert result.report["ok"] is True
+    assert result.report["module_coverage"]["selected_module_count"] == 2
+    assert result.report["module_coverage"]["omitted_modules"] == []
+    outcomes = result.report["test_outcomes"]
+    assert outcomes["collected"] == 5
+    assert outcomes["passed"] == 2
+    assert outcomes["skipped"] == 1
+    assert outcomes["xfailed"] == 1
+    assert outcomes["xpassed"] == 1
+    assert outcomes["failed"] == 0
+    assert outcomes["errors"] == 0
+    assert outcomes["deselected"] == 0
+
+
+@pytest.mark.parametrize(
+    ("body", "expected_rc", "expected_counts"),
+    [
+        ("def test_boom() -> None:\n    assert False\n", 1, {"failed": 1, "errors": 0, "collection_errors": 0}),
+        (
+            "import pytest\n\n@pytest.fixture\ndef broken():\n    raise RuntimeError('setup')\n\n"
+            "def test_s(broken) -> None:\n    assert True\n",
+            1,
+            {"failed": 0, "errors": 1, "setup_errors": 1, "teardown_errors": 0},
+        ),
+        (
+            "import pytest\n\n@pytest.fixture\ndef bad_td():\n    yield\n    raise RuntimeError('td')\n\n"
+            "def test_t(bad_td) -> None:\n    assert True\n",
+            1,
+            {"passed": 2, "failed": 0, "errors": 1, "teardown_errors": 1, "setup_errors": 0},
+        ),
+        ("def broken_syntax(:\n", 2, {"failed": 0, "errors": 1, "collection_errors": 1}),
+    ],
+    ids=["call_failure", "setup_error", "teardown_error", "collection_error"],
+)
+def test_outcome_accounting_distinguishes_call_failures_from_phase_errors(
+    tmp_path: Path,
+    body: str,
+    expected_rc: int,
+    expected_counts: dict[str, int],
+) -> None:
+    repo, manifest_path = _write_outcome_fixture(tmp_path, {"tests/vip_fvs/unit/test_err.py": body})
+    result = _run_outcome_probe(repo, manifest_path, [])
+    assert result.pytest_rc == expected_rc
+    assert result.verify_proc.returncode == expected_rc
+    assert result.report["ok"] is False
+    for key, value in expected_counts.items():
+        assert result.report["test_outcomes"][key] == value, result.report
+
+
+def test_outcome_accounting_fails_closed_on_unexpected_deselection_and_omission(tmp_path: Path) -> None:
+    repo, manifest_path = _write_outcome_fixture(
+        tmp_path,
+        {"tests/vip_fvs/unit/test_extra.py": "def test_keep() -> None:\n    assert True\n"},
+    )
+    deselected = _run_outcome_probe(repo, manifest_path, ["-k", "test_keep"])
+    assert deselected.pytest_rc == 0
+    assert deselected.verify_proc.returncode == 1
+    assert deselected.report["test_outcomes"]["deselected"] == 1
+    assert "unexpected pytest deselection" in deselected.verify_proc.stderr
+
+    shard_file = repo / "selected_omitted.txt"
+    outcome_file = repo / "outcomes_omitted.json"
+    shard_file.write_text("tests/vip_fvs/unit/test_alpha.py\ntests/vip_fvs/unit/test_extra.py\n", encoding="utf-8")
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(ROOT / "scripts")
+    env["VIP_SHARD_ID"] = "fast-shard"
+    env["VIP_SELECTED_MODULES_FILE"] = str(shard_file)
+    env["VIP_OUTCOME_SUMMARY_FILE"] = str(outcome_file)
+    env["PYTEST_ADDOPTS"] = "-p audit_active_synthetic_ci_manifest"
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "tests/vip_fvs/unit/test_alpha.py"],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0
+    verify = _run_script(
+        "verify-outcomes",
+        "--repo-root",
+        str(repo),
+        "--manifest",
+        str(manifest_path),
+        "--shard",
+        "fast-shard",
+        "--selected-modules-file",
+        str(shard_file),
+        "--outcomes-file",
+        str(outcome_file),
+        "--pytest-exit-code",
+        "0",
+    )
+    assert verify.returncode == 1
+    assert "omitted from pytest execution" in verify.stderr
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        (None, 0, 1, "outcome accounting file not found"),
+        (None, 2, 2, "outcome accounting file not found"),
+        ("{bad json", 0, 1, "malformed outcome accounting JSON"),
+        ('{"schema_version": 1, "module_coverage": {}, "test_outcomes": {}}', 0, 1, "test_outcomes.deselected"),
+    ],
+    ids=["missing_on_pass", "missing_preserves_nonzero", "malformed_json", "incomplete_schema"],
+)
+def test_verify_outcomes_fails_closed_on_missing_or_malformed_accounting(
+    tmp_path: Path,
+    case: tuple[str | None, int, int, str],
+) -> None:
+    raw_content, pytest_rc, expected_rc, expected_err = case
+    repo, manifest_path = _copy_minimal_repo(tmp_path, test_files=_base_valid_files(), modules=_base_valid_modules())
+    shard_file = repo / "selected.txt"
+    shard_file.write_text("tests/vip_fvs/unit/test_alpha.py\n", encoding="utf-8")
+    outcome_file = repo / "outcomes.json"
+    if raw_content is not None:
+        outcome_file.write_text(raw_content, encoding="utf-8")
+    proc = _run_script(
+        "verify-outcomes",
+        "--repo-root",
+        str(repo),
+        "--manifest",
+        str(manifest_path),
+        "--shard",
+        "fast-shard",
+        "--selected-modules-file",
+        str(shard_file),
+        "--outcomes-file",
+        str(outcome_file),
+        "--pytest-exit-code",
+        str(pytest_rc),
+    )
+    assert proc.returncode == expected_rc
+    assert expected_err in proc.stderr

@@ -55,7 +55,7 @@
     },
     "persistent-local-index": {
       "tier": "linux-synthetic-media",
-      "description": "19 torch-free experiments/persistent_local_index/tests modules executed with requirements/ci-synthetic.lock, runner-provided ffmpeg/ffprobe, OPENBLAS_NUM_THREADS=1, and VIP_REQUIRE_FFMPEG=1 (isolated from tests/vip_fvs/ conftest.py)."
+      "description": "Torch-free experiments/persistent_local_index/tests modules executed with requirements/ci-synthetic.lock, runner-provided ffmpeg/ffprobe, OPENBLAS_NUM_THREADS=1, and VIP_REQUIRE_FFMPEG=1 (isolated from tests/vip_fvs/ conftest.py)."
     }
   },
   "dedicated_workflows": {

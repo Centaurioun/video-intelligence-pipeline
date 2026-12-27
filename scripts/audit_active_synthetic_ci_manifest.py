@@ -13,12 +13,16 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from _active_synthetic_ci_manifest_rules import (
+    OUTCOME_SCHEMA_VERSION,
+    REQUIRED_TEST_ROOTS,
     VALID_TIERS,
     check_coverage_and_shards,
     check_header,
@@ -27,10 +31,12 @@ from _active_synthetic_ci_manifest_rules import (
     parse_dedicated_workflows,
     parse_excluded_prefixes,
     parse_shards,
+    validate_outcome_record,
 )
 
 DEFAULT_MANIFEST_REL = "docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json"
 PERSISTENT_INDEX_TESTS_REL = Path("experiments/persistent_local_index/tests")
+_PLUGIN_MODULE = "audit_active_synthetic_ci_manifest"
 
 
 def _is_active_test_file(
@@ -59,16 +65,38 @@ def _discover_root_modules(
 def discover_active_test_modules(
     repo_root: Path,
     excluded_prefixes: tuple[str, ...],
+    required_roots: tuple[str, ...] = REQUIRED_TEST_ROOTS,
 ) -> list[str]:
     """Return sorted POSIX-relative paths of all active non-parked test_*.py files."""
-    tests_dir = repo_root / "tests"
-    if not tests_dir.is_dir():
-        raise FileNotFoundError(f"tests directory not found: {tests_dir}")
+    discovered: list[str] = []
+    for root_rel in required_roots:
+        root_dir = repo_root / root_rel
+        if not root_dir.is_dir():
+            raise FileNotFoundError(f"required test root missing: {root_rel} ({root_dir})")
+        discovered.extend(_discover_root_modules(repo_root, root_dir, excluded_prefixes))
+    return sorted(discovered)
 
-    discovered = _discover_root_modules(repo_root, tests_dir, excluded_prefixes)
-    persistent_index_dir = repo_root / PERSISTENT_INDEX_TESTS_REL
-    if persistent_index_dir.is_dir():
-        discovered.extend(_discover_root_modules(repo_root, persistent_index_dir, excluded_prefixes))
+
+def _discover_required_roots(
+    repo_root: Path,
+    excluded_prefixes: tuple[str, ...],
+    summary: dict[str, Any],
+    errors: list[str],
+) -> list[str]:
+    discovered: list[str] = []
+    for root_rel in REQUIRED_TEST_ROOTS:
+        root_dir = repo_root / root_rel
+        if not root_dir.is_dir():
+            summary["missing_roots"].append(root_rel)
+            errors.append(f"required test root missing: {root_rel} ({root_dir})")
+            continue
+        root_modules = _discover_root_modules(repo_root, root_dir, excluded_prefixes)
+        summary["root_module_counts"][root_rel] = len(root_modules)
+        if not root_modules:
+            summary["empty_roots"].append(root_rel)
+            errors.append(f"required test root is empty (no active test_*.py modules discovered): {root_rel}")
+        else:
+            discovered.extend(root_modules)
     return sorted(discovered)
 
 
@@ -91,6 +119,9 @@ def _initial_summary(manifest_path: Path) -> dict[str, Any]:
         "total_manifest_modules": 0,
         "tier_counts": {tier: 0 for tier in VALID_TIERS},
         "shard_counts": {},
+        "root_module_counts": {},
+        "missing_roots": [],
+        "empty_roots": [],
         "unclassified": [],
         "dangling": [],
     }
@@ -116,10 +147,8 @@ def _audit_loaded_manifest(
         errors.append("modules must be a JSON list")
         return errors, summary, payload
 
-    try:
-        discovered = discover_active_test_modules(repo_root, excluded_prefixes)
-    except FileNotFoundError as exc:
-        errors.append(str(exc))
+    discovered = _discover_required_roots(repo_root, excluded_prefixes, summary, errors)
+    if summary["missing_roots"]:
         return errors, summary, payload
 
     summary["total_discovered"] = len(discovered)
@@ -173,9 +202,8 @@ def list_shard_modules(repo_root: Path, manifest_path: Path, shard_id: str) -> t
     return (missing_errors, []) if missing_errors else ([], paths)
 
 
-def _write_lines_atomically(output_file: Path, lines: list[str]) -> None:
+def _write_text_atomically(output_file: Path, content: str) -> None:
     output_file.parent.mkdir(parents=True, exist_ok=True)
-    content = "\n".join(lines) + "\n"
     fd, tmp_name = tempfile.mkstemp(prefix=".shard-list-", dir=str(output_file.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -184,6 +212,259 @@ def _write_lines_atomically(output_file: Path, lines: list[str]) -> None:
     except BaseException:
         Path(tmp_name).unlink(missing_ok=True)
         raise
+
+
+def _write_lines_atomically(output_file: Path, lines: list[str]) -> None:
+    _write_text_atomically(output_file, "\n".join(lines) + "\n")
+
+
+@dataclass(frozen=True)
+class _OutcomeContext:
+    shard_id: str
+    selected_modules: list[str]
+    repo_root: Path
+
+
+def _strip_plugin_tokens(tokens: list[str]) -> list[str]:
+    cleaned: list[str] = []
+    idx = 0
+    while idx < len(tokens):
+        token = tokens[idx]
+        if token == "-p" and idx + 1 < len(tokens) and tokens[idx + 1] == _PLUGIN_MODULE:
+            idx += 2
+            continue
+        if token != f"-p{_PLUGIN_MODULE}":
+            cleaned.append(token)
+        idx += 1
+    return cleaned
+
+
+def _clean_pytest_addopts_env() -> None:
+    raw = os.environ.get("PYTEST_ADDOPTS")
+    if not raw:
+        return
+    try:
+        cleaned = _strip_plugin_tokens(shlex.split(raw))
+    except ValueError:
+        return
+    if cleaned:
+        os.environ["PYTEST_ADDOPTS"] = shlex.join(cleaned)
+    else:
+        os.environ.pop("PYTEST_ADDOPTS", None)
+
+
+def _read_selected_modules_file(path: Path) -> tuple[list[str], list[str]]:
+    if not path.is_file():
+        return [], [f"selected modules file not found: {path}"]
+    try:
+        lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    except OSError as exc:
+        return [], [f"failed to read selected modules file: {exc}"]
+    if not lines:
+        return [], [f"selected modules file is empty: {path}"]
+    return lines, []
+
+
+def _rel_module_path(repo_root: Path, raw_path: Path | str | None) -> str | None:
+    if raw_path is None:
+        return None
+    candidate = Path(str(raw_path)).resolve()
+    if candidate.suffix != ".py":
+        return None
+    for base in (repo_root, Path.cwd().resolve()):
+        try:
+            return candidate.relative_to(base).as_posix()
+        except ValueError:
+            continue
+    return None
+
+
+def _empty_outcome_counts() -> dict[str, int]:
+    return {
+        "passed": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "failed": 0,
+        "collection_errors": 0,
+        "setup_errors": 0,
+        "teardown_errors": 0,
+        "deselected": 0,
+    }
+
+
+class _OutcomeAccountingPlugin:
+    """Native pytest plugin recording module coverage separately from test outcomes."""
+
+    def __init__(self, summary_file: Path, ctx: _OutcomeContext) -> None:
+        self.summary_file = summary_file
+        self.ctx = ctx
+        self.collected_items = 0
+        self.counts = _empty_outcome_counts()
+        self.collected_modules: set[str] = set()
+        self.reported_modules: set[str] = set()
+
+    def pytest_deselected(self, items: list[Any]) -> None:
+        self.counts["deselected"] += len(items)
+
+    def pytest_collection_finish(self, session: Any) -> None:
+        self.collected_items = len(session.items)
+        for item in session.items:
+            rel = _rel_module_path(self.ctx.repo_root, getattr(item, "path", None))
+            if rel is not None:
+                self.collected_modules.add(rel)
+
+    def pytest_collectreport(self, report: Any) -> None:
+        if report.failed:
+            self.counts["collection_errors"] += 1
+        elif report.skipped:
+            key = "xfailed" if getattr(report, "wasxfail", None) else "skipped"
+            self.counts[key] += 1
+        else:
+            return
+        raw = getattr(report, "fspath", None) or str(report.nodeid).split("::", maxsplit=1)[0]
+        rel = _rel_module_path(self.ctx.repo_root, raw)
+        if rel is not None:
+            self.reported_modules.add(rel)
+
+    def _record_call_report(self, report: Any, wasxfail: bool) -> None:
+        if report.failed:
+            self.counts["failed"] += 1
+        elif report.skipped:
+            self.counts["xfailed" if wasxfail else "skipped"] += 1
+        elif report.passed:
+            self.counts["xpassed" if wasxfail else "passed"] += 1
+
+    def _record_setup_report(self, report: Any, wasxfail: bool) -> None:
+        if report.failed:
+            self.counts["setup_errors"] += 1
+        elif report.skipped:
+            self.counts["xfailed" if wasxfail else "skipped"] += 1
+
+    def pytest_runtest_logreport(self, report: Any) -> None:
+        wasxfail = bool(getattr(report, "wasxfail", None))
+        if report.when == "call":
+            self._record_call_report(report, wasxfail)
+        elif report.when == "setup":
+            self._record_setup_report(report, wasxfail)
+        elif report.when == "teardown" and report.failed:
+            self.counts["teardown_errors"] += 1
+
+    def _build_payload(self, exitstatus: int) -> dict[str, Any]:
+        observed = self.collected_modules | self.reported_modules
+        omitted = [path for path in self.ctx.selected_modules if path not in observed]
+        phase_errors = (
+            self.counts["collection_errors"] + self.counts["setup_errors"] + self.counts["teardown_errors"]
+        )
+        return {
+            "schema_version": OUTCOME_SCHEMA_VERSION,
+            "module_coverage": {
+                "shard_id": self.ctx.shard_id,
+                "selected_modules": self.ctx.selected_modules,
+                "selected_module_count": len(self.ctx.selected_modules),
+                "collected_modules": sorted(self.collected_modules),
+                "collected_module_count": len(self.collected_modules),
+                "reported_modules": sorted(self.reported_modules),
+                "omitted_modules": omitted,
+            },
+            "test_outcomes": {
+                "collected": self.collected_items + self.counts["deselected"],
+                "passed": self.counts["passed"],
+                "skipped": self.counts["skipped"],
+                "xfailed": self.counts["xfailed"],
+                "xpassed": self.counts["xpassed"],
+                "failed": self.counts["failed"],
+                "errors": phase_errors,
+                "collection_errors": self.counts["collection_errors"],
+                "setup_errors": self.counts["setup_errors"],
+                "teardown_errors": self.counts["teardown_errors"],
+                "deselected": self.counts["deselected"],
+                "pytest_exit_code": exitstatus,
+            },
+        }
+
+    def pytest_sessionfinish(self, session: Any, exitstatus: int) -> None:
+        payload = self._build_payload(int(exitstatus))
+        _write_text_atomically(self.summary_file, json.dumps(payload, indent=2, sort_keys=True) + "\n")
+
+
+def pytest_configure(config: Any) -> None:
+    """Register shard outcome accounting when invoked via -p with VIP_OUTCOME_SUMMARY_FILE."""
+    _clean_pytest_addopts_env()
+    summary_raw = os.environ.pop("VIP_OUTCOME_SUMMARY_FILE", "").strip()
+    selected_raw = os.environ.pop("VIP_SELECTED_MODULES_FILE", "").strip()
+    shard_id = os.environ.pop("VIP_SHARD_ID", "").strip()
+    if not summary_raw:
+        return
+    selected_modules: list[str] = []
+    if selected_raw:
+        selected_modules, _ = _read_selected_modules_file(Path(selected_raw))
+    repo_root = Path(str(getattr(config, "rootpath", Path.cwd()))).resolve()
+    ctx = _OutcomeContext(shard_id=shard_id, selected_modules=selected_modules, repo_root=repo_root)
+    config.pluginmanager.register(_OutcomeAccountingPlugin(Path(summary_raw), ctx), name="vip_shard_outcome_accounting")
+
+
+@dataclass(frozen=True)
+class OutcomeVerifyRequest:
+    repo_root: Path
+    manifest_path: Path
+    shard_id: str
+    selected_modules_file: Path
+    outcomes_file: Path
+    pytest_exit_code: int
+
+
+def _load_outcome_json(outcomes_file: Path) -> tuple[Any | None, list[str]]:
+    if not outcomes_file.is_file():
+        return None, [f"outcome accounting file not found: {outcomes_file}"]
+    try:
+        raw = outcomes_file.read_text(encoding="utf-8")
+    except OSError as exc:
+        return None, [f"failed to read outcome accounting file: {exc}"]
+    if not raw.strip():
+        return None, [f"outcome accounting file is empty: {outcomes_file}"]
+    try:
+        return json.loads(raw), []
+    except json.JSONDecodeError as exc:
+        return None, [f"malformed outcome accounting JSON: {exc}"]
+
+
+def verify_shard_outcomes(req: OutcomeVerifyRequest) -> tuple[list[str], dict[str, Any]]:
+    """Validate pytest outcome accounting fail-closed alongside manifest audit status."""
+    errors: list[str] = []
+    manifest_errors, manifest_summary = audit_manifest(req.repo_root, req.manifest_path)
+    errors.extend(manifest_errors)
+    selected_modules, sel_errors = _read_selected_modules_file(req.selected_modules_file)
+    errors.extend(sel_errors)
+    record, load_errors = _load_outcome_json(req.outcomes_file)
+    errors.extend(load_errors)
+    if record is not None and not sel_errors:
+        errors.extend(validate_outcome_record(record, req.shard_id, selected_modules, req.pytest_exit_code))
+    report = {
+        "ok": req.pytest_exit_code == 0 and not errors,
+        "shard_id": req.shard_id,
+        "pytest_exit_code": req.pytest_exit_code,
+        "module_coverage": record.get("module_coverage") if isinstance(record, dict) else None,
+        "test_outcomes": record.get("test_outcomes") if isinstance(record, dict) else None,
+        "manifest_audit": {
+            "unclassified_modules": manifest_summary["unclassified"],
+            "dangling_modules": manifest_summary["dangling"],
+            "missing_roots": manifest_summary["missing_roots"],
+            "empty_roots": manifest_summary["empty_roots"],
+        },
+        "errors": errors,
+    }
+    return errors, report
+
+
+def _run_verify_outcomes_cli(req: OutcomeVerifyRequest) -> int:
+    errors, report = verify_shard_outcomes(req)
+    print(json.dumps(report, indent=2, sort_keys=True))
+    if errors:
+        _emit_stderr_lines(errors, prefix="ERROR: ")
+    if req.pytest_exit_code != 0:
+        return req.pytest_exit_code
+    return 1 if errors else 0
 
 
 def _emit_stderr_lines(lines: list[str], prefix: str = "") -> None:
@@ -245,6 +526,14 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Atomically write validated shard paths to this file instead of stdout.",
     )
+
+    p_verify = sub.add_parser("verify-outcomes", help="Validate pytest outcome accounting fail-closed.")
+    p_verify.add_argument("--repo-root", type=Path, default=Path("."))
+    p_verify.add_argument("--manifest", type=Path, default=None)
+    p_verify.add_argument("--shard", required=True, help="Shard identifier declared in manifest.shards.")
+    p_verify.add_argument("--selected-modules-file", type=Path, required=True)
+    p_verify.add_argument("--outcomes-file", type=Path, required=True)
+    p_verify.add_argument("--pytest-exit-code", type=int, required=True)
     return parser
 
 
@@ -254,7 +543,17 @@ def main(argv: list[str] | None = None) -> int:
     manifest_path = args.manifest.resolve() if args.manifest is not None else (repo_root / DEFAULT_MANIFEST_REL)
     if args.command == "audit":
         return _run_audit_cli(repo_root, manifest_path, args.json)
-    return _run_list_shard_cli(repo_root, manifest_path, args.shard, args.output_file)
+    if args.command == "list-shard":
+        return _run_list_shard_cli(repo_root, manifest_path, args.shard, args.output_file)
+    req = OutcomeVerifyRequest(
+        repo_root=repo_root,
+        manifest_path=manifest_path,
+        shard_id=args.shard,
+        selected_modules_file=args.selected_modules_file.resolve(),
+        outcomes_file=args.outcomes_file.resolve(),
+        pytest_exit_code=args.pytest_exit_code,
+    )
+    return _run_verify_outcomes_cli(req)
 
 
 if __name__ == "__main__":
