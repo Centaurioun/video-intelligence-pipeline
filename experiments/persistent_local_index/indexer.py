@@ -35,6 +35,7 @@ import uuid
 from contextlib import closing, contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -364,6 +365,35 @@ def _validate_v2_source_embedder(
         raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
 
 
+def _commit_location_and_supersede(
+    conn, observation: _LocatorObservation, source_sha256: str
+) -> None:
+    _upsert_location(conn, observation)
+    _supersede_unreferenced_objects(conn, source_sha256)
+
+
+def _stage_frame_thumbnails(
+    frames: Sequence[Any], thumbs_dir: Path
+) -> tuple[list[Path], list[PersistedSample]]:
+    thumbnail_paths: list[Path] = []
+    samples: list[PersistedSample] = []
+    for index, frame in enumerate(frames):
+        thumbnail = thumbs_dir / f"{index:06d}.jpg"
+        make_thumbnail(frame.image_path, thumbnail)
+        thumbnail_paths.append(thumbnail)
+        samples.append(
+            PersistedSample(
+                pts=frame.pts,
+                timebase_num=frame.timebase_num,
+                timebase_den=frame.timebase_den,
+                pts_time=frame.pts_time,
+                timestamp_human=frame.timestamp_human,
+                thumbnail_stage_path=thumbnail,
+            )
+        )
+    return thumbnail_paths, samples
+
+
 @dataclass(frozen=True)
 class _SourceIndexContext:
     video: Path
@@ -429,8 +459,7 @@ def _try_reuse_complete_source(
         _revalidate_complete_reuse_locator(obs, initial_fingerprint)
         if ctx.spec.schema_version != 2 or not unchanged:
             with conn:
-                _upsert_location(conn, obs)
-                _supersede_unreferenced_objects(conn, sha256)
+                _commit_location_and_supersede(conn, obs, sha256)
         return SourceIndexResult(
             str(ctx.video), sha256, disposition, int(existing["row_start"]), int(existing["row_end"]), None
         )
@@ -446,16 +475,7 @@ def _index_new_source(
     frames = sample_one_pass(staged.snapshot, ctx.spec.sampling_interval_seconds, staging / "frames")
     if not frames:
         raise ValueError("NO_SAMPLES")
-    thumbnail_paths: list[Path] = []
-    samples: list[PersistedSample] = []
-    for index, frame in enumerate(frames):
-        thumbnail = staging / "thumbs" / f"{index:06d}.jpg"
-        make_thumbnail(frame.image_path, thumbnail)
-        thumbnail_paths.append(thumbnail)
-        samples.append(PersistedSample(
-            pts=frame.pts, timebase_num=frame.timebase_num, timebase_den=frame.timebase_den,
-            pts_time=frame.pts_time, timestamp_human=frame.timestamp_human, thumbnail_stage_path=thumbnail,
-        ))
+    thumbnail_paths, samples = _stage_frame_thumbnails(frames, staging / "thumbs")
     vectors = np.asarray(resolved_embedder([f.image_path for f in frames]))
     sha256 = staged.observation.source_sha256
     conn = connect_db(ctx.generation, _v2_write_permit=ctx.v2_permit)
@@ -464,14 +484,21 @@ def _index_new_source(
         _mark_in_progress(conn, staged.snapshot, sha256, stream)
         reconcile_vector_tail(ctx.generation, conn, ctx.row_width_bytes, _v2_write_permit=ctx.v2_permit)
         row_start, row_end = append_source_segment(
-            ctx.generation, conn, source_sha256=sha256,
-            source_metadata=_source_metadata(staged.snapshot, stream), samples=samples,
-            normalized_vectors=vectors, expected_dim=ctx.spec.space.embedding_dim,
-            stream_index=stream.stream_index, _v2_write_permit=ctx.v2_permit,
+            ctx.generation,
+            conn,
+            source_sha256=sha256,
+            source_metadata=_source_metadata(staged.snapshot, stream),
+            samples=samples,
+            normalized_vectors=vectors,
+            expected_dim=ctx.spec.space.embedding_dim,
+            stream_index=stream.stream_index,
+            on_commit=partial(
+                _commit_location_and_supersede,
+                observation=staged.observation,
+                source_sha256=sha256,
+            ),
+            _v2_write_permit=ctx.v2_permit,
         )
-        with conn:
-            _upsert_location(conn, staged.observation)
-            _supersede_unreferenced_objects(conn, sha256)
     finally:
         conn.close()
     _publish_thumbnails(ctx.generation, row_start, thumbnail_paths)
