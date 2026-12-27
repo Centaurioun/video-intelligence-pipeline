@@ -15,7 +15,7 @@
     "tests/gate3/"
   ],
   "out_of_scope_roots": {
-    "experiments/persistent_local_index/tests/": "Separate experimental test root with optional torch/mps/ffmpeg dependencies outside requirements/ci-synthetic.lock and conftest.py isolation from tests/vip_fvs/."
+    "experiments/persistent_local_index/tests/": "Separate experimental test root isolated from tests/ discovery; enforced at directory level by .github/workflows/persistent-local-index-synthetic.yml under requirements/ci-synthetic.lock and VIP_REQUIRE_FFMPEG=1."
   },
   "tiers": {
     "linux-synthetic-fast": {

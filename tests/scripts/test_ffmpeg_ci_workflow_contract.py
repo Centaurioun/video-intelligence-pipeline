@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[2]
 ACTION_PATH = ROOT / ".github/actions/ensure-ffmpeg/action.yml"
 VIP_WORKFLOW_PATH = ROOT / ".github/workflows/vip-mega-goal-synthetic.yml"
 GATE0_WORKFLOW_PATH = ROOT / ".github/workflows/gate0-broad-synthetic-regressions.yml"
+PERSISTENT_LOCAL_INDEX_WORKFLOW_PATH = (
+    ROOT / ".github/workflows/persistent-local-index-synthetic.yml"
+)
 FORBIDDEN_TOKENS = ("continue-on-error", "xfail", "if [ -f", "|| true", "--ignore=")
 FFPROBE_REAL_TEST = (
     "tests/gate0/media/test_bounded_process.py"
@@ -121,8 +124,16 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
                 "python -m pytest -q -rs tests/gate0",
             ),
         ),
+        (
+            PERSISTENT_LOCAL_INDEX_WORKFLOW_PATH,
+            (
+                "requirements/ci-synthetic.lock",
+                "PYTHONPATH: src:experiments:scripts",
+                "python -m pytest -q -rs experiments/persistent_local_index/tests",
+            ),
+        ),
     ],
-    ids=("vip-mega-goal", "gate0-broad"),
+    ids=("vip-mega-goal", "gate0-broad", "persistent-local-index"),
 )
 def test_workflow_provisions_ffmpeg_and_enforces_skip_guard(
     workflow_path: Path,

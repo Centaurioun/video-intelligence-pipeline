@@ -166,7 +166,23 @@ def test_l2_normalize_rejects_empty():
 # --- text contract ---------------------------------------------------------
 
 
-def test_text_embedding_requests_max_length_padding():
+def _install_fake_torch(monkeypatch) -> None:
+    from contextlib import nullcontext
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(
+        sys.modules,
+        "torch",
+        SimpleNamespace(
+            inference_mode=nullcontext,
+            device=lambda dev: dev,
+        ),
+    )
+
+
+def test_text_embedding_requests_max_length_padding(monkeypatch):
+    _install_fake_torch(monkeypatch)
     session = _session()
     embed_texts(session, ["a line of ballet students in a studio"])
     calls = session.adapter.processor.calls
@@ -177,7 +193,8 @@ def test_text_embedding_requests_max_length_padding():
     )
 
 
-def test_text_embedding_returns_normalized_float32_matrix():
+def test_text_embedding_returns_normalized_float32_matrix(monkeypatch):
+    _install_fake_torch(monkeypatch)
     session = _session(value=2.0)
     out = embed_texts(session, ["one", "two"])
     assert out.dtype == np.float32
@@ -193,9 +210,10 @@ def test_text_embedding_empty_sequence_is_rejected():
 # --- image contract --------------------------------------------------------
 
 
-def test_image_embedding_returns_normalized_matrix(tmp_path: Path):
+def test_image_embedding_returns_normalized_matrix(monkeypatch, tmp_path: Path):
     from PIL import Image
 
+    _install_fake_torch(monkeypatch)
     paths = []
     for i in range(3):
         p = tmp_path / f"i{i}.png"
@@ -208,9 +226,10 @@ def test_image_embedding_returns_normalized_matrix(tmp_path: Path):
     np.testing.assert_allclose(np.linalg.norm(out, axis=1), [1.0, 1.0, 1.0], rtol=1e-6)
 
 
-def test_image_embedding_batches_do_not_change_row_order(tmp_path: Path):
+def test_image_embedding_batches_do_not_change_row_order(monkeypatch, tmp_path: Path):
     from PIL import Image
 
+    _install_fake_torch(monkeypatch)
     paths = []
     for i in range(5):
         p = tmp_path / f"i{i}.png"
@@ -292,6 +311,7 @@ def test_load_session_moves_model_to_requested_device(monkeypatch, tmp_path: Pat
             self.model = _Model()
             self.device = "cpu"
 
+    _install_fake_torch(monkeypatch)
     monkeypatch.setattr(embedding, "_mps_available", lambda: True)
     monkeypatch.setattr(embedding, "_load_adapter", lambda *a, **k: _Adapter())
     session = load_session(tmp_path, digest, device="mps")
