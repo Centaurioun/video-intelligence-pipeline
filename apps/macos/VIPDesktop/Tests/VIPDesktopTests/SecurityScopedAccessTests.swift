@@ -605,4 +605,155 @@ final class SecurityScopedAccessTests: XCTestCase {
             .authorized(path: tempKey)
         )
     }
+
+    @MainActor
+    func testPersonalLibraryReauthorizationPreservesPriorBindingOnRefusedRelinkAndRetriesSuccessfully() async throws {
+        let codec = MockBookmarkCodec()
+        let accessor = MockResourceAccessor()
+        let suiteName = "org.centaurioun.vip.f12.relink.refused.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let seedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let priorURL = URL(fileURLWithPath: "/private/tmp/f12-prior-lib-1", isDirectory: true)
+        let priorData = try seedStore.saveBookmark(for: priorURL, slot: .personalLibrary("lib-1"))
+
+        let child = StubSandboxBridgeChild()
+        // 1st attempt: bridge refuses relink for wrong folder.
+        child.enqueueResponse(
+            ["status": "ERROR", "error_code": "RELINK_REFUSED"],
+            envelopeStatus: "ERROR"
+        )
+        // 2nd attempt (retry): bridge accepts relink and returns valid status.
+        child.enqueueResponse([
+            "status": "OK",
+            "library_id": "lib-1",
+        ])
+        child.enqueueResponse([
+            "status": "OK",
+            "library_id": "lib-1",
+            "state": "IDLE",
+            "completed": 0,
+            "total": 0,
+            "coverage": "UNPUBLISHED",
+            "availability": "AVAILABLE",
+            "can_index": true,
+        ])
+
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let accessManager = SecurityScopedAccessManager(accessor: accessor)
+        let model = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences", "--workspace-root", "/private/tmp/f12-ws"],
+            bridge: PythonBridge(controller: child),
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: store,
+            accessManager: accessManager,
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+
+        // Prior binding is active; enqueue lib-1 ahead of lib-2 in FIFO queue.
+        XCTAssertEqual(model.slotStates[.personalLibrary("lib-1")], .authorized(path: priorURL.standardizedFileURL.path))
+        XCTAssertTrue(model.authorizedBookmarkURLs().contains(priorURL))
+        model.enqueueReauthorizationPrompt(slot: .personalLibrary("lib-1"), message: "Folder moved.")
+        model.enqueueReauthorizationPrompt(slot: .personalLibrary("lib-2"), message: "Second library.")
+
+        let refusedURL = URL(fileURLWithPath: "/private/tmp/f12-wrong-folder", isDirectory: true)
+        var relinkCallbackCount = 0
+        let firstAttemptOK = await model.reauthorizePersonalLibrary("lib-1", url: refusedURL) { _ in
+            relinkCallbackCount += 1
+        }
+
+        XCTAssertFalse(firstAttemptOK)
+        XCTAssertEqual(relinkCallbackCount, 0)
+        // Prior durable and in-memory bindings must remain intact.
+        XCTAssertEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), priorData)
+        XCTAssertEqual(store.state(for: .personalLibrary("lib-1")), .authorized(path: priorURL.standardizedFileURL.path))
+        XCTAssertEqual(model.slotStates[.personalLibrary("lib-1")], .authorized(path: priorURL.standardizedFileURL.path))
+        XCTAssertTrue(model.authorizedBookmarkURLs().contains(priorURL))
+        XCTAssertFalse(model.authorizedBookmarkURLs().contains(refusedURL))
+        XCTAssertEqual(accessManager.activeCount(for: refusedURL), 0)
+        // Prompt remains at head of FIFO queue with failure message and is retryable.
+        XCTAssertEqual(model.reauthorizationPromptQueue.map(\.slot), [.personalLibrary("lib-1"), .personalLibrary("lib-2")])
+        XCTAssertTrue(model.reauthorizationPrompt?.message.contains("RELINK_REFUSED") == true)
+        XCTAssertFalse(model.isReauthorizing)
+
+        // Retry with the valid replacement folder succeeds, commits binding, refreshes status, and advances FIFO queue.
+        let retryURL = URL(fileURLWithPath: "/private/tmp/f12-valid-lib-1", isDirectory: true)
+        var refreshedAvailability: String?
+        let retryOK = await model.reauthorizePersonalLibrary("lib-1", url: retryURL) { refreshed in
+            relinkCallbackCount += 1
+            refreshedAvailability = refreshed.availability
+        }
+
+        XCTAssertTrue(retryOK)
+        XCTAssertEqual(relinkCallbackCount, 1)
+        XCTAssertEqual(refreshedAvailability, "AVAILABLE")
+        XCTAssertNotEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), priorData)
+        XCTAssertEqual(store.state(for: .personalLibrary("lib-1")), .authorized(path: retryURL.standardizedFileURL.path))
+        XCTAssertEqual(model.slotStates[.personalLibrary("lib-1")], .authorized(path: retryURL.standardizedFileURL.path))
+        XCTAssertTrue(model.authorizedBookmarkURLs().contains(retryURL))
+        XCTAssertFalse(model.authorizedBookmarkURLs().contains(priorURL))
+        XCTAssertEqual(model.reauthorizationPrompt?.slot, .personalLibrary("lib-2"))
+
+        let requests = child.recordedRequestList()
+        XCTAssertEqual(requests.count, 3)
+        XCTAssertEqual(requests[0]["operation"] as? String, "library_relink")
+        XCTAssertEqual((requests[0]["arguments"] as? [String: Any])?["path"] as? String, refusedURL.path)
+        XCTAssertEqual(requests[1]["operation"] as? String, "library_relink")
+        XCTAssertEqual((requests[1]["arguments"] as? [String: Any])?["path"] as? String, retryURL.path)
+        XCTAssertEqual(requests[2]["operation"] as? String, "library_status")
+    }
+
+    @MainActor
+    func testPersonalLibraryReauthorizationDistinguishesPostRelinkStatusRefreshFailure() async throws {
+        let codec = MockBookmarkCodec()
+        let suiteName = "org.centaurioun.vip.f12.relink.statusfail.\(UUID().uuidString)"
+        defer { cleanupIsolatedSuite(suiteName) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+
+        let seedStore = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let priorURL = URL(fileURLWithPath: "/private/tmp/f12-prior-statusfail-lib-1", isDirectory: true)
+        let priorData = try seedStore.saveBookmark(for: priorURL, slot: .personalLibrary("lib-1"))
+
+        let child = StubSandboxBridgeChild()
+        child.enqueueResponse([
+            "status": "OK",
+            "library_id": "lib-1",
+        ])
+        child.enqueueResponse(
+            ["status": "ERROR", "error_code": "STATUS_UNAVAILABLE"],
+            envelopeStatus: "ERROR"
+        )
+
+        let store = SecurityScopedBookmarkStore(defaults: defaults, codec: codec)
+        let model = DiscoveryModel(
+            launcherArguments: ["--ephemeral-preferences", "--workspace-root", "/private/tmp/f12-ws"],
+            bridge: PythonBridge(controller: child),
+            workspacePreferenceDefaults: nil,
+            bookmarkStore: store,
+            accessManager: SecurityScopedAccessManager(accessor: MockResourceAccessor()),
+            openPanelPresenter: MockOpenPanelPresenter()
+        )
+        model.enqueueReauthorizationPrompt(slot: .personalLibrary("lib-1"), message: "Folder moved.")
+        model.enqueueReauthorizationPrompt(slot: .personalLibrary("lib-2"), message: "Second library.")
+
+        let replacementURL = URL(fileURLWithPath: "/private/tmp/f12-new-statusfail-lib-1", isDirectory: true)
+        var relinkCallbackInvoked = false
+        let ok = await model.reauthorizePersonalLibrary("lib-1", url: replacementURL) { _ in
+            relinkCallbackInvoked = true
+        }
+
+        // Relink succeeded so the replacement binding is committed and FIFO queue advances,
+        // while status clearly reports the post-relink status-refresh failure.
+        XCTAssertTrue(ok)
+        XCTAssertFalse(relinkCallbackInvoked)
+        XCTAssertNotEqual(store.rawBookmarkData(for: .personalLibrary("lib-1")), priorData)
+        XCTAssertEqual(store.state(for: .personalLibrary("lib-1")), .authorized(path: replacementURL.standardizedFileURL.path))
+        XCTAssertEqual(model.slotStates[.personalLibrary("lib-1")], .authorized(path: replacementURL.standardizedFileURL.path))
+        XCTAssertTrue(model.authorizedBookmarkURLs().contains(replacementURL))
+        XCTAssertEqual(model.reauthorizationPrompt?.slot, .personalLibrary("lib-2"))
+        XCTAssertTrue(model.status.contains("relinked"))
+        XCTAssertTrue(model.status.contains("status refresh failed"))
+        XCTAssertTrue(model.status.contains("STATUS_UNAVAILABLE"))
+    }
 }

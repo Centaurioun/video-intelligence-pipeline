@@ -2994,30 +2994,50 @@ final class DiscoveryModel: ObservableObject {
         let slot = SecurityScopedBookmarkSlot.personalLibrary(id)
         isReauthorizing = true
         defer { isReauthorizing = false }
-        guard authorizePersonalLibraryURL(url, libraryID: id, advancePromptQueue: false) else {
+
+        let stagedBookmarkData: Data
+        do {
+            stagedBookmarkData = try bookmarkStore.createStagedBookmarkData(for: url)
+        } catch {
             let reason = "Could not persist access for \(slot.displayName)."
             enqueueReauthorizationPrompt(slot: slot, message: reason)
             status = reason
             return false
         }
+
+        let stagedAccessLease = accessManager.acquire(url: url, requireAccess: false)
+        defer { stagedAccessLease?.release() }
+
         do {
             _ = try await manageLibrary(.library_relink, [
                 "library_id": id,
                 "path": url.path,
             ])
-            let refreshedStatus = try await manageLibrary(.library_status, [
-                "library_id": id,
-            ])
-            try refreshedStatus.validateStatus(for: id)
-            onRelinked?(refreshedStatus)
-            completeReauthorizationPrompt(for: slot)
-            status = "Reauthorized \(slot.displayName): \(url.lastPathComponent)"
-            return true
         } catch {
             let failureMessage = personalLibraryErrorMessage(error)
             enqueueReauthorizationPrompt(slot: slot, message: failureMessage)
             status = failureMessage
             return false
+        }
+
+        bookmarkStore.commitStagedBookmarkData(stagedBookmarkData, for: url, slot: slot)
+        resolvedBookmarkURLs[slot] = url
+        slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
+        ensureBridgeAccessLease()
+        completeReauthorizationPrompt(for: slot)
+
+        do {
+            let refreshedStatus = try await manageLibrary(.library_status, [
+                "library_id": id,
+            ])
+            try refreshedStatus.validateStatus(for: id)
+            onRelinked?(refreshedStatus)
+            status = "Reauthorized \(slot.displayName): \(url.lastPathComponent)"
+            return true
+        } catch {
+            let refreshMessage = personalLibraryErrorMessage(error)
+            status = "Reauthorized and relinked \(slot.displayName), but status refresh failed: \(refreshMessage)"
+            return true
         }
     }
 
