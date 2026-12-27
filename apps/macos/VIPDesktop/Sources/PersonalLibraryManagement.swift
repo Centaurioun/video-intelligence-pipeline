@@ -748,6 +748,26 @@ struct PersonalLibraryManagementView: View {
                minHeight: WorkspacePresentation.minimumWindowHeight)
         .background(Color(nsColor: .windowBackgroundColor))
         .preferredColorScheme(model.workspacePresentation.appearance.colorScheme)
+        .onChange(of: libraryModel.detail?.generation) { _, generation in
+            guard let detail = libraryModel.detail, let library = detail.library_id,
+                  library == libraryModel.selection,
+                  presentationState.discardObsoleteResults(library: library, generation: generation) else { return }
+            player?.pause()
+            player = nil
+            playbackAccessLease?.release()
+            playbackAccessLease = nil
+            showsFocus = false
+            if !browsingSourceWindows {
+                cancelPreviewWork()
+                previewCache.clear()
+                previewStates = [:]
+            }
+            if libraryModel.message.isEmpty {
+                libraryModel.message = generation == nil
+                    ? "The previous index is unavailable. Check Index & System."
+                    : "The index changed. Search again to see current results."
+            }
+        }
         .onChange(of: destination) { _, target in
             presentationState.invalidatePlayback()
             player?.pause()

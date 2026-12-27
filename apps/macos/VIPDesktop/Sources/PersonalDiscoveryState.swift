@@ -40,6 +40,14 @@ struct PersonalDiscoveryState {
         selectedHit = nil
     }
 
+    mutating func discardObsoleteResults(library: String, generation: String?) -> Bool {
+        guard self.library == library, let displayed = self.generation, displayed != generation else {
+            return false
+        }
+        invalidate()
+        return true
+    }
+
     mutating func beginSearch() -> SearchToken {
         invalidate()
         return SearchToken(library: library, query: query, revision: revision)

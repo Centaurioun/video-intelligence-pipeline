@@ -184,3 +184,25 @@ extension PersonalDiscoveryStateTests {
         XCTAssertNotEqual(next, state.playbackContext)
     }
 }
+
+extension PersonalDiscoveryStateTests {
+    func testGenerationRefreshClearsOldResultsButKeepsSearchText() throws {
+        var state = PersonalDiscoveryState()
+        state.selectLibrary("library")
+        state.setQuery("dance")
+        let token = state.beginSearch()
+        let row = try hit()
+        XCTAssertTrue(state.accept(token, generation: "original", hits: [row]))
+        XCTAssertFalse(state.discardObsoleteResults(library: "other", generation: "new"))
+        XCTAssertFalse(state.discardObsoleteResults(library: "library", generation: "original"))
+        XCTAssertEqual(state.selectedHit, row.id)
+        XCTAssertTrue(state.discardObsoleteResults(library: "library", generation: "new"))
+        XCTAssertNil(state.selectedHit)
+        XCTAssertTrue(state.hits.isEmpty)
+        XCTAssertEqual(state.query, "dance")
+        XCTAssertFalse(state.accept(token, generation: "original", hits: [row]))
+        let next = state.beginSearch()
+        XCTAssertTrue(state.accept(next, generation: "new", hits: [row]))
+        XCTAssertTrue(state.discardObsoleteResults(library: "library", generation: nil))
+    }
+}
