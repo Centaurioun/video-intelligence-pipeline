@@ -83,6 +83,43 @@ struct PersonalLocalPlaybackResponse: Decodable, Equatable {
     let source_locator: String?
     let playback_identity_continuity: String?
     let error_code: String?
+    let source_pts: Int?
+    let stream_start_pts: Int?
+    let relative_pts: Int?
+    let timebase_num: Int?
+    let timebase_den: Int?
+
+    init(
+        status: String,
+        availability: String?,
+        occurrence_id: String?,
+        occurrence_identity_state: String?,
+        custody_state: String?,
+        source_revision_id: String?,
+        source_locator: String?,
+        playback_identity_continuity: String?,
+        error_code: String?,
+        source_pts: Int? = nil,
+        stream_start_pts: Int? = nil,
+        relative_pts: Int? = nil,
+        timebase_num: Int? = nil,
+        timebase_den: Int? = nil
+    ) {
+        self.status = status
+        self.availability = availability
+        self.occurrence_id = occurrence_id
+        self.occurrence_identity_state = occurrence_identity_state
+        self.custody_state = custody_state
+        self.source_revision_id = source_revision_id
+        self.source_locator = source_locator
+        self.playback_identity_continuity = playback_identity_continuity
+        self.error_code = error_code
+        self.source_pts = source_pts
+        self.stream_start_pts = stream_start_pts
+        self.relative_pts = relative_pts
+        self.timebase_num = timebase_num
+        self.timebase_den = timebase_den
+    }
 }
 
 @MainActor

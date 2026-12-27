@@ -854,11 +854,39 @@ func decodePersonalLocalPlaybackResponse(
           let locator = response.source_locator, locator.hasPrefix("/") else {
         throw BridgeError.invalidPayload
     }
+    let optionalTiming: [Int?] = [
+        response.source_pts, response.stream_start_pts, response.relative_pts,
+        response.timebase_num, response.timebase_den,
+    ]
+    if optionalTiming.contains(where: { $0 != nil }) {
+        guard let sourcePTS = response.source_pts,
+              let streamStartPTS = response.stream_start_pts,
+              let relativePTS = response.relative_pts,
+              let timebaseNum = response.timebase_num,
+              let timebaseDen = response.timebase_den,
+              timebaseNum > 0, timebaseDen > 0, relativePTS >= 0 else {
+            throw BridgeError.invalidPayload
+        }
+        let (computedRelative, overflow) = sourcePTS.subtractingReportingOverflow(streamStartPTS)
+        guard !overflow, computedRelative == relativePTS else {
+            throw BridgeError.invalidPayload
+        }
+    }
     return response
 }
 
-func sourceIdentityPlaybackArguments(occurrenceID: String, sourceRevisionID: String) -> [String: String] {
-    ["occurrence_id": occurrenceID, "source_revision_id": sourceRevisionID]
+func sourceIdentityPlaybackArguments(
+    occurrenceID: String,
+    sourceRevisionID: String,
+    collectionID: String? = nil,
+    selectionID: String? = nil,
+    windowFingerprint: String? = nil
+) -> [String: String] {
+    var arguments = ["occurrence_id": occurrenceID, "source_revision_id": sourceRevisionID]
+    if let collectionID { arguments["collection_id"] = collectionID }
+    if let selectionID { arguments["selection_id"] = selectionID }
+    if let windowFingerprint { arguments["window_fingerprint"] = windowFingerprint }
+    return arguments
 }
 
 /// Converts source-native PTS to seconds using the declared rational timebase.
@@ -1480,9 +1508,20 @@ final class PythonBridge: @unchecked Sendable {
         throw BridgeError.invalidArguments
     }
 
-    func sourceIdentityPlayback(occurrenceID: String, sourceRevisionID: String, settings: BridgeStartupSettings) throws -> (requestID: String, data: Data) {
+    func sourceIdentityPlayback(
+        occurrenceID: String,
+        sourceRevisionID: String,
+        collectionID: String? = nil,
+        selectionID: String? = nil,
+        windowFingerprint: String? = nil,
+        settings: BridgeStartupSettings
+    ) throws -> (requestID: String, data: Data) {
         try withConfigurationBoundExchange(settings: settings, operation: "source_identity_playback", arguments: sourceIdentityPlaybackArguments(
-            occurrenceID: occurrenceID, sourceRevisionID: sourceRevisionID
+            occurrenceID: occurrenceID,
+            sourceRevisionID: sourceRevisionID,
+            collectionID: collectionID,
+            selectionID: selectionID,
+            windowFingerprint: windowFingerprint
         ))
     }
 
@@ -4690,6 +4729,7 @@ final class DiscoveryModel: ObservableObject {
                 try await performCollectionSeekPlayback(
                     selectionID: reference.selection_id, collectionID: collection.collection_id,
                     occurrenceID: seek.occurrence_id, sourceRevisionID: seek.source_revision_id,
+                    windowFingerprint: reference.hit_key.windowFingerprint,
                     pts: seek.target_pts, timebaseNumerator: seek.timebase_num,
                     timebaseDenominator: seek.timebase_den, operationID: operationID,
                     contextID: contextID, settings: settings
@@ -4708,6 +4748,7 @@ final class DiscoveryModel: ObservableObject {
     @MainActor
     private func performCollectionSeekPlayback(
         selectionID: String, collectionID: String, occurrenceID: String, sourceRevisionID: String,
+        windowFingerprint: String? = nil,
         pts: Int, timebaseNumerator: Int, timebaseDenominator: Int,
         operationID: UUID, contextID: UUID, settings: BridgeStartupSettings
     ) async throws {
@@ -4716,10 +4757,15 @@ final class DiscoveryModel: ObservableObject {
             throw BridgeError.invalidPayload
         }
         collectionSeekStatus[selectionID] = "Source timing validated · requesting fresh playback authorization…"
+        let playbackCollectionID = windowFingerprint != nil ? collectionID : nil
+        let playbackSelectionID = windowFingerprint != nil ? selectionID : nil
         let exchange = try await Task.detached { [bridge] in
             try await bridge.performOnIOWorker {
                 try bridge.sourceIdentityPlayback(occurrenceID: occurrenceID,
                                                   sourceRevisionID: sourceRevisionID,
+                                                  collectionID: playbackCollectionID,
+                                                  selectionID: playbackSelectionID,
+                                                  windowFingerprint: windowFingerprint,
                                                   settings: settings)
             }
         }.value
@@ -4727,6 +4773,13 @@ final class DiscoveryModel: ObservableObject {
             from: exchange.data, expectedRequestID: exchange.requestID,
             occurrenceID: occurrenceID, sourceRevisionID: sourceRevisionID
         )
+        if let verifiedSourcePTS = playback.source_pts {
+            guard verifiedSourcePTS == pts,
+                  playback.timebase_num == timebaseNumerator,
+                  playback.timebase_den == timebaseDenominator else {
+                throw BridgeError.invalidPayload
+            }
+        }
         guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
               selectedCollection?.collection_id == collectionID,
               savedSelections.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID })

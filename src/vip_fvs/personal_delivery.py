@@ -135,50 +135,100 @@ class DeliveryService(LibraryManagement):
                 if operation not in ("library_status", "library_cancel"):
                     raise ValueError("LIBRARY_OFFLINE")
         if operation == "library_playback":
-            from .personal_library_publication import completed_generation_with_inventory
-            from .personal_production import validate_identity
             if set(arguments) != {"library_id", "occurrence_id", "window_fingerprint", "generation"}:
                 raise ValueError("INVALID_PLAYBACK_ARGUMENTS")
-            manifest, identity, snapshot = completed_generation_with_inventory(
-                self.index, item.library_id, self.jobs
+            playback, _target = self.authorize_library_playback(
+                library_id=arguments["library_id"],
+                occurrence_id=arguments["occurrence_id"],
+                window_fingerprint=arguments["window_fingerprint"],
+                expected_generation=arguments["generation"],
             )
-            validate_identity(identity)
-            if manifest.sha256 != arguments["generation"]:
-                raise ValueError("STALE_PLAYBACK_GENERATION")
-            root = InventoryRoot.create(Path(item.root_path), item.library_id)
-            if not os.path.samestat(root._selected, self._roots[root.path]):
-                raise ValueError("LIBRARY_OFFLINE")
-            entries_by_key = {
-                (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-            }
-            stage_dir = self.state / "stage"
-            stage_dir.mkdir(exist_ok=True, mode=0o700)
-            for window in identity.expected_coverage:
-                if window["window_fingerprint"] == arguments["window_fingerprint"]:
-                    for binding in window["occurrence_bindings"]:
-                        if binding["occurrence_id"] == arguments["occurrence_id"]:
-                            enriched = dict(window)
-                            entry = entries_by_key.get(
-                                (binding["occurrence_id"], binding["source_revision_id"])
-                            )
-                            if not enriched.get("relative_path"):
-                                if entry is None:
-                                    raise ValueError("STALE_PLAYBACK_SOURCE")
-                                enriched["relative_path"] = entry.relative_path
-                            if not enriched.get("source_sha256"):
-                                if entry is None:
-                                    raise ValueError("STALE_PLAYBACK_SOURCE")
-                                enriched["source_sha256"] = entry.sha256
-                            return resolve_playback(
-                                root,
-                                binding["occurrence_id"],
-                                binding["source_revision_id"],
-                                enriched,
-                                stage=stage_dir,
-                            )
-            raise ValueError("PLAYBACK_NOT_FOUND")
+            return playback
         result = super().desktop(operation, arguments)
         return self._finalize_desktop_result(operation, arguments, result)
+
+    def _enforce_library_scope(self, library_id: str) -> tuple[object, InventoryRoot]:
+        try:
+            item = self.registry.get(library_id)
+        except KeyError:
+            code = "LIBRARY_SCOPE_DENIED" if self.allowed is not None else "LIBRARY_NOT_FOUND"
+            raise ValueError(code) from None
+        if self.allowed is not None and Path(item.root_path) != self.allowed:
+            raise ValueError("LIBRARY_SCOPE_DENIED")
+        if not self.restore(item):
+            self._roots.pop(Path(item.root_path), None)
+            raise ValueError("LIBRARY_OFFLINE")
+        root = InventoryRoot.create(Path(item.root_path), item.library_id)
+        restored_stat = self._roots.get(root.path)
+        if restored_stat is None or root._selected is None or not os.path.samestat(root._selected, restored_stat):
+            raise ValueError("LIBRARY_OFFLINE")
+        return item, root
+
+    def resolve_sealed_playback_target(
+        self,
+        *,
+        library_id: str,
+        occurrence_id: str,
+        window_fingerprint: str,
+        expected_generation: str | None = None,
+        expected_source_revision_id: str | None = None,
+        expected_source_sha256: str | None = None,
+    ) -> _SealedPlaybackTarget:
+        from .personal_library_publication import completed_generation_with_inventory
+        from .personal_production import validate_identity
+
+        item, root = self._enforce_library_scope(library_id)
+        manifest, identity, snapshot = completed_generation_with_inventory(
+            self.index, item.library_id, self.jobs
+        )
+        validate_identity(identity)
+        if expected_generation is not None and manifest.sha256 != expected_generation:
+            raise ValueError("STALE_PLAYBACK_GENERATION")
+        enriched, binding, entry = _match_playback_window_binding(
+            identity,
+            snapshot,
+            occurrence_id=occurrence_id,
+            window_fingerprint=window_fingerprint,
+            expected_source_revision_id=expected_source_revision_id,
+            expected_source_sha256=expected_source_sha256,
+        )
+        return _SealedPlaybackTarget(
+            library_id=item.library_id,
+            root=root,
+            window=enriched,
+            occurrence_id=binding["occurrence_id"],
+            source_revision_id=binding["source_revision_id"],
+            entry=entry,
+        )
+
+    def authorize_library_playback(
+        self,
+        *,
+        library_id: str,
+        occurrence_id: str,
+        window_fingerprint: str,
+        expected_generation: str | None = None,
+        expected_source_revision_id: str | None = None,
+        expected_source_sha256: str | None = None,
+    ) -> tuple[dict, _SealedPlaybackTarget]:
+        target = self.resolve_sealed_playback_target(
+            library_id=library_id,
+            occurrence_id=occurrence_id,
+            window_fingerprint=window_fingerprint,
+            expected_generation=expected_generation,
+            expected_source_revision_id=expected_source_revision_id,
+            expected_source_sha256=expected_source_sha256,
+        )
+        stage_dir = self.state / "stage"
+        stage_dir.mkdir(exist_ok=True, mode=0o700)
+        playback = resolve_playback(
+            target.root,
+            target.occurrence_id,
+            target.source_revision_id,
+            target.window,
+            stage=stage_dir,
+        )
+        return playback, target
 
     def _finalize_desktop_result(self, operation, arguments, result):
         if operation == "library_search":
@@ -314,6 +364,77 @@ class _PreparedExecution:
     paths: object
     units: object
     prior: str | None
+
+
+@dataclass(frozen=True)
+class _SealedPlaybackTarget:
+    library_id: str
+    root: InventoryRoot
+    window: dict
+    occurrence_id: str
+    source_revision_id: str
+    entry: object | None
+
+
+def _match_playback_window_binding(
+    identity: object,
+    snapshot: object,
+    *,
+    occurrence_id: str,
+    window_fingerprint: str,
+    expected_source_revision_id: str | None = None,
+    expected_source_sha256: str | None = None,
+) -> tuple[dict, dict, object | None]:
+    entries_by_key = {
+        (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
+    }
+    matches: list[tuple[dict, dict]] = []
+    for window in identity.expected_coverage:
+        if window["window_fingerprint"] != window_fingerprint:
+            continue
+        for binding in window["occurrence_bindings"]:
+            if binding["occurrence_id"] == occurrence_id:
+                matches.append((window, binding))
+    if not matches:
+        raise ValueError("PLAYBACK_NOT_FOUND")
+    if len(matches) != 1:
+        raise ValueError("PLAYBACK_AMBIGUOUS")
+    window, binding = matches[0]
+    if expected_source_revision_id is not None and binding["source_revision_id"] != expected_source_revision_id:
+        raise ValueError("STALE_PLAYBACK_SOURCE")
+    entry = entries_by_key.get((binding["occurrence_id"], binding["source_revision_id"]))
+    if expected_source_sha256 is not None:
+        if entry is None or entry.sha256 != expected_source_sha256:
+            raise ValueError("STALE_PLAYBACK_SOURCE")
+    enriched = dict(window)
+    if not enriched.get("relative_path"):
+        if entry is None:
+            raise ValueError("STALE_PLAYBACK_SOURCE")
+        enriched["relative_path"] = entry.relative_path
+    if not enriched.get("source_sha256"):
+        if entry is None:
+            raise ValueError("STALE_PLAYBACK_SOURCE")
+        enriched["source_sha256"] = entry.sha256
+    return enriched, binding, entry
+
+
+def _verify_pinned_source_metadata(root: InventoryRoot, window: dict, entry: object | None) -> None:
+    """Lightweight O(1) pinned-fd stat check without full-file staging or ffprobe."""
+    from .personal_production import _open_pinned_source
+
+    rel = window.get("relative_path")
+    if not isinstance(rel, str) or not rel:
+        raise ValueError("STALE_PLAYBACK_SOURCE")
+    rel_path = Path(rel)
+    if rel_path.is_absolute() or ".." in rel_path.parts:
+        raise ValueError("STALE_PLAYBACK_SOURCE")
+    fd, before = _open_pinned_source(root.path / rel_path)
+    try:
+        _dev, _ino, size_bytes, modified_ns = before
+        if entry is not None and (size_bytes != entry.size_bytes or modified_ns != entry.modified_ns):
+            raise ValueError("SOURCE_REVISION_CHANGED")
+    finally:
+        os.close(fd)
 
 
 _PREPARATION_ERROR_CODES = frozenset({
@@ -788,91 +909,166 @@ class PersonalCollectionWorkspace:
         self.store.remove_window_reference(collection_id, selection_id)
         return {"status": "OK"}
 
-    def collection_seek_request(self, collection_id: str, selection_id: str) -> dict:
+    def _lookup_saved_window_hit(self, collection_id: str, selection_id: str):
         from .media_presentation_contracts import HitKey
+
+        self.store.get(collection_id)
+        matches = []
+        offset = 0
+        while True:
+            page = self.store.list_window_references(collection_id, limit=100, offset=offset)
+            matches.extend(ref for ref in page if ref.selection_id == selection_id)
+            if len(page) < 100 or len(matches) > 1:
+                break
+            offset += len(page)
+        if len(matches) != 1 or not isinstance(matches[0].hit_key, HitKey):
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_NOT_FOUND")
+        return matches[0].hit_key
+
+    def _resolve_unscoped_playback_candidate(
+        self,
+        *,
+        occurrence_id: str,
+        source_revision_id: str | None,
+        window_fingerprint: str | None,
+    ) -> tuple[str, str, str]:
         from .personal_library_publication import completed_generation_with_inventory
         from .personal_production import validate_identity
 
+        candidates: dict[tuple[str, str], str] = {}
+        exact_matches: list[tuple[str, str, str]] = []
+        for library in self._service.registry.libraries():
+            if self._service.allowed is not None and Path(library.root_path) != self._service.allowed:
+                continue
+            if not self._service.restore(library):
+                continue
+            try:
+                _manifest, identity, _snapshot = completed_generation_with_inventory(
+                    self._service.index, library.library_id, self._service.jobs
+                )
+                validate_identity(identity)
+            except (FileNotFoundError, OSError, RuntimeError, ValueError):
+                continue
+            for window in identity.expected_coverage:
+                wf = window["window_fingerprint"]
+                if window_fingerprint is not None and wf != window_fingerprint:
+                    continue
+                for binding in window["occurrence_bindings"]:
+                    if binding["occurrence_id"] != occurrence_id:
+                        continue
+                    rev = binding["source_revision_id"]
+                    if source_revision_id is not None and rev != source_revision_id:
+                        continue
+                    if window_fingerprint is not None:
+                        exact_matches.append((library.library_id, wf, rev))
+                    else:
+                        candidates.setdefault((library.library_id, rev), wf)
+        if window_fingerprint is not None:
+            if len(exact_matches) != 1:
+                raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
+            return exact_matches[0]
+        if len(candidates) != 1:
+            raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
+        (library_id, rev), wf = next(iter(candidates.items()))
+        return library_id, wf, rev
+
+    def collection_seek_request(self, collection_id: str, selection_id: str) -> dict:
         denied = {
             "status": "UNAVAILABLE",
             "error_code": "SOURCE_SEEK_UNAVAILABLE",
             "source_locator": None,
         }
         try:
-            self.store.get(collection_id)
-            matches = []
-            offset = 0
-            while True:
-                page = self.store.list_window_references(collection_id, limit=100, offset=offset)
-                matches.extend(ref for ref in page if ref.selection_id == selection_id)
-                if len(page) < 100 or len(matches) > 1:
-                    break
-                offset += len(page)
-            if len(matches) != 1:
-                return denied
-            hit = matches[0].hit_key
-            if not isinstance(hit, HitKey):
-                return denied
+            hit = self._lookup_saved_window_hit(collection_id, selection_id)
             library_id = _resolve_personal_library_id(self._service, hit)
             if not isinstance(library_id, str) or not library_id:
                 return denied
-            item = self._service.registry.get(library_id)
-            if not self._service.restore(item):
-                return denied
-            manifest, identity, snapshot = completed_generation_with_inventory(
-                self._service.index, library_id, self._service.jobs
+            target = self._service.resolve_sealed_playback_target(
+                library_id=library_id,
+                occurrence_id=hit.occurrence_id,
+                window_fingerprint=hit.window_fingerprint,
+                expected_source_revision_id=hit.source_revision_id,
+                expected_source_sha256=hit.source_sha256,
             )
-            validate_identity(identity)
-            entries_by_key = {
-                (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
+            _verify_pinned_source_metadata(target.root, target.window, target.entry)
+            return {
+                "status": "OK",
+                "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME",
+                "seek_request": {
+                    "selection_kind": "WINDOW",
+                    "occurrence_id": hit.occurrence_id,
+                    "source_revision_id": hit.source_revision_id,
+                    "source_sha256": hit.source_sha256,
+                    "stream_index": hit.stream_index,
+                    "target_pts": hit.start_pts,
+                    "end_pts_exclusive": hit.end_pts_exclusive,
+                    "timebase_num": hit.timebase_num,
+                    "timebase_den": hit.timebase_den,
+                },
             }
-            stage_dir = self._service.state / "stage"
-            stage_dir.mkdir(exist_ok=True, mode=0o700)
-            for window in identity.expected_coverage:
-                if window["window_fingerprint"] != hit.window_fingerprint:
-                    continue
-                for binding in window["occurrence_bindings"]:
-                    if binding["occurrence_id"] != hit.occurrence_id:
-                        continue
-                    if binding["source_revision_id"] != hit.source_revision_id:
-                        return denied
-                    entry = entries_by_key.get(
-                        (binding["occurrence_id"], binding["source_revision_id"])
-                    )
-                    if entry is None or entry.sha256 != hit.source_sha256:
-                        return denied
-                    root = InventoryRoot.create(Path(item.root_path), item.library_id)
-                    if not os.path.samestat(root._selected, self._service._roots[root.path]):
-                        return denied
-                    enriched = dict(window)
-                    if not enriched.get("relative_path"):
-                        enriched["relative_path"] = entry.relative_path
-                    if not enriched.get("source_sha256"):
-                        enriched["source_sha256"] = entry.sha256
-                    # Re-verify live pinned source & timing; discard raw path from seek payload.
-                    resolve_playback(
-                        root,
-                        binding["occurrence_id"],
-                        binding["source_revision_id"],
-                        enriched,
-                        stage=stage_dir,
-                    )
-                    return {
-                        "status": "OK",
-                        "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME",
-                        "seek_request": {
-                            "selection_kind": "WINDOW",
-                            "occurrence_id": hit.occurrence_id,
-                            "source_revision_id": hit.source_revision_id,
-                            "source_sha256": hit.source_sha256,
-                            "stream_index": hit.stream_index,
-                            "target_pts": hit.start_pts,
-                            "end_pts_exclusive": hit.end_pts_exclusive,
-                            "timebase_num": hit.timebase_num,
-                            "timebase_den": hit.timebase_den,
-                        },
-                    }
+        except (OSError, RuntimeError, TypeError, ValueError, KeyError):
             return denied
+
+    def authorize_source_identity_playback(
+        self,
+        *,
+        occurrence_id: str,
+        source_revision_id: str | None = None,
+        collection_id: str | None = None,
+        selection_id: str | None = None,
+        window_fingerprint: str | None = None,
+    ) -> dict:
+        denied = {
+            "status": "UNAVAILABLE",
+            "availability": "UNAVAILABLE",
+            "source_locator": None,
+            "playback_identity_continuity": "NOT_ESTABLISHED",
+            "error_code": "SOURCE_PLAYBACK_UNAVAILABLE",
+        }
+        try:
+            expected_sha256: str | None = None
+            if collection_id is not None and selection_id is not None:
+                hit = self._lookup_saved_window_hit(collection_id, selection_id)
+                if hit.occurrence_id != occurrence_id:
+                    return denied
+                if source_revision_id is not None and hit.source_revision_id != source_revision_id:
+                    return denied
+                if window_fingerprint is not None and hit.window_fingerprint != window_fingerprint:
+                    return denied
+                library_id = _resolve_personal_library_id(self._service, hit)
+                if not isinstance(library_id, str) or not library_id:
+                    return denied
+                target_wf = hit.window_fingerprint
+                expected_rev = hit.source_revision_id
+                expected_sha256 = hit.source_sha256
+            else:
+                library_id, target_wf, expected_rev = self._resolve_unscoped_playback_candidate(
+                    occurrence_id=occurrence_id,
+                    source_revision_id=source_revision_id,
+                    window_fingerprint=window_fingerprint,
+                )
+            playback, target = self._service.authorize_library_playback(
+                library_id=library_id,
+                occurrence_id=occurrence_id,
+                window_fingerprint=target_wf,
+                expected_source_revision_id=expected_rev,
+                expected_source_sha256=expected_sha256,
+            )
+            return {
+                "status": "OK",
+                "availability": "AVAILABLE",
+                "source_locator": playback["source_path"],
+                "occurrence_id": target.occurrence_id,
+                "occurrence_identity_state": "VERIFIED",
+                "custody_state": "PRESERVED",
+                "source_revision_id": target.source_revision_id,
+                "playback_identity_continuity": "NOT_ESTABLISHED",
+                "source_pts": playback["source_pts"],
+                "stream_start_pts": playback["stream_start_pts"],
+                "relative_pts": playback["relative_pts"],
+                "timebase_num": playback["timebase_num"],
+                "timebase_den": playback["timebase_den"],
+            }
         except (OSError, RuntimeError, TypeError, ValueError, KeyError):
             return denied
 

@@ -837,7 +837,8 @@ def _build_sealed_generated_library(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         def request(self, _request, *, timeout):
             return {"kind": "result", "result": {"vectors": [[1.0] + [0.0] * 767]}}
 
-    with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
+    sock_base = "/private/tmp" if Path("/private/tmp").is_dir() else "/tmp"
+    with tempfile.TemporaryDirectory(dir=sock_base) as sock_dir:
         sock_path = Path(sock_dir) / "o.sock"
         controller = PersonalModelController(sock_path, _StubWorker(), release)
         try:
@@ -929,7 +930,8 @@ def _stage_search_receipt_for_window(server: BridgeServer, env: dict, query: str
     window = env["window"]
     binding = env["binding"]
     release = production_release()
-    with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
+    sock_base = "/private/tmp" if Path("/private/tmp").is_dir() else "/tmp"
+    with tempfile.TemporaryDirectory(dir=sock_base) as sock_dir:
         sock_path = Path(sock_dir) / "s.sock"
         controller = PersonalModelController(sock_path, _SearchStubWorker(), release)
         search_client = PersonalModelExecutionClient(sock_path, release, client_id="test_7_search")
@@ -1519,3 +1521,195 @@ def test_10_rc03_bridge_staged_search_collection_hitkey_provenance_parity(
         server.close()
         env["jobs"].close()
         env["registry"].close()
+
+
+def _assert_unavailable_playback(resp: dict) -> None:
+    assert resp["status"] == "UNAVAILABLE", resp
+    assert resp["result"] == {
+        "status": "UNAVAILABLE",
+        "availability": "UNAVAILABLE",
+        "source_locator": None,
+        "playback_identity_continuity": "NOT_ESTABLISHED",
+        "error_code": "SOURCE_PLAYBACK_UNAVAILABLE",
+    }
+
+
+def test_11_unified_personal_playback_auth_across_discover_and_collections(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Unified personal playback: Discover library_playback and Collections
+    source_identity_playback share DeliveryService authorization, avoid double
+    staging/ffprobe during collection_seek_request, and fail closed on revision
+    mismatch, cross-library scope denial, and post-drift sources."""
+    import vip_fvs.personal_delivery as delivery_mod
+
+    env = _build_sealed_generated_library(tmp_path, monkeypatch)
+    server, _ws, _store = _open_rc02_collection_bridge(env)
+    window = env["window"]
+    binding = env["binding"]
+    try:
+        # 1. Discover library_playback through shared helper
+        discover_resp = _bridge_call(
+            server,
+            "library_playback",
+            {
+                "library_id": env["library_id"],
+                "occurrence_id": binding["occurrence_id"],
+                "window_fingerprint": window["window_fingerprint"],
+                "generation": env["generation"],
+            },
+        )
+        assert discover_resp["status"] == "OK", discover_resp
+        discover_res = discover_resp["result"]
+
+        # 2. Save WINDOW reference and verify collection_seek_request avoids double resolve_playback
+        col_id = _bridge_call(server, "collection_create", {"title": "Unified Playback"})["result"]["collection"]["collection_id"]
+        swift_hit = _swift_hit_payload(env)
+        swift_hit["search_receipt"] = _stage_search_receipt_for_window(server, env, "unified query")
+        added = _bridge_call(server, "collection_add_window", {"collection_id": col_id, "hit": swift_hit})
+        assert added["status"] == "OK", added
+        selection_id = added["result"]["reference"]["selection_id"]
+
+        resolve_calls = 0
+        orig_resolve = delivery_mod.resolve_playback
+
+        def counting_resolve(*args, **kwargs):
+            nonlocal resolve_calls
+            resolve_calls += 1
+            return orig_resolve(*args, **kwargs)
+
+        monkeypatch.setattr(delivery_mod, "resolve_playback", counting_resolve)
+
+        seek = _bridge_call(
+            server, "collection_seek_request", {"collection_id": col_id, "selection_id": selection_id}
+        )
+        assert seek["status"] == "OK", seek
+        assert "source_locator" not in seek["result"]
+        assert resolve_calls == 0, "collection_seek_request must not run full-file staging/ffprobe"
+
+        # 3. Collections source_identity_playback with window context runs authoritative resolve_playback once
+        playback = _bridge_call(
+            server,
+            "source_identity_playback",
+            {
+                "occurrence_id": binding["occurrence_id"],
+                "source_revision_id": binding["source_revision_id"],
+                "collection_id": col_id,
+                "selection_id": selection_id,
+                "window_fingerprint": window["window_fingerprint"],
+            },
+        )
+        assert resolve_calls == 1
+        assert playback["status"] == "OK", playback
+        res = playback["result"]
+        assert res["status"] == "OK"
+        assert res["availability"] == "AVAILABLE"
+        assert Path(res["source_locator"]).resolve() == env["clip"].resolve()
+        assert res["occurrence_id"] == binding["occurrence_id"]
+        assert res["occurrence_identity_state"] == "VERIFIED"
+        assert res["custody_state"] == "PRESERVED"
+        assert res["source_revision_id"] == binding["source_revision_id"]
+        assert res["playback_identity_continuity"] == "NOT_ESTABLISHED"
+        assert res["source_pts"] == discover_res["source_pts"] == window["start_pts"]
+        assert res["stream_start_pts"] == discover_res["stream_start_pts"]
+        assert res["relative_pts"] == discover_res["relative_pts"]
+        assert res["timebase_num"] == discover_res["timebase_num"] == window["timebase_num"]
+        assert res["timebase_den"] == discover_res["timebase_den"] == window["timebase_den"]
+
+        # 4. Unscoped personal source_identity_playback also succeeds for unique occurrence+revision
+        unscoped = _bridge_call(
+            server,
+            "source_identity_playback",
+            {
+                "occurrence_id": binding["occurrence_id"],
+                "source_revision_id": binding["source_revision_id"],
+            },
+        )
+        assert unscoped["status"] == "OK", unscoped
+        assert Path(unscoped["result"]["source_locator"]).resolve() == env["clip"].resolve()
+
+        # 5. Revision mismatch fails closed
+        rev_mismatch = _bridge_call(
+            server,
+            "source_identity_playback",
+            {
+                "occurrence_id": binding["occurrence_id"],
+                "source_revision_id": "rev_mismatched",
+                "collection_id": col_id,
+                "selection_id": selection_id,
+                "window_fingerprint": window["window_fingerprint"],
+            },
+        )
+        _assert_unavailable_playback(rev_mismatch)
+
+        # 6. Cross-library scope denial fails closed when allowed points elsewhere
+        other_root = (tmp_path / "other_scope_root").resolve()
+        other_root.mkdir(mode=0o700)
+        original_allowed = env["service"].allowed
+        env["service"].allowed = other_root
+        try:
+            cross_scope = _bridge_call(
+                server,
+                "source_identity_playback",
+                {
+                    "occurrence_id": binding["occurrence_id"],
+                    "source_revision_id": binding["source_revision_id"],
+                    "collection_id": col_id,
+                    "selection_id": selection_id,
+                    "window_fingerprint": window["window_fingerprint"],
+                },
+            )
+            _assert_unavailable_playback(cross_scope)
+            cross_scope_discover = _bridge_call(
+                server,
+                "library_playback",
+                {
+                    "library_id": env["library_id"],
+                    "occurrence_id": binding["occurrence_id"],
+                    "window_fingerprint": window["window_fingerprint"],
+                    "generation": env["generation"],
+                },
+            )
+            assert cross_scope_discover["status"] == "ERROR"
+            assert cross_scope_discover["error_code"] == "LIBRARY_SCOPE_DENIED"
+        finally:
+            env["service"].allowed = original_allowed
+
+        # 7. Same-size content drift (preserving size & mtime) is caught by pinned SHA-256 verification
+        raw_bytes = bytearray(env["clip"].read_bytes())
+        orig_stat = env["clip"].stat()
+        raw_bytes[-1] ^= 0xFF
+        env["clip"].write_bytes(bytes(raw_bytes))
+        os.utime(env["clip"], ns=(orig_stat.st_atime_ns, orig_stat.st_mtime_ns))
+        same_size_drift = _bridge_call(
+            server,
+            "source_identity_playback",
+            {
+                "occurrence_id": binding["occurrence_id"],
+                "source_revision_id": binding["source_revision_id"],
+                "collection_id": col_id,
+                "selection_id": selection_id,
+                "window_fingerprint": window["window_fingerprint"],
+            },
+        )
+        _assert_unavailable_playback(same_size_drift)
+
+        # 8. Legacy BridgeServer (personal_workspace=None) preserves _identity_playback_response
+        legacy_server = BridgeServer(object())
+        try:
+            legacy_resp = _bridge_call(
+                legacy_server,
+                "source_identity_playback",
+                {
+                    "occurrence_id": binding["occurrence_id"],
+                    "source_revision_id": binding["source_revision_id"],
+                },
+            )
+            _assert_unavailable_playback(legacy_resp)
+        finally:
+            legacy_server.close()
+    finally:
+        server.close()
+        env["jobs"].close()
+        env["registry"].close()
+

@@ -377,7 +377,9 @@ class BridgeServer:
             "cached_preview": _CACHED_PREVIEW_FIELDS,
             "similarity": _SIMILARITY_FIELDS,
             "library": _PAGED_FIELDS,
-            "source_identity_playback": {"occurrence_id", "source_revision_id"},
+            "source_identity_playback": {
+                "occurrence_id", "source_revision_id", "collection_id", "selection_id", "window_fingerprint",
+            },
             "cached_preview_identity": {"occurrence_id", "preview_kind"},
             "collection_list": _PAGED_FIELDS,
             "collection_detail": {"collection_id"},
@@ -586,14 +588,7 @@ class BridgeServer:
         if operation == "library":
             return self._desktop(lambda ws: ws.library(**_page_arguments(arguments)))
         if operation == "source_identity_playback":
-            if set(arguments) not in ({"occurrence_id"}, {"occurrence_id", "source_revision_id"}):
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            source_revision_id = arguments.get("source_revision_id")
-            if source_revision_id is not None and (type(source_revision_id) is not str or not source_revision_id):
-                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-            return _identity_playback_response(
-                self._context, arguments["occurrence_id"], expected_source_revision_id=source_revision_id,
-            )
+            return self._dispatch_source_identity_playback(arguments)
         if operation == "cached_preview_identity":
             return _identity_preview_response(self._context, arguments["occurrence_id"], arguments["preview_kind"])
         if operation == "collection_list":
@@ -695,6 +690,32 @@ class BridgeServer:
         return _normalize_bridge_operation(
             self._search_by_image(reference_id=reference_id, top_k=top_k),
             "search_by_image",
+        )
+
+    def _dispatch_source_identity_playback(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        occurrence_id = arguments.get("occurrence_id")
+        if type(occurrence_id) is not str or not occurrence_id:
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        optional_values: dict[str, str | None] = {}
+        for key in ("source_revision_id", "collection_id", "selection_id", "window_fingerprint"):
+            value = arguments.get(key)
+            if value is not None and (type(value) is not str or not value):
+                raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+            optional_values[key] = value
+        if (optional_values["collection_id"] is None) != (optional_values["selection_id"] is None):
+            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if self._personal_workspace is not None:
+            return self._personal_workspace.authorize_source_identity_playback(
+                occurrence_id=occurrence_id,
+                source_revision_id=optional_values["source_revision_id"],
+                collection_id=optional_values["collection_id"],
+                selection_id=optional_values["selection_id"],
+                window_fingerprint=optional_values["window_fingerprint"],
+            )
+        return _identity_playback_response(
+            self._context,
+            occurrence_id,
+            expected_source_revision_id=optional_values["source_revision_id"],
         )
 
     def _dispatch_similarity(self, arguments: dict[str, Any]) -> dict[str, Any]:

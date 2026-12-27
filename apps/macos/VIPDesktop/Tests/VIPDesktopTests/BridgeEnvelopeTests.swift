@@ -3522,6 +3522,56 @@ final class BridgeEnvelopeTests: XCTestCase {
         ))
     }
 
+    func testUnifiedPersonalPlaybackArgumentsIncludeOptionalWindowContext() {
+        XCTAssertEqual(
+            sourceIdentityPlaybackArguments(
+                occurrenceID: "occ-1",
+                sourceRevisionID: "source-rev-1",
+                collectionID: "col-1",
+                selectionID: "sel-1",
+                windowFingerprint: "wf-1"
+            ),
+            [
+                "occurrence_id": "occ-1",
+                "source_revision_id": "source-rev-1",
+                "collection_id": "col-1",
+                "selection_id": "sel-1",
+                "window_fingerprint": "wf-1",
+            ]
+        )
+    }
+
+    func testDecodePersonalLocalPlaybackResponseValidatesOptionalTimingAndRefusals() throws {
+        let validWithTiming = #"{"protocol_version":1,"request_id":"vip-21","status":"OK","result":{"status":"OK","availability":"AVAILABLE","occurrence_id":"occ-1","occurrence_identity_state":"VERIFIED","custody_state":"PRESERVED","source_revision_id":"source-rev-1","source_locator":"/tmp/source.mp4","playback_identity_continuity":"NOT_ESTABLISHED","source_pts":9001,"stream_start_pts":1,"relative_pts":9000,"timebase_num":1001,"timebase_den":30000}}"#.data(using: .utf8)!
+        let decoded = try decodePersonalLocalPlaybackResponse(
+            from: validWithTiming, expectedRequestID: "vip-21", occurrenceID: "occ-1", sourceRevisionID: "source-rev-1"
+        )
+        XCTAssertEqual(decoded.source_pts, 9001)
+        XCTAssertEqual(decoded.stream_start_pts, 1)
+        XCTAssertEqual(decoded.relative_pts, 9000)
+        XCTAssertEqual(decoded.timebase_num, 1001)
+        XCTAssertEqual(decoded.timebase_den, 30000)
+
+        let partialTiming = #"{"protocol_version":1,"request_id":"vip-22","status":"OK","result":{"status":"OK","availability":"AVAILABLE","occurrence_id":"occ-1","occurrence_identity_state":"VERIFIED","custody_state":"PRESERVED","source_revision_id":"source-rev-1","source_locator":"/tmp/source.mp4","playback_identity_continuity":"NOT_ESTABLISHED","source_pts":9001}}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalPlaybackResponse(
+            from: partialTiming, expectedRequestID: "vip-22", occurrenceID: "occ-1", sourceRevisionID: "source-rev-1"
+        ))
+
+        let inconsistentRelative = #"{"protocol_version":1,"request_id":"vip-23","status":"OK","result":{"status":"OK","availability":"AVAILABLE","occurrence_id":"occ-1","occurrence_identity_state":"VERIFIED","custody_state":"PRESERVED","source_revision_id":"source-rev-1","source_locator":"/tmp/source.mp4","playback_identity_continuity":"NOT_ESTABLISHED","source_pts":9001,"stream_start_pts":1,"relative_pts":8999,"timebase_num":1001,"timebase_den":30000}}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalPlaybackResponse(
+            from: inconsistentRelative, expectedRequestID: "vip-23", occurrenceID: "occ-1", sourceRevisionID: "source-rev-1"
+        ))
+
+        let unavailable = #"{"protocol_version":1,"request_id":"vip-24","status":"UNAVAILABLE","result":{"status":"UNAVAILABLE","availability":"UNAVAILABLE","source_locator":null,"playback_identity_continuity":"NOT_ESTABLISHED","error_code":"SOURCE_PLAYBACK_UNAVAILABLE"}}"#.data(using: .utf8)!
+        XCTAssertThrowsError(try decodePersonalLocalPlaybackResponse(
+            from: unavailable, expectedRequestID: "vip-24", occurrenceID: "occ-1", sourceRevisionID: "source-rev-1"
+        )) { error in
+            guard case BridgeError.operationFailure("SOURCE_PLAYBACK_UNAVAILABLE") = error else {
+                return XCTFail("Expected SOURCE_PLAYBACK_UNAVAILABLE, got \(error)")
+            }
+        }
+    }
+
     @MainActor
     func testLibraryPlaybackSubmitsSelectedOccurrenceRevisionPairAndRejectsMismatchedResponse() async throws {
         let source = try JSONDecoder().decode(BridgeSource.self, from: Data(#"{"occurrence_id":"occ-1","occurrence_identity_state":"VERIFIED","revision_id":"rev-1","source_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stream_index":0,"source_availability":"AVAILABLE","index_evidence_state":"INDEXED","generation_id":"gen-1","semantic_space_id":"space-1","preview_availability":"NOT_OBSERVED","playback_state":"AVAILABLE"}"#.utf8))
