@@ -1,7 +1,6 @@
 """Bounded Git object access and verified repository context for Gate 0."""
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,7 +8,10 @@ import re
 import subprocess
 
 from gate0.feasibility.macos_stage_b_evidence_constants import (
-    AuthorityTuple, EvidenceDagError, EvidenceFailureCode, VerifiedRepositoryContext,
+    EvidenceDagError, EvidenceFailureCode, VerifiedRepositoryContext,
+)
+from gate0.feasibility.macos_stage_b_evidence_identity import (
+    AuthorityTuple, derive_generation_identity,
 )
 
 _REGISTRY: dict[int, tuple[VerifiedRepositoryContext, Path, int, int]] = {}
@@ -164,18 +166,6 @@ def additive_mdrt_paths(base_commit: str, head_commit: str) -> tuple[str, ...]:
             _fail("change set is not purely additive")
         paths.append(path)
     return tuple(sorted(paths))
-
-
-def derive_generation_identity(authority: AuthorityTuple) -> str:
-    if type(authority) is not AuthorityTuple:
-        _fail("invalid generation authority")
-    values = (authority.base_controller_commit, authority.applicable_spec_blob, authority.applicable_plan_blob)
-    if any(not isinstance(x, str) or not _HEX40.fullmatch(x) for x in values):
-        _fail("invalid generation authority object id")
-    if type(authority.generation_ordinal) is not int or authority.generation_ordinal < 1:
-        _fail("invalid generation ordinal")
-    payload = json.dumps([*values, authority.generation_ordinal], separators=(",", ":"), ensure_ascii=True).encode()
-    return hashlib.sha256(payload).hexdigest()
 
 
 def verify_repository_context(authority: AuthorityTuple, evaluation_commit: str) -> VerifiedRepositoryContext:

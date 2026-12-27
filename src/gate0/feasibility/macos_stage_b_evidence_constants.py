@@ -84,7 +84,7 @@ MachOHeader64 = make_dataclass('MachOHeader64', [('magic', Any), ('cputype', Any
 ParsedLoadCommand = make_dataclass('ParsedLoadCommand', [('command_value', Any), ('command_size', Any), ('disposition', Any), ('dependency_install_name', Any), ('rpath_value', Any)], frozen=True)
 ParsedMachO = make_dataclass('ParsedMachO', [('selected_slice_offset', Any), ('selected_slice_length', Any), ('header', Any), ('load_commands', Any), ('dependency_edges', Any)], frozen=True)
 FrozenArtifact = make_dataclass('FrozenArtifact', [('role', Any), ('repository_path', Any), ('data', Any), ('sha256', Any), ('octets', Any)], frozen=True)
-AuthorityTuple = make_dataclass('AuthorityTuple', [('base_controller_commit', Any), ('applicable_spec_blob', Any), ('applicable_plan_blob', Any), ('design_record_blob', Any), ('generation_ordinal', Any)], frozen=True)
+from gate0.feasibility.macos_stage_b_evidence_identity import AuthorityTuple
 ProducerSnapshotInputs = make_dataclass('ProducerSnapshotInputs', [('argv', Any), ('declared_output_root', Any), ('output_root_provenance_token', Any), ('execution_mode', Any), ('target_safety_validation_ref', Any), ('s4_bytes', Any)], frozen=True)
 DependencyInventoryEntry = make_dataclass('DependencyInventoryEntry', [('family', Any), ('canonical_source_identity', Any), ('materialized_role', Any), ('immutable_bytes', Any)], frozen=True)
 VerifierSnapshotInputs = make_dataclass('VerifierSnapshotInputs', [('authority', Any), ('generation_identity', Any), ('canonical_roles', Any), ('stable_census', Any), ('verified_ffmpeg_bytes', Any), ('verified_ffprobe_bytes', Any)], frozen=True)

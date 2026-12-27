@@ -1,16 +1,17 @@
 """Verifier-derived authority and coherence checks for S3/S4."""
 from __future__ import annotations
 
-import hashlib
 import json
 import re
-import struct
 
 from gate0.feasibility.macos_stage_b_evidence_constants import (
-    AuthorityTuple, EvidenceDagError, EvidenceFailureCode,
+    EvidenceDagError, EvidenceFailureCode,
 )
 from gate0.feasibility.macos_stage_b_evidence_git import (
     blob_id_at, reachable_committed_generation_identities,
+)
+from gate0.feasibility.macos_stage_b_evidence_identity import (
+    AuthorityTuple, _sha256_generation_identity_payload, derive_generation_identity,
 )
 
 _HEX40 = re.compile(r"[0-9a-f]{40}\Z")
@@ -22,33 +23,6 @@ DESIGN_RECORD_PATH = "docs/gates/gate0/rulings/2026-09-23-rr17-final-specificati
 
 def _fail(detail: str, code=EvidenceFailureCode.GENERATION_IDENTITY_COLLISION):
     raise EvidenceDagError(code, detail)
-
-
-def _sha256_generation_identity_payload(payload: bytes) -> str:
-    return hashlib.sha256(payload).hexdigest()
-
-
-def derive_generation_identity(authority: AuthorityTuple) -> str:
-    if type(authority) is not AuthorityTuple:
-        _fail("invalid generation authority")
-    ids = (authority.base_controller_commit, authority.applicable_spec_blob,
-           authority.applicable_plan_blob)
-    for value in ids:
-        if not isinstance(value, str) or not _HEX40.fullmatch(value):
-            _fail("invalid generation authority object id")
-        raw = value.encode("ascii")
-        if len(raw) > 0xFFFF:
-            _fail("generation authority identity exceeds u16 length")
-    ordinal = authority.generation_ordinal
-    if type(ordinal) is not int or not 1 <= ordinal <= 0xFFFFFFFFFFFFFFFF:
-        _fail("invalid generation ordinal")
-    payload = bytearray(b"G0_GENERATION_IDENTITY_V1\0")
-    for value in ids:
-        raw = value.encode("ascii")
-        payload.extend(struct.pack(">H", len(raw)))
-        payload.extend(raw)
-    payload.extend(struct.pack(">Q", ordinal))
-    return _sha256_generation_identity_payload(bytes(payload))
 
 
 def derive_authority_tuple(base_controller_commit: str, evaluation_commit: str) -> AuthorityTuple:

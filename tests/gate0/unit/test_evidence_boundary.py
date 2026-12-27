@@ -30,8 +30,10 @@ from gate0.feasibility.macos_stage_b_evidence_constants import (
     VerifierOwnedSigningIdentity,
 )
 from gate0.feasibility import macos_stage_b_evidence_anchor as anchor_mod
+from gate0.feasibility import macos_stage_b_evidence_authority as authority_mod
 from gate0.feasibility import macos_stage_b_evidence_constants as constants_mod
 from gate0.feasibility import macos_stage_b_evidence_git as git_mod
+from gate0.feasibility import macos_stage_b_evidence_identity as identity_mod
 from gate0.feasibility import macos_stage_b_evidence_snapshot as snapshot_mod
 from gate0.feasibility.macos_stage_b_evidence_authority import derive_generation_identity
 from gate0.feasibility.macos_stage_b_evidence_constants import (
@@ -92,6 +94,7 @@ def n4a_lineage(tmp_path, monkeypatch):
     monkeypatch.setattr(git_mod, "_discover_repository_root_from_module_location", lambda: root)
     anchor = anchor_mod.create_s7_anchor(base, artifacts)
     context = git_mod.verify_repository_context(authority, anchor.commit_sha)
+    assert context.generation_identity == generation
     anchored_s1 = anchor_mod.resolve_anchored_s1(context, anchor)
     build_context = boundary._create_verifier_owned_build_context(context, anchor)
     return {"root": root, "authority": authority, "generation": generation, "anchor": anchor,
@@ -1428,3 +1431,87 @@ def test_concurrent_claim_race_allows_at_most_one_public_consumer(n4a_lineage, m
         assert winners[0][2] is result.primitive
     else:
         assert winners[0][2].parent_s7_commit_sha == n4a_lineage["anchor"].commit_sha
+
+
+def test_generation_identity_leaf_module_shared_identity_and_v1_vector():
+    assert git_mod.derive_generation_identity is identity_mod.derive_generation_identity
+    assert authority_mod.derive_generation_identity is identity_mod.derive_generation_identity
+    assert constants_mod.AuthorityTuple is identity_mod.AuthorityTuple
+    assert git_mod.AuthorityTuple is identity_mod.AuthorityTuple
+    assert authority_mod.AuthorityTuple is identity_mod.AuthorityTuple
+    tuple_v1 = AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, 1)
+    expected = "9e453044b0cf70bea4ef887c155e711e96aa021fdb88b816a19a10ca088e6540"
+    assert identity_mod.derive_generation_identity(tuple_v1) == expected
+    assert git_mod.derive_generation_identity(tuple_v1) == expected
+    assert authority_mod.derive_generation_identity(tuple_v1) == expected
+
+
+@pytest.mark.parametrize(
+    "bad_authority",
+    [
+        "not-an-authority-tuple",
+        AuthorityTuple("", "b" * 40, "c" * 40, "d" * 40, 1),
+        AuthorityTuple("A" * 40, "b" * 40, "c" * 40, "d" * 40, 1),
+        AuthorityTuple("a" * 40, "g" * 40, "c" * 40, "d" * 40, 1),
+        AuthorityTuple("a" * 40, "b" * 40, "c" * 39, "d" * 40, 1),
+        AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, 0),
+        AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, -1),
+        AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, True),
+        AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, "1"),
+        AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, 2**64),
+    ],
+)
+def test_generation_identity_leaf_rejects_invalid_inputs_before_hash(
+    monkeypatch, bad_authority,
+):
+    hash_calls = []
+
+    def forbidden_hash(payload):
+        hash_calls.append(payload)
+        raise AssertionError("hash primitive reached for invalid authority")
+
+    monkeypatch.setattr(identity_mod, "_sha256_generation_identity_payload", forbidden_hash)
+    with pytest.raises(EvidenceDagError) as exc_info:
+        identity_mod.derive_generation_identity(bad_authority)
+    assert exc_info.value.code is EvidenceFailureCode.GENERATION_IDENTITY_COLLISION
+    assert hash_calls == []
+
+
+def test_verify_repository_context_rejects_committed_s10_v1_generation_replay(
+    n4a_lineage,
+):
+    root = n4a_lineage["root"]
+    authority = n4a_lineage["authority"]
+    generation = n4a_lineage["generation"]
+    env = {
+        **os.environ,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_AUTHOR_NAME": "test",
+        "GIT_AUTHOR_EMAIL": "test@example.invalid",
+        "GIT_COMMITTER_NAME": "test",
+        "GIT_COMMITTER_EMAIL": "test@example.invalid",
+    }
+    s10_path = root / "S10" / "result-manifest.json"
+    s10_path.parent.mkdir(parents=True, exist_ok=True)
+    s10_path.write_text(json.dumps({"generation_identity": generation}), encoding="utf-8")
+    subprocess.run(("git", "add", "S10/result-manifest.json"), cwd=root, env=env, check=True)
+    subprocess.run(("git", "commit", "-q", "-m", "commit s10 replay"), cwd=root, env=env, check=True)
+    replay_commit = subprocess.run(
+        ("git", "rev-parse", "HEAD"), cwd=root, env=env, check=True, stdout=subprocess.PIPE,
+    ).stdout.decode("ascii").strip()
+    assert generation in git_mod.reachable_committed_generation_identities(replay_commit)
+    with pytest.raises(EvidenceDagError) as exc_info:
+        git_mod.verify_repository_context(authority, replay_commit)
+    assert exc_info.value.code is EvidenceFailureCode.GENERATION_IDENTITY_COLLISION
+
+
+def test_generation_identity_leaf_module_manifest_registration():
+    entry = INTERFACE_MANIFEST["generation_identity_leaf_module"]
+    assert entry["module"] == "macos_stage_b_evidence_identity"
+    assert entry["path"] == "src/gate0/feasibility/macos_stage_b_evidence_identity.py"
+    assert set(entry["dataclasses"]) == {"AuthorityTuple"}
+    assert set(entry["callables"]) == {"derive_generation_identity"}
+    assert identity_mod.AuthorityTuple.__module__ == "gate0.feasibility.macos_stage_b_evidence_identity"
+    assert identity_mod.derive_generation_identity.__module__ == "gate0.feasibility.macos_stage_b_evidence_identity"
+

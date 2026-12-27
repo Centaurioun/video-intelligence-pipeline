@@ -5066,6 +5066,26 @@ INTERFACE_MANIFEST["successor_task10_compatibility"] = {
     ),
 }
 
+# Shared leaf module ownership for AuthorityTuple and derive_generation_identity
+# (re-exported by constants, authority, and git modules for compatibility).
+INTERFACE_MANIFEST["generation_identity_leaf_module"] = {
+    "module": "macos_stage_b_evidence_identity",
+    "path": "src/gate0/feasibility/macos_stage_b_evidence_identity.py",
+    "dataclasses": ("AuthorityTuple",),
+    "callables": ("derive_generation_identity",),
+    "compatibility_reexports": {
+        "AuthorityTuple": (
+            "macos_stage_b_evidence_constants",
+            "macos_stage_b_evidence_authority",
+            "macos_stage_b_evidence_git",
+        ),
+        "derive_generation_identity": (
+            "macos_stage_b_evidence_authority",
+            "macos_stage_b_evidence_git",
+        ),
+    },
+}
+
 
 # ---------------------------------------------------------------------------
 # Task-3 protocol-shape test support (V7 §5.4 / §6).  The frozen blob above is

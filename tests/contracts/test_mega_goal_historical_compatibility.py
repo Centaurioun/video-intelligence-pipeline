@@ -2,7 +2,7 @@
 
 Verifies that VIP/ANTIGRAVITY-TEAMWORK-MEGA-GOAL/01 preserves:
 1. Byte-for-byte SHA-256 invariance of frozen governance/contract baselines:
-   - src/gate0/ (59 files)
+   - src/gate0/ (60 files)
    - src/gate3/ (33 files)
    - docs/agent-runs/vip-retrieval-quality-01/QUERY_AND_LABEL_PROTOCOL.md (and GOLD_ACCEPTED=false)
    - src/vip_fvs/reels_contracts.py (Wave 0 contract freeze SHA-256)
@@ -64,8 +64,8 @@ from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
 
 WORKTREE_ROOT = Path(__file__).resolve().parents[2]
 
-EXPECTED_GATE0_FILE_COUNT = 59
-EXPECTED_GATE0_TREE_SHA256 = "ea46f41a05ce168607d88fb5516b4e8f3cd30c71af88ef4252e24b4f58ac599d"
+EXPECTED_GATE0_FILE_COUNT = 60
+EXPECTED_GATE0_TREE_SHA256 = "bae01d206be82840603a000c71714c12a9f6b3330ee2c36c84020d5ea9f7b656"
 
 EXPECTED_GATE3_FILE_COUNT = 33
 EXPECTED_GATE3_TREE_SHA256 = "a25978c99d86ac0d86efd30c38bc832b4f649d6676fa1cd4a0a2b74e4fe17e0d"
