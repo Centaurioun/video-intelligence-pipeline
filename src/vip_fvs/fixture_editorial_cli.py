@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
@@ -214,6 +215,15 @@ def _prepare(args: argparse.Namespace) -> dict[str, Any]:
             "binding_eligible": False, "evidence_class": "MATCHED"}
 
 
+@dataclass(frozen=True)
+class _FixturePreviewInputs:
+    source: Path
+    source_digest: str
+    refinement_path: Path
+    probe_path: Path
+    index_root: Path
+
+
 def _require_all_equal(pairs: tuple[tuple[Any, Any], ...], error_code: str) -> None:
     for actual, expected in pairs:
         if actual != expected:
@@ -222,12 +232,7 @@ def _require_all_equal(pairs: tuple[tuple[Any, Any], ...], error_code: str) -> N
 
 def _validate_fixture_bundle_locators(
     payload: dict[str, Any],
-    *,
-    source: Path,
-    source_digest: str,
-    refinement_path: Path,
-    probe_path: Path,
-    index_root: Path,
+    inputs: _FixturePreviewInputs,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     source_record = payload.get("source")
     refinement_record = payload.get("refinement")
@@ -240,11 +245,11 @@ def _validate_fixture_bundle_locators(
         raise ValueError("FIXTURE_LOCATOR_MISMATCH")
     _require_all_equal(
         (
-            (request.get("source_locator"), str(source.resolve(strict=True))),
-            (source_record.get("source_sha256"), source_digest),
-            (refinement_record.get("evidence_artifact_ref"), str(refinement_path)),
-            (source_record.get("probe_artifact_ref"), str(probe_path)),
-            (generation.get("index_ref"), str(index_root)),
+            (request.get("source_locator"), str(inputs.source.resolve(strict=True))),
+            (source_record.get("source_sha256"), inputs.source_digest),
+            (refinement_record.get("evidence_artifact_ref"), str(inputs.refinement_path)),
+            (source_record.get("probe_artifact_ref"), str(inputs.probe_path)),
+            (generation.get("index_ref"), str(inputs.index_root)),
         ),
         "FIXTURE_LOCATOR_MISMATCH",
     )
@@ -253,21 +258,20 @@ def _validate_fixture_bundle_locators(
 
 def _validate_fixture_refinement_artifact(
     refinement_artifact: Any,
-    refinement_record: dict[str, Any],
-    source_record: dict[str, Any],
-    *,
-    probe_path: Path,
+    payload: dict[str, Any],
+    inputs: _FixturePreviewInputs,
     probe_digest: str,
-    source_digest: str,
 ) -> None:
+    source_record = payload["source"]
+    refinement_record = payload["refinement"]
     interval = refinement_record.get("source_pts_interval")
     if not isinstance(interval, dict) or not isinstance(refinement_artifact, dict):
         raise ValueError("FIXTURE_REFINEMENT_LOCATOR_OR_SOURCE_MISMATCH")
     _require_all_equal(
         (
-            (refinement_artifact.get("source_probe_artifact_ref"), str(probe_path)),
+            (refinement_artifact.get("source_probe_artifact_ref"), str(inputs.probe_path)),
             (refinement_artifact.get("source_probe_digest"), probe_digest),
-            (refinement_artifact.get("source_content_digest"), source_digest),
+            (refinement_artifact.get("source_content_digest"), inputs.source_digest),
             (refinement_artifact.get("source_revision_id"), source_record.get("source_revision_id")),
             (refinement_artifact.get("refinement_id"), refinement_record.get("refinement_id")),
             (refinement_artifact.get("start_ticks"), interval.get("start")),
@@ -306,17 +310,18 @@ def _preview(args: argparse.Namespace) -> dict[str, Any]:
     payload = bundle.get("payload")
     if not isinstance(payload, dict):
         raise ValueError("FIXTURE_BUNDLE_INVALID")
-    source_record, refinement_record, generation = _validate_fixture_bundle_locators(
-        payload, source=source, source_digest=source_digest,
-        refinement_path=refinement_path, probe_path=probe_path, index_root=index_root,
+    inputs = _FixturePreviewInputs(
+        source=source,
+        source_digest=source_digest,
+        refinement_path=refinement_path,
+        probe_path=probe_path,
+        index_root=index_root,
     )
+    source_record, _, generation = _validate_fixture_bundle_locators(payload, inputs)
     probe_digest = _sha(probe_path.read_bytes())
     if probe_digest != source_record.get("probe_digest"):
         raise ValueError("FIXTURE_PROBE_DIGEST_MISMATCH")
-    _validate_fixture_refinement_artifact(
-        _read(refinement_path), refinement_record, source_record,
-        probe_path=probe_path, probe_digest=probe_digest, source_digest=source_digest,
-    )
+    _validate_fixture_refinement_artifact(_read(refinement_path), payload, inputs, probe_digest)
     profile_path = workspace / "profile.json"
     profile = cli._fake_profile_runtime(str(_contained_regular(workspace, "profile.json"))) if profile_path.exists() else None
     runtime = profile or cli._fake_runtime()
