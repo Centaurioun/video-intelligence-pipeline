@@ -33,6 +33,39 @@ def _client(vector: list[float]):
     )
 
 
+def _snapshot_entry(
+    occurrence_id: str,
+    source_revision_id: str,
+    relative_path: str,
+    sha_char: str,
+):
+    return SimpleNamespace(
+        occurrence_id=occurrence_id,
+        source_revision_id=source_revision_id,
+        relative_path=relative_path,
+        sha256=sha_char * 64,
+    )
+
+
+def synthetic_snapshot():
+    return SimpleNamespace(
+        entries=(
+            _snapshot_entry("occ-1", "srev-1", "a.mp4", "1"),
+            _snapshot_entry("occ-2", "srev-2", "b.mp4", "2"),
+        ),
+    )
+
+
+def binding_eligibility_snapshot():
+    return SimpleNamespace(
+        entries=(
+            _snapshot_entry("occ-single", "srev-single", "single.mp4", "1"),
+            _snapshot_entry("occ-dup-a", "srev-dup", "dup_a.mp4", "2"),
+            _snapshot_entry("occ-dup-b", "srev-dup", "dup_b.mp4", "2"),
+        ),
+    )
+
+
 def _generation_for_partial_snapshot():
     space = _space()
     manifest = SimpleNamespace(
@@ -86,18 +119,8 @@ def _generation_for_partial_snapshot():
     # occ-2 is present in snapshot but omitted from declared_inventory (must fall back to entry.sha256).
     partial_snapshot = SimpleNamespace(
         entries=(
-            SimpleNamespace(
-                occurrence_id="occ-1",
-                source_revision_id="srev-stale",
-                relative_path="stale.mp4",
-                sha256="9" * 64,
-            ),
-            SimpleNamespace(
-                occurrence_id="occ-2",
-                source_revision_id="srev-2",
-                relative_path="verified/b.mp4",
-                sha256="2" * 64,
-            ),
+            _snapshot_entry("occ-1", "srev-stale", "stale.mp4", "9"),
+            _snapshot_entry("occ-2", "srev-2", "verified/b.mp4", "2"),
         ),
     )
     return manifest, identity, partial_snapshot
