@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from _active_synthetic_ci_manifest_rules import OUTCOME_SCHEMA_VERSION, validate_outcome_record
 from audit_active_synthetic_ci_manifest import (
     VALID_TIERS,
     audit_manifest,
@@ -587,32 +588,83 @@ def _run_outcome_probe(
             "def test_xpass() -> None:\n    assert True\n",
             0,
             True,
-            {"collected": 5, "passed": 2, "skipped": 1, "xfailed": 1, "xpassed": 1, "failed": 0, "errors": 0, "deselected": 0},
+            {"collection_errors": 0, "collection_skipped": 0, "collection_xfailed": 0},
+            {
+                "collected": 5, "passed": 2, "skipped": 1, "xfailed": 1, "xpassed": 1,
+                "failed": 0, "setup_errors": 0, "not_run": 0, "teardown_errors": 0, "deselected": 0,
+            },
         ),
-        ("def test_boom() -> None:\n    assert False\n", 1, False, {"failed": 1, "errors": 0, "collection_errors": 0}),
+        (
+            "def test_boom() -> None:\n    assert False\n",
+            1,
+            False,
+            {"collection_errors": 0, "collection_skipped": 0},
+            {"collected": 2, "passed": 1, "failed": 1, "setup_errors": 0, "teardown_errors": 0, "not_run": 0},
+        ),
         (
             "import pytest\n\n@pytest.fixture\ndef broken():\n    raise RuntimeError('setup')\n\n"
             "def test_s(broken) -> None:\n    assert True\n",
             1,
             False,
-            {"failed": 0, "errors": 1, "setup_errors": 1, "teardown_errors": 0},
+            {"collection_errors": 0, "collection_skipped": 0},
+            {"collected": 2, "passed": 1, "failed": 0, "setup_errors": 1, "teardown_errors": 0, "not_run": 0},
         ),
         (
             "import pytest\n\n@pytest.fixture\ndef bad_td():\n    yield\n    raise RuntimeError('td')\n\n"
             "def test_t(bad_td) -> None:\n    assert True\n",
             1,
             False,
-            {"passed": 2, "failed": 0, "errors": 1, "teardown_errors": 1, "setup_errors": 0},
+            {"collection_errors": 0, "collection_skipped": 0},
+            {"collected": 2, "passed": 2, "failed": 0, "setup_errors": 0, "teardown_errors": 1, "not_run": 0},
         ),
-        ("def broken_syntax(:\n", 2, False, {"failed": 0, "errors": 1, "collection_errors": 1}),
+        (
+            "import pytest\n\n@pytest.fixture\ndef bad_td():\n    yield\n    raise RuntimeError('td')\n\n"
+            "def test_fail_and_td(bad_td) -> None:\n    assert False\n",
+            1,
+            False,
+            {"collection_errors": 0, "collection_skipped": 0},
+            {"collected": 2, "passed": 1, "failed": 1, "setup_errors": 0, "teardown_errors": 1, "not_run": 0},
+        ),
+        (
+            "import pytest\n\n@pytest.fixture\ndef outer_td():\n    yield\n    raise RuntimeError('outer td')\n\n"
+            "@pytest.fixture\ndef inner_setup(outer_td):\n    raise RuntimeError('inner setup')\n\n"
+            "def test_setup_and_td(inner_setup) -> None:\n    assert True\n",
+            1,
+            False,
+            {"collection_errors": 0, "collection_skipped": 0},
+            {"collected": 2, "passed": 1, "failed": 0, "setup_errors": 1, "teardown_errors": 1, "not_run": 0},
+        ),
+        (
+            "def broken_syntax(:\n",
+            2,
+            False,
+            {"collection_errors": 1, "collection_skipped": 0, "collection_xfailed": 0},
+            {"collected": 1, "passed": 0, "failed": 0, "setup_errors": 0, "teardown_errors": 0, "not_run": 1},
+        ),
+        (
+            "import pytest\npytest.skip('optional dep missing', allow_module_level=True)\n",
+            0,
+            True,
+            {"collection_errors": 0, "collection_skipped": 1, "collection_xfailed": 0},
+            {"collected": 1, "passed": 1, "skipped": 0, "xfailed": 0, "failed": 0, "setup_errors": 0, "not_run": 0},
+        ),
     ],
-    ids=["mixed_outcomes", "call_failure", "setup_error", "teardown_error", "collection_error"],
+    ids=[
+        "mixed_outcomes",
+        "call_failure",
+        "setup_error",
+        "pass_and_teardown_overlap",
+        "call_fail_and_teardown_overlap",
+        "setup_fail_and_teardown_overlap",
+        "collection_error",
+        "collection_skip_separation",
+    ],
 )
 def test_outcome_accounting_separates_module_coverage_and_phase_outcomes(
     tmp_path: Path,
-    case: tuple[str, int, bool, dict[str, int]],
+    case: tuple[str, int, bool, dict[str, int], dict[str, int]],
 ) -> None:
-    body, expected_rc, expected_ok, expected_counts = case
+    body, expected_rc, expected_ok, expected_collection, expected_counts = case
     extra_rel = "tests/vip_fvs/unit/test_probe.py"
     files = {**{rel: "def test_placeholder():\n    assert True\n" for rel in _BASE_VALID_FILES}, extra_rel: body}
     modules = sorted(
@@ -624,10 +676,163 @@ def test_outcome_accounting_separates_module_coverage_and_phase_outcomes(
     assert pytest_rc == expected_rc
     assert verify_proc.returncode == expected_rc, verify_proc.stderr
     assert report["ok"] is expected_ok
+    assert report["errors"] == [], report
     assert report["module_coverage"]["selected_module_count"] == 2
     assert report["module_coverage"]["omitted_modules"] == []
+    for key, value in expected_collection.items():
+        assert report["collection_outcomes"][key] == value, report
     for key, value in expected_counts.items():
         assert report["test_outcomes"][key] == value, report
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        (
+            ["tests/a.py"],
+            0,
+            {"test_outcomes": {"collected": 1, "passed": 0}},
+            "item outcome conservation violation",
+        ),
+        (
+            ["tests/a.py"],
+            0,
+            {"schema_version": 1},
+            "unsupported outcome schema_version",
+        ),
+        (
+            ["tests/a.py"],
+            0,
+            {"test_outcomes": {"not_run": None}},
+            "test_outcomes.not_run must be a non-negative integer",
+        ),
+        (
+            ["tests/a.py"],
+            0,
+            {"test_outcomes": {"passed": 0, "failed": 1}},
+            "contradictory successful record",
+        ),
+        (
+            ["tests/a.py"],
+            0,
+            {"test_outcomes": {"teardown_errors": 1}},
+            "contradictory successful record",
+        ),
+        (
+            ["tests/a.py"],
+            0,
+            {"collection_outcomes": {"collection_errors": 1}},
+            "contradictory successful record",
+        ),
+        (
+            ["tests/a.py"],
+            1,
+            {"test_outcomes": {"teardown_errors": 2, "pytest_exit_code": 1}},
+            "teardown_errors (2) exceeds executed items",
+        ),
+        (
+            ["tests/a.py", "tests/b.py"],
+            0,
+            {"module_coverage": {"collected_modules": ["tests/a.py"], "collected_module_count": 1, "omitted_modules": []}},
+            "disagrees with derived omissions",
+        ),
+        (
+            ["tests/a.py"],
+            0,
+            {"module_coverage": {"omitted_modules": ["tests/a.py"]}},
+            "disagrees with derived omissions",
+        ),
+        (
+            ["tests/a.py"],
+            0,
+            {
+                "module_coverage": {"collected_modules": ["tests/a.py", "tests/extra.py"], "collected_module_count": 2},
+                "test_outcomes": {"collected": 2, "passed": 2},
+            },
+            "unexpected observed modules",
+        ),
+        (
+            ["tests/a.py"],
+            0,
+            {
+                "module_coverage": {"collected_modules": ["tests/a.py", "tests/a.py"], "collected_module_count": 2},
+                "test_outcomes": {"collected": 2, "passed": 2},
+            },
+            "contains duplicate module entries",
+        ),
+        (
+            ["tests/a.py"],
+            0,
+            {"module_coverage": {"collected_modules": [""], "reported_modules": "bad"}},
+            "must be a list of non-empty strings",
+        ),
+        (
+            ["tests/a.py", "tests/b.py"],
+            0,
+            {"test_outcomes": {"collected": 1, "passed": 1}},
+            "inconsistent item/module totals",
+        ),
+        (
+            ["tests/a.py"],
+            0,
+            {"module_coverage": {"reported_modules": ["tests/a.py"]}},
+            "exceeds collection events",
+        ),
+    ],
+    ids=[
+        "collected_1_all_zero_exit_0",
+        "legacy_schema_v1",
+        "missing_outcome_category",
+        "exit_0_with_failed",
+        "exit_0_with_teardown_error",
+        "exit_0_with_collection_error",
+        "teardown_exceeds_executed",
+        "forged_empty_omissions",
+        "incorrect_nonempty_omissions",
+        "unexpected_observed_module",
+        "duplicate_collected_module",
+        "malformed_module_coverage",
+        "inconsistent_item_module_totals",
+        "reported_modules_exceed_collection_events",
+    ],
+)
+def test_validate_outcome_record_rejects_adversarial_records(
+    case: tuple[list[str], int, dict, str],
+) -> None:
+    expected_modules, exit_code, overrides, expected_err = case
+    record: dict = {
+        "schema_version": OUTCOME_SCHEMA_VERSION,
+        "module_coverage": {
+            "shard_id": "fast-shard",
+            "selected_modules": list(expected_modules),
+            "selected_module_count": len(expected_modules),
+            "collected_modules": list(expected_modules),
+            "collected_module_count": len(expected_modules),
+            "reported_modules": [],
+            "omitted_modules": [],
+        },
+        "collection_outcomes": {"collection_errors": 0, "collection_skipped": 0, "collection_xfailed": 0},
+        "test_outcomes": {
+            "collected": len(expected_modules),
+            "passed": len(expected_modules),
+            "skipped": 0,
+            "xfailed": 0,
+            "xpassed": 0,
+            "failed": 0,
+            "setup_errors": 0,
+            "not_run": 0,
+            "deselected": 0,
+            "teardown_errors": 0,
+            "pytest_exit_code": exit_code,
+        },
+    }
+    for section, patch in overrides.items():
+        if isinstance(patch, dict) and isinstance(record.get(section), dict):
+            record[section].update(patch)
+        else:
+            record[section] = patch
+    errors = validate_outcome_record(record, "fast-shard", expected_modules, exit_code)
+    assert any(expected_err in err for err in errors), f"Expected {expected_err!r} in {errors}"
 
 
 def test_outcome_accounting_fails_closed_on_unexpected_deselection_and_omission(tmp_path: Path) -> None:
@@ -666,7 +871,7 @@ def test_outcome_accounting_fails_closed_on_unexpected_deselection_and_omission(
         (None, 0, 1, "outcome accounting file not found"),
         (None, 2, 2, "outcome accounting file not found"),
         ("{bad json", 0, 1, "malformed outcome accounting JSON"),
-        ('{"schema_version": 1, "module_coverage": {}, "test_outcomes": {}}', 0, 1, "test_outcomes.deselected"),
+        ('{"schema_version": 2, "module_coverage": {}, "collection_outcomes": {}, "test_outcomes": {}}', 0, 1, "test_outcomes.deselected"),
     ],
     ids=["missing_on_pass", "missing_preserves_nonzero", "malformed_json", "incomplete_schema"],
 )

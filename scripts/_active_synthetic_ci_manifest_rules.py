@@ -277,29 +277,45 @@ def check_coverage_and_shards(
     _check_nonempty_shards(summary["shard_counts"], errors)
 
 
-OUTCOME_SCHEMA_VERSION = 1
-REQUIRED_OUTCOME_INT_KEYS = (
-    "collected",
+OUTCOME_SCHEMA_VERSION = 2
+COLLECTION_OUTCOME_KEYS = (
+    "collection_errors",
+    "collection_skipped",
+    "collection_xfailed",
+)
+TERMINAL_ITEM_OUTCOME_KEYS = (
     "passed",
     "skipped",
     "xfailed",
     "xpassed",
     "failed",
-    "errors",
-    "collection_errors",
     "setup_errors",
-    "teardown_errors",
+    "not_run",
     "deselected",
+)
+ITEM_PHASE_ANNOTATION_KEYS = ("teardown_errors",)
+REQUIRED_OUTCOME_INT_KEYS = (
+    "collected",
+    *TERMINAL_ITEM_OUTCOME_KEYS,
+    *ITEM_PHASE_ANNOTATION_KEYS,
     "pytest_exit_code",
 )
 
 
 def _is_nonneg_int(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+    if isinstance(value, bool):
+        return False
+    return isinstance(value, int) and value >= 0
 
 
-def _is_str_list(value: Any) -> bool:
-    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+def _validate_unique_str_list(value: Any, field_name: str, errors: list[str]) -> list[str] | None:
+    if not isinstance(value, list) or not all(is_nonempty_str(item) for item in value):
+        errors.append(f"outcome {field_name} must be a list of non-empty strings")
+        return None
+    if len(set(value)) != len(value):
+        errors.append(f"outcome {field_name} contains duplicate module entries")
+        return None
+    return value
 
 
 def _check_selected_modules(
@@ -310,24 +326,64 @@ def _check_selected_modules(
 ) -> None:
     if coverage.get("shard_id") != expected_shard:
         errors.append(f"outcome shard_id mismatch: {coverage.get('shard_id')!r} != {expected_shard!r}")
-    selected = coverage.get("selected_modules")
-    valid_selected = _is_str_list(selected) and sorted(selected) == sorted(expected_modules)
-    if not valid_selected:
+    selected = _validate_unique_str_list(coverage.get("selected_modules"), "module_coverage.selected_modules", errors)
+    if selected is not None and set(selected) != set(expected_modules):
         errors.append("outcome module_coverage.selected_modules does not match resolved shard list")
-    if coverage.get("selected_module_count") != len(expected_modules):
+    count = coverage.get("selected_module_count")
+    if not _is_nonneg_int(count) or count != len(expected_modules):
         errors.append("outcome module_coverage.selected_module_count mismatch")
 
 
-def _check_observed_modules(coverage: dict[str, Any], errors: list[str]) -> None:
-    collected_mods = coverage.get("collected_modules")
-    valid_collected = _is_str_list(collected_mods) and coverage.get("collected_module_count") == len(collected_mods)
-    if not valid_collected:
-        errors.append("outcome module_coverage.collected_modules or count is invalid")
-    omitted = coverage.get("omitted_modules")
-    if not _is_str_list(omitted):
-        errors.append("outcome module_coverage.omitted_modules must be a list of strings")
-    elif omitted:
-        errors.append(f"selected shard modules omitted from pytest execution: {', '.join(omitted)}")
+def _check_collected_module_count(
+    coverage: dict[str, Any],
+    collected_mods: list[str] | None,
+    errors: list[str],
+) -> None:
+    col_count = coverage.get("collected_module_count")
+    if not _is_nonneg_int(col_count):
+        errors.append("outcome module_coverage.collected_module_count must be a non-negative integer")
+        return
+    if collected_mods is not None and col_count != len(collected_mods):
+        errors.append("outcome module_coverage.collected_module_count mismatch")
+
+
+def _check_derived_omissions(
+    expected_set: set[str],
+    observed_set: set[str],
+    omitted: list[str] | None,
+    errors: list[str],
+) -> None:
+    unexpected = sorted(observed_set - expected_set)
+    if unexpected:
+        errors.append(f"unexpected observed modules not in selected shard: {', '.join(unexpected)}")
+    derived_omitted = sorted(expected_set - observed_set)
+    if omitted is not None and sorted(omitted) != derived_omitted:
+        errors.append(
+            f"outcome module_coverage.omitted_modules ({sorted(omitted)}) disagrees with derived omissions ({derived_omitted})"
+        )
+    if derived_omitted:
+        errors.append(f"selected shard modules omitted from pytest execution: {', '.join(derived_omitted)}")
+
+
+def _check_observed_modules(
+    coverage: dict[str, Any],
+    expected_set: set[str],
+    errors: list[str],
+) -> tuple[int, int] | None:
+    collected_mods = _validate_unique_str_list(
+        coverage.get("collected_modules"), "module_coverage.collected_modules", errors
+    )
+    reported_mods = _validate_unique_str_list(
+        coverage.get("reported_modules"), "module_coverage.reported_modules", errors
+    )
+    omitted_mods = _validate_unique_str_list(
+        coverage.get("omitted_modules"), "module_coverage.omitted_modules", errors
+    )
+    _check_collected_module_count(coverage, collected_mods, errors)
+    if collected_mods is None or reported_mods is None:
+        return None
+    _check_derived_omissions(expected_set, set(collected_mods) | set(reported_mods), omitted_mods, errors)
+    return len(collected_mods), len(reported_mods)
 
 
 def _validate_module_coverage(
@@ -335,36 +391,100 @@ def _validate_module_coverage(
     expected_shard: str,
     expected_modules: list[str],
     errors: list[str],
-) -> None:
+) -> tuple[int, int] | None:
     if not isinstance(coverage, dict):
         errors.append("outcome accounting missing object: module_coverage")
-        return
+        return None
     _check_selected_modules(coverage, expected_shard, expected_modules, errors)
-    _check_observed_modules(coverage, errors)
+    return _check_observed_modules(coverage, set(expected_modules), errors)
 
 
-def _validate_outcome_counts(outcomes: dict[str, Any], errors: list[str]) -> bool:
-    invalid = [key for key in REQUIRED_OUTCOME_INT_KEYS if not _is_nonneg_int(outcomes.get(key))]
-    errors.extend(f"outcome test_outcomes.{key} must be a non-negative integer" for key in invalid)
+def _validate_nonneg_int_keys(
+    obj: dict[str, Any],
+    section: str,
+    keys: tuple[str, ...],
+    errors: list[str],
+) -> bool:
+    invalid = [key for key in keys if not _is_nonneg_int(obj.get(key))]
+    errors.extend(f"outcome {section}.{key} must be a non-negative integer" for key in invalid)
     return not invalid
+
+
+def _validate_collection_outcomes(
+    collection: Any,
+    reported_mod_count: int | None,
+    expected_exit_code: int,
+    errors: list[str],
+) -> None:
+    if not isinstance(collection, dict):
+        errors.append("outcome accounting missing object: collection_outcomes")
+        return
+    if not _validate_nonneg_int_keys(collection, "collection_outcomes", COLLECTION_OUTCOME_KEYS, errors):
+        return
+    total_events = sum(collection[key] for key in COLLECTION_OUTCOME_KEYS)
+    if reported_mod_count is not None and reported_mod_count > total_events:
+        errors.append(
+            f"module_coverage.reported_modules count ({reported_mod_count}) exceeds collection events ({total_events})"
+        )
+    if expected_exit_code == 0 and collection["collection_errors"] > 0:
+        errors.append("contradictory successful record: pytest exited 0 with non-zero collection_errors")
+
+
+def _validate_item_conservation(outcomes: dict[str, Any], errors: list[str]) -> None:
+    terminal_total = sum(outcomes[key] for key in TERMINAL_ITEM_OUTCOME_KEYS)
+    if terminal_total != outcomes["collected"]:
+        errors.append(
+            f"item outcome conservation violation: terminal outcomes sum ({terminal_total}) != collected ({outcomes['collected']})"
+        )
+    executed_items = max(outcomes["collected"] - outcomes["deselected"] - outcomes["not_run"], 0)
+    if outcomes["teardown_errors"] > executed_items:
+        errors.append(
+            f"outcome teardown_errors ({outcomes['teardown_errors']}) exceeds executed items ({executed_items})"
+        )
+
+
+def _validate_item_module_consistency(
+    outcomes: dict[str, Any],
+    collected_mod_count: int | None,
+    errors: list[str],
+) -> None:
+    if collected_mod_count is None:
+        return
+    scheduled_items = outcomes["collected"] - outcomes["deselected"]
+    if scheduled_items < collected_mod_count:
+        errors.append(
+            f"inconsistent item/module totals: scheduled items ({scheduled_items}) < collected modules ({collected_mod_count})"
+        )
+    if scheduled_items > 0 and collected_mod_count == 0:
+        errors.append(
+            f"inconsistent item/module totals: {scheduled_items} scheduled item(s) with zero collected modules"
+        )
+
+
+def _validate_success_invariants(outcomes: dict[str, Any], errors: list[str]) -> None:
+    if outcomes["collected"] == 0:
+        errors.append("pytest exited 0 with zero collected test cases")
+    for key in ("failed", "setup_errors", "teardown_errors", "not_run"):
+        if outcomes[key] > 0:
+            errors.append(f"contradictory successful record: pytest exited 0 with non-zero {key} ({outcomes[key]})")
 
 
 def _validate_outcome_invariants(
     outcomes: dict[str, Any],
+    collected_mod_count: int | None,
     expected_exit_code: int,
     errors: list[str],
 ) -> None:
-    phase_errors = outcomes["collection_errors"] + outcomes["setup_errors"] + outcomes["teardown_errors"]
-    if outcomes["errors"] != phase_errors:
-        errors.append(f"outcome errors ({outcomes['errors']}) != collection+setup+teardown ({phase_errors})")
+    _validate_item_conservation(outcomes, errors)
     if outcomes["pytest_exit_code"] != expected_exit_code:
         errors.append(
             f"outcome pytest_exit_code ({outcomes['pytest_exit_code']}) != observed exit code ({expected_exit_code})"
         )
     if outcomes["deselected"] > 0:
         errors.append(f"unexpected pytest deselection: {outcomes['deselected']} test case(s) deselected")
-    if expected_exit_code == 0 and outcomes["collected"] == 0:
-        errors.append("pytest exited 0 with zero collected test cases")
+    _validate_item_module_consistency(outcomes, collected_mod_count, errors)
+    if expected_exit_code == 0:
+        _validate_success_invariants(outcomes, errors)
 
 
 def validate_outcome_record(
@@ -379,10 +499,12 @@ def validate_outcome_record(
     errors: list[str] = []
     if record.get("schema_version") != OUTCOME_SCHEMA_VERSION:
         errors.append(f"unsupported outcome schema_version: {record.get('schema_version')!r}")
-    _validate_module_coverage(record.get("module_coverage"), expected_shard, expected_modules, errors)
+    mod_counts = _validate_module_coverage(record.get("module_coverage"), expected_shard, expected_modules, errors)
+    collected_mod_count, reported_mod_count = mod_counts if mod_counts is not None else (None, None)
+    _validate_collection_outcomes(record.get("collection_outcomes"), reported_mod_count, expected_exit_code, errors)
     outcomes = record.get("test_outcomes")
     if not isinstance(outcomes, dict):
         errors.append("outcome accounting missing object: test_outcomes")
-    elif _validate_outcome_counts(outcomes, errors):
-        _validate_outcome_invariants(outcomes, expected_exit_code, errors)
+    elif _validate_nonneg_int_keys(outcomes, "test_outcomes", REQUIRED_OUTCOME_INT_KEYS, errors):
+        _validate_outcome_invariants(outcomes, collected_mod_count, expected_exit_code, errors)
     return errors

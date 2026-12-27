@@ -21,8 +21,10 @@ from pathlib import Path
 from typing import Any
 
 from _active_synthetic_ci_manifest_rules import (
+    COLLECTION_OUTCOME_KEYS,
     OUTCOME_SCHEMA_VERSION,
     REQUIRED_TEST_ROOTS,
+    TERMINAL_ITEM_OUTCOME_KEYS,
     VALID_TIERS,
     check_coverage_and_shards,
     check_header,
@@ -263,6 +265,8 @@ def _read_selected_modules_file(path: Path) -> tuple[list[str], list[str]]:
         return [], [f"failed to read selected modules file: {exc}"]
     if not lines:
         return [], [f"selected modules file is empty: {path}"]
+    if len(set(lines)) != len(lines):
+        return [], [f"selected modules file contains duplicate paths: {path}"]
     return lines, []
 
 
@@ -280,36 +284,25 @@ def _rel_module_path(repo_root: Path, raw_path: Path | str | None) -> str | None
     return None
 
 
-def _empty_outcome_counts() -> dict[str, int]:
-    return {
-        "passed": 0,
-        "skipped": 0,
-        "xfailed": 0,
-        "xpassed": 0,
-        "failed": 0,
-        "collection_errors": 0,
-        "setup_errors": 0,
-        "teardown_errors": 0,
-        "deselected": 0,
-    }
-
-
 class _OutcomeAccountingPlugin:
-    """Native pytest plugin recording module coverage separately from test outcomes."""
+    """Native pytest plugin recording module coverage, collection events, and item outcomes."""
 
     def __init__(self, summary_file: Path, ctx: _OutcomeContext) -> None:
         self.summary_file = summary_file
         self.ctx = ctx
-        self.collected_items = 0
-        self.counts = _empty_outcome_counts()
+        self.scheduled_nodeids: list[str] = []
+        self.deselected = 0
+        self.collection_counts = {key: 0 for key in COLLECTION_OUTCOME_KEYS}
+        self.item_outcomes: dict[str, str] = {}
+        self.teardown_error_nodeids: set[str] = set()
         self.collected_modules: set[str] = set()
         self.reported_modules: set[str] = set()
 
     def pytest_deselected(self, items: list[Any]) -> None:
-        self.counts["deselected"] += len(items)
+        self.deselected += len(items)
 
     def pytest_collection_finish(self, session: Any) -> None:
-        self.collected_items = len(session.items)
+        self.scheduled_nodeids = [item.nodeid for item in session.items]
         for item in session.items:
             rel = _rel_module_path(self.ctx.repo_root, getattr(item, "path", None))
             if rel is not None:
@@ -317,10 +310,10 @@ class _OutcomeAccountingPlugin:
 
     def pytest_collectreport(self, report: Any) -> None:
         if report.failed:
-            self.counts["collection_errors"] += 1
+            self.collection_counts["collection_errors"] += 1
         elif report.skipped:
-            key = "xfailed" if getattr(report, "wasxfail", None) else "skipped"
-            self.counts[key] += 1
+            key = "collection_xfailed" if getattr(report, "wasxfail", None) else "collection_skipped"
+            self.collection_counts[key] += 1
         else:
             return
         raw = getattr(report, "fspath", None) or str(report.nodeid).split("::", maxsplit=1)[0]
@@ -330,17 +323,17 @@ class _OutcomeAccountingPlugin:
 
     def _record_call_report(self, report: Any, wasxfail: bool) -> None:
         if report.failed:
-            self.counts["failed"] += 1
+            self.item_outcomes[report.nodeid] = "failed"
         elif report.skipped:
-            self.counts["xfailed" if wasxfail else "skipped"] += 1
+            self.item_outcomes[report.nodeid] = "xfailed" if wasxfail else "skipped"
         elif report.passed:
-            self.counts["xpassed" if wasxfail else "passed"] += 1
+            self.item_outcomes[report.nodeid] = "xpassed" if wasxfail else "passed"
 
     def _record_setup_report(self, report: Any, wasxfail: bool) -> None:
         if report.failed:
-            self.counts["setup_errors"] += 1
+            self.item_outcomes[report.nodeid] = "setup_errors"
         elif report.skipped:
-            self.counts["xfailed" if wasxfail else "skipped"] += 1
+            self.item_outcomes[report.nodeid] = "xfailed" if wasxfail else "skipped"
 
     def pytest_runtest_logreport(self, report: Any) -> None:
         wasxfail = bool(getattr(report, "wasxfail", None))
@@ -349,14 +342,19 @@ class _OutcomeAccountingPlugin:
         elif report.when == "setup":
             self._record_setup_report(report, wasxfail)
         elif report.when == "teardown" and report.failed:
-            self.counts["teardown_errors"] += 1
+            self.teardown_error_nodeids.add(report.nodeid)
+
+    def _tally_terminal_outcomes(self) -> dict[str, int]:
+        tallies = {key: 0 for key in TERMINAL_ITEM_OUTCOME_KEYS}
+        tallies["deselected"] = self.deselected
+        for nodeid in self.scheduled_nodeids:
+            tallies[self.item_outcomes.get(nodeid, "not_run")] += 1
+        return tallies
 
     def _build_payload(self, exitstatus: int) -> dict[str, Any]:
         observed = self.collected_modules | self.reported_modules
-        omitted = [path for path in self.ctx.selected_modules if path not in observed]
-        phase_errors = (
-            self.counts["collection_errors"] + self.counts["setup_errors"] + self.counts["teardown_errors"]
-        )
+        omitted = sorted(path for path in self.ctx.selected_modules if path not in observed)
+        terminal = self._tally_terminal_outcomes()
         return {
             "schema_version": OUTCOME_SCHEMA_VERSION,
             "module_coverage": {
@@ -368,18 +366,11 @@ class _OutcomeAccountingPlugin:
                 "reported_modules": sorted(self.reported_modules),
                 "omitted_modules": omitted,
             },
+            "collection_outcomes": dict(self.collection_counts),
             "test_outcomes": {
-                "collected": self.collected_items + self.counts["deselected"],
-                "passed": self.counts["passed"],
-                "skipped": self.counts["skipped"],
-                "xfailed": self.counts["xfailed"],
-                "xpassed": self.counts["xpassed"],
-                "failed": self.counts["failed"],
-                "errors": phase_errors,
-                "collection_errors": self.counts["collection_errors"],
-                "setup_errors": self.counts["setup_errors"],
-                "teardown_errors": self.counts["teardown_errors"],
-                "deselected": self.counts["deselected"],
+                "collected": len(self.scheduled_nodeids) + self.deselected,
+                **terminal,
+                "teardown_errors": len(self.teardown_error_nodeids),
                 "pytest_exit_code": exitstatus,
             },
         }
@@ -430,13 +421,31 @@ def _load_outcome_json(outcomes_file: Path) -> tuple[Any | None, list[str]]:
         return None, [f"malformed outcome accounting JSON: {exc}"]
 
 
+def _check_selected_matches_manifest(
+    payload: dict[str, Any] | None,
+    shard_id: str,
+    selected_modules: list[str],
+    errors: list[str],
+) -> None:
+    if payload is None:
+        return
+    if shard_id not in payload.get("shards", {}):
+        errors.append(f"unknown shard id: {shard_id!r}")
+        return
+    expected_shard_paths = _resolve_shard_paths(payload, shard_id)
+    if sorted(selected_modules) != expected_shard_paths:
+        errors.append("selected modules file does not match manifest shard assignment")
+
+
 def verify_shard_outcomes(req: OutcomeVerifyRequest) -> tuple[list[str], dict[str, Any]]:
     """Validate pytest outcome accounting fail-closed alongside manifest audit status."""
     errors: list[str] = []
-    manifest_errors, manifest_summary = audit_manifest(req.repo_root, req.manifest_path)
+    manifest_errors, manifest_summary, payload = _audit_loaded_manifest(req.repo_root, req.manifest_path)
     errors.extend(manifest_errors)
     selected_modules, sel_errors = _read_selected_modules_file(req.selected_modules_file)
     errors.extend(sel_errors)
+    if not manifest_errors and not sel_errors:
+        _check_selected_matches_manifest(payload, req.shard_id, selected_modules, errors)
     record, load_errors = _load_outcome_json(req.outcomes_file)
     errors.extend(load_errors)
     if record is not None and not sel_errors:
@@ -446,6 +455,7 @@ def verify_shard_outcomes(req: OutcomeVerifyRequest) -> tuple[list[str], dict[st
         "shard_id": req.shard_id,
         "pytest_exit_code": req.pytest_exit_code,
         "module_coverage": record.get("module_coverage") if isinstance(record, dict) else None,
+        "collection_outcomes": record.get("collection_outcomes") if isinstance(record, dict) else None,
         "test_outcomes": record.get("test_outcomes") if isinstance(record, dict) else None,
         "manifest_audit": {
             "unclassified_modules": manifest_summary["unclassified"],
