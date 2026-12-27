@@ -23,6 +23,10 @@ def total_cached_matrix_bytes(cache: OrderedDict[tuple[str, str, str], dict[str,
     return sum(_entry_matrix_bytes(entry) for entry in cache.values())
 
 
+def _is_superseded_key(key: tuple[str, str, str], target: tuple[str, str], keep_digest: str) -> bool:
+    return key[:2] == target and key[2] != keep_digest
+
+
 def evict_superseded_generations(
     cache: OrderedDict[tuple[str, str, str], dict[str, Any]],
     index_root: str,
@@ -30,12 +34,10 @@ def evict_superseded_generations(
     keep_digest: str,
 ) -> None:
     """Immediately drop cached digests superseded for the same (index_root, library_id)."""
-    stale_keys = [
-        key for key in cache
-        if key[0] == index_root and key[1] == library_id and key[2] != keep_digest
-    ]
-    for key in stale_keys:
-        cache.pop(key, None)
+    target = (index_root, library_id)
+    for key in list(cache):
+        if _is_superseded_key(key, target, keep_digest):
+            cache.pop(key, None)
 
 
 def store_generation_entry(
@@ -56,6 +58,14 @@ def store_generation_entry(
         cache.popitem(last=False)
 
 
+def _evict_matrices_to_budget(
+    cache: OrderedDict[tuple[str, str, str], dict[str, Any]],
+    max_matrix_bytes: int,
+) -> None:
+    while total_cached_matrix_bytes(cache) > max_matrix_bytes and len(cache) > 1:
+        cache.popitem(last=False)
+
+
 def attach_cached_matrix(
     cache: OrderedDict[tuple[str, str, str], dict[str, Any]],
     cache_key: tuple[str, str, str],
@@ -71,8 +81,7 @@ def attach_cached_matrix(
         return
     cached["matrix"] = matrix
     cache.move_to_end(cache_key)
-    while total_cached_matrix_bytes(cache) > max_matrix_bytes and len(cache) > 1:
-        cache.popitem(last=False)
+    _evict_matrices_to_budget(cache, max_matrix_bytes)
 
 
 def _open_nofollow(path: str | Path, flags: int, dir_fd: int | None = None) -> int:
@@ -105,24 +114,32 @@ def _open_relative_artifact_fd(root_fd: int, relative_path: str) -> int:
         os.close(parent_fd)
 
 
-def _stream_hash_fd(fd: int, max_bytes: int) -> tuple[str, int]:
-    before = os.fstat(fd)
-    if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > max_bytes:
+def _require_regular_artifact_stat(meta: os.stat_result, max_bytes: int) -> None:
+    if not stat.S_ISREG(meta.st_mode):
         raise ValueError("PUBLICATION_METADATA")
+    if meta.st_nlink != 1 or meta.st_size > max_bytes:
+        raise ValueError("PUBLICATION_METADATA")
+
+
+def _read_fd_sha256(fd: int, max_bytes: int) -> tuple[str, int]:
     digest = hashlib.sha256()
     total = 0
-    while True:
-        block = os.read(fd, min(_HASH_CHUNK_BYTES, max_bytes + 1 - total))
-        if not block:
-            break
+    while block := os.read(fd, min(_HASH_CHUNK_BYTES, max_bytes + 1 - total)):
         total += len(block)
         if total > max_bytes:
             raise ValueError("PUBLICATION_METADATA")
         digest.update(block)
+    return digest.hexdigest(), total
+
+
+def _stream_hash_fd(fd: int, max_bytes: int) -> tuple[str, int]:
+    before = os.fstat(fd)
+    _require_regular_artifact_stat(before, max_bytes)
+    sha256, total = _read_fd_sha256(fd, max_bytes)
     after = os.fstat(fd)
     if _stat_identity(before) != _stat_identity(after) or total != before.st_size:
         raise ValueError("PUBLICATION_CHANGED")
-    return digest.hexdigest(), total
+    return sha256, total
 
 
 def hash_generation_artifacts_nofollow(
