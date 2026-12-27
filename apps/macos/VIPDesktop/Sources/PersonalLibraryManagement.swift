@@ -22,6 +22,7 @@ struct ManagedLibraryReply: Decodable {
         let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
         let source_revision_id: String?
         let relative_path: String?
+        let evidence_class: String?
         let search_receipt: String?
         var id: String { occurrence_id + window_fingerprint }
 
@@ -36,6 +37,7 @@ struct ManagedLibraryReply: Decodable {
             timebase_den: Int64,
             source_revision_id: String?,
             relative_path: String?,
+            evidence_class: String? = nil,
             search_receipt: String? = nil
         ) {
             self.occurrence_id = occurrence_id
@@ -48,6 +50,7 @@ struct ManagedLibraryReply: Decodable {
             self.timebase_den = timebase_den
             self.source_revision_id = source_revision_id
             self.relative_path = relative_path
+            self.evidence_class = evidence_class
             self.search_receipt = search_receipt
         }
     }
@@ -90,12 +93,24 @@ struct ManagedLibraryReply: Decodable {
     let source_pts, stream_start_pts: Int64?
     let relative_pts, timebase_num, timebase_den: Int64?
 
+    private static func isValidTotal(_ total: Int, for state: String) -> Bool {
+        switch state {
+        case "IDLE", "PREPARING":
+            return total == 0
+        case "FAILED", "CANCELLED", "INTERRUPTED_UNCERTAIN":
+            return total >= 0
+        default:
+            return total > 0
+        }
+    }
+
     func validateStatus(for key: String) throws {
         guard status == "OK", library_id == key, let state,
               ["IDLE", "PREPARING", "QUEUED", "RUNNING", "CANCELLING", "CANCELLED", "FAILED",
                "COMPLETE", "INTERRUPTED_UNCERTAIN"].contains(state),
               let completed, let total, completed >= 0, completed <= total,
-              state == "IDLE" ? (job_id == nil && total == 0) : (job_id?.isEmpty == false && (state == "PREPARING" ? total == 0 : total > 0)),
+              state == "IDLE" ? job_id == nil : job_id?.isEmpty == false,
+              Self.isValidTotal(total, for: state),
               state != "COMPLETE" || completed == total,
               let availability, ["AVAILABLE", "OFFLINE"].contains(availability),
               let coverage, ["COMPLETE", "PARTIAL", "INVALID", "UNPUBLISHED"].contains(coverage),
@@ -232,6 +247,7 @@ func personalCollectionAddWindowArguments(
         "end_pts_exclusive": hit.end_pts_exclusive,
         "timebase_num": hit.timebase_num,
         "timebase_den": hit.timebase_den,
+        "evidence_class": hit.evidence_class ?? "MATCHED",
     ]
     if let receipt = hit.search_receipt {
         hitPayload["search_receipt"] = receipt

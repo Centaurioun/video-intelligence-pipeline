@@ -634,9 +634,34 @@ def _select_candidate_rows(scores, expected_coverage, top_k):
     return candidate_rows
 
 
-def _build_search_hit(identity, window, row, score_val, binding, inventory_by_occ):
+def _build_inventory_lookups(identity, snapshot):
+    inventory_by_key = {
+        (m["occurrence_id"], m["source_revision_id"]): m
+        for m in identity.declared_inventory
+    }
+    snapshot_by_key = {
+        (entry.occurrence_id, entry.source_revision_id): entry
+        for entry in snapshot.entries
+    }
+    return inventory_by_key, snapshot_by_key
+
+
+def _resolve_hit_inventory_fields(inventory_by_key, snapshot_by_key, occ_id, src_rev_id):
+    key = (occ_id, src_rev_id)
+    inv = inventory_by_key.get(key, {})
+    entry = snapshot_by_key.get(key)
+    relative_path = (entry.relative_path or "") if entry is not None else ""
+    entry_sha256 = (entry.sha256 or "") if entry is not None else ""
+    source_sha256 = inv.get("source_sha256") or entry_sha256
+    return relative_path, source_sha256
+
+
+def _build_search_hit(identity, window, row, score_val, binding, inventory_by_key, snapshot_by_key):
     occ_id = binding["occurrence_id"]
-    inv = inventory_by_occ.get(occ_id, {})
+    src_rev_id = binding["source_revision_id"]
+    relative_path, source_sha256 = _resolve_hit_inventory_fields(
+        inventory_by_key, snapshot_by_key, occ_id, src_rev_id
+    )
     return {
         "score": score_val,
         "generation_id": identity.video_generation_id,
@@ -651,24 +676,23 @@ def _build_search_hit(identity, window, row, score_val, binding, inventory_by_oc
         "timebase_num": window["timebase_num"],
         "timebase_den": window["timebase_den"],
         "occurrence_id": occ_id,
-        "source_revision_id": binding["source_revision_id"],
-        "relative_path": inv.get("relative_path", ""),
-        "source_sha256": inv.get("source_sha256", ""),
+        "source_revision_id": src_rev_id,
+        "relative_path": relative_path,
+        "source_sha256": source_sha256,
         "evidence_class": "MATCHED",
         "binding_eligible": False,
     }
 
 
-def _materialize_search_hits(identity, scores, candidate_rows, top_k):
-    inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
+def _materialize_search_hits(identity, snapshot, scores, candidate_rows, top_k):
+    inventory_by_key, snapshot_by_key = _build_inventory_lookups(identity, snapshot)
     raw_hits = []
     for row in candidate_rows:
         window = identity.expected_coverage[row]
         score_val = float(scores[row])
-        bindings = window["occurrence_bindings"]
-        for binding in bindings:
+        for binding in window["occurrence_bindings"]:
             raw_hits.append(_build_search_hit(
-                identity, window, row, score_val, binding, inventory_by_occ
+                identity, window, row, score_val, binding, inventory_by_key, snapshot_by_key
             ))
     raw_hits.sort(key=lambda h: (
         -h["score"],
@@ -685,7 +709,7 @@ def _materialize_search_hits(identity, scores, candidate_rows, top_k):
 def search(index, library_id, jobs, client, query, *, top_k):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
     validate_library_query(query, top_k)
-    manifest, identity = completed_generation(index, library_id, jobs)
+    manifest, identity, snapshot = completed_generation_with_inventory(index, library_id, jobs)
     binding = _resolve_search_binding(identity, client)
     _validate_search_compatibility(identity, binding)
     matrix = _matrix(index, manifest, identity)
@@ -696,7 +720,7 @@ def search(index, library_id, jobs, client, query, *, top_k):
     finally:
         _unpin_cached_matrix(pinned_entry)
     candidate_rows = _select_candidate_rows(scores, identity.expected_coverage, top_k)
-    hits = _materialize_search_hits(identity, scores, candidate_rows, top_k)
+    hits = _materialize_search_hits(identity, snapshot, scores, candidate_rows, top_k)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"
     compatibility_sha256 = compatibility_digest(identity)

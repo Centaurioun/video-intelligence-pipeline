@@ -335,3 +335,113 @@ def test_library_catalog_embeds_first_ordered_preview_sample_for_indexed_sources
     assert catalog["items"][1]["occurrence_id"] == "occ-2"
     assert "preview_sample" not in catalog["items"][1]
 
+
+def _status_pair(service, key):
+    desktop_status = service.desktop("library_status", {"library_id": key})
+    mcp_status = service.mcp_handlers(frozenset({key}))["library_status"](library_id=key)
+    return desktop_status, mcp_status
+
+
+def test_library_status_masks_pre_unit_totals_and_emits_error_code_for_desktop_and_mcp(management):
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+
+    # IDLE omits error_code and reports total == 0
+    for status in _status_pair(service, key):
+        assert status["state"] == "IDLE"
+        assert status["completed"] == 0
+        assert status["total"] == 0
+        assert "error_code" not in status
+
+    # Pre-unit FAILED with persisted error_code masks placeholder total to 0 and emits error_code
+    failed_prep = service.jobs.begin_preparation(key)
+    service.jobs.transition(failed_prep.job_id, "FAILED", error_code="DECODE_TIMEOUT")
+    for status in _status_pair(service, key):
+        assert status["state"] == "FAILED"
+        assert status["job_id"] == failed_prep.job_id
+        assert status["completed"] == 0
+        assert status["total"] == 0
+        assert status["error_code"] == "DECODE_TIMEOUT"
+
+    # Pre-unit CANCELLED via library_cancel masks placeholder total to 0 and omits error_code
+    cancelled_prep = service.jobs.begin_preparation(key)
+    cancel_reply = service.desktop("library_cancel", {"library_id": key, "job_id": cancelled_prep.job_id})
+    assert cancel_reply["state"] == "CANCELLED"
+    for status in _status_pair(service, key):
+        assert status["state"] == "CANCELLED"
+        assert status["job_id"] == cancelled_prep.job_id
+        assert status["completed"] == 0
+        assert status["total"] == 0
+        assert "error_code" not in status
+
+    # Pre-unit INTERRUPTED_UNCERTAIN masks placeholder total to 0 and emits LIVE_OWNERSHIP_UNCONFIRMED
+    interrupted_prep = service.jobs.begin_preparation(key)
+    service.jobs.transition(interrupted_prep.job_id, "INTERRUPTED_UNCERTAIN")
+    for status in _status_pair(service, key):
+        assert status["state"] == "INTERRUPTED_UNCERTAIN"
+        assert status["job_id"] == interrupted_prep.job_id
+        assert status["completed"] == 0
+        assert status["total"] == 0
+        assert status["error_code"] == "LIVE_OWNERSHIP_UNCONFIRMED"
+
+
+def test_library_status_preserves_genuine_one_unit_total_and_omits_none_error_code(management):
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+
+    # Genuine 1-unit post-preparation job that fails preserves total == 1 and emits error_code
+    prep = service.jobs.begin_preparation(key)
+    queued = service.jobs.finish_preparation(prep.job_id, prep.execution_id, ("a" * 64,))
+    service.jobs.transition(queued.job_id, "RUNNING", execution_id="exec-1")
+    service.jobs.transition(queued.job_id, "FAILED", error_code="MODEL_EXECUTION_FAILED")
+    for status in _status_pair(service, key):
+        assert status["state"] == "FAILED"
+        assert status["job_id"] == queued.job_id
+        assert status["completed"] == 0
+        assert status["total"] == 1
+        assert status["error_code"] == "MODEL_EXECUTION_FAILED"
+
+    # Genuine 1-unit post-preparation job that fails with error_code=None preserves total == 1 and omits error_code
+    clean_job = service.jobs.create_job(key, unit_ids=("b" * 64,))
+    service.jobs.transition(clean_job.job_id, "RUNNING", execution_id="exec-2")
+    service.jobs.transition(clean_job.job_id, "FAILED", error_code=None)
+    for status in _status_pair(service, key):
+        assert status["state"] == "FAILED"
+        assert status["job_id"] == clean_job.job_id
+        assert status["completed"] == 0
+        assert status["total"] == 1
+        assert "error_code" not in status
+
+
+def test_delivery_service_library_status_reads_latest_job_once(tmp_path, monkeypatch):
+    from vip_fvs.personal_delivery import DeliveryService
+
+    state = tmp_path / "state"
+    state.mkdir()
+    folder = tmp_path / "generated"
+    folder.mkdir()
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    try:
+        service = DeliveryService(state, registry, jobs, client=None, allowed=folder, desktop=True)
+        key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+        prep = jobs.begin_preparation(key)
+        jobs.transition(prep.job_id, "FAILED", error_code="STAGING_EXHAUSTED")
+
+        latest_calls = []
+        original_latest = jobs.latest
+
+        def counted_latest(library_id):
+            latest_calls.append(library_id)
+            return original_latest(library_id)
+
+        monkeypatch.setattr(jobs, "latest", counted_latest)
+        status = service.desktop("library_status", {"library_id": key})
+        assert status["state"] == "FAILED"
+        assert status["total"] == 0
+        assert status["completed"] == 0
+        assert status["error_code"] == "STAGING_EXHAUSTED"
+        assert latest_calls == [key]
+    finally:
+        registry.close()
+        jobs.close()
