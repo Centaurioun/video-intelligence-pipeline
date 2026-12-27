@@ -21,33 +21,32 @@ _CHECKED_MODULES: tuple[tuple[str, Path], ...] = (
 )
 
 
+def _loaded_module_origin(loaded: object) -> tuple[str, Path] | None:
+    module_file = getattr(loaded, "__file__", None)
+    if module_file:
+        return "module", Path(module_file).resolve()
+    module_paths = getattr(loaded, "__path__", None)
+    if module_paths:
+        return "namespace package", Path(next(iter(module_paths))).resolve()
+    return None
+
+
 def _verify_module_provenance(module_name: str, expected_dir: Path) -> None:
     loaded = sys.modules.get(module_name)
     if loaded is None:
         return
-    module_file = getattr(loaded, "__file__", None)
-    if module_file:
-        resolved_file = Path(module_file).resolve()
-        if not resolved_file.is_relative_to(expected_dir):
-            raise ImportError(
-                f"Refusing preloaded module {module_name!r} from {resolved_file}; "
-                f"expected repository-local implementation under {expected_dir} "
-                "(standalone CLI invocation is supported; embedded contaminated "
-                "interpreters are refused)."
-            )
-        return
-    module_paths = list(getattr(loaded, "__path__", ()) or ())
-    if not module_paths:
+    origin = _loaded_module_origin(loaded)
+    if origin is None:
         raise ImportError(
             f"Refusing preloaded module {module_name!r} without __file__ or __path__; "
             f"expected repository-local implementation under {expected_dir} "
             "(standalone CLI invocation is supported; embedded contaminated "
             "interpreters are refused)."
         )
-    resolved_entry = Path(module_paths[0]).resolve()
-    if not resolved_entry.is_relative_to(expected_dir):
+    kind, resolved_path = origin
+    if not resolved_path.is_relative_to(expected_dir):
         raise ImportError(
-            f"Refusing preloaded namespace package {module_name!r} from {resolved_entry}; "
+            f"Refusing preloaded {kind} {module_name!r} from {resolved_path}; "
             f"expected repository-local implementation under {expected_dir} "
             "(standalone CLI invocation is supported; embedded contaminated "
             "interpreters are refused)."

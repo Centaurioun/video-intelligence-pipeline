@@ -21,6 +21,7 @@ import os
 import subprocess
 import sys
 import types
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -29,6 +30,31 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = (REPO_ROOT / "scripts").resolve()
 SRC_DIR = (REPO_ROOT / "src").resolve()
 SUBPROCESS_TIMEOUT_S = 30
+
+
+@dataclass(frozen=True)
+class _ConflictCase:
+    script_path: Path
+    module_name: str
+    fake_file_rel: str | None
+
+
+_CONFLICT_STUB_ATTRS: dict[str, tuple[str, ...]] = {
+    "remaining_work_contracts": (
+        "LEDGER_CONTRACT_ID",
+        "LEDGER_B01_COMMIT",
+        "LEDGER_B02_COMMIT",
+        "LEDGER_SNAPSHOT_PATH",
+        "LEDGER_V1_BLOB",
+        "authorized_self_transition",
+        "ledger_authorizes_historical_input",
+        "ledger_authorizes_historical_output",
+        "owner_adopted_planned_contract_only",
+        "produced_blob_mismatches",
+        "validate_transition_ledger",
+    ),
+    "remaining_work_authority": ("validate_implementation_authority",),
+}
 
 STANDALONE_VERIFIERS = (
     pytest.param(
@@ -60,6 +86,57 @@ VERIFIER_PRECEDENCE = (
     ),
 )
 
+CONFLICT_CASES = (
+    pytest.param(
+        _ConflictCase(
+            SCRIPTS_DIR / "verify_gate0_d2_inputs.py",
+            "gate0",
+            "shadow/gate0/__init__.py",
+        ),
+        id="d2_preloaded_shadow_gate0",
+    ),
+    pytest.param(
+        _ConflictCase(
+            SCRIPTS_DIR / "verify_gate0_d2_inputs.py",
+            "gate0.d2_intake",
+            "shadow/gate0/d2_intake.py",
+        ),
+        id="d2_preloaded_shadow_d2_intake",
+    ),
+    pytest.param(
+        _ConflictCase(
+            SCRIPTS_DIR / "verify_gate0_d2_inputs.py",
+            "gate0.d2_intake",
+            None,
+        ),
+        id="d2_preloaded_no_file_d2_intake",
+    ),
+    pytest.param(
+        _ConflictCase(
+            SCRIPTS_DIR / "verify-remaining-work-atlas.py",
+            "remaining_work_contracts",
+            "shadow/remaining_work_contracts.py",
+        ),
+        id="atlas_preloaded_shadow_contracts",
+    ),
+    pytest.param(
+        _ConflictCase(
+            SCRIPTS_DIR / "verify-remaining-work-atlas.py",
+            "remaining_work_authority",
+            "shadow/remaining_work_authority.py",
+        ),
+        id="atlas_preloaded_shadow_authority",
+    ),
+    pytest.param(
+        _ConflictCase(
+            SCRIPTS_DIR / "verify-remaining-work-atlas.py",
+            "gate0",
+            "shadow/gate0/__init__.py",
+        ),
+        id="atlas_preloaded_shadow_gate0",
+    ),
+)
+
 
 def _clean_env(*, pythonpath: str | None = None) -> dict[str, str]:
     env = dict(os.environ)
@@ -68,6 +145,22 @@ def _clean_env(*, pythonpath: str | None = None) -> dict[str, str]:
     else:
         env["PYTHONPATH"] = pythonpath
     return env
+
+
+def _run_python(
+    args: list[str],
+    cwd: Path,
+    pythonpath: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, *args],
+        cwd=cwd,
+        env=_clean_env(pythonpath=pythonpath),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=SUBPROCESS_TIMEOUT_S,
+    )
 
 
 def _load_verifier_module(script_path: Path, module_name: str) -> types.ModuleType:
@@ -83,22 +176,96 @@ def _write_shadow_fixtures(shadow_dir: Path) -> None:
     # so sys.path precedence determines which gate0 submodules win.
     gate0_dir = shadow_dir / "gate0"
     gate0_dir.mkdir(parents=True, exist_ok=True)
-    (gate0_dir / "d2_intake.py").write_text(
-        'raise RuntimeError("shadow gate0.d2_intake must never be imported")\n',
-        encoding="utf-8",
+    fixtures = (
+        (gate0_dir / "d2_intake.py", "gate0.d2_intake"),
+        (gate0_dir / "canonical_json.py", "gate0.canonical_json"),
+        (shadow_dir / "remaining_work_contracts.py", "remaining_work_contracts"),
+        (shadow_dir / "remaining_work_authority.py", "remaining_work_authority"),
     )
-    (gate0_dir / "canonical_json.py").write_text(
-        'raise RuntimeError("shadow gate0.canonical_json must never be imported")\n',
-        encoding="utf-8",
+    for target, label in fixtures:
+        target.write_text(
+            f'raise RuntimeError("shadow {label} must never be imported")\n',
+            encoding="utf-8",
+        )
+
+
+def _assert_help_succeeds(
+    script_path: Path,
+    cwd: Path,
+    expected_snippets: tuple[str, ...],
+) -> None:
+    proc = _run_python([str(script_path), "--help"], cwd=cwd)
+    assert proc.returncode == 0, (
+        f"Expected exit 0 for {script_path.name} --help from {cwd}; "
+        f"got {proc.returncode}\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
     )
-    (shadow_dir / "remaining_work_contracts.py").write_text(
-        'raise RuntimeError("shadow remaining_work_contracts must never be imported")\n',
-        encoding="utf-8",
+    assert "ModuleNotFoundError" not in proc.stderr
+    for snippet in expected_snippets:
+        assert snippet in proc.stdout
+
+
+def _run_shadowed_provenance_probe(
+    script_path: Path,
+    tmp_path: Path,
+    repo_dirs: tuple[Path, ...],
+    probed_modules: tuple[str, ...],
+) -> dict[str, object]:
+    shadow_dir = tmp_path / "shadow"
+    _write_shadow_fixtures(shadow_dir)
+    pythonpath = os.pathsep.join([str(shadow_dir), *(str(d) for d in repo_dirs)])
+
+    help_proc = _run_python(
+        [str(script_path), "--help"],
+        cwd=tmp_path,
+        pythonpath=pythonpath,
     )
-    (shadow_dir / "remaining_work_authority.py").write_text(
-        'raise RuntimeError("shadow remaining_work_authority must never be imported")\n',
-        encoding="utf-8",
+    assert help_proc.returncode == 0, (
+        f"Expected exit 0 with shadowed PYTHONPATH; got {help_proc.returncode}\n"
+        f"stdout:\n{help_proc.stdout}\nstderr:\n{help_proc.stderr}"
     )
+
+    probe_code = (
+        "import importlib.util, json, sys\n"
+        "from pathlib import Path\n"
+        f"script = Path({str(script_path)!r})\n"
+        f"names = {list(probed_modules)!r}\n"
+        "spec = importlib.util.spec_from_file_location('_probe_mod', script)\n"
+        "mod = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(mod)\n"
+        "origins = {}\n"
+        "for name in names:\n"
+        "    loaded = sys.modules[name]\n"
+        "    mod_file = getattr(loaded, '__file__', None)\n"
+        "    origins[name] = (\n"
+        "        str(Path(mod_file).resolve()) if mod_file\n"
+        "        else [str(Path(p).resolve()) for p in getattr(loaded, '__path__', ())]\n"
+        "    )\n"
+        "print(json.dumps({'sys_path': sys.path[:2], 'origins': origins}))\n"
+    )
+    probe_proc = _run_python(["-c", probe_code], cwd=tmp_path, pythonpath=pythonpath)
+    assert probe_proc.returncode == 0, (
+        f"Probe failed under shadowed PYTHONPATH:\n"
+        f"stdout:\n{probe_proc.stdout}\nstderr:\n{probe_proc.stderr}"
+    )
+    return json.loads(probe_proc.stdout)
+
+
+def _build_conflicting_module(
+    case: _ConflictCase,
+    tmp_path: Path,
+) -> types.ModuleType:
+    fake_mod = types.ModuleType(case.module_name)
+    if case.fake_file_rel is not None:
+        fake_path = tmp_path / case.fake_file_rel
+        fake_path.parent.mkdir(parents=True, exist_ok=True)
+        fake_path.write_text("# inert shadow placeholder\n", encoding="utf-8")
+        fake_mod.__file__ = str(fake_path)
+
+    # Populate stub symbols so that without a provenance check, `from <mod> import ...`
+    # would silently accept the conflicting preloaded module.
+    for attr in _CONFLICT_STUB_ATTRS.get(case.module_name, ()):
+        setattr(fake_mod, attr, object())
+    return fake_mod
 
 
 @pytest.mark.parametrize(("script_path", "expected_snippets"), STANDALONE_VERIFIERS)
@@ -106,23 +273,7 @@ def test_standalone_verifier_help_without_pythonpath_from_repo_root(
     script_path: Path,
     expected_snippets: tuple[str, ...],
 ) -> None:
-    proc = subprocess.run(
-        [sys.executable, str(script_path), "--help"],
-        cwd=REPO_ROOT,
-        env=_clean_env(),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=SUBPROCESS_TIMEOUT_S,
-    )
-
-    assert proc.returncode == 0, (
-        f"Expected exit 0 for {script_path.name} --help without PYTHONPATH; "
-        f"got {proc.returncode}\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
-    )
-    assert "ModuleNotFoundError" not in proc.stderr
-    for snippet in expected_snippets:
-        assert snippet in proc.stdout
+    _assert_help_succeeds(script_path, REPO_ROOT, expected_snippets)
 
 
 @pytest.mark.parametrize(("script_path", "expected_snippets"), STANDALONE_VERIFIERS)
@@ -131,23 +282,7 @@ def test_standalone_verifier_help_without_pythonpath_from_outside_repo(
     expected_snippets: tuple[str, ...],
     tmp_path: Path,
 ) -> None:
-    proc = subprocess.run(
-        [sys.executable, str(script_path), "--help"],
-        cwd=tmp_path,
-        env=_clean_env(),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=SUBPROCESS_TIMEOUT_S,
-    )
-
-    assert proc.returncode == 0, (
-        f"Expected exit 0 for {script_path.name} --help from {tmp_path}; "
-        f"got {proc.returncode}\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
-    )
-    assert "ModuleNotFoundError" not in proc.stderr
-    for snippet in expected_snippets:
-        assert snippet in proc.stdout
+    _assert_help_succeeds(script_path, tmp_path, expected_snippets)
 
 
 @pytest.mark.parametrize(("script_path", "expected_prefix"), VERIFIER_PRECEDENCE)
@@ -163,17 +298,13 @@ def test_standalone_verifier_promotes_lower_repo_paths_and_is_idempotent(
 
     # Place expected repo paths LOWER in sys.path (and in reversed order for atlas)
     # sandwiched between unrelated entries.
-    baseline_unrelated = [
-        unrelated_front,
-        unrelated_mid,
-        *[p for p in sys.path if p not in expected_prefix],
-        unrelated_tail,
-    ]
+    remaining = [p for p in sys.path if p not in expected_prefix]
+    baseline_unrelated = [unrelated_front, unrelated_mid, *remaining, unrelated_tail]
     initial_path = [
         unrelated_front,
         unrelated_mid,
         *reversed(expected_prefix),
-        *[p for p in sys.path if p not in expected_prefix],
+        *remaining,
         unrelated_tail,
     ]
     monkeypatch.setattr(sys, "path", list(initial_path))
@@ -186,11 +317,7 @@ def test_standalone_verifier_promotes_lower_repo_paths_and_is_idempotent(
             f"Attempt {attempt}: expected sys.path prefix {list(expected_prefix)!r}, "
             f"got {sys.path[: len(expected_prefix)]!r}"
         )
-        for entry in expected_prefix:
-            assert sys.path.count(entry) == 1, (
-                f"Attempt {attempt}: expected {entry!r} exactly once in sys.path, "
-                f"found {sys.path.count(entry)}"
-            )
+        assert [sys.path.count(entry) for entry in expected_prefix] == [1] * len(expected_prefix)
         assert sys.path[len(expected_prefix) :] == baseline_unrelated, (
             f"Attempt {attempt}: unrelated sys.path entries or relative ordering drifted"
         )
@@ -199,210 +326,65 @@ def test_standalone_verifier_promotes_lower_repo_paths_and_is_idempotent(
 def test_verify_gate0_d2_inputs_defeats_shadow_gate0_and_verifies_provenance(
     tmp_path: Path,
 ) -> None:
-    shadow_dir = tmp_path / "shadow"
-    _write_shadow_fixtures(shadow_dir)
-
-    # Put shadow_dir ahead of SRC_DIR in PYTHONPATH so SRC_DIR is already present lower in sys.path.
-    pythonpath = os.pathsep.join([str(shadow_dir), str(SRC_DIR)])
-    script_path = SCRIPTS_DIR / "verify_gate0_d2_inputs.py"
-
-    help_proc = subprocess.run(
-        [sys.executable, str(script_path), "--help"],
-        cwd=tmp_path,
-        env=_clean_env(pythonpath=pythonpath),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=SUBPROCESS_TIMEOUT_S,
+    payload = _run_shadowed_provenance_probe(
+        SCRIPTS_DIR / "verify_gate0_d2_inputs.py",
+        tmp_path,
+        (SRC_DIR,),
+        ("gate0", "gate0.d2_intake"),
     )
-    assert help_proc.returncode == 0, (
-        f"Expected exit 0 with shadowed PYTHONPATH; got {help_proc.returncode}\n"
-        f"stdout:\n{help_proc.stdout}\nstderr:\n{help_proc.stderr}"
-    )
-
-    probe_code = (
-        "import importlib.util, json, sys\n"
-        "from pathlib import Path\n"
-        f"script = Path({str(script_path)!r})\n"
-        "spec = importlib.util.spec_from_file_location('_probe_d2', script)\n"
-        "mod = importlib.util.module_from_spec(spec)\n"
-        "spec.loader.exec_module(mod)\n"
-        "print(json.dumps({\n"
-        "  'sys_path_0': sys.path[0],\n"
-        "  'gate0_paths': [str(Path(p).resolve()) for p in sys.modules['gate0'].__path__],\n"
-        "  'd2_intake': str(Path(sys.modules['gate0.d2_intake'].__file__).resolve()),\n"
-        "}))\n"
-    )
-    probe_proc = subprocess.run(
-        [sys.executable, "-c", probe_code],
-        cwd=tmp_path,
-        env=_clean_env(pythonpath=pythonpath),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=SUBPROCESS_TIMEOUT_S,
-    )
-    assert probe_proc.returncode == 0, (
-        f"Probe failed under shadowed PYTHONPATH:\nstdout:\n{probe_proc.stdout}\nstderr:\n{probe_proc.stderr}"
-    )
-    payload = json.loads(probe_proc.stdout)
-    assert payload["sys_path_0"] == str(SRC_DIR)
-    assert payload["gate0_paths"]
-    assert Path(payload["gate0_paths"][0]).is_relative_to(SRC_DIR)
-    assert Path(payload["d2_intake"]).is_relative_to(SRC_DIR)
+    origins = payload["origins"]
+    assert payload["sys_path"][0] == str(SRC_DIR)
+    assert origins["gate0"]
+    assert Path(origins["gate0"][0]).is_relative_to(SRC_DIR)
+    assert Path(origins["gate0.d2_intake"]).is_relative_to(SRC_DIR)
 
 
 def test_verify_remaining_work_atlas_defeats_shadow_modules_and_verifies_provenance(
     tmp_path: Path,
 ) -> None:
-    shadow_dir = tmp_path / "shadow"
-    _write_shadow_fixtures(shadow_dir)
-
-    # Put shadow_dir ahead of both SCRIPTS_DIR and SRC_DIR in PYTHONPATH.
-    pythonpath = os.pathsep.join([str(shadow_dir), str(SRC_DIR), str(SCRIPTS_DIR)])
-    script_path = SCRIPTS_DIR / "verify-remaining-work-atlas.py"
-
-    help_proc = subprocess.run(
-        [sys.executable, str(script_path), "--help"],
-        cwd=tmp_path,
-        env=_clean_env(pythonpath=pythonpath),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=SUBPROCESS_TIMEOUT_S,
-    )
-    assert help_proc.returncode == 0, (
-        f"Expected exit 0 with shadowed PYTHONPATH; got {help_proc.returncode}\n"
-        f"stdout:\n{help_proc.stdout}\nstderr:\n{help_proc.stderr}"
-    )
-
-    probe_code = (
-        "import importlib.util, json, sys\n"
-        "from pathlib import Path\n"
-        f"script = Path({str(script_path)!r})\n"
-        "spec = importlib.util.spec_from_file_location('_probe_atlas', script)\n"
-        "mod = importlib.util.module_from_spec(spec)\n"
-        "spec.loader.exec_module(mod)\n"
-        "print(json.dumps({\n"
-        "  'sys_path_prefix': sys.path[:2],\n"
-        "  'contracts': str(Path(sys.modules['remaining_work_contracts'].__file__).resolve()),\n"
-        "  'authority': str(Path(sys.modules['remaining_work_authority'].__file__).resolve()),\n"
-        "  'gate0_paths': [str(Path(p).resolve()) for p in sys.modules['gate0'].__path__],\n"
-        "  'canonical_json': str(Path(sys.modules['gate0.canonical_json'].__file__).resolve()),\n"
-        "}))\n"
-    )
-    probe_proc = subprocess.run(
-        [sys.executable, "-c", probe_code],
-        cwd=tmp_path,
-        env=_clean_env(pythonpath=pythonpath),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=SUBPROCESS_TIMEOUT_S,
-    )
-    assert probe_proc.returncode == 0, (
-        f"Probe failed under shadowed PYTHONPATH:\nstdout:\n{probe_proc.stdout}\nstderr:\n{probe_proc.stderr}"
-    )
-    payload = json.loads(probe_proc.stdout)
-    assert payload["sys_path_prefix"] == [str(SCRIPTS_DIR), str(SRC_DIR)]
-    assert Path(payload["contracts"]).is_relative_to(SCRIPTS_DIR)
-    assert Path(payload["authority"]).is_relative_to(SCRIPTS_DIR)
-    assert payload["gate0_paths"]
-    assert Path(payload["gate0_paths"][0]).is_relative_to(SRC_DIR)
-    assert Path(payload["canonical_json"]).is_relative_to(SRC_DIR)
-
-
-@pytest.mark.parametrize(
-    ("script_path", "conflicting_module_name", "fake_file_rel"),
-    (
-        pytest.param(
-            SCRIPTS_DIR / "verify_gate0_d2_inputs.py",
-            "gate0",
-            "shadow/gate0/__init__.py",
-            id="d2_preloaded_shadow_gate0",
-        ),
-        pytest.param(
-            SCRIPTS_DIR / "verify_gate0_d2_inputs.py",
-            "gate0.d2_intake",
-            "shadow/gate0/d2_intake.py",
-            id="d2_preloaded_shadow_d2_intake",
-        ),
-        pytest.param(
-            SCRIPTS_DIR / "verify_gate0_d2_inputs.py",
-            "gate0.d2_intake",
-            None,
-            id="d2_preloaded_no_file_d2_intake",
-        ),
-        pytest.param(
-            SCRIPTS_DIR / "verify-remaining-work-atlas.py",
+    payload = _run_shadowed_provenance_probe(
+        SCRIPTS_DIR / "verify-remaining-work-atlas.py",
+        tmp_path,
+        (SRC_DIR, SCRIPTS_DIR),
+        (
             "remaining_work_contracts",
-            "shadow/remaining_work_contracts.py",
-            id="atlas_preloaded_shadow_contracts",
-        ),
-        pytest.param(
-            SCRIPTS_DIR / "verify-remaining-work-atlas.py",
             "remaining_work_authority",
-            "shadow/remaining_work_authority.py",
-            id="atlas_preloaded_shadow_authority",
-        ),
-        pytest.param(
-            SCRIPTS_DIR / "verify-remaining-work-atlas.py",
             "gate0",
-            "shadow/gate0/__init__.py",
-            id="atlas_preloaded_shadow_gate0",
+            "gate0.canonical_json",
         ),
-    ),
-)
+    )
+    origins = payload["origins"]
+    assert payload["sys_path"] == [str(SCRIPTS_DIR), str(SRC_DIR)]
+    assert Path(origins["remaining_work_contracts"]).is_relative_to(SCRIPTS_DIR)
+    assert Path(origins["remaining_work_authority"]).is_relative_to(SCRIPTS_DIR)
+    assert origins["gate0"]
+    assert Path(origins["gate0"][0]).is_relative_to(SRC_DIR)
+    assert Path(origins["gate0.canonical_json"]).is_relative_to(SRC_DIR)
+
+
+@pytest.mark.parametrize("case", CONFLICT_CASES)
 def test_preloaded_conflicting_module_is_explicitly_refused_without_purging_sys_modules(
-    script_path: Path,
-    conflicting_module_name: str,
-    fake_file_rel: str | None,
+    case: _ConflictCase,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    fake_mod = types.ModuleType(conflicting_module_name)
-    if fake_file_rel is not None:
-        fake_path = tmp_path / fake_file_rel
-        fake_path.parent.mkdir(parents=True, exist_ok=True)
-        fake_path.write_text("# inert shadow placeholder\n", encoding="utf-8")
-        fake_mod.__file__ = str(fake_path)
-
-    # Populate stub symbols so that without a provenance check, `from <mod> import ...`
-    # would silently accept the conflicting preloaded module.
-    if conflicting_module_name == "remaining_work_contracts":
-        for attr in (
-            "LEDGER_CONTRACT_ID",
-            "LEDGER_B01_COMMIT",
-            "LEDGER_B02_COMMIT",
-            "LEDGER_SNAPSHOT_PATH",
-            "LEDGER_V1_BLOB",
-            "authorized_self_transition",
-            "ledger_authorizes_historical_input",
-            "ledger_authorizes_historical_output",
-            "owner_adopted_planned_contract_only",
-            "produced_blob_mismatches",
-            "validate_transition_ledger",
-        ):
-            setattr(fake_mod, attr, object())
-    elif conflicting_module_name == "remaining_work_authority":
-        setattr(fake_mod, "validate_implementation_authority", object())
-
+    fake_mod = _build_conflicting_module(case, tmp_path)
     unrelated_sentinel_name = "_test_bootstrap_unrelated_sentinel"
     unrelated_sentinel = types.ModuleType(unrelated_sentinel_name)
 
-    monkeypatch.setitem(sys.modules, conflicting_module_name, fake_mod)
+    monkeypatch.setitem(sys.modules, case.module_name, fake_mod)
     monkeypatch.setitem(sys.modules, unrelated_sentinel_name, unrelated_sentinel)
 
     with pytest.raises(ImportError) as exc_info:
         _load_verifier_module(
-            script_path,
-            f"_test_conflict_{script_path.stem.replace('-', '_')}",
+            case.script_path,
+            f"_test_conflict_{case.script_path.stem.replace('-', '_')}",
         )
 
     message = str(exc_info.value)
-    assert conflicting_module_name in message
+    assert case.module_name in message
     assert "repository-local" in message
     # Must refuse without globally purging sys.modules.
     assert sys.modules.get(unrelated_sentinel_name) is unrelated_sentinel
-    assert sys.modules.get(conflicting_module_name) is fake_mod
+    assert sys.modules.get(case.module_name) is fake_mod
 
