@@ -130,21 +130,27 @@ def _execute_probe(
         )
 
 
+def _read_staged_probe_json(staged_path: Path | None) -> tuple[Any, None]:
+    if staged_path is None:
+        raise _refusal("PROBE_INVALID_JSON")
+    with staged_path.open("r", encoding="utf-8") as handle:
+        return json.load(handle), None
+
+
+def _parse_probe_output(stdout: Any, staged_path: Path | None) -> tuple[Any, bytes | None]:
+    if stdout is None:
+        return _read_staged_probe_json(staged_path)
+    if isinstance(stdout, bytes):
+        return json.loads(stdout.decode("utf-8")), stdout
+    if isinstance(stdout, str):
+        return json.loads(stdout), stdout.encode("utf-8")
+    raise _refusal("PROBE_INVALID_JSON")
+
+
 def _load_probe_payload(completed: Any, staged_path: Path | None) -> tuple[Mapping[str, Any], bytes | None]:
     stdout = getattr(completed, "stdout", None)
-    raw_probe: bytes | None = None
     try:
-        if stdout is None and staged_path is not None:
-            with staged_path.open("r", encoding="utf-8") as handle:
-                payload = json.load(handle)
-        elif isinstance(stdout, bytes):
-            raw_probe = stdout
-            payload = json.loads(raw_probe.decode("utf-8"))
-        elif isinstance(stdout, str):
-            raw_probe = stdout.encode("utf-8")
-            payload = json.loads(stdout)
-        else:
-            raise _refusal("PROBE_INVALID_JSON")
+        payload, raw_probe = _parse_probe_output(stdout, staged_path)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise _refusal("PROBE_INVALID_JSON") from exc
     if not isinstance(payload, Mapping):
