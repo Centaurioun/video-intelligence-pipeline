@@ -10,12 +10,67 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
-_SRC_DIR = str(ROOT / "src")
-for _path_entry in (_SRC_DIR, _SCRIPTS_DIR):
-    if _path_entry not in sys.path:
-        sys.path.insert(0, _path_entry)
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+ROOT = _SCRIPTS_DIR.parent
+_SRC_DIR = (ROOT / "src").resolve()
+_CHECKED_MODULES: tuple[tuple[str, Path], ...] = (
+    ("remaining_work_contracts", _SCRIPTS_DIR),
+    ("remaining_work_authority", _SCRIPTS_DIR),
+    ("gate0", _SRC_DIR),
+    ("gate0.canonical_json", _SRC_DIR),
+)
+
+
+def _verify_module_provenance(module_name: str, expected_dir: Path) -> None:
+    loaded = sys.modules.get(module_name)
+    if loaded is None:
+        return
+    module_file = getattr(loaded, "__file__", None)
+    if module_file:
+        resolved_file = Path(module_file).resolve()
+        if not resolved_file.is_relative_to(expected_dir):
+            raise ImportError(
+                f"Refusing preloaded module {module_name!r} from {resolved_file}; "
+                f"expected repository-local implementation under {expected_dir} "
+                "(standalone CLI invocation is supported; embedded contaminated "
+                "interpreters are refused)."
+            )
+        return
+    module_paths = list(getattr(loaded, "__path__", ()) or ())
+    if not module_paths:
+        raise ImportError(
+            f"Refusing preloaded module {module_name!r} without __file__ or __path__; "
+            f"expected repository-local implementation under {expected_dir} "
+            "(standalone CLI invocation is supported; embedded contaminated "
+            "interpreters are refused)."
+        )
+    resolved_entry = Path(module_paths[0]).resolve()
+    if not resolved_entry.is_relative_to(expected_dir):
+        raise ImportError(
+            f"Refusing preloaded namespace package {module_name!r} from {resolved_entry}; "
+            f"expected repository-local implementation under {expected_dir} "
+            "(standalone CLI invocation is supported; embedded contaminated "
+            "interpreters are refused)."
+        )
+
+
+def _bootstrap_repo_imports() -> None:
+    """Promote repo ``scripts/`` then ``src/`` onto ``sys.path`` and check provenance.
+
+    Supports standalone CLI invocation from any working directory without
+    ``PYTHONPATH``, keeping ``scripts/`` at index 0 and ``src/`` at index 1.
+    Arbitrary embedding in an already-contaminated interpreter is not silently
+    accepted: already-loaded conflicting modules are refused with ``ImportError``
+    rather than purging ``sys.modules``.
+    """
+    required = [str(_SCRIPTS_DIR), str(_SRC_DIR)]
+    required_set = set(required)
+    sys.path[:] = required + [entry for entry in sys.path if entry not in required_set]
+    for module_name, expected_dir in _CHECKED_MODULES:
+        _verify_module_provenance(module_name, expected_dir)
+
+
+_bootstrap_repo_imports()
 
 from remaining_work_contracts import (  # noqa: E402
     LEDGER_CONTRACT_ID,
@@ -31,6 +86,9 @@ from remaining_work_contracts import (  # noqa: E402
     validate_transition_ledger,
 )
 from remaining_work_authority import validate_implementation_authority  # noqa: E402
+
+for _module_name, _expected_dir in _CHECKED_MODULES:
+    _verify_module_provenance(_module_name, _expected_dir)
 
 ATLAS_SCHEMA = "remaining-work-atlas.v1"
 LAUNCH_SCHEMA = "remaining-work-launch-pack.v1"

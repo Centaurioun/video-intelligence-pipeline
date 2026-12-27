@@ -25,11 +25,63 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_SRC_DIR = str(ROOT / "src")
-if _SRC_DIR not in sys.path:
-    sys.path.insert(0, _SRC_DIR)
+_SRC_DIR = (ROOT / "src").resolve()
+
+
+def _verify_module_provenance(module_name: str, expected_dir: Path) -> None:
+    loaded = sys.modules.get(module_name)
+    if loaded is None:
+        return
+    module_file = getattr(loaded, "__file__", None)
+    if module_file:
+        resolved_file = Path(module_file).resolve()
+        if not resolved_file.is_relative_to(expected_dir):
+            raise ImportError(
+                f"Refusing preloaded module {module_name!r} from {resolved_file}; "
+                f"expected repository-local implementation under {expected_dir} "
+                "(standalone CLI invocation is supported; embedded contaminated "
+                "interpreters are refused)."
+            )
+        return
+    module_paths = list(getattr(loaded, "__path__", ()) or ())
+    if not module_paths:
+        raise ImportError(
+            f"Refusing preloaded module {module_name!r} without __file__ or __path__; "
+            f"expected repository-local implementation under {expected_dir} "
+            "(standalone CLI invocation is supported; embedded contaminated "
+            "interpreters are refused)."
+        )
+    resolved_entry = Path(module_paths[0]).resolve()
+    if not resolved_entry.is_relative_to(expected_dir):
+        raise ImportError(
+            f"Refusing preloaded namespace package {module_name!r} from {resolved_entry}; "
+            f"expected repository-local implementation under {expected_dir} "
+            "(standalone CLI invocation is supported; embedded contaminated "
+            "interpreters are refused)."
+        )
+
+
+def _bootstrap_repo_imports() -> None:
+    """Promote repo ``src/`` to ``sys.path[0]`` and check module provenance.
+
+    Supports standalone CLI invocation from any working directory without
+    ``PYTHONPATH``. Arbitrary embedding in an already-contaminated interpreter
+    is not silently accepted: already-loaded conflicting modules are refused
+    with ``ImportError`` rather than purging ``sys.modules``.
+    """
+    required = [str(_SRC_DIR)]
+    required_set = set(required)
+    sys.path[:] = required + [entry for entry in sys.path if entry not in required_set]
+    for module_name in ("gate0", "gate0.d2_intake"):
+        _verify_module_provenance(module_name, _SRC_DIR)
+
+
+_bootstrap_repo_imports()
 
 from gate0 import d2_intake  # noqa: E402
+
+for _module_name in ("gate0", "gate0.d2_intake"):
+    _verify_module_provenance(_module_name, _SRC_DIR)
 
 
 def _build_parser() -> argparse.ArgumentParser:
