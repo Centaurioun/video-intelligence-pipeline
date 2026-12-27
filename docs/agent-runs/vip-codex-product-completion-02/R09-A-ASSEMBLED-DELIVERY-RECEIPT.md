@@ -1,9 +1,9 @@
 # R09-A assembled delivery receipt
 
-**Campaign:** `VIP-CODEX-PRODUCT-COMPLETION-02`  
-**Packet:** R09-A, assembled synthetic Workspace delivery closure  
-**Evaluated source:** `90473f7819276a3a707af42e3d3bec22a8be6d56`  
-**Tree:** `74b5a36d64ca33c9b363e63903c1343edb95e5cd`  
+**Campaign:** `VIP-CODEX-PRODUCT-COMPLETION-02`<br>
+**Packet:** R09-A, assembled synthetic Workspace delivery closure<br>
+**Evaluated source:** `90473f7819276a3a707af42e3d3bec22a8be6d56`<br>
+**Tree:** `74b5a36d64ca33c9b363e63903c1343edb95e5cd`<br>
 **Scope:** Existing generated-only Workspace evidence plus current-candidate headless delivery checks. This receipt does not qualify Personal Local, production delivery, or product-wide completion.
 
 ## Evidence and provenance
