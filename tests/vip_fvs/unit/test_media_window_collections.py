@@ -359,6 +359,10 @@ def test_v1_manifest_playback_recovers_occurrence_from_trusted_source_manifest(
         return {("revision-a", str(source_path)): "occurrence-a"}
 
     monkeypatch.setattr("vip_fvs.source_adapter.resolve_manifest_occurrence_ids", resolve)
+    from vip_fvs.bridge import _identity_playback_response
+
+    assert _identity_playback_response(context, "occurrence-a", expected_source_revision_id="revision-a")["status"] == "OK"
+    assert len(calls) == 1
     preview_metadata = object()
     preview_artifact = object()
     preview_calls = []
@@ -374,7 +378,7 @@ def test_v1_manifest_playback_recovers_occurrence_from_trusted_source_manifest(
         preview_metadata, preview_artifact,
     )
     expected = (context.manifest, (source_manifest,), tmp_path)
-    assert calls == [expected, expected]
+    assert calls == [expected, expected, expected]
     assert preview_calls == [(context.preview_cache_root, "revision-a", 0, "CONTACT_SHEET")]
 
 

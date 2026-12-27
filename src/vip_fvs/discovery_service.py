@@ -453,14 +453,31 @@ def resolve_candidate_source_playback(
 
 def resolve_source_identity_playback(context: DiscoveryExecutionContext, occurrence_id: str) -> Path:
     """Resolve a verified manifest occurrence for library playback without a search ref."""
+    path, _revision_id = resolve_source_identity_playback_binding(context, occurrence_id)
+    return path
+
+
+def resolve_source_identity_playback_binding(
+    context: DiscoveryExecutionContext,
+    occurrence_id: str,
+    *,
+    expected_source_revision_id: str | None = None,
+) -> tuple[Path, str]:
+    """Resolve playback path and revision from one active identity selection."""
     with _active_context(context) as active:
         if type(occurrence_id) is not str or not occurrence_id:
             raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
         matches = _manifest_entries_for_occurrence(active, occurrence_id)
-        matches = tuple(entry for entry in matches if entry.custody_state == "PRESERVED")
+        matches = tuple(
+            entry for entry in matches
+            if entry.custody_state == "PRESERVED"
+            and (expected_source_revision_id is None
+                 or entry.revision_id == expected_source_revision_id)
+        )
         if len(matches) != 1:
             raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
-        return _resolve_source_entry_playback(active, matches[0])
+        entry = matches[0]
+        return _resolve_source_entry_playback(active, entry), entry.revision_id
 
 
 def resolve_source_identity_cached_preview(context: DiscoveryExecutionContext, occurrence_id: str, preview_kind: str):
