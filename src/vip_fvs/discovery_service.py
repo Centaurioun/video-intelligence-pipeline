@@ -456,12 +456,8 @@ def resolve_source_identity_playback(context: DiscoveryExecutionContext, occurre
     with _active_context(context) as active:
         if type(occurrence_id) is not str or not occurrence_id:
             raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
-        matches = tuple(
-            entry for entry in active.manifest.entries
-            if entry.occurrence_id == occurrence_id
-            and entry.occurrence_identity_state == "VERIFIED"
-            and entry.custody_state == "PRESERVED"
-        )
+        matches = _manifest_entries_for_occurrence(active, occurrence_id)
+        matches = tuple(entry for entry in matches if entry.custody_state == "PRESERVED")
         if len(matches) != 1:
             raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
         return _resolve_source_entry_playback(active, matches[0])
@@ -472,9 +468,7 @@ def resolve_source_identity_cached_preview(context: DiscoveryExecutionContext, o
     with _active_context(context) as active:
         if active.preview_cache_root is None or type(occurrence_id) is not str or not occurrence_id:
             raise ValueError("CACHED_PREVIEW_UNAVAILABLE")
-        matches = tuple(entry for entry in active.manifest.entries
-                        if entry.occurrence_id == occurrence_id
-                        and entry.occurrence_identity_state == "VERIFIED")
+        matches = _manifest_entries_for_occurrence(active, occurrence_id)
         if len(matches) != 1:
             raise ValueError("CACHED_PREVIEW_UNAVAILABLE")
         from .preview_catalog import resolve_cached_preview
@@ -485,6 +479,29 @@ def resolve_source_identity_cached_preview(context: DiscoveryExecutionContext, o
         if disposition.value != "ADMITTED" or metadata is None or artifact is None:
             raise ValueError("CACHED_PREVIEW_UNAVAILABLE")
         return metadata, artifact
+
+
+def _manifest_entries_for_occurrence(
+    context: DiscoveryExecutionContext, occurrence_id: str
+) -> tuple[object, ...]:
+    """Resolve occurrence identity from manifest or its trusted inventory evidence."""
+    from .source_adapter import resolve_manifest_occurrence_ids
+
+    try:
+        resolved = resolve_manifest_occurrence_ids(
+            context.manifest,
+            inventory_payloads=context.inventory_payloads,
+            source_manifest_paths=context.source_manifest_paths,
+            allowed_root=context.allowed_inventory_root,
+        )
+    except (OSError, ValueError, TypeError):
+        return ()
+    return tuple(
+        entry for entry in context.manifest.entries
+        if (entry.occurrence_id == occurrence_id
+            and entry.occurrence_identity_state == "VERIFIED")
+        or resolved.get((entry.revision_id, str(entry.source_path))) == occurrence_id
+    )
 
 
 def _resolve_candidate_source_playback(

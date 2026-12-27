@@ -858,6 +858,75 @@ def _make_single_source_attestation_fixture(tmp_path: Path):
     return p1, b1, m_v1_1, rt, spec
 
 
+def test_saved_reference_playback_uses_actual_v1_occurrence_evidence(tmp_path: Path) -> None:
+    from vip_fvs.discovery_service import (
+        DiscoveryExecutionContext,
+        resolve_source_identity_cached_preview,
+        resolve_source_identity_playback,
+    )
+    from vip_fvs.bridge import _identity_playback_response, _identity_preview_response
+    from vip_fvs.source_playback_policy import SourcePlaybackAuthorization
+
+    source_path, binding, _manifest_v1_1, runtime, _spec = _make_single_source_attestation_fixture(tmp_path)
+    manifest_v1 = source_adapter.build_multi_source_manifest((binding,))
+    manifest_path = tmp_path / "saved-reference-manifest-v1.json"
+    source_adapter.save_multi_source_manifest(
+        manifest_v1, manifest_path, authorized_output_root=tmp_path,
+    )
+    loaded_manifest = source_adapter.load_multi_source_manifest(
+        manifest_path, allowed_root=tmp_path,
+    )
+    assert loaded_manifest.entries[0].occurrence_id is None
+
+    egress = "e" * 64
+    playback_policy = SourcePlaybackAuthorization(
+        policy_decision_id="synthetic-playback-policy",
+        revision_scope=(binding.revision_id,), purpose="SOURCE_PLAYBACK",
+        sensitivity_consent="SYNTHETIC", allowed_artifact_types=("source_media",),
+        provider_model_boundary="LOCAL_ONLY", retention_class="SOURCE_REFERENCE",
+        expires_at="2099-01-01T00:00:00Z", revocation_ref=None,
+        egress_manifest_digest=egress, decision="ALLOW", effective_at_use=True,
+    )
+    preview_root = tmp_path / "preview-cache"
+    fake_ffmpeg = tmp_path / "fake-ffmpeg"
+    fake_ffmpeg.write_text(
+        "#!/usr/bin/env python3\nfrom pathlib import Path\nimport sys\nPath(sys.argv[-1]).write_bytes(b'generated preview')\n",
+        encoding="utf-8",
+    )
+    fake_ffmpeg.chmod(0o700)
+    from vip_fvs.preview_catalog import render_synthetic_preview
+    render_synthetic_preview(
+        source_path, preview_root, source_revision_id=binding.revision_id,
+        stream_index=0, synthetic_opt_in=True, ffmpeg=str(fake_ffmpeg),
+    )
+    context = DiscoveryExecutionContext(
+        index_root=tmp_path / "index", manifest=loaded_manifest, runtime=runtime,
+        semantic_space=runtime.semantic_space, engine=object(),
+        source_manifest_paths=(tmp_path / "inv1" / "source_manifest.json" ,),
+        allowed_inventory_root=tmp_path,
+        preview_cache_root=preview_root,
+        source_playback_policy_resolver=lambda _revision: playback_policy,
+        source_playback_egress_manifest_digest=egress,
+    )
+
+    assert resolve_source_identity_playback(context, "occ_1") == source_path.resolve()
+    bridge_response = _identity_playback_response(
+        context, "occ_1", expected_source_revision_id=binding.revision_id,
+    )
+    assert bridge_response["status"] == "OK"
+    assert bridge_response["source_revision_id"] == binding.revision_id
+    mismatch_response = _identity_playback_response(
+        context, "occ_1", expected_source_revision_id="different-revision",
+    )
+    assert mismatch_response["status"] == "UNAVAILABLE"
+    metadata, artifact = resolve_source_identity_cached_preview(context, "occ_1", "CONTACT_SHEET")
+    assert metadata["preview_kind"] == "CONTACT_SHEET"
+    assert artifact == b"generated preview"
+    preview_response = _identity_preview_response(context, "occ_1", "CONTACT_SHEET")
+    assert preview_response["status"] == "OK"
+    assert preview_response["preview_bytes_base64"]
+
+
 class _ThreeMethodAttestationSpyEngine:
     def __init__(self, spec, source_path: Path, source_sha256: str) -> None:
         self._spec = spec

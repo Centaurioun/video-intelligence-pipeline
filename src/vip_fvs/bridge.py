@@ -1235,19 +1235,19 @@ def _identity_playback_response(
     context: object, occurrence_id: str, *, expected_source_revision_id: str | None = None,
 ) -> dict[str, Any]:
     try:
-        from .discovery_service import resolve_source_identity_playback
-        path = resolve_source_identity_playback(context, occurrence_id)
-        manifest = getattr(context, "manifest", None)
-        entries = getattr(manifest, "entries", ())
-        matches = tuple(
-            entry for entry in entries
-            if entry.occurrence_id == occurrence_id
-            and entry.occurrence_identity_state == "VERIFIED"
-            and entry.custody_state == "PRESERVED"
+        from .discovery_service import (
+            _manifest_entries_for_occurrence,
+            resolve_source_identity_playback,
         )
-        if (len(matches) != 1 or (expected_source_revision_id is not None
-                                  and matches[0].revision_id != expected_source_revision_id)):
+        matches = tuple(
+            entry for entry in _manifest_entries_for_occurrence(context, occurrence_id)
+            if (entry.custody_state == "PRESERVED"
+                and (expected_source_revision_id is None
+                     or entry.revision_id == expected_source_revision_id))
+        )
+        if len(matches) != 1:
             raise ValueError("SOURCE_PLAYBACK_UNAVAILABLE")
+        path = resolve_source_identity_playback(context, occurrence_id)
         return {"status": "OK", "availability": "AVAILABLE", "source_locator": str(path),
                 "occurrence_id": occurrence_id, "occurrence_identity_state": "VERIFIED",
                 "custody_state": "PRESERVED", "source_revision_id": matches[0].revision_id,

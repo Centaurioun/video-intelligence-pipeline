@@ -313,6 +313,71 @@ def test_reopened_generated_point_window_use_exact_source_and_fail_closed(tmp_pa
             context((entry(path=missing_path),)), "occurrence-a")
 
 
+def test_v1_manifest_playback_recovers_occurrence_from_trusted_source_manifest(
+    tmp_path, monkeypatch,
+):
+    from vip_fvs.discovery_service import (
+        DiscoveryExecutionContext,
+        resolve_source_identity_cached_preview,
+        resolve_source_identity_playback,
+    )
+    from vip_fvs.source_adapter import MultiSourceManifest, SourceManifestEntry
+    from vip_fvs.source_playback_policy import SourcePlaybackAuthorization
+
+    source_path = tmp_path / "source.bin"
+    source_path.write_bytes(b"source bytes")
+    digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    entry = SourceManifestEntry(
+        revision_id="revision-a", content_id="content-a", source_path=source_path,
+        source_sha256=digest, selected_stream_index=0, selection_source="test",
+        inventory_digest="a" * 64, policy_decision_ref="policy-a",
+        custody_state="PRESERVED", occurrence_id=None,
+    )
+    source_manifest = tmp_path / "source_manifest.json"
+    source_manifest.write_text("verified fixture", encoding="utf-8")
+    egress = "e" * 64
+    policy = SourcePlaybackAuthorization(
+        policy_decision_id="policy-a", revision_scope=("revision-a",),
+        purpose="SOURCE_PLAYBACK", sensitivity_consent="SYNTHETIC",
+        allowed_artifact_types=("source_media",), provider_model_boundary="LOCAL_ONLY",
+        retention_class="SOURCE_REFERENCE", expires_at="2099-01-01T00:00:00Z",
+        revocation_ref=None, egress_manifest_digest=egress, decision="ALLOW",
+        effective_at_use=True,
+    )
+    context = DiscoveryExecutionContext(
+        index_root=tmp_path / "index", manifest=MultiSourceManifest((entry,), "b" * 64),
+        runtime=object(), semantic_space=object(), engine=object(),
+        source_manifest_paths=(source_manifest,), allowed_inventory_root=tmp_path,
+        preview_cache_root=tmp_path / "preview-cache",
+        source_playback_policy_resolver=lambda _revision: policy,
+        source_playback_egress_manifest_digest=egress,
+    )
+    calls = []
+
+    def resolve(manifest, *, inventory_payloads=(), source_manifest_paths=(), allowed_root=None):
+        calls.append((manifest, tuple(source_manifest_paths), allowed_root))
+        return {("revision-a", str(source_path)): "occurrence-a"}
+
+    monkeypatch.setattr("vip_fvs.source_adapter.resolve_manifest_occurrence_ids", resolve)
+    preview_metadata = object()
+    preview_artifact = object()
+    preview_calls = []
+
+    def resolve_preview(cache_root, *, source_revision_id, stream_index, kind):
+        preview_calls.append((cache_root, source_revision_id, stream_index, kind))
+        return type("Disposition", (), {"value": "ADMITTED"})(), preview_metadata, preview_artifact
+
+    monkeypatch.setattr("vip_fvs.preview_catalog.resolve_cached_preview", resolve_preview)
+
+    assert resolve_source_identity_playback(context, "occurrence-a") == source_path.resolve()
+    assert resolve_source_identity_cached_preview(context, "occurrence-a", "CONTACT_SHEET") == (
+        preview_metadata, preview_artifact,
+    )
+    expected = (context.manifest, (source_manifest,), tmp_path)
+    assert calls == [expected, expected]
+    assert preview_calls == [(context.preview_cache_root, "revision-a", 0, "CONTACT_SHEET")]
+
+
 @pytest.mark.parametrize("changes", [
     {"original_query": ""}, {"original_rank": 0}, {"score": float("nan")}, {"score": 10 ** 1000},
     {"evidence_class": "NOT_AN_EVIDENCE_CLASS"}, {"hit_key": {"caller": "dict"}},
