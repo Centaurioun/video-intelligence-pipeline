@@ -1,8 +1,8 @@
 # R04-B playback assurance boundary
 
 **Campaign:** `VIP-CODEX-PRODUCT-COMPLETION-02`
-**Candidate reviewed:** controlled successor head `24e2966c8018ce6e58ffc771f3ea2571c6c879eb`; R05-B code candidate `b46f83232c6bdc133193b6560739dc8badb55999` received a reported independent Critic PASS and provisional Architect acceptance under RUL-010. R05-B4 follow-up `c87d598236479cb4104925d58678752b72a75255` received independent Critic PASS.
-**Disposition:** provisional architecture boundary consistent with RUL-008 and RUL-010; not native runtime qualification or final product acceptance.
+**Evaluated implementation candidate:** R05-B4 `c87d598236479cb4104925d58678752b72a75255` (tree `7e7d508dba16f05c5a19a53f603a4c99f2e09856`), included in cumulative successor `0badbea44e9843a1a36004de46a0f299aaefc00d`. R05-B code candidate `b46f83232c6bdc133193b6560739dc8badb55999` received independent Critic PASS and provisional Architect acceptance under RUL-010; R05-B4 received independent Critic PASS and RUL-011 accepted the reported scoped verification.
+**Disposition:** playback assurance boundary consistent with RUL-008, RUL-010 and RUL-011; not native runtime qualification or final product acceptance. The note's publication commit is recorded by Git ancestry and is a documentation-only successor.
 
 ## Contract question
 
@@ -23,7 +23,7 @@ Those requirements support P1/P2 below. The reviewed Discovery v1 text does not 
 
 Keep P1/P2 as the Discovery v1 playback contract. Keep P3/P4 explicitly unqualified capabilities and do not imply them from a successful seek or playback status. Do not expand the native player architecture to add P3/P4 unless a governing approved contract is found that requires them or new evidence shows P1/P2 cannot be provided safely.
 
-RUL-010 releases a bounded generated-only native journey using the corrected R05-B candidate. That journey can establish evidence for the applicable synthetic slice, but it does not by itself satisfy D23's separate sandbox/host qualification, real-source authority or all D24 actions. The earlier native `SOURCE_PLAYBACK_UNAVAILABLE` refusal remains a distinct accepted observation; the occurrence-resolution cause is plausible, and session mode remains a separate variable until independently exercised. R05-B4's one-resolution/context-binding correction received independent review, but does not establish source-file immutability after the path is returned.
+RUL-010 released a bounded generated-only native journey using the corrected R05-B candidate; RUL-011 broadened this into the unified R06-A journey and authorized read-only reuse of verified generated source files in newly isolated state. That journey can establish evidence for the applicable synthetic slice, but it does not by itself satisfy D23's separate sandbox/host qualification, real-source authority or all D24 actions. The earlier native `SOURCE_PLAYBACK_UNAVAILABLE` refusal remains a distinct accepted observation; session mode remains a separate variable until independently exercised. R05-B4's one-resolution/context-binding correction received independent review, but does not establish source-file immutability after the path is returned.
 
 ## Source basis and limits
 
@@ -32,4 +32,4 @@ RUL-010 releases a bounded generated-only native journey using the corrected R05
 - `docs/superpowers/specs/2026-12-01-vip-ai-first-mcp-retrieval-design.md` — active discovery outcome includes source-attributed candidates, visual inspection and original-source playback.
 - Local sanitized VIP-FIN-26 D23/D24 rows preserved in `VIP_FIN_26_CURRENT_REGISTER.md` and the source handoff register.
 - `apps/macos/VIPDesktop/Sources/PersonalLibraryManagement.swift` and `PlaybackController.swift` — source-PTS/timebase conversion and AVAsset track-segment mapping implementation.
-- RUL-008 provisionally accepts this four-level distinction while requiring the governing-contract audit. RUL-010 keeps the corrected native journey released and P3/P4 unqualified. This source review is static and does not establish native player behavior, consumed bytes, or displayed-frame correspondence.
+- RUL-008 provisionally accepts this four-level distinction while requiring the governing-contract audit. RUL-010 and RUL-011 keep the corrected native journey released and P3/P4 unqualified. This source review is static and does not establish native player behavior, consumed bytes, or displayed-frame correspondence.

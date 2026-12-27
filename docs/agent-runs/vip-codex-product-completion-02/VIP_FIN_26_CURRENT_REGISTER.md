@@ -1,10 +1,10 @@
 # VIP-FIN-26 current completion register
 
 **Campaign:** `VIP-CODEX-PRODUCT-COMPLETION-02`
-**Register version:** `R03-C / current-evidence-02`
+**Register version:** `R03-C / current-evidence-03`
 **Source register:** Antigravity `VIP_FIN_26_REGISTER.md` and the 31-row JSON delivery register, preserved in the local succession handoff.
-**Evidence snapshot:** controlled successor branch candidate `24e2966c8018ce6e58ffc771f3ea2571c6c879eb`; R05-B code candidate `b46f83232c6bdc133193b6560739dc8badb55999` (Critic PASS reported, RUL-010 provisional); R05-B4 `c87d598236479cb4104925d58678752b72a75255` (Critic PASS, focused suite passed locally); R05-A integration commit `24e2966c8018ce6e58ffc771f3ea2571c6c879eb` (Critic PASS, integrated focused run 39 passed/1 skipped).
-**This register's commit:** recorded by Git ancestry for this file. It applies to this exact evidence snapshot and does not establish final product completion.
+**Evaluated implementation candidate:** `0badbea44e9843a1a36004de46a0f299aaefc00d` (tree `894e974e4c9f15ce208a9cfbb6d200b0069d3dd6`). R05-B code `b46f83232c6bdc133193b6560739dc8badb55999` and review receipt `c900d2c47ddb83ce8e1f4f7210dfd10337c1ce76`; R05-B4 `c87d598236479cb4104925d58678752b72a75255` (Critic PASS); R05-A `24e2966c8018ce6e58ffc771f3ea2571c6c879eb` (Critic PASS, integrated focused run 39 passed/1 skipped). The six-module cumulative local run on the evaluated candidate passed 138, skipped 1; hosted and native qualification remain separate.
+**Register publication commit:** recorded externally after commit by Git ancestry for this file. This document evaluates the exact candidate above; it does not establish final product completion.
 
 ## Reading the dispositions
 
@@ -54,28 +54,26 @@
 ## Current frontier and explicit boundaries
 
 1. **R05-B** is provisionally accepted by RUL-010 on the reported independent Critic PASS and an actual-resolver generated integration case. **R05-B4** now has an independent Critic PASS and focused generated test evidence; Bridge selects identity and authorizes playback from one active context. Source-file immutability after path return remains a separate pre-existing limit. Native retest is still NOT_OBSERVED.
-2. **R04-C and R04-A1** are released for corrected-candidate generated-native qualification. Use exact R05-B code candidate `b46f83232c6bdc133193b6560739dc8badb55999` or its docs-only successor `c900d2c47ddb83ce8e1f4f7210dfd10337c1ce76`, with source-to-runtime attribution. Preserve the earlier refusal receipt and exercise Workspace and connected Personal Local contexts separately.
-3. **R05-A** passed independent source review and was integrated at `24e2966c8018ce6e58ffc771f3ea2571c6c879eb`; the exact integrated test ran 39 passed/1 skipped. **R03-C** review/publication remains released and pending. **R03-E** exact README claim review passed; CLI help failed before argparse because Pillow was absent, so runtime reproducibility remains NOT_OBSERVED. **R03-B** remains partial and should reuse the same synthetic journey. **R04-B** contract conclusions remain provisional pending focused independent review. None of these are claimed complete here.
+2. **R04-C and R04-A1 / R06-A** are released for corrected-candidate generated-native qualification. Use the evaluated implementation at R05-B/R05-B4 (`c87d598236479cb4104925d58678752b72a75255`) with explicit source-to-runtime attribution. Preserve the earlier refusal receipt and exercise Workspace and connected Personal Local contexts separately. RUL-011 authorizes read-only reuse of verified generated Antigravity media only in newly isolated state.
+3. **R05-A** passed independent source review and was integrated at `24e2966c8018ce6e58ffc771f3ea2571c6c879eb`; the exact integrated test ran 39 passed/1 skipped. **R03-C** register and **R04-B** note received focused independent PASS and are ready for attributable publication. **R03-E** exact README claim review passed; CLI help failed before argparse because Pillow was absent, so runtime reproducibility remains NOT_OBSERVED. **R03-B** remains partial and should reuse the same synthetic journey. R05-B4's repeated-resolution/context binding correction passed its independent focused review; native success remains NOT_OBSERVED. None of these imply product-wide acceptance.
 4. **M3, B12, A22, B23, C11/C22-C24, F22 live workload, W06 sandbox, real media/model/provider activity, production activation, canonical-main integration and Gate promotion remain held.** Gate 3 editing/render/export/QC is parked under the current product scope.
 
 The older I02A/I02B1/I02B2/I02B3/I02B4/I02B5 and COMPAT-02 records remain lineage evidence, not extra rows in this 31-task register. R02-B2's accepted scope is summarized under the persistence/current compatibility dependencies of A11, A12 and F24; the bounded external-consumer limitation remains `NOT_OBSERVED`.
 
 ## Evidence provenance and limitations
 
-This register consolidates: the portable Teamwork handoff and its preserved 31-row source register; RUL-006 through RUL-010 as read in the designated Principal Architect conversation; current PR #522 candidate identities; the campaign's scoped test receipts and native observations. Teamwork claims are explicitly marked historical where no current exact-candidate independent qualification exists. Private paths, media identities, databases, credentials and raw local logs are omitted. A status of `ACCEPTED` refers only to the sentence's named slice and does not confer product-wide acceptance.
+This register consolidates: the portable Teamwork handoff and its preserved 31-row source register; RUL-006 through RUL-011 as read in the designated Principal Architect conversation; current PR #522 candidate identities; the campaign's scoped test receipts and native observations. Teamwork claims are explicitly marked historical where no current exact-candidate independent qualification exists. Private paths, media identities, databases, credentials and raw local logs are omitted. A status of `ACCEPTED` refers only to the sentence's named slice and does not confer product-wide acceptance.
 
 ## Remaining work sets after RUL-010
 
 ### Executable now within existing authority
 
-- Publish R05-B4 only after final combined candidate verification and required hygiene; its exact independent Critic review passed.
-- Continue the released R04-C/R04-A1 corrected-candidate native journey on an isolated generated-media state, recording source-to-runtime attribution, preview presentation, playback result/refusal and representative negative cases.
-- Complete R05-A integration after its independent PASS: focused tests, exact diff/scope checks, security/provenance checks, then publish under RUL-010/RUL-006. CodeScene improvement remains `NOT_OBSERVED` until a new applicable result.
+- Execute R06-A: unified native generated journey on isolated state, recording source-to-runtime attribution, visible preview, playback result/refusal, save/reopen and representative negative cases. RUL-011 specifically authorizes read-only existing synthetic sources after provenance/digest/metadata checks.
+- Complete R03-B delivery/recovery rehearsal using the same generation: reproducible assembly, supported Personal Local session, runtime identity, Bridge lifecycle, ordinary MCP client, interruption and restart.
+- Monitor R05-B/R05-A hosted checks and CodeScene. Local results do not substitute for hosted outcomes.
 - Append the R03-E independent review receipt. The docs review passed; do not overstate CLI runtime reproducibility.
-- Complete independent R03-C review of the 31 original identifiers, dependency edges, evidence distinctions and authority; then publish the register and R04-B note as attributable documentation commits bound to the exact candidate.
+- Publish this independently reviewed register and R04-B note as attributable documentation commits bound to evaluated candidate `0badbea44e9843a1a36004de46a0f299aaefc00d`; record the register publication commit externally after commit to avoid self-reference.
 - Finish R04-B contract review against approved VIP-FIN-26, D23/D24 and temporal-authority requirements; keep P3/P4 `NOT_OBSERVED` unless a governing requirement says otherwise.
-- Continue R03-B delivery/recovery rehearsal with the same synthetic generation: reproducible assembly, isolated startup, supported Personal Local connection, runtime identity, Bridge lifecycle, interruption recovery, ordinary independent MCP startup, clean shutdown and restart.
-- Monitor hosted R05-B checks and CodeScene; local test results do not replace hosted outcomes.
 
 ### Executable after current synthetic closure
 
