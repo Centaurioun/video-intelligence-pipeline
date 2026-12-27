@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import errno
 import hashlib
 import json
 import os
@@ -11,12 +10,15 @@ import re
 import stat
 import subprocess
 import sys
-import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from ._preview_auth_io import (
+    load_preview_authorization as _load_preview_authorization_impl,
+    write_sealed_evidence_json as _write_sealed_evidence_json,
+)
 from .human_decision import load_human_decision
 from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
                                SyntheticPreflightContext, require_synthetic_preflight)
@@ -30,136 +32,9 @@ from .real_source_probe import DEFAULT_PROBE_TIMEOUT_SECONDS
 from .review_bundle import load_review_bundle
 
 
-_DARWIN_SYSTEM_SYMLINK_ROOTS = frozenset({"etc", "tmp", "var"})
-
-
-def _check_parent_components_no_symlink(path: Path, *, label: str) -> None:
-    """Reject any symlink component along the parent directory chain."""
-    parts = path.parent.parts
-    if len(parts) <= 1:
-        return
-    cur = Path(parts[0])
-    start_idx = 1
-    if (
-        sys.platform == "darwin"
-        and parts[0] == os.sep
-        and len(parts) >= 2
-        and parts[1] in _DARWIN_SYSTEM_SYMLINK_ROOTS
-        and os.path.islink(os.path.join(os.sep, parts[1]))
-    ):
-        cur = Path(os.sep, parts[1])
-        start_idx = 2
-    for comp in parts[start_idx:]:
-        cur = cur / comp
-        try:
-            info = os.lstat(cur)
-        except FileNotFoundError:
-            continue
-        except OSError as exc:
-            raise ValueError(f"{label} parent directory is unreadable: {cur}") from exc
-        if stat.S_ISLNK(info.st_mode):
-            raise ValueError(f"{label} must not traverse symlink directory: {cur}")
-
-
-def _read_regular_file_nofollow(path: Path, *, label: str) -> bytes:
-    """Open and read a regular non-symlink file using O_RDONLY | O_NOFOLLOW."""
-    candidate = path if path.is_absolute() else (Path.cwd() / path)
-    _check_parent_components_no_symlink(candidate, label=label)
-    flags = (
-        os.O_RDONLY
-        | os.O_NOFOLLOW
-        | getattr(os, "O_CLOEXEC", 0)
-        | getattr(os, "O_NONBLOCK", 0)
-    )
-    try:
-        fd = os.open(candidate, flags)
-    except OSError as exc:
-        if exc.errno in (errno.ELOOP, getattr(errno, "EMLINK", -1)):
-            raise ValueError(f"{label} must not be a symlink: {path}") from exc
-        raise
-    try:
-        st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode):
-            raise ValueError(f"{label} must be a regular file: {path}")
-    except BaseException:
-        os.close(fd)
-        raise
-    with os.fdopen(fd, "rb") as stream:
-        return stream.read()
-
-
-def _verify_existing_evidence_file(target: Path, expected: bytes) -> None:
-    """Verify an existing evidence target is a regular non-symlink file with identical bytes."""
-    try:
-        existing = _read_regular_file_nofollow(target, label="preview evidence target")
-    except OSError as exc:
-        raise ValueError(f"existing preview evidence target is unreadable: {target}") from exc
-    if existing != expected:
-        raise ValueError(f"existing sealed preview evidence differs: {target}")
-
-
-def _write_sealed_evidence_json(path: Path, value: Any) -> Path:
-    """Atomically publish canonical JSON evidence via mkstemp, fsync, and exclusive os.link."""
-    target = Path(path)
-    data = _canonical_json_bytes(value) + b"\n"
-    _check_parent_components_no_symlink(
-        target if target.is_absolute() else (Path.cwd() / target),
-        label="preview evidence target",
-    )
-    try:
-        os.lstat(target)
-    except FileNotFoundError:
-        pass
-    else:
-        _verify_existing_evidence_file(target, data)
-        return target
-    target.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        try:
-            os.link(temporary, target)
-        except FileExistsError:
-            _verify_existing_evidence_file(target, data)
-    finally:
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
-    return target
-
-
 def _load_preview_authorization(path: Path, *, output_root: Path):
     """Load the exact, digest-bound preview authorization envelope."""
-    from .local_preview import PreviewAuthorization
-    raw_bytes = _read_regular_file_nofollow(Path(path), label="preview authorization path")
-    raw = json.loads(raw_bytes.decode("utf-8"))
-    if not isinstance(raw, dict):
-        raise ValueError("preview authorization must be an object")
-    # Accept either the sealed record itself or a deliberately explicit wrapper.
-    record = raw.get("authorization", raw)
-    if not isinstance(record, dict):
-        raise ValueError("preview authorization record is missing")
-    record = dict(record)
-    supplied_digest = record.get("record_digest")
-    if not isinstance(supplied_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", supplied_digest):
-        raise ValueError("preview authorization record_digest must be a 64-character lowercase hex string")
-    raw_output_root = record.get("output_root")
-    if not isinstance(raw_output_root, str) or not raw_output_root.strip():
-        raise ValueError("preview authorization output_root must be a non-empty string")
-    record_output_root = Path(raw_output_root)
-    if record_output_root != output_root:
-        raise ValueError("preview authorization output root mismatch")
-    record["output_root"] = record_output_root
-    loaded = PreviewAuthorization(**record)
-    if loaded.record_digest != supplied_digest:
-        raise ValueError("preview authorization digest mismatch")
-    if loaded.output_root != output_root:
-        raise ValueError("preview authorization output root mismatch")
-    return loaded
+    return _load_preview_authorization_impl(path, output_root=output_root)
 
 
 def _load_cli_synthetic_preflight(args: Any):
