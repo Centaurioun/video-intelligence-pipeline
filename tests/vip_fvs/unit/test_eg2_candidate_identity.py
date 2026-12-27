@@ -1027,7 +1027,7 @@ def test_precall_binding_rejects_malformed_or_unrecognized_identity(mutation):
         EG2CandidatePrecallBinding.from_mapping(record)
 
 
-@pytest.mark.parametrize("field", ["source_commit", "runtime_lock_sha256", "processor_digest", "tokenizer_inventory_sha256", "point_generation_id", "video_generation_id"])
+@pytest.mark.parametrize("field", ["source_commit", "source_tree", "runtime_lock_sha256", "processor_digest", "tokenizer_inventory_sha256", "point_generation_id", "video_generation_id"])
 def test_precall_binding_mismatch_refuses_before_loader(field):
     from vip_fvs.eg2_candidate_identity import (
         EG2CandidatePrecallBinding,
@@ -1036,7 +1036,7 @@ def test_precall_binding_mismatch_refuses_before_loader(field):
 
     record = _record()
     binding = EG2CandidatePrecallBinding.from_mapping(record)
-    observed = {field: "9" * (40 if field == "source_commit" else 64)}
+    observed = {field: "9" * (40 if field in {"source_commit", "source_tree"} else 64)}
     loader_calls = []
     with pytest.raises(ValueError, match="EG2_PRECALL_BINDING_MISMATCH"):
         validate_trusted_precall_binding(

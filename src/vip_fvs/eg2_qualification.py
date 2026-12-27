@@ -818,6 +818,29 @@ def _r221_execution_log_paths(log_root: Path, binding_sha256: str) -> tuple[Path
     return log_root / f"{prefix}.stdout.log", log_root / f"{prefix}.stderr.log"
 
 
+def _verify_candidate_source_implementation_digests(
+    repo: Path,
+    expected: object,
+) -> dict[str, str]:
+    """Verify the closed source set, including the observer entrypoint, by bytes."""
+    paths = {
+        "local_semantic": repo / "src/vip_fvs/local_semantic.py",
+        "model_loader": repo / "src/vip_fvs/eg2_model_loader.py",
+        "qualification": repo / "src/vip_fvs/eg2_qualification.py",
+        "observer": repo / "scripts/vip-eg2-direct-modality-qualification.py",
+    }
+    if not isinstance(expected, dict) or set(expected) != set(paths):
+        raise ValueError("EG2_CANDIDATE_IMPLEMENTATION_DIGEST_MISMATCH")
+    observed: dict[str, str] = {}
+    for name, path in paths.items():
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("EG2_CANDIDATE_IMPLEMENTATION_UNAVAILABLE")
+        observed[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    if observed != expected:
+        raise ValueError("EG2_CANDIDATE_IMPLEMENTATION_DIGEST_MISMATCH")
+    return observed
+
+
 def _run_direct_modality_attempt(args: object) -> int:
     """Validate a mode-bound R223 release before either preflight or execution."""
     import importlib.metadata
@@ -889,16 +912,9 @@ def _run_direct_modality_attempt(args: object) -> int:
             or observed_tree != record["source_tree"]):
         raise ValueError("EG2_CANDIDATE_SOURCE_IDENTITY_MISMATCH")
     subprocess.check_call(["git", "-C", str(repo), "verify-commit", observed_commit])
-    digest_paths = {
-        "local_semantic": repo / "src/vip_fvs/local_semantic.py",
-        "model_loader": repo / "src/vip_fvs/eg2_model_loader.py",
-        "qualification": repo / "src/vip_fvs/eg2_qualification.py",
-        "observer": repo / "scripts/vip-eg2-direct-modality-qualification.py",
-    }
-    source_digests = {name: hashlib.sha256(path.read_bytes()).hexdigest()
-                      for name, path in digest_paths.items()}
-    if source_digests != record["source_implementation_digests"]:
-        raise ValueError("EG2_CANDIDATE_IMPLEMENTATION_DIGEST_MISMATCH")
+    source_digests = _verify_candidate_source_implementation_digests(
+        repo, record["source_implementation_digests"],
+    )
 
     runtime_cfg = json.loads((repo / "config/runtime/eg2-mps-py313-darwin-arm64-v2.json").read_text())
     runtime = runtime_cfg["runtime"]
