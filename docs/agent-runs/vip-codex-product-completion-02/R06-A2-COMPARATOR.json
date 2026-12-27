@@ -1,0 +1,518 @@
+{
+  "candidate_commit": "4f7c76162e0c4a9f95dd029fe240f65f2f6283fc",
+  "evaluated_code_candidate": "38b2e5b71f5f95cff3d850cf1c9b81d08d88b29b",
+  "generation_id": "d4b6f3be32c99f949459394dc1ebbf813a846e0285f1f8062dd8c98d1f03bb66",
+  "query": "generated synthetic clip",
+  "result_counts": {
+    "cli": 8,
+    "mcp": 8
+  },
+  "rows": [
+    {
+      "candidate_detail_identity_matches_search": {
+        "occurrence": true,
+        "revision": true
+      },
+      "candidate_detail_resolved": true,
+      "candidate_type": {
+        "cli": "POINT",
+        "equal": true,
+        "mcp": "POINT"
+      },
+      "evidence_class": {
+        "cli": "MATCHED",
+        "equal": true,
+        "mcp": "MATCHED"
+      },
+      "interval_availability": {
+        "cli": "UNAVAILABLE",
+        "equal": true,
+        "mcp": "UNAVAILABLE"
+      },
+      "normalized_occurrence_partition": {
+        "cli": 1,
+        "mcp": 1
+      },
+      "normalized_revision_partition": {
+        "cli": 1,
+        "mcp": 1
+      },
+      "occurrence_partition_equal": true,
+      "rank": {
+        "cli": 1,
+        "equal": true,
+        "mcp": 1
+      },
+      "revision_partition_equal": true,
+      "score": {
+        "cli": 0.03656049072742462,
+        "equal": true,
+        "mcp": 0.03656049072742462
+      },
+      "selected_stream_index": {
+        "cli": 0,
+        "equal": true,
+        "mcp": 0
+      },
+      "source_sample_pts": {
+        "cli": 69120,
+        "equal": true,
+        "mcp": 69120
+      },
+      "source_timebase_den": {
+        "cli": 15360,
+        "equal": true,
+        "mcp": 15360
+      },
+      "source_timebase_num": {
+        "cli": 1,
+        "equal": true,
+        "mcp": 1
+      }
+    },
+    {
+      "candidate_detail_identity_matches_search": {
+        "occurrence": true,
+        "revision": true
+      },
+      "candidate_detail_resolved": true,
+      "candidate_type": {
+        "cli": "POINT",
+        "equal": true,
+        "mcp": "POINT"
+      },
+      "evidence_class": {
+        "cli": "MATCHED",
+        "equal": true,
+        "mcp": "MATCHED"
+      },
+      "interval_availability": {
+        "cli": "UNAVAILABLE",
+        "equal": true,
+        "mcp": "UNAVAILABLE"
+      },
+      "normalized_occurrence_partition": {
+        "cli": 2,
+        "mcp": 2
+      },
+      "normalized_revision_partition": {
+        "cli": 2,
+        "mcp": 2
+      },
+      "occurrence_partition_equal": true,
+      "rank": {
+        "cli": 2,
+        "equal": true,
+        "mcp": 2
+      },
+      "revision_partition_equal": true,
+      "score": {
+        "cli": 0.02938588708639145,
+        "equal": true,
+        "mcp": 0.02938588708639145
+      },
+      "selected_stream_index": {
+        "cli": 0,
+        "equal": true,
+        "mcp": 0
+      },
+      "source_sample_pts": {
+        "cli": 155648,
+        "equal": true,
+        "mcp": 155648
+      },
+      "source_timebase_den": {
+        "cli": 16384,
+        "equal": true,
+        "mcp": 16384
+      },
+      "source_timebase_num": {
+        "cli": 1,
+        "equal": true,
+        "mcp": 1
+      }
+    },
+    {
+      "candidate_detail_identity_matches_search": {
+        "occurrence": true,
+        "revision": true
+      },
+      "candidate_detail_resolved": true,
+      "candidate_type": {
+        "cli": "POINT",
+        "equal": true,
+        "mcp": "POINT"
+      },
+      "evidence_class": {
+        "cli": "MATCHED",
+        "equal": true,
+        "mcp": "MATCHED"
+      },
+      "interval_availability": {
+        "cli": "UNAVAILABLE",
+        "equal": true,
+        "mcp": "UNAVAILABLE"
+      },
+      "normalized_occurrence_partition": {
+        "cli": 2,
+        "mcp": 2
+      },
+      "normalized_revision_partition": {
+        "cli": 2,
+        "mcp": 2
+      },
+      "occurrence_partition_equal": true,
+      "rank": {
+        "cli": 3,
+        "equal": true,
+        "mcp": 3
+      },
+      "revision_partition_equal": true,
+      "score": {
+        "cli": 0.02494647353887558,
+        "equal": true,
+        "mcp": 0.02494647353887558
+      },
+      "selected_stream_index": {
+        "cli": 0,
+        "equal": true,
+        "mcp": 0
+      },
+      "source_sample_pts": {
+        "cli": 81920,
+        "equal": true,
+        "mcp": 81920
+      },
+      "source_timebase_den": {
+        "cli": 16384,
+        "equal": true,
+        "mcp": 16384
+      },
+      "source_timebase_num": {
+        "cli": 1,
+        "equal": true,
+        "mcp": 1
+      }
+    },
+    {
+      "candidate_detail_identity_matches_search": {
+        "occurrence": true,
+        "revision": true
+      },
+      "candidate_detail_resolved": true,
+      "candidate_type": {
+        "cli": "POINT",
+        "equal": true,
+        "mcp": "POINT"
+      },
+      "evidence_class": {
+        "cli": "MATCHED",
+        "equal": true,
+        "mcp": "MATCHED"
+      },
+      "interval_availability": {
+        "cli": "UNAVAILABLE",
+        "equal": true,
+        "mcp": "UNAVAILABLE"
+      },
+      "normalized_occurrence_partition": {
+        "cli": 3,
+        "mcp": 3
+      },
+      "normalized_revision_partition": {
+        "cli": 3,
+        "mcp": 3
+      },
+      "occurrence_partition_equal": true,
+      "rank": {
+        "cli": 4,
+        "equal": true,
+        "mcp": 4
+      },
+      "revision_partition_equal": true,
+      "score": {
+        "cli": -7.05355778336525e-05,
+        "equal": true,
+        "mcp": -7.05355778336525e-05
+      },
+      "selected_stream_index": {
+        "cli": 0,
+        "equal": true,
+        "mcp": 0
+      },
+      "source_sample_pts": {
+        "cli": 55296,
+        "equal": true,
+        "mcp": 55296
+      },
+      "source_timebase_den": {
+        "cli": 12288,
+        "equal": true,
+        "mcp": 12288
+      },
+      "source_timebase_num": {
+        "cli": 1,
+        "equal": true,
+        "mcp": 1
+      }
+    },
+    {
+      "candidate_detail_identity_matches_search": {
+        "occurrence": true,
+        "revision": true
+      },
+      "candidate_detail_resolved": true,
+      "candidate_type": {
+        "cli": "POINT",
+        "equal": true,
+        "mcp": "POINT"
+      },
+      "evidence_class": {
+        "cli": "MATCHED",
+        "equal": true,
+        "mcp": "MATCHED"
+      },
+      "interval_availability": {
+        "cli": "UNAVAILABLE",
+        "equal": true,
+        "mcp": "UNAVAILABLE"
+      },
+      "normalized_occurrence_partition": {
+        "cli": 4,
+        "mcp": 4
+      },
+      "normalized_revision_partition": {
+        "cli": 4,
+        "mcp": 4
+      },
+      "occurrence_partition_equal": true,
+      "rank": {
+        "cli": 5,
+        "equal": true,
+        "mcp": 5
+      },
+      "revision_partition_equal": true,
+      "score": {
+        "cli": -0.012266626581549644,
+        "equal": true,
+        "mcp": -0.012266626581549644
+      },
+      "selected_stream_index": {
+        "cli": 0,
+        "equal": true,
+        "mcp": 0
+      },
+      "source_sample_pts": {
+        "cli": 74752,
+        "equal": true,
+        "mcp": 74752
+      },
+      "source_timebase_den": {
+        "cli": 16384,
+        "equal": true,
+        "mcp": 16384
+      },
+      "source_timebase_num": {
+        "cli": 1,
+        "equal": true,
+        "mcp": 1
+      }
+    },
+    {
+      "candidate_detail_identity_matches_search": {
+        "occurrence": true,
+        "revision": true
+      },
+      "candidate_detail_resolved": true,
+      "candidate_type": {
+        "cli": "POINT",
+        "equal": true,
+        "mcp": "POINT"
+      },
+      "evidence_class": {
+        "cli": "MATCHED",
+        "equal": true,
+        "mcp": "MATCHED"
+      },
+      "interval_availability": {
+        "cli": "UNAVAILABLE",
+        "equal": true,
+        "mcp": "UNAVAILABLE"
+      },
+      "normalized_occurrence_partition": {
+        "cli": 4,
+        "mcp": 4
+      },
+      "normalized_revision_partition": {
+        "cli": 4,
+        "mcp": 4
+      },
+      "occurrence_partition_equal": true,
+      "rank": {
+        "cli": 6,
+        "equal": true,
+        "mcp": 6
+      },
+      "revision_partition_equal": true,
+      "score": {
+        "cli": -0.012593831866979599,
+        "equal": true,
+        "mcp": -0.012593831866979599
+      },
+      "selected_stream_index": {
+        "cli": 0,
+        "equal": true,
+        "mcp": 0
+      },
+      "source_sample_pts": {
+        "cli": 0,
+        "equal": true,
+        "mcp": 0
+      },
+      "source_timebase_den": {
+        "cli": 16384,
+        "equal": true,
+        "mcp": 16384
+      },
+      "source_timebase_num": {
+        "cli": 1,
+        "equal": true,
+        "mcp": 1
+      }
+    },
+    {
+      "candidate_detail_identity_matches_search": {
+        "occurrence": true,
+        "revision": true
+      },
+      "candidate_detail_resolved": true,
+      "candidate_type": {
+        "cli": "POINT",
+        "equal": true,
+        "mcp": "POINT"
+      },
+      "evidence_class": {
+        "cli": "MATCHED",
+        "equal": true,
+        "mcp": "MATCHED"
+      },
+      "interval_availability": {
+        "cli": "UNAVAILABLE",
+        "equal": true,
+        "mcp": "UNAVAILABLE"
+      },
+      "normalized_occurrence_partition": {
+        "cli": 1,
+        "mcp": 1
+      },
+      "normalized_revision_partition": {
+        "cli": 1,
+        "mcp": 1
+      },
+      "occurrence_partition_equal": true,
+      "rank": {
+        "cli": 7,
+        "equal": true,
+        "mcp": 7
+      },
+      "revision_partition_equal": true,
+      "score": {
+        "cli": -0.02539743296802044,
+        "equal": true,
+        "mcp": -0.02539743296802044
+      },
+      "selected_stream_index": {
+        "cli": 0,
+        "equal": true,
+        "mcp": 0
+      },
+      "source_sample_pts": {
+        "cli": 0,
+        "equal": true,
+        "mcp": 0
+      },
+      "source_timebase_den": {
+        "cli": 15360,
+        "equal": true,
+        "mcp": 15360
+      },
+      "source_timebase_num": {
+        "cli": 1,
+        "equal": true,
+        "mcp": 1
+      }
+    },
+    {
+      "candidate_detail_identity_matches_search": {
+        "occurrence": true,
+        "revision": true
+      },
+      "candidate_detail_resolved": true,
+      "candidate_type": {
+        "cli": "POINT",
+        "equal": true,
+        "mcp": "POINT"
+      },
+      "evidence_class": {
+        "cli": "MATCHED",
+        "equal": true,
+        "mcp": "MATCHED"
+      },
+      "interval_availability": {
+        "cli": "UNAVAILABLE",
+        "equal": true,
+        "mcp": "UNAVAILABLE"
+      },
+      "normalized_occurrence_partition": {
+        "cli": 3,
+        "mcp": 3
+      },
+      "normalized_revision_partition": {
+        "cli": 3,
+        "mcp": 3
+      },
+      "occurrence_partition_equal": true,
+      "rank": {
+        "cli": 8,
+        "equal": true,
+        "mcp": 8
+      },
+      "revision_partition_equal": true,
+      "score": {
+        "cli": -0.030822381377220154,
+        "equal": true,
+        "mcp": -0.030822381377220154
+      },
+      "selected_stream_index": {
+        "cli": 0,
+        "equal": true,
+        "mcp": 0
+      },
+      "source_sample_pts": {
+        "cli": 0,
+        "equal": true,
+        "mcp": 0
+      },
+      "source_timebase_den": {
+        "cli": 12288,
+        "equal": true,
+        "mcp": 12288
+      },
+      "source_timebase_num": {
+        "cli": 1,
+        "equal": true,
+        "mcp": 1
+      }
+    }
+  ],
+  "schema": "vip.r06_a2_comparator.v1",
+  "summary": {
+    "candidate_details_resolved": 8,
+    "detail_identity_matches_search": 8,
+    "occurrence_partition_equal": true,
+    "rank_equal_per_row": true,
+    "revision_partition_equal": true,
+    "scalar_fields_equal_per_rank": true
+  },
+  "top_k": 8
+}

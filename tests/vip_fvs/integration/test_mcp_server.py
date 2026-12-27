@@ -347,6 +347,26 @@ def test_stdio_protocol_exposes_only_bounded_discovery_tools(tmp_path: Path) -> 
                 assert intelligence["status"] == "OK"
                 assert intelligence["candidates"]
 
+                # A second query issues fresh opaque refs in the same MCP context.
+                # It need not invalidate R1; both the old and new references remain
+                # usable while their bindings stay within the active context.
+                second_search = _read_json_result(await client.call_tool(
+                    "search", {"query": "arabesque", "top_k": 5}
+                ))
+                assert second_search["status"] == "OK"
+                assert second_search["candidates"]
+                fresh_ref = second_search["candidates"][0]["candidate_ref"]
+                assert fresh_ref != candidate_ref
+                old_after_second_search = _read_json_result(await client.call_tool(
+                    "candidate_detail", {"candidate_ref": candidate_ref}
+                ))
+                assert old_after_second_search["status"] == "OK"
+                fresh_detail = _read_json_result(await client.call_tool(
+                    "candidate_detail", {"candidate_ref": fresh_ref}
+                ))
+                assert fresh_detail["status"] == "OK"
+                assert fresh_detail["candidate"]["candidate_ref"] == fresh_ref
+
                 for tool_name, bad_args in (
                     ("search", {"query": "red", "top_k": True}),
                     ("search", {"query": "red", "unexpected": "value"}),
@@ -369,21 +389,38 @@ def test_stdio_protocol_exposes_only_bounded_discovery_tools(tmp_path: Path) -> 
                         or "Input validation error" in invalid.content[0].text
                     )
                     assert "client-controlled" not in invalid.content[0].text
-                return candidate_ref
+                return candidate_ref, fresh_ref
 
-    candidate_ref = asyncio.run(exercise())
+    candidate_ref, fresh_ref = asyncio.run(exercise())
 
-    async def restarted_detail() -> dict[str, object]:
+    async def restarted_details() -> tuple[dict[str, object], dict[str, object], str]:
         async with stdio_client(_server_params(manifest_path, index_root, repo)) as (read_stream, write_stream):
             async with ClientSession(read_stream, write_stream) as client:
                 await client.initialize()
-                return _read_json_result(await client.call_tool(
+                stale = _read_json_result(await client.call_tool(
                     "candidate_detail", {"candidate_ref": candidate_ref}
                 ))
+                stale_fresh = _read_json_result(await client.call_tool(
+                    "candidate_detail", {"candidate_ref": fresh_ref}
+                ))
+                reacquired = _read_json_result(await client.call_tool(
+                    "search", {"query": "arabesque", "top_k": 5}
+                ))
+                assert reacquired["status"] == "OK" and reacquired["candidates"]
+                reacquired_ref = reacquired["candidates"][0]["candidate_ref"]
+                detail = _read_json_result(await client.call_tool(
+                    "candidate_detail", {"candidate_ref": reacquired_ref}
+                ))
+                assert detail["status"] == "OK"
+                assert detail["candidate"]["candidate_ref"] == reacquired_ref
+                return stale, stale_fresh, reacquired_ref
 
-    stale = asyncio.run(restarted_detail())
+    stale, stale_fresh, reacquired_ref = asyncio.run(restarted_details())
     assert stale["status"] == "ERROR"
     assert stale["error_code"] == "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"
+    assert stale_fresh["status"] == "ERROR"
+    assert stale_fresh["error_code"] == "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"
+    assert reacquired_ref != fresh_ref
 
 
 def test_startup_refusal_and_clean_eof_shutdown(tmp_path: Path) -> None:
