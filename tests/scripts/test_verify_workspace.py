@@ -20,20 +20,86 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VERIFY_SCRIPT = REPO_ROOT / "scripts" / "verify-workspace.sh"
+REAL_GIT = shutil.which("git")
+assert REAL_GIT, "Real git binary not found in PATH"
+SUBPROCESS_TIMEOUT_S = 60
+
+
+def _write_executable(path: Path, content: str) -> Path:
+    path.write_text(content, encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def _build_filtered_path(
+    bin_dir: Path,
+    exclude_tools: set[str],
+    overrides: dict[str, str] | None = None,
+) -> str:
+    """Create a minimal PATH directory omitting selected tools and applying overrides."""
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    base_tools = (
+        "bash",
+        "basename",
+        "cat",
+        "cut",
+        "dirname",
+        "env",
+        "find",
+        "git",
+        "grep",
+        "python3",
+        "ruby",
+        "sed",
+        "sha256sum",
+        "shasum",
+        "tr",
+        "wc",
+    )
+    for tool in base_tools:
+        if tool in exclude_tools or (overrides and tool in overrides):
+            continue
+        resolved = sys.executable if tool == "python3" else shutil.which(tool)
+        if resolved and not (bin_dir / tool).exists():
+            os.symlink(resolved, bin_dir / tool)
+    for name, target in (overrides or {}).items():
+        dst = bin_dir / name
+        if dst.exists() or dst.is_symlink():
+            dst.unlink()
+        os.symlink(target, dst)
+    return str(bin_dir)
+
+
+def _find_pyyaml_python() -> str | None:
+    """Return a local python3 interpreter with PyYAML installed, if available."""
+    for candidate in ("/usr/bin/python3", shutil.which("python3") or ""):
+        if not candidate or not Path(candidate).is_file():
+            continue
+        probe = subprocess.run(
+            [candidate, "-c", "import yaml"],
+            capture_output=True,
+            check=False,
+            timeout=10,
+        )
+        if probe.returncode == 0:
+            return candidate
+    return None
 
 
 def run_git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", "-C", str(cwd), *args],
+        [REAL_GIT, "-C", str(cwd), *args],
         text=True,
         capture_output=True,
         check=check,
+        timeout=SUBPROCESS_TIMEOUT_S,
     )
 
 
@@ -50,7 +116,43 @@ def run_verifier(cwd: Path, *args: str, env: dict[str, str] | None = None) -> su
         text=True,
         capture_output=True,
         env=run_env,
+        check=False,
+        timeout=SUBPROCESS_TIMEOUT_S,
     )
+
+
+@pytest.fixture(autouse=True)
+def _hermetic_network_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Block accidental live gh, ssh, or remote git invocations when fixtures are omitted."""
+    guard_dir = tmp_path / "hermetic-guard-bin"
+    guard_dir.mkdir(parents=True, exist_ok=True)
+    _write_executable(
+        guard_dir / "gh",
+        "#!/usr/bin/env bash\n"
+        "echo 'hermetic test guard: live gh invocation blocked' >&2\n"
+        "exit 126\n",
+    )
+    _write_executable(
+        guard_dir / "ssh",
+        "#!/usr/bin/env bash\n"
+        "echo 'hermetic test guard: live ssh invocation blocked' >&2\n"
+        "exit 126\n",
+    )
+    _write_executable(
+        guard_dir / "git",
+        "#!/usr/bin/env bash\n"
+        "case \"${1:-}\" in\n"
+        "  ls-remote|fetch|pull|push)\n"
+        "    echo \"hermetic test guard: remote git operation '$1' blocked\" >&2\n"
+        "    exit 126\n"
+        "    ;;\n"
+        "esac\n"
+        f"exec \"{REAL_GIT}\" \"$@\"\n",
+    )
+    monkeypatch.setenv("PATH", f"{guard_dir}:{os.environ.get('PATH', '')}")
+    monkeypatch.setenv("GIT_SSH_COMMAND", "/bin/false")
+    monkeypatch.setenv("GIT_TERMINAL_PROMPT", "0")
+    monkeypatch.setenv("GH_PROMPT_DISABLED", "1")
 
 
 @pytest.fixture
@@ -59,11 +161,8 @@ def mock_github_env(tmp_path: Path) -> dict[str, str]:
     bin_dir = tmp_path / "mock-bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
 
-    real_git = shutil.which("git")
-    assert real_git, "Real git binary not found in PATH"
-
-    gh_script = bin_dir / "gh"
-    gh_script.write_text(
+    _write_executable(
+        bin_dir / "gh",
         "#!/usr/bin/env bash\n"
         "if [[ -n \"${MOCK_GH_FAIL:-}\" ]]; then\n"
         "  exit 1\n"
@@ -83,27 +182,31 @@ def mock_github_env(tmp_path: Path) -> dict[str, str]:
         "  *)\n"
         "    exit 1\n"
         "    ;;\n"
-        "esac\n"
+        "esac\n",
     )
-    gh_script.chmod(0o755)
 
-    git_script = bin_dir / "git"
-    git_script.write_text(
+    _write_executable(
+        bin_dir / "git",
         "#!/usr/bin/env bash\n"
-        "if [[ \"$1\" == \"ls-remote\" ]]; then\n"
-        "  if [[ -n \"${MOCK_GIT_LS_REMOTE_FAIL:-}\" ]]; then\n"
-        "    exit 2\n"
-        "  fi\n"
-        "  if [[ -n \"${MOCK_GIT_LS_REMOTE_OUT:-}\" ]]; then\n"
-        "    printf '%s\\n' \"$MOCK_GIT_LS_REMOTE_OUT\"\n"
-        "  else\n"
-        "    printf '18e909dc99e8e229496485b8ab69dc71fa1db9df\\trefs/heads/main\\n'\n"
-        "  fi\n"
-        "  exit 0\n"
-        "fi\n"
-        f"exec \"{real_git}\" \"$@\"\n"
+        "case \"${1:-}\" in\n"
+        "  ls-remote)\n"
+        "    if [[ -n \"${MOCK_GIT_LS_REMOTE_FAIL:-}\" ]]; then\n"
+        "      exit 2\n"
+        "    fi\n"
+        "    if [[ -n \"${MOCK_GIT_LS_REMOTE_OUT:-}\" ]]; then\n"
+        "      printf '%s\\n' \"$MOCK_GIT_LS_REMOTE_OUT\"\n"
+        "    else\n"
+        "      printf '18e909dc99e8e229496485b8ab69dc71fa1db9df\\trefs/heads/main\\n'\n"
+        "    fi\n"
+        "    exit 0\n"
+        "    ;;\n"
+        "  fetch|pull|push)\n"
+        "    echo \"hermetic test guard: remote git operation '$1' blocked\" >&2\n"
+        "    exit 126\n"
+        "    ;;\n"
+        "esac\n"
+        f"exec \"{REAL_GIT}\" \"$@\"\n",
     )
-    git_script.chmod(0o755)
 
     return {
         "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
@@ -222,7 +325,7 @@ def test_02_valid_isolated_feature_worktree(isolated_worktree, mock_github_env):
 def test_03_wrong_repository_or_invalid_worktree_context(
     base_test_repo: Path, isolated_worktree, mock_github_env, tmp_path: Path
 ):
-    wt_dir, branch_name = isolated_worktree
+    wt_dir, _branch_name = isolated_worktree
 
     # Negative 1: Wrong origin remote
     orig_url = run_git(wt_dir, "remote", "get-url", "origin").stdout.strip()
@@ -663,3 +766,192 @@ def test_18_verify_workspace_succeeds_without_ripgrep(
     assert "rg: command not found" not in output
     assert "PASS  workspace guidance reflects the approved assertion-level evidence taxonomy" in output
     assert "PASS  no tracked credential environment file is present" in output
+
+
+def test_19_multiline_regex_and_negated_grep_fail_closed(
+    isolated_worktree, mock_github_env, tmp_path: Path
+):
+    """Regex checks must reject control chars / invalid UTF-8 and fail closed on grep errors."""
+    wt_dir, _ = isolated_worktree
+
+    # Control characters between NOT_OBSERVED and 'not' must not match.
+    agents = wt_dir / "AGENTS.md"
+    orig_agents = agents.read_bytes()
+    try:
+        agents.write_bytes(
+            orig_agents.replace(
+                b"`NOT_OBSERVED` is an availability/status condition, not",
+                b"`NOT_OBSERVED` \x07\x1b is an availability/status condition, not",
+            )
+        )
+        proc_ctrl = run_verifier(wt_dir, "--feature-worktree", env=mock_github_env)
+        assert proc_ctrl.returncode != 0
+        assert "FAIL  workspace guidance evidence taxonomy is stale or incomplete" in verifier_output(proc_ctrl)
+    finally:
+        agents.write_bytes(orig_agents)
+
+    # Missing file on a negated grep check must fail closed, never pass.
+    bench = wt_dir / "docs" / "research" / "astra" / "05-benchmark.md"
+    orig_bench = bench.read_bytes()
+    try:
+        bench.unlink()
+        proc_missing = run_verifier(wt_dir, "--feature-worktree", env=mock_github_env)
+        assert proc_missing.returncode != 0
+        assert "FAIL  Gate-0 sampling schedule contains a 2-FPS arithmetic inconsistency" in verifier_output(proc_missing)
+    finally:
+        bench.write_bytes(orig_bench)
+
+    # Tool error (grep exit 2) on a negated grep check must fail closed.
+    bad_grep_bin = tmp_path / "bad-grep-bin"
+    bad_grep_bin.mkdir()
+    _write_executable(bad_grep_bin / "grep", "#!/usr/bin/env bash\nexit 2\n")
+    env_bad_grep = dict(mock_github_env)
+    env_bad_grep["PATH"] = f"{bad_grep_bin}:{mock_github_env['PATH']}"
+    proc_grep_err = run_verifier(wt_dir, "--feature-worktree", env=env_bad_grep)
+    assert proc_grep_err.returncode != 0
+    assert "FAIL  Gate-0 sampling schedule contains a 2-FPS arithmetic inconsistency" in verifier_output(proc_grep_err)
+
+
+def test_20_checksum_fallback_and_strict_validation(
+    isolated_worktree, mock_github_env, tmp_path: Path
+):
+    """Checksum helper must fall back only when shasum is absent and reject malformed lines."""
+    wt_dir, _ = isolated_worktree
+    chk = wt_dir / "docs" / "audits" / "AUTHORITATIVE_REPORT_INTEGRITY.sha256"
+    orig_chk = chk.read_bytes()
+    mock_gh = Path(mock_github_env["PATH"].split(":")[0]) / "gh"
+
+    # 1. Preferred shasum absent -> sha256sum fallback succeeds on valid checksum.
+    no_shasum_path = _build_filtered_path(
+        tmp_path / "no-shasum-bin",
+        exclude_tools={"shasum"},
+        overrides={"gh": str(mock_gh)},
+    )
+    proc_fb_ok = run_verifier(wt_dir, "--feature-worktree", env={"PATH": no_shasum_path})
+    assert proc_fb_ok.returncode == 0
+    assert "PASS  authoritative v1.0 report matches pre-bootstrap SHA-256" in proc_fb_ok.stdout
+
+    # 2. Malformed extra line must fail closed on both shasum and sha256sum (--strict).
+    try:
+        chk.write_bytes(orig_chk + b"MALFORMED GARBAGE LINE\n")
+        proc_shasum_bad = run_verifier(wt_dir, "--feature-worktree", env=mock_github_env)
+        assert proc_shasum_bad.returncode != 0
+        assert "FAIL  authoritative v1.0 report hash mismatch" in verifier_output(proc_shasum_bad)
+
+        proc_fb_bad = run_verifier(wt_dir, "--feature-worktree", env={"PATH": no_shasum_path})
+        assert proc_fb_bad.returncode != 0
+        assert "FAIL  authoritative v1.0 report hash mismatch" in verifier_output(proc_fb_bad)
+    finally:
+        chk.write_bytes(orig_chk)
+
+    # 3. Preferred shasum verification failure must NEVER fall back to sha256sum.
+    marker = tmp_path / "sha256sum-called.marker"
+    fail_bin = tmp_path / "fail-shasum-bin"
+    fail_bin.mkdir()
+    _write_executable(fail_bin / "shasum", "#!/usr/bin/env bash\nexit 1\n")
+    _write_executable(
+        fail_bin / "sha256sum",
+        f"#!/usr/bin/env bash\ntouch \"{marker}\"\nexit 0\n",
+    )
+    env_fail_pref = dict(mock_github_env)
+    env_fail_pref["PATH"] = f"{fail_bin}:{mock_github_env['PATH']}"
+    proc_no_fb = run_verifier(wt_dir, "--feature-worktree", env=env_fail_pref)
+    assert proc_no_fb.returncode != 0
+    assert "FAIL  authoritative v1.0 report hash mismatch" in verifier_output(proc_no_fb)
+    assert not marker.exists(), "sha256sum fallback must not run when shasum failed verification"
+
+
+def test_21_manifest_yaml_ruby_and_pyyaml_parity(
+    isolated_worktree, mock_github_env, tmp_path: Path
+):
+    """Ruby and PyYAML manifest validators must enforce identical references structure."""
+    wt_dir, _ = isolated_worktree
+    manifest = wt_dir / "reference-pack" / "manifest.yaml"
+    orig_manifest = manifest.read_bytes()
+    mock_gh = Path(mock_github_env["PATH"].split(":")[0]) / "gh"
+    pyyaml_python = _find_pyyaml_python()
+
+    invalid_payloads = (
+        'references: "123456789012345"\n',
+        "references:\n" + "".join(f"  k{i}: {i}\n" for i in range(15)),
+    )
+
+    try:
+        for payload in invalid_payloads:
+            manifest.write_text(payload, encoding="utf-8")
+            proc_ruby = run_verifier(wt_dir, "--feature-worktree", env=mock_github_env)
+            assert proc_ruby.returncode != 0
+            assert "FAIL  manifest.yaml does not parse or lacks 15 references" in verifier_output(proc_ruby)
+    finally:
+        manifest.write_bytes(orig_manifest)
+
+    if pyyaml_python is not None:
+        no_ruby_path = _build_filtered_path(
+            tmp_path / "no-ruby-bin",
+            exclude_tools={"ruby"},
+            overrides={"gh": str(mock_gh), "python3": pyyaml_python},
+        )
+        proc_py_ok = run_verifier(wt_dir, "--feature-worktree", env={"PATH": no_ruby_path})
+        assert proc_py_ok.returncode == 0
+        assert "PASS  manifest.yaml parses and records 15 references" in proc_py_ok.stdout
+
+        try:
+            manifest.write_text(invalid_payloads[0], encoding="utf-8")
+            proc_py_bad = run_verifier(wt_dir, "--feature-worktree", env={"PATH": no_ruby_path})
+            assert proc_py_bad.returncode != 0
+            assert "FAIL  manifest.yaml does not parse or lacks 15 references" in verifier_output(proc_py_bad)
+        finally:
+            manifest.write_bytes(orig_manifest)
+
+
+def test_22_credential_scan_unusual_paths_errors_and_hermetic_guard(
+    isolated_worktree, mock_github_env, tmp_path: Path
+):
+    """Credential scan must detect quoted/unusual paths without leaking contents, and fail closed on errors."""
+    wt_dir, _ = isolated_worktree
+    secret_sentinel = "SUPER_SECRET_SENTINEL_VALUE_DO_NOT_LEAK"
+    unusual_paths = (
+        wt_dir / ".env.café",
+        wt_dir / "dir with spaces" / ".env.prod",
+        wt_dir / 'dir/.env."quoted"',
+    )
+    try:
+        for path in unusual_paths:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"API_KEY={secret_sentinel}\n", encoding="utf-8")
+            run_git(wt_dir, "add", "-f", str(path.relative_to(wt_dir)))
+
+        proc_detected = run_verifier(wt_dir, "--feature-worktree", env=mock_github_env)
+        out_detected = verifier_output(proc_detected)
+        assert proc_detected.returncode != 0
+        assert "FAIL  tracked credential environment file(s):" in out_detected
+        assert ".env.café" in out_detected
+        assert secret_sentinel not in out_detected
+    finally:
+        for path in unusual_paths:
+            run_git(wt_dir, "rm", "-f", "--cached", str(path.relative_to(wt_dir)), check=False)
+            if path.exists():
+                path.unlink()
+
+    # Enumeration failure (git ls-files -z exits 128) must be distinguished from clean/detected.
+    bad_git_bin = tmp_path / "bad-ls-files-bin"
+    bad_git_bin.mkdir()
+    _write_executable(
+        bad_git_bin / "git",
+        "#!/usr/bin/env bash\n"
+        "if [[ \"${1:-}\" == \"ls-files\" && \"${2:-}\" == \"-z\" ]]; then\n"
+        "  exit 128\n"
+        "fi\n"
+        f"exec \"{REAL_GIT}\" \"$@\"\n",
+    )
+    env_ls_err = dict(mock_github_env)
+    env_ls_err["PATH"] = f"{bad_git_bin}:{mock_github_env['PATH']}"
+    proc_err = run_verifier(wt_dir, "--feature-worktree", env=env_ls_err)
+    assert proc_err.returncode != 0
+    assert "FAIL  tracked credential environment file scan failed (enumeration/tool error)" in verifier_output(proc_err)
+
+    # Omitting mock_github_env must hit the hermetic guard, never live gh.
+    proc_guard = run_verifier(wt_dir, "--feature-worktree")
+    assert proc_guard.returncode != 0
+    assert "FAIL  GitHub repository visibility could not be verified against policy" in verifier_output(proc_guard)
+

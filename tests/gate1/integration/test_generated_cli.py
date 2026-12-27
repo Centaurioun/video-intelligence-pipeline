@@ -2,14 +2,13 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from gate1.artifacts import ARTIFACT_FILENAMES
-
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PYTHON = Path(sys.executable)
@@ -31,6 +30,7 @@ def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
         text=True,
         capture_output=True,
         check=False,
+        timeout=60,
     )
 
 
@@ -61,7 +61,7 @@ def test_run_generated_writes_verifiable_artifact_closure_and_safe_claims(tmp_pa
 
     assert result.returncode == 0, result.stderr
     assert target.is_dir()
-    assert set(path.name for path in target.iterdir()) == set(ARTIFACT_FILENAMES)
+    assert {path.name for path in target.iterdir()} == set(ARTIFACT_FILENAMES)
     assert_protocol_readiness_message(result)
 
 
