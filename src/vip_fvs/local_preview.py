@@ -11,7 +11,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -21,6 +20,11 @@ import tempfile
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
+from ._preview_auth_validation import (
+    create_preview_authorization,
+    load_preview_authorization_file,
+    validate_preview_authorization_fields,
+)
 from ._streaming_hash import sha256_file
 from .corpus_admission import (
     AdmissionBinding,
@@ -273,60 +277,31 @@ class PreviewAuthorization:
     human_decision_digests: tuple[str, ...] = ()
     audio_policy: str = "VIDEO_ONLY_DROP_AUDIO_V1"
 
+    def _validate_fields(self) -> None:
+        validate_preview_authorization_fields(self, source_set_digest_fn=source_set_digest)
+
     def __post_init__(self) -> None:
-        if not self.authorization_id.strip() or not self.policy_identity.strip():
-            raise ValueError("authorization identity is required")
-        if self.scope != "NON_PRODUCTION_PREVIEW":
-            raise ValueError("authorization scope must be NON_PRODUCTION_PREVIEW")
-        if self.schema_version not in {"v1", "v2"}:
-            raise ValueError("unsupported authorization schema_version")
-        legacy_names = ("plan_digest", "source_sha256", "placement_digest", "mapping_digest")
-        for name in (legacy_names if self.schema_version == "v1" else ("plan_digest",)):
-            value = getattr(self, name)
-            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
-                raise ValueError(f"{name} must be a SHA-256 digest")
-        for name in ("ffprobe_tool_digest", "ffmpeg_tool_digest", "tool_config_digest"):
-            value = getattr(self, name)
-            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
-                raise ValueError(f"{name} must be a SHA-256 digest")
-        for name in ("review_bundle_record_digest", "review_bundle_dependency_digest", "human_decision_digest"):
-            value = getattr(self, name)
-            if value and (not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)):
-                raise ValueError(f"{name} must be a SHA-256 digest when provided")
-        if self.production_eligible or self.export_eligible:
-            raise ValueError("preview authorization cannot grant production/export authority")
-        if not isinstance(self.output_root, Path) or not self.output_root.is_absolute():
-            raise ValueError("output_root must be an absolute Path")
-        if (not isinstance(self.max_output_bytes, int) or isinstance(self.max_output_bytes, bool)
-                or self.timeout_seconds <= 0 or self.max_output_bytes <= 0):
-            raise ValueError("preview limits must be positive")
-        if not math.isfinite(self.timeout_seconds):
-            raise ValueError("preview timeout must be finite")
-        if self.schema_version == "v2":
-            for name in ("placement_set_digest", "source_set_digest", "composition_digest"):
-                _require_digest(getattr(self, name), name)
-            if self.audio_policy != "VIDEO_ONLY_DROP_AUDIO_V1":
-                raise ValueError("unsupported audio_policy")
-            if not self.ordered_source_pins:
-                raise ValueError("v2 authorization requires ordered_source_pins")
-            if source_set_digest(self.ordered_source_pins) != self.source_set_digest:
-                raise ValueError("source_set_digest does not match ordered_source_pins")
-            for name, pins in (("review_bundle_record_digests", self.review_bundle_record_digests),
-                               ("review_bundle_dependency_digests", self.review_bundle_dependency_digests),
-                               ("human_decision_digests", self.human_decision_digests)):
-                if not pins:
-                    raise ValueError(f"{name} must not be empty")
-                for value in pins:
-                    _require_digest(value, name)
-            if not (len(self.review_bundle_record_digests) == len(self.review_bundle_dependency_digests) ==
-                    len(self.human_decision_digests)):
-                raise ValueError("ordered per-placement authorization pin cardinality mismatch")
-            if str(self.output_root) != os.path.realpath(self.output_root):
-                raise ValueError("v2 output_root must be canonical absolute path")
-        expected = self.compute_digest()
-        if self.record_digest and self.record_digest != expected:
+        self._validate_fields()
+        _require_digest(self.record_digest, "record_digest")
+        if self.record_digest != self.compute_digest():
             raise ValueError("authorization digest mismatch")
-        object.__setattr__(self, "record_digest", expected)
+
+    @classmethod
+    def create(cls, **kwargs: Any) -> "PreviewAuthorization":
+        """Validate fields once, compute ``record_digest``, and return a sealed instance."""
+        return create_preview_authorization(cls, kwargs)
+
+    @classmethod
+    def from_json_file(
+        cls,
+        path: str | os.PathLike[str],
+        *,
+        expected_output_root: Path,
+    ) -> "PreviewAuthorization":
+        """Load and digest-verify a sealed preview authorization file without following symlinks."""
+        return load_preview_authorization_file(
+            cls, path, expected_output_root=expected_output_root, pin_cls=PreviewSourcePin,
+        )
 
     def _preimage(self) -> dict[str, Any]:
         return {"authorization_id": self.authorization_id, "policy_identity": self.policy_identity,
