@@ -9,19 +9,27 @@ from pathlib import Path
 import tempfile
 from typing import Any, Callable, Mapping, Sequence
 
+from ._multi_source_wal import (
+    JournalWalWriter,
+    VALID_STATES,
+    WAL_SCHEMA,
+    WalReplayState,
+    canonical_json_bytes as _canonical,
+    fsync_dir,
+    reject_orphan_wal,
+    replay_wal,
+    wal_path_for,
+)
 from .multi_source_lifecycle import plan_multi_source_reconciliation
 
 SCHEMA = "vip_fvs.multi_source_run_journal.v1"
 _TOP_KEYS = {"schema", "previous_manifest_digest", "current_manifest_digest", "generation_id", "space_id", "operations"}
 _OP_KEYS = {"operation_id", "action", "locator", "old_digest", "old_revision", "new_digest", "new_revision", "state", "error"}
+_MIN_WAL_COMPACTION_THRESHOLD = 256
 
 
 class JournalRefusal(RuntimeError):
     """Journal is corrupt, incompatible, or bound to different inputs."""
-
-
-def _canonical(value: Any) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
 def _operation_payload(action: str, locator: str, old: Any, new: Any) -> dict[str, Any]:
@@ -65,6 +73,9 @@ class MultiSourceRunJournal:
     _synthetic_authorizations: Sequence[Mapping[str, Any]] | None = field(default=None, repr=False)
     _authorize_source: Callable[[Any], bool] | None = field(default=None, repr=False)
     _preflight_output_root: Path | None = field(default=None, repr=False)
+    _wal_state: WalReplayState = field(default_factory=WalReplayState, repr=False)
+    _wal_writer: JournalWalWriter | None = field(default=None, repr=False)
+    _snapshot_dirty: bool = field(default=False, repr=False)
 
     def _require_fresh_preflight(self) -> None:
         opted_in = self._synthetic_attestations is not None or self._synthetic_authorizations is not None
@@ -111,14 +122,7 @@ class MultiSourceRunJournal:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temp_name, self.path)
-            try:
-                dir_fd = os.open(self.path.parent, os.O_RDONLY)
-                try:
-                    os.fsync(dir_fd)
-                finally:
-                    os.close(dir_fd)
-            except OSError:
-                pass
+            fsync_dir(self.path.parent)
         finally:
             if os.path.exists(temp_name):
                 os.unlink(temp_name)
@@ -128,23 +132,42 @@ class MultiSourceRunJournal:
         payload = _operation_payload(planned.kind, planned.locator, planned.previous_entry, planned.current_entry)
         return hashlib.sha256(_canonical(payload)).hexdigest()
 
+    def _wal_compaction_threshold(self) -> int:
+        return max(len(self.operations), _MIN_WAL_COMPACTION_THRESHOLD)
+
+    def _compact_wal(self) -> None:
+        writer = self._wal_writer
+        if writer is not None:
+            writer.close()
+        self._persist()
+        if writer is not None:
+            writer.remove()
+        else:
+            wal_path_for(self.path).unlink(missing_ok=True)
+        self._wal_state = WalReplayState()
+        self._snapshot_dirty = False
+
     def _mark(self, record: OperationRecord, state: str, error: str | None = None) -> None:
         if record.state == state and record.error == error:
             return
         record.state, record.error = state, error
-        self._persist()
+        writer = self._wal_writer
+        if writer is None:
+            self._persist()
+            return
+        entry_count = writer.append(record.operation_id, state, error)
+        self._wal_state = writer.state
+        if entry_count > self._wal_compaction_threshold():
+            self._compact_wal()
 
     def _complete_unchanged(self, plan_operations: Sequence[Any], records: Mapping[str, OperationRecord]) -> None:
-        unchanged_updated = False
         for planned in plan_operations:
             if planned.kind != "UNCHANGED":
                 continue
             record = records[self._planned_operation_id(planned)]
             if record.state != "COMPLETE" or record.error is not None:
                 record.state, record.error = "COMPLETE", None
-                unchanged_updated = True
-        if unchanged_updated:
-            self._persist()
+                self._snapshot_dirty = True
 
     def _run_index_operation(
         self,
@@ -238,6 +261,18 @@ class MultiSourceRunJournal:
                 errors.append(err)
         return errors
 
+    def _needs_final_compaction(self, writer: JournalWalWriter) -> bool:
+        return self._snapshot_dirty or writer.dirty or writer.wal_path.exists()
+
+    def _finalize_wal(self, writer: JournalWalWriter) -> None:
+        try:
+            if self._needs_final_compaction(writer):
+                self._compact_wal()
+            else:
+                writer.close()
+        finally:
+            self._wal_writer = None
+
     def run(self, index_entry: Callable[[Any], Any], remove_location: Callable[[str], Any]) -> "MultiSourceRunJournal":
         if not callable(index_entry) or not callable(remove_location):
             raise ValueError("index_entry and remove_location callbacks are required")
@@ -245,9 +280,14 @@ class MultiSourceRunJournal:
         records = {item.operation_id: item for item in self.operations}
         # Existing deterministic plan orders additions/changes before removals.
         plan = plan_multi_source_reconciliation(self._previous, self._current)
-        self._complete_unchanged(plan.operations, records)
-        errors = self._run_index_operations(plan.operations, records, index_entry)
-        errors.extend(self._run_removal_operations(plan.operations, records, remove_location))
+        writer = JournalWalWriter(wal_path_for(self.path), self._wal_state)
+        self._wal_writer = writer
+        try:
+            self._complete_unchanged(plan.operations, records)
+            errors = self._run_index_operations(plan.operations, records, index_entry)
+            errors.extend(self._run_removal_operations(plan.operations, records, remove_location))
+        finally:
+            self._finalize_wal(writer)
         if errors:
             raise errors[0]
         return self
@@ -304,23 +344,27 @@ def start_or_resume(path: str | Path, previous: Any, current: Any, *, generation
                     raise ValueError("operation closed schema mismatch")
                 if any(saved[key] != derived.to_dict()[key] for key in _OP_KEYS - {"state", "error"}):
                     raise ValueError("operation identity mismatch")
-                if saved["state"] not in {"PENDING", "COMPLETE", "FAILED", "DEFERRED"}:
+                if saved["state"] not in VALID_STATES:
                     raise ValueError("invalid operation state")
                 operations.append(OperationRecord(**saved))
         except JournalRefusal:
             raise
         except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
             raise JournalRefusal(f"invalid journal: {exc}") from exc
+        records = {item.operation_id: item for item in operations}
+        wal_state = replay_wal(wal_path_for(target), records, JournalRefusal)
     else:
         operations = expected
+        wal_state = reject_orphan_wal(wal_path_for(target), JournalRefusal)
     journal = MultiSourceRunJournal(
         target, old_digest, new_digest, generation_id, space_id, operations, previous, current,
         synthetic_attestations, synthetic_authorizations, authorize_source,
         Path(preflight_output_root) if preflight_output_root is not None else None,
+        _wal_state=wal_state,
     )
     if not target.exists():
         journal._persist()
     return journal
 
 
-__all__ = ["JournalRefusal", "MultiSourceRunJournal", "OperationRecord", "start_or_resume"]
+__all__ = ["JournalRefusal", "MultiSourceRunJournal", "OperationRecord", "WAL_SCHEMA", "start_or_resume"]
