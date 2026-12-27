@@ -35,35 +35,45 @@ from vip_fvs.real_source_probe import (
 )
 
 
-def _legacy_expected_multisets(payload: dict, stream_index: int) -> tuple[tuple[int, ...], tuple[int, ...]]:
-    def as_tick(val):
-        if isinstance(val, int) and not isinstance(val, bool):
-            return val
-        if isinstance(val, str) and val.strip().lstrip("-").isdigit():
-            return int(val.strip())
-        return None
+def _as_tick(val: object) -> int | None:
+    if isinstance(val, int) and not isinstance(val, bool):
+        return val
+    if isinstance(val, str) and val.strip().lstrip("-").isdigit():
+        return int(val.strip())
+    return None
 
-    frame_ticks: list[int] = []
-    for row in normalized_frame_rows(payload):
-        s_idx = as_tick(row.get("stream_index"))
-        if s_idx != stream_index:
-            continue
-        for field in ("best_effort_timestamp", "pts", "pkt_pts"):
-            tick = as_tick(row.get(field))
-            if tick is not None:
-                frame_ticks.append(tick)
-                break
 
-    packet_ticks: list[int] = []
-    for row in normalized_packet_rows(payload):
-        s_idx = as_tick(row.get("stream_index"))
-        if s_idx != stream_index:
-            continue
-        tick = as_tick(row.get("pts"))
+def _first_row_tick(row: dict, aliases: tuple[str, ...]) -> int | None:
+    for field in aliases:
+        tick = _as_tick(row.get(field))
         if tick is not None:
-            packet_ticks.append(tick)
+            return tick
+    return None
 
-    return tuple(sorted(frame_ticks)), tuple(sorted(packet_ticks))
+
+def _collect_stream_ticks(
+    rows: tuple[dict, ...],
+    stream_index: int,
+    aliases: tuple[str, ...],
+) -> tuple[int, ...]:
+    ticks: list[int] = []
+    for row in rows:
+        if _as_tick(row.get("stream_index")) != stream_index:
+            continue
+        tick = _first_row_tick(row, aliases)
+        if tick is not None:
+            ticks.append(tick)
+    return tuple(sorted(ticks))
+
+
+def _legacy_expected_multisets(payload: dict, stream_index: int) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    frame_ticks = _collect_stream_ticks(
+        normalized_frame_rows(payload), stream_index, ("best_effort_timestamp", "pts", "pkt_pts"),
+    )
+    packet_ticks = _collect_stream_ticks(
+        normalized_packet_rows(payload), stream_index, ("pts",),
+    )
+    return frame_ticks, packet_ticks
 
 
 def test_zero_read_bytes_calls_in_target_modules() -> None:

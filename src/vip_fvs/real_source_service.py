@@ -214,6 +214,30 @@ def _require_measured_authoritative_evidence_class(authoritative_evidence_class:
     return authoritative_evidence_class
 
 
+def _verify_probe_pts_index_binding(probe: RealSourceProbeBinding) -> None:
+    if probe.pts_index_artifact_ref is None and probe.pts_index_digest is None:
+        return
+    if (probe.pts_index_artifact_ref != probe.canonical_probe_artifact_ref
+            or probe.pts_index_artifact_ref != probe.probe_artifact_ref
+            or probe.pts_index_digest != probe.probe_digest):
+        raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
+    try:
+        _, index_digest = stream_file_sha256(probe.pts_index_artifact_ref)
+    except OSError as exc:
+        raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH") from exc
+    if index_digest != probe.pts_index_digest:
+        raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
+
+
+def _write_refinement_artifact(refinement_path: Path, refinement_bytes: bytes) -> None:
+    refinement_path.parent.mkdir(parents=True, exist_ok=True)
+    if refinement_path.exists():
+        existing_size, existing_sha = stream_file_sha256(refinement_path)
+        if existing_size != len(refinement_bytes) or existing_sha != hashlib.sha256(refinement_bytes).hexdigest():
+            raise _refuse("AUTHORITATIVE_REFINEMENT_ARTIFACT_CONFLICT")
+    refinement_path.write_bytes(refinement_bytes)
+
+
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
     """Probe, retrieve, and prepare one sealed editorial-review bundle."""
     _enforce_synthetic_preflight_refusal(request)
@@ -269,17 +293,7 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
                 or probe.source_locator != str(source)
                 or dict(probe.snapshot_evidence or {}) != snapshot.as_evidence()):
             raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
-        if probe.pts_index_artifact_ref is not None or probe.pts_index_digest is not None:
-            if (probe.pts_index_artifact_ref != probe.canonical_probe_artifact_ref
-                    or probe.pts_index_artifact_ref != probe.probe_artifact_ref
-                    or probe.pts_index_digest != probe.probe_digest):
-                raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
-            try:
-                _, index_digest = stream_file_sha256(probe.pts_index_artifact_ref)
-            except OSError as exc:
-                raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH") from exc
-            if index_digest != probe.pts_index_digest:
-                raise _refuse("SOURCE_PROBE_SNAPSHOT_BINDING_MISMATCH")
+        _verify_probe_pts_index_binding(probe)
         assert_source_unchanged(probe)
         retrieved, hits = _retrieve_real_source_hits(request, probe)
     except RealSourcePreparationRefusal:
@@ -371,12 +385,7 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     artifact_ref_length = len(str(refinement_path))
     if artifact_ref_length == 0 or artifact_ref_length > 256:
         raise _refuse("AUTHORITATIVE_REFINEMENT_ARTIFACT_REF_TOO_LONG")
-    refinement_path.parent.mkdir(parents=True, exist_ok=True)
-    if refinement_path.exists():
-        existing_size, existing_sha = stream_file_sha256(refinement_path)
-        if existing_size != len(refinement_bytes) or existing_sha != hashlib.sha256(refinement_bytes).hexdigest():
-            raise _refuse("AUTHORITATIVE_REFINEMENT_ARTIFACT_CONFLICT")
-    refinement_path.write_bytes(refinement_bytes)
+    _write_refinement_artifact(refinement_path, refinement_bytes)
     refinement = {
         **compact_refinement,
         "evidence_artifact_ref": str(refinement_path),

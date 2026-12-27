@@ -82,6 +82,24 @@ def _collect_row_ticks(
     return values
 
 
+def _compact_pts_index(probe: RealSourceProbeBinding) -> Mapping[str, Any] | None:
+    compact_index = getattr(probe, "pts_index", None)
+    if compact_index is None and is_compact_pts_index(probe.ffprobe_json):
+        return probe.ffprobe_json
+    return compact_index
+
+
+def _compact_frame_pts(probe: RealSourceProbeBinding) -> tuple[int, ...] | None:
+    compact_index = _compact_pts_index(probe)
+    if compact_index is None:
+        return None
+    try:
+        frame_map, _, _, _ = validate_compact_pts_index(compact_index)
+    except ProbeEvidenceInvalid as exc:
+        raise _refuse("SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED") from exc
+    return frame_map.get(probe.selected_stream_index, ())
+
+
 def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     """Return a broad observed-timestamp inventory for diagnostics only.
 
@@ -90,9 +108,7 @@ def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     authority: exact source-PTS endpoints come only from
     :func:`_frame_presentation_pts`.
     """
-    compact_index = getattr(probe, "pts_index", None)
-    if compact_index is None and is_compact_pts_index(probe.ffprobe_json):
-        compact_index = probe.ffprobe_json
+    compact_index = _compact_pts_index(probe)
     if compact_index is not None:
         frame_map, packet_map, _, _ = validate_compact_pts_index(compact_index)
         ticks = sorted({
@@ -127,15 +143,9 @@ def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     ``real_preview_verifier._evidence_facts``).  Packets and a top-level
     ``pts_ticks`` key are never consulted here.
     """
-    compact_index = getattr(probe, "pts_index", None)
-    if compact_index is None and is_compact_pts_index(probe.ffprobe_json):
-        compact_index = probe.ffprobe_json
-    if compact_index is not None:
-        try:
-            frame_map, _, _, _ = validate_compact_pts_index(compact_index)
-        except ProbeEvidenceInvalid as exc:
-            raise _refuse("SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED") from exc
-        return frame_map.get(probe.selected_stream_index, ())
+    compact_ticks = _compact_frame_pts(probe)
+    if compact_ticks is not None:
+        return compact_ticks
     try:
         frames = normalized_frame_rows(probe.ffprobe_json)
     except FfprobePayloadShapeError as exc:

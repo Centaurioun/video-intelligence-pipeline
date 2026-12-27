@@ -222,15 +222,18 @@ class _IncrementalJsonReader:
         self.skip_ws()
         if not self._ensure(1) or self._buf[self._pos] != '"':
             raise json.JSONDecodeError("Expected JSON string", self._buf, self._pos)
+        value, end = self._decode_next_value()
+        if not isinstance(value, str):
+            raise json.JSONDecodeError("Expected JSON string", self._buf, self._pos)
+        self._pos = end
+        if self._pos >= _COMPACT_THRESHOLD_CHARS:
+            self._compact()
+        return value
+
+    def _decode_next_value(self) -> tuple[Any, int]:
         while True:
             try:
-                value, end = _STRICT_DECODER.raw_decode(self._buf, self._pos)
-                if not isinstance(value, str):
-                    raise json.JSONDecodeError("Expected JSON string", self._buf, self._pos)
-                self._pos = end
-                if self._pos >= _COMPACT_THRESHOLD_CHARS:
-                    self._compact()
-                return value
+                return _STRICT_DECODER.raw_decode(self._buf, self._pos)
             except json.JSONDecodeError:
                 if self._eof or (len(self._buf) - self._pos) >= _MAX_SINGLE_VALUE_CHARS:
                     raise
@@ -242,26 +245,51 @@ class _IncrementalJsonReader:
         self.skip_ws()
         if not self._ensure(1):
             raise json.JSONDecodeError("Unexpected EOF while reading JSON value", self._buf, self._pos)
-        start_ch = self._buf[self._pos]
-        self_delimited = start_ch in ('"', "{", "[")
+        self_delimited = self._buf[self._pos] in ('"', "{", "[")
         while True:
-            try:
-                value, end = _STRICT_DECODER.raw_decode(self._buf, self._pos)
-            except json.JSONDecodeError:
-                if self._eof or (len(self._buf) - self._pos) >= _MAX_SINGLE_VALUE_CHARS:
-                    raise
-                if not self._read_more():
-                    raise
-                continue
+            value, end = self._decode_next_value()
             # A primitive (number, true, false, null) ending exactly at the
             # buffer boundary may be truncated across chunks (e.g. "123" + "45").
-            if not self_delimited and end == len(self._buf) and not self._eof:
-                if self._read_more():
-                    continue
+            if not self_delimited and end == len(self._buf) and not self._eof and self._read_more():
+                continue
             self._pos = end
             if self._pos >= _COMPACT_THRESHOLD_CHARS:
                 self._compact()
             return value
+
+    def _skip_object(self) -> None:
+        self._pos += 1
+        if self.peek() == "}":
+            self._pos += 1
+            return
+        while True:
+            self.read_string()
+            self.consume_char(":")
+            self.skip_value()
+            sep = self.peek()
+            if sep == ",":
+                self._pos += 1
+            elif sep == "}":
+                self._pos += 1
+                return
+            else:
+                raise json.JSONDecodeError("Expected ',' or '}'", self._buf, self._pos)
+
+    def _skip_array(self) -> None:
+        self._pos += 1
+        if self.peek() == "]":
+            self._pos += 1
+            return
+        while True:
+            self.skip_value()
+            sep = self.peek()
+            if sep == ",":
+                self._pos += 1
+            elif sep == "]":
+                self._pos += 1
+                return
+            else:
+                raise json.JSONDecodeError("Expected ',' or ']'", self._buf, self._pos)
 
     def skip_value(self) -> None:
         """Skip one JSON value with strict syntax validation and bounded memory."""
@@ -269,37 +297,9 @@ class _IncrementalJsonReader:
         if not ch:
             raise json.JSONDecodeError("Unexpected EOF", self._buf, self._pos)
         if ch == "{":
-            self._pos += 1
-            if self.peek() == "}":
-                self._pos += 1
-                return
-            while True:
-                self.read_string()
-                self.consume_char(":")
-                self.skip_value()
-                sep = self.peek()
-                if sep == ",":
-                    self._pos += 1
-                elif sep == "}":
-                    self._pos += 1
-                    return
-                else:
-                    raise json.JSONDecodeError("Expected ',' or '}'", self._buf, self._pos)
+            self._skip_object()
         elif ch == "[":
-            self._pos += 1
-            if self.peek() == "]":
-                self._pos += 1
-                return
-            while True:
-                self.skip_value()
-                sep = self.peek()
-                if sep == ",":
-                    self._pos += 1
-                elif sep == "]":
-                    self._pos += 1
-                    return
-                else:
-                    raise json.JSONDecodeError("Expected ',' or ']'", self._buf, self._pos)
+            self._skip_array()
         else:
             self.read_value()
 
@@ -341,6 +341,214 @@ def _record_row_tick(
             return
 
 
+_METADATA_PASSTHROUGH_KEYS = frozenset({
+    "schema",
+    "raw_probe_sha256",
+    "raw_probe_byte_count",
+    "source_bytes_sha256",
+    "stream_index",
+    "media_timescale",
+    "pts_ticks",
+    "frame_pts_by_stream",
+    "packet_pts_by_stream",
+})
+
+
+class _RowStreamAccumulator:
+    """Tracks count, identity hash, and per-stream PTS ticks for one row table."""
+
+    def __init__(self) -> None:
+        self.seen = False
+        self.count = 0
+        self.digest = hashlib.sha256()
+        self.pts_by_stream: dict[int, list[int]] = {}
+
+    def reset(self) -> None:
+        self.seen = True
+        self.count = 0
+        self.digest = hashlib.sha256()
+        self.pts_by_stream = {}
+
+    def record(self, row: Mapping[str, Any], aliases: tuple[str, ...], *, collect_ticks: bool) -> None:
+        self.count += 1
+        _update_row_identity_hash(self.digest, row, aliases)
+        if collect_ticks:
+            _record_row_tick(self.pts_by_stream, row, aliases)
+
+    def matches_layout(self, other: _RowStreamAccumulator) -> bool:
+        return self.count == other.count and self.digest.digest() == other.digest.digest()
+
+
+class _ProbeStreamAccumulator:
+    """Mutable accumulator populated while streaming top-level FFprobe JSON keys."""
+
+    def __init__(self) -> None:
+        self.streams: list[Any] = []
+        self.has_streams = False
+        self.format_info: Any = None
+        self.has_format = False
+        self.metadata: dict[str, Any] = {}
+        self.legacy_frames = _RowStreamAccumulator()
+        self.legacy_packets = _RowStreamAccumulator()
+        self.has_merged = False
+        self.merged_row_count = 0
+        self.merged_frames = _RowStreamAccumulator()
+        self.merged_packets = _RowStreamAccumulator()
+
+
+def _consume_legacy_rows(
+    reader: _IncrementalJsonReader,
+    stats: _RowStreamAccumulator,
+    *,
+    aliases: tuple[str, ...],
+    not_array_code: str,
+    row_code_prefix: str,
+    collect_ticks: bool,
+) -> None:
+    if reader.peek() != "[":
+        reader.skip_value()
+        raise FfprobePayloadShapeError(not_array_code)
+    stats.reset()
+    for index, entry in enumerate(reader.iter_array_values()):
+        if not isinstance(entry, Mapping):
+            raise FfprobePayloadShapeError(f"{row_code_prefix}_{index}_NOT_OBJECT")
+        stats.record(entry, aliases, collect_ticks=collect_ticks)
+
+
+def _consume_merged_row(
+    entry: Any,
+    index: int,
+    acc: _ProbeStreamAccumulator,
+) -> None:
+    if not isinstance(entry, Mapping):
+        raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_MERGED_ROW_{index}_NOT_OBJECT")
+    acc.merged_row_count += 1
+    kind = entry.get("type")
+    if kind == "frame":
+        acc.merged_frames.record(
+            entry, FRAME_PRESENTATION_ALIASES, collect_ticks=not acc.legacy_frames.seen,
+        )
+    elif kind == "packet":
+        acc.merged_packets.record(
+            entry, PACKET_PRESENTATION_ALIASES, collect_ticks=not acc.legacy_packets.seen,
+        )
+    else:
+        raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_MERGED_ROW_{index}_KIND_UNPROVEN")
+
+
+def _consume_merged_rows(reader: _IncrementalJsonReader, acc: _ProbeStreamAccumulator) -> None:
+    if reader.peek() != "[":
+        reader.skip_value()
+        raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_PACKETS_AND_FRAMES_NOT_ARRAY")
+    acc.has_merged = True
+    acc.merged_row_count = 0
+    acc.merged_frames.reset()
+    acc.merged_packets.reset()
+    for index, entry in enumerate(reader.iter_array_values()):
+        _consume_merged_row(entry, index, acc)
+
+
+def _consume_row_table_field(
+    reader: _IncrementalJsonReader,
+    key: str,
+    acc: _ProbeStreamAccumulator,
+) -> bool:
+    if key == "frames":
+        _consume_legacy_rows(
+            reader,
+            acc.legacy_frames,
+            aliases=FRAME_PRESENTATION_ALIASES,
+            not_array_code="FFPROBE_PAYLOAD_FRAMES_NOT_ARRAY",
+            row_code_prefix="FFPROBE_PAYLOAD_FRAMES_ROW",
+            collect_ticks=not acc.has_merged,
+        )
+        return True
+    if key == "packets":
+        _consume_legacy_rows(
+            reader,
+            acc.legacy_packets,
+            aliases=PACKET_PRESENTATION_ALIASES,
+            not_array_code="FFPROBE_PAYLOAD_PACKETS_NOT_ARRAY",
+            row_code_prefix="FFPROBE_PAYLOAD_PACKETS_ROW",
+            collect_ticks=not acc.has_merged,
+        )
+        return True
+    if key == "packets_and_frames":
+        _consume_merged_rows(reader, acc)
+        return True
+    return False
+
+
+def _consume_top_level_field(
+    reader: _IncrementalJsonReader,
+    key: str,
+    acc: _ProbeStreamAccumulator,
+) -> None:
+    if key == "streams":
+        val = reader.read_value()
+        acc.has_streams = True
+        acc.streams = val
+        acc.metadata["streams"] = val
+    elif key == "format":
+        val = reader.read_value()
+        acc.has_format = True
+        acc.format_info = val
+        acc.metadata["format"] = val
+    elif key in _METADATA_PASSTHROUGH_KEYS:
+        acc.metadata[key] = reader.read_value()
+    elif not _consume_row_table_field(reader, key, acc):
+        reader.skip_value()
+
+
+def _finalize_parsed_probe(acc: _ProbeStreamAccumulator) -> ParsedRawProbe:
+    if acc.has_merged:
+        if acc.legacy_frames.seen and not acc.legacy_frames.matches_layout(acc.merged_frames):
+            raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_FRAMES_LAYOUT_CONFLICT")
+        if acc.legacy_packets.seen and not acc.legacy_packets.matches_layout(acc.merged_packets):
+            raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_PACKETS_LAYOUT_CONFLICT")
+
+    raw_frame_pts = (
+        acc.legacy_frames.pts_by_stream if acc.legacy_frames.seen else acc.merged_frames.pts_by_stream
+    )
+    raw_packet_pts = (
+        acc.legacy_packets.pts_by_stream if acc.legacy_packets.seen else acc.merged_packets.pts_by_stream
+    )
+    sorted_frame_pts = {k: tuple(sorted(v)) for k, v in sorted(raw_frame_pts.items())}
+    sorted_packet_pts = {k: tuple(sorted(v)) for k, v in sorted(raw_packet_pts.items())}
+
+    if acc.has_merged and acc.merged_row_count > 0:
+        acc.metadata["packets_and_frames"] = {"row_count": acc.merged_row_count}
+
+    return ParsedRawProbe(
+        streams=acc.streams,
+        has_streams=acc.has_streams,
+        format_info=acc.format_info,
+        has_format=acc.has_format,
+        frame_pts_by_stream=sorted_frame_pts,
+        packet_pts_by_stream=sorted_packet_pts,
+        metadata=acc.metadata,
+        has_legacy_rows=acc.legacy_frames.seen or acc.legacy_packets.seen,
+        has_merged_rows=acc.has_merged,
+        merged_row_count=acc.merged_row_count,
+    )
+
+
+def _consume_object_entries(reader: _IncrementalJsonReader, acc: _ProbeStreamAccumulator) -> None:
+    if reader.peek() == "}":
+        return
+    while True:
+        key = reader.read_string()
+        reader.consume_char(":")
+        _consume_top_level_field(reader, key, acc)
+        sep = reader.peek()
+        if sep == ",":
+            reader.consume_char(",")
+        elif sep == "}":
+            return
+        else:
+            raise json.JSONDecodeError("Expected ',' or '}'", reader._buf, reader._pos)
+
+
 def _stream_parse_probe_stream(stream: io.TextIOBase) -> ParsedRawProbe:
     reader = _IncrementalJsonReader(stream)
     first = reader.peek()
@@ -353,174 +561,11 @@ def _stream_parse_probe_stream(stream: io.TextIOBase) -> ParsedRawProbe:
         raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_NOT_OBJECT")
 
     reader.consume_char("{")
-
-    streams: list[Any] = []
-    has_streams = False
-    format_info: Any = None
-    has_format = False
-    metadata: dict[str, Any] = {}
-
-    has_legacy_frames = False
-    legacy_frame_count = 0
-    legacy_frame_hash = hashlib.sha256()
-    legacy_frame_pts: dict[int, list[int]] = {}
-
-    has_legacy_packets = False
-    legacy_packet_count = 0
-    legacy_packet_hash = hashlib.sha256()
-    legacy_packet_pts: dict[int, list[int]] = {}
-
-    has_merged = False
-    merged_row_count = 0
-    merged_frame_count = 0
-    merged_frame_hash = hashlib.sha256()
-    merged_frame_pts: dict[int, list[int]] = {}
-    merged_packet_count = 0
-    merged_packet_hash = hashlib.sha256()
-    merged_packet_pts: dict[int, list[int]] = {}
-
-    if reader.peek() != "}":
-        while True:
-            key = reader.read_string()
-            reader.consume_char(":")
-            if key == "streams":
-                val = reader.read_value()
-                has_streams = True
-                streams = val
-                metadata["streams"] = val
-            elif key == "format":
-                val = reader.read_value()
-                has_format = True
-                format_info = val
-                metadata["format"] = val
-            elif key in ("schema", "raw_probe_sha256", "raw_probe_byte_count",
-                         "source_bytes_sha256", "stream_index", "media_timescale",
-                         "pts_ticks", "frame_pts_by_stream", "packet_pts_by_stream"):
-                metadata[key] = reader.read_value()
-            elif key == "frames":
-                if reader.peek() != "[":
-                    reader.skip_value()
-                    raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_FRAMES_NOT_ARRAY")
-                has_legacy_frames = True
-                legacy_frame_count = 0
-                legacy_frame_hash = hashlib.sha256()
-                legacy_frame_pts = {}
-                for index, entry in enumerate(reader.iter_array_values()):
-                    if not isinstance(entry, Mapping):
-                        raise FfprobePayloadShapeError(
-                            f"FFPROBE_PAYLOAD_FRAMES_ROW_{index}_NOT_OBJECT"
-                        )
-                    legacy_frame_count += 1
-                    _update_row_identity_hash(legacy_frame_hash, entry, FRAME_PRESENTATION_ALIASES)
-                    if not has_merged:
-                        _record_row_tick(legacy_frame_pts, entry, FRAME_PRESENTATION_ALIASES)
-            elif key == "packets":
-                if reader.peek() != "[":
-                    reader.skip_value()
-                    raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_PACKETS_NOT_ARRAY")
-                has_legacy_packets = True
-                legacy_packet_count = 0
-                legacy_packet_hash = hashlib.sha256()
-                legacy_packet_pts = {}
-                for index, entry in enumerate(reader.iter_array_values()):
-                    if not isinstance(entry, Mapping):
-                        raise FfprobePayloadShapeError(
-                            f"FFPROBE_PAYLOAD_PACKETS_ROW_{index}_NOT_OBJECT"
-                        )
-                    legacy_packet_count += 1
-                    _update_row_identity_hash(legacy_packet_hash, entry, PACKET_PRESENTATION_ALIASES)
-                    if not has_merged:
-                        _record_row_tick(legacy_packet_pts, entry, PACKET_PRESENTATION_ALIASES)
-            elif key == "packets_and_frames":
-                if reader.peek() != "[":
-                    reader.skip_value()
-                    raise FfprobePayloadShapeError(
-                        "FFPROBE_PAYLOAD_PACKETS_AND_FRAMES_NOT_ARRAY"
-                    )
-                has_merged = True
-                merged_row_count = 0
-                merged_frame_count = 0
-                merged_frame_hash = hashlib.sha256()
-                merged_frame_pts = {}
-                merged_packet_count = 0
-                merged_packet_hash = hashlib.sha256()
-                merged_packet_pts = {}
-                for index, entry in enumerate(reader.iter_array_values()):
-                    if not isinstance(entry, Mapping):
-                        raise FfprobePayloadShapeError(
-                            f"FFPROBE_PAYLOAD_MERGED_ROW_{index}_NOT_OBJECT"
-                        )
-                    merged_row_count += 1
-                    kind = entry.get("type")
-                    if kind == "frame":
-                        merged_frame_count += 1
-                        _update_row_identity_hash(
-                            merged_frame_hash, entry, FRAME_PRESENTATION_ALIASES
-                        )
-                        if not has_legacy_frames:
-                            _record_row_tick(
-                                merged_frame_pts, entry, FRAME_PRESENTATION_ALIASES
-                            )
-                    elif kind == "packet":
-                        merged_packet_count += 1
-                        _update_row_identity_hash(
-                            merged_packet_hash, entry, PACKET_PRESENTATION_ALIASES
-                        )
-                        if not has_legacy_packets:
-                            _record_row_tick(
-                                merged_packet_pts, entry, PACKET_PRESENTATION_ALIASES
-                            )
-                    else:
-                        raise FfprobePayloadShapeError(
-                            f"FFPROBE_PAYLOAD_MERGED_ROW_{index}_KIND_UNPROVEN"
-                        )
-            else:
-                reader.skip_value()
-
-            sep = reader.peek()
-            if sep == ",":
-                reader.consume_char(",")
-            elif sep == "}":
-                break
-            else:
-                raise json.JSONDecodeError("Expected ',' or '}'", reader._buf, reader._pos)
-
+    acc = _ProbeStreamAccumulator()
+    _consume_object_entries(reader, acc)
     reader.consume_char("}")
     reader.assert_eof()
-
-    if has_merged:
-        if has_legacy_frames and (
-            legacy_frame_count != merged_frame_count
-            or legacy_frame_hash.digest() != merged_frame_hash.digest()
-        ):
-            raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_FRAMES_LAYOUT_CONFLICT")
-        if has_legacy_packets and (
-            legacy_packet_count != merged_packet_count
-            or legacy_packet_hash.digest() != merged_packet_hash.digest()
-        ):
-            raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_PACKETS_LAYOUT_CONFLICT")
-
-    raw_frame_pts = legacy_frame_pts if has_legacy_frames else merged_frame_pts
-    raw_packet_pts = legacy_packet_pts if has_legacy_packets else merged_packet_pts
-
-    sorted_frame_pts = {k: tuple(sorted(v)) for k, v in sorted(raw_frame_pts.items())}
-    sorted_packet_pts = {k: tuple(sorted(v)) for k, v in sorted(raw_packet_pts.items())}
-
-    if has_merged and merged_row_count > 0:
-        metadata["packets_and_frames"] = {"row_count": merged_row_count}
-
-    return ParsedRawProbe(
-        streams=streams,
-        has_streams=has_streams,
-        format_info=format_info,
-        has_format=has_format,
-        frame_pts_by_stream=sorted_frame_pts,
-        packet_pts_by_stream=sorted_packet_pts,
-        metadata=metadata,
-        has_legacy_rows=has_legacy_frames or has_legacy_packets,
-        has_merged_rows=has_merged,
-        merged_row_count=merged_row_count,
-    )
+    return _finalize_parsed_probe(acc)
 
 
 def stream_parse_raw_probe(path: str | os.PathLike[str]) -> ParsedRawProbe:
@@ -573,6 +618,21 @@ def canonical_pts_index_bytes(index: Mapping[str, Any]) -> bytes:
     ).encode("utf-8")
 
 
+def _validate_sorted_tick_list(raw_ticks: Any, label: str) -> tuple[int, ...]:
+    if not isinstance(raw_ticks, list):
+        raise ProbeEvidenceInvalid(f"{label}_TICKS_NOT_LIST")
+    ticks: list[int] = []
+    prev: int | None = None
+    for item in raw_ticks:
+        if not _is_plain_int(item):
+            raise ProbeEvidenceInvalid(f"{label}_TICK_NOT_INT")
+        if prev is not None and item < prev:
+            raise ProbeEvidenceInvalid(f"{label}_TICKS_NOT_ORDERED")
+        ticks.append(item)
+        prev = item
+    return tuple(ticks)
+
+
 def _validate_pts_by_stream_map(raw: Any, label: str) -> dict[int, tuple[int, ...]]:
     if not isinstance(raw, Mapping):
         raise ProbeEvidenceInvalid(f"{label}_NOT_MAPPING")
@@ -583,23 +643,29 @@ def _validate_pts_by_stream_map(raw: Any, label: str) -> dict[int, tuple[int, ..
         stream_idx = int(raw_key)
         if stream_idx in result:
             raise ProbeEvidenceInvalid(f"{label}_DUPLICATE_STREAM_KEY")
-        if not isinstance(raw_ticks, list):
-            raise ProbeEvidenceInvalid(f"{label}_TICKS_NOT_LIST")
-        ticks: list[int] = []
-        prev: int | None = None
-        for item in raw_ticks:
-            if not _is_plain_int(item):
-                raise ProbeEvidenceInvalid(f"{label}_TICK_NOT_INT")
-            if prev is not None and item < prev:
-                raise ProbeEvidenceInvalid(f"{label}_TICKS_NOT_ORDERED")
-            ticks.append(item)
-            prev = item
-        result[stream_idx] = tuple(ticks)
+        result[stream_idx] = _validate_sorted_tick_list(raw_ticks, label)
     return result
 
 
 def is_compact_pts_index(payload: Any) -> bool:
     return isinstance(payload, Mapping) and payload.get("schema") == PROBE_PTS_INDEX_SCHEMA
+
+
+def _validate_compact_index_header(payload: Mapping[str, Any]) -> tuple[str, int]:
+    if not isinstance(payload, Mapping):
+        raise ProbeEvidenceInvalid("PTS_INDEX_NOT_MAPPING")
+    schema = payload.get("schema")
+    if schema != PROBE_PTS_INDEX_SCHEMA:
+        raise ProbeEvidenceInvalid(f"UNSUPPORTED_PTS_INDEX_SCHEMA:{schema}")
+    if {"frames", "packets", "packets_and_frames"}.intersection(payload):
+        raise ProbeEvidenceInvalid("PTS_INDEX_CONTAINS_LEGACY_ROWS")
+    raw_sha = payload.get("raw_probe_sha256")
+    if not isinstance(raw_sha, str) or not _SHA256_RE.fullmatch(raw_sha):
+        raise ProbeEvidenceInvalid("PTS_INDEX_RAW_SHA256_INVALID")
+    raw_bytes = payload.get("raw_probe_byte_count")
+    if not _is_plain_int(raw_bytes) or raw_bytes < 0:
+        raise ProbeEvidenceInvalid("PTS_INDEX_RAW_BYTE_COUNT_INVALID")
+    return raw_sha, raw_bytes
 
 
 def validate_compact_pts_index(payload: Mapping[str, Any]) -> tuple[
@@ -609,20 +675,7 @@ def validate_compact_pts_index(payload: Mapping[str, Any]) -> tuple[
     int,
 ]:
     """Validate a ``vip_fvs.probe_pts_index.v1`` mapping and return typed tables."""
-    if not isinstance(payload, Mapping):
-        raise ProbeEvidenceInvalid("PTS_INDEX_NOT_MAPPING")
-    schema = payload.get("schema")
-    if schema != PROBE_PTS_INDEX_SCHEMA:
-        raise ProbeEvidenceInvalid(f"UNSUPPORTED_PTS_INDEX_SCHEMA:{schema}")
-    forbidden_legacy = {"frames", "packets", "packets_and_frames"}
-    if forbidden_legacy.intersection(payload):
-        raise ProbeEvidenceInvalid("PTS_INDEX_CONTAINS_LEGACY_ROWS")
-    raw_sha = payload.get("raw_probe_sha256")
-    if not isinstance(raw_sha, str) or not _SHA256_RE.fullmatch(raw_sha):
-        raise ProbeEvidenceInvalid("PTS_INDEX_RAW_SHA256_INVALID")
-    raw_bytes = payload.get("raw_probe_byte_count")
-    if not _is_plain_int(raw_bytes) or raw_bytes < 0:
-        raise ProbeEvidenceInvalid("PTS_INDEX_RAW_BYTE_COUNT_INVALID")
+    raw_sha, raw_bytes = _validate_compact_index_header(payload)
     streams = payload.get("streams")
     if not isinstance(streams, list) or any(not isinstance(item, Mapping) for item in streams):
         raise ProbeEvidenceInvalid("PTS_INDEX_STREAMS_INVALID")
