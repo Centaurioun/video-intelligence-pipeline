@@ -185,8 +185,6 @@ class DeliveryService(LibraryManagement):
             self._maybe_stage_search_result(arguments, result)
         elif operation == "library_cancel":
             self._cancel_active_live_request(arguments)
-        elif operation == "library_status":
-            self._attach_latest_job_error(arguments, result)
         return result
 
     def _maybe_stage_search_result(self, arguments, result) -> None:
@@ -213,11 +211,6 @@ class DeliveryService(LibraryManagement):
         except PersonalModelExecutionError as exc:
             if exc.code != "CLIENT_CLOSED":
                 raise
-
-    def _attach_latest_job_error(self, arguments, result) -> None:
-        job = self.jobs.latest(arguments["library_id"])
-        if job and job.error_code:
-            result["error_code"] = job.error_code
 
     def start(self, item):
         source = InventoryRoot.create(Path(item.root_path), item.library_id)

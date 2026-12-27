@@ -72,6 +72,29 @@ extension PersonalLibraryManagementTests {
         XCTAssertNotNil(BridgeOperation(rawValue: "library_playback"))
     }
 
+    func testAcceptsZeroPreUnitTotalsAndFormatsErrorCodeInSummary() throws {
+        let cases: [(state: String, errorCode: String?, expectedSummary: String)] = [
+            ("FAILED", "DECODE_TIMEOUT", "Decode Timeout"),
+            ("CANCELLED", nil, "Cancelled"),
+            ("INTERRUPTED_UNCERTAIN", "LIVE_OWNERSHIP_UNCONFIRMED", "Live Ownership Unconfirmed"),
+        ]
+        for testCase in cases {
+            let errorField = testCase.errorCode.map { #","error_code":"\#($0)""# } ?? ""
+            let payload = #"{"status":"OK","library_id":"a","state":"\#(testCase.state)","job_id":"j","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true\#(errorField)}"#
+            let reply = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(payload.utf8))
+            try reply.validateStatus(for: "a")
+            XCTAssertTrue(reply.summary.contains(testCase.expectedSummary), "Expected \(testCase.expectedSummary) in \(reply.summary)")
+        }
+    }
+
+    func testRejectsZeroTotalForPostPreparationStates() throws {
+        for state in ["QUEUED", "RUNNING", "CANCELLING", "COMPLETE"] {
+            let payload = #"{"status":"OK","library_id":"a","state":"\#(state)","job_id":"j","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#
+            let reply = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(payload.utf8))
+            XCTAssertThrowsError(try reply.validateStatus(for: "a"), "Expected \(state) with total == 0 to fail validation")
+        }
+    }
+
     func testPlaybackControllerMapsContiguousMultiSegmentSourceTimes() {
         let seg1 = PlaybackSegmentMapping(
             isEmpty: false,
