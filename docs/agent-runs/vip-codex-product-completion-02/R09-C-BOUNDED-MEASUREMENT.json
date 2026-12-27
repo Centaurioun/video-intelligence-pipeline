@@ -12,7 +12,7 @@
     "logical_cpu_count": 15,
     "python_implementation": "CPython",
     "python_version": "3.13.18",
-    "python_environment": "existing project .venv at /Users/yusuf/Repos/video-intelligence-pipeline/.venv; source imported from this candidate worktree",
+    "python_environment": "existing project-local .venv; source imported from this candidate worktree",
     "ffmpeg": "/opt/homebrew/bin/ffmpeg"
   },
   "workload": {
