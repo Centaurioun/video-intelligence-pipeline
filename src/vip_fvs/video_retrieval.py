@@ -14,6 +14,9 @@ from persistent_local_index.video_persistence import (
     AdmittedVideoRevisionSnapshot,
     VideoRevisionPaths,
     VideoWindowOccurrence,
+    _VIDEO_SPACE_DOMAIN,
+    _domain_sha,
+    canonical_json_bytes,
     read_admitted_video_revision,
 )
 from .local_semantic import (
@@ -77,8 +80,178 @@ class ProfileNeutralVideoSnapshot:
     vectors: tuple[bytes, ...]
 
 
+_VIDEO_SPACE_SCHEMA_ID = "vip07.video-space.v1"
+_VIDEO_REPRESENTATION_KIND = "VIDEO_WINDOW"
+_REQUIRED_D01_FINGERPRINT = "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176"
+_REQUIRED_NORMALIZATION_TOLERANCE = 1e-6
+_VIDEO_SPACE_KEYS = frozenset({
+    "schema_id",
+    "model_identity",
+    "processor_identity",
+    "representation_kind",
+    "encoder_contract_id",
+    "d01_fingerprint",
+    "dimension",
+    "dtype",
+    "normalization_tolerance",
+})
+
+
+@dataclass(frozen=True)
+class VideoSpaceBinding:
+    """Complete profile-neutral space and runtime binding for retrieval checks."""
+
+    runtime_identity: str
+    video_space_id: str
+    model_identity: str
+    processor_identity: str
+    encoder_contract_id: str
+    dimension: int
+    schema_id: str = _VIDEO_SPACE_SCHEMA_ID
+    representation_kind: str = _VIDEO_REPRESENTATION_KIND
+    d01_fingerprint: str = _REQUIRED_D01_FINGERPRINT
+    dtype: str = "<f4"
+    normalization_tolerance: float = _REQUIRED_NORMALIZATION_TOLERANCE
+
+    def canonical_space(self) -> dict[str, object]:
+        return {
+            "schema_id": self.schema_id,
+            "model_identity": self.model_identity,
+            "processor_identity": self.processor_identity,
+            "representation_kind": self.representation_kind,
+            "encoder_contract_id": self.encoder_contract_id,
+            "d01_fingerprint": self.d01_fingerprint,
+            "dimension": self.dimension,
+            "dtype": self.dtype,
+            "normalization_tolerance": self.normalization_tolerance,
+        }
+
+
+def derive_video_space_id(space: Mapping[str, object]) -> str:
+    """Derive the governing VIP07:VIDEO-SPACE:v1 digest for a space mapping."""
+    return _domain_sha(_VIDEO_SPACE_DOMAIN, canonical_json_bytes(dict(space)))
+
+
+def _try_derive_video_space_id(space: Mapping[str, object]) -> str | None:
+    try:
+        return derive_video_space_id(space)
+    except ValueError:
+        return None
+
+
+def _is_nonempty_str(value: object) -> bool:
+    return type(value) is str and bool(value)
+
+
+def _is_valid_tolerance(value: object) -> bool:
+    return type(value) is float and value == _REQUIRED_NORMALIZATION_TOLERANCE
+
+
+def _has_valid_binding_strings(binding: VideoSpaceBinding) -> bool:
+    required_strings = (
+        binding.runtime_identity,
+        binding.video_space_id,
+        binding.model_identity,
+        binding.processor_identity,
+        binding.encoder_contract_id,
+    )
+    fixed = (binding.schema_id, binding.representation_kind, binding.d01_fingerprint, binding.dtype)
+    expected_fixed = (_VIDEO_SPACE_SCHEMA_ID, _VIDEO_REPRESENTATION_KIND, _REQUIRED_D01_FINGERPRINT, "<f4")
+    return all(_is_nonempty_str(item) for item in required_strings) and fixed == expected_fixed
+
+
+def _has_valid_binding_scalars(binding: VideoSpaceBinding) -> bool:
+    return (
+        type(binding.dimension) is int
+        and binding.dimension > 0
+        and _is_valid_tolerance(binding.normalization_tolerance)
+    )
+
+
+def _is_valid_space_binding(binding: object) -> bool:
+    if not isinstance(binding, VideoSpaceBinding):
+        return False
+    if not _has_valid_binding_strings(binding) or not _has_valid_binding_scalars(binding):
+        return False
+    return binding.video_space_id == _try_derive_video_space_id(binding.canonical_space())
+
+
+def _is_canonical_space_mapping(space: object) -> bool:
+    return isinstance(space, Mapping) and set(space) == _VIDEO_SPACE_KEYS
+
+
+def video_space_binding_from_space(
+    runtime_identity: object,
+    space: object,
+    *,
+    video_space_id: object | None = None,
+) -> VideoSpaceBinding:
+    """Build a complete digest-bound VideoSpaceBinding from an authoritative space mapping."""
+    if not _is_canonical_space_mapping(space):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+    bound_id = _try_derive_video_space_id(space) if video_space_id is None else video_space_id
+    binding = VideoSpaceBinding(
+        runtime_identity=runtime_identity,
+        video_space_id=bound_id,
+        model_identity=space["model_identity"],
+        processor_identity=space["processor_identity"],
+        encoder_contract_id=space["encoder_contract_id"],
+        dimension=space["dimension"],
+        schema_id=space["schema_id"],
+        representation_kind=space["representation_kind"],
+        d01_fingerprint=space["d01_fingerprint"],
+        dtype=space["dtype"],
+        normalization_tolerance=space["normalization_tolerance"],
+    )
+    if not _is_valid_space_binding(binding):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+    return binding
+
+
+def _space_matches_binding(space: Mapping[str, object], binding: VideoSpaceBinding) -> bool:
+    expected = binding.canonical_space()
+    if set(space) != _VIDEO_SPACE_KEYS:
+        return False
+    exact_fields = all(
+        type(space[key]) is type(val) and space[key] == val for key, val in expected.items()
+    )
+    return exact_fields and _try_derive_video_space_id(space) == binding.video_space_id
+
+
+def validate_video_space_compatibility(
+    runtime_identity: object,
+    video_space_id: object,
+    space: object,
+    binding: VideoSpaceBinding,
+) -> None:
+    """Validate persisted space, digest, and runtime identity against an authoritative binding."""
+    if not _is_valid_space_binding(binding) or not isinstance(space, Mapping):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+    if (runtime_identity, video_space_id) != (binding.runtime_identity, binding.video_space_id):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+    if not _space_matches_binding(space, binding):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+
+
+def _scoring_profile_spec(
+    profile: SyntheticEG2Profile | RealEG2Profile | VideoSpaceBinding,
+) -> tuple[int, float, tuple[np.dtype, ...]]:
+    if isinstance(profile, (SyntheticEG2Profile, RealEG2Profile)):
+        return profile.dimension, profile.normalization_tolerance, (np.dtype("float32"),)
+    if _is_valid_space_binding(profile):
+        return profile.dimension, profile.normalization_tolerance, (np.dtype("float32"), np.dtype("float64"))
+    raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+
+
+def _valid_unit_norm(vector64: np.ndarray, tolerance: float) -> bool:
+    norm = float(np.linalg.norm(vector64))
+    return math.isfinite(norm) and norm != 0.0 and abs(norm - 1.0) <= tolerance
+
+
 def score_video_window_vectors(
-    query_vector: np.ndarray, window_vectors: np.ndarray, profile: SyntheticEG2Profile | RealEG2Profile,
+    query_vector: np.ndarray,
+    window_vectors: np.ndarray,
+    profile: SyntheticEG2Profile | RealEG2Profile | VideoSpaceBinding,
 ) -> tuple[tuple[float, int], ...]:
     """Shared deterministic cosine-by-normalized-inner-product kernel.
 
@@ -86,31 +259,44 @@ def score_video_window_vectors(
     stable tie key appropriate to their result domain; this helper accepts no
     snapshot or admission evidence.
     """
-    if not isinstance(profile, (SyntheticEG2Profile, RealEG2Profile)):
-        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
-    dimension = profile.dimension
+    dimension, tolerance, query_dtypes = _scoring_profile_spec(profile)
     if (not isinstance(query_vector, np.ndarray) or query_vector.shape != (dimension,)
-            or query_vector.dtype != np.dtype("float32") or not np.isfinite(query_vector).all()):
+            or query_vector.dtype not in query_dtypes or not np.isfinite(query_vector).all()):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     if (not isinstance(window_vectors, np.ndarray) or window_vectors.ndim != 2
             or window_vectors.shape[1] != dimension or window_vectors.dtype != np.dtype("float32")
             or not np.isfinite(window_vectors).all() or len(window_vectors) == 0):
         raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
     query64 = query_vector.astype(np.float64, copy=False)
-    query_norm = float(np.linalg.norm(query64))
-    if not math.isfinite(query_norm) or query_norm == 0.0 or abs(query_norm - 1.0) > profile.normalization_tolerance:
+    if not _valid_unit_norm(query64, tolerance):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     scored: list[tuple[float, int]] = []
     for ordinal, vector in enumerate(window_vectors):
         vector64 = vector.astype(np.float64, copy=False)
-        norm = float(np.linalg.norm(vector64))
-        if not math.isfinite(norm) or norm == 0.0 or abs(norm - 1.0) > profile.normalization_tolerance:
+        if not _valid_unit_norm(vector64, tolerance):
             raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
         score = float(np.sum(query64 * vector64, dtype=np.float64))
         if not math.isfinite(score):
             raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
         scored.append((score, ordinal))
     return tuple(scored)
+
+
+def _binding_from_runtime_profile(
+    profile: SyntheticEG2Profile | RealEG2Profile,
+) -> VideoSpaceBinding:
+    expected_space = {
+        "schema_id": _VIDEO_SPACE_SCHEMA_ID,
+        "model_identity": profile.model_identity,
+        "processor_identity": profile.processor_identity,
+        "representation_kind": getattr(profile, "representation_kind", _VIDEO_REPRESENTATION_KIND),
+        "encoder_contract_id": profile.encoder_contract_id,
+        "d01_fingerprint": getattr(profile, "d01_fingerprint", _REQUIRED_D01_FINGERPRINT),
+        "dimension": profile.dimension,
+        "dtype": getattr(profile, "dtype", "<f4"),
+        "normalization_tolerance": float(profile.normalization_tolerance),
+    }
+    return video_space_binding_from_space(profile.profile_fingerprint, expected_space)
 
 
 def _require_compatible_snapshot(
@@ -120,22 +306,11 @@ def _require_compatible_snapshot(
     runtime: CheckedSyntheticEG2Runtime | CheckedRealEG2Runtime,
 ) -> None:
     profile = runtime.profile
-    expected_d01 = getattr(
-        profile,
-        "d01_fingerprint",
-        "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176",
+    binding = _binding_from_runtime_profile(profile)
+    validate_video_space_compatibility(
+        snapshot.runtime_identity, snapshot.video_space_id, snapshot.space, binding,
     )
     if (snapshot.generation_id != generation_id or snapshot.revision_id != revision_id
-            or snapshot.runtime_identity != profile.profile_fingerprint
-            or snapshot.space.get("representation_kind") != "VIDEO_WINDOW"
-            or snapshot.space.get("model_identity") != profile.model_identity
-            or snapshot.space.get("processor_identity") != profile.processor_identity
-            or snapshot.space.get("encoder_contract_id") != profile.encoder_contract_id
-            or snapshot.space.get("d01_fingerprint") != expected_d01
-            or snapshot.space.get("dimension") != profile.dimension
-            or snapshot.space.get("dtype") != "<f4"
-            or type(snapshot.space.get("normalization_tolerance")) not in (int, float)
-            or snapshot.space.get("normalization_tolerance") != profile.normalization_tolerance
             or snapshot.policy.get("window_construction_id") != profile.window_construction_id
             or snapshot.policy.get("sampling_policy_id") != profile.sampling_policy_id
             or snapshot.policy.get("sampling_policy_version") != profile.sampling_policy_version
