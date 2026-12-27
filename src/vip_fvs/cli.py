@@ -15,12 +15,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from ._preview_auth_io import (
-    load_preview_authorization as _load_preview_authorization_impl,
-)
-from ._sealed_evidence_io import (
-    write_sealed_evidence_json as _write_sealed_evidence_json,
-)
 from .human_decision import load_human_decision
 from .corpus_admission import (AdmissionBinding, CorpusAdmissionError,
                                SyntheticPreflightContext, require_synthetic_preflight)
@@ -36,7 +30,8 @@ from .review_bundle import load_review_bundle
 
 def _load_preview_authorization(path: Path, *, output_root: Path):
     """Load the exact, digest-bound preview authorization envelope."""
-    return _load_preview_authorization_impl(path, output_root=output_root)
+    from .local_preview import PreviewAuthorization
+    return PreviewAuthorization.from_json_file(path, expected_output_root=output_root)
 
 
 def _load_cli_synthetic_preflight(args: Any):
@@ -50,6 +45,7 @@ def _preview_real(
     admission_bindings: Sequence[AdmissionBinding] | None = None,
 ) -> dict[str, Any]:
     """Run the explicitly authorized local REAL preview chain."""
+    from ._preview_auth_io import seal_preview_evidence_pair
     from .local_preview import LocalPreviewAdapter
     from .real_plan import load_real_plan
     from .real_preview_qc import TechnicalQC
@@ -117,10 +113,7 @@ def _preview_real(
     verifier = verification.to_record()
     qc_report = TechnicalQC.evaluate(verification)
     qc = qc_report.to_record()
-    verifier_path = output_root / "verifier.json"
-    qc_path = output_root / "technical-qc.json"
-    _write_sealed_evidence_json(verifier_path, verifier)
-    _write_sealed_evidence_json(qc_path, qc)
+    verifier_path, qc_path = seal_preview_evidence_pair(verifier, qc, output_root=output_root)
     receipt = build_real_preview_receipt(plan_artifacts=artifacts, authorization=authorization,
                                          preview=artifact, verifier=verifier, technical_qc=qc,
                                          run_id=args.run_id, attempt_id=args.attempt_id,
@@ -472,7 +465,7 @@ def _preview_fixture(args: Any) -> dict[str, Any]:
 
     probe_id = {"sha256": hashlib.sha256(ffprobe.read_bytes()).hexdigest()}
     ffmpeg_id = {"sha256": hashlib.sha256(ffmpeg.read_bytes()).hexdigest()}
-    authorization = PreviewAuthorization(
+    authorization = PreviewAuthorization.create(
         authorization_id=f"fixture-authorization:{args.run_id}",
         policy_identity="local-fixture-preview",
         scope="NON_PRODUCTION_PREVIEW",
