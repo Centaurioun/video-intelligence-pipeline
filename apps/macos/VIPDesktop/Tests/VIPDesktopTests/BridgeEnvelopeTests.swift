@@ -1699,7 +1699,8 @@ final class BridgeEnvelopeTests: XCTestCase {
             model.openCollection(collectionA)
             await waitForModelIdle(model)
             XCTAssertEqual(model.selectedCollection?.collection_id, "collection-a")
-            XCTAssertEqual(model.collectionTitle, "Collection A")
+            XCTAssertEqual(model.renameCollectionTitle, "Collection A")
+            XCTAssertEqual(model.newCollectionTitle, "")
 
             let detailCollectionID = index == 0 ? "collection-a" : "collection-b"
             child.setResponseSequence([
@@ -1710,7 +1711,8 @@ final class BridgeEnvelopeTests: XCTestCase {
             await waitForModelIdle(model)
 
             XCTAssertEqual(model.selectedCollection?.collection_id, "collection-a")
-            XCTAssertEqual(model.collectionTitle, "Collection A")
+            XCTAssertEqual(model.renameCollectionTitle, "Collection A")
+            XCTAssertEqual(model.newCollectionTitle, "")
             XCTAssertEqual(model.savedSelections.map(\.selection_id), ["point-a"])
             XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["window-a"])
         }
@@ -1742,7 +1744,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         model.openCollection(collectionB)
         await barrier.waitUntilBlocked()
         XCTAssertEqual(model.selectedCollection?.collection_id, "collection-a")
-        XCTAssertEqual(model.collectionTitle, "Collection A")
+        XCTAssertEqual(model.renameCollectionTitle, "Collection A")
         XCTAssertEqual(model.savedSelections.map(\.selection_id), ["point-a"])
         XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["window-a"])
 
@@ -1750,7 +1752,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         await barrier.release()
         await waitForModelIdle(model)
         XCTAssertEqual(model.selectedCollection?.collection_id, "collection-b")
-        XCTAssertEqual(model.collectionTitle, "Collection B")
+        XCTAssertEqual(model.renameCollectionTitle, "Collection B")
         XCTAssertEqual(model.savedSelections.map(\.selection_id), ["point-b"])
         XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["window-b"])
     }
@@ -2069,13 +2071,14 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try collectionMutationFrame(collectionID: "created", title: "New collection")],
             [try collectionListFrame([collectionRecord(collectionID: "created", title: "New collection")])],
         ])
-        model.collectionTitle = "New collection"
+        model.newCollectionTitle = "New collection"
 
         model.createCollection()
         await waitForModelIdle(model)
 
         XCTAssertEqual(model.selectedCollection?.collection_id, "created")
-        XCTAssertEqual(model.collectionTitle, "New collection")
+        XCTAssertEqual(model.newCollectionTitle, "")
+        XCTAssertEqual(model.renameCollectionTitle, "New collection")
         XCTAssertTrue(model.savedSelections.isEmpty)
         XCTAssertTrue(model.savedWindowReferences.isEmpty)
         XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String },
@@ -2093,7 +2096,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             occurrence_id: "occ", revision_id: "rev", source_sha256: String(repeating: "a", count: 64),
             stream_index: 0, pts: 1, timebase_num: 1, timebase_den: 30, generation_id: nil,
             semantic_space_id: nil, source_availability: nil, current_identity_state: nil, index_evidence_state: nil)]
-        model.collectionTitle = "Renamed"
+        model.renameCollectionTitle = "Renamed"
 
         model.renameCollection()
         await waitForModelIdle(model)
@@ -2101,7 +2104,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(model.selectedCollection?.collection_id, "current")
         XCTAssertEqual(model.selectedCollection?.title, "Current")
         XCTAssertEqual(model.savedSelections.map(\.selection_id), ["owned"])
-        XCTAssertEqual(model.collectionTitle, "Renamed")
+        XCTAssertEqual(model.renameCollectionTitle, "Renamed")
         XCTAssertNotEqual(model.status, "Collection renamed.")
     }
 
@@ -2119,13 +2122,14 @@ final class BridgeEnvelopeTests: XCTestCase {
             occurrence_id: "occ", revision_id: "rev", source_sha256: String(repeating: "a", count: 64),
             stream_index: 0, pts: 1, timebase_num: 1, timebase_den: 30, generation_id: nil,
             semantic_space_id: nil, source_availability: nil, current_identity_state: nil, index_evidence_state: nil)]
-        model.collectionTitle = "Renamed"
+        model.renameCollectionTitle = "Renamed"
 
         model.renameCollection()
         await waitForModelIdle(model)
 
         XCTAssertEqual(model.selectedCollection?.collection_id, "current")
         XCTAssertEqual(model.selectedCollection?.title, "Renamed")
+        XCTAssertEqual(model.renameCollectionTitle, "Renamed")
         XCTAssertEqual(model.savedSelections.map(\.selection_id), ["owned"])
         XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, ["collection_rename", "collection_list"])
         XCTAssertTrue(model.status.contains("collection list refreshed"))
@@ -2201,7 +2205,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         child.setNextResponseChunks([try collectionMutationFrame(collectionID: "stale", title: "Stale")])
         child.blockNextExchange()
         let model = DiscoveryModel(bridge: PythonBridge(controller: child))
-        model.collectionTitle = "Stale"
+        model.newCollectionTitle = "Stale"
         model.status = "Before"
 
         model.createCollection()
@@ -2229,7 +2233,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let model = DiscoveryModel(bridge: PythonBridge(controller: child))
         model.selectedCollection = BridgeCollection(collection_id: "old", title: "Old",
                                                      created_at: "now", updated_at: "now")
-        model.collectionTitle = "Renamed"
+        model.renameCollectionTitle = "Renamed"
         model.renameCollection()
         let entered = await Task.detached { child.waitForExchange(timeout: 5) }.value
         XCTAssertTrue(entered)
@@ -2239,13 +2243,13 @@ final class BridgeEnvelopeTests: XCTestCase {
         let current = BridgeCollection(collection_id: "current", title: "Current",
                                        created_at: "now", updated_at: "now")
         model.selectedCollection = current
-        model.collectionTitle = "Current"
+        model.renameCollectionTitle = "Current"
         model.status = "Current context status"
         child.releaseBlockedExchange()
         for _ in 0..<10_000 { await Task.yield() }
 
         XCTAssertEqual(model.selectedCollection?.collection_id, "current")
-        XCTAssertEqual(model.collectionTitle, "Current")
+        XCTAssertEqual(model.renameCollectionTitle, "Current")
         XCTAssertEqual(model.status, "Current context status")
         XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, ["collection_rename"])
     }
@@ -2304,13 +2308,13 @@ final class BridgeEnvelopeTests: XCTestCase {
         model.projectRoot = ""
         model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
                                                      created_at: "now", updated_at: "now")
-        model.collectionTitle = "Current"
+        model.renameCollectionTitle = "Current"
         model.status = "Current context status"
         child.releaseBlockedExchange()
         for _ in 0..<10_000 { await Task.yield() }
 
         XCTAssertEqual(model.selectedCollection?.collection_id, "current")
-        XCTAssertEqual(model.collectionTitle, "Current")
+        XCTAssertEqual(model.renameCollectionTitle, "Current")
         XCTAssertEqual(model.status, "Current context status")
         XCTAssertEqual(child.requests.compactMap { $0["operation"] as? String }, ["collection_add_candidate"])
     }
@@ -2323,16 +2327,66 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try wireFrame(["status": "OK", "collections": "malformed"])],
         ])
         let model = DiscoveryModel(bridge: PythonBridge(controller: child))
-        model.collectionTitle = "New collection"
+        model.newCollectionTitle = "New collection"
 
         model.createCollection()
         await waitForModelIdle(model)
 
         XCTAssertEqual(model.selectedCollection?.collection_id, "created")
-        XCTAssertEqual(model.collectionTitle, "New collection")
+        XCTAssertEqual(model.newCollectionTitle, "")
+        XCTAssertEqual(model.renameCollectionTitle, "New collection")
         XCTAssertTrue(model.savedSelections.isEmpty)
         XCTAssertTrue(model.savedWindowReferences.isEmpty)
         XCTAssertTrue(model.status.contains("mutation accepted, refresh unsuccessful"))
+    }
+
+    @MainActor
+    func testCreateAndRenameCollectionTitlesRemainIsolatedAcrossOpenRenameCreateAndReset() async throws {
+        let child = ControlledBridgeChild()
+        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let existing = BridgeCollection(collection_id: "existing", title: "Existing",
+                                        created_at: "now", updated_at: "now")
+
+        model.newCollectionTitle = "Draft new"
+        child.setResponseSequence([
+            [try collectionDetailFrame(collectionID: "existing", title: "Existing")],
+            [try collectionReferencesFrame([])],
+        ])
+        model.openCollection(existing)
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.renameCollectionTitle, "Existing")
+        XCTAssertEqual(model.newCollectionTitle, "Draft new")
+
+        model.renameCollectionTitle = "Existing Renamed"
+        child.setResponseSequence([
+            [try collectionMutationFrame(collectionID: "existing", title: "Existing Renamed")],
+            [try collectionListFrame([collectionRecord(collectionID: "existing", title: "Existing Renamed")])],
+        ])
+        model.renameCollection()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.renameCollectionTitle, "Existing Renamed")
+        XCTAssertEqual(model.newCollectionTitle, "Draft new")
+
+        child.setResponseSequence([
+            [try collectionMutationFrame(collectionID: "created", title: "Draft new")],
+            [try collectionListFrame([
+                collectionRecord(collectionID: "existing", title: "Existing Renamed"),
+                collectionRecord(collectionID: "created", title: "Draft new"),
+            ])],
+        ])
+        model.createCollection()
+        await waitForModelIdle(model)
+
+        XCTAssertEqual(model.selectedCollection?.collection_id, "created")
+        XCTAssertEqual(model.newCollectionTitle, "")
+        XCTAssertEqual(model.renameCollectionTitle, "Draft new")
+
+        model.newCollectionTitle = "Unsaved draft"
+        model.handleStartupSettingsChange()
+        XCTAssertEqual(model.newCollectionTitle, "")
+        XCTAssertEqual(model.renameCollectionTitle, "")
     }
 
     @MainActor

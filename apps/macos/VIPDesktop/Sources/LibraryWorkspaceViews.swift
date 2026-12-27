@@ -270,10 +270,10 @@ struct CollectionsWorkspaceView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Collections").font(.title2.weight(.semibold))
                 HStack {
-                    TextField("Collection name", text: $model.collectionTitle)
+                    TextField("Collection name", text: $model.newCollectionTitle)
                         .textFieldStyle(.roundedBorder)
                     Button("Save") { model.createCollection() }
-                        .disabled(model.isWorking || model.collectionTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(model.isWorking || model.newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 List(model.collections) { item in
                     Button {
@@ -291,8 +291,9 @@ struct CollectionsWorkspaceView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if model.selectedCollection != nil {
                     HStack {
-                        TextField("Collection name", text: $model.collectionTitle).textFieldStyle(.roundedBorder)
-                        Button("Rename") { model.renameCollection() }.disabled(model.isWorking)
+                        TextField("Collection name", text: $model.renameCollectionTitle).textFieldStyle(.roundedBorder)
+                        Button("Rename") { model.renameCollection() }
+                            .disabled(model.isWorking || model.renameCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                     Text("Saved occurrence, revision, content digest, stream and native PTS remain unchanged when source or index availability changes.")
                         .font(.caption).foregroundStyle(.secondary)

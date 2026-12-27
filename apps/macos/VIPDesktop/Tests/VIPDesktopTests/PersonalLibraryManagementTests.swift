@@ -426,4 +426,99 @@ extension PersonalLibraryManagementTests {
         let omittedPayload = try XCTUnwrap(argsWithoutReceipt["hit"] as? [String: Any])
         XCTAssertNil(omittedPayload["search_receipt"])
     }
+
+    func testPlaybackCompletionEligibilityRequiresDiscoverDestinationAndUncancelledCurrentToken() {
+        var state = PersonalDiscoveryState()
+        state.selectLibrary("lib-1")
+        state.setQuery("moment")
+        let searchToken = state.beginSearch()
+        let hit = ManagedLibraryReply.Hit(
+            occurrence_id: "occ-1",
+            window_fingerprint: "fp-1",
+            score: 0.9,
+            stream_index: 0,
+            start_pts: 10,
+            end_pts_exclusive: 20,
+            timebase_num: 1,
+            timebase_den: 30,
+            source_revision_id: nil,
+            relative_path: nil
+        )
+        XCTAssertTrue(state.accept(searchToken, generation: "gen-1", hits: [hit]))
+        let token = UUID()
+
+        XCTAssertTrue(PersonalLibraryManagementView.isPlaybackCompletionEligible(
+            destination: .discover,
+            isCancelled: false,
+            activeRequestToken: token,
+            requestToken: token,
+            currentLibrary: "lib-1",
+            expectedLibrary: "lib-1",
+            presentationState: state,
+            generation: "gen-1",
+            hitID: hit.id
+        ))
+
+        for nonDiscover in PersonalLibraryManagementView.Destination.allCases where nonDiscover != .discover {
+            XCTAssertFalse(PersonalLibraryManagementView.isPlaybackCompletionEligible(
+                destination: nonDiscover,
+                isCancelled: false,
+                activeRequestToken: token,
+                requestToken: token,
+                currentLibrary: "lib-1",
+                expectedLibrary: "lib-1",
+                presentationState: state,
+                generation: "gen-1",
+                hitID: hit.id
+            ), "Playback completion must be rejected on \(nonDiscover.rawValue)")
+        }
+
+        XCTAssertFalse(PersonalLibraryManagementView.isPlaybackCompletionEligible(
+            destination: .discover,
+            isCancelled: true,
+            activeRequestToken: token,
+            requestToken: token,
+            currentLibrary: "lib-1",
+            expectedLibrary: "lib-1",
+            presentationState: state,
+            generation: "gen-1",
+            hitID: hit.id
+        ))
+
+        XCTAssertFalse(PersonalLibraryManagementView.isPlaybackCompletionEligible(
+            destination: .discover,
+            isCancelled: false,
+            activeRequestToken: nil,
+            requestToken: token,
+            currentLibrary: "lib-1",
+            expectedLibrary: "lib-1",
+            presentationState: state,
+            generation: "gen-1",
+            hitID: hit.id
+        ))
+
+        XCTAssertFalse(PersonalLibraryManagementView.isPlaybackCompletionEligible(
+            destination: .discover,
+            isCancelled: false,
+            activeRequestToken: UUID(),
+            requestToken: token,
+            currentLibrary: "lib-1",
+            expectedLibrary: "lib-1",
+            presentationState: state,
+            generation: "gen-1",
+            hitID: hit.id
+        ))
+
+        XCTAssertFalse(PersonalLibraryManagementView.isPlaybackCompletionEligible(
+            destination: .discover,
+            isCancelled: false,
+            activeRequestToken: token,
+            requestToken: token,
+            currentLibrary: "lib-2",
+            expectedLibrary: "lib-1",
+            presentationState: state,
+            generation: "gen-1",
+            hitID: hit.id
+        ))
+    }
 }

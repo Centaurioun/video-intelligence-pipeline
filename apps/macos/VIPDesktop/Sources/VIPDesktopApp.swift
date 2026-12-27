@@ -1932,7 +1932,8 @@ final class DiscoveryModel: ObservableObject {
     @Published var selectedCollection: BridgeCollection?
     @Published var savedSelections: [BridgeSavedSelection] = []
     @Published private(set) var savedWindowReferences: [BridgeSavedWindowReference] = []
-    @Published var collectionTitle = ""
+    @Published var newCollectionTitle = ""
+    @Published var renameCollectionTitle = ""
     @Published private(set) var collectionSeekStatus: [String: String] = [:]
     @Published private(set) var mediaStatusSummary = "Media metadata status has not been checked."
     @Published private(set) var mediaOperationEligibility: [String: String] = [:]
@@ -2793,6 +2794,7 @@ final class DiscoveryModel: ObservableObject {
                 collections.append(item)
             }
             selectedCollection = item
+            renameCollectionTitle = item.title
             return item
         } catch {
             if contextID == startupContextID, settings == startupSettings {
@@ -3074,7 +3076,8 @@ final class DiscoveryModel: ObservableObject {
         }
         collections = []
         selectedCollection = nil
-        collectionTitle = ""
+        newCollectionTitle = ""
+        renameCollectionTitle = ""
         savedSelections = []
         savedWindowReferences = []
         collectionSeekStatus = [:]
@@ -4164,7 +4167,7 @@ final class DiscoveryModel: ObservableObject {
                 let windowReferences = try await fetchWindowReferences(collectionID: collection.collection_id, settings: settings)
                 guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings) else { return }
                 selectedCollection = returnedCollection
-                collectionTitle = returnedCollection.title
+                renameCollectionTitle = returnedCollection.title
                 savedSelections = pointSelections
                 savedWindowReferences = windowReferences
                 status = "Saved evidence reopened · historical records · bounded reference page; total coverage not reported."
@@ -4279,7 +4282,7 @@ final class DiscoveryModel: ObservableObject {
             throw BridgeError.invalidPayload
         }
         selectedCollection = returnedCollection
-        collectionTitle = returnedCollection.title
+        renameCollectionTitle = returnedCollection.title
         savedSelections = pointSelections
         savedWindowReferences = windowReferences
         return true
@@ -4287,7 +4290,7 @@ final class DiscoveryModel: ObservableObject {
 
     func createCollection() {
         guard let operation = beginCollectionOperation() else { return }
-        let title = collectionTitle
+        let title = newCollectionTitle
         let (operationID, contextID, settings) = operation
         Task {
             defer { finishCollectionOperation(operationID) }
@@ -4308,7 +4311,8 @@ final class DiscoveryModel: ObservableObject {
                 }
                 mutationAccepted = true
                 selectedCollection = item
-                collectionTitle = item.title
+                newCollectionTitle = ""
+                renameCollectionTitle = item.title
                 savedSelections = []
                 savedWindowReferences = []
                 guard try await refreshCollections(operationID: operationID, contextID: contextID,
@@ -4325,7 +4329,7 @@ final class DiscoveryModel: ObservableObject {
 
     func renameCollection() {
         guard let selectedCollection, !isWorking else { return }
-        let title = collectionTitle
+        let title = renameCollectionTitle
         guard let operation = beginCollectionOperation() else { return }
         let (operationID, contextID, settings) = operation
         let collectionID = selectedCollection.collection_id
@@ -4350,7 +4354,7 @@ final class DiscoveryModel: ObservableObject {
                 }
                 mutationAccepted = true
                 self.selectedCollection = returned
-                self.collectionTitle = returned.title
+                self.renameCollectionTitle = returned.title
                 guard try await refreshCollections(operationID: operationID, contextID: contextID,
                                                    settings: settings, requiring: returned) else { return }
                 status = "Collection renamed; collection list refreshed."
