@@ -22,6 +22,66 @@ private final class BridgeRequestArgumentsBox: @unchecked Sendable {
     init(_ arguments: [String: Any]) { self.arguments = arguments }
 }
 
+struct BundledSandboxHelpers: Equatable, Sendable {
+    let pythonExecutable: String?
+    let ffmpegExecutable: String?
+    let ffprobeExecutable: String?
+
+    static var current: BundledSandboxHelpers {
+        let bundleURL = Bundle.main.bundleURL
+        let fm = FileManager.default
+        let venvPython = bundleURL.appendingPathComponent("Contents/Resources/venv/bin/python3").path
+        let helperPython = bundleURL.appendingPathComponent("Contents/Helpers/python3").path
+        let pythonPath = fm.isExecutableFile(atPath: venvPython)
+            ? venvPython
+            : (fm.isExecutableFile(atPath: helperPython) ? helperPython : nil)
+        let ffmpeg = bundleURL.appendingPathComponent("Contents/Helpers/ffmpeg").path
+        let ffprobe = bundleURL.appendingPathComponent("Contents/Helpers/ffprobe").path
+        return BundledSandboxHelpers(
+            pythonExecutable: pythonPath,
+            ffmpegExecutable: fm.isExecutableFile(atPath: ffmpeg) ? ffmpeg : nil,
+            ffprobeExecutable: fm.isExecutableFile(atPath: ffprobe) ? ffprobe : nil
+        )
+    }
+}
+
+private final class ActiveSecurityScopedLeases: @unchecked Sendable {
+    private let lock = NSLock()
+    private var bridgeLease: SecurityScopedAccessLease?
+    private var playbackLease: SecurityScopedAccessLease?
+
+    func replaceBridgeLease(_ next: SecurityScopedAccessLease?) {
+        lock.lock()
+        let previous = bridgeLease
+        bridgeLease = next
+        lock.unlock()
+        previous?.release()
+    }
+
+    func replacePlaybackLease(_ next: SecurityScopedAccessLease?) {
+        lock.lock()
+        let previous = playbackLease
+        if previous === next {
+            lock.unlock()
+            return
+        }
+        playbackLease = next
+        lock.unlock()
+        previous?.release()
+    }
+
+    func releaseAll() {
+        lock.lock()
+        let prevBridge = bridgeLease
+        let prevPlayback = playbackLease
+        bridgeLease = nil
+        playbackLease = nil
+        lock.unlock()
+        prevPlayback?.release()
+        prevBridge?.release()
+    }
+}
+
 struct ActualPilotRetrievalStartupConfiguration: Equatable, Sendable {
     let configPath: String
     let expectedConfigSHA256: String
@@ -242,7 +302,9 @@ func generatedQualificationFixture(in environment: [String: String]) -> String? 
 func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
                                    parentEnvironment: [String: String],
                                    bundleWorkspace: String? = discoveryWorkspace,
-                                   bundleWorkspaceRoot: String? = discoveryWorkspaceRoot) throws -> BridgeLaunchConfiguration {
+                                   bundleWorkspaceRoot: String? = discoveryWorkspaceRoot,
+                                   isSandboxed: Bool = isCurrentProcessKernelSandboxed(),
+                                   bundledHelpers: BundledSandboxHelpers = .current) throws -> BridgeLaunchConfiguration {
     if generatedQualificationFixture(in: parentEnvironment) != nil && !settings.developmentRuntimeOverride {
         throw BridgeError.invalidArguments
     }
@@ -251,9 +313,14 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
               settings.workspaceRoot.isEmpty, settings.syntheticRecoveryConfigPath.isEmpty,
               generatedQualificationFixture(in: parentEnvironment) == nil else { throw BridgeError.invalidArguments }
         let launcher = workspace + "/runtime/current/launchers/vip-runtime.sh"
+        var environment = ["VIP_WORKSPACE": workspace, "HOME": NSHomeDirectory(),
+                           "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"]
+        if isSandboxed {
+            if let ffmpeg = bundledHelpers.ffmpegExecutable { environment["VIP_FFMPEG"] = ffmpeg }
+            if let ffprobe = bundledHelpers.ffprobeExecutable { environment["VIP_FFPROBE"] = ffprobe }
+        }
         return BridgeLaunchConfiguration(executable: "/bin/sh", arguments: [launcher, "personal-desktop"],
-            environment: ["VIP_WORKSPACE": workspace, "HOME": NSHomeDirectory(),
-                          "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"])
+            environment: environment)
     }
     let collections = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("collections.sqlite3").path
     let previewCache = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("preview-cache").path
@@ -356,6 +423,19 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
         for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
             if let value = parentEnvironment[key] { environment[key] = value }
         }
+        if isSandboxed {
+            if environment["VIP_FFMPEG"] == nil, let ffmpeg = bundledHelpers.ffmpegExecutable {
+                environment["VIP_FFMPEG"] = ffmpeg
+            }
+            if environment["VIP_FFPROBE"] == nil, let ffprobe = bundledHelpers.ffprobeExecutable {
+                environment["VIP_FFPROBE"] = ffprobe
+            }
+        }
+        var executable = settings.pythonPath
+        if isSandboxed, let bundledPython = bundledHelpers.pythonExecutable,
+           !settings.pythonPath.hasPrefix(Bundle.main.bundlePath + "/") {
+            executable = bundledPython
+        }
         if let fixture = generatedQualificationFixture(in: parentEnvironment) {
             guard fixture.range(of: #"^/private/tmp/vip-generated-[a-z0-9]+$"#, options: .regularExpression) != nil,
                   settings.indexRoot.isEmpty, settings.manifestPath.isEmpty else { throw BridgeError.invalidArguments }
@@ -364,7 +444,7 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
             arguments = ["-I", "-B", "\(settings.projectRoot)/tests/vip_fvs/integration/personal_library_fixture.py",
                          "desktop", fixture]
         }
-        return BridgeLaunchConfiguration(executable: settings.pythonPath, arguments: arguments, environment: environment)
+        return BridgeLaunchConfiguration(executable: executable, arguments: arguments, environment: environment)
         #else
         throw BridgeError.invalidArguments
         #endif
@@ -402,6 +482,14 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     ]
     for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
         if let value = parentEnvironment[key] { environment[key] = value }
+    }
+    if isSandboxed {
+        if environment["VIP_FFMPEG"] == nil, let ffmpeg = bundledHelpers.ffmpegExecutable {
+            environment["VIP_FFMPEG"] = ffmpeg
+        }
+        if environment["VIP_FFPROBE"] == nil, let ffprobe = bundledHelpers.ffprobeExecutable {
+            environment["VIP_FFPROBE"] = ffprobe
+        }
     }
     return BridgeLaunchConfiguration(executable: "/bin/sh", arguments: [launcher, "desktop"] + arguments,
                                      environment: environment)
@@ -2272,6 +2360,13 @@ final class DiscoveryModel: ObservableObject {
     @Published private(set) var resultOrigin: DiscoveryResultOrigin?
     private let bridge: PythonBridge
     private let workspacePreferenceStore: WorkspacePreferenceStore
+    let bookmarkStore: SecurityScopedBookmarkStore
+    let accessManager: SecurityScopedAccessManager
+    private let openPanelPresenter: any OpenPanelPresenting
+    private let leaseHolder = ActiveSecurityScopedLeases()
+    private var resolvedBookmarkURLs: [SecurityScopedBookmarkSlot: URL] = [:]
+    @Published private(set) var slotStates: [SecurityScopedBookmarkSlot: SecurityScopedSlotState] = [:]
+    @Published var reauthorizationPrompt: (slot: SecurityScopedBookmarkSlot, message: String)?
     private var personalLocalLibrarySearchStartupConfiguration: PersonalLocalLibrarySearchStartupConfiguration?
     private var mediaPresentationStartupConfiguration: MediaPresentationStartupConfiguration?
     private var activeLibraryRequestID: UUID?
@@ -2480,11 +2575,17 @@ final class DiscoveryModel: ObservableObject {
             }
         },
         loadPlaybackTrackSegments: ((URL) async throws -> [PlaybackSegmentMapping])? = nil,
-        workspacePreferenceDefaults: UserDefaults? = nil
+        workspacePreferenceDefaults: UserDefaults? = nil,
+        bookmarkStore: SecurityScopedBookmarkStore? = nil,
+        accessManager: SecurityScopedAccessManager = SecurityScopedAccessManager(),
+        openPanelPresenter: any OpenPanelPresenting = SystemOpenPanelPresenter()
     ) {
         self.bridge = bridge
         let preferenceStore = WorkspacePreferenceStore(defaults: workspacePreferenceDefaults)
         self.workspacePreferenceStore = preferenceStore
+        self.bookmarkStore = bookmarkStore ?? SecurityScopedBookmarkStore(defaults: workspacePreferenceDefaults)
+        self.accessManager = accessManager
+        self.openPanelPresenter = openPanelPresenter
         self.workspacePresentation = preferenceStore.load()
         self.makePlaybackPlayer = makePlaybackPlayer
         self.seekPlaybackPlayer = seekPlaybackPlayer
@@ -2513,12 +2614,259 @@ final class DiscoveryModel: ObservableObject {
                 retrievalMode = .video
             }
         }
+        restorePersistedSecurityScopedBookmarks()
+    }
+
+    private func restorePersistedSecurityScopedBookmarks() {
+        for slot in SecurityScopedBookmarkSlot.startupSlots {
+            do {
+                guard let url = try bookmarkStore.resolveBookmark(for: slot) else {
+                    slotStates[slot] = bookmarkStore.state(for: slot)
+                    continue
+                }
+                resolvedBookmarkURLs[slot] = url
+                slotStates[slot] = bookmarkStore.state(for: slot)
+                applyResolvedBookmarkURL(url, for: slot, onlyIfEmpty: true)
+            } catch {
+                let state = bookmarkStore.state(for: slot)
+                slotStates[slot] = state
+                if case .reauthorizationRequired(let reason) = state {
+                    reauthorizationPrompt = (slot, reason)
+                    status = reason
+                }
+            }
+        }
+        restorePersonalLibraryBookmarks()
+    }
+
+    func restorePersonalLibraryBookmarks() {
+        for libraryID in bookmarkStore.allPersonalLibraryIDs() {
+            let slot = SecurityScopedBookmarkSlot.personalLibrary(libraryID)
+            do {
+                guard let url = try bookmarkStore.resolveBookmark(for: slot) else { continue }
+                resolvedBookmarkURLs[slot] = url
+                slotStates[slot] = bookmarkStore.state(for: slot)
+            } catch {
+                let state = bookmarkStore.state(for: slot)
+                slotStates[slot] = state
+                if case .reauthorizationRequired(let reason) = state {
+                    reauthorizationPrompt = (slot, reason)
+                }
+            }
+        }
+    }
+
+    private func applyResolvedBookmarkURL(_ url: URL, for slot: SecurityScopedBookmarkSlot, onlyIfEmpty: Bool) {
+        let path = url.path
+        switch slot {
+        case .workspaceRoot:
+            if !onlyIfEmpty || workspaceRoot.isEmpty { workspaceRoot = path }
+        case .manifestFile:
+            if !onlyIfEmpty || manifestPath.isEmpty { manifestPath = path }
+        case .indexRoot:
+            if !onlyIfEmpty || indexRoot.isEmpty { indexRoot = path }
+        case .sourceDirectory:
+            if !onlyIfEmpty || allowedInventoryRoot.isEmpty { allowedInventoryRoot = path }
+        case .mediaPresentationConfig:
+            break
+        case .pythonRuntime:
+            if !onlyIfEmpty || pythonPath.isEmpty { pythonPath = path }
+        case .projectRoot:
+            if !onlyIfEmpty || projectRoot.isEmpty { projectRoot = path }
+        case .personalLibrary:
+            break
+        }
+    }
+
+    @discardableResult
+    func presentOpenPanel(
+        title: String,
+        prompt: String,
+        canChooseFiles: Bool,
+        canChooseDirectories: Bool,
+        initialDirectory: URL? = nil,
+        showsHiddenFiles: Bool = false
+    ) -> URL? {
+        openPanelPresenter.selectURL(
+            title: title,
+            prompt: prompt,
+            canChooseFiles: canChooseFiles,
+            canChooseDirectories: canChooseDirectories,
+            initialDirectory: initialDirectory,
+            showsHiddenFiles: showsHiddenFiles
+        )
+    }
+
+    @discardableResult
+    func selectAndAuthorizeSlot(
+        _ slot: SecurityScopedBookmarkSlot,
+        title: String,
+        prompt: String = "Authorize",
+        canChooseFiles: Bool,
+        canChooseDirectories: Bool,
+        initialDirectory: URL? = nil,
+        showsHiddenFiles: Bool = false
+    ) -> URL? {
+        guard let url = presentOpenPanel(
+            title: title,
+            prompt: prompt,
+            canChooseFiles: canChooseFiles,
+            canChooseDirectories: canChooseDirectories,
+            initialDirectory: initialDirectory,
+            showsHiddenFiles: showsHiddenFiles
+        ) else { return nil }
+        do {
+            _ = try bookmarkStore.saveBookmark(for: url, slot: slot)
+            resolvedBookmarkURLs[slot] = url
+            slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
+            if reauthorizationPrompt?.slot == slot {
+                reauthorizationPrompt = nil
+            }
+            applyResolvedBookmarkURL(url, for: slot, onlyIfEmpty: false)
+            handleStartupSettingsChange()
+            status = "Authorized \(slot.displayName): \(url.lastPathComponent)"
+            return url
+        } catch {
+            bookmarkStore.markReauthorizationRequired(
+                for: slot,
+                reason: "Could not persist access for \(slot.displayName): \(error.localizedDescription)"
+            )
+            slotStates[slot] = bookmarkStore.state(for: slot)
+            reauthorizationPrompt = (slot, "Could not persist access for \(slot.displayName).")
+            status = "Could not authorize \(slot.displayName)."
+            return nil
+        }
+    }
+
+    func chooseWorkspaceFolder() {
+        _ = selectAndAuthorizeSlot(
+            .workspaceRoot,
+            title: "Choose VIP Workspace Folder",
+            canChooseFiles: false,
+            canChooseDirectories: true
+        )
+    }
+
+    func chooseManifestFile() {
+        _ = selectAndAuthorizeSlot(
+            .manifestFile,
+            title: "Choose Source Manifest JSON",
+            canChooseFiles: true,
+            canChooseDirectories: false
+        )
+    }
+
+    func chooseIndexFolder() {
+        _ = selectAndAuthorizeSlot(
+            .indexRoot,
+            title: "Choose Local Index Folder",
+            canChooseFiles: false,
+            canChooseDirectories: true
+        )
+    }
+
+    func chooseSourceDirectory() {
+        _ = selectAndAuthorizeSlot(
+            .sourceDirectory,
+            title: "Grant Source Media Folder",
+            canChooseFiles: false,
+            canChooseDirectories: true
+        )
+    }
+
+    func choosePythonRuntime() {
+        _ = selectAndAuthorizeSlot(
+            .pythonRuntime,
+            title: "Choose Python Environment Folder",
+            canChooseFiles: false,
+            canChooseDirectories: true,
+            showsHiddenFiles: true
+        )
+    }
+
+    func authorizePersonalLibraryURL(_ url: URL, libraryID: String? = nil) {
+        let key = (libraryID?.isEmpty == false ? libraryID! : url.standardizedFileURL.path)
+        let slot = SecurityScopedBookmarkSlot.personalLibrary(key)
+        do {
+            _ = try bookmarkStore.saveBookmark(for: url, slot: slot)
+            resolvedBookmarkURLs[slot] = url
+            slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
+            if reauthorizationPrompt?.slot == slot {
+                reauthorizationPrompt = nil
+            }
+            ensureBridgeAccessLease()
+        } catch {
+            bookmarkStore.markReauthorizationRequired(
+                for: slot,
+                reason: "Could not persist access for \(url.lastPathComponent)."
+            )
+            slotStates[slot] = bookmarkStore.state(for: slot)
+        }
+    }
+
+    func reauthorizeSlot(_ slot: SecurityScopedBookmarkSlot) {
+        switch slot {
+        case .workspaceRoot: chooseWorkspaceFolder()
+        case .manifestFile: chooseManifestFile()
+        case .indexRoot: chooseIndexFolder()
+        case .sourceDirectory: chooseSourceDirectory()
+        case .pythonRuntime: choosePythonRuntime()
+        case .mediaPresentationConfig:
+            _ = selectAndAuthorizeSlot(
+                .mediaPresentationConfig,
+                title: "Choose Media Presentation Config",
+                canChooseFiles: true,
+                canChooseDirectories: false
+            )
+        case .projectRoot:
+            _ = selectAndAuthorizeSlot(
+                .projectRoot,
+                title: "Choose Project Root Folder",
+                canChooseFiles: false,
+                canChooseDirectories: true
+            )
+        case .personalLibrary(let id):
+            if let url = presentOpenPanel(
+                title: "Reauthorize Personal Library Folder",
+                prompt: "Authorize",
+                canChooseFiles: false,
+                canChooseDirectories: true
+            ) {
+                authorizePersonalLibraryURL(url, libraryID: id)
+            }
+        }
+    }
+
+    func authorizedBookmarkURLs() -> [URL] {
+        Array(resolvedBookmarkURLs.values)
+    }
+
+    func ensureBridgeAccessLease() {
+        let urls = authorizedBookmarkURLs()
+        guard !urls.isEmpty else {
+            leaseHolder.replaceBridgeLease(nil)
+            return
+        }
+        leaseHolder.replaceBridgeLease(accessManager.acquire(urls: urls, requireAccess: false))
+    }
+
+    func acquirePlaybackLease(for url: URL) -> SecurityScopedAccessLease? {
+        accessManager.acquireBestMatchingURL(
+            for: url,
+            among: authorizedBookmarkURLs(),
+            requireAccess: false
+        )
+    }
+
+    func acquirePlaybackLeaseForTesting(url: URL) -> SecurityScopedAccessLease? {
+        acquirePlaybackLease(for: url)
     }
 
     var discoveryOperationContextID: UUID { startupContextID }
 
     var personalLocalDiscoveryClient: PersonalLocalDiscoveryClient {
-        PythonBridgePersonalLocalDiscoveryClient(
+        ensureBridgeAccessLease()
+        return PythonBridgePersonalLocalDiscoveryClient(
             bridge: bridge,
             settings: startupSettings,
             startupContextID: startupContextID,
@@ -3005,6 +3353,7 @@ final class DiscoveryModel: ObservableObject {
               operation.rawValue.hasPrefix("library_") else {
             throw BridgeError.unsupportedOperation
         }
+        ensureBridgeAccessLease()
         let bridge = self.bridge
         let box = BridgeRequestArgumentsBox(arguments)
         let exchange = try await Task.detached {
@@ -3194,6 +3543,7 @@ final class DiscoveryModel: ObservableObject {
     private func mediaExchange<Result: Decodable>(_ operation: String, arguments: [String: Any],
                                settings: BridgeStartupSettings, as resultType: Result.Type) async throws
         -> (status: String, requestID: String, result: Result?) {
+        ensureBridgeAccessLease()
         let bridge = self.bridge
         let argumentBox = BridgeRequestArgumentsBox(arguments)
         let exchange = try await Task.detached {
@@ -3390,7 +3740,8 @@ final class DiscoveryModel: ObservableObject {
                 setPlaybackFailure(response.error_code ?? "Original source playback unavailable.", for: owner)
                 return
             }
-            bindPlayer(makePlaybackPlayer(url), to: owner)
+            let playbackLease = acquirePlaybackLease(for: url)
+            bindPlayer(makePlaybackPlayer(url), to: owner, accessLease: playbackLease)
             previewStatus = "Original-source playback is inspection-only; source PTS remains the exact locator."
         } catch {
             guard activePersonalLocalPlaybackID == playbackID,
@@ -3402,6 +3753,7 @@ final class DiscoveryModel: ObservableObject {
 
     func handleStartupSettingsChange() {
         bridge.invalidatePresentation()
+        leaseHolder.replaceBridgeLease(nil)
         startupContextID = UUID()
         sourceMediaInteractionRevision &+= 1
         hoveredSourceSampleIdentity = nil
@@ -3477,12 +3829,18 @@ final class DiscoveryModel: ObservableObject {
         player?.pause()
         player = nil
         playerPresentationOwner = nil
+        leaseHolder.replacePlaybackLease(nil)
     }
 
-    private func bindPlayer(_ player: AVPlayer, to owner: PlaybackPresentationOwner) {
+    private func bindPlayer(
+        _ player: AVPlayer,
+        to owner: PlaybackPresentationOwner,
+        accessLease: SecurityScopedAccessLease? = nil
+    ) {
         self.player?.pause()
         self.player = player
         playerPresentationOwner = owner
+        leaseHolder.replacePlaybackLease(accessLease)
     }
 
     private func preparePlayback(for owner: PlaybackPresentationOwner) {
@@ -3691,6 +4049,7 @@ final class DiscoveryModel: ObservableObject {
         }
         let owner = PlaybackPresentationOwner.candidate("video-hit:\(hit.id)")
         preparePlayback(for: owner)
+        ensureBridgeAccessLease()
         isWorking = true
         previewStatus = "Checking original source playback authorization…"
         let settings = startupSettings
@@ -3721,6 +4080,7 @@ final class DiscoveryModel: ObservableObject {
                     return
                 }
                 let assetURL = URL(fileURLWithPath: locator)
+                let playbackLease = acquirePlaybackLease(for: assetURL)
                 let target: CMTime
                 if let loadPlaybackTrackSegments {
                     let segments = try await loadPlaybackTrackSegments(assetURL)
@@ -3750,7 +4110,7 @@ final class DiscoveryModel: ObservableObject {
                     return
                 }
                 let player = makePlaybackPlayer(assetURL)
-                bindPlayer(player, to: owner)
+                bindPlayer(player, to: owner, accessLease: playbackLease)
                 previewStatus = SourceTimingFormatting.seekInProgress(
                     pts: hit.start_pts,
                     timebaseNumerator: hit.timebase_num,
@@ -4056,6 +4416,7 @@ final class DiscoveryModel: ObservableObject {
     func search() {
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !manifestPath.isEmpty, !indexRoot.isEmpty, !isWorking else { return }
+        ensureBridgeAccessLease()
         let settings = startupSettings
         guard let submission = beginSearchSubmission() else { return }
         clearPlayer()
@@ -4129,6 +4490,7 @@ final class DiscoveryModel: ObservableObject {
             return
         }
         guard !manifestPath.isEmpty, !indexRoot.isEmpty else { return }
+        ensureBridgeAccessLease()
         isWorking = true
         cachedPreviewImage = nil
         cachedPreviewStatus = "Cached contact sheet not requested."
@@ -4157,6 +4519,7 @@ final class DiscoveryModel: ObservableObject {
         guard ref != nil || hasVerifiedIdentity else { return }
         let owner = PlaybackPresentationOwner.candidate(candidate.playbackOwnerID)
         preparePlayback(for: owner)
+        ensureBridgeAccessLease()
         isWorking = true
         cachedPreviewImage = nil
         previewStatus = "Checking the local source…"
@@ -4217,6 +4580,7 @@ final class DiscoveryModel: ObservableObject {
                 }
 
                 let url = URL(fileURLWithPath: locator)
+                let playbackLease = acquirePlaybackLease(for: url)
                 if candidate.hasVerifiedNativeSeekTiming,
                    let pts = candidate.source_sample_pts,
                    let num = candidate.source_timebase_num,
@@ -4254,7 +4618,7 @@ final class DiscoveryModel: ObservableObject {
                         return
                     }
                     let player = makePlaybackPlayer(url)
-                    bindPlayer(player, to: owner)
+                    bindPlayer(player, to: owner, accessLease: playbackLease)
                     previewStatus = SourceTimingFormatting.seekInProgress(
                         pts: pts, timebaseNumerator: num, timebaseDenominator: den
                     )
@@ -4283,7 +4647,7 @@ final class DiscoveryModel: ObservableObject {
                           selectedCandidate?.id == candidate.id else {
                         return
                     }
-                    bindPlayer(makePlaybackPlayer(url), to: owner)
+                    bindPlayer(makePlaybackPlayer(url), to: owner, accessLease: playbackLease)
                     previewStatus = "Original source playback requested. Verified at admission only; player byte identity is not established. Playback time is inspection-only, with no PTS mapping."
                 }
             } catch {
@@ -4350,6 +4714,7 @@ final class DiscoveryModel: ObservableObject {
         guard let ref = selectedCandidate?.candidate_ref, !ref.isEmpty,
               !manifestPath.isEmpty, !indexRoot.isEmpty,
               let requestID = beginSimilarityOperation() else { return }
+        ensureBridgeAccessLease()
         let settings = startupSettings
         let contextID = startupContextID
         let retrievalMode = self.retrievalMode
@@ -4384,6 +4749,7 @@ final class DiscoveryModel: ObservableObject {
         }
         let requestID = UUID()
         activeLibraryRequestID = requestID
+        ensureBridgeAccessLease()
         isWorking = true
         let settings = startupSettings
         Task {
@@ -4512,6 +4878,7 @@ final class DiscoveryModel: ObservableObject {
         let operationID = UUID()
         let contextID = startupContextID
         activeCollectionOperationID = operationID
+        ensureBridgeAccessLease()
         isWorking = true
         let settings = startupSettings
         Task {
@@ -5225,6 +5592,7 @@ final class DiscoveryModel: ObservableObject {
 
         collectionSeekStatus[selectionID] = "Playback authorized · validating source track segments…"
         let assetURL = URL(fileURLWithPath: locator)
+        let playbackLease = acquirePlaybackLease(for: assetURL)
         let target: CMTime
         if let loadPlaybackTrackSegments {
             let segments = try await loadPlaybackTrackSegments(assetURL)
@@ -5254,7 +5622,7 @@ final class DiscoveryModel: ObservableObject {
 
         let player = makePlaybackPlayer(assetURL)
         let owner = PlaybackPresentationOwner.candidate("collection:\(collectionID):\(selectionID)")
-        bindPlayer(player, to: owner)
+        bindPlayer(player, to: owner, accessLease: playbackLease)
         collectionSeekStatus[selectionID] = SourceTimingFormatting.seekInProgress(
             pts: pts, timebaseNumerator: timebaseNumerator, timebaseDenominator: timebaseDenominator
         )
@@ -5375,6 +5743,7 @@ final class DiscoveryModel: ObservableObject {
         activeIndexManagerRequestID = requestID
         indexMutationCapability = "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
         indexSummary = "Checking index status…"
+        ensureBridgeAccessLease()
         isWorking = true
         let settings = startupSettings
         Task {
@@ -5457,6 +5826,7 @@ final class DiscoveryModel: ObservableObject {
         }
         let sourceRevisionID = source.revision_id
         preparePlayback(for: owner)
+        ensureBridgeAccessLease()
         isWorking = true
         let settings = startupSettings
         let requestContextID = startupContextID
@@ -5487,7 +5857,9 @@ final class DiscoveryModel: ObservableObject {
                     isWorking = false
                     return
                 }
-                bindPlayer(AVPlayer(url: URL(fileURLWithPath: locator)), to: owner)
+                let assetURL = URL(fileURLWithPath: locator)
+                let playbackLease = acquirePlaybackLease(for: assetURL)
+                bindPlayer(AVPlayer(url: assetURL), to: owner, accessLease: playbackLease)
                 previewStatus = "Source playback is inspection-only; no exact PTS seek is asserted."
             } catch {
                 if startupContextID == requestContextID, selectedSource?.presentationIdentity == identity {
@@ -5890,9 +6262,18 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
-    func stopBridge() { _ = bridge.stop() }
+    func stopBridge() {
+        clearPlayer()
+        leaseHolder.releaseAll()
+        accessManager.releaseAll()
+        _ = bridge.stop()
+    }
 
-    deinit { _ = bridge.stop() }
+    deinit {
+        leaseHolder.releaseAll()
+        accessManager.releaseAll()
+        _ = bridge.stop()
+    }
 }
 
 @MainActor
@@ -5969,6 +6350,27 @@ struct DiscoveryView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             Divider()
+            if let prompt = model.reauthorizationPrompt {
+                HStack(spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Text(prompt.message)
+                        .font(.caption)
+                    Spacer()
+                    Button("Reauthorize…") {
+                        model.reauthorizeSlot(prompt.slot)
+                    }
+                    .controlSize(.small)
+                    Button("Dismiss") {
+                        model.reauthorizationPrompt = nil
+                    }
+                    .controlSize(.small)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color.orange.opacity(0.12))
+                Divider()
+            }
             Group {
                 switch model.section {
                 case .search: searchWorkspace
@@ -6016,6 +6418,14 @@ struct DiscoveryView: View {
             Divider()
             Text("Trusted local configuration").font(.caption.weight(.semibold))
             LabeledContent("Runtime release", value: model.configuredWorkspaceReleaseLabel)
+            HStack(spacing: 8) {
+                Button("Choose Workspace Folder…") { model.chooseWorkspaceFolder() }
+                Button("Choose Manifest File…") { model.chooseManifestFile() }
+                Button("Choose Index Folder…") { model.chooseIndexFolder() }
+                Button("Grant Source Media Folder…") { model.chooseSourceDirectory() }
+                Button("Choose Python Environment…") { model.choosePythonRuntime() }
+            }
+            .controlSize(.small)
             Text("The active release and existing local Python environment are checked before each bridge launch.")
                 .font(.caption2).foregroundStyle(.secondary)
             TextField("Manifest path", text: $model.manifestPath).textFieldStyle(.roundedBorder)

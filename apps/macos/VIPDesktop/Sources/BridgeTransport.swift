@@ -147,6 +147,48 @@ func validatedShortTmpDir(from environment: [String: String] = ProcessInfo.proce
     return candidate
 }
 
+func validatedLaunchTmpDir(
+    from environment: [String: String] = ProcessInfo.processInfo.environment,
+    isSandboxed: Bool = isCurrentProcessKernelSandboxed(),
+    homeDirectory: String = NSHomeDirectory()
+) -> String? {
+    if let short = validatedShortTmpDir(from: environment) {
+        var trimmed = short
+        while trimmed.count > 1 && trimmed.hasSuffix("/") {
+            trimmed.removeLast()
+        }
+        return trimmed
+    }
+    guard isSandboxed else { return nil }
+    var normalizedHome = homeDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
+    while normalizedHome.count > 1 && normalizedHome.hasSuffix("/") {
+        normalizedHome.removeLast()
+    }
+    guard !normalizedHome.isEmpty, normalizedHome.hasPrefix("/") else { return nil }
+
+    let containerTmpRoot = normalizedHome + "/tmp"
+    var candidate = environment["TMPDIR"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? containerTmpRoot
+    while candidate.count > 1 && candidate.hasSuffix("/") {
+        candidate.removeLast()
+    }
+    guard !candidate.isEmpty,
+          candidate.hasPrefix("/"),
+          candidate.utf8.count <= 90,
+          candidate == containerTmpRoot || candidate.hasPrefix(containerTmpRoot + "/") else {
+        return nil
+    }
+    var isDirectory: ObjCBool = false
+    if !FileManager.default.fileExists(atPath: candidate, isDirectory: &isDirectory) {
+        try? FileManager.default.createDirectory(atPath: candidate, withIntermediateDirectories: true)
+    }
+    guard FileManager.default.fileExists(atPath: candidate, isDirectory: &isDirectory),
+          isDirectory.boolValue,
+          Darwin.access(candidate, W_OK | X_OK) == 0 else {
+        return nil
+    }
+    return candidate
+}
+
 protocol BridgeChildController: AnyObject {
     var isRunning: Bool { get }
     func start(configuration: BridgeLaunchConfiguration, generation: UUID) throws -> UUID
@@ -310,7 +352,8 @@ final class ProcessBridgeChildController: BridgeChildController {
         child.executableURL = URL(fileURLWithPath: configuration.executable)
         child.arguments = configuration.arguments
         var environment = configuration.environment
-        if environment["TMPDIR"] == nil, let tmpDir = validatedShortTmpDir() {
+        let tmpSource = environment["TMPDIR"] != nil ? environment : ProcessInfo.processInfo.environment
+        if let tmpDir = validatedLaunchTmpDir(from: tmpSource) {
             environment["TMPDIR"] = tmpDir
         }
         child.environment = environment

@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 import errno
+import fcntl
 import hashlib
 import json
 import os
@@ -17,6 +18,7 @@ from pathlib import Path
 import re
 import secrets
 import stat
+import sys
 from types import MappingProxyType
 from typing import Any, Sequence
 
@@ -178,6 +180,68 @@ def _walk_dir_parts_nofollow(
     return fd
 
 
+def _open_parent_dir_sandbox_fallback_darwin(
+    parts: tuple[str, ...], abs_parent: Path, *, code_prefix: str
+) -> int:
+    """Open an already-granted leaf parent directory on Darwin when App Sandbox denies O_RDONLY on ancestors."""
+    rel_parts = parts[1:]
+    for idx in range(len(rel_parts)):
+        prefix = Path(os.sep, *rel_parts[: idx + 1])
+        try:
+            info = prefix.lstat()
+        except OSError as exc:
+            if idx == len(rel_parts) - 1 or exc.errno not in {errno.EPERM, errno.EACCES}:
+                raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
+            continue
+        if stat.S_ISLNK(info.st_mode):
+            err_code = (
+                f"{code_prefix}_PARENT_SYMLINK_REFUSED"
+                if idx == len(rel_parts) - 1
+                else f"{code_prefix}_SYMLINK_REFUSED"
+            )
+            raise ValueError(err_code)
+        if not stat.S_ISDIR(info.st_mode):
+            raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY")
+
+    normalized_parent = Path(*parts)
+    try:
+        parent_lstat = normalized_parent.lstat()
+    except OSError as exc:
+        raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
+    if stat.S_ISLNK(parent_lstat.st_mode):
+        raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED")
+    if not stat.S_ISDIR(parent_lstat.st_mode):
+        raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY")
+
+    try:
+        fd = os.open(
+            os.fspath(normalized_parent),
+            os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+        )
+    except OSError as exc:
+        if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)}:
+            raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED") from exc
+        if exc.errno == errno.ENOTDIR:
+            raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY") from exc
+        raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
+
+    try:
+        fd_stat = os.fstat(fd)
+        if (fd_stat.st_dev, fd_stat.st_ino) != (parent_lstat.st_dev, parent_lstat.st_ino):
+            raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED")
+        f_getpath = getattr(fcntl, "F_GETPATH", None)
+        if f_getpath is not None:
+            raw_path = fcntl.fcntl(fd, f_getpath, b"\x00" * 1024)
+            kernel_path = os.fsdecode(raw_path.split(b"\x00", 1)[0])
+            expected_path = os.path.normpath(os.fspath(normalized_parent))
+            if os.path.normpath(kernel_path) != expected_path:
+                raise ValueError(f"{code_prefix}_SYMLINK_REFUSED")
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
 def _open_parent_dir_nofollow(
     path: Path, *, allowed_root: str | Path | None = None, code_prefix: str = "PATH"
 ) -> tuple[int, str, Path]:
@@ -245,8 +309,25 @@ def _open_parent_dir_nofollow(
         os.path.normpath((Path.cwd() / target.parent) if not target.is_absolute() else target.parent)
     )
     parts = _macos_system_root_parts(abs_parent)
-    start_fd = os.open(os.sep, os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC)
-    fd = _walk_dir_parts_nofollow(start_fd, parts[1:], code_prefix=code_prefix)
+    try:
+        start_fd = os.open(os.sep, os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC)
+        fd = _walk_dir_parts_nofollow(start_fd, parts[1:], code_prefix=code_prefix)
+    except OSError as exc:
+        if sys.platform == "darwin" and exc.errno in {errno.EPERM, errno.EACCES}:
+            fd = _open_parent_dir_sandbox_fallback_darwin(parts, abs_parent, code_prefix=code_prefix)
+        else:
+            raise
+    except ValueError as exc:
+        cause = exc.__cause__
+        if (
+            sys.platform == "darwin"
+            and str(exc) == f"{code_prefix}_PARENT_UNREADABLE"
+            and isinstance(cause, OSError)
+            and cause.errno in {errno.EPERM, errno.EACCES}
+        ):
+            fd = _open_parent_dir_sandbox_fallback_darwin(parts, abs_parent, code_prefix=code_prefix)
+        else:
+            raise
     try:
         resolved_parent = abs_parent.resolve(strict=True)
     except BaseException:

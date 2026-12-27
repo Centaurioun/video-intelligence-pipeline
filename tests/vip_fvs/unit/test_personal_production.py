@@ -424,6 +424,75 @@ def test_launcher_routes_only_installed_personal_surface(tmp_path, monkeypatch):
     assert len(calls) == 1
 
 
+def test_launcher_requires_kernel_sandbox_check_and_rejects_spoofed_env(tmp_path, monkeypatch):
+    import hashlib
+    import importlib.util
+    import json
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    launch = Path(__file__).resolve().parents[3] / "scripts/vip_runtime/launch.py"
+    monkeypatch.syspath_prepend(str(launch.parent))
+    spec = importlib.util.spec_from_file_location("launcher_sandbox_test", launch)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    monkeypatch.setenv("VIP_WORKSPACE", str(tmp_path))
+    monkeypatch.setenv("APP_SANDBOX_CONTAINER_ID", "org.centaurioun.vip.spoofed")
+    tool = tmp_path / "tool"
+    tool.write_bytes(b"original")
+    paths = {"python": Path(sys.executable), "ffmpeg": tool, "ffprobe": tool}
+    pins = {k: hashlib.sha256(v.read_bytes()).hexdigest() for k, v in paths.items()}
+    pins["manifest"] = "a" * 64
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/runtime.json").write_text(json.dumps({"delivery_pins": pins}))
+    monkeypatch.setattr(module, "manifest_digest", lambda _path: "a" * 64, raising=False)
+    monkeypatch.setattr(
+        module,
+        "resolve_release",
+        lambda *a, **kw: SimpleNamespace(
+            python_executable=Path(sys.executable),
+            ffmpeg_path=tool,
+            ffprobe_path=tool,
+            child_environment={},
+        ),
+    )
+
+    calls = []
+    monkeypatch.setattr(module.os, "execve", lambda *args: calls.append(args))
+
+    # 1. Even with APP_SANDBOX_CONTAINER_ID set, unsandboxed kernel (sandbox_check != 1) MUST use sandbox-exec.
+    assert hasattr(module, "_is_kernel_sandboxed")
+    monkeypatch.setattr(module.sys, "platform", "darwin")
+    monkeypatch.setattr(
+        module.ctypes,
+        "CDLL",
+        lambda _path: SimpleNamespace(sandbox_check=lambda _pid, _op, _flags: 0),
+    )
+    module.main(["personal-desktop"])
+    assert calls[-1][0] == "/usr/bin/sandbox-exec"
+    assert "deny network-outbound" in calls[-1][1][2]
+
+    # 2. When kernel sandbox_check == 1, skip nested sandbox-exec and exec Python directly.
+    monkeypatch.setattr(
+        module.ctypes,
+        "CDLL",
+        lambda _path: SimpleNamespace(sandbox_check=lambda _pid, _op, _flags: 1),
+    )
+    module.main(["personal-desktop"])
+    assert calls[-1][0] == str(Path(sys.executable))
+    assert calls[-1][1] == [
+        str(Path(sys.executable)),
+        "-P",
+        "-B",
+        "-m",
+        "vip_fvs.personal_delivery",
+        "desktop",
+    ]
+    assert calls[-1][2]["HF_HUB_OFFLINE"] == "1"
+
+
 def test_worker_uses_global_owner_lock(tmp_path, monkeypatch):
     from vip_fvs import personal_delivery as service, personal_model_guardian as guardian
     from vip_fvs.actual_pilot_search_transport import resolve_trusted_global_mps_lock_path

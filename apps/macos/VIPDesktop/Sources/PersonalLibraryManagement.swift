@@ -381,6 +381,7 @@ struct PersonalLibraryManagementView: View {
     @StateObject private var libraryModel = PersonalLibraryManagementModel()
     @State private var presentationState = PersonalDiscoveryState()
     @State private var player: AVPlayer?
+    @State private var playbackAccessLease: SecurityScopedAccessLease?
     @State private var previewCache = PersonalPreviewCache()
     @State private var previewStates: [String: PersonalPreviewCardState] = [:]
     @State private var collectionMessage = ""
@@ -479,6 +480,7 @@ struct PersonalLibraryManagementView: View {
                                 previewStates = [:]
                                 _ = previewCache.sync(library: libraryModel.selection, generation: nil)
                                 player?.pause(); player = nil
+                                playbackAccessLease?.release(); playbackAccessLease = nil
                                 libraryModel.clearDetail()
                                 if !libraryModel.busy && !libraryModel.selection.isEmpty { request(.library_status) }
                             }
@@ -492,6 +494,7 @@ struct PersonalLibraryManagementView: View {
                                 TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
                                     if $0 != presentationState.query {
                                         player?.pause(); player = nil
+                                        playbackAccessLease?.release(); playbackAccessLease = nil
                                         presentationState.setQuery($0)
                                     }
                                 })).textFieldStyle(.roundedBorder)
@@ -531,6 +534,7 @@ struct PersonalLibraryManagementView: View {
                                         onSelect: { hitID in
                                             if hitID != presentationState.selectedHit {
                                                 player?.pause(); player = nil
+                                                playbackAccessLease?.release(); playbackAccessLease = nil
                                                 presentationState.selectHit(hitID)
                                             }
                                         },
@@ -735,9 +739,12 @@ struct PersonalLibraryManagementView: View {
         .onChange(of: destination) { _, target in
             player?.pause()
             player = nil
+            playbackAccessLease?.release()
+            playbackAccessLease = nil
             if target == .collections { model.loadCollections() }
         }
         .onAppear {
+            model.restorePersonalLibraryBookmarks()
             if Self.shouldEagerlyLoadPersonalLibraries(
                 bundleWorkspace: discoveryWorkspace,
                 settings: model.startupSettings,
@@ -750,6 +757,7 @@ struct PersonalLibraryManagementView: View {
             libraryModel.invalidateStatusObservation()
             cancelPreviewWork()
             player?.pause(); player = nil
+            playbackAccessLease?.release(); playbackAccessLease = nil
             previewCache.clear(); previewStates = [:]
         }
     }
@@ -928,6 +936,8 @@ struct PersonalLibraryManagementView: View {
     private func play(_ hit: ManagedLibraryReply.Hit) {
         player?.pause()
         player = nil
+        playbackAccessLease?.release()
+        playbackAccessLease = nil
         guard let generation = presentationState.generation else { return }
         let library = libraryModel.selection
         libraryModel.busy = true
@@ -941,7 +951,9 @@ struct PersonalLibraryManagementView: View {
                       let n = reply.timebase_num, let d = reply.timebase_den,
                       let offset = sourcePTSAsCMTime(pts: Int(pts), timebaseNumerator: Int(n),
                                                      timebaseDenominator: Int(d)) else { throw BridgeError.invalidPayload }
-                let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+                let assetURL = URL(fileURLWithPath: path)
+                let nextLease = model.acquirePlaybackLease(for: assetURL)
+                let asset = AVURLAsset(url: assetURL)
                 guard let track = try await asset.loadTracks(withMediaType: .video).first else {
                     throw BridgeError.invalidPayload
                 }
@@ -971,6 +983,7 @@ struct PersonalLibraryManagementView: View {
                 }
                 guard libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
+                playbackAccessLease = nextLease
                 player = next
                 next.play()
             } catch {
@@ -982,19 +995,26 @@ struct PersonalLibraryManagementView: View {
     private func selectResearchHit(_ hitID: String) {
         guard hitID != presentationState.selectedHit else { return }
         player?.pause(); player = nil
+        playbackAccessLease?.release(); playbackAccessLease = nil
         presentationState.selectHit(hitID)
     }
 
     private func choose(_ operation: BridgeOperation) {
-        let panel = NSOpenPanel()
-        if let fixture = generatedQualificationFixture(in: ProcessInfo.processInfo.environment) {
-            panel.directoryURL = URL(fileURLWithPath: fixture)
+        let initialDirectory = generatedQualificationFixture(in: ProcessInfo.processInfo.environment).map {
+            URL(fileURLWithPath: $0, isDirectory: true)
         }
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.canCreateDirectories = false
-        if panel.runModal() == .OK, let url = panel.url { request(operation, path: url.path) }
+        guard let url = model.presentOpenPanel(
+            title: operation == .library_relink ? "Relink Personal Library Folder" : "Add Personal Library Folder",
+            prompt: "Authorize",
+            canChooseFiles: false,
+            canChooseDirectories: true,
+            initialDirectory: initialDirectory
+        ) else { return }
+        model.authorizePersonalLibraryURL(
+            url,
+            libraryID: operation == .library_relink && !libraryModel.selection.isEmpty ? libraryModel.selection : nil
+        )
+        request(operation, path: url.path)
     }
 
     private func request(_ operation: BridgeOperation, path: String? = nil) {
