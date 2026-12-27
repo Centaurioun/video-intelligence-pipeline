@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import json
 import os
@@ -20,6 +21,20 @@ OFFLINE_PROFILE = """(version 1)
 (deny network-outbound (remote ip "*:*"))
 (deny network-inbound (local ip "*:*"))
 """
+
+
+def _is_kernel_sandboxed() -> bool:
+    """Detect active kernel sandbox confinement without trusting environment variables."""
+    if sys.platform != "darwin":
+        return False
+    try:
+        libsystem = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+        sandbox_check = libsystem.sandbox_check
+        sandbox_check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+        sandbox_check.restype = ctypes.c_int
+        return sandbox_check(os.getpid(), None, 0) == 1
+    except (OSError, AttributeError):
+        return False
 
 
 def manifest_digest(release):
@@ -81,9 +96,19 @@ def main(argv: list[str] | None = None) -> int:
         env.update(VIP_WORKSPACE=str(workspace), HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                    HF_HUB_DISABLE_TELEMETRY="1", DO_NOT_TRACK="1", TOKENIZERS_PARALLELISM="false")
         os.chdir(release_path)
-        command = ["/usr/bin/sandbox-exec", "-p", OFFLINE_PROFILE, str(runtime.python_executable), "-P", "-B", "-m", "vip_fvs.personal_delivery",
-                   args.surface.removeprefix("personal-")]
-        os.execve(command[0], command, env)
+        python_command = [
+            str(runtime.python_executable),
+            "-P",
+            "-B",
+            "-m",
+            "vip_fvs.personal_delivery",
+            args.surface.removeprefix("personal-"),
+        ]
+        if _is_kernel_sandboxed():
+            os.execve(str(runtime.python_executable), python_command, env)
+        else:
+            command = ["/usr/bin/sandbox-exec", "-p", OFFLINE_PROFILE, *python_command]
+            os.execve(command[0], command, env)
         return 127
     module = "vip_fvs.bridge" if args.surface == "desktop" else "vip_fvs.mcp_server"
     os.chdir(release_path)

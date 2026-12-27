@@ -416,3 +416,78 @@ def test_manifest_rejects_mutated_inventory_record_digest(tmp_path):
 
     with pytest.raises(ValueError):
         build_multi_source_manifest((binding,))
+
+
+def test_open_parent_dir_nofollow_handles_sandbox_eperm_ancestor_without_weakening_symlinks(
+    tmp_path, monkeypatch
+):
+    import errno
+    import sys
+
+    if sys.platform != "darwin":
+        pytest.skip("Darwin-specific App Sandbox ancestor EPERM fallback")
+
+    real_dir = tmp_path / "sandboxed_root" / "nested"
+    real_dir.mkdir(parents=True)
+    clip = real_dir / "clip.mp4"
+    clip.write_bytes(b"clip")
+
+    real_open = os.open
+
+    def sandbox_eperm_open(path, flags, *args, dir_fd=None, **kwargs):
+        # Simulate App Sandbox denying O_RDONLY on intermediate ancestor dir_fd traversal.
+        if dir_fd is not None and path == real_dir.parent.name:
+            raise PermissionError(errno.EPERM, "Operation not permitted", path)
+        return real_open(path, flags, *args, dir_fd=dir_fd, **kwargs) if dir_fd is not None else real_open(
+            path, flags, *args, **kwargs
+        )
+
+    monkeypatch.setattr(source_adapter.os, "open", sandbox_eperm_open)
+    fd, leaf, resolved = source_adapter._open_parent_dir_nofollow(clip, code_prefix="SOURCE")
+    try:
+        assert leaf == "clip.mp4"
+        assert resolved == clip.resolve()
+    finally:
+        os.close(fd)
+
+    # Ancestor symlink must still be refused even under EPERM traversal fallback.
+    link_ancestor = tmp_path / "link_ancestor"
+    link_ancestor.symlink_to(real_dir.parent)
+    with pytest.raises(ValueError, match="SOURCE_SYMLINK_REFUSED"):
+        source_adapter._open_parent_dir_nofollow(
+            link_ancestor / "nested" / "clip.mp4", code_prefix="SOURCE"
+        )
+
+    # Immediate parent symlink must still be refused.
+    link_parent = tmp_path / "link_parent"
+    link_parent.symlink_to(real_dir)
+    with pytest.raises(ValueError, match="SOURCE_PARENT_SYMLINK_REFUSED"):
+        source_adapter._open_parent_dir_nofollow(link_parent / "clip.mp4", code_prefix="SOURCE")
+
+    # Even if lstat on an EPERM ancestor fails with EPERM and F_GETPATH returns a mismatched target,
+    # fallback MUST refuse with SOURCE_SYMLINK_REFUSED.
+    real_fcntl = source_adapter.fcntl.fcntl
+
+    def mismatched_getpath(fd_arg, cmd, arg=0):
+        if cmd == getattr(source_adapter.fcntl, "F_GETPATH", None):
+            return b"/private/tmp/mismatched_target\x00".ljust(1024, b"\x00")
+        return real_fcntl(fd_arg, cmd, arg)
+
+    monkeypatch.setattr(source_adapter.fcntl, "fcntl", mismatched_getpath)
+    with pytest.raises(ValueError, match="SOURCE_SYMLINK_REFUSED"):
+        source_adapter._open_parent_dir_nofollow(clip, code_prefix="SOURCE")
+    monkeypatch.setattr(source_adapter.fcntl, "fcntl", real_fcntl)
+
+    # Ungranted leaf parent (EPERM on leaf-parent direct open) must still fail closed.
+    def deny_all_open(path, flags, *args, dir_fd=None, **kwargs):
+        if dir_fd is not None and path == real_dir.parent.name:
+            raise PermissionError(errno.EPERM, "Operation not permitted", path)
+        if os.fspath(path) == os.fspath(real_dir.resolve()):
+            raise PermissionError(errno.EPERM, "Operation not permitted", path)
+        return real_open(path, flags, *args, dir_fd=dir_fd, **kwargs) if dir_fd is not None else real_open(
+            path, flags, *args, **kwargs
+        )
+
+    monkeypatch.setattr(source_adapter.os, "open", deny_all_open)
+    with pytest.raises(ValueError, match="SOURCE_PARENT_UNREADABLE"):
+        source_adapter._open_parent_dir_nofollow(clip, code_prefix="SOURCE")

@@ -406,12 +406,40 @@ def test_build_app_sh_and_plist_contract_checks(tmp_path: Path) -> None:
         "--workspace",
         "--out",
         "--codesign-identity",
+        "--entitlements",
+        "--no-entitlements",
+        "VIPDesktop.entitlements",
         "PlistBuddy",
         ":VIPDiscoveryWorkspace",
         'codesign --force --sign "$SIGN_ID" --deep "$APP_BUNDLE"',
         'codesign --verify --deep --strict "$APP_BUNDLE"',
     ):
         assert token in script_text
+
+    app_entitlements = REPO_ROOT / "apps/macos/VIPDesktop/Resources/VIPDesktop.entitlements"
+    helper_entitlements = REPO_ROOT / "apps/macos/VIPDesktop/Resources/VIPDesktopHelper.entitlements"
+    assert app_entitlements.is_file()
+    assert helper_entitlements.is_file()
+    app_ent = plistlib.loads(app_entitlements.read_bytes())
+    assert app_ent["com.apple.security.app-sandbox"] is True
+    assert app_ent["com.apple.security.files.bookmarks.app-scope"] is True
+    assert app_ent["com.apple.security.files.user-selected.read-write"] is True
+    for forbidden in (
+        "com.apple.security.network.client",
+        "com.apple.security.network.server",
+        "com.apple.security.files.downloads.read-only",
+        "com.apple.security.files.downloads.read-write",
+        "com.apple.security.files.movies.read-only",
+        "com.apple.security.files.movies.read-write",
+        "com.apple.security.files.pictures.read-only",
+        "com.apple.security.files.pictures.read-write",
+        "com.apple.security.cs.disable-library-validation",
+    ):
+        assert forbidden not in app_ent
+    assert not any(k.startswith("com.apple.security.temporary-exception.") for k in app_ent)
+    helper_ent = plistlib.loads(helper_entitlements.read_bytes())
+    assert helper_ent["com.apple.security.app-sandbox"] is True
+    assert helper_ent["com.apple.security.inherit"] is True
 
     # Isolated PlistBuddy VIPDiscoveryWorkspace injection check inside tmp_path.
     plist_copy = tmp_path / "Info.plist"
