@@ -1,8 +1,8 @@
 # `C12 / C21–C24` Small-Gallery & `query_answerability` Dry-Run Report
 
-**Status:** `PREPARED_ONLY — SYNTHETIC_FAKE_FIXTURE_DRY_RUN`  
-**Gold / Study Authority:** `GOLD_ACCEPTED=false` · `human_gold_accepted=false` · `STUDY_EXECUTION=NOT_AUTHORIZED`  
-**Script:** `scripts/vip_prep/c12_dry_run_prep.py`  
+**Status:** `PREPARED_ONLY — SYNTHETIC_FAKE_FIXTURE_DRY_RUN`
+**Gold / Study Authority:** `GOLD_ACCEPTED=false` · `human_gold_accepted=false` · `STUDY_EXECUTION=NOT_AUTHORIZED`
+**Script:** `scripts/vip_prep/c12_dry_run_prep.py`
 **Frozen R09-B Scorer Files Unmodified:** `src/vip_fvs/retrieval_study_run.py` & `src/vip_fvs/retrieval_study_adapter.py` kept **READ-ONLY**.
 
 ---

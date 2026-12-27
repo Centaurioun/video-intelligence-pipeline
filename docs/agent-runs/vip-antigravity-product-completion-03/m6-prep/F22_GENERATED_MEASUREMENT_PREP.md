@@ -1,8 +1,8 @@
 # `F22` Bounded Generated Workload & Instrumentation Prep
 
-**Status:** `GENERATED_INSTRUMENTATION_PREP_ONLY`  
-**Preserved Baseline:** `docs/agent-runs/vip-codex-product-completion-02/R09-C-BOUNDED-MEASUREMENT.json`  
-**Script:** `scripts/vip_prep/f22_bounded_generated_prep.py`  
+**Status:** `GENERATED_INSTRUMENTATION_PREP_ONLY`
+**Preserved Baseline:** `docs/agent-runs/vip-codex-product-completion-02/R09-C-BOUNDED-MEASUREMENT.json`
+**Script:** `scripts/vip_prep/f22_bounded_generated_prep.py`
 **JSON Output:** `docs/agent-runs/vip-antigravity-product-completion-03/m6-prep/F22_GENERATED_MEASUREMENT_PREP.json`
 
 ---

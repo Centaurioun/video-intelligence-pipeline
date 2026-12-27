@@ -1,9 +1,9 @@
 # M5 Empirical W06 Containment & Live Isolated GUI Qualification Report (`VIP-ANTIGRAVITY-PRODUCT-COMPLETION-03`)
 
-**Milestone:** `M5` (`m5-w06`) — Antigravity macOS W06 Sandbox Containment & Live Isolated GUI Qualification  
-**Worktree:** `/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/antigravity_vip_completion_03`  
-**Branch:** `antigravity/vip-teamwork-completion-03` (branched from `61c4593377614018dbfa9a78562aff350d402460`)  
-**Environment:** macOS `27.0.1` (`26A434`, `arm64`), `Xcode 27.3` (`27C47`), `Apple Swift 6.4.4`, `Aqua` WindowServer session, `AXIsProcessTrusted() == true`, `CGPreflightScreenCaptureAccess() == true`  
+**Milestone:** `M5` (`m5-w06`) — Antigravity macOS W06 Sandbox Containment & Live Isolated GUI Qualification
+**Worktree:** `/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/antigravity_vip_completion_03`
+**Branch:** `antigravity/vip-teamwork-completion-03` (branched from `61c4593377614018dbfa9a78562aff350d402460`)
+**Environment:** macOS `27.0.1` (`26A434`, `arm64`), `Xcode 27.3` (`27C47`), `Apple Swift 6.4.4`, `Aqua` WindowServer session, `AXIsProcessTrusted() == true`, `CGPreflightScreenCaptureAccess() == true`
 **Safety & Boundary Compliance:**
 - Built Release `VIPDesktop.app` into `/private/tmp/vip_m5_scratch/app` via `--scratch-path /private/tmp/vip_m5_scratch/spm`; zero writes in `apps/macos/VIPDesktop/.build/`.
 - Executed solely against synthetic/generated H.264 media (`ballet.mp4`), `--fake-embedder`, `--ephemeral-preferences`, `--workspace-root`, and `--synthetic-recovery-config`.

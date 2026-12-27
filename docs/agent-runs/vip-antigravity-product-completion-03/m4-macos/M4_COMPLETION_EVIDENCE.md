@@ -1,9 +1,9 @@
 # M4 Native macOS Client & W06 Isolation Completion Evidence (`VIP-ANTIGRAVITY-PRODUCT-COMPLETION-03`)
 
-**Milestone:** `M4` (`m4-macos`) — W06 Host Isolation, Release Workspace Mode, `build_app.sh` Scratch Support, and `R11-B` Swift Priority Fixes  
-**Worktree:** `/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/antigravity_vip_completion_03`  
-**Branch:** `antigravity/vip-teamwork-completion-03` (branched from `61c4593377614018dbfa9a78562aff350d402460`)  
-**Toolchain:** `Xcode 27.3` (`27C47`), `Apple Swift 6.4.4` (`xcrun swift`), macOS `27.0.1` (`26A434`, `arm64`)  
+**Milestone:** `M4` (`m4-macos`) — W06 Host Isolation, Release Workspace Mode, `build_app.sh` Scratch Support, and `R11-B` Swift Priority Fixes
+**Worktree:** `/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/antigravity_vip_completion_03`
+**Branch:** `antigravity/vip-teamwork-completion-03` (branched from `61c4593377614018dbfa9a78562aff350d402460`)
+**Toolchain:** `Xcode 27.3` (`27C47`), `Apple Swift 6.4.4` (`xcrun swift`), macOS `27.0.1` (`26A434`, `arm64`)
 **Scope:** Local-only SwiftPM build/tests in `/private/tmp/vip_m4_swift_scratch` + ephemeral generated FFmpeg fixtures in `/private/tmp/vip_m4_fixtures`; zero writes to `apps/macos/VIPDesktop/.build/`, zero real media, zero host `~/VIP-Workspace` or `UserDefaults.standard` mutation.
 
 ---

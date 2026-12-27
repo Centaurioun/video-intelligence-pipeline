@@ -1,9 +1,9 @@
 # VIP Discovery Operator Runbook & `F24` / `R03-B` Assembled Delivery Evidence (`M7`)
 
-**Milestone:** `M7` (`m7-delivery`) — Convergence, Launcher Hardening, `F24` / `R03-B` Assembled Delivery & Operator Runbook  
-**Worktree:** `/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/antigravity_vip_completion_03`  
-**Branch:** `antigravity/vip-teamwork-completion-03`  
-**Base Commit / Tree:** `61c4593377614018dbfa9a78562aff350d402460` / `5c4895bb87fffe30064c5b930927747654671f54` (plus integrated uncommitted M1–M7 changes prior to commit)  
+**Milestone:** `M7` (`m7-delivery`) — Convergence, Launcher Hardening, `F24` / `R03-B` Assembled Delivery & Operator Runbook
+**Worktree:** `/Users/yusuf/.gemini/antigravity/worktrees/video-intelligence-pipeline/antigravity_vip_completion_03`
+**Branch:** `antigravity/vip-teamwork-completion-03`
+**Base Commit / Tree:** `61c4593377614018dbfa9a78562aff350d402460` / `5c4895bb87fffe30064c5b930927747654671f54` (plus integrated uncommitted M1–M7 changes prior to commit)
 **Scope & Authority:** Synthetic/generated fixtures only; zero real media, zero model downloads, zero MPS execution, zero external cloud egress, zero canonical-main merge, and zero production release signing/activation.
 
 ---

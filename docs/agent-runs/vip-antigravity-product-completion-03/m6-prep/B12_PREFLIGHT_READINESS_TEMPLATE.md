@@ -1,8 +1,8 @@
 # `B12` Pre-Flight Readiness Checklist & Manifest Template
 
-**Status:** `PREFLIGHT_TEMPLATE_ONLY — REAL_MODEL_HELD`  
-**Execution Authority:** `REAL_MODEL_LOAD = NOT_AUTHORIZED` · `MPS_EXECUTION = NOT_AUTHORIZED` · `WEIGHTS_DOWNLOAD = NOT_AUTHORIZED` · `REAL_MEDIA = NOT_AUTHORIZED`  
-**Companion Manifest:** `B12_PREFLIGHT_READINESS_TEMPLATE.json`  
+**Status:** `PREFLIGHT_TEMPLATE_ONLY — REAL_MODEL_HELD`
+**Execution Authority:** `REAL_MODEL_LOAD = NOT_AUTHORIZED` · `MPS_EXECUTION = NOT_AUTHORIZED` · `WEIGHTS_DOWNLOAD = NOT_AUTHORIZED` · `REAL_MEDIA = NOT_AUTHORIZED`
+**Companion Manifest:** `B12_PREFLIGHT_READINESS_TEMPLATE.json`
 **Preserved R09-B Baseline:** Model-free preparation closed (`72 passed`, `R09-B-TASK-CLOSURE.md`). `src/vip_fvs/eg2_model_loader.py` and `src/vip_fvs/eg2_runtime.py` remain **READ-ONLY**.
 
 ---

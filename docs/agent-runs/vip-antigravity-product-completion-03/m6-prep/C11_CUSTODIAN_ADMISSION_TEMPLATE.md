@@ -1,8 +1,8 @@
 # `C11` Offline Custodian Admission Sheet Template
 
-**Status:** `TEMPLATE_ONLY — CORPUS_ADMISSION_NOT_AUTHORIZED`  
-**Boundaries:** Zero real/private media paths, zero file reads, zero corpus selection. `GOLD_ACCEPTED=false`, `STUDY_EXECUTION=NOT_AUTHORIZED`.  
-**Companion Schema File:** `C11_CUSTODIAN_ADMISSION_TEMPLATE.yaml`  
+**Status:** `TEMPLATE_ONLY — CORPUS_ADMISSION_NOT_AUTHORIZED`
+**Boundaries:** Zero real/private media paths, zero file reads, zero corpus selection. `GOLD_ACCEPTED=false`, `STUDY_EXECUTION=NOT_AUTHORIZED`.
+**Companion Schema File:** `C11_CUSTODIAN_ADMISSION_TEMPLATE.yaml`
 **Aligned With:** `docs/superpowers/specs/2026-12-26-vip-c12-study-protocol-readiness.md` (§3.1, §3.3) & `docs/superpowers/plans/2026-12-17-vip-discovery-packets.md` (`C11`)
 
 ---
