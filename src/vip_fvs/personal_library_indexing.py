@@ -20,7 +20,7 @@ import numpy as np
 
 from persistent_local_index.video_persistence import (
     VideoStore, VideoIdentity, VideoRevisionPaths,
-    append_video_window,
+    append_video_windows,
     begin_video_finalization,
     recover_video_revision, video_revision_paths,
 )
@@ -262,22 +262,28 @@ def execute_video_index_job(
             raise IndexingCancelled("INDEX_JOB_CANCELLED_AFTER_OWNER_RESPONSE")
         if len(vectors) != len(batch):
             raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
-        for unit, vector in zip(batch, vectors, strict=True):
-            if cancellation_requested():
-                raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_WINDOW_COMMIT")
+        if cancellation_requested():
+            raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_WINDOW_COMMIT")
+        for unit in batch:
             verify_source_stat(
                 inventory_root,
                 unit.entry,
                 expected_stat=stat_by_path.get(unit.entry.relative_path),
             )
-            _confirmed_job(job_store, job_id, execution_owner)
-            append_video_window(
-                video_store,
-                unit.window,
-                _unit_receipt(unit),
-                unit.occurrence_bindings,
-                np.asarray(vector, dtype=np.float32),
-            )
+        _confirmed_job(job_store, job_id, execution_owner)
+        append_video_windows(
+            video_store,
+            tuple(
+                (
+                    unit.window,
+                    _unit_receipt(unit),
+                    unit.occurrence_bindings,
+                    np.asarray(vector, dtype=np.float32),
+                )
+                for unit, vector in zip(batch, vectors, strict=True)
+            ),
+        )
+        for unit in batch:
             job_store.checkpoint(
                 job_id,
                 unit.fingerprint,

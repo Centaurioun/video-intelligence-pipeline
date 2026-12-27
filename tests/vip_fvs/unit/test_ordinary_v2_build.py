@@ -1846,3 +1846,224 @@ def test_build_pinned_file_reader_rejects_symlink_substitution_and_digest_change
         _read_pinned_build_file(symlink, expected_sha256=digest, max_bytes=64)
     with pytest.raises(OrdinaryV2BuildDenied, match="SIZE_INVALID"):
         _read_pinned_build_file(target, expected_sha256=digest, max_bytes=2)
+
+
+def _multi_window_ordinary_v2_fixture(monkeypatch, tmp_path, *, window_count: int, max_encoded_inputs: int):
+    from dataclasses import replace
+    from persistent_local_index.video_persistence import build_video_identity, temporal_binding_sha256
+    from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, ordered_video_window_fingerprint
+    from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
+    import sys
+    import types
+
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(
+        zeros=lambda shape: np.zeros(shape), ones=lambda shape: np.ones(shape),
+    ))
+
+    revision_id = str(uuid.uuid4())
+    _record, _model_root, _direct_identity, profiles, base_window, _old_identity = _fixed_fake_runtime_inputs(tmp_path)
+    _point_spec, base_spec, _base_identity = prepare_direct_modality_index_identities(
+        point_profile=profiles[0], video_profile=profiles[1], window=base_window,
+        video_revision_id=revision_id,
+    )
+    base_cov = dict(base_spec.expected_coverage[0])
+    base_bindings = base_cov["occurrence_bindings"]
+    windows = []
+    expected_coverage = []
+    for ordinal in range(window_count):
+        start_pts = ordinal * 10
+        end_pts = start_pts + 10
+        frame = OrderedVideoFrame(
+            frame_id=f"frame-{ordinal}",
+            pts=start_pts,
+            decoded_input_sha256=f"{ordinal + 1:064x}",
+            payload=base_window.frames[0].payload,
+        )
+        window = replace(
+            base_window,
+            start_pts=start_pts,
+            end_pts_exclusive=end_pts,
+            frames=(frame,),
+        )
+        fp = ordered_video_window_fingerprint(window)
+        win_bindings = tuple(
+            {
+                **dict(binding),
+                "temporal_binding_sha256": temporal_binding_sha256(
+                    window_fingerprint=fp,
+                    occurrence_id=binding["occurrence_id"],
+                    source_revision_id=binding["source_revision_id"],
+                    source_sha256=window.source_sha256,
+                    authorization_ref=binding["authorization_ref"],
+                    stream_index=window.stream_index,
+                    start_pts=start_pts,
+                    end_pts_exclusive=end_pts,
+                    timebase_num=window.timebase_num,
+                    timebase_den=window.timebase_den,
+                ),
+            }
+            for binding in base_bindings
+        )
+        expected_coverage.append({
+            **base_cov,
+            "expected_ordinal": ordinal,
+            "window_fingerprint": fp,
+            "start_pts": start_pts,
+            "end_pts_exclusive": end_pts,
+            "occurrence_bindings": win_bindings,
+        })
+        windows.append(window)
+
+    spec = replace(base_spec, expected_coverage=tuple(expected_coverage))
+    identity = build_video_identity(spec)
+    inventory = identity.declared_inventory[0]
+    rights = _source_rights(
+        monkeypatch, source_revision=inventory["source_revision_id"], source_sha256=inventory["source_sha256"],
+    )
+    fixture_root = _fixed_fake_runtime_inputs(tmp_path)
+    _rec, model_root, direct_identity, _profs, _w, _vid = fixture_root
+    from test_ordinary_v2_build_authority import _build_scope, _release, _trust
+    from vip_fvs.ordinary_v2_build_authority import _reserve_ordinary_v2_build_for_test
+    from vip_fvs.eg2_candidate_identity import OrdinaryV2BuildPrecallBinding
+    from datetime import datetime, timezone
+
+    trust = _trust("ORDINARY_V2_BUILD", monkeypatch)
+    base_scope = _build_scope(rights.envelope_sha256, trust.status_sha256)
+    scope = replace(
+        base_scope,
+        source_id=rights.payload.scope.source_id,
+        source_revision=rights.payload.scope.source_revision,
+        source_sha256=rights.payload.scope.source_sha256,
+        window_fingerprints=tuple(entry["window_fingerprint"] for entry in spec.expected_coverage),
+        prepared_frame_ids=tuple(frame.frame_id for w in windows for frame in w.frames),
+        generation_id=identity.video_generation_id,
+        revision_id=identity.video_revision_id,
+        output_root=str(tmp_path / "index"),
+        max_encoded_inputs=max_encoded_inputs,
+        model_revision=direct_identity.model_revision,
+        model_inventory_sha256=direct_identity.model_inventory_sha256,
+        weights_sha256=direct_identity.weights_sha256,
+        processor_digest=direct_identity.processor_digest,
+        runtime_lock_sha256=direct_identity.runtime_lock_sha256,
+        package_set_sha256=direct_identity.package_set_sha256,
+        effective_modality_config_sha256=direct_identity.effective_modality_config_sha256,
+        point_profile_fingerprint=profiles[0].profile_fingerprint,
+        video_profile_fingerprint=profiles[1].profile_fingerprint,
+    )
+    release, _trust_snapshot, _rights, _scope = _release(monkeypatch, rights=rights, scope=scope)
+    reservation = _reserve_ordinary_v2_build_for_test(
+        release, reservation_root=tmp_path / "loader-reservations",
+        now_utc=datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc),
+    )
+    binding = OrdinaryV2BuildPrecallBinding.from_verified_authority(release, reservation)
+    fixture = (model_root, direct_identity, profiles, release, reservation, binding, scope)
+    return spec, identity, tuple(windows), fixture
+
+
+def test_ordinary_v2_build_batches_windows_clamped_to_max_encoded_inputs(monkeypatch, tmp_path):
+    from persistent_local_index import video_persistence
+    from vip_fvs import eg2_model_loader
+    from vip_fvs.eg2_runtime import EG2ResourceSnapshot
+    from vip_fvs.ordinary_v2_build import _build_prepared_video_revision_for_test
+
+    monkeypatch.setattr(eg2_model_loader, "sample_local_mps_resources", lambda *_a, **_k: EG2ResourceSnapshot(
+        elapsed_seconds=0.01, peak_rss_bytes=1, mps_allocated_bytes=1,
+        mps_driver_bytes=1, temp_bytes=1,
+    ))
+    spec, _identity, windows, fixture = _multi_window_ordinary_v2_fixture(
+        monkeypatch, tmp_path, window_count=5, max_encoded_inputs=5,
+    )
+    model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
+
+    batch_sizes_committed: list[int] = []
+    real_append_windows = video_persistence.append_video_windows
+
+    def tracked_append_windows(store, batch_items):
+        batch_tuple = tuple(batch_items)
+        batch_sizes_committed.append(len(batch_tuple))
+        return real_append_windows(store, batch_tuple)
+
+    monkeypatch.setattr(video_persistence, "append_video_windows", tracked_append_windows)
+
+    class Module:
+        def __init__(self):
+            self.modality_config = {"text": {"enabled": True}, "message": {"enabled": True}}
+            self.processor = object()
+            self.auto_model = object()
+
+    class Model:
+        def __init__(self):
+            self.module = Module()
+
+        def __getitem__(self, index):
+            assert index == 0
+            return self.module
+
+    class Constructor:
+        def __new__(cls, *_args, **_kwargs):
+            return Model()
+
+    class Torch:
+        bfloat16 = object()
+
+        class mps:
+            @staticmethod
+            def synchronize():
+                pass
+
+            @staticmethod
+            def current_allocated_memory():
+                return 1
+
+            @staticmethod
+            def driver_allocated_memory():
+                return 1
+
+        class backends:
+            class mps:
+                @staticmethod
+                def is_available():
+                    return True
+
+    receipt = _build_prepared_video_revision_for_test(
+        model_root=model_root, direct_identity=direct_identity, profiles=profiles,
+        release=release, reservation=reservation, binding=binding, expected_scope=scope,
+        video_spec=spec, windows=windows, sentence_transformer_cls=Constructor,
+        torch_module=Torch(), index_root=tmp_path / "index",
+        window_batch_size=3,
+    )
+    assert batch_sizes_committed == [3, 2]
+    assert receipt.seal_receipt["committed_window_count"] == 5
+    assert receipt.seal_receipt["coverage_state"] == "COMPLETE"
+
+
+def test_ordinary_v2_build_rejects_over_budget_before_encoding(monkeypatch, tmp_path):
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _build_prepared_video_revision_for_test
+    from vip_fvs.source_authority.contracts import GrantContractError
+
+    with pytest.raises(GrantContractError, match="input ceiling is insufficient"):
+        _multi_window_ordinary_v2_fixture(
+            monkeypatch, tmp_path / "contract", window_count=3, max_encoded_inputs=2,
+        )
+
+    spec, _identity, windows, fixture = _multi_window_ordinary_v2_fixture(
+        monkeypatch, tmp_path / "runtime", window_count=3, max_encoded_inputs=3,
+    )
+    model_root, direct_identity, profiles, release, reservation, binding, scope = fixture
+    object.__setattr__(scope, "max_encoded_inputs", 2)
+    object.__setattr__(release.payload.scope, "max_encoded_inputs", 2)
+
+    class Constructor:
+        def __new__(cls, *_args, **_kwargs):
+            raise AssertionError("constructor must not run when budget is exceeded")
+
+    with pytest.raises(OrdinaryV2BuildDenied, match="FIXTURE_SIGNED_BUDGET_INVALID"):
+        _build_prepared_video_revision_for_test(
+            model_root=model_root, direct_identity=direct_identity, profiles=profiles,
+            release=release, reservation=reservation, binding=binding, expected_scope=scope,
+            video_spec=spec, windows=windows, sentence_transformer_cls=Constructor,
+            torch_module=None, index_root=tmp_path / "runtime" / "index",
+            window_batch_size=4,
+        )
+

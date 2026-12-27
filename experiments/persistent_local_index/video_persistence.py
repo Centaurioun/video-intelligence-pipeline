@@ -612,6 +612,20 @@ def _schema_sql_for_version(version: int) -> tuple[str, ...]:
     return tuple(signed)
 
 
+_SHA256_CHUNK_BYTES = 1024 * 1024
+
+
+def stream_file_sha256(path: Path, *, chunk_size: int = _SHA256_CHUNK_BYTES) -> str:
+    """Compute a file's SHA-256 hex digest using bounded streaming reads."""
+    if type(chunk_size) is not int or chunk_size <= 0:
+        raise ValueError("SHA256_CHUNK_SIZE_INVALID")
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(chunk_size):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 @dataclass
 class VideoStore:
     paths: VideoRevisionPaths
@@ -619,6 +633,22 @@ class VideoStore:
     connection: sqlite3.Connection
     writer_lock: object
     active: bool = True
+    expected_by_fingerprint: dict[str, Mapping[str, object]] = field(init=False, repr=False)
+    last_expected_ordinal_by_occurrence: dict[str, int] = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        expected_by_fp: dict[str, Mapping[str, object]] = {}
+        last_ordinal_by_occ: dict[str, int] = {}
+        for entry in self.identity.expected_coverage:
+            expected_by_fp[entry["window_fingerprint"]] = entry
+            ordinal = entry["expected_ordinal"]
+            for binding in entry["occurrence_bindings"]:
+                occ_id = binding["occurrence_id"]
+                prev = last_ordinal_by_occ.get(occ_id)
+                if prev is None or ordinal > prev:
+                    last_ordinal_by_occ[occ_id] = ordinal
+        self.expected_by_fingerprint = expected_by_fp
+        self.last_expected_ordinal_by_occurrence = last_ordinal_by_occ
 
     def __enter__(self) -> "VideoStore":
         if not self.active:
@@ -910,67 +940,108 @@ def _snapshot_receipt(window: object, receipt: object) -> tuple[dict[str, object
     )
 
 
-def append_video_window(store: VideoStore, window: object, receipt: object,
-                        occurrences: Sequence[Mapping[str, object]], vector: np.ndarray) -> int:
+def append_video_windows(
+    store: VideoStore,
+    items: Sequence[tuple[object, object, Sequence[Mapping[str, object]], np.ndarray]],
+) -> tuple[int, ...]:
     conn = store.require_writer()
     _read_finalization_intent(store)
-    window_record, receipt_bytes, receipt_sha = _snapshot_receipt(window, receipt)
-    from vip_fvs.eg2_runtime import ordered_video_window_fingerprint
+    batch_items = tuple(items)
+    if not batch_items:
+        return ()
 
-    fingerprint = window_record["fingerprint"]
-    expected = next((entry for entry in store.identity.expected_coverage if entry["window_fingerprint"] == fingerprint), None)
-    if expected is None:
-        raise ValueError("VIDEO_WINDOW_NOT_EXPECTED")
-    metadata = {
-        "schema_id": "vip07.video-window-metadata.v1",
-        "frames": window_record["frames"],
-        **{key: getattr(window, key) for key in (
+    dimension = store.identity.space["dimension"]
+    row_width = dimension * 4
+    tolerance = store.identity.space["normalization_tolerance"]
+    prepared_stage1: list[dict[str, object]] = []
+    seen_fingerprints: set[str] = set()
+
+    for item in batch_items:
+        if not isinstance(item, tuple) or len(item) != 4:
+            raise ValueError("VIDEO_WINDOW_BATCH_ITEM_INVALID")
+        window, receipt, occurrences, vector = item
+        window_record, receipt_bytes, receipt_sha = _snapshot_receipt(window, receipt)
+        fingerprint = window_record["fingerprint"]
+        if fingerprint in seen_fingerprints:
+            raise ValueError("VIDEO_WINDOW_OUT_OF_ORDER")
+        seen_fingerprints.add(fingerprint)
+        expected = store.expected_by_fingerprint.get(fingerprint)
+        if expected is None:
+            raise ValueError("VIDEO_WINDOW_NOT_EXPECTED")
+        metadata = {
+            "schema_id": "vip07.video-window-metadata.v1",
+            "frames": window_record["frames"],
+            **{key: getattr(window, key) for key in (
+                "source_sha256", "stream_index", "start_pts", "end_pts_exclusive", "timebase_num",
+                "timebase_den", "construction_id", "sampling_policy_id", "sampling_policy_version",
+            )},
+        }
+        metadata["window_fingerprint"] = fingerprint
+        metadata["frames"] = window_record["frames"]
+        if any(metadata[key] != expected[key] for key in (
             "source_sha256", "stream_index", "start_pts", "end_pts_exclusive", "timebase_num",
             "timebase_den", "construction_id", "sampling_policy_id", "sampling_policy_version",
-        )},
-    }
-    metadata["window_fingerprint"] = fingerprint
-    metadata["frames"] = window_record["frames"]
-    if any(metadata[key] != expected[key] for key in (
-        "source_sha256", "stream_index", "start_pts", "end_pts_exclusive", "timebase_num",
-        "timebase_den", "construction_id", "sampling_policy_id", "sampling_policy_version",
-    )):
-        raise ValueError("VIDEO_WINDOW_METADATA_MISMATCH")
-    actual_bindings = tuple(_exact_object(value, _BINDING_FIELDS, "VIDEO_OCCURRENCE_BINDING") for value in occurrences)
-    wanted_bindings = tuple(dict(binding) for binding in expected["occurrence_bindings"])
-    if sorted(actual_bindings, key=lambda x: x["occurrence_id"]) != sorted(wanted_bindings, key=lambda x: x["occurrence_id"]):
-        raise ValueError("VIDEO_WINDOW_OCCURRENCE_BINDINGS_MISMATCH")
-    arr = np.asarray(vector)
-    if arr.dtype.kind != "f" or arr.dtype.itemsize != 4:
-        raise ValueError("VIDEO_VECTOR_MUST_BE_FLOAT32")
-    private = np.array(arr, dtype="<f4", order="C", copy=True)
-    if private.shape != (store.identity.space["dimension"],) or not np.isfinite(private).all():
-        raise ValueError("VIDEO_VECTOR_SHAPE_OR_FINITE_INVALID")
-    norm = float(np.linalg.norm(private.astype(np.float64)))
-    if norm == 0 or abs(norm - 1.0) > store.identity.space["normalization_tolerance"]:
-        raise ValueError("VIDEO_VECTOR_NORM_INVALID")
-    vector_bytes = private.tobytes(order="C")
-    vector_sha = _domain_sha(b"VIP07:VIDEO-WINDOW-VECTOR:v1\x00", vector_bytes)
-    metadata_bytes = canonical_json_bytes(metadata)
-    metadata_sha = _domain_sha(b"VIP07:VIDEO-WINDOW-METADATA:v1\x00", metadata_bytes)
+        )):
+            raise ValueError("VIDEO_WINDOW_METADATA_MISMATCH")
+        actual_bindings = tuple(_exact_object(value, _BINDING_FIELDS, "VIDEO_OCCURRENCE_BINDING") for value in occurrences)
+        wanted_bindings = tuple(dict(binding) for binding in expected["occurrence_bindings"])
+        if sorted(actual_bindings, key=lambda x: x["occurrence_id"]) != sorted(wanted_bindings, key=lambda x: x["occurrence_id"]):
+            raise ValueError("VIDEO_WINDOW_OCCURRENCE_BINDINGS_MISMATCH")
+        arr = np.asarray(vector)
+        if arr.dtype.kind != "f" or arr.dtype.itemsize != 4:
+            raise ValueError("VIDEO_VECTOR_MUST_BE_FLOAT32")
+        private = np.array(arr, dtype="<f4", order="C", copy=True)
+        if private.shape != (dimension,) or not np.isfinite(private).all():
+            raise ValueError("VIDEO_VECTOR_SHAPE_OR_FINITE_INVALID")
+        norm = float(np.linalg.norm(private.astype(np.float64)))
+        if norm == 0 or abs(norm - 1.0) > tolerance:
+            raise ValueError("VIDEO_VECTOR_NORM_INVALID")
+        vector_bytes = private.tobytes(order="C")
+        vector_sha = _domain_sha(b"VIP07:VIDEO-WINDOW-VECTOR:v1\x00", vector_bytes)
+        metadata_bytes = canonical_json_bytes(metadata)
+        metadata_sha = _domain_sha(b"VIP07:VIDEO-WINDOW-METADATA:v1\x00", metadata_bytes)
+        prepared_stage1.append({
+            "fingerprint": fingerprint,
+            "expected": expected,
+            "frames": window_record["frames"],
+            "actual_bindings": actual_bindings,
+            "vector_bytes": vector_bytes,
+            "vector_sha": vector_sha,
+            "metadata_bytes": metadata_bytes,
+            "metadata_sha": metadata_sha,
+            "receipt_bytes": receipt_bytes,
+            "receipt_sha": receipt_sha,
+            "evidence_scope": receipt.evidence_scope,
+            "retained_frame_count": receipt.retained_frame_count,
+        })
+
     committed_rows, committed_bytes = _video_committed_counts(conn)
-    _require_video_geometry(committed_rows, committed_bytes, len(vector_bytes))
+    _require_video_geometry(committed_rows, committed_bytes, row_width)
     physical = store.paths.vectors.stat().st_size
     if physical != committed_bytes:
         raise ValueError("VIDEO_VECTOR_LENGTH_REQUIRES_RECOVERY")
-    row_id = committed_rows
-    _require_i64(row_id + 1, "COMMITTED_WINDOW_COUNT", minimum=0)
-    _require_i64(committed_bytes + len(vector_bytes), "COMMITTED_VECTOR_BYTES", minimum=0)
-    outcome = conn.execute(
-        "SELECT outcome_ordinal FROM video_execution_outcomes WHERE subject_kind='WINDOW' AND subject_id=? AND status='PENDING'",
-        (fingerprint,),
-    ).fetchone()
-    if outcome is None:
-        raise ValueError("VIDEO_WINDOW_OUTCOME_NOT_PENDING")
-    if expected["expected_ordinal"] != row_id:
-        raise ValueError("VIDEO_WINDOW_OUT_OF_ORDER")
+    batch_len = len(prepared_stage1)
+    final_rows = committed_rows + batch_len
+    batch_vector_bytes = b"".join(entry["vector_bytes"] for entry in prepared_stage1)
+    final_bytes = committed_bytes + len(batch_vector_bytes)
+    _require_i64(final_rows, "COMMITTED_WINDOW_COUNT", minimum=0)
+    _require_i64(final_bytes, "COMMITTED_VECTOR_BYTES", minimum=0)
+
+    for offset, entry in enumerate(prepared_stage1):
+        row_id = committed_rows + offset
+        outcome = conn.execute(
+            "SELECT outcome_ordinal FROM video_execution_outcomes WHERE subject_kind='WINDOW' AND subject_id=? AND status='PENDING'",
+            (entry["fingerprint"],),
+        ).fetchone()
+        if outcome is None:
+            raise ValueError("VIDEO_WINDOW_OUTCOME_NOT_PENDING")
+        if entry["expected"]["expected_ordinal"] != row_id:
+            raise ValueError("VIDEO_WINDOW_OUT_OF_ORDER")
+        entry["row_id"] = row_id
+        entry["outcome_ordinal"] = outcome[0]
+
     with store.paths.vectors.open("ab") as handle:
-        handle.write(vector_bytes)
+        handle.write(batch_vector_bytes)
         handle.flush()
         os.fsync(handle.fileno())
     fault_hook = getattr(store, "fault_hook", None)
@@ -978,31 +1049,29 @@ def append_video_window(store: VideoStore, window: object, receipt: object,
         fault_hook("vector_fsynced")
     try:
         conn.execute("BEGIN IMMEDIATE")
-        conn.execute(
-            "INSERT INTO video_windows VALUES (?,?,?,?,?,?)",
-            (row_id, fingerprint, metadata_bytes, metadata_sha, vector_sha, receipt_sha),
-        )
-        for frame in window_record["frames"]:
-            conn.execute("INSERT INTO video_window_frames VALUES (?,?,?,?,?)", (row_id, frame["ordinal"], frame["frame_id"], frame["pts"], frame["decoded_input_sha256"]))
-        for binding in actual_bindings:
-            conn.execute("INSERT INTO video_window_occurrences VALUES (?,?,?,?,?)", (row_id,) + tuple(binding[key] for key in _BINDING_FIELDS))
-        conn.execute(
-            "INSERT INTO video_processor_receipts VALUES (?,?,?,?,?,?)",
-            (row_id, "vip07.video-processor-receipt.v1", receipt_sha, receipt_bytes, receipt.evidence_scope, receipt.retained_frame_count),
-        )
-        conn.execute("UPDATE video_execution_outcomes SET status='COMMITTED',vector_row_id=? WHERE outcome_ordinal=?", (row_id, outcome[0]))
-        for binding in actual_bindings:
-            pending = conn.execute(
-                "SELECT 1 FROM video_expected_windows ew JOIN video_expected_occurrences eo USING(expected_ordinal) LEFT JOIN video_windows vw USING(window_fingerprint) WHERE eo.occurrence_id=? AND vw.vector_row_id IS NULL LIMIT 1",
-                (binding["occurrence_id"],),
-            ).fetchone()
-            if pending is None:
-                conn.execute(
-                    "UPDATE video_execution_outcomes SET status='COMMITTED' WHERE subject_kind='OCCURRENCE' AND subject_id=?",
-                    (binding["occurrence_id"],),
-                )
-        new_bytes = committed_bytes + len(vector_bytes)
-        conn.execute("UPDATE video_generation_state SET committed_window_count=?,committed_vector_bytes=? WHERE singleton=1", (row_id + 1, new_bytes))
+        for entry in prepared_stage1:
+            row_id = entry["row_id"]
+            conn.execute(
+                "INSERT INTO video_windows VALUES (?,?,?,?,?,?)",
+                (row_id, entry["fingerprint"], entry["metadata_bytes"], entry["metadata_sha"], entry["vector_sha"], entry["receipt_sha"]),
+            )
+            for frame in entry["frames"]:
+                conn.execute("INSERT INTO video_window_frames VALUES (?,?,?,?,?)", (row_id, frame["ordinal"], frame["frame_id"], frame["pts"], frame["decoded_input_sha256"]))
+            for binding in entry["actual_bindings"]:
+                conn.execute("INSERT INTO video_window_occurrences VALUES (?,?,?,?,?)", (row_id,) + tuple(binding[key] for key in _BINDING_FIELDS))
+            conn.execute(
+                "INSERT INTO video_processor_receipts VALUES (?,?,?,?,?,?)",
+                (row_id, "vip07.video-processor-receipt.v1", entry["receipt_sha"], entry["receipt_bytes"], entry["evidence_scope"], entry["retained_frame_count"]),
+            )
+            conn.execute("UPDATE video_execution_outcomes SET status='COMMITTED',vector_row_id=? WHERE outcome_ordinal=?", (row_id, entry["outcome_ordinal"]))
+            for binding in entry["actual_bindings"]:
+                occ_id = binding["occurrence_id"]
+                if store.last_expected_ordinal_by_occurrence.get(occ_id) == row_id:
+                    conn.execute(
+                        "UPDATE video_execution_outcomes SET status='COMMITTED' WHERE subject_kind='OCCURRENCE' AND subject_id=?",
+                        (occ_id,),
+                    )
+        conn.execute("UPDATE video_generation_state SET committed_window_count=?,committed_vector_bytes=? WHERE singleton=1", (final_rows, final_bytes))
         conn.execute("COMMIT")
     except BaseException:
         if conn.in_transaction:
@@ -1011,8 +1080,14 @@ def append_video_window(store: VideoStore, window: object, receipt: object,
         check = sqlite3.connect(f"file:{store.paths.database}?mode=ro", uri=True)
         try:
             state = check.execute("SELECT committed_window_count,committed_vector_bytes FROM video_generation_state WHERE singleton=1").fetchone()
-            committed = check.execute("SELECT vector_sha256 FROM video_windows WHERE vector_row_id=? AND window_fingerprint=?", (row_id, fingerprint)).fetchone()
-            if state != (row_id + 1, committed_bytes + len(vector_bytes)) or committed != (vector_sha,):
+            all_committed = state == (final_rows, final_bytes) and all(
+                check.execute(
+                    "SELECT vector_sha256 FROM video_windows WHERE vector_row_id=? AND window_fingerprint=?",
+                    (entry["row_id"], entry["fingerprint"]),
+                ).fetchone() == (entry["vector_sha"],)
+                for entry in prepared_stage1
+            )
+            if not all_committed:
                 raise ValueError("VIDEO_COMMIT_OUTCOME_UNRESOLVED")
         finally:
             check.close()
@@ -1020,8 +1095,13 @@ def append_video_window(store: VideoStore, window: object, receipt: object,
         store.connection = conn
     if fault_hook is not None:
         fault_hook("sqlite_committed")
-    _write_committed_mirror(store.paths, store.identity, row_id + 1, committed_bytes + len(vector_bytes))
-    return row_id
+    _write_committed_mirror(store.paths, store.identity, final_rows, final_bytes)
+    return tuple(entry["row_id"] for entry in prepared_stage1)
+
+
+def append_video_window(store: VideoStore, window: object, receipt: object,
+                        occurrences: Sequence[Mapping[str, object]], vector: np.ndarray) -> int:
+    return append_video_windows(store, ((window, receipt, occurrences, vector),))[0]
 
 
 def recover_video_revision(store: VideoStore) -> tuple[int, int]:
@@ -1370,10 +1450,17 @@ def _validate_seal_payload(paths: VideoRevisionPaths, identity: VideoIdentity,
         != canonical_json_bytes(dict(seal))
     ):
         raise ValueError("VIDEO_SEAL_RECEIPT_MISMATCH")
-    persisted_database = paths.database.read_bytes() if database_payload is None else database_payload
-    persisted_vectors = paths.vectors.read_bytes() if vector_payload is None else vector_payload
-    if (hashlib.sha256(persisted_database).hexdigest() != seal["sqlite_file_sha256"]
-            or hashlib.sha256(persisted_vectors).hexdigest() != seal["vector_file_sha256"]):
+    database_sha256 = (
+        stream_file_sha256(paths.database)
+        if database_payload is None
+        else hashlib.sha256(database_payload).hexdigest()
+    )
+    vectors_sha256 = (
+        stream_file_sha256(paths.vectors)
+        if vector_payload is None
+        else hashlib.sha256(vector_payload).hexdigest()
+    )
+    if database_sha256 != seal["sqlite_file_sha256"] or vectors_sha256 != seal["vector_file_sha256"]:
         raise ValueError("VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH")
     for suffix in ("-wal", "-shm", "-journal"):
         if Path(str(paths.database) + suffix).exists():
@@ -1391,7 +1478,7 @@ def _validate_seal_payload(paths: VideoRevisionPaths, identity: VideoIdentity,
         if (type(seal.get("committed_window_count")) is not int
                 or type(seal.get("committed_vector_bytes")) is not int
                 or (seal["committed_window_count"], seal["committed_vector_bytes"]) != (rows, committed_bytes)
-                or (len(persisted_vectors) if vector_payload is not None else paths.vectors.stat().st_size) != committed_bytes
+                or (len(vector_payload) if vector_payload is not None else paths.vectors.stat().st_size) != committed_bytes
                 or committed_bytes != rows * identity.space["dimension"] * 4):
             raise ValueError("VIDEO_SEALED_STATE_MISMATCH")
         if _logical_records_sha256(db) != seal["logical_records_sha256"]:
@@ -1459,8 +1546,8 @@ def resume_video_finalization(paths: VideoRevisionPaths, identity: VideoIdentity
             "expected_coverage_sha256": identity.expected_coverage_sha256,
             "immutable_manifest_sha256": identity.immutable_manifest_sha256,
             "logical_records_sha256": logical_sha,
-            "sqlite_file_sha256": hashlib.sha256(paths.database.read_bytes()).hexdigest(),
-            "vector_file_sha256": hashlib.sha256(paths.vectors.read_bytes()).hexdigest(),
+            "sqlite_file_sha256": stream_file_sha256(paths.database),
+            "vector_file_sha256": stream_file_sha256(paths.vectors),
             "vector_dimension": identity.space["dimension"],
             "vector_dtype": identity.space["dtype"],
             "normalization_tolerance": identity.space["normalization_tolerance"],

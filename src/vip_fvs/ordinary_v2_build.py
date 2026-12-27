@@ -1415,17 +1415,21 @@ class _OrdinaryV2BuildWorkerResult:
     binding: object
 
 
+_ORDINARY_V2_VIDEO_WINDOW_BATCH_SIZE = 16
+
+
 def _build_prepared_video_revision(
     *, model_root: str | Path, direct_identity: object, profiles: Sequence[object],
     release: object, reservation: object, binding: object, expected_scope: object,
     video_spec: object, windows: Sequence[object], sentence_transformer_cls: object,
     torch_module: object, index_root: Path, test_fixture: bool,
+    window_batch_size: int = _ORDINARY_V2_VIDEO_WINDOW_BATCH_SIZE,
 ) -> _OrdinaryV2BuildWorkerResult:
     """Shared ordered persistence path; authority classification is fixed by its private caller."""
     from persistent_local_index.video_persistence import (
-        VideoBuildSpec, append_video_window, begin_video_finalization,
+        VideoBuildSpec, append_video_windows, begin_video_finalization,
         build_video_identity, open_video_revision, resume_video_finalization,
-        video_revision_paths,
+        stream_file_sha256, video_revision_paths,
     )
     from .eg2_candidate_identity import _ordinary_v2_build_test_scope, ordinary_v2_build_loader_scope
     from .eg2_model_loader import load_controlled_local_eg2_runtime
@@ -1467,6 +1471,8 @@ def _build_prepared_video_revision(
         raise OrdinaryV2BuildDenied("FIXTURE_PREPARED_FRAME_SET_MISMATCH")
     if len(windows) > expected_scope.max_encoded_inputs or expected_scope.max_model_loads != 1:
         raise OrdinaryV2BuildDenied("FIXTURE_SIGNED_BUDGET_INVALID")
+    if type(window_batch_size) is not int or window_batch_size < 1:
+        raise OrdinaryV2BuildDenied("BUILD_WINDOW_BATCH_SIZE_INVALID")
 
     started = time.monotonic()
     observed = {"rss_bytes": 0, "mps_driver_bytes": None, "temp_bytes": 0}
@@ -1551,33 +1557,46 @@ def _build_prepared_video_revision(
             )
 
         video_runtime = replace(video_runtime, video_encoder=fixture_encoder)
+    from .eg2_candidate_identity import (
+        _validate_ordinary_v2_build_binding_for_test, validate_ordinary_v2_build_binding,
+    )
+    validate_binding = (_validate_ordinary_v2_build_binding_for_test if test_fixture
+                        else validate_ordinary_v2_build_binding)
     with open_video_revision(paths, workload, create=True) as store:
-        for ordinal, window in enumerate(windows):
+        offset = 0
+        while offset < len(windows):
             sample_budget(paths)
-            from .eg2_candidate_identity import (
-                _validate_ordinary_v2_build_binding_for_test, validate_ordinary_v2_build_binding,
-            )
-            validate_binding = (_validate_ordinary_v2_build_binding_for_test if test_fixture
-                                else validate_ordinary_v2_build_binding)
             validate_binding(
                 binding, expected_digest=binding.sha256, expected_values=expected_scope.to_dict(),
                 release=release, reservation=reservation, now_utc=datetime.now(timezone.utc),
             )
-            if encoded_input_debits >= expected_scope.max_encoded_inputs:
+            remaining_budget = expected_scope.max_encoded_inputs - encoded_input_debits
+            if remaining_budget <= 0:
                 raise OrdinaryV2BuildDenied("BUILD_ENCODED_INPUT_BUDGET_EXCEEDED")
+            batch_count = min(window_batch_size, len(windows) - offset, remaining_budget)
+            window_batch = windows[offset:offset + batch_count]
             # Debit before invocation. A failed encode remains an attempted input.
-            encoded_input_debits += 1
-            batch = video_runtime.encode_video_windows((window,))
+            encoded_input_debits += len(window_batch)
+            batch = video_runtime.encode_video_windows(window_batch)
             sample_budget(paths)
             validate_binding(
                 binding, expected_digest=binding.sha256, expected_values=expected_scope.to_dict(),
                 release=release, reservation=reservation, now_utc=datetime.now(timezone.utc),
             )
-            if len(batch.receipts) != 1 or batch.vectors.shape[0] != 1:
+            if len(batch.receipts) != len(window_batch) or batch.vectors.shape[0] != len(window_batch):
                 raise OrdinaryV2BuildDenied("FIXTURE_ENCODER_RETURN_CONTRACT_INVALID")
-            expected = workload.expected_coverage[ordinal]
-            append_video_window(store, window, batch.receipts[0], expected["occurrence_bindings"], batch.vectors[0])
+            append_items = tuple(
+                (
+                    window,
+                    batch.receipts[index],
+                    workload.expected_coverage[offset + index]["occurrence_bindings"],
+                    batch.vectors[index],
+                )
+                for index, window in enumerate(window_batch)
+            )
+            append_video_windows(store, append_items)
             sample_budget(paths)
+            offset += batch_count
         sample_budget(paths)
         validate_binding(
             binding, expected_digest=binding.sha256, expected_values=expected_scope.to_dict(),
@@ -1591,10 +1610,10 @@ def _build_prepared_video_revision(
         release=release, reservation=reservation, now_utc=datetime.now(timezone.utc),
     )
     inventory = {
-        "manifest": hashlib.sha256(paths.manifest.read_bytes()).hexdigest(),
-        "database": hashlib.sha256(paths.database.read_bytes()).hexdigest(),
-        "vectors": hashlib.sha256(paths.vectors.read_bytes()).hexdigest(),
-        "seal": hashlib.sha256(paths.seal_receipt.read_bytes()).hexdigest(),
+        "manifest": stream_file_sha256(paths.manifest),
+        "database": stream_file_sha256(paths.database),
+        "vectors": stream_file_sha256(paths.vectors),
+        "seal": stream_file_sha256(paths.seal_receipt),
     }
     output_inventory_sha256 = hashlib.sha256(canonical_bytes(inventory)).hexdigest()
     reservation_raw = Path(reservation.record_path).read_bytes()
@@ -1690,6 +1709,7 @@ def _build_prepared_video_revision_for_test(
     release: object, reservation: object, binding: object, expected_scope: object,
     video_spec: object, windows: Sequence[object], sentence_transformer_cls: object,
     torch_module: object, index_root: Path,
+    window_batch_size: int = _ORDINARY_V2_VIDEO_WINDOW_BATCH_SIZE,
 ) -> OrdinaryV2BuildReceipt:
     """Private nonqualifying test seam; it cannot issue or publish admission."""
     result = _build_prepared_video_revision(
@@ -1697,6 +1717,7 @@ def _build_prepared_video_revision_for_test(
         release=release, reservation=reservation, binding=binding, expected_scope=expected_scope,
         video_spec=video_spec, windows=windows, sentence_transformer_cls=sentence_transformer_cls,
         torch_module=torch_module, index_root=index_root, test_fixture=True,
+        window_batch_size=window_batch_size,
     )
     return _publish_supervised_build_success(
         result, expected_scope=expected_scope, source_rights=release._source_rights,
