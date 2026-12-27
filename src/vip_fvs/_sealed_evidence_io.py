@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from ._preview_auth_io import (
+from ._preview_posix_io import (
     check_parent_components_no_symlink,
     read_regular_file_nofollow,
 )

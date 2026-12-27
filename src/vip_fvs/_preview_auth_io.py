@@ -1,85 +1,19 @@
-"""Hardened preview authorization loader and O_NOFOLLOW file reader."""
+"""Hardened preview authorization loader."""
 
 from __future__ import annotations
 
-import errno
 import json
-import os
 import re
-import stat
-import sys
 from pathlib import Path
 from typing import Any
 
-_DARWIN_SYSTEM_SYMLINK_ROOTS = frozenset({"etc", "tmp", "var"})
+from ._preview_posix_io import read_regular_file_nofollow
+
 _DIGEST_HEX_PATTERN = re.compile(r"[0-9a-f]{64}")
-
-
-def _is_darwin_system_root_alias(parts: tuple[str, ...]) -> bool:
-    """Allow macOS top-level /tmp, /var, /etc -> /private/... aliases only."""
-    if sys.platform != "darwin":
-        return False
-    if len(parts) < 2 or parts[0] != os.sep:
-        return False
-    if parts[1] not in _DARWIN_SYSTEM_SYMLINK_ROOTS:
-        return False
-    return os.path.islink(os.path.join(os.sep, parts[1]))
-
-
-def _assert_component_not_symlink(component_path: Path, *, label: str) -> None:
-    """Fail closed if a single parent directory component is unreadable or a symlink."""
-    try:
-        info = os.lstat(component_path)
-    except FileNotFoundError:
-        return
-    except OSError as exc:
-        raise ValueError(f"{label} parent directory is unreadable: {component_path}") from exc
-    if stat.S_ISLNK(info.st_mode):
-        raise ValueError(f"{label} must not traverse symlink directory: {component_path}")
-
-
-def check_parent_components_no_symlink(path: Path, *, label: str) -> None:
-    """Reject any symlink component along the parent directory chain."""
-    parts = path.parent.parts
-    if len(parts) <= 1:
-        return
-    start_idx = 2 if _is_darwin_system_root_alias(parts) else 1
-    cur = Path(*parts[:start_idx])
-    for comp in parts[start_idx:]:
-        cur = cur / comp
-        _assert_component_not_symlink(cur, label=label)
-
-
-def _open_nofollow_readonly(candidate: Path, *, path: Path, label: str) -> int:
-    """Open a file descriptor read-only with O_NOFOLLOW, rejecting symlinks."""
-    flags = (
-        os.O_RDONLY
-        | os.O_NOFOLLOW
-        | getattr(os, "O_CLOEXEC", 0)
-        | getattr(os, "O_NONBLOCK", 0)
-    )
-    symlink_errnos = (errno.ELOOP, getattr(errno, "EMLINK", -1))
-    try:
-        return os.open(candidate, flags)
-    except OSError as exc:
-        if exc.errno in symlink_errnos:
-            raise ValueError(f"{label} must not be a symlink: {path}") from exc
-        raise
-
-
-def read_regular_file_nofollow(path: Path, *, label: str) -> bytes:
-    """Open and read a regular non-symlink file using O_RDONLY | O_NOFOLLOW."""
-    candidate = path if path.is_absolute() else (Path.cwd() / path)
-    check_parent_components_no_symlink(candidate, label=label)
-    fd = _open_nofollow_readonly(candidate, path=path, label=label)
-    try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise ValueError(f"{label} must be a regular file: {path}")
-    except BaseException:
-        os.close(fd)
-        raise
-    with os.fdopen(fd, "rb") as stream:
-        return stream.read()
+_DIGEST_ERROR = (
+    "preview authorization record_digest must be a 64-character lowercase hex string"
+)
+_OUTPUT_ROOT_ERROR = "preview authorization output_root must be a non-empty string"
 
 
 def _extract_authorization_record(raw: Any) -> dict[str, Any]:
@@ -95,22 +29,43 @@ def _extract_authorization_record(raw: Any) -> dict[str, Any]:
 def _require_valid_digest(record: dict[str, Any]) -> str:
     """Require record_digest to be a 64-character lowercase hex string."""
     supplied = record.get("record_digest")
-    if not isinstance(supplied, str) or not _DIGEST_HEX_PATTERN.fullmatch(supplied):
-        raise ValueError(
-            "preview authorization record_digest must be a 64-character lowercase hex string"
-        )
+    if not isinstance(supplied, str):
+        raise ValueError(_DIGEST_ERROR)
+    if _DIGEST_HEX_PATTERN.fullmatch(supplied) is None:
+        raise ValueError(_DIGEST_ERROR)
     return supplied
 
 
-def _require_matching_output_root(record: dict[str, Any], *, output_root: Path) -> Path:
-    """Require explicit non-empty string output_root matching the CLI --output-root."""
+def _require_non_empty_output_root(record: dict[str, Any]) -> Path:
+    """Require explicit non-empty string output_root."""
     raw_output_root = record.get("output_root")
-    if not isinstance(raw_output_root, str) or not raw_output_root.strip():
-        raise ValueError("preview authorization output_root must be a non-empty string")
-    record_output_root = Path(raw_output_root)
+    if not isinstance(raw_output_root, str):
+        raise ValueError(_OUTPUT_ROOT_ERROR)
+    if not raw_output_root.strip():
+        raise ValueError(_OUTPUT_ROOT_ERROR)
+    return Path(raw_output_root)
+
+
+def _require_matching_output_root(record: dict[str, Any], *, output_root: Path) -> Path:
+    """Require output_root to match the CLI --output-root."""
+    record_output_root = _require_non_empty_output_root(record)
     if record_output_root != output_root:
         raise ValueError("preview authorization output root mismatch")
     return record_output_root
+
+
+def _verify_loaded_authorization(
+    loaded: Any,
+    *,
+    supplied_digest: str,
+    output_root: Path,
+) -> Any:
+    """Verify loaded authorization preserves the supplied digest and output_root."""
+    if loaded.record_digest != supplied_digest:
+        raise ValueError("preview authorization digest mismatch")
+    if loaded.output_root != output_root:
+        raise ValueError("preview authorization output root mismatch")
+    return loaded
 
 
 def load_preview_authorization(path: Path, *, output_root: Path):
@@ -122,8 +77,8 @@ def load_preview_authorization(path: Path, *, output_root: Path):
     supplied_digest = _require_valid_digest(record)
     record["output_root"] = _require_matching_output_root(record, output_root=output_root)
     loaded = PreviewAuthorization(**record)
-    if loaded.record_digest != supplied_digest:
-        raise ValueError("preview authorization digest mismatch")
-    if loaded.output_root != output_root:
-        raise ValueError("preview authorization output root mismatch")
-    return loaded
+    return _verify_loaded_authorization(
+        loaded,
+        supplied_digest=supplied_digest,
+        output_root=output_root,
+    )
