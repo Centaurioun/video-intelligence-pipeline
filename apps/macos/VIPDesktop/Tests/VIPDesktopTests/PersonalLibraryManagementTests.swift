@@ -55,6 +55,76 @@ final class PersonalLibraryManagementTests: XCTestCase {
             parentEnvironment: ["VIP_CP05_FIXTURE": "/Users/example/Movies"]))
     }
 
+    func testDevelopmentLauncherResolvesSelectedPythonEnvironmentFolder() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("vip-python-env-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bin = root.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        let executable = bin.appendingPathComponent("python3")
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: executable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+
+        var settings = BridgeStartupSettings(pythonPath: root.path, projectRoot: root.path)
+        settings.developmentRuntimeOverride = true
+        let configuration = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:])
+
+        XCTAssertEqual(configuration.executable, executable.path)
+    }
+
+    func testDevelopmentLauncherRejectsEnvironmentWithoutPythonExecutable() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("vip-python-empty-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+
+        var settings = BridgeStartupSettings(pythonPath: root.path, projectRoot: root.path)
+        settings.developmentRuntimeOverride = true
+
+        XCTAssertThrowsError(try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:]))
+    }
+
+    func testDevelopmentLauncherRejectsSearchableDirectoryNamedPython() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("vip-python-dir-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("bin/python3"),
+                                                withIntermediateDirectories: true)
+        XCTAssertThrowsError(try resolveDevelopmentPythonExecutable(root.path))
+    }
+
+    func testDevelopmentLauncherRejectsNonExecutablePythonCandidate() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("vip-python-nonexec-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bin = root.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        let candidate = bin.appendingPathComponent("python3")
+        try Data("not executable".utf8).write(to: candidate)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: candidate.path)
+
+        var settings = BridgeStartupSettings(pythonPath: root.path, projectRoot: root.path)
+        settings.developmentRuntimeOverride = true
+
+        XCTAssertThrowsError(try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:]))
+    }
+
+    func testDevelopmentLauncherRejectsPythonSymlinkOutsideSelectedEnvironment() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("vip-python-linked-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let env = root.appendingPathComponent("env", isDirectory: true)
+        let outside = root.appendingPathComponent("outside", isDirectory: true)
+        let bin = env.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        let externalPython = outside.appendingPathComponent("python3")
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: externalPython)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: externalPython.path)
+        try FileManager.default.createSymbolicLink(at: bin.appendingPathComponent("python3"),
+                                                   withDestinationURL: externalPython)
+
+        var settings = BridgeStartupSettings(pythonPath: env.path, projectRoot: env.path)
+        settings.developmentRuntimeOverride = true
+
+        XCTAssertThrowsError(try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:]))
+    }
+
     func testGeneratedSearchResponsePreservesNativePTS() throws {
         let data = Data(#"{"protocol_version":1,"request_id":"fixture","status":"OK","result":{"status":"OK","hits":[{"occurrence_id":"occ","window_fingerprint":"win","score":1.0000000238418578,"start_pts":0,"end_pts_exclusive":2,"timebase_num":1,"timebase_den":30}]}}"#.utf8)
         let reply = try JSONDecoder().decode(ManagedLibraryEnvelope.self, from: data).result

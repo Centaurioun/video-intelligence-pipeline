@@ -290,6 +290,34 @@ private func isSafeAbsoluteStartupPath(_ path: String) -> Bool {
     return !path.split(separator: "/").contains("..")
 }
 
+func resolveDevelopmentPythonExecutable(_ selectedPath: String) throws -> String {
+    let fileManager = FileManager.default
+    var isDirectory: ObjCBool = false
+    guard fileManager.fileExists(atPath: selectedPath, isDirectory: &isDirectory), isDirectory.boolValue else {
+        return selectedPath
+    }
+
+    let selectedRoot = URL(fileURLWithPath: selectedPath, isDirectory: true)
+        .standardizedFileURL.resolvingSymlinksInPath()
+    let candidates = [
+        "bin/python3", "bin/python", "bin/python3.14", "bin/python3.13",
+        "bin/python3.12", "bin/python3.11", "python3", "python",
+    ]
+    for candidate in candidates {
+        let url = selectedRoot.appendingPathComponent(candidate)
+        guard fileManager.fileExists(atPath: url.path) else { continue }
+        let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
+        let rootComponents = selectedRoot.pathComponents
+        let candidateComponents = resolved.pathComponents
+        guard candidateComponents.count > rootComponents.count,
+              Array(candidateComponents.prefix(rootComponents.count)) == rootComponents,
+              (try? fileManager.attributesOfItem(atPath: resolved.path)[.type] as? FileAttributeType) == .typeRegular,
+              fileManager.isExecutableFile(atPath: resolved.path) else { continue }
+        return resolved.path
+    }
+    throw BridgeError.invalidArguments
+}
+
 // Generated qualification is available only in debug builds.
 func generatedQualificationFixture(in environment: [String: String]) -> String? {
     #if DEBUG
@@ -436,6 +464,7 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
            !settings.pythonPath.hasPrefix(Bundle.main.bundlePath + "/") {
             executable = bundledPython
         }
+        executable = try resolveDevelopmentPythonExecutable(executable)
         if let fixture = generatedQualificationFixture(in: parentEnvironment) {
             guard fixture.range(of: #"^/private/tmp/vip-generated-[a-z0-9]+$"#, options: .regularExpression) != nil,
                   settings.indexRoot.isEmpty, settings.manifestPath.isEmpty else { throw BridgeError.invalidArguments }
