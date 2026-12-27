@@ -46,7 +46,8 @@ class _BoundClient:
         return [self._vector]
 
 
-def _make_window_entry(row: int, window_fp: str, occ: str, srev: str, rel_path: str):
+def _make_window_entry(row: int, spec: tuple[list[float], str, str, str, str]):
+    _, window_fp, occ, srev, rel_path = spec
     inv = {
         "occurrence_id": occ,
         "source_revision_id": srev,
@@ -83,7 +84,7 @@ def _build_boundary_tie_fixture():
         ([0.0, 1.0], "wf-low-3", "occ-low-3", "srev-l-3", "low_3.mp4"),
     ]
     vectors = [vec for vec, *_ in specs]
-    pairs = [_make_window_entry(row, wf, occ, srev, rel) for row, (_, wf, occ, srev, rel) in enumerate(specs)]
+    pairs = [_make_window_entry(row, spec) for row, spec in enumerate(specs)]
     matrix = np.asarray(vectors, dtype="<f4")
     matrix.setflags(write=False)
     identity = SimpleNamespace(
