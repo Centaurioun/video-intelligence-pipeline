@@ -3,7 +3,7 @@
 **Campaign:** `VIP-CODEX-PRODUCT-COMPLETION-02`
 **Ruling:** RUL-014, authorized packets R08-A / R08-B / R08-C
 **Evaluated executable candidate:** `38b2e5b71f5f95cff3d850cf1c9b81d08d88b29b` (`89b5717d75b96626d2c55eb422347abd1e543fc0`)
-**Evidence workspace:** `/Users/yusuf/.codex/worktrees/vip-product-completion-02-r01/video-intelligence-pipeline`
+**Evidence basis:** bounded generated/headless checks and the reviewed prior native Workspace evidence cited below.
 
 This reconciles the seven VIP-FIN-26 rows named in RUL-014 against the current candidate and focused generated evidence. It does not close operational, real-model, real-corpus or product-wide acceptance.
 
