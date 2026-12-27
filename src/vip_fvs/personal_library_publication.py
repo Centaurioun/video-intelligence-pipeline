@@ -52,26 +52,83 @@ def _evict_superseded_generations(index_key: str, library_id: str, keep_digest: 
         _GENERATION_CACHE.pop(key, None)
 
 
-def _enforce_generation_cache_limits(*, protect_key: tuple[str, str, str] | None = None) -> None:
-    max_entries = max(1, int(_GENERATION_CACHE_MAX_ENTRIES))
+def _select_cache_victim(
+    protect_key: tuple[str, str, str] | None,
+    *,
+    require_matrix: bool = False,
+) -> tuple[str, str, str] | None:
+    for key, entry in _GENERATION_CACHE.items():
+        if key == protect_key:
+            continue
+        if require_matrix and entry.get("matrix") is None:
+            continue
+        return key
+    return None
+
+
+def _drop_protected_matrix(protect_key: tuple[str, str, str] | None) -> None:
+    if protect_key is not None and protect_key in _GENERATION_CACHE:
+        _GENERATION_CACHE[protect_key]["matrix"] = None
+
+
+def _evict_excess_cache_entries(
+    max_entries: int,
+    protect_key: tuple[str, str, str] | None,
+) -> None:
     while len(_GENERATION_CACHE) > max_entries:
-        victim = next((key for key in _GENERATION_CACHE if key != protect_key), None)
+        victim = _select_cache_victim(protect_key)
         if victim is None:
             victim = next(iter(_GENERATION_CACHE))
         _GENERATION_CACHE.pop(victim, None)
-    max_bytes = max(0, int(_GENERATION_CACHE_MAX_MATRIX_BYTES))
+
+
+def _evict_excess_matrix_bytes(
+    max_bytes: int,
+    protect_key: tuple[str, str, str] | None,
+) -> None:
     while _cache_total_matrix_bytes() > max_bytes:
-        victim = next(
-            (key for key, entry in _GENERATION_CACHE.items()
-             if key != protect_key and entry.get("matrix") is not None),
-            None,
-        )
-        if victim is not None:
-            _GENERATION_CACHE.pop(victim, None)
-            continue
-        if protect_key is not None and protect_key in _GENERATION_CACHE:
-            _GENERATION_CACHE[protect_key]["matrix"] = None
-        break
+        victim = _select_cache_victim(protect_key, require_matrix=True)
+        if victim is None:
+            _drop_protected_matrix(protect_key)
+            return
+        _GENERATION_CACHE.pop(victim, None)
+
+
+def _enforce_generation_cache_limits(*, protect_key: tuple[str, str, str] | None = None) -> None:
+    _evict_excess_cache_entries(max(1, int(_GENERATION_CACHE_MAX_ENTRIES)), protect_key)
+    _evict_excess_matrix_bytes(max(0, int(_GENERATION_CACHE_MAX_MATRIX_BYTES)), protect_key)
+
+
+def _open_artifact_leaf_fd(root_fd: int, relative_path: str) -> int:
+    parts = relative_path.split("/")
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    leaf_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    parent_fd = os.dup(root_fd)
+    try:
+        for component in parts[:-1]:
+            child_fd = os.open(component, dir_flags, dir_fd=parent_fd)
+            os.close(parent_fd)
+            parent_fd = child_fd
+        return os.open(parts[-1], leaf_flags, dir_fd=parent_fd)
+    finally:
+        os.close(parent_fd)
+
+
+def _stream_fd_sha256(fd: int, max_artifact_bytes: int) -> tuple[str, int]:
+    digest = hashlib.sha256()
+    total = 0
+    while True:
+        block = os.read(fd, min(1024 * 1024, max_artifact_bytes + 1 - total))
+        if not block:
+            return digest.hexdigest(), total
+        total += len(block)
+        if total > max_artifact_bytes:
+            raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
+        digest.update(block)
+
+
+def _stat_signature(meta: os.stat_result) -> tuple[int, int, int, int, int]:
+    return (meta.st_dev, meta.st_ino, meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns)
 
 
 def _hash_artifact_streaming(
@@ -80,48 +137,22 @@ def _hash_artifact_streaming(
     *,
     max_artifact_bytes: int = 1_000_000_000,
 ) -> tuple[str, int, tuple[int, int, int, int, int]]:
-    parts = relative_path.split("/")
-    parent_fd = os.dup(root_fd)
+    fd = _open_artifact_leaf_fd(root_fd, relative_path)
     try:
-        for component in parts[:-1]:
-            child_fd = os.open(
-                component,
-                os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
-                dir_fd=parent_fd,
-            )
-            os.close(parent_fd)
-            parent_fd = child_fd
-        fd = os.open(
-            parts[-1],
-            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
-            dir_fd=parent_fd,
-        )
-        try:
-            before = os.fstat(fd)
-            if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
-                raise ValueError("PUBLICATION_METADATA")
-            if before.st_size > max_artifact_bytes:
-                raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
-            digest = hashlib.sha256()
-            total = 0
-            while True:
-                block = os.read(fd, min(1024 * 1024, max_artifact_bytes + 1 - total))
-                if not block:
-                    break
-                total += len(block)
-                if total > max_artifact_bytes:
-                    raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
-                digest.update(block)
-            after = os.fstat(fd)
-            before_sig = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
-            after_sig = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
-            if before_sig != after_sig or total != before.st_size:
-                raise ValueError("LIBRARY_GENERATION_ARTIFACT_CHANGED_DURING_READ")
-            return digest.hexdigest(), total, after_sig
-        finally:
-            os.close(fd)
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
+            raise ValueError("PUBLICATION_METADATA")
+        if before.st_size > max_artifact_bytes:
+            raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
+        sha256_hex, total = _stream_fd_sha256(fd, max_artifact_bytes)
+        after = os.fstat(fd)
+        before_sig = _stat_signature(before)
+        after_sig = _stat_signature(after)
+        if before_sig != after_sig or total != before.st_size:
+            raise ValueError("LIBRARY_GENERATION_ARTIFACT_CHANGED_DURING_READ")
+        return sha256_hex, total, after_sig
     finally:
-        os.close(parent_fd)
+        os.close(fd)
 
 
 def _job_and_checkpoint_refs(jobs, job_id):
@@ -250,38 +281,59 @@ def _generation(index, snapshot, generation, revision, job_id):
     return manifest, identity
 
 
+def _resolve_load_digest(directory, digest):
+    if digest is None:
+        current_stat = _fstat_tuple(directory / "current")
+        return _current(directory), current_stat, True
+    return _digest(digest), None, False
+
+
+def _cached_generation_matches_disk(cached, directory, record_path, current_stat) -> bool:
+    cached_current = cached["current_stat"]
+    if current_stat is not None and cached_current is not None and current_stat != cached_current:
+        return False
+    if _fstat_tuple(record_path) != cached["record_stat"]:
+        return False
+    return all(
+        _fstat_tuple(directory.parent / a.relative_path) == cached["artifact_stats"][a.kind]
+        for a in cached["manifest"].artifacts
+    )
+
+
+def _lookup_cached_generation(cache_key, directory, record_path, current_stat, *, from_current: bool):
+    with _GENERATION_CACHE_LOCK:
+        cached = _GENERATION_CACHE.get(cache_key)
+        if cached is None:
+            return None
+        try:
+            if not _cached_generation_matches_disk(cached, directory, record_path, current_stat):
+                return None
+        except (OSError, ValueError, KeyError):
+            return None
+        _GENERATION_CACHE.move_to_end(cache_key)
+        if from_current:
+            _evict_superseded_generations(cache_key[0], cache_key[1], cache_key[2])
+        return cached["manifest"], cached["identity"], cached["job_id"], cached["snapshot"]
+
+
+def _store_cached_generation(cache_key, entry: dict[str, Any], *, from_current: bool) -> None:
+    with _GENERATION_CACHE_LOCK:
+        _GENERATION_CACHE[cache_key] = entry
+        _GENERATION_CACHE.move_to_end(cache_key)
+        if from_current:
+            _evict_superseded_generations(cache_key[0], cache_key[1], cache_key[2])
+        _enforce_generation_cache_limits(protect_key=cache_key)
+
+
 def _load_with_snapshot(index, library_id, digest=None):
     """Readers pin one pointer value and revalidate without touching source media."""
     directory = _directory(index, library_id)
-    current_stat = None
-    from_current = digest is None
-    if from_current:
-        current_path = directory / "current"
-        current_stat = _fstat_tuple(current_path)
-        digest = _current(directory)
-    else:
-        digest = _digest(digest)
-    index_key = str(index.resolve())
-    cache_key = (index_key, library_id, digest)
+    digest, current_stat, from_current = _resolve_load_digest(directory, digest)
+    cache_key = (str(index.resolve()), library_id, digest)
     record_path = directory / digest
-    with _GENERATION_CACHE_LOCK:
-        cached = _GENERATION_CACHE.get(cache_key)
-        if cached is not None:
-            try:
-                cur_ok = (current_stat is None or cached["current_stat"] is None
-                          or current_stat == cached["current_stat"])
-                rec_ok = _fstat_tuple(record_path) == cached["record_stat"]
-                arts_ok = all(
-                    _fstat_tuple(directory.parent / a.relative_path) == cached["artifact_stats"][a.kind]
-                    for a in cached["manifest"].artifacts
-                )
-                if cur_ok and rec_ok and arts_ok:
-                    _GENERATION_CACHE.move_to_end(cache_key)
-                    if from_current:
-                        _evict_superseded_generations(index_key, library_id, digest)
-                    return cached["manifest"], cached["identity"], cached["job_id"], cached["snapshot"]
-            except (OSError, ValueError, KeyError):
-                pass
+    hit = _lookup_cached_generation(cache_key, directory, record_path, current_stat, from_current=from_current)
+    if hit is not None:
+        return hit
     record_stat = _fstat_tuple(record_path)
     raw = _read(record_path)
     record = json.loads(raw)
@@ -300,8 +352,9 @@ def _load_with_snapshot(index, library_id, digest=None):
         a.kind: _fstat_tuple(directory.parent / a.relative_path)
         for a in manifest.artifacts
     }
-    with _GENERATION_CACHE_LOCK:
-        _GENERATION_CACHE[cache_key] = {
+    _store_cached_generation(
+        cache_key,
+        {
             "manifest": manifest,
             "identity": identity,
             "job_id": record["job_id"],
@@ -310,11 +363,9 @@ def _load_with_snapshot(index, library_id, digest=None):
             "record_stat": record_stat,
             "artifact_stats": artifact_stats,
             "matrix": None,
-        }
-        _GENERATION_CACHE.move_to_end(cache_key)
-        if from_current:
-            _evict_superseded_generations(index_key, library_id, digest)
-        _enforce_generation_cache_limits(protect_key=cache_key)
+        },
+        from_current=from_current,
+    )
     return manifest, identity, record["job_id"], snapshot
 
 
@@ -389,35 +440,49 @@ def publish(index, root, inventory, jobs, job_id, identity, *, expected_current)
         return manifest
 
 
+def _lookup_cached_matrix(cache_key, vec_path):
+    with _GENERATION_CACHE_LOCK:
+        cached = _GENERATION_CACHE.get(cache_key)
+        if cached is None or cached["matrix"] is None:
+            return None
+        try:
+            if _fstat_tuple(vec_path) != cached["artifact_stats"]["vectors"]:
+                return None
+        except (OSError, ValueError, KeyError):
+            return None
+        _GENERATION_CACHE.move_to_end(cache_key)
+        return cached["matrix"]
+
+
+def _store_cached_matrix(cache_key, matrix) -> None:
+    max_bytes = max(0, int(_GENERATION_CACHE_MAX_MATRIX_BYTES))
+    with _GENERATION_CACHE_LOCK:
+        cached = _GENERATION_CACHE.get(cache_key)
+        if cached is None:
+            return
+        if matrix.nbytes > max_bytes:
+            cached["matrix"] = None
+            return
+        cached["matrix"] = matrix
+        _GENERATION_CACHE.move_to_end(cache_key)
+        _enforce_generation_cache_limits(protect_key=cache_key)
+
+
 def _matrix(index, manifest, identity):
     import numpy as np
 
     artifact = next(a for a in manifest.artifacts if a.kind == "vectors")
     vec_path = index.resolve() / artifact.relative_path
     cache_key = (str(index.resolve()), manifest.library_id, manifest.sha256)
-    with _GENERATION_CACHE_LOCK:
-        cached = _GENERATION_CACHE.get(cache_key)
-        if cached is not None and cached["matrix"] is not None:
-            try:
-                if _fstat_tuple(vec_path) == cached["artifact_stats"]["vectors"]:
-                    _GENERATION_CACHE.move_to_end(cache_key)
-                    return cached["matrix"]
-            except (OSError, ValueError, KeyError):
-                pass
+    cached_matrix = _lookup_cached_matrix(cache_key, vec_path)
+    if cached_matrix is not None:
+        return cached_matrix
     raw = _read(vec_path, 1_000_000_000)
     if hashlib.sha256(raw).hexdigest() != artifact.sha256:
         raise ValueError("VECTOR_CHANGED")
     matrix = np.frombuffer(raw, dtype="<f4").reshape(len(identity.expected_coverage), -1).copy()
     matrix.setflags(write=False)
-    with _GENERATION_CACHE_LOCK:
-        cached = _GENERATION_CACHE.get(cache_key)
-        if cached is not None:
-            if matrix.nbytes <= max(0, int(_GENERATION_CACHE_MAX_MATRIX_BYTES)):
-                cached["matrix"] = matrix
-                _GENERATION_CACHE.move_to_end(cache_key)
-                _enforce_generation_cache_limits(protect_key=cache_key)
-            else:
-                cached["matrix"] = None
+    _store_cached_matrix(cache_key, matrix)
     return matrix
 
 
@@ -576,6 +641,61 @@ def _score_search_vectors(query_batch, matrix, binding):
     return [max(-1.0, min(1.0, score)) for score, _ordinal in scored]
 
 
+def _select_candidate_rows(scores, expected_coverage, top_k):
+    import numpy as np
+
+    scores_arr = np.asarray(scores, dtype=np.float64)
+    total_rows = len(scores_arr)
+    if total_rows <= top_k:
+        return range(total_rows)
+    threshold = float(np.partition(scores_arr, total_rows - top_k)[total_rows - top_k])
+    candidate_rows = np.flatnonzero(scores_arr >= threshold).tolist()
+    if sum(len(expected_coverage[r]["occurrence_bindings"]) for r in candidate_rows) < top_k:
+        return range(total_rows)
+    return candidate_rows
+
+
+def _iter_candidate_keys(scores, expected_coverage, candidate_rows):
+    for row in candidate_rows:
+        window = expected_coverage[row]
+        neg_score = -float(scores[row])
+        window_fp = window["window_fingerprint"]
+        for binding_idx, occ_binding in enumerate(window["occurrence_bindings"]):
+            yield (
+                neg_score,
+                window_fp,
+                occ_binding["occurrence_id"],
+                occ_binding["source_revision_id"],
+                row,
+                binding_idx,
+            )
+
+
+def _build_search_hit(rank, score, identity, window, occ_id, src_rev_id, row, inventory_by_occ):
+    inv = inventory_by_occ.get(occ_id, {})
+    return {
+        "rank": rank,
+        "score": float(score),
+        "generation_id": identity.video_generation_id,
+        "revision_id": identity.video_revision_id,
+        "video_space_id": identity.video_space_id,
+        "window_fingerprint": window["window_fingerprint"],
+        "expected_ordinal": window.get("expected_ordinal", row),
+        "vector_row_id": row,
+        "stream_index": window["stream_index"],
+        "start_pts": window["start_pts"],
+        "end_pts_exclusive": window["end_pts_exclusive"],
+        "timebase_num": window["timebase_num"],
+        "timebase_den": window["timebase_den"],
+        "occurrence_id": occ_id,
+        "source_revision_id": src_rev_id,
+        "relative_path": inv.get("relative_path", ""),
+        "source_sha256": inv.get("source_sha256", ""),
+        "evidence_class": "MATCHED",
+        "binding_eligible": False,
+    }
+
+
 def search(index, library_id, jobs, client, query, *, top_k):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
     validate_library_query(query, top_k)
@@ -585,71 +705,25 @@ def search(index, library_id, jobs, client, query, *, top_k):
     matrix = _matrix(index, manifest, identity)
     scores = _score_search_vectors(client.embed_texts([query], timeout=10), matrix, binding)
     inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
-    import numpy as np
-
-    scores_arr = np.asarray(scores, dtype=np.float64)
-    total_rows = len(scores_arr)
-    if total_rows > top_k:
-        threshold = float(np.partition(scores_arr, total_rows - top_k)[total_rows - top_k])
-        candidate_rows = np.flatnonzero(scores_arr >= threshold).tolist()
-        if sum(len(identity.expected_coverage[r]["occurrence_bindings"]) for r in candidate_rows) < top_k:
-            candidate_rows = range(total_rows)
-    else:
-        candidate_rows = range(total_rows)
-
-    def _candidate_keys():
-        for row in candidate_rows:
-            window = identity.expected_coverage[row]
-            score_val = float(scores[row])
-            window_fp = window["window_fingerprint"]
-            for binding_idx, occ_binding in enumerate(window["occurrence_bindings"]):
-                yield (
-                    -score_val,
-                    window_fp,
-                    occ_binding["occurrence_id"],
-                    occ_binding["source_revision_id"],
-                    row,
-                    binding_idx,
-                )
-
-    selected = heapq.nsmallest(top_k, _candidate_keys())
-    hits = []
-    for rank, (neg_score, window_fp, occ_id, src_rev_id, row, _binding_idx) in enumerate(selected, start=1):
-        window = identity.expected_coverage[row]
-        inv = inventory_by_occ.get(occ_id, {})
-        hits.append({
-            "rank": rank,
-            "score": float(scores[row]),
-            "generation_id": identity.video_generation_id,
-            "revision_id": identity.video_revision_id,
-            "video_space_id": identity.video_space_id,
-            "window_fingerprint": window_fp,
-            "expected_ordinal": window.get("expected_ordinal", row),
-            "vector_row_id": row,
-            "stream_index": window["stream_index"],
-            "start_pts": window["start_pts"],
-            "end_pts_exclusive": window["end_pts_exclusive"],
-            "timebase_num": window["timebase_num"],
-            "timebase_den": window["timebase_den"],
-            "occurrence_id": occ_id,
-            "source_revision_id": src_rev_id,
-            "relative_path": inv.get("relative_path", ""),
-            "source_sha256": inv.get("source_sha256", ""),
-            "evidence_class": "MATCHED",
-            "binding_eligible": False,
-        })
+    candidate_rows = _select_candidate_rows(scores, identity.expected_coverage, top_k)
+    selected = heapq.nsmallest(top_k, _iter_candidate_keys(scores, identity.expected_coverage, candidate_rows))
+    hits = [
+        _build_search_hit(
+            rank, scores[row], identity, identity.expected_coverage[row],
+            occ_id, src_rev_id, row, inventory_by_occ,
+        )
+        for rank, (_neg, _fp, occ_id, src_rev_id, row, _bidx) in enumerate(selected, start=1)
+    ]
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
-    query_id = f"q-{query_sha256[:16]}"
-    compatibility_sha256 = compatibility_digest(identity)
     return dict(
         generation=manifest.sha256,
         generation_id=identity.video_generation_id,
         revision_id=identity.video_revision_id,
         library_id=library_id,
-        query_id=query_id,
+        query_id=f"q-{query_sha256[:16]}",
         query_sha256=query_sha256,
         snapshot_sha256=manifest.sha256,
-        compatibility_sha256=compatibility_sha256,
+        compatibility_sha256=compatibility_digest(identity),
         coverage=manifest.coverage_state,
         excluded=len(manifest.excluded_occurrences),
         hits=hits,

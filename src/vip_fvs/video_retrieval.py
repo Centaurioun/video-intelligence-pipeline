@@ -248,6 +248,15 @@ def _valid_unit_norm(vector64: np.ndarray, tolerance: float) -> bool:
     return math.isfinite(norm) and norm != 0.0 and abs(norm - 1.0) <= tolerance
 
 
+def _valid_unit_norms(chunk64: np.ndarray, tolerance: float) -> bool:
+    norms = np.linalg.norm(chunk64, axis=1)
+    if not np.isfinite(norms).all():
+        return False
+    if not np.all(norms != 0.0):
+        return False
+    return bool(np.all(np.abs(norms - 1.0) <= tolerance))
+
+
 _SCORE_CHUNK_ROWS = 2048
 
 
@@ -277,9 +286,7 @@ def score_video_window_vectors(
     total_rows = len(window_vectors)
     for start in range(0, total_rows, _SCORE_CHUNK_ROWS):
         chunk64 = np.asarray(window_vectors[start:start + _SCORE_CHUNK_ROWS], dtype=np.float64)
-        norms = np.linalg.norm(chunk64, axis=1)
-        if not (np.isfinite(norms).all() and np.all(norms != 0.0)
-                and np.all(np.abs(norms - 1.0) <= tolerance)):
+        if not _valid_unit_norms(chunk64, tolerance):
             raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
         scores = np.sum(chunk64 * query64, axis=1, dtype=np.float64)
         if not np.isfinite(scores).all():
