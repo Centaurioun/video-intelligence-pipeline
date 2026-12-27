@@ -46,8 +46,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -201,6 +202,7 @@ class D2FieldSpec:
     state_rule: str
     validator: str
     observation_only: bool = False
+    required_artifacts: tuple[str, ...] = ()
 
 
 def _field(field_id, ordinal, domain, title, authority, evidence, ruling,
@@ -224,10 +226,13 @@ _OBSERVATION = RULE_OBSERVATION
 _EVIDENCE = RULE_EVIDENCE
 
 D2_FIELDS: tuple[D2FieldSpec, ...] = (
-    _field("G0-D2-01", 1, "B.1", "Authorized corpus designation (60-120 min, >=3 sessions, >=6 revisions, family coverage)",
-           _CHECKLIST + " B.1; docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md (Owner corpus approval)",
-           "Text session/revision duration/split/family table plus its recorded digest",
-           "", _EVIDENCE, "corpus_designation"),
+    replace(
+        _field("G0-D2-01", 1, "B.1", "Authorized corpus designation (60-120 min, >=3 sessions, >=6 revisions, family coverage)",
+               _CHECKLIST + " B.1; docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md (Owner corpus approval)",
+               "Text session/revision duration/split/family table plus its recorded digest",
+               "", _EVIDENCE, "corpus_designation"),
+        required_artifacts=("corpus-designation.json",),
+    ),
     _field("G0-D2-02", 2, "B.1", "Rights/ownership basis and attesting authority",
            _CHECKLIST + " B.1; readiness report 5.1 D2-A2 (no accepted rights-basis format)",
            "Signed rights/ownership statement naming authority, scope and constraints",
@@ -260,26 +265,38 @@ D2_FIELDS: tuple[D2FieldSpec, ...] = (
            _CHECKLIST + " B.1; readiness report section 3 (inventory requires separate D-3 grant)",
            "D-3 source inventory plus frozen split table",
            "R-14/D-3-AUTH-1", _RULING),
-    _field("G0-D2-10", 10, "B.2", "24 positive editor queries, 6 per family",
-           _CHECKLIST + " B.2; src/gate0/execution.py load_editor_queries + labels.build_queries",
-           "Canonical editor-queries artifact passing the existing loaders (24 positives, 6 per family)",
-           "", _EVIDENCE, "editor_query_matrix"),
-    _field("G0-D2-11", 11, "B.2", "8 plausible-absent editor queries",
-           _CHECKLIST + " B.2; src/gate0/labels.py PRESENCE/absent cardinality",
-           "Canonical editor-queries artifact with exactly 8 EVALUATION ABSENT rows",
-           "", _EVIDENCE, "editor_query_absent"),
-    _field("G0-D2-12", 12, "B.2", "8 development queries distinct from evaluation",
-           _CHECKLIST + " B.2; src/gate0/labels.py development cardinality",
-           "Canonical editor-queries artifact with exactly 8 DEVELOPMENT rows disjoint from EVALUATION",
-           "", _EVIDENCE, "editor_query_development"),
+    replace(
+        _field("G0-D2-10", 10, "B.2", "24 positive editor queries, 6 per family",
+               _CHECKLIST + " B.2; src/gate0/execution.py load_editor_queries + labels.build_queries",
+               "Canonical editor-queries artifact passing the existing loaders (24 positives, 6 per family)",
+               "", _EVIDENCE, "editor_query_matrix"),
+        required_artifacts=("editor-queries.json",),
+    ),
+    replace(
+        _field("G0-D2-11", 11, "B.2", "8 plausible-absent editor queries",
+               _CHECKLIST + " B.2; src/gate0/labels.py PRESENCE/absent cardinality",
+               "Canonical editor-queries artifact with exactly 8 EVALUATION ABSENT rows",
+               "", _EVIDENCE, "editor_query_absent"),
+        required_artifacts=("editor-queries.json",),
+    ),
+    replace(
+        _field("G0-D2-12", 12, "B.2", "8 development queries distinct from evaluation",
+               _CHECKLIST + " B.2; src/gate0/labels.py development cardinality",
+               "Canonical editor-queries artifact with exactly 8 DEVELOPMENT rows disjoint from EVALUATION",
+               "", _EVIDENCE, "editor_query_development"),
+        required_artifacts=("editor-queries.json",),
+    ),
     _field("G0-D2-13", 13, "B.2", "Frozen query/split/gold/rubric/reviewer/config/threshold digests",
            _CHECKLIST + " B.2; readiness report 2.2 (no freeze-approval format or config anchor)",
            "Approved freeze record anchored to an approved canonical config digest",
            "R-11", _RULING),
-    _field("G0-D2-14", 14, "B.3", "Two named reviewers",
-           _CHECKLIST + " B.3; config/gate0/default.json policy.reviewer_ids; reviewer envelope two-identity rule",
-           "Reviewer appointment artifact naming exactly two distinct opaque reviewer ids",
-           "", _EVIDENCE, "reviewer_appointment"),
+    replace(
+        _field("G0-D2-14", 14, "B.3", "Two named reviewers",
+               _CHECKLIST + " B.3; config/gate0/default.json policy.reviewer_ids; reviewer envelope two-identity rule",
+               "Reviewer appointment artifact naming exactly two distinct opaque reviewer ids",
+               "", _EVIDENCE, "reviewer_appointment"),
+        required_artifacts=("reviewers.json",),
+    ),
     _field("G0-D2-15", 15, "B.3", "Reviewer independence criteria and declaration",
            _CHECKLIST + " B.3; readiness report ruling queue R-01",
            "Independence declaration per reviewer under a defined criteria set",
@@ -288,10 +305,13 @@ D2_FIELDS: tuple[D2FieldSpec, ...] = (
            _CHECKLIST + " B.3; no adjudication schema field exists",
            "Adjudicator appointment plus provenance/procedure record",
            "R-02", _RULING),
-    _field("G0-D2-17", 17, "B.3", "Blinding values, token map and access scope",
-           _CHECKLIST + " B.3; config/gate0/default.json blinding.token_map",
-           "Two blind arm tokens mapped to two distinct arm ids with visible/hidden field scope",
-           "", _EVIDENCE, "blinding_declaration"),
+    replace(
+        _field("G0-D2-17", 17, "B.3", "Blinding values, token map and access scope",
+               _CHECKLIST + " B.3; config/gate0/default.json blinding.token_map",
+               "Two blind arm tokens mapped to two distinct arm ids with visible/hidden field scope",
+               "", _EVIDENCE, "blinding_declaration"),
+        required_artifacts=("blinding.json",),
+    ),
     _field("G0-D2-18", 18, "B.3", "Two-reviewer full-corpus catalog grades 0/1/2 with interval uncertainty",
            _CHECKLIST + " B.3; requires real reviewer media access (D-3-AUTH-2)",
            "Authentic two-reviewer graded catalog under a frozen label version",
@@ -324,10 +344,13 @@ D2_FIELDS: tuple[D2FieldSpec, ...] = (
            _CHECKLIST + " B.5; D-3 remains NOT_AUTHORIZED (no artifact format exists)",
            "A separately granted D-3 execution authorization record",
            "R-10/D-3-AUTH-3", _RULING),
-    _field("G0-D2-26", 26, "B.5", "gate_owner_id bound and equal across config and manifest",
-           _CHECKLIST + " B.5; config/gate0/default.json carries the placeholder gate0-owner",
-           "Owner-binding artifact with equal, non-placeholder config and manifest gate_owner_id",
-           "", _EVIDENCE, "owner_binding"),
+    replace(
+        _field("G0-D2-26", 26, "B.5", "gate_owner_id bound and equal across config and manifest",
+               _CHECKLIST + " B.5; config/gate0/default.json carries the placeholder gate0-owner",
+               "Owner-binding artifact with equal, non-placeholder config and manifest gate_owner_id",
+               "", _EVIDENCE, "owner_binding"),
+        required_artifacts=("owner-binding.json",),
+    ),
     _field("G0-D2-27", 27, "B.5", "Post-run Owner acceptance and signed promotion record",
            _CHECKLIST + " B.5; promotion/acceptance record format undefined",
            "Signed post-run Owner acceptance/promotion record",
@@ -521,10 +544,13 @@ class D2Package:
     def artifact_path(self, name: str) -> Path:
         """Resolve a package-relative artifact, refusing any escape or symlink.
 
-        The resolved real path must stay inside the package directory, so a
+        Only filenames registered in ``self.artifact_names`` may be resolved,
+        and the resolved real path must stay inside the package directory so a
         symlinked artifact cannot be followed outside it.
         """
 
+        if name not in self.artifact_names:
+            raise D2IntakeError(D2_REASON_ARTIFACT_MISSING, name)
         root = self.package_dir.resolve()
         try:
             resolved = (self.package_dir / name).resolve(strict=True)
@@ -539,6 +565,8 @@ class D2Package:
         return resolved
 
     def artifact_json(self, name: str) -> Mapping[str, Any]:
+        if name not in self.artifact_names:
+            raise D2IntakeError(D2_REASON_ARTIFACT_MISSING, name)
         path = self.artifact_path(name)
         try:
             text = path.read_text(encoding="utf-8")
@@ -570,6 +598,66 @@ _EVIDENCE_KEYS = frozenset({"artifact", "digest"})
 _SUSPICIOUS_KEY_FRAGMENTS = ("authoriz", "grant", "approv", "frozen", "d3_")
 
 
+def _resolve_package_root(package_dir: str | Path) -> Path:
+    """Resolve package_dir and require an existing directory."""
+
+    try:
+        root = Path(package_dir).resolve(strict=True)
+    except FileNotFoundError as exc:
+        raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(package_dir)) from exc
+    except OSError as exc:
+        raise D2IntakeError("D2_PACKAGE_INVALID", f"{package_dir}: {exc}") from exc
+    if not root.is_dir():
+        raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(root))
+    return root
+
+
+def _resolve_package_manifest(package_dir: str | Path) -> tuple[Path, Path]:
+    """Resolve package_dir and d2-package.json while enforcing symlink containment."""
+
+    root = _resolve_package_root(package_dir)
+    raw_manifest = root / D2_PACKAGE_FILE
+    try:
+        manifest_path = raw_manifest.resolve(strict=True)
+    except FileNotFoundError as exc:
+        if raw_manifest.is_symlink() and not raw_manifest.resolve(strict=False).is_relative_to(root):
+            raise D2IntakeError("D2_PACKAGE_PATH_ESCAPE", str(raw_manifest)) from exc
+        raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(raw_manifest)) from exc
+    except OSError as exc:
+        raise D2IntakeError("D2_PACKAGE_INVALID", f"{raw_manifest}: {exc}") from exc
+    if not manifest_path.is_relative_to(root):
+        raise D2IntakeError("D2_PACKAGE_PATH_ESCAPE", str(manifest_path))
+    if not manifest_path.is_file():
+        raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(manifest_path))
+    return root, manifest_path
+
+
+def _reject_unexpected_json_files(root: Path, allowed: frozenset[str]) -> None:
+    """Refuse any .json file in package_dir not declared by the manifest."""
+
+    stack: list[Path] = [root]
+    while stack:
+        current = stack.pop()
+        with os.scandir(current) as entries:
+            ordered = sorted(entries, key=lambda item: item.name)
+        for entry in ordered:
+            if entry.is_dir(follow_symlinks=False):
+                stack.append(Path(entry.path))
+                continue
+            if Path(entry.name).suffix.lower() != ".json":
+                continue
+            rel_path = Path(entry.path).relative_to(root).as_posix()
+            if rel_path not in allowed:
+                raise D2IntakeError("D2_PACKAGE_UNEXPECTED_FILE", rel_path)
+
+
+def _reraise_unless_missing(exc: D2IntakeError) -> None:
+    """Propagate fatal package/artifact errors; only missing artifacts degrade to PENDING."""
+
+    if exc.reason != D2_REASON_ARTIFACT_MISSING:
+        raise exc
+
+
 def load_d2_package(package_dir: str | Path) -> D2Package:
     """Load and lexically validate a D-2 intake package directory.
 
@@ -577,12 +665,7 @@ def load_d2_package(package_dir: str | Path) -> D2Package:
     resolved.  Malformed packages are refused with :class:`D2IntakeError`.
     """
 
-    root = Path(package_dir)
-    if not root.is_dir():
-        raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(root))
-    manifest_path = root / D2_PACKAGE_FILE
-    if not manifest_path.is_file():
-        raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(manifest_path))
+    root, manifest_path = _resolve_package_manifest(package_dir)
 
     document = _load_strict_json(manifest_path)
     unknown = set(document) - _ALLOWED_PACKAGE_KEYS
@@ -685,6 +768,10 @@ def load_d2_package(package_dir: str | Path) -> D2Package:
         field_records=records,
         artifact_names=tuple(sorted(artifact_names)),
     )
+    _reject_unexpected_json_files(
+        root,
+        frozenset((D2_PACKAGE_FILE, *package.artifact_names)),
+    )
     # Pre-load every referenced artifact so a D-3 grant, absolute root, media
     # path, symlink escape or malformed artifact refuses the whole package
     # (exit 2) instead of only degrading one row to PENDING.  A *missing*
@@ -731,6 +818,7 @@ def _check_corpus_designation(package: D2Package):
     try:
         document = package.artifact_json("corpus-designation.json")
     except D2IntakeError as exc:
+        _reraise_unless_missing(exc)
         return _fail(exc.reason)
     sessions = document.get("sessions")
     revisions = document.get("revisions")
@@ -786,8 +874,8 @@ def _check_corpus_designation(package: D2Package):
 
 
 def _load_query_matrix(package: D2Package):
-    path = package.artifact_path("editor-queries.json")
     try:
+        path = package.artifact_path("editor-queries.json")
         document = package.artifact_json("editor-queries.json")
         rows = execution.load_editor_queries(path)
         query_version = document.get("query_version")
@@ -797,6 +885,7 @@ def _load_query_matrix(package: D2Package):
         split_by_id = {row["query_id"]: row["split"] for row in rows}
         labels.build_queries(specs, split_by_id, query_version)
     except D2IntakeError as exc:
+        _reraise_unless_missing(exc)
         return None, _fail(exc.reason)
     except execution.AuthorizedLocalError as exc:
         return None, _fail(exc.reason)
@@ -849,6 +938,7 @@ def _check_reviewer_appointment(package: D2Package):
     try:
         document = package.artifact_json("reviewers.json")
     except D2IntakeError as exc:
+        _reraise_unless_missing(exc)
         return _fail(exc.reason)
     reviewer_ids = document.get("reviewer_ids")
     if not isinstance(reviewer_ids, list) or len(reviewer_ids) != 2:
@@ -867,6 +957,7 @@ def _check_blinding_declaration(package: D2Package):
     try:
         document = package.artifact_json("blinding.json")
     except D2IntakeError as exc:
+        _reraise_unless_missing(exc)
         return _fail(exc.reason)
     token_map = document.get("token_map")
     if not isinstance(token_map, list) or len(token_map) != 2:
@@ -900,6 +991,7 @@ def _check_owner_binding(package: D2Package):
     try:
         document = package.artifact_json("owner-binding.json")
     except D2IntakeError as exc:
+        _reraise_unless_missing(exc)
         return _fail(exc.reason)
     config_owner = document.get("config_gate_owner_id")
     manifest_owner = document.get("manifest_gate_owner_id")
@@ -1004,11 +1096,24 @@ def _evidence_binding(package: D2Package, evidence: Sequence[Mapping[str, str]])
         try:
             computed = package.artifact_digest(artifact)
         except D2IntakeError as exc:
+            _reraise_unless_missing(exc)
             return _fail(exc.reason, artifact)
         if computed != entry["digest"]:
             return _fail(D2_REASON_DIGEST_MISMATCH, artifact)
         digests.append({"artifact": artifact, "digest": computed})
     return True, tuple(digests)
+
+
+def _run_field_validator(spec: D2FieldSpec, package: D2Package) -> tuple[bool, tuple[str, ...]]:
+    validator = _FIELD_VALIDATORS[spec.validator]
+    try:
+        return validator(package)
+    except D2IntakeError:
+        raise
+    except execution.AuthorizedLocalError as exc:
+        return False, (exc.reason,)
+    except ValueError as exc:
+        return False, (f"D2_FIELD_CHECK_INVALID: {exc}",)
 
 
 def _evaluate_field(package: D2Package, spec: D2FieldSpec) -> D2FieldResult:
@@ -1047,13 +1152,11 @@ def _evaluate_field(package: D2Package, spec: D2FieldSpec) -> D2FieldResult:
         return result(STATE_PENDING, "INVALID", binding[1])
     digests = binding[1]
 
-    validator = _FIELD_VALIDATORS[spec.validator]
-    try:
-        passed, reasons = validator(package)
-    except execution.AuthorizedLocalError as exc:
-        passed, reasons = False, (exc.reason,)
-    except ValueError as exc:
-        passed, reasons = False, (f"D2_FIELD_CHECK_INVALID: {exc}",)
+    bound_artifacts = {entry["artifact"] for entry in digests}
+    if any(name not in bound_artifacts for name in spec.required_artifacts):
+        return result(STATE_PENDING, "INVALID", (D2_REASON_ARTIFACT_MISSING,), digests)
+
+    passed, reasons = _run_field_validator(spec, package)
     if not passed:
         return result(STATE_PENDING, "INVALID", reasons, digests)
     if package.fixture:
