@@ -129,6 +129,13 @@ jobs:
       - name: Ensure FFmpeg and FFprobe are available
         uses: ./.github/actions/ensure-ffmpeg
 
+      - name: Log resolved FFmpeg and FFprobe versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
       - name: Install pinned synthetic CI prerequisites only (no model weights or authentic media)
         run: |
           python -m pip install -r requirements/ci-synthetic.lock
