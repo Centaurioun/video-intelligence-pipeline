@@ -448,24 +448,45 @@ def _score_search_vectors(query_batch, matrix, binding):
     return [max(-1.0, min(1.0, score)) for score, _ordinal in scored]
 
 
+def _build_inventory_lookups(identity, snapshot):
+    inventory_by_key = {
+        (m["occurrence_id"], m["source_revision_id"]): m
+        for m in identity.declared_inventory
+    }
+    snapshot_by_key = {
+        (entry.occurrence_id, entry.source_revision_id): entry
+        for entry in snapshot.entries
+    }
+    return inventory_by_key, snapshot_by_key
+
+
+def _resolve_hit_inventory_fields(inventory_by_key, snapshot_by_key, occ_id, src_rev_id):
+    key = (occ_id, src_rev_id)
+    inv = inventory_by_key.get(key, {})
+    entry = snapshot_by_key.get(key)
+    relative_path = (entry.relative_path or "") if entry is not None else ""
+    entry_sha256 = (entry.sha256 or "") if entry is not None else ""
+    source_sha256 = inv.get("source_sha256") or entry_sha256
+    return relative_path, source_sha256
+
+
 def search(index, library_id, jobs, client, query, *, top_k):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
     validate_library_query(query, top_k)
-    manifest, identity = completed_generation(index, library_id, jobs)
+    manifest, identity, snapshot = completed_generation_with_inventory(index, library_id, jobs)
     binding = _resolve_search_binding(identity, client)
     _validate_search_compatibility(identity, binding)
     matrix = _matrix(index, manifest, identity)
     scores = _score_search_vectors(client.embed_texts([query], timeout=10), matrix, binding)
-    inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
+    inventory_by_key, snapshot_by_key = _build_inventory_lookups(identity, snapshot)
     raw_hits = []
     for row in range(len(scores)):
         window = identity.expected_coverage[row]
         score_val = float(scores[row])
-        bindings = window["occurrence_bindings"]
-        for binding in bindings:
+        for binding in window["occurrence_bindings"]:
             occ_id = binding["occurrence_id"]
             src_rev_id = binding["source_revision_id"]
-            inv = inventory_by_occ.get(occ_id, {})
+            relative_path, source_sha256 = _resolve_hit_inventory_fields(inventory_by_key, snapshot_by_key, occ_id, src_rev_id)
             raw_hits.append({
                 "score": score_val,
                 "generation_id": identity.video_generation_id,
@@ -481,8 +502,8 @@ def search(index, library_id, jobs, client, query, *, top_k):
                 "timebase_den": window["timebase_den"],
                 "occurrence_id": occ_id,
                 "source_revision_id": src_rev_id,
-                "relative_path": inv.get("relative_path", ""),
-                "source_sha256": inv.get("source_sha256", ""),
+                "relative_path": relative_path,
+                "source_sha256": source_sha256,
                 "evidence_class": "MATCHED",
                 "binding_eligible": False,
             })
