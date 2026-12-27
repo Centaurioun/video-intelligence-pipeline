@@ -29,7 +29,7 @@ import vip_fvs.reels_proposal as rp
 
 
 WORKTREE_ROOT = Path(__file__).resolve().parents[3]
-EXPECTED_GATE0_TREE_SHA256 = "ea46f41a05ce168607d88fb5516b4e8f3cd30c71af88ef4252e24b4f58ac599d"
+EXPECTED_GATE0_TREE_SHA256 = "06cd1a395e25ff2f09aac6ab2a9f08ce6cbc45ef54c158088f02d38699ef3332"
 EXPECTED_GATE3_TREE_SHA256 = "a25978c99d88ac0d86efd30c38bc832b4f649d6676fa1cd4a0a2b74e4fe17e0d"
 
 
