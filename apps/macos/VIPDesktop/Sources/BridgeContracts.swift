@@ -234,13 +234,18 @@ enum BridgeRequestContract {
         if let includeImages = arguments["include_images"], !(includeImages is Bool) {
             throw BridgeError.invalidArguments
         }
-        if let includeFirstSample = arguments["include_first_sample"], !(includeFirstSample is Bool) {
-            throw BridgeError.invalidArguments
-        }
         if let preview = arguments["request_source_context_preview"], !(preview is String) {
             throw BridgeError.invalidArguments
         }
+        try validateLibraryCatalogArguments(operation, arguments: arguments)
         return try encodeBridgeRequest(requestID: requestID, operation: name, arguments: arguments)
+    }
+
+    private static func validateLibraryCatalogArguments(_ operation: BridgeOperation, arguments: [String: Any]) throws {
+        guard operation == .library_catalog else { return }
+        if let includeFirstSample = arguments["include_first_sample"], !(includeFirstSample is Bool) {
+            throw BridgeError.invalidArguments
+        }
     }
 }
 

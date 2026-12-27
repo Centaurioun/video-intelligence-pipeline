@@ -57,6 +57,40 @@ def _catalog_item(entry, included, *, include_first_sample=False, first_sample=N
     return item
 
 
+def _build_sample_dict(window):
+    return {field: window[field] for field in SAMPLE_FIELDS}
+
+
+def _matching_binding_pairs(window, targets):
+    matched = []
+    for binding in window["occurrence_bindings"]:
+        pair = (binding["occurrence_id"], binding["source_revision_id"])
+        if pair in targets:
+            matched.append(pair)
+    return matched
+
+
+def _update_best_window(best, pairs, window):
+    order_key = sample_sort_key(window)
+    projected = None
+    for pair in pairs:
+        current = best.get(pair)
+        if current is not None and order_key >= current[0]:
+            continue
+        if projected is None:
+            projected = _build_sample_dict(window)
+        best[pair] = (order_key, projected)
+
+
+def _best_window_by_occurrence(expected_coverage, targets):
+    best = {}
+    for window in expected_coverage:
+        pairs = _matching_binding_pairs(window, targets)
+        if pairs:
+            _update_best_window(best, pairs, window)
+    return best
+
+
 def _first_samples_for_page(identity, page_entries, included):
     targets = {
         (entry.occurrence_id, entry.source_revision_id)
@@ -65,26 +99,7 @@ def _first_samples_for_page(identity, page_entries, included):
     }
     if not targets:
         return {}
-    best = {}
-    for window in identity.expected_coverage:
-        matched_pairs = None
-        for binding in window["occurrence_bindings"]:
-            pair = (binding["occurrence_id"], binding["source_revision_id"])
-            if pair in targets:
-                if matched_pairs is None:
-                    matched_pairs = [pair]
-                else:
-                    matched_pairs.append(pair)
-        if matched_pairs is None:
-            continue
-        order_key = sample_sort_key(window)
-        projected = None
-        for pair in matched_pairs:
-            current = best.get(pair)
-            if current is None or order_key < current[0]:
-                if projected is None:
-                    projected = {field: window[field] for field in SAMPLE_FIELDS}
-                best[pair] = (order_key, projected)
+    best = _best_window_by_occurrence(identity.expected_coverage, targets)
     return {pair: value[1] for pair, value in best.items()}
 
 

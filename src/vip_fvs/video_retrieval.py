@@ -251,6 +251,45 @@ def _valid_unit_norm(vector64: np.ndarray, tolerance: float) -> bool:
 _SCORE_CHUNK_ROWS = 4096
 
 
+def _validate_query_vector(
+    query_vector: np.ndarray,
+    dimension: int,
+    query_dtypes: tuple[np.dtype, ...],
+    tolerance: float,
+) -> np.ndarray:
+    if not isinstance(query_vector, np.ndarray):
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    if query_vector.shape != (dimension,) or query_vector.dtype not in query_dtypes:
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    if not np.isfinite(query_vector).all():
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    query64 = query_vector.astype(np.float64, copy=False)
+    if not _valid_unit_norm(query64, tolerance):
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    return query64
+
+
+def _validate_window_vectors(window_vectors: np.ndarray, dimension: int) -> None:
+    if not isinstance(window_vectors, np.ndarray):
+        raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
+    if window_vectors.ndim != 2 or window_vectors.shape[1] != dimension:
+        raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
+    if window_vectors.dtype != np.dtype("float32") or len(window_vectors) == 0:
+        raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
+    if not np.isfinite(window_vectors).all():
+        raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
+
+
+def _validate_chunk_norms(chunk64: np.ndarray, tolerance: float) -> None:
+    norms = np.linalg.norm(chunk64, axis=1)
+    if not np.isfinite(norms).all():
+        raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
+    if np.any(norms == 0.0):
+        raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
+    if np.any(np.abs(norms - 1.0) > tolerance):
+        raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
+
+
 def score_video_window_vectors(
     query_vector: np.ndarray,
     window_vectors: np.ndarray,
@@ -263,25 +302,12 @@ def score_video_window_vectors(
     snapshot or admission evidence.
     """
     dimension, tolerance, query_dtypes = _scoring_profile_spec(profile)
-    if (not isinstance(query_vector, np.ndarray) or query_vector.shape != (dimension,)
-            or query_vector.dtype not in query_dtypes or not np.isfinite(query_vector).all()):
-        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
-    if (not isinstance(window_vectors, np.ndarray) or window_vectors.ndim != 2
-            or window_vectors.shape[1] != dimension or window_vectors.dtype != np.dtype("float32")
-            or not np.isfinite(window_vectors).all() or len(window_vectors) == 0):
-        raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
-    query64 = query_vector.astype(np.float64, copy=False)
-    if not _valid_unit_norm(query64, tolerance):
-        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    query64 = _validate_query_vector(query_vector, dimension, query_dtypes, tolerance)
+    _validate_window_vectors(window_vectors, dimension)
     scored: list[tuple[float, int]] = []
-    row_count = len(window_vectors)
-    for start in range(0, row_count, _SCORE_CHUNK_ROWS):
+    for start in range(0, len(window_vectors), _SCORE_CHUNK_ROWS):
         chunk64 = window_vectors[start:start + _SCORE_CHUNK_ROWS].astype(np.float64, copy=False)
-        norms = np.linalg.norm(chunk64, axis=1)
-        if (not np.isfinite(norms).all()
-                or np.any(norms == 0.0)
-                or np.any(np.abs(norms - 1.0) > tolerance)):
-            raise ValueError("VIDEO_RETRIEVAL_WINDOW_EMBEDDING_INVALID")
+        _validate_chunk_norms(chunk64, tolerance)
         chunk_scores = np.sum(chunk64 * query64, axis=1, dtype=np.float64)
         if not np.isfinite(chunk_scores).all():
             raise ValueError("VIDEO_RETRIEVAL_SCORE_NONFINITE")
