@@ -876,6 +876,17 @@ class PersonalCollectionWorkspace:
         except (OSError, RuntimeError, TypeError, ValueError, KeyError):
             return denied
 
+    def source_identity_playback(
+        self, occurrence_id: str, expected_source_revision_id: str | None = None
+    ) -> dict:
+        from ._personal_identity_playback import resolve_personal_source_identity_playback
+
+        return resolve_personal_source_identity_playback(
+            self._service,
+            occurrence_id,
+            expected_source_revision_id=expected_source_revision_id,
+        )
+
 
 def reconcile_interrupted_execution(
     state: Path,
