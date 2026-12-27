@@ -55,18 +55,25 @@ def require_sha256_digest(
         raise ValueError(f"{name} {suffix}")
 
 
+def _read_symlink_target(path: Path) -> str:
+    try:
+        info = path.lstat()
+        return os.readlink(path) if stat.S_ISLNK(info.st_mode) else ""
+    except OSError:
+        return ""
+
+
+def _is_darwin_alias_candidate(ancestors: tuple[str, ...]) -> bool:
+    if sys.platform != "darwin" or len(ancestors) < 2:
+        return False
+    return ancestors[0] == os.sep and ancestors[1] in ("tmp", "var", "etc")
+
+
 def _darwin_private_alias(ancestors: tuple[str, ...]) -> tuple[Path, int]:
     """Skip macOS system root aliases (/tmp, /var, /etc -> /private/*) when safe."""
-    if sys.platform != "darwin" or len(ancestors) < 2:
+    if not _is_darwin_alias_candidate(ancestors):
         return Path(ancestors[0]), 1
-    if ancestors[0] != os.sep or ancestors[1] not in ("tmp", "var", "etc"):
-        return Path(ancestors[0]), 1
-    alias_path = Path(os.sep, ancestors[1])
-    try:
-        info = alias_path.lstat()
-        target_link = os.readlink(alias_path) if stat.S_ISLNK(info.st_mode) else ""
-    except OSError:
-        return Path(ancestors[0]), 1
+    target_link = _read_symlink_target(Path(os.sep, ancestors[1]))
     if target_link in (f"private/{ancestors[1]}", f"/private/{ancestors[1]}"):
         return Path(os.sep, "private", ancestors[1]), 2
     return Path(ancestors[0]), 1
@@ -189,6 +196,21 @@ def _fsync_directory(directory: Path) -> None:
         os.close(directory_fd)
 
 
+def _link_or_verify_existing(temporary: str, target: Path, data: bytes) -> None:
+    try:
+        os.link(temporary, target)
+    except FileExistsError:
+        if not _verify_existing_evidence_target(target, data):
+            raise ValueError(f"sealed preview evidence conflict: {target}")
+
+
+def _unlink_if_exists(path: str) -> None:
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+
+
 def _write_temp_and_link(target: Path, data: bytes) -> None:
     """Write ``data`` to a sibling temp file, fsync, and link exclusively to ``target``."""
     fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
@@ -198,18 +220,11 @@ def _write_temp_and_link(target: Path, data: bytes) -> None:
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
-        try:
-            os.link(temporary, target)
-        except FileExistsError:
-            if not _verify_existing_evidence_target(target, data):
-                raise ValueError(f"sealed preview evidence conflict: {target}")
+        _link_or_verify_existing(temporary, target, data)
     finally:
         if fd >= 0:
             os.close(fd)
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
+        _unlink_if_exists(temporary)
 
 
 def seal_preview_evidence_file(
@@ -262,20 +277,27 @@ def _validate_optional_digests(auth: Any, names: tuple[str, ...]) -> None:
             require_sha256_digest(value, name, suffix="must be a SHA-256 digest when provided")
 
 
+def _validate_max_output_bytes(value: Any) -> None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("preview limits must be positive")
+    if value <= 0:
+        raise ValueError("preview limits must be positive")
+
+
+def _validate_timeout_seconds(value: Any) -> None:
+    if value <= 0:
+        raise ValueError("preview limits must be positive")
+    if not math.isfinite(value):
+        raise ValueError("preview timeout must be finite")
+
+
 def _validate_limits_and_root(auth: Any) -> None:
     if auth.production_eligible or auth.export_eligible:
         raise ValueError("preview authorization cannot grant production/export authority")
     if not isinstance(auth.output_root, Path) or not auth.output_root.is_absolute():
         raise ValueError("output_root must be an absolute Path")
-    valid_bytes = (
-        isinstance(auth.max_output_bytes, int)
-        and not isinstance(auth.max_output_bytes, bool)
-        and auth.max_output_bytes > 0
-    )
-    if not valid_bytes or auth.timeout_seconds <= 0:
-        raise ValueError("preview limits must be positive")
-    if not math.isfinite(auth.timeout_seconds):
-        raise ValueError("preview timeout must be finite")
+    _validate_max_output_bytes(auth.max_output_bytes)
+    _validate_timeout_seconds(auth.timeout_seconds)
 
 
 def _validate_v2_pin_sequences(auth: Any) -> None:
@@ -309,18 +331,22 @@ def _validate_v2_fields(
         raise ValueError("v2 output_root must be canonical absolute path")
 
 
-def validate_preview_authorization_fields(
-    auth: Any,
-    *,
-    source_set_digest_fn: Callable[[Any], str],
-) -> None:
-    """Validate all non-digest fields of a ``PreviewAuthorization`` instance."""
+def _validate_authorization_header(auth: Any) -> None:
     if not auth.authorization_id.strip() or not auth.policy_identity.strip():
         raise ValueError("authorization identity is required")
     if auth.scope != "NON_PRODUCTION_PREVIEW":
         raise ValueError("authorization scope must be NON_PRODUCTION_PREVIEW")
     if auth.schema_version not in {"v1", "v2"}:
         raise ValueError("unsupported authorization schema_version")
+
+
+def validate_preview_authorization_fields(
+    auth: Any,
+    *,
+    source_set_digest_fn: Callable[[Any], str],
+) -> None:
+    """Validate all non-digest fields of a ``PreviewAuthorization`` instance."""
+    _validate_authorization_header(auth)
     primary_digests = _LEGACY_DIGEST_FIELDS if auth.schema_version == "v1" else ("plan_digest",)
     _validate_required_digests(auth, primary_digests + _TOOL_DIGEST_FIELDS)
     _validate_optional_digests(auth, _OPTIONAL_PROVENANCE_FIELDS)
@@ -383,6 +409,15 @@ def _normalize_source_pins(raw_pins: Any, pin_cls: type[Any]) -> tuple[Any, ...]
     return tuple(pins)
 
 
+def _normalize_v2_record_sequences(record: dict[str, Any], *, pin_cls: type[Any]) -> None:
+    raw_pins = record.get("ordered_source_pins")
+    if isinstance(raw_pins, (list, tuple)):
+        record["ordered_source_pins"] = _normalize_source_pins(raw_pins, pin_cls)
+    for seq_field in _V2_PIN_LIST_FIELDS:
+        if isinstance(record.get(seq_field), list):
+            record[seq_field] = tuple(record[seq_field])
+
+
 def _normalize_authorization_record(record: dict[str, Any], *, pin_cls: type[Any]) -> dict[str, Any]:
     if not isinstance(record.get("record_digest"), str) or not record["record_digest"]:
         raise ValueError("preview authorization record_digest is required")
@@ -390,12 +425,7 @@ def _normalize_authorization_record(record: dict[str, Any], *, pin_cls: type[Any
     if not isinstance(raw_output_root, str) or not raw_output_root.strip():
         raise ValueError("preview authorization output_root is required")
     record["output_root"] = Path(raw_output_root)
-    raw_pins = record.get("ordered_source_pins")
-    if isinstance(raw_pins, (list, tuple)):
-        record["ordered_source_pins"] = _normalize_source_pins(raw_pins, pin_cls)
-    for seq_field in _V2_PIN_LIST_FIELDS:
-        if isinstance(record.get(seq_field), list):
-            record[seq_field] = tuple(record[seq_field])
+    _normalize_v2_record_sequences(record, pin_cls=pin_cls)
     return record
 
 
