@@ -1,0 +1,79 @@
+{
+  "schema": "vip.r09_c.bounded_generated_measurement.v1",
+  "packet": "R09-C",
+  "candidate_commit": "90473f7819276a3a707af42e3d3bec22a8be6d56",
+  "evaluated_code_tree": "74b5a36d64ca33c9b363e63903c1343edb95e5cd",
+  "scope": "generated synthetic fixture with deterministic fake embedder only",
+  "runtime": {
+    "os": "macOS 27.0.1",
+    "kernel": "Darwin 27.0.0",
+    "architecture": "arm64",
+    "hardware_model": "Mac17,9",
+    "logical_cpu_count": 15,
+    "python_implementation": "CPython",
+    "python_version": "3.13.18",
+    "python_environment": "existing project .venv at /Users/yusuf/Repos/video-intelligence-pipeline/.venv; source imported from this candidate worktree",
+    "ffmpeg": "/opt/homebrew/bin/ffmpeg"
+  },
+  "workload": {
+    "fixture": "one generated 1-second 64x48 red H.264 clip at 2 fps",
+    "embedder": "explicit deterministic fake embedder",
+    "query": "red generated scene",
+    "top_k": 1,
+    "generation_id": "15e303867e3c820eecacc0c4b74f531abc80a24f19173389c2a6e0bf3a25f8be",
+    "index_build": {
+      "invocation": "python -m vip_fvs.cli index-local --source <generated-fixture.mp4> --index-root <temporary-index> --fake-embedder",
+      "process_to_json_result_wall_ms": 256.754,
+      "sampled_peak_rss_bytes": 55132160
+    }
+  },
+  "fresh_process_first_query": {
+    "invocation": "python -m vip_fvs.cli query-local --query 'red generated scene' --index-root <temporary-index> --top-k 1 --fake-embedder",
+    "method": "three serial fresh CLI processes against the same completed generated index; wall time starts immediately before Popen and ends after process exit and stdout/stderr collection; sampled process RSS with /bin/ps every approximately 5 ms",
+    "samples": [
+      {"iteration": 1, "process_to_json_result_wall_ms": 100.821, "sampled_peak_rss_bytes": 44974080, "result_count": 1},
+      {"iteration": 2, "process_to_json_result_wall_ms": 104.228, "sampled_peak_rss_bytes": 45105152, "result_count": 1},
+      {"iteration": 3, "process_to_json_result_wall_ms": 105.095, "sampled_peak_rss_bytes": 45105152, "result_count": 1}
+    ],
+    "summary": {
+      "median_process_to_json_result_wall_ms": 104.228,
+      "min_process_to_json_result_wall_ms": 100.821,
+      "max_process_to_json_result_wall_ms": 105.095,
+      "maximum_sampled_peak_rss_bytes": 45105152
+    }
+  },
+  "warm_in_process_query": {
+    "method": "one unrecorded warm-up call followed by five serial calls to coordinator.query_local_index in the same process, using one fake runtime and PersistentLocalSemanticIndexEngine against the same generated index; each interval wraps only the query_local_index call",
+    "samples": [
+      {"iteration": 1, "query_wall_ms": 4.534, "result_count": 1},
+      {"iteration": 2, "query_wall_ms": 4.819, "result_count": 1},
+      {"iteration": 3, "query_wall_ms": 4.935, "result_count": 1},
+      {"iteration": 4, "query_wall_ms": 4.876, "result_count": 1},
+      {"iteration": 5, "query_wall_ms": 4.177, "result_count": 1}
+    ],
+    "summary": {
+      "median_query_wall_ms": 4.819,
+      "min_query_wall_ms": 4.177,
+      "max_query_wall_ms": 4.935
+    },
+    "process_sampled_peak_rss_bytes": 40828928,
+    "process_wall_ms_including_startup_and_warmup": 102.155
+  },
+  "dimensions": {
+    "fresh_process_startup_through_first_query": "MEASURED; combined process-to-result wall time above",
+    "warm_repeated_query": "MEASURED; five in-process coordinator query calls after one warm-up",
+    "index_open_separate_from_retrieval": "NOT_OBSERVED; existing coordinator/engine query interface returns the combined operation and exposes no separate timing boundary; no instrumentation was added",
+    "interrupted_build_recovery_timing": "NOT_OBSERVED; no interruption or recovery was run",
+    "clean_process_restart_query": "MEASURED only as the three fresh-process first-query samples; this does not represent interrupted recovery"
+  },
+  "limitations": [
+    "Single generated clip and one returned hit; no workload-scale or archive extrapolation is supported.",
+    "Fake embeddings do not measure model load, inference, GPU/MPS use, or retrieval quality.",
+    "Fresh-process timing combines interpreter startup, imports, index opening, query work, serialization, and process teardown.",
+    "Warm timing combines index access and retrieval within coordinator.query_local_index; index-open and retrieval components are not separately exposed.",
+    "RSS is sampled rather than a guaranteed peak; brief peaks may be missed.",
+    "The five warm samples are serial and share process and OS cache state; they are not independent cold samples.",
+    "No stress, concurrency, real media, real model, provider, operational library, or production activity was performed."
+  ],
+  "problems": []
+}
