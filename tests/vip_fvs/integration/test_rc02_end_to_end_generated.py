@@ -473,12 +473,16 @@ def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> No
     tb = Fraction(stream["time_base"])
     start_pts = int(stream.get("start_pts", 0))
 
+    duration_ts = max(1, int(stream.get("duration_ts", 1000)))
+    window_fp = hashlib.sha256(b"wf_001").hexdigest()
     window = {
-        "window_fingerprint": "wf_001",
+        "window_fingerprint": window_fp,
         "relative_path": entry.relative_path,
         "source_sha256": entry.sha256,
-        "stream_index": stream["index"],
+        "expected_ordinal": 0,
+        "stream_index": int(stream["index"]),
         "start_pts": start_pts,
+        "end_pts_exclusive": start_pts + duration_ts,
         "timebase_num": tb.numerator,
         "timebase_den": tb.denominator,
         "occurrence_bindings": [
@@ -501,23 +505,44 @@ def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> No
     )
 
     from unittest.mock import patch
-    manifest = SimpleNamespace(sha256="gen_sha_1")
-    identity = SimpleNamespace(expected_coverage=[window])
+    from vip_fvs.media_presentation_contracts import HitKey
+
+    compat_sha = "c" * 64
+    manifest = SimpleNamespace(sha256="b" * 64)
+    identity = SimpleNamespace(
+        video_generation_id="gen_001",
+        video_revision_id="rev_001",
+        expected_coverage=[window],
+    )
 
     verifier = DeliveryWindowReferenceVerifier(fake_service)
     col_db = state / "collections.sqlite"
     store = CollectionStore(col_db, window_reference_verifier=verifier)
     try:
         col = store.create("RC02 E2E")
-        hit_key = {
-            "library_id": library_id,
-            "window_fingerprint": "wf_001",
-            "occurrence_id": entry.occurrence_id,
-            "source_revision_id": entry.source_revision_id,
-        }
+        query = "blue square"
+        hit_key = HitKey(
+            query_id=f"personal:{library_id}",
+            query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest(),
+            snapshot_sha256=manifest.sha256,
+            compatibility_sha256=compat_sha,
+            generation_id=identity.video_generation_id,
+            revision_id=identity.video_revision_id,
+            row_id=0,
+            expected_ordinal=0,
+            window_fingerprint=window_fp,
+            occurrence_id=entry.occurrence_id,
+            source_revision_id=entry.source_revision_id,
+            source_sha256=entry.sha256,
+            stream_index=int(window["stream_index"]),
+            start_pts=int(window["start_pts"]),
+            end_pts_exclusive=int(window["end_pts_exclusive"]),
+            timebase_num=int(window["timebase_num"]),
+            timebase_den=int(window["timebase_den"]),
+        )
         candidate = WindowReferenceCandidate(
             hit_key=hit_key,
-            original_query="blue square",
+            original_query=query,
             original_rank=1,
             score=0.95,
             evidence_class="MATCHED",
@@ -532,9 +557,20 @@ def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> No
                 }
             ],
         }
-        drifted_identity = SimpleNamespace(expected_coverage=[drifted_window])
+        drifted_identity = SimpleNamespace(
+            video_generation_id="gen_001",
+            video_revision_id="rev_001",
+            expected_coverage=[drifted_window],
+        )
         with (
-            patch("vip_fvs.personal_library_publication.completed_generation", return_value=(manifest, drifted_identity)),
+            patch(
+                "vip_fvs.personal_library_publication.completed_generation_with_inventory",
+                return_value=(manifest, drifted_identity, snap),
+            ),
+            patch(
+                "vip_fvs.personal_library_publication.compatibility_digest",
+                return_value=compat_sha,
+            ),
             patch("vip_fvs.personal_production.validate_identity", return_value=None),
         ):
             with pytest.raises(ValueError, match="SOURCE_REVISION_DRIFT"):

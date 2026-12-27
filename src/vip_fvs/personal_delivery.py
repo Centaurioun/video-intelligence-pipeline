@@ -546,18 +546,14 @@ def _restore_registered_library(service: DeliveryService, library_id: str) -> ob
     return item
 
 
-def _extract_hit_key_targets(hit_key: object) -> tuple[object, object, object]:
-    from .media_presentation_contracts import HitKey
-
-    if isinstance(hit_key, HitKey):
-        return hit_key.window_fingerprint, hit_key.occurrence_id, hit_key.source_revision_id
-    if isinstance(hit_key, dict):
-        return (
-            hit_key.get("window_fingerprint"),
-            hit_key.get("occurrence_id"),
-            hit_key.get("source_revision_id"),
-        )
-    raise ValueError("INVALID_HIT_KEY")
+def _verified_window_coordinates(window: dict) -> tuple[int, int, int, int, int]:
+    coords = tuple(
+        window.get(key)
+        for key in ("stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den")
+    )
+    if not all(type(value) is int for value in coords):
+        raise ValueError("WINDOW_TIMING_MISMATCH")
+    return coords  # type: ignore[return-value]
 
 
 class DeliveryWindowReferenceVerifier:
@@ -568,23 +564,71 @@ class DeliveryWindowReferenceVerifier:
 
     def verify(self, candidate) -> object:
         from .collections import VerifiedWindowReference
-        from .personal_library_publication import completed_generation
+        from .media_presentation_contracts import HitKey
+        from .personal_library_publication import (
+            compatibility_digest,
+            completed_generation_with_inventory,
+        )
         from .personal_production import validate_identity
 
         _require_matched_evidence_class(getattr(candidate, "evidence_class", None))
         hit_key = candidate.hit_key
+        if type(hit_key) is not HitKey:
+            raise ValueError("INVALID_HIT_KEY")
         library_id = _resolve_personal_library_id(self._service, hit_key)
         if not isinstance(library_id, str) or not library_id:
             raise ValueError("INVALID_LIBRARY_ID")
         _restore_registered_library(self._service, library_id)
-        _manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
+        manifest, identity, snapshot = completed_generation_with_inventory(
+            self._service.index, library_id, self._service.jobs
+        )
         validate_identity(identity)
-        target_fp, target_occ, target_rev = _extract_hit_key_targets(hit_key)
-        _row_idx, _window, binding = _find_window_binding(identity, target_fp, target_occ)
-        if target_rev is not None and binding["source_revision_id"] != target_rev:
+        row_idx, window, binding = _find_window_binding(
+            identity, hit_key.window_fingerprint, hit_key.occurrence_id
+        )
+        if binding["source_revision_id"] != hit_key.source_revision_id:
             raise ValueError("SOURCE_REVISION_DRIFT")
+        entries_by_key = {
+            (entry.occurrence_id, entry.source_revision_id): entry for entry in snapshot.entries
+        }
+        entry = entries_by_key.get((binding["occurrence_id"], binding["source_revision_id"]))
+        if entry is None:
+            raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        expected_ordinal = window.get("expected_ordinal", row_idx)
+        if type(expected_ordinal) is not int:
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+        try:
+            verified_coords = _verified_window_coordinates(window)
+        except ValueError as exc:
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED") from exc
+        expected_sealed = (
+            manifest.sha256,
+            compatibility_digest(identity),
+            identity.video_generation_id,
+            identity.video_revision_id,
+            int(row_idx),
+            expected_ordinal,
+            entry.sha256,
+            *verified_coords,
+        )
+        actual_sealed = (
+            hit_key.snapshot_sha256,
+            hit_key.compatibility_sha256,
+            hit_key.generation_id,
+            hit_key.revision_id,
+            hit_key.row_id,
+            hit_key.expected_ordinal,
+            hit_key.source_sha256,
+            hit_key.stream_index,
+            hit_key.start_pts,
+            hit_key.end_pts_exclusive,
+            hit_key.timebase_num,
+            hit_key.timebase_den,
+        )
+        if actual_sealed != expected_sealed:
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
         return VerifiedWindowReference(
-            hit_key=candidate.hit_key,
+            hit_key=hit_key,
             original_query=candidate.original_query,
             original_rank=candidate.original_rank,
             score=candidate.score,
@@ -811,7 +855,7 @@ class PersonalCollectionWorkspace:
             if len(matches) != 1:
                 return denied
             hit = matches[0].hit_key
-            if not isinstance(hit, HitKey):
+            if type(hit) is not HitKey:
                 return denied
             library_id = _resolve_personal_library_id(self._service, hit)
             if not isinstance(library_id, str) or not library_id:
@@ -841,6 +885,22 @@ class PersonalCollectionWorkspace:
                     )
                     if entry is None or entry.sha256 != hit.source_sha256:
                         return denied
+                    verified_coords = _verified_window_coordinates(window)
+                    if (
+                        hit.stream_index,
+                        hit.start_pts,
+                        hit.end_pts_exclusive,
+                        hit.timebase_num,
+                        hit.timebase_den,
+                    ) != verified_coords:
+                        return denied
+                    (
+                        verified_stream_index,
+                        verified_start_pts,
+                        verified_end_pts_exclusive,
+                        verified_timebase_num,
+                        verified_timebase_den,
+                    ) = verified_coords
                     root = InventoryRoot.create(Path(item.root_path), item.library_id)
                     if not os.path.samestat(root._selected, self._service._roots[root.path]):
                         return denied
@@ -862,14 +922,14 @@ class PersonalCollectionWorkspace:
                         "resolution_state": "AUTHORIZED_AT_RESOLUTION_TIME",
                         "seek_request": {
                             "selection_kind": "WINDOW",
-                            "occurrence_id": hit.occurrence_id,
-                            "source_revision_id": hit.source_revision_id,
-                            "source_sha256": hit.source_sha256,
-                            "stream_index": hit.stream_index,
-                            "target_pts": hit.start_pts,
-                            "end_pts_exclusive": hit.end_pts_exclusive,
-                            "timebase_num": hit.timebase_num,
-                            "timebase_den": hit.timebase_den,
+                            "occurrence_id": binding["occurrence_id"],
+                            "source_revision_id": binding["source_revision_id"],
+                            "source_sha256": entry.sha256,
+                            "stream_index": verified_stream_index,
+                            "target_pts": verified_start_pts,
+                            "end_pts_exclusive": verified_end_pts_exclusive,
+                            "timebase_num": verified_timebase_num,
+                            "timebase_den": verified_timebase_den,
                         },
                     }
             return denied
