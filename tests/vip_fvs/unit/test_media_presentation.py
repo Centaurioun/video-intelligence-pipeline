@@ -662,3 +662,42 @@ def test_cached_delivery_does_not_infer_prepared_artifact_state(tmp_path):
     external.write_bytes(payload)
     target.symlink_to(external)
     assert service.card_cover(service.default_scope)["image_bytes"]
+
+
+def test_admitted_root_handles_sandbox_eperm_and_still_refuses_symlinks(tmp_path, monkeypatch):
+    import errno
+    import os
+    import sys
+    from vip_fvs import media_presentation
+
+    if sys.platform != "darwin":
+        pytest.skip("Darwin-specific App Sandbox ancestor EPERM fallback")
+
+    service, _, _, _, payload, prepared_root, *_ = _fixture(tmp_path)
+    service.publish_derivative("frame-0", "CARD", payload)
+    real_open = os.open
+
+    def sandbox_eperm_open(path, flags, *args, **kwargs):
+        if os.fspath(path) == "/" and kwargs.get("dir_fd") is None:
+            raise PermissionError(errno.EPERM, "Operation not permitted", path)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(media_presentation.os, "open", sandbox_eperm_open)
+    assert service.card_cover(service.default_scope)["image_bytes"]
+    prepared_fd = media_presentation._open_admitted_root(service.authority, "prepared")
+    os.close(prepared_fd)
+
+    from dataclasses import replace
+
+    real_dir = tmp_path / "real-prep"
+    real_dir.mkdir()
+    real_stat = real_dir.stat()
+    alias_dir = tmp_path / "alias-prep"
+    alias_dir.symlink_to(real_dir, target_is_directory=True)
+    alias_auth = replace(
+        service.authority,
+        prepared_root=str(alias_dir),
+        prepared_identity=(real_stat.st_dev, real_stat.st_ino),
+    )
+    with pytest.raises((OSError, media_presentation.MediaPresentationDenied)):
+        media_presentation._open_admitted_root(alias_auth, "prepared")

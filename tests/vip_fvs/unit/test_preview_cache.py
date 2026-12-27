@@ -376,6 +376,51 @@ class PreviewCacheContractTests(unittest.TestCase):
             self.assertIsNone(meta_bad_cat)
             self.assertIsNone(art_bad_cat)
 
+    def test_sandbox_eperm_ancestor_opens_cache_root_and_still_refuses_symlinks(self):
+        import errno
+        import sys
+        import vip_fvs.preview_cache as preview_cache
+
+        if sys.platform != "darwin":
+            self.skipTest("Darwin-specific App Sandbox ancestor EPERM fallback")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            temp_path = Path(temporary)
+            root = temp_path / "parent" / "cache"
+            root.mkdir(parents=True)
+            (root / "preview-ref-a").write_bytes(b"synthetic preview artifact")
+
+            original_open = os.open
+
+            def sandbox_eperm_open(path, flags, *args, **kwargs):
+                if os.fspath(path) == os.sep and kwargs.get("dir_fd") is None:
+                    raise PermissionError(errno.EPERM, "Operation not permitted", path)
+                return original_open(path, flags, *args, **kwargs)
+
+            with patch.object(preview_cache.os, "open", side_effect=sandbox_eperm_open):
+                result, resolved = resolve_preview_artifact(
+                    root, self.identity, PreviewCacheEntry(self.identity, "preview-ref-a")
+                )
+                self.assertEqual(result.disposition, PreviewDisposition.ADMITTED)
+                with resolved as preview_file:
+                    self.assertEqual(preview_file.read(), b"synthetic preview artifact")
+
+                alias_root = temp_path / "alias-root"
+                alias_root.symlink_to(root, target_is_directory=True)
+                with self.assertRaisesRegex(ValueError, "PREVIEW_CACHE_ROOT_SYMLINK_REFUSED"):
+                    resolve_preview_artifact(
+                        alias_root, self.identity, PreviewCacheEntry(self.identity, "preview-ref-a")
+                    )
+
+                alias_ancestor = temp_path / "alias-ancestor"
+                alias_ancestor.symlink_to(temp_path / "parent", target_is_directory=True)
+                with self.assertRaisesRegex(ValueError, "PREVIEW_CACHE_ROOT_SYMLINK_REFUSED"):
+                    resolve_preview_artifact(
+                        alias_ancestor / "cache",
+                        self.identity,
+                        PreviewCacheEntry(self.identity, "preview-ref-a"),
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

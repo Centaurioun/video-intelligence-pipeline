@@ -336,6 +336,10 @@ def _validate_authority(authority: object, *, purpose: str) -> VerifiedMediaPres
 
 
 def _open_admitted_root(authority: VerifiedMediaPresentationAuthority, kind: str) -> int:
+    import errno
+    import sys
+    from ._sandbox_fs import open_directory_sandbox_fallback_darwin
+
     if kind == "prepared":
         path, expected = Path(authority.prepared_root), authority.prepared_identity
     elif kind == "cache":
@@ -343,19 +347,30 @@ def _open_admitted_root(authority: VerifiedMediaPresentationAuthority, kind: str
     else:
         raise MediaPresentationDenied("MEDIA_ROOT_KIND_INVALID")
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open("/", flags)
+    fd = -1
     try:
-        for part in path.parts[1:]:
-            next_fd = os.open(part, flags, dir_fd=fd)
-            os.close(fd)
-            fd = next_fd
+        try:
+            fd = os.open("/", flags)
+            for part in path.parts[1:]:
+                next_fd = os.open(part, flags, dir_fd=fd)
+                os.close(fd)
+                fd = next_fd
+        except OSError as exc:
+            if fd >= 0:
+                os.close(fd)
+                fd = -1
+            if sys.platform == "darwin" and exc.errno in (errno.EPERM, errno.EACCES):
+                fd, _ = open_directory_sandbox_fallback_darwin(path.parts, flags=flags)
+            else:
+                raise
         info = os.fstat(fd)
         if (info.st_dev, info.st_ino) != expected:
             raise MediaPresentationDenied("MEDIA_ROOT_IDENTITY_CHANGED")
-        return fd
-    except Exception:
-        os.close(fd)
-        raise
+        opened, fd = fd, -1
+        return opened
+    finally:
+        if fd >= 0:
+            os.close(fd)
 
 
 def load_media_presentation(config_raw: bytes, *, expected_sha256: str,

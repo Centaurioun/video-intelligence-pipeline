@@ -34,14 +34,20 @@ _SAFE_PREVIEW_OPEN_SUPPORTED = (
 
 def _open_preview_cache_root_nofollow(root: Path) -> int:
     """Open every cache-root component relative to a verified directory fd."""
-    from .source_adapter import _macos_system_root_parts
+    import sys
+    from ._sandbox_fs import (
+        SandboxDirectoryChangedError,
+        macos_system_root_parts,
+        open_directory_sandbox_fallback_darwin,
+    )
 
     normalized = Path(os.path.normpath(os.path.abspath(os.fspath(root))))
-    parts = _macos_system_root_parts(normalized)
+    parts = macos_system_root_parts(normalized)
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
-    fd = os.open(os.sep, directory_flags)
-    owned_fds = {fd}
+    owned_fds: set[int] = set()
     try:
+        fd = os.open(os.sep, directory_flags)
+        owned_fds.add(fd)
         for component in parts[1:]:
             try:
                 before = os.stat(component, dir_fd=fd, follow_symlinks=False)
@@ -78,6 +84,29 @@ def _open_preview_cache_root_nofollow(root: Path) -> int:
         result = fd
         owned_fds.remove(fd)
         return result
+    except OSError as exc:
+        if sys.platform == "darwin" and exc.errno in (errno.EPERM, errno.EACCES):
+            for owned_fd in list(owned_fds):
+                try:
+                    os.close(owned_fd)
+                except OSError:
+                    pass
+                owned_fds.discard(owned_fd)
+            try:
+                fb_fd, _ = open_directory_sandbox_fallback_darwin(parts, flags=directory_flags)
+                return fb_fd
+            except SandboxDirectoryChangedError as changed_exc:
+                raise ValueError("PREVIEW_CACHE_ROOT_CHANGED_DURING_OPEN") from changed_exc
+            except OSError as fb_exc:
+                if fb_exc.errno in (errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)):
+                    raise ValueError("PREVIEW_CACHE_ROOT_SYMLINK_REFUSED") from fb_exc
+                if isinstance(fb_exc, (FileNotFoundError, NotADirectoryError)) or fb_exc.errno in (
+                    errno.ENOENT,
+                    errno.ENOTDIR,
+                ):
+                    raise FileNotFoundError("preview cache root is missing") from fb_exc
+                raise
+        raise
     finally:
         for owned_fd in owned_fds:
             try:

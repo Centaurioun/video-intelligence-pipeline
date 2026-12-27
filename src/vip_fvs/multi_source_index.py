@@ -104,6 +104,10 @@ def _assert_optional_dir_nofollow(path: Path) -> None:
 
 
 def _validate_index_root_nofollow(index_root: str | Path) -> None:
+    import errno
+    import sys
+    from ._sandbox_fs import open_directory_sandbox_fallback_darwin
+
     raw_text = os.fspath(index_root)
     if "\x00" in raw_text:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
@@ -112,8 +116,10 @@ def _validate_index_root_nofollow(index_root: str | Path) -> None:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
     abs_root = Path(os.path.normpath((Path.cwd() / root) if not root.is_absolute() else root))
     parts = _macos_system_root_parts(abs_root)
-    fd = os.open(os.sep, os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC)
+    dir_flags = os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC
+    fd = -1
     try:
+        fd = os.open(os.sep, dir_flags)
         for part in parts[1:]:
             try:
                 info = os.lstat(part, dir_fd=fd)
@@ -123,18 +129,26 @@ def _validate_index_root_nofollow(index_root: str | Path) -> None:
                 raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
             if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
                 raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-            try:
-                child = os.open(
-                    part,
-                    os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
-                    dir_fd=fd,
-                )
-            except OSError as exc:
-                raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+            child = os.open(part, dir_flags, dir_fd=fd)
             os.close(fd)
             fd = child
+    except OSError as exc:
+        if fd >= 0:
+            os.close(fd)
+            fd = -1
+        if sys.platform == "darwin" and exc.errno in (errno.EPERM, errno.EACCES):
+            try:
+                fb_fd, _ = open_directory_sandbox_fallback_darwin(
+                    parts, flags=dir_flags, allow_missing_suffix=True
+                )
+            except OSError as fb_exc:
+                raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from fb_exc
+            os.close(fb_fd)
+        else:
+            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
     finally:
-        os.close(fd)
+        if fd >= 0:
+            os.close(fd)
 
     _assert_optional_dir_nofollow(root)
     _assert_optional_regular_nofollow(root / _MANIFEST_BINDING)

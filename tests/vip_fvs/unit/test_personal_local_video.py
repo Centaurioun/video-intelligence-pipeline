@@ -588,3 +588,44 @@ def test_startup_must_reconcile_to_preview_acceptance_commitments():
     namespace_startup = _pinned(PersonalLocalStartupConfig, namespace_changed)
     with pytest.raises(PersonalLocalContractError, match="STARTUP_PREVIEW_MISMATCH"):
         require_personal_local_startup_matches_preview(namespace_startup, preview)
+
+
+def test_open_personal_local_directory_handles_sandbox_eperm_and_refuses_symlinks(
+    tmp_path, monkeypatch
+):
+    import errno
+    import os
+    import sys
+    from vip_fvs import personal_local_video as plv
+
+    if sys.platform != "darwin":
+        pytest.skip("Darwin-specific App Sandbox ancestor EPERM fallback")
+
+    real_parent = tmp_path / "plv_parent"
+    real_dir = real_parent / "existing"
+    real_dir.mkdir(parents=True)
+    real_open = os.open
+
+    def sandbox_eperm_open(path, flags, *args, **kwargs):
+        if os.fspath(path) == os.sep and kwargs.get("dir_fd") is None:
+            raise PermissionError(errno.EPERM, "Operation not permitted", path)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(plv.os, "open", sandbox_eperm_open)
+    fd = plv._open_personal_local_directory(real_dir, create=False)
+    os.close(fd)
+
+    created_dir = real_parent / "new_ns" / "attempt_1"
+    fd_created = plv._open_personal_local_directory(created_dir, create=True)
+    os.close(fd_created)
+    assert created_dir.is_dir()
+
+    alias_dir = tmp_path / "alias_dir"
+    alias_dir.symlink_to(real_dir, target_is_directory=True)
+    with pytest.raises(PersonalLocalContractError, match="PERSONAL_LOCAL_ATTEMPT_DIRECTORY_INVALID"):
+        plv._open_personal_local_directory(alias_dir, create=False)
+
+    alias_parent = tmp_path / "alias_parent"
+    alias_parent.symlink_to(real_parent, target_is_directory=True)
+    with pytest.raises(PersonalLocalContractError, match="PERSONAL_LOCAL_ATTEMPT_DIRECTORY_INVALID"):
+        plv._open_personal_local_directory(alias_parent / "existing", create=False)

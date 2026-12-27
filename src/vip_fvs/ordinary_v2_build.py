@@ -907,25 +907,40 @@ def load_ordinary_v2_prepared_workload(
 
 
 def _open_absolute_directory_nofollow(path: Path) -> int:
+    import errno
+    from ._sandbox_fs import open_directory_sandbox_fallback_darwin
+
     if not isinstance(path, Path) or not path.is_absolute() or str(path) != str(Path(path)) or len(path.parts) < 2:
         raise OrdinaryV2BuildDenied("BUILD_WORKLOAD_ARTIFACT_ROOT_INVALID")
-    directory_fd = os.open(os.sep, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    if any(part in {"", ".", ".."} for part in path.parts[1:]):
+        raise OrdinaryV2BuildDenied("BUILD_WORKLOAD_ARTIFACT_ROOT_INVALID")
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    step_flags = dir_flags | getattr(os, "O_NOFOLLOW", 0)
+    directory_fd = -1
     try:
-        for part in path.parts[1:]:
-            if part in {"", ".", ".."}:
-                raise OrdinaryV2BuildDenied("BUILD_WORKLOAD_ARTIFACT_ROOT_INVALID")
-            next_fd = os.open(
-                part, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
-                dir_fd=directory_fd,
-            )
-            os.close(directory_fd)
-            directory_fd = next_fd
+        try:
+            directory_fd = os.open(os.sep, dir_flags)
+            for part in path.parts[1:]:
+                next_fd = os.open(part, step_flags, dir_fd=directory_fd)
+                os.close(directory_fd)
+                directory_fd = next_fd
+        except OSError as exc:
+            if directory_fd >= 0:
+                os.close(directory_fd)
+                directory_fd = -1
+            if sys.platform == "darwin" and exc.errno in (errno.EPERM, errno.EACCES):
+                directory_fd, _ = open_directory_sandbox_fallback_darwin(
+                    path.parts, flags=step_flags
+                )
+            else:
+                raise
         if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
             raise OrdinaryV2BuildDenied("BUILD_WORKLOAD_ARTIFACT_ROOT_INVALID")
-        return directory_fd
-    except BaseException:
-        os.close(directory_fd)
-        raise
+        opened, directory_fd = directory_fd, -1
+        return opened
+    finally:
+        if directory_fd >= 0:
+            os.close(directory_fd)
 
 
 def _read_pinned_build_file(path: Path, *, expected_sha256: str, max_bytes: int) -> bytes:

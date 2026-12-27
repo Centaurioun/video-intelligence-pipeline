@@ -1846,3 +1846,41 @@ def test_build_pinned_file_reader_rejects_symlink_substitution_and_digest_change
         _read_pinned_build_file(symlink, expected_sha256=digest, max_bytes=64)
     with pytest.raises(OrdinaryV2BuildDenied, match="SIZE_INVALID"):
         _read_pinned_build_file(target, expected_sha256=digest, max_bytes=2)
+
+
+def test_open_absolute_directory_nofollow_handles_sandbox_eperm_and_refuses_symlinks(
+    tmp_path, monkeypatch
+):
+    import errno
+    import hashlib
+    import os
+    import sys
+    import vip_fvs.ordinary_v2_build as ordinary_v2_build
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _read_pinned_build_file
+
+    if sys.platform != "darwin":
+        pytest.skip("Darwin-specific App Sandbox ancestor EPERM fallback")
+
+    real_parent = tmp_path / "build_parent"
+    real_dir = real_parent / "pinned"
+    real_dir.mkdir(parents=True)
+    target = real_dir / "target.json"
+    target.write_bytes(b"canonical")
+    digest = hashlib.sha256(b"canonical").hexdigest()
+
+    real_open = os.open
+
+    def sandbox_eperm_open(path, flags, *args, **kwargs):
+        if os.fspath(path) == os.sep and kwargs.get("dir_fd") is None:
+            raise PermissionError(errno.EPERM, "Operation not permitted", path)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(ordinary_v2_build.os, "open", sandbox_eperm_open)
+    assert _read_pinned_build_file(target, expected_sha256=digest, max_bytes=64) == b"canonical"
+
+    alias_parent = tmp_path / "alias_parent"
+    alias_parent.symlink_to(real_parent, target_is_directory=True)
+    with pytest.raises(OrdinaryV2BuildDenied, match="UNAVAILABLE"):
+        _read_pinned_build_file(
+            alias_parent / "pinned" / "target.json", expected_sha256=digest, max_bytes=64
+        )

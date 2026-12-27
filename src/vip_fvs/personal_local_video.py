@@ -630,33 +630,67 @@ def verify_personal_local_technical_identity(
 
 
 def _open_personal_local_directory(path: Path, *, create: bool) -> int:
+    import errno
+    import sys
+    from ._sandbox_fs import open_directory_sandbox_fallback_darwin
+
     if not path.is_absolute() or ".." in path.parts:
         raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_DIRECTORY_INVALID")
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(os.sep, flags)
-    try:
-        for part in path.parts[1:]:
+
+    def _step_component(dir_fd: int, component: str) -> int:
+        try:
+            return os.open(component, flags, dir_fd=dir_fd)
+        except FileNotFoundError:
+            if not create:
+                raise
             try:
-                next_fd = os.open(part, flags, dir_fd=fd)
-            except FileNotFoundError:
-                if not create:
-                    raise
+                os.mkdir(component, mode=0o700, dir_fd=dir_fd)
+                os.fsync(dir_fd)
+            except FileExistsError:
+                pass
+            return os.open(component, flags, dir_fd=dir_fd)
+
+    fd = -1
+    try:
+        try:
+            fd = os.open(os.sep, flags)
+            for part in path.parts[1:]:
+                next_fd = _step_component(fd, part)
+                os.close(fd)
+                fd = next_fd
+        except FileNotFoundError:
+            raise
+        except OSError as exc:
+            if fd >= 0:
+                os.close(fd)
+                fd = -1
+            if sys.platform == "darwin" and exc.errno in (errno.EPERM, errno.EACCES):
                 try:
-                    os.mkdir(part, mode=0o700, dir_fd=fd)
-                    os.fsync(fd)
-                except FileExistsError:
-                    pass
-                next_fd = os.open(part, flags, dir_fd=fd)
-            except OSError as exc:
-                raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_DIRECTORY_INVALID") from exc
-            os.close(fd)
-            fd = next_fd
+                    fd, remaining = open_directory_sandbox_fallback_darwin(
+                        path.parts, flags=flags, allow_missing_suffix=create
+                    )
+                    for part in remaining:
+                        next_fd = _step_component(fd, part)
+                        os.close(fd)
+                        fd = next_fd
+                except FileNotFoundError:
+                    raise
+                except OSError as fb_exc:
+                    raise PersonalLocalContractError(
+                        "PERSONAL_LOCAL_ATTEMPT_DIRECTORY_INVALID"
+                    ) from fb_exc
+            else:
+                raise PersonalLocalContractError(
+                    "PERSONAL_LOCAL_ATTEMPT_DIRECTORY_INVALID"
+                ) from exc
         if not stat.S_ISDIR(os.fstat(fd).st_mode):
             raise PersonalLocalContractError("PERSONAL_LOCAL_ATTEMPT_DIRECTORY_INVALID")
-        return fd
-    except BaseException:
-        os.close(fd)
-        raise
+        opened, fd = fd, -1
+        return opened
+    finally:
+        if fd >= 0:
+            os.close(fd)
 
 
 def _attempt_directory(startup: PersonalLocalStartupConfig, attempt_id: str) -> Path:

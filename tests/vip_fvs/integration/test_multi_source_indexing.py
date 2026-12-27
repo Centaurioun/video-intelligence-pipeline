@@ -680,3 +680,40 @@ def test_a11_duplicate_locations_distinct_occurrence_id_changed_revision_and_inc
     by_locator = {d.locator: d.disposition for d in rec.dispositions}
     assert by_locator[str(changed)] == "REFUSED"
     assert by_locator[str(two)] == "FAILED"
+
+
+def test_index_root_validation_handles_sandbox_eperm_and_still_refuses_symlinks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    import errno
+    import sys
+    import vip_fvs.multi_source_index as multi_source_index
+
+    if sys.platform != "darwin":
+        pytest.skip("Darwin-specific App Sandbox ancestor EPERM fallback")
+
+    real_parent = tmp_path / "ws"
+    real_index = real_parent / "index"
+    real_index.mkdir(parents=True)
+    missing_nested = real_index / "future_sub"
+
+    real_open = os.open
+
+    def sandbox_eperm_open(path, flags, *args, **kwargs):
+        if os.fspath(path) == os.sep and kwargs.get("dir_fd") is None:
+            raise PermissionError(errno.EPERM, "Operation not permitted", path)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(multi_source_index.os, "open", sandbox_eperm_open)
+    multi_source_index._validate_index_root_nofollow(real_index)
+    multi_source_index._validate_index_root_nofollow(missing_nested)
+
+    alias_root = tmp_path / "alias-index"
+    alias_root.symlink_to(real_index, target_is_directory=True)
+    with pytest.raises(ValueError, match="MULTI_SOURCE_INDEX_BINDING_INVALID"):
+        multi_source_index._validate_index_root_nofollow(alias_root)
+
+    alias_parent = tmp_path / "alias-ws"
+    alias_parent.symlink_to(real_parent, target_is_directory=True)
+    with pytest.raises(ValueError, match="MULTI_SOURCE_INDEX_BINDING_INVALID"):
+        multi_source_index._validate_index_root_nofollow(alias_parent / "index")

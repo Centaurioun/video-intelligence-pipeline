@@ -34,6 +34,12 @@ from gate0.inventory import (
 )
 from gate0.policy import PolicyDecision, PolicyDenied, resolve_policy_use_time
 from gate0.stages.inventory import inventory
+from ._sandbox_fs import (
+    SandboxDirectoryChangedError,
+    SandboxDirectorySymlinkError,
+    macos_system_root_parts,
+    open_directory_sandbox_fallback_darwin,
+)
 from .real_source_probe import ProbeFailure, probe_real_source
 from .reels_contracts import (
     MULTI_SOURCE_MANIFEST_V1_1_SCHEMA,
@@ -122,23 +128,7 @@ def _stat_identity(info: os.stat_result) -> tuple[int, int, int, int, int]:
     )
 
 
-def _macos_system_root_parts(abs_path: Path) -> tuple[str, ...]:
-    """Normalize only verified root-owned macOS /var, /tmp, /etc aliases."""
-    parts = abs_path.parts
-    if len(parts) >= 2 and parts[0] == os.sep and parts[1] in {"var", "tmp", "etc"}:
-        alias = Path(os.sep, parts[1])
-        try:
-            info = alias.lstat()
-            if (
-                stat.S_ISLNK(info.st_mode)
-                and info.st_uid == 0
-                and os.readlink(alias) == f"private/{parts[1]}"
-                and Path(os.sep, "private", parts[1]).is_dir()
-            ):
-                return (os.sep, "private", parts[1], *parts[2:])
-        except OSError:
-            pass
-    return parts
+_macos_system_root_parts = macos_system_root_parts
 
 
 def _walk_dir_parts_nofollow(
@@ -184,62 +174,26 @@ def _open_parent_dir_sandbox_fallback_darwin(
     parts: tuple[str, ...], abs_parent: Path, *, code_prefix: str
 ) -> int:
     """Open an already-granted leaf parent directory on Darwin when App Sandbox denies O_RDONLY on ancestors."""
-    rel_parts = parts[1:]
-    for idx in range(len(rel_parts)):
-        prefix = Path(os.sep, *rel_parts[: idx + 1])
-        try:
-            info = prefix.lstat()
-        except OSError as exc:
-            if idx == len(rel_parts) - 1 or exc.errno not in {errno.EPERM, errno.EACCES}:
-                raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
-            continue
-        if stat.S_ISLNK(info.st_mode):
-            err_code = (
-                f"{code_prefix}_PARENT_SYMLINK_REFUSED"
-                if idx == len(rel_parts) - 1
-                else f"{code_prefix}_SYMLINK_REFUSED"
-            )
-            raise ValueError(err_code)
-        if not stat.S_ISDIR(info.st_mode):
-            raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY")
-
-    normalized_parent = Path(*parts)
+    _ = abs_parent
+    flags = os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC
     try:
-        parent_lstat = normalized_parent.lstat()
-    except OSError as exc:
-        raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
-    if stat.S_ISLNK(parent_lstat.st_mode):
-        raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED")
-    if not stat.S_ISDIR(parent_lstat.st_mode):
-        raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY")
-
-    try:
-        fd = os.open(
-            os.fspath(normalized_parent),
-            os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
+        fd, _ = open_directory_sandbox_fallback_darwin(parts, flags=flags)
+        return fd
+    except SandboxDirectoryChangedError as exc:
+        raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED") from exc
+    except SandboxDirectorySymlinkError as exc:
+        err_code = (
+            f"{code_prefix}_PARENT_SYMLINK_REFUSED"
+            if exc.is_leaf
+            else f"{code_prefix}_SYMLINK_REFUSED"
         )
+        raise ValueError(err_code) from exc
     except OSError as exc:
         if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)}:
             raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED") from exc
         if exc.errno == errno.ENOTDIR:
             raise ValueError(f"{code_prefix}_PARENT_NOT_DIRECTORY") from exc
         raise ValueError(f"{code_prefix}_PARENT_UNREADABLE") from exc
-
-    try:
-        fd_stat = os.fstat(fd)
-        if (fd_stat.st_dev, fd_stat.st_ino) != (parent_lstat.st_dev, parent_lstat.st_ino):
-            raise ValueError(f"{code_prefix}_PARENT_SYMLINK_REFUSED")
-        f_getpath = getattr(fcntl, "F_GETPATH", None)
-        if f_getpath is not None:
-            raw_path = fcntl.fcntl(fd, f_getpath, b"\x00" * 1024)
-            kernel_path = os.fsdecode(raw_path.split(b"\x00", 1)[0])
-            expected_path = os.path.normpath(os.fspath(normalized_parent))
-            if os.path.normpath(kernel_path) != expected_path:
-                raise ValueError(f"{code_prefix}_SYMLINK_REFUSED")
-    except BaseException:
-        os.close(fd)
-        raise
-    return fd
 
 
 def _open_parent_dir_nofollow(
