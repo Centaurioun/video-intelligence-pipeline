@@ -11,6 +11,17 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 
+from persistent_local_index._video_persistence_helpers import (
+    _DEFAULT_MIRROR_SYNC_INTERVAL,
+    _SHA256_CHUNK_BYTES,
+    _build_expected_lookups,
+    _flush_pending_mirror,
+    _needs_mirror_repair,
+    _record_or_flush_mirror,
+    _sha256_file,
+    _validated_mirror_sync_interval,
+)
+
 
 def canonical_json_bytes(value: object) -> bytes:
     """Serialize a JSON value using the frozen UTF-8 canonical encoding."""
@@ -612,24 +623,6 @@ def _schema_sql_for_version(version: int) -> tuple[str, ...]:
     return tuple(signed)
 
 
-_DEFAULT_MIRROR_SYNC_INTERVAL = 64
-_SHA256_CHUNK_BYTES = 1024 * 1024
-
-
-def _validated_mirror_sync_interval(interval: object) -> int:
-    if type(interval) is not int or interval < 1:
-        raise ValueError("VIDEO_MIRROR_SYNC_INTERVAL_INVALID")
-    return interval
-
-
-def _sha256_file(path: Path, *, chunk_size: int = _SHA256_CHUNK_BYTES) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(chunk_size):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 @dataclass
 class VideoStore:
     paths: VideoRevisionPaths
@@ -638,25 +631,9 @@ class VideoStore:
     writer_lock: object
     active: bool = True
     mirror_sync_interval: int = _DEFAULT_MIRROR_SYNC_INTERVAL
-    expected_by_fingerprint: dict[str, Mapping[str, object]] = field(init=False, repr=False)
-    last_expected_ordinal_by_occurrence: dict[str, int] = field(init=False, repr=False)
+    expected_by_fingerprint: dict[str, Mapping[str, object]] = field(default_factory=dict, repr=False)
+    last_expected_ordinal_by_occurrence: dict[str, int] = field(default_factory=dict, repr=False)
     _pending_mirror_state: tuple[int, int] | None = field(default=None, init=False, repr=False)
-
-    def __post_init__(self) -> None:
-        _validated_mirror_sync_interval(self.mirror_sync_interval)
-        self.expected_by_fingerprint = {
-            entry["window_fingerprint"]: entry
-            for entry in self.identity.expected_coverage
-        }
-        last_ordinal: dict[str, int] = {}
-        for entry in self.identity.expected_coverage:
-            ordinal = entry["expected_ordinal"]
-            for binding in entry["occurrence_bindings"]:
-                occurrence_id = binding["occurrence_id"]
-                previous = last_ordinal.get(occurrence_id)
-                if previous is None or ordinal > previous:
-                    last_ordinal[occurrence_id] = ordinal
-        self.last_expected_ordinal_by_occurrence = last_ordinal
 
     def __enter__(self) -> "VideoStore":
         if not self.active:
@@ -666,18 +643,11 @@ class VideoStore:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    def flush_committed_mirror(self) -> None:
-        if self._pending_mirror_state is None:
-            return
-        rows, committed_bytes = self._pending_mirror_state
-        _write_committed_mirror(self.paths, self.identity, rows, committed_bytes)
-        self._pending_mirror_state = None
-
     def close(self) -> None:
         if self.active:
             try:
-                if self._pending_mirror_state is not None and getattr(self.writer_lock, "_fd", None) is not None:
-                    self.flush_committed_mirror()
+                if getattr(self.writer_lock, "_fd", None) is not None:
+                    _flush_pending_mirror(self, _write_committed_mirror)
             finally:
                 self.active = False
                 self.connection.close()
@@ -819,7 +789,9 @@ def open_video_revision(
                 row = conn.execute("SELECT video_generation_id, video_revision_id, immutable_manifest_sha256 FROM video_generation_state WHERE singleton=1").fetchone()
                 if row is None or tuple(row) != (identity.video_generation_id, identity.video_revision_id, identity.immutable_manifest_sha256):
                     raise ValueError("VIDEO_DATABASE_IDENTITY_MISMATCH")
-            store = VideoStore(paths, identity, conn, lock)
+            expected_by_fp, last_by_occ = _build_expected_lookups(identity.expected_coverage)
+            store = VideoStore(paths, identity, conn, lock, expected_by_fingerprint=expected_by_fp,
+                               last_expected_ordinal_by_occurrence=last_by_occ)
             try:
                 yield store
             finally:
@@ -1066,14 +1038,7 @@ def append_video_window(store: VideoStore, window: object, receipt: object,
         store.connection = conn
     if fault_hook is not None:
         fault_hook("sqlite_committed")
-    committed_count = row_id + 1
-    total_bytes = committed_bytes + len(vector_bytes)
-    interval = _validated_mirror_sync_interval(store.mirror_sync_interval)
-    if committed_count % interval == 0 or committed_count == len(store.identity.expected_coverage):
-        _write_committed_mirror(store.paths, store.identity, committed_count, total_bytes)
-        store._pending_mirror_state = None
-    else:
-        store._pending_mirror_state = (committed_count, total_bytes)
+    _record_or_flush_mirror(store, row_id + 1, committed_bytes + len(vector_bytes), _write_committed_mirror)
     return row_id
 
 
@@ -1094,7 +1059,7 @@ def recover_video_revision(store: VideoStore) -> tuple[int, int]:
     if physical < committed_bytes:
         raise ValueError("VIDEO_VECTOR_SHORTER_THAN_COMMITTED")
     stale_mirror = _validate_committed_prefix(store, rows, committed_bytes, allow_stale_mirror=True)
-    needs_mirror_repair = stale_mirror or (rows > 0 and not store.paths.committed_mirror.exists())
+    needs_mirror_repair = _needs_mirror_repair(stale_mirror, rows, store.paths.committed_mirror)
     if physical == committed_bytes:
         if needs_mirror_repair:
             _write_committed_mirror(store.paths, store.identity, rows, committed_bytes)
@@ -1323,7 +1288,7 @@ def begin_video_finalization(store: VideoStore) -> dict[str, object]:
                 "immutable_manifest_sha256": store.identity.immutable_manifest_sha256,
             }
         raise
-    store.flush_committed_mirror()
+    _flush_pending_mirror(store, _write_committed_mirror)
     rows, committed_bytes = _video_committed_counts(conn)
     _validate_complete_revision(store, rows, committed_bytes)
     record = {
