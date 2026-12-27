@@ -259,9 +259,9 @@ def test_library_reconcile_transitions_interrupted_uncertain_to_failed_and_unblo
         jobs.close()
 
 
-def test_mcp_video_mode_groups_before_limit_and_preserves_moments(management, monkeypatch):
+def _setup_video_mode_search(management, monkeypatch):
     import numpy as np
-    from vip_fvs import mcp_server, personal_library_publication as pub
+    from vip_fvs import personal_library_publication as pub
 
     service, folder = management
     key = service.desktop("library_create", {"path": str(folder)})["library_id"]
@@ -285,23 +285,38 @@ def test_mcp_video_mode_groups_before_limit_and_preserves_moments(management, mo
     monkeypatch.setattr(pub, "_matrix", lambda *a, **kw: np.array([[1, 0], [4, 1], [2, 1], [1, 1]]))
     search = service.mcp_handlers([key])["library_search"]
     args = dict(library_id=key, query="dance", top_k=3)
+    return service, search, args
+
+
+def _assert_no_relative_path(hits):
+    for hit in hits:
+        assert "relative_path" not in hit
+
+
+def test_mcp_video_mode_groups_before_limit_and_preserves_moments(management, monkeypatch):
+    from vip_fvs import mcp_server
+
+    service, search, args = _setup_video_mode_search(management, monkeypatch)
     assert mcp_server._valid_arguments("library_search", dict(args, mode="VIDEO"))
     assert search(**args) == search(**args, mode="MOMENT")
-    moment_hits = search(**args)["hits"]
-    assert [h["occurrence_id"] for h in moment_hits] == ["A", "A", "B"]
-    assert all("relative_path" not in h for h in moment_hits)
-    assert all("relative_path" not in h for h in search(**args, compact=True)["hits"])
+    assert [h["occurrence_id"] for h in search(**args)["hits"]] == ["A", "A", "B"]
     hits = search(**args, mode="VIDEO")["hits"]
     assert [(h["occurrence_id"], h["rank"], h["start_pts"]) for h in hits] == [
         ("A", 1, 0), ("B", 2, 180), ("C", 3, 270)]
-    assert all("relative_path" not in h for h in hits)
-    assert all("relative_path" not in h for h in search(**args, mode="VIDEO", compact=True)["hits"])
-    desktop_hits = service.desktop("library_search", args)["hits"]
-    assert [h["relative_path"] for h in desktop_hits] == [
-        "private/folder/A.mov", "private/folder/A.mov", "private/folder/B.mov"]
     for bad in (True, "video", None, []):
         assert not mcp_server._valid_arguments("library_search", dict(args, mode=bad))
         with pytest.raises(ValueError):
             search(**args, mode=bad)
     with pytest.raises(ValueError, match="LIBRARY_SCOPE_DENIED"):
         service.mcp_handlers([])["library_search"](**args, mode="VIDEO")
+
+
+def test_mcp_video_and_moment_modes_redact_paths_while_desktop_keeps_them(management, monkeypatch):
+    service, search, args = _setup_video_mode_search(management, monkeypatch)
+    _assert_no_relative_path(search(**args)["hits"])
+    _assert_no_relative_path(search(**args, compact=True)["hits"])
+    _assert_no_relative_path(search(**args, mode="VIDEO")["hits"])
+    _assert_no_relative_path(search(**args, mode="VIDEO", compact=True)["hits"])
+    desktop_hits = service.desktop("library_search", args)["hits"]
+    assert [h["relative_path"] for h in desktop_hits] == [
+        "private/folder/A.mov", "private/folder/A.mov", "private/folder/B.mov"]

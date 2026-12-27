@@ -18,6 +18,19 @@ def short_root():
         yield Path(folder)
 
 
+def _without_relative_path(hit):
+    copy = dict(hit)
+    copy.pop("relative_path", None)
+    return copy
+
+
+def _assert_mcp_matches_desktop_without_paths(mcp_result, desktop_result):
+    for hit in mcp_result["hits"]:
+        assert "relative_path" not in hit
+    expected_hits = [_without_relative_path(hit) for hit in desktop_result["hits"]]
+    assert mcp_result == dict(desktop_result, hits=expected_hits)
+
+
 def test_shared_generated_library_lifecycle(short_root):
     from personal_library_fixture import fixture_owner, prepare
 
@@ -72,7 +85,9 @@ def test_shared_generated_library_lifecycle(short_root):
                             denied = await client.call_tool("library_status", {"library_id": other})
                             assert denied.is_error
                             response = await client.call_tool("library_search", args)
-                            assert json.loads(response.content[0].text) == desktop
+                            _assert_mcp_matches_desktop_without_paths(
+                                json.loads(response.content[0].text), desktop,
+                            )
                 asyncio.run(independent())
                 count = lambda: len((root / "video-calls").read_text().splitlines())
                 original_count = count()

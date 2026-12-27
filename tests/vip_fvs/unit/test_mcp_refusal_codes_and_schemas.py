@@ -567,22 +567,28 @@ def _personal_mcp_search_fixture(tmp_path):
         rank=1, occurrence_id="occ-1", source_revision_id="rev-1", stream_index=0,
         start_pts=10, end_pts_exclusive=40, timebase_num=1, timebase_den=30,
         evidence_class="MATCHED", binding_eligible=True, window_fingerprint="wf-1",
-        score=0.92, source_sha256="c" * 64, source_ref="src-opaque-1", asset_id="asset-1",
+        score=0.92, generation_id="gen-1", revision_id="vid-rev-1", video_space_id="space-1",
+        expected_ordinal=0, vector_row_id=4, source_sha256="c" * 64,
         relative_path="family/private/clip.mov", path="/abs/clip.mov",
         root_path="/abs", file_path="/abs/family/private/clip.mov",
+        unknown_field="should-not-leak",
+        nested_metadata={"source": {"path": "/abs/secret.mov"}, "owner": "private"},
     )
     raw = dict(library_id=key, generation="a" * 64, coverage="COMPLETE", excluded=0, hits=[hit])
     return registry, jobs, service, key, hit, raw
 
 
-def test_personal_mcp_search_redacts_paths_by_default_and_preserves_opaque_ids(tmp_path):
+def test_personal_mcp_search_redacts_paths_by_default_and_excludes_unknown_metadata(tmp_path):
     from vip_fvs.personal_mcp_search import mcp_search
 
     registry, jobs, service, key, hit, raw = _personal_mcp_search_fixture(tmp_path)
     try:
         scope = frozenset({key})
         base_args = {"library_id": key, "query": "sunset"}
-        forbidden = {"relative_path", "path", "root_path", "file_path"}
+        forbidden = {
+            "relative_path", "path", "root_path", "file_path",
+            "unknown_field", "nested_metadata",
+        }
         default_res = mcp_search(service, scope, lambda *a, **kw: raw, base_args)
         explicit_full = mcp_search(service, scope, lambda *a, **kw: raw, dict(base_args, compact=False))
         compact_res = mcp_search(service, scope, lambda *a, **kw: raw, dict(base_args, compact=True))
@@ -593,46 +599,44 @@ def test_personal_mcp_search_redacts_paths_by_default_and_preserves_opaque_ids(t
         assert forbidden.isdisjoint(full_hit)
         assert full_hit["occurrence_id"] == "occ-1"
         assert full_hit["source_sha256"] == "c" * 64
-        assert full_hit["source_ref"] == "src-opaque-1"
-        assert full_hit["asset_id"] == "asset-1"
+        assert full_hit["generation_id"] == "gen-1"
+        assert full_hit["video_space_id"] == "space-1"
+        assert full_hit["expected_ordinal"] == 0
+        assert full_hit["vector_row_id"] == 4
         assert full_hit["score"] == 0.92
         assert forbidden.isdisjoint(compact_res["hits"][0])
         assert compact_res["hits"][0]["occurrence_id"] == "occ-1"
         assert hit["relative_path"] == "family/private/clip.mov"
-        assert hit["file_path"] == "/abs/family/private/clip.mov"
+        assert hit["nested_metadata"]["source"]["path"] == "/abs/secret.mov"
     finally:
         registry.close()
         jobs.close()
 
 
 def test_personal_mcp_search_explicit_disclosure_policy_fails_closed(tmp_path):
-    from vip_fvs.personal_mcp_search import mcp_search
+    from vip_fvs.personal_mcp_search import mcp_search, project_search_result
 
     registry, jobs, service, key, _hit, raw = _personal_mcp_search_fixture(tmp_path)
     try:
         scope = frozenset({key})
         base_args = {"library_id": key, "query": "sunset"}
         fake_search = lambda *a, **kw: raw
+        always_excluded = {"path", "root_path", "file_path", "unknown_field", "nested_metadata"}
 
         for bad_policy in (False, None, 0, 1, "true", "yes", [True], {}):
-            res = mcp_search(
-                service, scope, fake_search, base_args,
-                allow_relative_path_disclosure=bad_policy,
-            )
+            res = project_search_result(raw, allow_relative_path_disclosure=bad_policy)
             assert "relative_path" not in res["hits"][0]
-            assert "file_path" not in res["hits"][0]
+            assert always_excluded.isdisjoint(res["hits"][0])
 
-        disclosed = mcp_search(
-            service, scope, fake_search, base_args, allow_relative_path_disclosure=True,
-        )["hits"][0]
+        disclosed = project_search_result(raw, allow_relative_path_disclosure=True)["hits"][0]
         assert disclosed["relative_path"] == "family/private/clip.mov"
-        assert {"path", "root_path", "file_path"}.isdisjoint(disclosed)
+        assert always_excluded.isdisjoint(disclosed)
 
-        compact_disclosed = mcp_search(
-            service, scope, fake_search, dict(base_args, compact=True),
-            allow_relative_path_disclosure=True,
+        compact_disclosed = project_search_result(
+            raw, compact=True, allow_relative_path_disclosure=True,
         )["hits"][0]
         assert "relative_path" not in compact_disclosed
+        assert always_excluded.isdisjoint(compact_disclosed)
 
         with pytest.raises(ValueError, match="BRIDGE_ARGUMENTS_INVALID"):
             mcp_search(
