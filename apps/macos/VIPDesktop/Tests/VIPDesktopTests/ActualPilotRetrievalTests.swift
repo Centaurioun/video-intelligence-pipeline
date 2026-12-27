@@ -106,7 +106,10 @@ final class ActualPilotRetrievalTests: XCTestCase {
             actualPilotRetrievalConfiguration: actualPilot
         )
 
-        let launch = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: ["PATH": "/usr/bin"])
+        let launch = try makeBridgeLaunchConfiguration(
+            settings: settings,
+            parentEnvironment: ["PATH": "/usr/bin", "VIP_WORKSPACE": "/isolated/workspace"]
+        )
         XCTAssertFalse(launch.arguments.contains("--fake-embedder"))
         XCTAssertTrue(launch.arguments.contains("--actual-pilot-retrieval-config"))
         XCTAssertTrue(launch.arguments.contains("/trusted/actual-pilot-config.json"))
@@ -122,7 +125,10 @@ final class ActualPilotRetrievalTests: XCTestCase {
             manifestPath: "/trusted/manifest.json",
             indexRoot: "/trusted/index"
         )
-        let syntheticLaunch = try makeBridgeLaunchConfiguration(settings: syntheticSettings, parentEnvironment: [:])
+        let syntheticLaunch = try makeBridgeLaunchConfiguration(
+            settings: syntheticSettings,
+            parentEnvironment: ["VIP_WORKSPACE": "/isolated/workspace"]
+        )
         XCTAssertTrue(syntheticLaunch.arguments.contains("--fake-embedder"))
         XCTAssertFalse(syntheticLaunch.arguments.contains("--actual-pilot-retrieval-config"))
     }
@@ -146,7 +152,10 @@ final class ActualPilotRetrievalTests: XCTestCase {
                 configPath: "/trusted/personal-local.json"
             )
         )
-        let launch = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:])
+        let launch = try makeBridgeLaunchConfiguration(
+            settings: settings,
+            parentEnvironment: ["VIP_WORKSPACE": "/isolated/workspace"]
+        )
         XCTAssertTrue(launch.arguments.contains("--personal-local-retrieval-config"))
         XCTAssertTrue(launch.arguments.contains("/trusted/personal-local.json"))
         XCTAssertFalse(launch.arguments.contains("--expected-actual-pilot-retrieval-config-sha256"))

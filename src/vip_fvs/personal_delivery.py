@@ -764,7 +764,7 @@ class PersonalCollectionWorkspace:
         return {"status": "OK", "collection": col.__dict__, "selections": []}
 
     def add_window_reference(self, collection_id: str, hit: object) -> dict:
-        from .collections import WindowReferenceCandidate
+        from .collections import _EVIDENCE_CLASSES, MAX_WINDOW_QUERY_CHARS, WindowReferenceCandidate
         from .media_presentation_contracts import HitKey
         from .personal_library_publication import completed_generation_with_inventory
         from .personal_production import validate_identity
@@ -790,6 +790,11 @@ class PersonalCollectionWorkspace:
             for k in ("start_pts", "end_pts_exclusive", "timebase_num", "timebase_den"):
                 if type(hit[k]) is not int:
                     raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+            if (hit["timebase_num"] <= 0
+                    or hit["timebase_den"] <= 0
+                    or math.gcd(hit["timebase_num"], hit["timebase_den"]) != 1
+                    or hit["end_pts_exclusive"] <= hit["start_pts"]):
+                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
             score_raw = hit["score"]
             if type(score_raw) not in (int, float) or not math.isfinite(score_raw):
                 raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
@@ -833,11 +838,17 @@ class PersonalCollectionWorkspace:
             if entry is None:
                 raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
             raw_query = hit.get("query")
-            original_query = (
-                raw_query.strip()
-                if isinstance(raw_query, str) and raw_query.strip()
-                else f"personal-library:{library_id}:{window_fingerprint[:12]}"
-            )
+            if type(raw_query) is not str or not raw_query.strip() or "\x00" in raw_query:
+                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+            original_query = raw_query.strip()
+            if len(original_query) > MAX_WINDOW_QUERY_CHARS:
+                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+            rank_raw = hit.get("rank")
+            if type(rank_raw) is not int or not 1 <= rank_raw <= (1 << 63) - 1:
+                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+            evidence_class = hit.get("evidence_class")
+            if type(evidence_class) is not str or evidence_class not in _EVIDENCE_CLASSES:
+                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
             query_sha256 = hashlib.sha256(original_query.encode("utf-8")).hexdigest()
             hit_key = HitKey(
                 query_id=f"personal:{library_id}",
@@ -858,14 +869,12 @@ class PersonalCollectionWorkspace:
                 timebase_num=int(window["timebase_num"]),
                 timebase_den=int(window["timebase_den"]),
             )
-            rank_raw = hit.get("rank", 1)
-            rank = max(1, int(rank_raw)) if isinstance(rank_raw, int) and not isinstance(rank_raw, bool) else 1
             candidate = WindowReferenceCandidate(
                 hit_key=hit_key,
                 original_query=original_query,
-                original_rank=rank,
+                original_rank=rank_raw,
                 score=float(hit["score"]),
-                evidence_class="VISUALLY_OBSERVED",
+                evidence_class=evidence_class,
             )
         else:
             raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
@@ -912,6 +921,12 @@ class PersonalCollectionWorkspace:
                 return denied
             hit = matches[0].hit_key
             if not isinstance(hit, HitKey):
+                return denied
+            if (type(hit.start_pts) is not int or type(hit.end_pts_exclusive) is not int
+                    or hit.end_pts_exclusive <= hit.start_pts
+                    or type(hit.timebase_num) is not int or hit.timebase_num <= 0
+                    or type(hit.timebase_den) is not int or hit.timebase_den <= 0
+                    or math.gcd(hit.timebase_num, hit.timebase_den) != 1):
                 return denied
             library_id = _resolve_personal_library_id(self._service, hit)
             if not isinstance(library_id, str) or not library_id:

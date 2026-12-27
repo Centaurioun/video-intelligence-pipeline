@@ -2,6 +2,8 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 import multiprocessing
 from pathlib import Path
+import stat
+import tempfile
 import threading
 import time
 
@@ -62,16 +64,35 @@ def _slow_video_embed_worker(connection, pid_path: str, active_path: str):
             connection.send({"kind": "result", "result": {"vectors": [[0.6, 0.8]]}})
 
 
-def _owner(tmp_path, release=RELEASE):
+@pytest.fixture
+def short_socket_dir(tmp_path: Path):
+    if len(str(tmp_path / "video-owner.sock").encode("utf-8")) <= 95:
+        yield tmp_path
+        return
+    base = Path("/private/tmp") if Path("/private/tmp").is_dir() else Path(tempfile.gettempdir())
+    with tempfile.TemporaryDirectory(dir=str(base), prefix="vip-sock-") as td:
+        sock_dir = Path(td)
+        os.chmod(sock_dir, 0o700)
+        info = sock_dir.lstat()
+        assert stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode)
+        assert info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700
+        yield sock_dir
+
+
+def _owner(tmp_path, sock_dir, release=RELEASE):
     guardian = WorkerGuardian(tmp_path / "model.lock", _fake_embed_worker, (str(tmp_path / "worker.pid"),))
-    controller = PersonalModelController(tmp_path / "owner.sock", guardian, release)
+    try:
+        controller = PersonalModelController(sock_dir / "owner.sock", guardian, release)
+    except BaseException:
+        guardian.close()
+        raise
     return guardian, controller
 
 
-def test_two_client_instances_share_one_owner_and_closing_one_does_not_stop_other(tmp_path):
-    guardian, controller = _owner(tmp_path)
-    desktop_client = PersonalModelExecutionClient(tmp_path / "owner.sock", RELEASE, client_id="desktop")
-    mcp_client = PersonalModelExecutionClient(tmp_path / "owner.sock", RELEASE, client_id="mcp")
+def test_two_client_instances_share_one_owner_and_closing_one_does_not_stop_other(tmp_path, short_socket_dir):
+    guardian, controller = _owner(tmp_path, short_socket_dir)
+    desktop_client = PersonalModelExecutionClient(short_socket_dir / "owner.sock", RELEASE, client_id="desktop")
+    mcp_client = PersonalModelExecutionClient(short_socket_dir / "owner.sock", RELEASE, client_id="mcp")
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
             desktop = pool.submit(desktop_client.embed_texts, ("desktop-query",), timeout=2)
@@ -90,13 +111,13 @@ def test_two_client_instances_share_one_owner_and_closing_one_does_not_stop_othe
         guardian.close()
 
 
-def test_simultaneous_client_startup_and_requests_share_one_resident_owner(tmp_path):
-    guardian, controller = _owner(tmp_path)
+def test_simultaneous_client_startup_and_requests_share_one_resident_owner(tmp_path, short_socket_dir):
+    guardian, controller = _owner(tmp_path, short_socket_dir)
     barrier = threading.Barrier(3)
 
     def open_and_query(client_id):
         barrier.wait(timeout=2)
-        client = PersonalModelExecutionClient(tmp_path / "owner.sock", RELEASE, client_id=client_id)
+        client = PersonalModelExecutionClient(short_socket_dir / "owner.sock", RELEASE, client_id=client_id)
         try:
             return client.embed_texts((f"{client_id}-query",), timeout=2)
         finally:
@@ -117,14 +138,17 @@ def test_simultaneous_client_startup_and_requests_share_one_resident_owner(tmp_p
         guardian.close()
 
 
-def test_generated_video_batches_use_the_shared_client_and_validate_vectors(tmp_path):
+def test_generated_video_batches_use_the_shared_client_and_validate_vectors(tmp_path, short_socket_dir):
     from vip_fvs.personal_model_ipc import Operation
 
+    sock_path = short_socket_dir / "video-owner.sock"
     guardian = WorkerGuardian(tmp_path / "video-owner.lock", _fake_video_embed_worker,
                               (str(tmp_path / "video-worker.pid"),))
-    controller = PersonalModelController(tmp_path / "video-owner.sock", guardian, RELEASE)
-    client = PersonalModelExecutionClient(tmp_path / "video-owner.sock", RELEASE, client_id="library-index")
+    controller = None
+    client = None
     try:
+        controller = PersonalModelController(sock_path, guardian, RELEASE)
+        client = PersonalModelExecutionClient(sock_path, RELEASE, client_id="library-index")
         assert any(item.value == "EMBED_VIDEOS" for item in Operation), "shared owner video operation is missing"
         assert client.embed_videos(((b"generated-frame-1", b"generated-frame-2"),), timeout=2) == [[0.6, 0.8]]
         assert int((tmp_path / "video-worker.pid").read_text()) > 0
@@ -132,20 +156,25 @@ def test_generated_video_batches_use_the_shared_client_and_validate_vectors(tmp_
             client.embed_videos(((b"generated-frame",),) * 5, timeout=2)
         assert guardian.lifecycle == "READY"
     finally:
-        client.close()
-        controller.close()
+        if client is not None:
+            client.close()
+        if controller is not None:
+            controller.close()
         guardian.close()
 
 
-def test_request_capability_cancels_active_video_batch_without_stopping_shared_owner(tmp_path):
+def test_request_capability_cancels_active_video_batch_without_stopping_shared_owner(tmp_path, short_socket_dir):
     from vip_fvs.personal_model_ipc import Operation
 
     active_path = tmp_path / "video-active"
+    sock_path = short_socket_dir / "video-owner.sock"
     guardian = WorkerGuardian(tmp_path / "video-owner.lock", _slow_video_embed_worker,
                               (str(tmp_path / "video-worker.pid"), str(active_path)))
-    controller = PersonalModelController(tmp_path / "video-owner.sock", guardian, RELEASE)
-    client = PersonalModelExecutionClient(tmp_path / "video-owner.sock", RELEASE, client_id="library-index")
+    controller = None
+    client = None
     try:
+        controller = PersonalModelController(sock_path, guardian, RELEASE)
+        client = PersonalModelExecutionClient(sock_path, RELEASE, client_id="library-index")
         worker_pid = int((tmp_path / "video-worker.pid").read_text())
         with ThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(client.embed_videos, ((b"generated-frame",),), timeout=3)
@@ -163,15 +192,17 @@ def test_request_capability_cancels_active_video_batch_without_stopping_shared_o
         assert int((tmp_path / "video-worker.pid").read_text()) == worker_pid
         assert Operation.EMBED_VIDEOS.value == "EMBED_VIDEOS"
     finally:
-        client.close()
-        controller.close()
+        if client is not None:
+            client.close()
+        if controller is not None:
+            controller.close()
         guardian.close()
 
 
-def test_client_release_mismatch_fails_closed(tmp_path):
+def test_client_release_mismatch_fails_closed(tmp_path, short_socket_dir):
     wrong = ReleaseIdentity("vip07-real-eg2-video-direct-modality-v2", "old", "b" * 64)
-    guardian, controller = _owner(tmp_path)
-    client = PersonalModelExecutionClient(tmp_path / "owner.sock", wrong, client_id="stale")
+    guardian, controller = _owner(tmp_path, short_socket_dir)
+    client = PersonalModelExecutionClient(short_socket_dir / "owner.sock", wrong, client_id="stale")
     try:
         with pytest.raises(PersonalModelReleaseMismatch):
             client.embed_texts(("must-not-run",), timeout=1)
@@ -182,9 +213,9 @@ def test_client_release_mismatch_fails_closed(tmp_path):
         guardian.close()
 
 
-def test_cancel_targets_exact_request_and_disconnect_does_not_replay(tmp_path):
-    guardian, controller = _owner(tmp_path)
-    client = PersonalModelExecutionClient(tmp_path / "owner.sock", RELEASE, client_id="desktop")
+def test_cancel_targets_exact_request_and_disconnect_does_not_replay(tmp_path, short_socket_dir):
+    guardian, controller = _owner(tmp_path, short_socket_dir)
+    client = PersonalModelExecutionClient(short_socket_dir / "owner.sock", RELEASE, client_id="desktop")
     started = threading.Event()
     outcome = []
 
@@ -271,9 +302,9 @@ def test_search_runtime_loader_binds_existing_profile_to_owner_without_local_fal
         )
 
 
-def test_oversized_turkish_utf8_query_maps_to_typed_error(tmp_path):
-    guardian, controller = _owner(tmp_path)
-    client = PersonalModelExecutionClient(tmp_path / "owner.sock", RELEASE, client_id="desktop")
+def test_oversized_turkish_utf8_query_maps_to_typed_error(tmp_path, short_socket_dir):
+    guardian, controller = _owner(tmp_path, short_socket_dir)
+    client = PersonalModelExecutionClient(short_socket_dir / "owner.sock", RELEASE, client_id="desktop")
     try:
         turkish_1200b = "ğ" * 600
         assert len(turkish_1200b) == 600

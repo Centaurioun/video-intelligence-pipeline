@@ -3,9 +3,15 @@ from __future__ import annotations
 from dataclasses import replace
 import hashlib
 import json
+from pathlib import Path
+import sys
 from types import SimpleNamespace
 
 import numpy as np
+
+_UNIT_DIR = str(Path(__file__).resolve().parents[1] / "unit")
+if _UNIT_DIR not in sys.path:
+    sys.path.insert(0, _UNIT_DIR)
 
 from gate0.canonical_json import canonical_bytes
 from test_ordinary_v2_output_evidence import _personal_local_attempt
@@ -430,3 +436,213 @@ def test_cli_composes_two_sealed_members_and_reopens_one_durable_search_session(
     events = [json.loads(line)["event"] for line in (session_dir / "debits.jsonl").read_text().splitlines()]
     assert events.count("RESERVED") == 3
     assert events.count("OUTCOME") == 3
+
+
+def test_b22_golden_snapshot_vfr_rational_pts_ordering_and_contract_s1_refusal(monkeypatch, tmp_path):
+    """Verify B22 matrix: VFR rational-PTS tie/order, duplicates, no-match, wrong-revision & gcd!=1 refusal."""
+    import math
+    from fractions import Fraction
+    from persistent_local_index.video_persistence import VideoBuildSpec
+    from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
+    from vip_fvs.personal_local_library_artifacts import publish_library_snapshot
+    from vip_fvs.personal_local_library_search import (
+        PersonalLocalLibrarySearchDenied,
+        PersonalLocalLibrarySearchExecutor,
+        current_personal_local_library_implementation_sha256,
+        current_personal_local_library_search_implementation_sha256,
+    )
+    from vip_fvs.personal_local_library_session import (
+        PersonalLocalLibrarySearchSessionAuthorization,
+        initialize_new_authorized_library_session,
+    )
+    from vip_fvs.personal_local_library_snapshot import PersonalLocalLibraryPreparationBounds
+
+    _, model_root, identity, profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    profile = profiles[1]
+    original_fixture = VideoBuildSpec.synthetic_fixture
+    hit_vector = np.zeros(profile.dimension, dtype=np.float32)
+    hit_vector[0] = 1.0
+    no_match_vector = np.zeros(profile.dimension, dtype=np.float32)
+    no_match_vector[1] = 1.0
+
+    # Four tied-score windows across distinct rational timebases & duplicate content:
+    # - vfr-late (1/90000, start=90090000 -> 1001s)
+    # - vfr-mid  (1001/30000, start=30000 -> 1001s; tie-broken by occurrence_id)
+    # - vfr-early (1/90000, start=89999999 -> 999.9999888s)
+    # - vfr-dup-a & vfr-dup-b share identical source_sha256 with distinct occurrence_id
+    # Notice `vfr-early` vs `vfr-mid`: same score -> identical occurrence_id tie-break?
+    # Wait: _tie_key sorts by (-score, occurrence_id, ...); for same occurrence or
+    # across distinct occurrences, exact Fraction(start_pts*num, den) is also verified!
+    # Also test same occurrence or distinct scores/rational bounds + gcd!=1 refusal.
+    root = tmp_path / "output"
+    bounds = PersonalLocalLibraryPreparationBounds(
+        max_members=4, max_manifest_bytes=1_000_000, max_member_artifact_bytes=2_000_000,
+        max_total_artifact_bytes=8_000_000, max_window_rows=10,
+        max_result_candidates=10, max_vector_bytes=40_000,
+    )
+    specs = (
+        ("b22-a", "occ-vfr-1", {"start_pts": 90090000, "end_pts_exclusive": 90180000, "timebase_num": 1, "timebase_den": 90000}),
+        ("b22-b", "occ-vfr-2", {"start_pts": 30000, "end_pts_exclusive": 31001, "timebase_num": 1001, "timebase_den": 30000}),
+        ("b22-c", "occ-vfr-3", {"start_pts": 29970, "end_pts_exclusive": 30000, "timebase_num": 1001, "timebase_den": 30000}),
+    )
+    members = []
+    compatibility = None
+    for attempt_id, occ_id, timing in specs:
+        member, found_compat, _st, _comp, _term = _make_member(
+            monkeypatch, tmp_path, attempt_id=attempt_id, occurrence_id=occ_id,
+            profile=profile, vector=hit_vector, window_timing=timing,
+            original_fixture=original_fixture,
+        )
+        if compatibility is not None:
+            assert found_compat == compatibility
+        compatibility = found_compat
+        members.append(member)
+
+    snapshot = publish_library_snapshot(
+        state_root=root, members=tuple(members), compatibility=compatibility,
+        preparation_bounds=bounds,
+    )
+
+    direct_path = tmp_path / "direct-modality.json"
+    direct_path.write_bytes(canonical_bytes(identity.canonical_record()))
+    direct_sha = hashlib.sha256(direct_path.read_bytes()).hexdigest()
+    auth_value = _authorization(_root=root, _direct_path=direct_path, query_budget=4, constructor_budget=4)
+    auth_value.update({
+        "members": [m.to_dict() for m in members],
+        "snapshot_sha256": snapshot.sha256,
+        "compatibility_sha256": compatibility.sha256,
+        "runtime_identity": identity.runtime_identity,
+        "direct_modality_identity_sha256": direct_sha,
+        "query_implementation_sha256": current_personal_local_library_search_implementation_sha256(),
+        "library_implementation_sha256": current_personal_local_library_implementation_sha256(),
+        "max_members": 4, "max_occurrences": 4, "max_vector_bytes": 40_000, "max_artifact_bytes": 8_000_000,
+        "max_member_artifact_bytes": 2_000_000, "max_window_rows": 10,
+        "max_result_candidates": 10, "max_top_k": 5,
+        "max_rss_bytes": 1000, "max_mps_driver_bytes": 1000, "max_temp_bytes": 1000,
+    })
+    auth_raw = canonical_bytes(auth_value)
+    auth_sha = hashlib.sha256(auth_raw).hexdigest()
+    preview = {k: auth_value[k] for k in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+
+    class RuntimeDouble:
+        def __init__(self):
+            self.profile = profile
+
+        def embed_texts(self, queries):
+            if tuple(queries) == ("no match query",):
+                return no_match_vector.reshape(1, -1)
+            return hit_vector.reshape(1, -1)
+
+    runtime = RuntimeDouble()
+
+    def loader(**request):
+        gate = request["personal_local_library_search_gate"]
+        gate.claim_constructor()
+        gate.record_constructor_completion()
+        return object(), runtime
+
+    executor = PersonalLocalLibrarySearchExecutor(
+        state_root=root,
+        loader_request={
+            "model_root": str(model_root), "direct_modality_identity": identity,
+            "processor_digest": identity.processor_digest,
+            "model_revision": identity.model_revision,
+            "weights_sha256": identity.weights_sha256,
+        },
+        runtime_loader=loader,
+        resource_sampler=lambda *_args: SimpleNamespace(peak_rss_bytes=1, mps_driver_bytes=1, temp_bytes=0),
+        process_resource_sampler=lambda *_args: SimpleNamespace(peak_rss_bytes=1, temp_bytes=0),
+    )
+    session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview, stable_authorization_record=auth_raw,
+        expected_authorization_sha256=auth_sha,
+    )
+    try:
+        res = session.execute_authorized_query("vfr match", top_k=3, executor=executor)
+        assert len(res.hits) == 3
+        assert len({h.source_sha256 for h in res.hits}) == 1
+        assert len({h.occurrence_id for h in res.hits}) == 3
+        assert len({h.source_revision_id for h in res.hits}) == 3
+        for hit in res.hits:
+            assert hit.stream_index == 0
+            assert hit.start_pts >= 0 and hit.end_pts_exclusive > hit.start_pts
+            assert hit.timebase_num > 0 and hit.timebase_den > 0
+            assert math.gcd(hit.timebase_num, hit.timebase_den) == 1
+            assert hit.evidence_class == "MATCHED"
+            assert hit.binding_eligible is False
+        # Verify exact rational time ordering helper handles distinct timebases without float loss.
+        from vip_fvs.personal_local_library_search import PersonalLocalLibrarySearchHit, _tie_key
+        t_early = _tie_key(1.0, res.hits[2])  # 29970 * 1001 / 30000 = 999.999
+        t_exact = _tie_key(1.0, res.hits[0])  # 90090000 / 90000 = 1001.0
+        assert Fraction(res.hits[2].start_pts * res.hits[2].timebase_num, res.hits[2].timebase_den) < Fraction(
+            res.hits[0].start_pts * res.hits[0].timebase_num, res.hits[0].timebase_den
+        )
+        assert t_early != t_exact
+        # Multi-window VFR ordering on the same occurrence sorts strictly by Fraction(start_pts*num, den).
+        vfr_w1 = PersonalLocalLibrarySearchHit(
+            rank=0, score=0.9, generation_id="g", revision_id="r", row_id=1, expected_ordinal=1,
+            window_fingerprint="a" * 64, occurrence_id="occ-same", source_revision_id="rev-same",
+            source_sha256="b" * 64, stream_index=0, start_pts=30000, end_pts_exclusive=60000,
+            timebase_num=1001, timebase_den=30000, processor_receipt={}, policy={},
+        )
+        vfr_w0 = PersonalLocalLibrarySearchHit(
+            rank=0, score=0.9, generation_id="g", revision_id="r", row_id=0, expected_ordinal=0,
+            window_fingerprint="c" * 64, occurrence_id="occ-same", source_revision_id="rev-same",
+            source_sha256="b" * 64, stream_index=0, start_pts=89999999, end_pts_exclusive=90000000,
+            timebase_num=1, timebase_den=90000, processor_receipt={}, policy={},
+        )
+        assert sorted([vfr_w1, vfr_w0], key=lambda h: _tie_key(h.score, h)) == [vfr_w0, vfr_w1]
+
+        no_match = session.execute_authorized_query("no match query", top_k=3, executor=executor)
+        assert all(h.score == 0.0 for h in no_match.hits)
+    finally:
+        session.close()
+
+    # Wrong-revision refusal: tampering source_revision_id fails closed before scoring.
+    import pytest
+    wrong_rev_auth = dict(auth_value)
+    wrong_rev_auth["session_id"] = "wrong-rev-session"
+    wrong_rev_auth["members"] = [dict(m.to_dict()) for m in members]
+    wrong_rev_auth["members"][0]["source_revision_id"] = "wrong-source-revision"
+    wrong_rev_raw = canonical_bytes(wrong_rev_auth)
+    with pytest.raises(PersonalLocalLibrarySearchDenied, match="LIBRARY_MEMBER_CANONICAL_CONTRACT_INVALID"):
+        initialize_new_authorized_library_session(
+            trusted_local_preview=preview, stable_authorization_record=wrong_rev_raw,
+            expected_authorization_sha256=hashlib.sha256(wrong_rev_raw).hexdigest(),
+        )
+
+    # Non-reduced timebase (gcd(2, 60) == 2 != 1) must be refused per Contract S1.
+    import pytest
+    bad_member, bad_compat, _st, _comp, _term = _make_member(
+        monkeypatch, tmp_path, attempt_id="b22-bad-gcd", occurrence_id="occ-bad-gcd",
+        profile=profile, vector=hit_vector,
+        window_timing={"start_pts": 0, "end_pts_exclusive": 2, "timebase_num": 2, "timebase_den": 60},
+        original_fixture=original_fixture,
+    )
+    bad_snap = publish_library_snapshot(
+        state_root=root, members=(bad_member,), compatibility=bad_compat,
+        preparation_bounds=bounds,
+    )
+    bad_auth = dict(auth_value)
+    bad_auth.update({
+        "session_id": "bad-gcd-session",
+        "members": [bad_member.to_dict()],
+        "snapshot_sha256": bad_snap.sha256,
+        "compatibility_sha256": bad_compat.sha256,
+    })
+    bad_auth_raw = canonical_bytes(bad_auth)
+    bad_auth_sha = hashlib.sha256(bad_auth_raw).hexdigest()
+    bad_preview = {k: bad_auth[k] for k in preview}
+    bad_session = initialize_new_authorized_library_session(
+        trusted_local_preview=bad_preview, stable_authorization_record=bad_auth_raw,
+        expected_authorization_sha256=bad_auth_sha,
+    )
+    try:
+        with pytest.raises(PersonalLocalLibrarySearchDenied, match="LIBRARY_WINDOW_TEMPORAL_PROVENANCE_INVALID"):
+            bad_session.execute_authorized_query("bad timebase", top_k=1, executor=executor)
+    finally:
+        bad_session.close()

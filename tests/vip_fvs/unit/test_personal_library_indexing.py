@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import importlib.util
 from dataclasses import replace
+import os
+from pathlib import Path
+import stat
+import tempfile
 
 import numpy as np
 import pytest
@@ -83,7 +87,23 @@ def _video_worker(connection, pid_path: str):
 
 
 @pytest.fixture
-def sealed_job(tmp_path):
+def short_socket_path(tmp_path: Path):
+    candidate = tmp_path / "owner.sock"
+    if len(str(candidate).encode("utf-8")) <= 95:
+        yield candidate
+        return
+    base = Path("/private/tmp") if Path("/private/tmp").is_dir() else Path(tempfile.gettempdir())
+    with tempfile.TemporaryDirectory(dir=str(base), prefix="vip-sock-") as td:
+        sock_dir = Path(td)
+        os.chmod(sock_dir, 0o700)
+        info = sock_dir.lstat()
+        assert stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode)
+        assert info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700
+        yield sock_dir / "owner.sock"
+
+
+@pytest.fixture
+def sealed_job(tmp_path, short_socket_path):
     assert importlib.util.find_spec("vip_fvs.personal_library_indexing") is not None, \
         "CP05-E shared-owner indexing adapter is missing"
     from vip_fvs.personal_library_indexing import VideoWindowUnit, execute_video_index_job
@@ -107,9 +127,10 @@ def sealed_job(tmp_path):
     from vip_fvs.personal_library_indexing import live_index_execution
 
     guardian = WorkerGuardian(tmp_path / "owner.lock", _video_worker, (str(tmp_path / "worker.pid"),))
-    controller = PersonalModelController(tmp_path / "owner.sock", guardian, RELEASE)
+    controller = None
     try:
-        with live_index_execution(jobs, job.job_id, tmp_path / "owner.sock", RELEASE) as live:
+        controller = PersonalModelController(short_socket_path, guardian, RELEASE)
+        with live_index_execution(jobs, job.job_id, short_socket_path, RELEASE) as live:
             client = live.client
             unit = VideoWindowUnit(entry=entry, window=window, occurrence_bindings=bindings)
             with open_video_revision(revision_paths, identity, create=True) as store:
@@ -150,12 +171,13 @@ def sealed_job(tmp_path):
             assert int((tmp_path / "worker.pid").read_text()) > 0
         yield tmp_path / "index", inventory_root, inventory, jobs, job.job_id, identity, revision_paths
     finally:
-        controller.close()
+        if controller is not None:
+            controller.close()
         guardian.close()
         jobs.close()
 
 
-def test_cancellation_after_owner_response_discards_uncommitted_generated_window(tmp_path):
+def test_cancellation_after_owner_response_discards_uncommitted_generated_window(tmp_path, short_socket_path):
     assert importlib.util.find_spec("vip_fvs.personal_library_indexing") is not None
     from vip_fvs.personal_library_indexing import IndexingCancelled, VideoWindowUnit, execute_video_index_job
 
@@ -181,9 +203,11 @@ def test_cancellation_after_owner_response_discards_uncommitted_generated_window
 
     cancellation_observations = iter((False, True))
     guardian = WorkerGuardian(tmp_path / "owner.lock", _video_worker, (str(tmp_path / "worker.pid"),))
-    controller = PersonalModelController(tmp_path / "owner.sock", guardian, RELEASE)
-    client = PersonalModelExecutionClient(tmp_path / "owner.sock", RELEASE, client_id="library-index")
+    controller = None
+    client = None
     try:
+        controller = PersonalModelController(short_socket_path, guardian, RELEASE)
+        client = PersonalModelExecutionClient(short_socket_path, RELEASE, client_id="library-index")
         with open_video_revision(revision_paths, identity, create=True) as store:
             with pytest.raises(IndexingCancelled, match="AFTER_OWNER_RESPONSE"):
                 execute_video_index_job(
@@ -196,10 +220,28 @@ def test_cancellation_after_owner_response_discards_uncommitted_generated_window
         assert jobs.get(job.job_id).completed_units == 0
         assert source_path.read_bytes() == b"generated source fixture"
     finally:
-        client.close()
-        controller.close()
+        if client is not None:
+            client.close()
+        if controller is not None:
+            controller.close()
         guardian.close()
         jobs.close()
+
+
+def test_guardian_cleaned_up_if_controller_init_fails(tmp_path, short_socket_path):
+    short_socket_path.write_bytes(b"existing-endpoint")
+    guardian = WorkerGuardian(tmp_path / "owner.lock", _video_worker, (str(tmp_path / "worker.pid"),))
+    controller = None
+    try:
+        with pytest.raises(FileExistsError, match="SOCKET_PATH_ALREADY_EXISTS"):
+            controller = PersonalModelController(short_socket_path, guardian, RELEASE)
+        assert guardian.lifecycle == "READY"
+    finally:
+        if controller is not None:
+            controller.close()
+        guardian.close()
+    assert guardian.lifecycle == "STOPPED"
+    assert not guardian.guardian_alive
 
 @pytest.mark.parametrize("fault", ["payload", "ownership", "mutation", "checkpoint", "timeout"])
 def test_index_refuses_unverified_work(tmp_path, fault):
@@ -360,13 +402,13 @@ def test_post_switch_interruption_and_changed_evidence(sealed_job, monkeypatch):
         pub.publish(*args, expected_current=current_token)
 
 
-def test_generated_search_checks_durable_completion_and_native_time(sealed_job, tmp_path):
+def test_generated_search_checks_durable_completion_and_native_time(sealed_job, tmp_path, short_socket_path):
     from vip_fvs import personal_library_publication as pub
     from vip_fvs.personal_model_client import PersonalModelExecutionClient
     index, root, inventory, jobs, job_id, identity, paths = sealed_job
     (root.path / "note.txt").write_bytes(b"unsupported")
     manifest = pub.publish(index, root, scan_inventory(root), jobs, job_id, identity, expected_current=None)
-    client = PersonalModelExecutionClient(tmp_path / "owner.sock", RELEASE, client_id="reader")
+    client = PersonalModelExecutionClient(short_socket_path, RELEASE, client_id="reader")
     lost = JobStore(tmp_path / "lost.sqlite")
     try:
         with pytest.raises(ValueError, match="JOB_MISMATCH"):

@@ -65,6 +65,9 @@ struct BridgeStartupSettings: Equatable, Sendable {
     var actualPilotRetrievalConfiguration: ActualPilotRetrievalStartupConfiguration? = nil
     var personalLocalRetrievalConfiguration: PersonalLocalRetrievalStartupConfiguration? = nil
     var developmentRuntimeOverride: Bool = false
+    var workspaceRoot: String = ""
+    var syntheticRecoveryConfigPath: String = ""
+    var allowHostWorkspaceFallback: Bool = false
 }
 
 struct PersonalLocalLibrarySearchStartupConfiguration: Equatable, Sendable {
@@ -178,6 +181,55 @@ var discoveryWorkspace: String? {
     Bundle.main.object(forInfoDictionaryKey: "VIPDiscoveryWorkspace") as? String
 }
 
+var discoveryWorkspaceRoot: String? {
+    Bundle.main.object(forInfoDictionaryKey: "VIPWorkspaceRoot") as? String
+}
+
+func resolveWorkspacePreferenceDefaults(arguments: [String], environment: [String: String]) -> UserDefaults? {
+    let ephemeralTokens: Set<String> = ["1", "true", "yes", "ephemeral", "in-memory"]
+    if arguments.contains("--ephemeral-preferences") {
+        return nil
+    }
+    if let envEphemeral = environment["VIP_EPHEMERAL_PREFERENCES"]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+       ephemeralTokens.contains(envEphemeral) {
+        return nil
+    }
+    let suiteFlag = "--isolated-preferences-suite"
+    var requestedSuite: String?
+    if let idx = arguments.firstIndex(of: suiteFlag) {
+        let nextIdx = idx + 1
+        guard nextIdx < arguments.count else { return nil }
+        let value = arguments[nextIdx].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, !value.hasPrefix("--") else { return nil }
+        requestedSuite = value
+    } else if let envSuite = environment["VIP_ISOLATED_PREFERENCES_SUITE"] {
+        requestedSuite = envSuite.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    guard let requestedSuite else {
+        return .standard
+    }
+    let lower = requestedSuite.lowercased()
+    if requestedSuite.isEmpty || lower == "ephemeral" || lower == "in-memory" {
+        return nil
+    }
+    let forbiddenDomains: Set<String?> = [
+        Bundle.main.bundleIdentifier,
+        "org.centaurioun.vip.local-discovery",
+        "NSGlobalDomain",
+        "Apple Global Domain",
+        UserDefaults.globalDomain,
+    ]
+    if forbiddenDomains.contains(requestedSuite) {
+        return nil
+    }
+    return UserDefaults(suiteName: requestedSuite)
+}
+
+private func isSafeAbsoluteStartupPath(_ path: String) -> Bool {
+    guard !path.isEmpty, path.hasPrefix("/") else { return false }
+    return !path.split(separator: "/").contains("..")
+}
+
 // Generated qualification is available only in debug builds.
 func generatedQualificationFixture(in environment: [String: String]) -> String? {
     #if DEBUG
@@ -189,22 +241,20 @@ func generatedQualificationFixture(in environment: [String: String]) -> String? 
 
 func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
                                    parentEnvironment: [String: String],
-                                   bundleWorkspace: String? = discoveryWorkspace) throws -> BridgeLaunchConfiguration {
+                                   bundleWorkspace: String? = discoveryWorkspace,
+                                   bundleWorkspaceRoot: String? = discoveryWorkspaceRoot) throws -> BridgeLaunchConfiguration {
     if generatedQualificationFixture(in: parentEnvironment) != nil && !settings.developmentRuntimeOverride {
         throw BridgeError.invalidArguments
     }
     if let workspace = bundleWorkspace {
         guard workspace.hasPrefix("/"), !settings.developmentRuntimeOverride,
+              settings.workspaceRoot.isEmpty, settings.syntheticRecoveryConfigPath.isEmpty,
               generatedQualificationFixture(in: parentEnvironment) == nil else { throw BridgeError.invalidArguments }
         let launcher = workspace + "/runtime/current/launchers/vip-runtime.sh"
         return BridgeLaunchConfiguration(executable: "/bin/sh", arguments: [launcher, "personal-desktop"],
             environment: ["VIP_WORKSPACE": workspace, "HOME": NSHomeDirectory(),
                           "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"])
     }
-    #if !DEBUG
-    // A release without its production workspace must never select a legacy runtime.
-    throw BridgeError.invalidArguments
-    #else
     let collections = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("collections.sqlite3").path
     let previewCache = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("preview-cache").path
     let playbackPolicy = URL(fileURLWithPath: settings.indexRoot).appendingPathComponent("source-playback-policy.json").path
@@ -285,8 +335,18 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     if !settings.videoConfigPath.isEmpty {
         arguments += ["--video-config-json", settings.videoConfigPath]
     }
+    if !settings.syntheticRecoveryConfigPath.isEmpty {
+        guard isSafeAbsoluteStartupPath(settings.syntheticRecoveryConfigPath),
+              !usesPersonalLocalLibrary,
+              generatedQualificationFixture(in: parentEnvironment) == nil else {
+            throw BridgeError.invalidArguments
+        }
+        arguments += ["--synthetic-recovery-config", settings.syntheticRecoveryConfigPath]
+    }
     if settings.developmentRuntimeOverride {
-        guard !settings.pythonPath.isEmpty, !settings.projectRoot.isEmpty else { throw BridgeError.invalidArguments }
+        #if DEBUG
+        guard settings.workspaceRoot.isEmpty,
+              !settings.pythonPath.isEmpty, !settings.projectRoot.isEmpty else { throw BridgeError.invalidArguments }
         var environment = [
             "PYTHONPATH": ["\(settings.projectRoot)/src", "\(settings.projectRoot)/experiments"].joined(separator: ":"),
             "PYTHONNOUSERSITE": "1",
@@ -296,7 +356,6 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
         for key in ["PATH", "TMPDIR", "LANG", "LC_ALL"] {
             if let value = parentEnvironment[key] { environment[key] = value }
         }
-        #if DEBUG
         if let fixture = generatedQualificationFixture(in: parentEnvironment) {
             guard fixture.range(of: #"^/private/tmp/vip-generated-[a-z0-9]+$"#, options: .regularExpression) != nil,
                   settings.indexRoot.isEmpty, settings.manifestPath.isEmpty else { throw BridgeError.invalidArguments }
@@ -305,15 +364,38 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
             arguments = ["-I", "-B", "\(settings.projectRoot)/tests/vip_fvs/integration/personal_library_fixture.py",
                          "desktop", fixture]
         }
-        #endif
         return BridgeLaunchConfiguration(executable: settings.pythonPath, arguments: arguments, environment: environment)
+        #else
+        throw BridgeError.invalidArguments
+        #endif
     }
     arguments.removeFirst(2)
-    let workspace = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("VIP-Workspace", isDirectory: true)
-    let launcher = workspace.appendingPathComponent("runtime/current/launchers/vip-runtime.sh").path
+    let workspacePath: String
+    if !settings.workspaceRoot.isEmpty {
+        guard isSafeAbsoluteStartupPath(settings.workspaceRoot) else { throw BridgeError.invalidArguments }
+        workspacePath = settings.workspaceRoot
+    } else if let bundleWorkspaceRoot, !bundleWorkspaceRoot.isEmpty {
+        guard isSafeAbsoluteStartupPath(bundleWorkspaceRoot) else { throw BridgeError.invalidArguments }
+        workspacePath = bundleWorkspaceRoot
+    } else if let envWorkspace = parentEnvironment["VIP_WORKSPACE"], !envWorkspace.isEmpty {
+        guard isSafeAbsoluteStartupPath(envWorkspace) else { throw BridgeError.invalidArguments }
+        workspacePath = envWorkspace
+    } else {
+        #if DEBUG
+        guard settings.allowHostWorkspaceFallback
+                || parentEnvironment["VIP_ALLOW_HOST_WORKSPACE_FALLBACK"] == "1" else {
+            throw BridgeError.invalidArguments
+        }
+        workspacePath = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("VIP-Workspace", isDirectory: true).path
+        #else
+        throw BridgeError.invalidArguments
+        #endif
+    }
+    let launcher = URL(fileURLWithPath: workspacePath, isDirectory: true)
+        .appendingPathComponent("runtime/current/launchers/vip-runtime.sh").path
     var environment = [
-        "VIP_WORKSPACE": workspace.path,
+        "VIP_WORKSPACE": workspacePath,
         "PYTHONNOUSERSITE": "1",
         "HF_HUB_OFFLINE": "1",
         "TRANSFORMERS_OFFLINE": "1",
@@ -323,7 +405,6 @@ func makeBridgeLaunchConfiguration(settings: BridgeStartupSettings,
     }
     return BridgeLaunchConfiguration(executable: "/bin/sh", arguments: [launcher, "desktop"] + arguments,
                                      environment: environment)
-    #endif
 }
 
 struct MediaPresentationStartupConfiguration: Equatable, Sendable {
@@ -362,6 +443,9 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
     var actualPilotRetrievalConfiguration: ActualPilotRetrievalStartupConfiguration? = nil
     var personalLocalRetrievalConfiguration: PersonalLocalRetrievalStartupConfiguration? = nil
     var developmentRuntimeOverride: Bool = false
+    var workspaceRoot: String = ""
+    var syntheticRecoveryConfigPath: String = ""
+    var allowHostWorkspaceFallback: Bool = false
 
     static func parse(arguments: [String]) -> CoreBridgeStartupConfiguration? {
         let singleFlags: Set<String> = [
@@ -377,18 +461,26 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
             "--actual-pilot-retrieval-config",
             "--expected-actual-pilot-retrieval-config-sha256",
             "--personal-local-retrieval-config",
+            "--workspace-root",
+            "--synthetic-recovery-config",
         ]
         let sourceManifestFlag = "--source-manifest-json"
         var singleValues: [String: String] = [:]
         var sourceManifestPaths: [String] = []
         var sawRecognizedFlag = false
         var developmentRuntimeOverride = false
+        var allowHostWorkspaceFallback = false
         var index = 0
         while index < arguments.count {
             let flag = arguments[index]
             if flag == "--development-runtime" {
                 guard !developmentRuntimeOverride else { return nil }
                 developmentRuntimeOverride = true
+                sawRecognizedFlag = true
+                index += 1
+            } else if flag == "--allow-host-workspace-fallback" {
+                guard !allowHostWorkspaceFallback else { return nil }
+                allowHostWorkspaceFallback = true
                 sawRecognizedFlag = true
                 index += 1
             } else if singleFlags.contains(flag) {
@@ -398,6 +490,8 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
                 guard !value.isEmpty, !value.hasPrefix("--"), singleValues[flag] == nil else { return nil }
                 if (flag == "--expected-attestation-sha256" || flag == "--expected-actual-pilot-retrieval-config-sha256"),
                    !isValidSHA256(value) { return nil }
+                if (flag == "--workspace-root" || flag == "--synthetic-recovery-config"),
+                   !isSafeAbsoluteStartupPath(value) { return nil }
                 singleValues[flag] = value
                 index += 2
             } else if flag == sourceManifestFlag {
@@ -437,6 +531,8 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
         } else {
             personalConfiguration = nil
         }
+        let workspaceRoot = singleValues["--workspace-root"] ?? ""
+        if developmentRuntimeOverride && !workspaceRoot.isEmpty { return nil }
         return CoreBridgeStartupConfiguration(
             pythonPath: singleValues["--python-path"] ?? "",
             projectRoot: singleValues["--project-root"] ?? "",
@@ -450,7 +546,10 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
             videoConfigPath: singleValues["--video-config-json"] ?? "",
             actualPilotRetrievalConfiguration: actualPilotConfiguration,
             personalLocalRetrievalConfiguration: personalConfiguration,
-            developmentRuntimeOverride: developmentRuntimeOverride
+            developmentRuntimeOverride: developmentRuntimeOverride,
+            workspaceRoot: workspaceRoot,
+            syntheticRecoveryConfigPath: singleValues["--synthetic-recovery-config"] ?? "",
+            allowHostWorkspaceFallback: allowHostWorkspaceFallback
         )
     }
 }
@@ -1272,7 +1371,191 @@ struct BridgeCandidate: Decodable, Identifiable {
     let binding_eligible: Bool?
     let location_kind: String?
 
+    private enum CodingKeys: String, CodingKey {
+        case candidate_ref, source_revision_ref, source_occurrence_ref, query, rank, score
+        case candidate_type, evidence_class, source_sample_pts, source_timebase_num, source_timebase_den
+        case selected_stream_index, stream_attribution_state, occurrence_identity_state
+        case source_availability, preview_availability, interval_availability
+        case interval_start_pts, interval_end_pts_exclusive, interval_timebase_num, interval_timebase_den
+        case interval_provenance, point_key, has_dense_evidence, has_lexical_evidence
+        case dense_score, exact_term_matches, source_revision_id, occurrence_id
+        case binding_eligible, location_kind
+    }
+
+    init(
+        candidate_ref: String?, source_revision_ref: String?, source_occurrence_ref: String?,
+        query: String?, rank: Int?, score: Double?, candidate_type: String?, evidence_class: String?,
+        source_sample_pts: Int?, source_timebase_num: Int?, source_timebase_den: Int?,
+        selected_stream_index: Int?, stream_attribution_state: String?, occurrence_identity_state: String?,
+        source_availability: String?, preview_availability: String?, interval_availability: String?,
+        interval_start_pts: Int?, interval_end_pts_exclusive: Int?, interval_timebase_num: Int?,
+        interval_timebase_den: Int?, interval_provenance: String?, point_key: String?,
+        has_dense_evidence: Bool?, has_lexical_evidence: Bool?, dense_score: Double?,
+        exact_term_matches: [String]?, source_revision_id: String?, occurrence_id: String?,
+        binding_eligible: Bool?, location_kind: String?
+    ) {
+        self.candidate_ref = candidate_ref
+        self.source_revision_ref = source_revision_ref
+        self.source_occurrence_ref = source_occurrence_ref
+        self.query = query
+        self.rank = rank
+        self.score = score
+        self.candidate_type = candidate_type
+        self.evidence_class = evidence_class
+        self.source_sample_pts = source_sample_pts
+        self.source_timebase_num = source_timebase_num
+        self.source_timebase_den = source_timebase_den
+        self.selected_stream_index = selected_stream_index
+        self.stream_attribution_state = stream_attribution_state
+        self.occurrence_identity_state = occurrence_identity_state
+        self.source_availability = source_availability
+        self.preview_availability = preview_availability
+        self.interval_availability = interval_availability
+        self.interval_start_pts = interval_start_pts
+        self.interval_end_pts_exclusive = interval_end_pts_exclusive
+        self.interval_timebase_num = interval_timebase_num
+        self.interval_timebase_den = interval_timebase_den
+        self.interval_provenance = interval_provenance
+        self.point_key = point_key
+        self.has_dense_evidence = has_dense_evidence
+        self.has_lexical_evidence = has_lexical_evidence
+        self.dense_score = dense_score
+        self.exact_term_matches = exact_term_matches
+        self.source_revision_id = source_revision_id
+        self.occurrence_id = occurrence_id
+        self.binding_eligible = binding_eligible
+        self.location_kind = location_kind
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        candidate_ref = try container.decodeIfPresent(String.self, forKey: .candidate_ref)
+        source_revision_ref = try container.decodeIfPresent(String.self, forKey: .source_revision_ref)
+        source_occurrence_ref = try container.decodeIfPresent(String.self, forKey: .source_occurrence_ref)
+        query = try container.decodeIfPresent(String.self, forKey: .query)
+        rank = try container.decodeIfPresent(Int.self, forKey: .rank)
+        score = try container.decodeIfPresent(Double.self, forKey: .score)
+        candidate_type = try container.decodeIfPresent(String.self, forKey: .candidate_type)
+        let decodedEvidenceClass = try container.decodeIfPresent(String.self, forKey: .evidence_class)
+        if let decodedEvidenceClass, !AssertionEvidenceClass.isValid(decodedEvidenceClass) {
+            throw DecodingError.dataCorruptedError(
+                forKey: .evidence_class,
+                in: container,
+                debugDescription: "Invalid assertion evidence_class: \(decodedEvidenceClass)"
+            )
+        }
+        evidence_class = decodedEvidenceClass
+        source_sample_pts = try container.decodeIfPresent(Int.self, forKey: .source_sample_pts)
+        source_timebase_num = try container.decodeIfPresent(Int.self, forKey: .source_timebase_num)
+        source_timebase_den = try container.decodeIfPresent(Int.self, forKey: .source_timebase_den)
+        if source_timebase_num != nil || source_timebase_den != nil {
+            guard TemporalContract.isValidReducedTimebase(source_timebase_num, source_timebase_den) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .source_timebase_num,
+                    in: container,
+                    debugDescription: "Invalid or unreduced source timebase: \(String(describing: source_timebase_num))/\(String(describing: source_timebase_den))"
+                )
+            }
+        }
+        selected_stream_index = try container.decodeIfPresent(Int.self, forKey: .selected_stream_index)
+        if let selected_stream_index, selected_stream_index < 0 {
+            throw DecodingError.dataCorruptedError(
+                forKey: .selected_stream_index,
+                in: container,
+                debugDescription: "Invalid negative selected_stream_index: \(selected_stream_index)"
+            )
+        }
+        stream_attribution_state = try container.decodeIfPresent(String.self, forKey: .stream_attribution_state)
+        occurrence_identity_state = try container.decodeIfPresent(String.self, forKey: .occurrence_identity_state)
+        source_availability = try container.decodeIfPresent(String.self, forKey: .source_availability)
+        preview_availability = try container.decodeIfPresent(String.self, forKey: .preview_availability)
+        interval_availability = try container.decodeIfPresent(String.self, forKey: .interval_availability)
+        interval_start_pts = try container.decodeIfPresent(Int.self, forKey: .interval_start_pts)
+        interval_end_pts_exclusive = try container.decodeIfPresent(Int.self, forKey: .interval_end_pts_exclusive)
+        if interval_start_pts != nil || interval_end_pts_exclusive != nil {
+            guard let start = interval_start_pts, let end = interval_end_pts_exclusive, end > start else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .interval_end_pts_exclusive,
+                    in: container,
+                    debugDescription: "Invalid interval PTS bounds"
+                )
+            }
+        }
+        interval_timebase_num = try container.decodeIfPresent(Int.self, forKey: .interval_timebase_num)
+        interval_timebase_den = try container.decodeIfPresent(Int.self, forKey: .interval_timebase_den)
+        if interval_timebase_num != nil || interval_timebase_den != nil {
+            guard TemporalContract.isValidReducedTimebase(interval_timebase_num, interval_timebase_den) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .interval_timebase_num,
+                    in: container,
+                    debugDescription: "Invalid or unreduced interval timebase"
+                )
+            }
+        }
+        interval_provenance = try container.decodeIfPresent(String.self, forKey: .interval_provenance)
+        point_key = try container.decodeIfPresent(String.self, forKey: .point_key)
+        has_dense_evidence = try container.decodeIfPresent(Bool.self, forKey: .has_dense_evidence)
+        has_lexical_evidence = try container.decodeIfPresent(Bool.self, forKey: .has_lexical_evidence)
+        dense_score = try container.decodeIfPresent(Double.self, forKey: .dense_score)
+        exact_term_matches = try container.decodeIfPresent([String].self, forKey: .exact_term_matches)
+        source_revision_id = try container.decodeIfPresent(String.self, forKey: .source_revision_id)
+        occurrence_id = try container.decodeIfPresent(String.self, forKey: .occurrence_id)
+        binding_eligible = try container.decodeIfPresent(Bool.self, forKey: .binding_eligible)
+        location_kind = try container.decodeIfPresent(String.self, forKey: .location_kind)
+    }
+
     var id: String { candidate_ref ?? point_key ?? "candidate-\(rank ?? 0)" }
+    var playbackOwnerID: String { candidate_ref ?? id }
+
+    var hasVerifiedSourceIdentity: Bool {
+        !(occurrence_id ?? "").isEmpty
+            && !(source_revision_id ?? "").isEmpty
+            && occurrence_identity_state == "VERIFIED"
+    }
+
+    var hasVerifiedNativeSeekTiming: Bool {
+        occurrence_identity_state == "VERIFIED"
+            && stream_attribution_state == "VERIFIED"
+            && (selected_stream_index ?? -1) >= 0
+            && source_sample_pts != nil
+            && TemporalContract.isValidReducedTimebase(source_timebase_num, source_timebase_den)
+    }
+
+    func mergingHybridMetadata(from searchHit: BridgeCandidate) -> BridgeCandidate {
+        BridgeCandidate(
+            candidate_ref: candidate_ref ?? searchHit.candidate_ref,
+            source_revision_ref: source_revision_ref ?? searchHit.source_revision_ref,
+            source_occurrence_ref: source_occurrence_ref ?? searchHit.source_occurrence_ref,
+            query: query ?? searchHit.query,
+            rank: rank ?? searchHit.rank,
+            score: score ?? searchHit.score,
+            candidate_type: candidate_type ?? searchHit.candidate_type,
+            evidence_class: evidence_class ?? searchHit.evidence_class,
+            source_sample_pts: source_sample_pts ?? searchHit.source_sample_pts,
+            source_timebase_num: source_timebase_num ?? searchHit.source_timebase_num,
+            source_timebase_den: source_timebase_den ?? searchHit.source_timebase_den,
+            selected_stream_index: selected_stream_index ?? searchHit.selected_stream_index,
+            stream_attribution_state: stream_attribution_state ?? searchHit.stream_attribution_state,
+            occurrence_identity_state: occurrence_identity_state ?? searchHit.occurrence_identity_state,
+            source_availability: source_availability ?? searchHit.source_availability,
+            preview_availability: preview_availability ?? searchHit.preview_availability,
+            interval_availability: interval_availability ?? searchHit.interval_availability,
+            interval_start_pts: interval_start_pts ?? searchHit.interval_start_pts,
+            interval_end_pts_exclusive: interval_end_pts_exclusive ?? searchHit.interval_end_pts_exclusive,
+            interval_timebase_num: interval_timebase_num ?? searchHit.interval_timebase_num,
+            interval_timebase_den: interval_timebase_den ?? searchHit.interval_timebase_den,
+            interval_provenance: interval_provenance ?? searchHit.interval_provenance,
+            point_key: point_key ?? searchHit.point_key,
+            has_dense_evidence: has_dense_evidence ?? searchHit.has_dense_evidence,
+            has_lexical_evidence: has_lexical_evidence ?? searchHit.has_lexical_evidence,
+            dense_score: dense_score ?? searchHit.dense_score,
+            exact_term_matches: exact_term_matches ?? searchHit.exact_term_matches,
+            source_revision_id: source_revision_id ?? searchHit.source_revision_id,
+            occurrence_id: occurrence_id ?? searchHit.occurrence_id,
+            binding_eligible: binding_eligible ?? searchHit.binding_eligible,
+            location_kind: location_kind ?? searchHit.location_kind
+        )
+    }
 
     var channelSummary: String? {
         guard let dense = has_dense_evidence, let lexical = has_lexical_evidence else { return nil }
@@ -1292,15 +1575,18 @@ final class PythonBridge: @unchecked Sendable {
     private let operationOwnership = BridgeOperationOwnership()
     private let operationTimeout: TimeInterval
     private let childExitTimeout: TimeInterval
+    private let parentEnvironmentProvider: @Sendable () -> [String: String]
 
     init(
         controller: BridgeChildController = ProcessBridgeChildController(),
         operationTimeout: TimeInterval = 5,
-        childExitTimeout: TimeInterval = 5
+        childExitTimeout: TimeInterval = 5,
+        parentEnvironmentProvider: @escaping @Sendable () -> [String: String] = { ProcessInfo.processInfo.environment }
     ) {
         self.controller = controller
         self.operationTimeout = operationTimeout
         self.childExitTimeout = childExitTimeout
+        self.parentEnvironmentProvider = parentEnvironmentProvider
     }
 
     func performOnIOWorker<Value>(_ work: @escaping () throws -> Value) async throws -> Value {
@@ -1316,7 +1602,7 @@ final class PythonBridge: @unchecked Sendable {
     func start(settings: BridgeStartupSettings) throws {
         let configuration = try makeBridgeLaunchConfiguration(
             settings: settings,
-            parentEnvironment: ProcessInfo.processInfo.environment
+            parentEnvironment: parentEnvironmentProvider()
         )
         try start(configuration: configuration)
     }
@@ -1560,7 +1846,7 @@ final class PythonBridge: @unchecked Sendable {
         arguments: [String: Any]
     ) throws -> (requestID: String, data: Data) {
         let configuration = try makeBridgeLaunchConfiguration(
-            settings: settings, parentEnvironment: ProcessInfo.processInfo.environment
+            settings: settings, parentEnvironment: parentEnvironmentProvider()
         )
         let transition = try beginTransition()
         var operationToken: BridgeOperationOwnership.ExchangeToken?
@@ -1870,6 +2156,9 @@ final class DiscoveryModel: ObservableObject {
     @Published var projectRoot = "" { didSet { if oldValue != projectRoot { handleStartupSettingsChange() } } }
     @Published var pythonPath = "" { didSet { if oldValue != pythonPath { handleStartupSettingsChange() } } }
     private var developmentRuntimeOverride = false
+    private var workspaceRoot = ""
+    private var syntheticRecoveryConfigPath = ""
+    private var allowHostWorkspaceFallback = false
     @Published var manifestPath = "" { didSet { if oldValue != manifestPath { handleStartupSettingsChange() } } }
     @Published var indexRoot = "" { didSet { if oldValue != indexRoot { handleStartupSettingsChange() } } }
     @Published var modelProfilePath = "" { didSet { if oldValue != modelProfilePath { handleStartupSettingsChange() } } }
@@ -1941,7 +2230,9 @@ final class DiscoveryModel: ObservableObject {
     @Published private(set) var mediaStatusPreviewCounts: [String: Int] = [:]
     @Published var indexSummary = "Index status not checked."
     @Published var indexMutationCapability = "UNAVAILABLE_WITHOUT_TRUSTED_SYNTHETIC_AUTHORIZATION"
-    let indexReconciliationAuthorizedAtStartup = false
+    var indexReconciliationAuthorizedAtStartup: Bool {
+        !syntheticRecoveryConfigPath.isEmpty && personalLocalLibrarySearchStartupConfiguration == nil
+    }
     @Published var retrievalMode: RetrievalMode = .dense { didSet { if oldValue != retrievalMode { handleRetrievalModeChange() } } }
     @Published var hybridConfigPath = "" { didSet { if oldValue != hybridConfigPath { handleStartupSettingsChange() } } }
     @Published var videoConfigPath = "" { didSet { if oldValue != videoConfigPath { handleStartupSettingsChange() } } }
@@ -2215,6 +2506,9 @@ final class DiscoveryModel: ObservableObject {
             actualPilotRetrievalConfiguration = coreStartup.actualPilotRetrievalConfiguration
             personalLocalRetrievalConfiguration = coreStartup.personalLocalRetrievalConfiguration
             developmentRuntimeOverride = coreStartup.developmentRuntimeOverride
+            workspaceRoot = coreStartup.workspaceRoot
+            syntheticRecoveryConfigPath = coreStartup.syntheticRecoveryConfigPath
+            allowHostWorkspaceFallback = coreStartup.allowHostWorkspaceFallback
             if actualPilotRetrievalConfiguration != nil || personalLocalRetrievalConfiguration != nil {
                 retrievalMode = .video
             }
@@ -2305,8 +2599,24 @@ final class DiscoveryModel: ObservableObject {
             personalLocalLibrarySearchConfiguration: personalLocalLibrarySearchStartupConfiguration,
             actualPilotRetrievalConfiguration: actualPilotRetrievalConfiguration,
             personalLocalRetrievalConfiguration: personalLocalRetrievalConfiguration,
-            developmentRuntimeOverride: developmentRuntimeOverride
+            developmentRuntimeOverride: developmentRuntimeOverride,
+            workspaceRoot: workspaceRoot,
+            syntheticRecoveryConfigPath: syntheticRecoveryConfigPath,
+            allowHostWorkspaceFallback: allowHostWorkspaceFallback
         )
+    }
+
+    var configuredWorkspaceReleaseLabel: String {
+        if !workspaceRoot.isEmpty {
+            return "\(workspaceRoot)/runtime/current"
+        }
+        if let plistRoot = discoveryWorkspaceRoot, !plistRoot.isEmpty {
+            return "\(plistRoot)/runtime/current"
+        }
+        if let envRoot = ProcessInfo.processInfo.environment["VIP_WORKSPACE"], !envRoot.isEmpty {
+            return "\(envRoot)/runtime/current"
+        }
+        return "Unconfigured (set VIP_WORKSPACE or --workspace-root)"
     }
 
     private func clearPresentationAndSelection() {
@@ -2691,7 +3001,8 @@ final class DiscoveryModel: ObservableObject {
 
     func manageLibrary(_ operation: BridgeOperation, _ arguments: [String: Any]) async throws -> ManagedLibraryReply {
         let settings = startupSettings
-        guard settings.developmentRuntimeOverride || discoveryWorkspace != nil, operation.rawValue.hasPrefix("library_") else {
+        guard settings.developmentRuntimeOverride || discoveryWorkspace != nil || !settings.workspaceRoot.isEmpty,
+              operation.rawValue.hasPrefix("library_") else {
             throw BridgeError.unsupportedOperation
         }
         let bridge = self.bridge
@@ -2806,8 +3117,12 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func savePersonalHitToCollection(collectionID: String, libraryID: String,
-                                     generationID: String, hit: ManagedLibraryReply.Hit) async throws -> BridgeCollection {
-        guard !collectionID.isEmpty, !libraryID.isEmpty, !generationID.isEmpty else {
+                                     generationID: String, hit: ManagedLibraryReply.Hit,
+                                     query: String = "", rank: Int = 1,
+                                     evidenceClass: String = "MATCHED") async throws -> BridgeCollection {
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !collectionID.isEmpty, !libraryID.isEmpty, !generationID.isEmpty,
+              !trimmedQuery.isEmpty, rank > 0, AssertionEvidenceClass.isValid(evidenceClass) else {
             let error = BridgeError.invalidArguments
             personalCollectionError = personalLibraryErrorMessage(error)
             throw error
@@ -2824,6 +3139,9 @@ final class DiscoveryModel: ObservableObject {
             "end_pts_exclusive": hit.end_pts_exclusive,
             "timebase_num": hit.timebase_num,
             "timebase_den": hit.timebase_den,
+            "query": trimmedQuery,
+            "rank": rank,
+            "evidence_class": evidenceClass,
         ]
         let box = BridgeRequestArgumentsBox([
             "collection_id": collectionID,
@@ -2844,7 +3162,20 @@ final class DiscoveryModel: ObservableObject {
                 throw BridgeError.operationFailure(envelope.error_code ?? envelope.result?.error_code ?? envelope.status)
             }
             personalCollectionError = nil
+            if let refreshedReferences = try? await fetchWindowReferences(collectionID: collectionID, settings: settings) {
+                guard contextID == startupContextID, settings == startupSettings else {
+                    throw BridgeError.staleOperation
+                }
+                savedWindowReferences = refreshedReferences
+            } else if let addedReference = envelope.result?.reference,
+                      addedReference.collection_id == collectionID,
+                      !savedWindowReferences.contains(where: { $0.selection_id == addedReference.selection_id }) {
+                savedWindowReferences.append(addedReference)
+            }
             if let item = envelope.result?.collection {
+                if selectedCollection == nil || selectedCollection?.collection_id == item.collection_id {
+                    selectedCollection = item
+                }
                 return item
             }
             if let existing = collections.first(where: { $0.collection_id == collectionID }) {
@@ -3255,7 +3586,7 @@ final class DiscoveryModel: ObservableObject {
     func loadVideoHitPreview(for hit: BridgeVideoHit, kind: String = "CONTACT_SHEET", userInitiated: Bool = true) {
         guard let key = videoHitPreviewKey(for: hit),
               let occurrenceID = hit.occurrence_id,
-              !pythonPath.isEmpty, !projectRoot.isEmpty, !manifestPath.isEmpty, !indexRoot.isEmpty else {
+              !manifestPath.isEmpty, !indexRoot.isEmpty else {
             if let key = videoHitPreviewKey(for: hit) {
                 videoHitPreviews[key] = nil
                 videoHitPreviewStatuses[key] = "VIDEO_WINDOW preview unavailable"
@@ -3299,8 +3630,7 @@ final class DiscoveryModel: ObservableObject {
         settings: BridgeStartupSettings,
         contextID: UUID
     ) async {
-        guard !settings.pythonPath.isEmpty, !settings.projectRoot.isEmpty,
-              !settings.manifestPath.isEmpty, !settings.indexRoot.isEmpty else { return }
+        guard !settings.manifestPath.isEmpty, !settings.indexRoot.isEmpty else { return }
         var seenKeys = Set<String>()
         for hit in hits {
             guard generation == videoHitPreviewGeneration,
@@ -3785,16 +4115,20 @@ final class DiscoveryModel: ObservableObject {
 
     func select(_ candidate: BridgeCandidate) {
         guard WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) else { return }
-        guard let ref = candidate.candidate_ref else {
+        guard let ref = candidate.candidate_ref, !ref.isEmpty else {
             clearPlayer()
-            previewStatus = "Unavailable without session candidate reference."
+            if candidate.hasVerifiedSourceIdentity {
+                previewStatus = "Preview not requested."
+                cachedPreviewStatus = "Cached contact sheet not requested."
+            } else {
+                previewStatus = "Unavailable without session candidate reference."
+                cachedPreviewStatus = "Cached contact sheet unavailable for hybrid point results."
+            }
             cachedPreviewImage = nil
-            cachedPreviewStatus = "Cached contact sheet unavailable for hybrid point results."
             selectedCandidate = candidate
             return
         }
-        guard !pythonPath.isEmpty, !projectRoot.isEmpty,
-              !manifestPath.isEmpty, !indexRoot.isEmpty else { return }
+        guard !manifestPath.isEmpty, !indexRoot.isEmpty else { return }
         isWorking = true
         cachedPreviewImage = nil
         cachedPreviewStatus = "Cached contact sheet not requested."
@@ -3809,7 +4143,7 @@ final class DiscoveryModel: ObservableObject {
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 clearPlayer()
                 previewStatus = "Preview not requested."
-                selectedCandidate = response.result?.candidate
+                selectedCandidate = response.result?.candidate?.mergingHybridMetadata(from: candidate)
                 if selectedCandidate == nil { status = response.result?.error_code ?? "Candidate detail unavailable." }
             } catch { status = error.localizedDescription }
             isWorking = false
@@ -3817,8 +4151,11 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func playPreview() {
-        guard let ref = selectedCandidate?.candidate_ref, !isWorking else { return }
-        let owner = PlaybackPresentationOwner.candidate(ref)
+        guard let candidate = selectedCandidate, !isWorking else { return }
+        let ref = candidate.candidate_ref.flatMap { $0.isEmpty ? nil : $0 }
+        let hasVerifiedIdentity = candidate.hasVerifiedSourceIdentity
+        guard ref != nil || hasVerifiedIdentity else { return }
+        let owner = PlaybackPresentationOwner.candidate(candidate.playbackOwnerID)
         preparePlayback(for: owner)
         isWorking = true
         cachedPreviewImage = nil
@@ -3826,56 +4163,167 @@ final class DiscoveryModel: ObservableObject {
         let settings = startupSettings
         let requestContextID = startupContextID
         Task {
+            defer { isWorking = false }
             do {
-                let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                    return try await bridge.performOnIOWorker {
-                        try bridge.run(settings: settings, operation: "source_playback", arguments: ["candidate_ref": ref])
+                let locator: String
+                if let ref {
+                    let data = try await Task.detached(priority: .userInitiated) { [bridge] in
+                        return try await bridge.performOnIOWorker {
+                            try bridge.run(settings: settings, operation: "source_playback", arguments: ["candidate_ref": ref])
+                        }
+                    }.value
+                    let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+                    guard startupContextID == requestContextID,
+                          selectedCandidate?.id == candidate.id,
+                          selectedCandidate?.candidate_ref == ref else {
+                        return
                     }
-                }.value
-                let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-                guard startupContextID == requestContextID, selectedCandidate?.candidate_ref == ref else {
-                    isWorking = false
+                    guard let resolvedLocator = response.result?.source_locator,
+                          response.result?.availability == "AVAILABLE",
+                          response.result?.source_verification_state == "VERIFIED_AT_ADMISSION",
+                          response.result?.playback_identity_continuity == "NOT_ESTABLISHED" else {
+                        setPlaybackFailure(response.result?.error_code ?? "Original source playback unavailable.", for: owner)
+                        return
+                    }
+                    locator = resolvedLocator
+                } else if let occurrenceID = candidate.occurrence_id,
+                          let sourceRevisionID = candidate.source_revision_id,
+                          hasVerifiedIdentity {
+                    let exchange = try await Task.detached(priority: .userInitiated) { [bridge] in
+                        return try await bridge.performOnIOWorker {
+                            try bridge.sourceIdentityPlayback(
+                                occurrenceID: occurrenceID,
+                                sourceRevisionID: sourceRevisionID,
+                                settings: settings
+                            )
+                        }
+                    }.value
+                    let playback = try decodePersonalLocalPlaybackResponse(
+                        from: exchange.data,
+                        expectedRequestID: exchange.requestID,
+                        occurrenceID: occurrenceID,
+                        sourceRevisionID: sourceRevisionID
+                    )
+                    guard startupContextID == requestContextID,
+                          selectedCandidate?.id == candidate.id,
+                          let resolvedLocator = playback.source_locator else {
+                        setPlaybackFailure("Original source playback unavailable.", for: owner)
+                        return
+                    }
+                    locator = resolvedLocator
+                } else {
+                    setPlaybackFailure("Original source playback unavailable.", for: owner)
                     return
                 }
-                if let locator = response.result?.source_locator,
-                   response.result?.availability == "AVAILABLE",
-                   response.result?.source_verification_state == "VERIFIED_AT_ADMISSION",
-                   response.result?.playback_identity_continuity == "NOT_ESTABLISHED" {
-                    let url = URL(fileURLWithPath: locator)
+
+                let url = URL(fileURLWithPath: locator)
+                if candidate.hasVerifiedNativeSeekTiming,
+                   let pts = candidate.source_sample_pts,
+                   let num = candidate.source_timebase_num,
+                   let den = candidate.source_timebase_den,
+                   let presentationTime = sourcePTSAsCMTime(pts: pts, timebaseNumerator: num, timebaseDenominator: den) {
+                    let target: CMTime
+                    if let loadPlaybackTrackSegments {
+                        let segments = try await loadPlaybackTrackSegments(url)
+                        guard let mapped = PlaybackController.mapPresentationTimeToTarget(
+                            presentationTime, segments: segments
+                        ) else {
+                            setPlaybackFailure("Original source timing unavailable for verified seek.", for: owner)
+                            return
+                        }
+                        target = mapped
+                    } else {
+                        let asset = AVURLAsset(url: url)
+                        guard try await asset.load(.isPlayable),
+                              let track = try await asset.loadTracks(withMediaType: .video).first else {
+                            setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
+                            return
+                        }
+                        let segments = try await track.load(.segments)
+                        guard let mapped = PlaybackController.mapPresentationTimeToTarget(
+                            presentationTime, trackSegments: segments
+                        ) else {
+                            setPlaybackFailure("Original source timing unavailable for verified seek.", for: owner)
+                            return
+                        }
+                        target = mapped
+                    }
+                    guard startupContextID == requestContextID,
+                          selectedCandidate?.id == candidate.id else {
+                        setPlaybackFailure("Original source playback unavailable.", for: owner)
+                        return
+                    }
+                    let player = makePlaybackPlayer(url)
+                    bindPlayer(player, to: owner)
+                    previewStatus = SourceTimingFormatting.seekInProgress(
+                        pts: pts, timebaseNumerator: num, timebaseDenominator: den
+                    )
+                    let completed = await withCheckedContinuation { continuation in
+                        seekPlaybackPlayer(player, target) { finished in continuation.resume(returning: finished) }
+                    }
+                    guard startupContextID == requestContextID,
+                          selectedCandidate?.id == candidate.id,
+                          playerPresentationOwner == owner else { return }
+                    if completed {
+                        previewStatus = SourceTimingFormatting.seekCompleted(
+                            pts: pts, timebaseNumerator: num, timebaseDenominator: den
+                        )
+                    } else {
+                        player.pause()
+                        if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
+                        previewStatus = "Playback authorized · source seek failed."
+                    }
+                } else {
                     let asset = AVURLAsset(url: url)
                     guard try await asset.load(.isPlayable) else {
                         setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
-                        isWorking = false
                         return
                     }
-                    bindPlayer(AVPlayer(url: url), to: .candidate(ref))
+                    guard startupContextID == requestContextID,
+                          selectedCandidate?.id == candidate.id else {
+                        return
+                    }
+                    bindPlayer(makePlaybackPlayer(url), to: owner)
                     previewStatus = "Original source playback requested. Verified at admission only; player byte identity is not established. Playback time is inspection-only, with no PTS mapping."
-                } else {
-                    setPlaybackFailure(response.result?.error_code ?? "Original source playback unavailable.", for: owner)
                 }
             } catch {
-                if startupContextID == requestContextID, selectedCandidate?.candidate_ref == ref {
+                if startupContextID == requestContextID, selectedCandidate?.id == candidate.id {
                     setPlaybackFailure("Original source playback unavailable.", for: owner)
                 }
             }
-            isWorking = false
         }
     }
 
     func loadCachedPreview(kind: String) {
-        guard let ref = selectedCandidate?.candidate_ref, !isWorking else { return }
+        guard let candidate = selectedCandidate, !isWorking else { return }
+        let ref = candidate.candidate_ref.flatMap { $0.isEmpty ? nil : $0 }
+        let occurrenceID = candidate.occurrence_id
+        guard ref != nil || (candidate.hasVerifiedSourceIdentity && occurrenceID != nil && !manifestPath.isEmpty && !indexRoot.isEmpty) else {
+            return
+        }
         isWorking = true
         cachedPreviewStatus = "Loading the cached \(kind.lowercased().replacingOccurrences(of: "_", with: " "))…"
         let settings = startupSettings
+        let requestContextID = startupContextID
         Task {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
                     return try await bridge.performOnIOWorker {
-                        try bridge.run(settings: settings, operation: "cached_preview", arguments: [
-                            "candidate_ref": ref, "preview_kind": kind,
+                        if let ref {
+                            return try bridge.run(settings: settings, operation: "cached_preview", arguments: [
+                                "candidate_ref": ref, "preview_kind": kind,
+                            ])
+                        }
+                        return try bridge.run(settings: settings, operation: "cached_preview_identity", arguments: [
+                            "occurrence_id": occurrenceID ?? "", "preview_kind": kind,
                         ])
                     }
                 }.value
+                guard startupContextID == requestContextID,
+                      selectedCandidate?.id == candidate.id else {
+                    isWorking = false
+                    return
+                }
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
                 if let image = CachedPreviewByteAdmission.decodedImage(response.result?.preview_bytes_base64),
                    response.result?.availability == "AVAILABLE",
@@ -3889,16 +4337,17 @@ final class DiscoveryModel: ObservableObject {
                     cachedPreviewStatus = "Cached contact sheet unavailable."
                 }
             } catch {
-                cachedPreviewImage = nil
-                cachedPreviewStatus = "Cached contact sheet unavailable."
+                if startupContextID == requestContextID, selectedCandidate?.id == candidate.id {
+                    cachedPreviewImage = nil
+                    cachedPreviewStatus = "Cached contact sheet unavailable."
+                }
             }
             isWorking = false
         }
     }
 
     func similar(mode: String) {
-        guard let ref = selectedCandidate?.candidate_ref,
-              !pythonPath.isEmpty, !projectRoot.isEmpty,
+        guard let ref = selectedCandidate?.candidate_ref, !ref.isEmpty,
               !manifestPath.isEmpty, !indexRoot.isEmpty,
               let requestID = beginSimilarityOperation() else { return }
         let settings = startupSettings
@@ -4403,7 +4852,9 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func canSaveCurrentCandidate(_ candidate: BridgeCandidate) -> Bool {
-        guard candidate.candidate_type == "POINT",
+        let isPointCandidate = candidate.candidate_type == "POINT"
+            || (retrievalMode == .hybrid && candidate.location_kind == "POINT")
+        guard isPointCandidate,
               activeRepresentationKind == "POINT",
               resultOrigin != nil,
               let candidateRef = candidate.candidate_ref,
@@ -5459,8 +5910,12 @@ struct VIPDesktopApp: App {
     @StateObject private var model: DiscoveryModel
 
     init() {
+        let defaults = resolveWorkspacePreferenceDefaults(
+            arguments: CommandLine.arguments,
+            environment: ProcessInfo.processInfo.environment
+        )
         let model = DiscoveryModel(launcherArguments: CommandLine.arguments,
-                                   workspacePreferenceDefaults: .standard)
+                                   workspacePreferenceDefaults: defaults)
         _model = StateObject(wrappedValue: model)
         appDelegate.onTerminate = { [weak model] in
             model?.stopBridge()
@@ -5469,7 +5924,9 @@ struct VIPDesktopApp: App {
 
     var body: some Scene {
         WindowGroup("VIP Discovery") {
-            if discoveryWorkspace != nil {
+            if discoveryWorkspace != nil,
+               model.startupSettings.workspaceRoot.isEmpty,
+               !model.startupSettings.developmentRuntimeOverride {
                 PersonalLibraryManagementView(model: model)
             } else {
                 DiscoveryView(model: model)
@@ -5558,7 +6015,7 @@ struct DiscoveryView: View {
         VStack(alignment: .leading, spacing: 10) {
             Divider()
             Text("Trusted local configuration").font(.caption.weight(.semibold))
-            LabeledContent("Runtime release", value: "~/VIP-Workspace/runtime/current")
+            LabeledContent("Runtime release", value: model.configuredWorkspaceReleaseLabel)
             Text("The active release and existing local Python environment are checked before each bridge launch.")
                 .font(.caption2).foregroundStyle(.secondary)
             TextField("Manifest path", text: $model.manifestPath).textFieldStyle(.roundedBorder)
@@ -5859,8 +6316,11 @@ struct DiscoveryView: View {
                         Label("Interval evidence unavailable", systemImage: "clock.badge.questionmark")
                             .foregroundStyle(.secondary)
                     }
+                    let canInspectByRef = !(item.candidate_ref ?? "").isEmpty
+                    let canInspectByIdentity = item.hasVerifiedSourceIdentity
+                    let canPlayOrPreview = canInspectByRef || canInspectByIdentity
                     Button("Play original source", action: model.playPreview)
-                        .disabled(model.isWorking || item.candidate_ref == nil)
+                        .disabled(model.isWorking || !canPlayOrPreview)
                     if model.selectedCollection != nil {
                         Button("Save to \(model.selectedCollection!.title)", systemImage: "bookmark") {
                             model.saveCurrentCandidate()
@@ -5868,17 +6328,19 @@ struct DiscoveryView: View {
                         .disabled(model.isWorking || !model.canSaveCurrentCandidate(item))
                     }
                     Button("Load cached contact sheet") { model.loadCachedPreview(kind: "CONTACT_SHEET") }
-                        .disabled(model.isWorking || item.candidate_ref == nil)
+                        .disabled(model.isWorking || !canPlayOrPreview)
                     Button("Load cached filmstrip") { model.loadCachedPreview(kind: "FILMSTRIP") }
-                        .disabled(model.isWorking || item.candidate_ref == nil)
+                        .disabled(model.isWorking || !canPlayOrPreview)
                     Text(model.cachedPreviewStatus)
                         .font(.caption).foregroundStyle(.secondary)
-                    if let ref = item.candidate_ref,
-                       model.ownsPlayer(for: .candidate(ref)) {
+                    if model.ownsPlayer(for: .candidate(item.playbackOwnerID)) {
                         if let player = model.player {
                             NativePlayerView(player: player).frame(minHeight: 220)
                         }
                         Text(model.previewStatus).font(.caption).foregroundStyle(.secondary)
+                    } else if canPlayOrPreview {
+                        Text(model.previewStatus == "Preview not requested." ? "Playback not requested for this result." : model.previewStatus)
+                            .font(.caption).foregroundStyle(.secondary)
                     } else {
                         Text("Playback not requested for this result.")
                             .font(.caption).foregroundStyle(.secondary)
@@ -5887,7 +6349,11 @@ struct DiscoveryView: View {
                         Button("Similar moments") { model.similar(mode: "moment") }
                         Button("Similar videos") { model.similar(mode: "video") }
                     }
-                    .disabled(model.isWorking || item.candidate_ref == nil)
+                    .disabled(model.isWorking || !canInspectByRef)
+                    if !canInspectByRef && canInspectByIdentity {
+                        Text("Collection save and similarity require a session candidate reference.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
                 }
                 .padding(24)
             }

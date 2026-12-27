@@ -1,6 +1,14 @@
-import json
 import hashlib
+import json
+from pathlib import Path
+import sys
 from types import SimpleNamespace
+
+_INTEGRATION_DIR = Path(__file__).resolve().parent
+_UNIT_DIR = _INTEGRATION_DIR.parent / "unit"
+for _dir in (_INTEGRATION_DIR, _UNIT_DIR):
+    if str(_dir) not in sys.path:
+        sys.path.insert(0, str(_dir))
 
 from vip_fvs.bridge import BridgeServer
 
@@ -197,9 +205,6 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
     )
     from vip_fvs.source_adapter import load_multi_source_manifest
 
-    integration_dir = Path(__file__).resolve().parent
-    unit_dir = integration_dir.parent / "unit"
-    sys.path.insert(0, str(unit_dir))
     from test_media_presentation import _fixture as media_fixture
     from test_personal_local_library_session import _authorization
     from test_desktop_shared_retrieval import _build_desktop_fixtures
@@ -449,6 +454,27 @@ def test_desktop_bridge_generated_discovery_preview_and_selection_lifecycle(tmp_
         })
         assert invalid_time["status"] == "UNAVAILABLE"
         assert invalid_time["result"]["source_locator"] is None
+        monkeypatch.setattr(workspace.collections, "list_selections", lambda cid, *, limit=50, offset=0: [
+            replace(row, timebase_num=2, timebase_den=60) if row.selection_id == point["selection_id"] else row
+            for row in original_list_selections(cid, limit=limit, offset=offset)
+        ])
+        non_reduced_point = exchange("seek-non-reduced-point-timebase", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })
+        assert non_reduced_point["status"] == "UNAVAILABLE"
+        assert non_reduced_point["result"]["error_code"] == "SOURCE_SEEK_UNAVAILABLE"
+        assert non_reduced_point["result"]["source_locator"] is None
+        monkeypatch.setattr(workspace.collections, "list_selections", lambda cid, *, limit=50, offset=0: [
+            replace(row, pts=-4, timebase_num=1, timebase_den=30) if row.selection_id == point["selection_id"] else row
+            for row in original_list_selections(cid, limit=limit, offset=offset)
+        ])
+        neg_pts_point = exchange("seek-negative-pts-point", "collection_seek_request", {
+            "collection_id": collection_id, "selection_id": point["selection_id"],
+        })
+        assert neg_pts_point["status"] == "OK"
+        assert neg_pts_point["result"]["seek_request"]["target_pts"] == -4
+        assert neg_pts_point["result"]["seek_request"]["timebase_num"] == 1
+        assert neg_pts_point["result"]["seek_request"]["timebase_den"] == 30
         monkeypatch.setattr(workspace.collections, "list_selections", original_list_selections)
 
         original_manifest = workspace.context.manifest
@@ -958,3 +984,464 @@ def test_bridge_cli_accepts_allowed_inventory_root_directory_and_refuses_symlink
     )
     assert symlinked.returncode == 2
     assert symlinked.stderr.strip() == "BRIDGE_STARTUP_FAILED:INVENTORY_ROOT_SYMLINK_REFUSED"
+
+
+def test_d12_d13_d21_bridge_refusals_window_matrix_hybrid_and_differential(tmp_path, monkeypatch):
+    """Verify D12 preview refusals + offline cached view, D13 WINDOW negative matrix,
+    search_hybrid candidate_ref lifecycle, and D21 Workspace vs Personal Local differential."""
+    import base64
+    import io
+    from dataclasses import replace
+    from PIL import Image
+
+    from gate0.canonical_json import canonical_bytes
+    from test_desktop_shared_retrieval import _build_desktop_fixtures
+    from test_media_presentation import _fixture as media_fixture
+    from test_personal_local_library_session import _authorization
+    from vip_fvs.cli import _fake_runtime
+    from vip_fvs.collections import VerifiedWindowReference
+    from vip_fvs.personal_local_library_search import (
+        PersonalLocalLibrarySearchHit,
+        PersonalLocalLibrarySearchResult,
+    )
+    from vip_fvs.personal_local_library_session import (
+        PersonalLocalLibrarySearchSession,
+        PersonalLocalLibrarySearchSessionAuthorization,
+    )
+    from vip_fvs.preview_catalog import preview_configuration
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+    from vip_fvs.source_adapter import load_multi_source_manifest
+    from vip_fvs.source_playback_policy import SourcePlaybackAuthorization
+    from vip_fvs.trusted_discovery_context import build_trusted_discovery_context
+
+    fx = _build_desktop_fixtures(tmp_path / "workspace")
+    runtime = _fake_runtime()
+    manifest = load_multi_source_manifest(fx["manifest_path"])
+    source = manifest.entries[0]
+    occurrence_id = "occ-ballet-1"
+    cache_root = tmp_path / "preview-cache"
+    cache_root.mkdir()
+
+    buf = io.BytesIO()
+    Image.new("RGB", (24, 18), (40, 120, 200)).save(buf, format="JPEG")
+    valid_preview_bytes = buf.getvalue()
+    preview_ref = "valid-contact-sheet"
+    (cache_root / preview_ref).write_bytes(valid_preview_bytes)
+    preview_row = {
+        "source_revision_id": source.revision_id,
+        "configuration": preview_configuration("CONTACT_SHEET", source.selected_stream_index),
+        "preview_ref": preview_ref,
+        "preview_kind": "CONTACT_SHEET",
+        "stream_index": source.selected_stream_index,
+        "requested_sample_offsets_seconds": [0, 1, 2, 3, 4, 5],
+        "artifact_sha256": hashlib.sha256(valid_preview_bytes).hexdigest(),
+    }
+    preview_body = {"entries": [preview_row]}
+    (cache_root / "catalog.json").write_bytes(canonical_bytes({
+        **preview_body,
+        "catalog_sha256": hashlib.sha256(canonical_bytes(preview_body)).hexdigest(),
+    }))
+
+    playback_auth = SourcePlaybackAuthorization(
+        "playback-policy-d21", (source.revision_id,), "SOURCE_PLAYBACK", "SYNTHETIC",
+        ("source_media",), "LOCAL_ONLY", "SOURCE_REFERENCE", "2030-01-01T00:00:00Z",
+        None, "f" * 64, "ALLOW", True,
+    )
+    policy_enabled = {"allow": True}
+    context = build_trusted_discovery_context(
+        index_root=fx["index_root"],
+        manifest=manifest,
+        runtime=runtime,
+        semantic_space=runtime.semantic_space,
+        engine=PersistentLocalSemanticIndexEngine(),
+        allow_verified_multi_occurrence_attribution=True,
+        source_manifest_paths=(fx["source_manifest_path"],),
+        preview_cache_root=cache_root,
+        source_playback_policy_resolver=lambda rev: (
+            playback_auth if policy_enabled["allow"] and rev == source.revision_id else None
+        ),
+        source_playback_egress_manifest_digest="f" * 64,
+        hybrid_config_path=fx["hybrid_cfg_path"],
+    )
+
+    # Personal Local test-fixture sessions (reopen-only fixture, zero auth record issuance)
+    state_root = tmp_path / "lib-state"
+    state_root.mkdir()
+    identity_path = tmp_path / "identity.json"
+    identity_path.write_bytes(b"generated identity fixture")
+    auth_value = _authorization(_root=state_root, _direct_path=identity_path, query_budget=4, constructor_budget=4)
+    raw_auth = canonical_bytes(auth_value)
+    auth = PersonalLocalLibrarySearchSessionAuthorization.from_canonical_bytes(
+        raw_auth, expected_sha256=hashlib.sha256(raw_auth).hexdigest(),
+    )
+    lib_session = PersonalLocalLibrarySearchSession(
+        authorization=auth, directory=tmp_path / "lib-session", initialize=True,
+    )
+
+    class LibExecutor:
+        def execute(self, lease):
+            lease.construction_gate.claim_constructor()
+            lease.construction_gate.record_constructor_completion()
+            lease.record_outcome("COMPLETED", constructor_entries=1,
+                                 query_encoding_attempts=1, query_encoding_successes=1)
+            return PersonalLocalLibrarySearchResult(
+                query_id=lease.query_id, snapshot_sha256=lease.snapshot_sha256,
+                query_sha256=hashlib.sha256(lease.query.encode()).hexdigest(),
+                compatibility_sha256=auth_value["compatibility_sha256"],
+                hits=(PersonalLocalLibrarySearchHit(
+                    rank=1, score=0.88, generation_id="generation-a", revision_id="revision-a",
+                    row_id=0, expected_ordinal=0, window_fingerprint="a" * 64,
+                    occurrence_id=occurrence_id, source_revision_id=source.revision_id,
+                    source_sha256=source.source_sha256, stream_index=source.selected_stream_index,
+                    start_pts=0, end_pts_exclusive=1000, timebase_num=1, timebase_den=1000,
+                    processor_receipt={"processor_id": "synthetic-processor"},
+                    policy={"sampling_policy_id": "fixture-policy"},
+                ),),
+            )
+
+    class PersonalSessionStub:
+        def close(self):
+            pass
+
+        def search(self, query, *, top_k):
+            return SimpleNamespace(
+                query=query,
+                hits=(SimpleNamespace(
+                    rank=1, score=0.77, generation_id="gen-pl", revision_id="rev-pl",
+                    video_space_id="space-pl", vector_row_id=0, expected_ordinal=0,
+                    window_fingerprint="b" * 64, source_sha256=source.source_sha256,
+                    stream_index=0, start_pts=0, end_pts_exclusive=1000,
+                    timebase_num=1, timebase_den=1000,
+                    occurrence_bindings=(SimpleNamespace(
+                        occurrence_id=occurrence_id, source_revision_id=source.revision_id,
+                    ),),
+                    evidence_class="MATCHED", binding_eligible=False,
+                ),),
+            ), SimpleNamespace(
+                query_attempt_id="attempt-pl", generation_id="gen-pl",
+                revision_id="rev-pl", hit_count=1,
+            )
+
+    class WindowVerifier:
+        def verify(self, candidate):
+            return VerifiedWindowReference(
+                candidate.hit_key, candidate.original_query, candidate.original_rank,
+                candidate.score, candidate.evidence_class,
+            )
+
+    media_svc, *_ = media_fixture(tmp_path / "media-pres")
+
+    def rpc(srv, req_id, op, args=None):
+        return json.loads(srv.handle_line(json.dumps({
+            "protocol_version": 1,
+            "request_id": req_id,
+            "operation": op,
+            "arguments": {} if args is None else args,
+        }, separators=(",", ":")).encode()))
+
+    # A. Workspace-only Bridge vs Personal-fixture Bridge differential (D21)
+    ws_only_srv = BridgeServer(context, collections_path=fx["collections_db"])
+    try:
+        assert rpc(ws_only_srv, "pl-unavail", "search_personal_local", {"query": "arabesque"})["result"]["error_code"] == "PERSONAL_LOCAL_SESSION_UNAVAILABLE"
+        assert rpc(ws_only_srv, "pl-lib-unavail", "search_personal_local_library", {"query": "arabesque"})["result"]["error_code"] == "PERSONAL_LOCAL_LIBRARY_SESSION_UNAVAILABLE"
+
+        # search_hybrid returns candidate_ref (with binding_eligible=False) and works across detail/preview/playback/save/similarity!
+        hyb = rpc(ws_only_srv, "hyb-1", "search_hybrid", {"query": "arabesque", "top_k": 5, "per_query_top_k": 2})
+        assert hyb["status"] == "OK"
+        hyb_cands = hyb["result"]["candidates"]
+        assert len(hyb_cands) >= 2
+        assert all(isinstance(c["candidate_ref"], str) and c["candidate_ref"] for c in hyb_cands)
+        assert all(c["binding_eligible"] is False for c in hyb_cands)
+        # Verify both hybrid and lexical-only candidates support inspection/playback/preview/save/similarity
+        lex_only = next(c for c in hyb_cands if not c["has_dense_evidence"] and c["has_lexical_evidence"])
+        hyb_hit = next(c for c in hyb_cands if c["has_dense_evidence"])
+        for tag, cand in (("hyb", hyb_hit), ("lex", lex_only)):
+            ref = cand["candidate_ref"]
+            assert rpc(ws_only_srv, f"det-{tag}", "candidate_detail", {"candidate_ref": ref})["status"] == "OK"
+            pb = rpc(ws_only_srv, f"pb-{tag}", "source_playback", {"candidate_ref": ref})
+            assert pb["status"] == "OK" and pb["result"]["availability"] == "AVAILABLE"
+            pv = rpc(ws_only_srv, f"pv-{tag}", "cached_preview", {"candidate_ref": ref, "preview_kind": "CONTACT_SHEET"})
+            assert pv["status"] == "OK" and base64.b64decode(pv["result"]["preview_bytes_base64"]) == valid_preview_bytes
+            sim = rpc(ws_only_srv, f"sim-{tag}", "similarity", {"candidate_ref": ref, "mode": "moment", "top_k": 2})
+            assert sim["status"] in ("OK", "NO_MATCH") and sim["result"]["error_code"] is None
+            assert sim["result"]["index_availability"] == "AVAILABLE"
+
+        col_id = rpc(ws_only_srv, "col-c", "collection_create", {"title": "Hybrid + Window"})["result"]["collection"]["collection_id"]
+        saved_hyb = rpc(ws_only_srv, "save-hyb", "collection_add_candidate", {
+            "collection_id": col_id, "candidate_ref": hyb_hit["candidate_ref"],
+        })
+        assert saved_hyb["status"] == "OK"
+
+        # D21 incompatible / forged candidate_ref and missing authority refusals
+        for op, args, expected_status, expected_err in (
+            ("candidate_detail", {"candidate_ref": "forged-ref"}, "ERROR", "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"),
+            ("source_playback", {"candidate_ref": "forged-ref"}, "ERROR", "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"),
+            ("cached_preview", {"candidate_ref": "forged-ref", "preview_kind": "CONTACT_SHEET"}, "UNAVAILABLE", "CACHED_PREVIEW_UNAVAILABLE"),
+            ("similarity", {"candidate_ref": "forged-ref", "mode": "moment", "top_k": 2}, "ERROR", "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"),
+            ("collection_add_candidate", {"collection_id": col_id, "candidate_ref": "forged-ref"}, "ERROR", "DISCOVERY_REFERENCE_UNKNOWN_OR_EXPIRED"),
+        ):
+            r = rpc(ws_only_srv, f"bad-ref-{op}", op, args)
+            assert r["status"] == expected_status
+            err = r.get("error_code") or (r.get("result") or {}).get("error_code")
+            assert err == expected_err
+
+        # D21 incompatible index binding (STALE / INCOMPATIBLE)
+        stale_ws = ws_only_srv._workspace
+        stale_ws._index_binding = lambda: {"manifest_digest": "0" * 64, "generation_id": "g", "space_id": "s"}
+        assert rpc(ws_only_srv, "stale-lib", "library", {"limit": 10, "offset": 0})["result"]["sources"][0]["index_evidence_state"] == "STALE"
+        assert rpc(ws_only_srv, "stale-mgr", "index_manager")["result"]["index_evidence_state"] == "NOT_VERIFIED"
+        stale_ws._index_binding = lambda: {"manifest_digest": manifest.manifest_digest, "generation_id": "wrong-gen", "space_id": "wrong-space"}
+        assert rpc(ws_only_srv, "inc-lib", "library", {"limit": 10, "offset": 0})["result"]["sources"][0]["index_evidence_state"] == "INCOMPATIBLE"
+
+        # D21 missing playback authority refusal
+        policy_enabled["allow"] = False
+        assert rpc(ws_only_srv, "no-auth-pb", "source_playback", {"candidate_ref": hyb_hit["candidate_ref"]})["status"] == "UNAVAILABLE"
+        assert rpc(ws_only_srv, "no-auth-id-pb", "source_identity_playback", {"occurrence_id": occurrence_id})["status"] == "UNAVAILABLE"
+        policy_enabled["allow"] = True
+
+        # D12 missing preview kind + corrupt preview refusal + offline source with cached preview still viewable
+        assert rpc(ws_only_srv, "miss-pv", "cached_preview", {
+            "candidate_ref": hyb_hit["candidate_ref"], "preview_kind": "FILMSTRIP",
+        })["result"]["error_code"] == "CACHED_PREVIEW_UNAVAILABLE"
+        assert rpc(ws_only_srv, "miss-pv-id", "cached_preview_identity", {
+            "occurrence_id": occurrence_id, "preview_kind": "FILMSTRIP",
+        })["result"]["error_code"] == "CACHED_PREVIEW_UNAVAILABLE"
+
+        (cache_root / preview_ref).write_bytes(b"corrupted-jpeg")
+        assert rpc(ws_only_srv, "bad-pv", "cached_preview", {
+            "candidate_ref": hyb_hit["candidate_ref"], "preview_kind": "CONTACT_SHEET",
+        })["result"]["error_code"] == "CACHED_PREVIEW_UNAVAILABLE"
+        assert rpc(ws_only_srv, "bad-pv-id", "cached_preview_identity", {
+            "occurrence_id": occurrence_id, "preview_kind": "CONTACT_SHEET",
+        })["result"]["error_code"] == "CACHED_PREVIEW_UNAVAILABLE"
+        assert rpc(ws_only_srv, "bad-pv-lib", "library", {"limit": 10, "offset": 0})["result"]["sources"][0]["preview_availability"] == "UNAVAILABLE"
+        (cache_root / preview_ref).write_bytes(valid_preview_bytes)
+
+        # Offline / deleted source: playback refused, cached preview still viewable!
+        orig_bytes = source.source_path.read_bytes()
+        offline_path = source.source_path.with_suffix(".offline")
+        source.source_path.rename(offline_path)
+        assert rpc(ws_only_srv, "off-pb", "source_playback", {"candidate_ref": hyb_hit["candidate_ref"]})["result"]["error_code"] == "SOURCE_PLAYBACK_UNAVAILABLE"
+        assert rpc(ws_only_srv, "off-id-pb", "source_identity_playback", {"occurrence_id": occurrence_id})["result"]["error_code"] == "SOURCE_PLAYBACK_UNAVAILABLE"
+        still_pv = rpc(ws_only_srv, "off-pv", "cached_preview", {"candidate_ref": hyb_hit["candidate_ref"], "preview_kind": "CONTACT_SHEET"})
+        still_pv_id = rpc(ws_only_srv, "off-pv-id", "cached_preview_identity", {"occurrence_id": occurrence_id, "preview_kind": "CONTACT_SHEET"})
+        assert still_pv["status"] == "OK" and base64.b64decode(still_pv["result"]["preview_bytes_base64"]) == valid_preview_bytes
+        assert still_pv_id["status"] == "OK" and base64.b64decode(still_pv_id["result"]["preview_bytes_base64"]) == valid_preview_bytes
+        offline_path.rename(source.source_path)
+        assert source.source_path.read_bytes() == orig_bytes
+    finally:
+        ws_only_srv.close()
+
+    # B. Personal-fixture Bridge differential + D13 WINDOW lifecycle & negative validity matrix
+    pl_srv = BridgeServer(
+        context,
+        collections_path=fx["collections_db"],
+        personal_local_session=PersonalSessionStub(),
+        personal_local_library_search_session=lib_session,
+        personal_local_library_search_executor=LibExecutor(),
+        media_presentation_service=media_svc,
+        window_reference_verifier=WindowVerifier(),
+    )
+    try:
+        pl_res = rpc(pl_srv, "pl-search", "search_personal_local", {"query": "arabesque", "top_k": 1})
+        assert pl_res["status"] == "OK"
+        assert "candidate_ref" not in pl_res["result"]["hits"][0]
+        assert pl_res["result"]["hits"][0]["playback_state"] == "NOT_REQUESTED"
+
+        lib_res = rpc(pl_srv, "lib-search", "search_personal_local_library", {"query": "arabesque", "top_k": 1})["result"]
+        hit = lib_res["hits"][0]
+        hit_identity = {k: lib_res[k] for k in ("query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256")}
+        hit_identity.update({k: hit[k] for k in (
+            "generation_id", "revision_id", "row_id", "expected_ordinal", "window_fingerprint",
+            "occurrence_id", "source_revision_id", "source_sha256", "stream_index", "start_pts",
+            "end_pts_exclusive", "timebase_num", "timebase_den",
+        )})
+        col2 = rpc(pl_srv, "col2", "collection_create", {"title": "Window Lifecycle"})["result"]["collection"]["collection_id"]
+        # Unacknowledged hit must fail closed
+        assert rpc(pl_srv, "unack-save", "collection_add_window", {"collection_id": col2, "hit": hit_identity})["result"]["error_code"] == "COLLECTION_WINDOW_HIT_UNACKNOWLEDGED"
+        assert rpc(pl_srv, "ack-ok", "media_accept_snapshot", {k: lib_res[k] for k in ("query_id", "query_sha256", "snapshot_sha256", "compatibility_sha256")})["status"] == "OK"
+        win_saved = rpc(pl_srv, "win-save", "collection_add_window", {"collection_id": col2, "hit": hit_identity})
+        assert win_saved["status"] == "OK"
+        win_sel_id = win_saved["result"]["reference"]["selection_id"]
+    finally:
+        pl_srv.close()
+
+    # Reopen across restart and test D13 negative validity matrix + removal
+    reopened = BridgeServer(context, collections_path=fx["collections_db"])
+    try:
+        assert len(rpc(reopened, "list-w", "collection_list_references", {"collection_id": col2})["result"]["references"]) == 1
+        assert rpc(reopened, "seek-ok", "collection_seek_request", {"collection_id": col2, "selection_id": win_sel_id})["status"] == "OK"
+
+        ws = reopened._workspace
+        orig_manifest = ws.context.manifest
+        # 1. Swapped revision rejection
+        ws.context = replace(ws.context, manifest=replace(orig_manifest, entries=(replace(source, revision_id="swapped-rev"),)))
+        assert rpc(reopened, "seek-swap", "collection_seek_request", {"collection_id": col2, "selection_id": win_sel_id})["result"]["error_code"] == "SOURCE_SEEK_UNAVAILABLE"
+
+        # 2. Ambiguous occurrence & conflicting stream rejection
+        dup_occ_entries = tuple(sorted((
+            replace(source, occurrence_id=occurrence_id, occurrence_identity_state="VERIFIED"),
+            replace(
+                source,
+                revision_id="other-rev",
+                selected_stream_index=1,
+                source_path=source.source_path.with_name("other.mp4"),
+                occurrence_id=occurrence_id,
+                occurrence_identity_state="VERIFIED",
+            ),
+        ), key=lambda e: (e.revision_id.encode("utf-8"), str(e.source_path).encode("utf-8"))))
+        ws.context = replace(ws.context, manifest=replace(orig_manifest, entries=dup_occ_entries))
+        assert rpc(reopened, "seek-ambig-occ", "collection_seek_request", {"collection_id": col2, "selection_id": win_sel_id})["result"]["error_code"] == "SOURCE_SEEK_UNAVAILABLE"
+
+        dup_rev_entries = (
+            source,
+            replace(source, selected_stream_index=1, source_path=source.source_path.with_name("other-stream.mp4")),
+        )
+        ws.context = replace(
+            ws.context,
+            manifest=SimpleNamespace(
+                entries=dup_rev_entries,
+                manifest_digest=orig_manifest.manifest_digest,
+                schema_version=orig_manifest.schema_version,
+            ),
+        )
+        assert rpc(reopened, "seek-ambig-stream", "collection_seek_request", {"collection_id": col2, "selection_id": win_sel_id})["result"]["error_code"] == "SOURCE_SEEK_UNAVAILABLE"
+        ws.context = replace(ws.context, manifest=orig_manifest)
+
+        # 3. Unavailable original (tampered bytes) rejection
+        orig = source.source_path.read_bytes()
+        source.source_path.write_bytes(orig + b"tamper")
+        assert rpc(reopened, "seek-tamper", "collection_seek_request", {"collection_id": col2, "selection_id": win_sel_id})["result"]["error_code"] == "SOURCE_SEEK_UNAVAILABLE"
+        source.source_path.write_bytes(orig)
+
+        # 3b. Non-reduced window timebase rejection + negative PTS preservation
+        orig_list_windows = ws.collections.list_window_references
+        monkeypatch.setattr(ws.collections, "list_window_references", lambda cid, *, limit=50, offset=0: [
+            replace(row, hit_key=replace(row.hit_key, timebase_num=2, timebase_den=60))
+            if row.selection_id == win_sel_id else row
+            for row in orig_list_windows(cid, limit=limit, offset=offset)
+        ])
+        non_reduced_win = rpc(reopened, "seek-non-reduced-win", "collection_seek_request", {"collection_id": col2, "selection_id": win_sel_id})
+        assert non_reduced_win["status"] == "UNAVAILABLE"
+        assert non_reduced_win["result"]["error_code"] == "SOURCE_SEEK_UNAVAILABLE"
+
+        monkeypatch.setattr(ws.collections, "list_window_references", lambda cid, *, limit=50, offset=0: [
+            replace(row, hit_key=replace(row.hit_key, start_pts=-4, end_pts_exclusive=10, timebase_num=1, timebase_den=30))
+            if row.selection_id == win_sel_id else row
+            for row in orig_list_windows(cid, limit=limit, offset=offset)
+        ])
+        neg_win = rpc(reopened, "seek-neg-win", "collection_seek_request", {"collection_id": col2, "selection_id": win_sel_id})
+        assert neg_win["status"] == "OK"
+        assert neg_win["result"]["seek_request"]["target_pts"] == -4
+        assert neg_win["result"]["seek_request"]["end_pts_exclusive"] == 10
+        assert neg_win["result"]["seek_request"]["timebase_num"] == 1
+        assert neg_win["result"]["seek_request"]["timebase_den"] == 30
+        monkeypatch.setattr(ws.collections, "list_window_references", orig_list_windows)
+
+        # 4. Remove window -> list empty -> seek refused
+        assert rpc(reopened, "win-rm", "collection_remove_window", {"collection_id": col2, "selection_id": win_sel_id})["status"] == "OK"
+        assert rpc(reopened, "list-empty", "collection_list_references", {"collection_id": col2})["result"]["references"] == []
+        assert rpc(reopened, "seek-gone", "collection_seek_request", {"collection_id": col2, "selection_id": win_sel_id})["result"]["error_code"] == "SOURCE_SEEK_UNAVAILABLE"
+    finally:
+        reopened.close()
+        lib_session.close()
+
+
+def test_d21_ordinary_bridge_cli_startup_composition_and_reopen_only_personal_local(tmp_path):
+    """Verify ordinary Workspace Bridge CLI startup composition without Personal Local auth issuance."""
+    import os
+    import subprocess
+    import sys
+
+    from test_desktop_shared_retrieval import _build_desktop_fixtures
+
+    fx = _build_desktop_fixtures(tmp_path / "workspace")
+    inventory_root = fx["source_manifest_path"].parent
+    repo_root = Path(__file__).resolve().parents[3]
+    env = dict(
+        os.environ,
+        PYTHONPATH=f"{repo_root / 'src'}:{repo_root / 'experiments'}",
+        PYTHONDONTWRITEBYTECODE="1",
+    )
+
+    def run_requests(extra_args, requests):
+        stdin_text = "".join(
+            json.dumps({"protocol_version": 1, "request_id": req_id, "operation": op, "arguments": args}, separators=(",", ":")) + "\n"
+            for req_id, op, args in requests
+        )
+        proc = subprocess.run(
+            [
+                sys.executable, "-m", "vip_fvs.bridge",
+                "--manifest", str(fx["manifest_path"]),
+                "--source-manifest-json", str(fx["source_manifest_path"]),
+                "--attribute-verified-occurrences",
+                "--allowed-inventory-root", str(inventory_root),
+                "--index-root", str(fx["index_root"]),
+                "--collections-db", str(fx["collections_db"]),
+                "--fake-embedder",
+                *extra_args,
+            ],
+            input=stdin_text,
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=repo_root,
+            timeout=15,
+        )
+        return proc
+
+    before_files = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*"))
+
+    # 1. Ordinary minimal Workspace startup (no Personal Local flags, no hybrid config, no playback policy)
+    base_res = run_requests([], [
+        ("mgr", "index_manager", {}),
+        ("lib", "library", {"limit": 10, "offset": 0}),
+        ("srch", "search", {"query": "arabesque", "top_k": 2}),
+        ("hyb", "search_hybrid", {"query": "arabesque", "top_k": 2}),
+        ("pl", "search_personal_local", {"query": "arabesque"}),
+        ("pl-lib", "search_personal_local_library", {"query": "arabesque"}),
+        ("pb-id", "source_identity_playback", {"occurrence_id": "occ-ballet-1"}),
+    ])
+    assert base_res.returncode == 0, base_res.stderr
+    assert base_res.stderr == ""
+    lines = [json.loads(line) for line in base_res.stdout.splitlines() if line.strip()]
+    by_id = {item["request_id"]: item for item in lines}
+    assert by_id["mgr"]["status"] == "OK"
+    assert by_id["mgr"]["result"]["capabilities"] == {"dense": True, "hybrid": False, "video": False}
+    assert by_id["lib"]["status"] == "OK" and by_id["lib"]["result"]["sources"][0]["occurrence_id"] == "occ-ballet-1"
+    assert by_id["srch"]["status"] == "OK" and len(by_id["srch"]["result"]["candidates"]) >= 1
+    assert by_id["hyb"]["result"]["error_code"] == "HYBRID_SEARCH_UNCONFIGURED"
+    assert by_id["pl"]["result"]["error_code"] == "PERSONAL_LOCAL_SESSION_UNAVAILABLE"
+    assert by_id["pl-lib"]["result"]["error_code"] == "PERSONAL_LOCAL_LIBRARY_SESSION_UNAVAILABLE"
+    assert by_id["pb-id"]["result"]["error_code"] == "SOURCE_PLAYBACK_UNAVAILABLE"
+
+    # 2. Ordinary hybrid-configured Workspace startup (still zero Personal Local flags/auth)
+    hyb_res = run_requests(["--hybrid-config-json", str(fx["hybrid_cfg_path"])], [
+        ("mgr", "index_manager", {}),
+        ("hyb", "search_hybrid", {"query": "arabesque", "top_k": 2, "per_query_top_k": 2}),
+        ("pl-lib", "search_personal_local_library", {"query": "arabesque"}),
+    ])
+    assert hyb_res.returncode == 0, hyb_res.stderr
+    hyb_by_id = {json.loads(line)["request_id"]: json.loads(line) for line in hyb_res.stdout.splitlines() if line.strip()}
+    assert hyb_by_id["mgr"]["result"]["capabilities"] == {"dense": True, "hybrid": True, "video": False}
+    assert hyb_by_id["hyb"]["status"] == "OK" and len(hyb_by_id["hyb"]["result"]["candidates"]) >= 2
+    assert hyb_by_id["pl-lib"]["result"]["error_code"] == "PERSONAL_LOCAL_LIBRARY_SESSION_UNAVAILABLE"
+
+    # 3. Incomplete / missing Personal Local startup record must fail closed without issuing auth
+    missing_auth_path = tmp_path / "missing-library-auth.json"
+    refused = run_requests([
+        "--personal-local-library-search-authorization-record", str(missing_auth_path),
+        "--expected-personal-local-library-search-authorization-sha256", "0" * 64,
+        "--personal-local-library-model-root", str(tmp_path),
+        "--personal-local-library-model-revision", "rev-1",
+        "--personal-local-library-weights-sha256", "1" * 64,
+        "--personal-local-library-processor-digest", "2" * 64,
+    ], [])
+    assert refused.returncode == 2
+    assert refused.stderr.strip() == "BRIDGE_STARTUP_FAILED:PERSONAL_LOCAL_LIBRARY_AUTHORIZATION_FILE_UNAVAILABLE"
+    assert not missing_auth_path.exists()
+
+    after_files = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*"))
+    created_files = set(after_files) - set(before_files)
+    assert created_files <= {str(fx["collections_db"].relative_to(tmp_path))}
+    assert not any("auth" in p.lower() or "session" in p.lower() for p in after_files)

@@ -457,3 +457,82 @@ def test_startup_refusal_and_clean_eof_shutdown(tmp_path: Path) -> None:
 
     unavailable = asyncio.run(unavailable_search())
     assert unavailable["status"] == "UNAVAILABLE"
+
+
+def test_e11_cli_help_inventory_no_hidden_build_and_readme_startup(tmp_path: Path) -> None:
+    from mcp.client.session import ClientSession
+    from mcp.client.stdio import stdio_client
+    from vip_fvs.cli_multi_source import _synthetic_profile
+
+    repo = Path(__file__).resolve().parents[3]
+    env = os.environ.copy()
+    env.pop("VIP_FVS_TRUST_CONFIG", None)
+    env.pop("VIP_FVS_ACTIVATION_SLOT", None)
+    env["PYTHONPATH"] = os.pathsep.join(
+        item for item in (str(repo / "src"), str(repo / "experiments"), env.get("PYTHONPATH", "")) if item
+    )
+
+    help_proc = subprocess.run(
+        [sys.executable, "-m", "vip_fvs.mcp_server", "--help"],
+        cwd=repo, env=env, capture_output=True, text=True, timeout=15,
+    )
+    assert help_proc.returncode == 0
+    for flag in (
+        "--manifest", "--index-root", "--fake-embedder",
+        "--model-profile-json", "--source-manifest-json",
+        "--attribute-verified-occurrences",
+    ):
+        assert flag in help_proc.stdout
+
+    profile_path = tmp_path / "profile.json"
+    profile_path.write_text(json.dumps(_synthetic_profile(), sort_keys=True), encoding="utf-8")
+    manifest_path, index_root = _create_index(tmp_path, model_profile_path=profile_path)
+
+    def _snapshot_tree(root: Path) -> dict[str, str]:
+        return {
+            str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(root.rglob("*"))
+            if p.is_file() and not p.name.endswith((".sqlite-shm", ".sqlite-wal"))
+        }
+
+    before_index = _snapshot_tree(index_root)
+    before_manifest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+
+    # Exact README synthetic command shape: includes --fake-embedder + --model-profile-json
+    params = _server_params(manifest_path, index_root, repo, model_profile_path=profile_path)
+
+    async def exercise_session() -> tuple[set[str], dict[str, object]]:
+        async with stdio_client(params) as (read_stream, write_stream):
+            async with ClientSession(read_stream, write_stream) as client:
+                await client.initialize()
+                listed = await client.list_tools()
+                names = {tool.name for tool in listed.tools}
+                res = _read_json_result(await client.call_tool(
+                    "search", {"query": "red dance", "top_k": 2},
+                ))
+                return names, res
+
+    tool_names, first_search = asyncio.run(exercise_session())
+    # Unconfigured optional routes (search_hybrid, search_video, Bridge-only ops) must not appear.
+    assert tool_names == {"search", "search_intelligence", "similarity", "candidate_detail"}
+    assert "search_hybrid" not in tool_names
+    assert not (
+        {"preview", "play", "save", "reopen", "index", "build_index",
+         "source_playback", "cached_preview", "collection_create", "library",
+         "index_manager", "media_catalog"} & tool_names
+    )
+    assert first_search["status"] == "OK"
+    assert all(
+        cand["source_availability"] == "UNKNOWN"
+        and cand["source_availability_evidence"] == "NOT_OBSERVED"
+        and cand["interval_availability"] == "UNAVAILABLE"
+        for cand in first_search["candidates"]
+    )
+    # Restart succeeds cleanly and mutates zero index/manifest bytes (no hidden build).
+    restarted_names, restarted_search = asyncio.run(exercise_session())
+    assert restarted_names == tool_names
+    assert restarted_search["status"] == "OK"
+    assert _snapshot_tree(index_root) == before_index
+    for wal_file in index_root.rglob("*.sqlite-wal"):
+        assert wal_file.stat().st_size == 0
+    assert hashlib.sha256(manifest_path.read_bytes()).hexdigest() == before_manifest

@@ -3,8 +3,17 @@ from __future__ import annotations
 import anyio
 import hashlib
 import json
+from pathlib import Path
+import sys
 
 import pytest
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_UNIT_FIXTURE_DIR = _REPO_ROOT / "tests" / "vip_fvs" / "unit"
+for _path in (_REPO_ROOT, _UNIT_FIXTURE_DIR):
+    _text = str(_path)
+    if _text not in sys.path:
+        sys.path.append(_text)
 
 
 
@@ -461,3 +470,93 @@ def test_mcp_stdio_subprocess_fake_embedder_runs_library_search_end_to_end(monke
                 assert str(tmp_path) not in json.dumps(response)
 
     asyncio.run(exercise())
+
+
+def test_personal_local_library_tool_preserves_structured_validation_codes(tmp_path):
+    from unittest.mock import patch
+
+    from vip_fvs.mcp_tools import build_personal_local_library_search_tool
+    from vip_fvs.personal_local_library_search import (
+        PersonalLocalLibrarySearchHit,
+        PersonalLocalLibrarySearchResult,
+    )
+    from vip_fvs.personal_local_library_session import (
+        PersonalLocalLibrarySearchDenied,
+        PersonalLocalLibrarySearchSession,
+    )
+
+    dummy_session = PersonalLocalLibrarySearchSession.__new__(PersonalLocalLibrarySearchSession)
+    dummy_executor = type("E", (), {"execute": lambda self, lease: None})()
+    handler = build_personal_local_library_search_tool(dummy_session, dummy_executor)
+
+    bad_query = handler(query=123, top_k=1)  # type: ignore[arg-type]
+    assert bad_query == {"status": "ERROR", "error_code": "LIBRARY_QUERY_INVALID", "hits": []}
+
+    blank_query = handler(query="   ", top_k=1)
+    assert blank_query == {"status": "ERROR", "error_code": "LIBRARY_QUERY_INVALID", "hits": []}
+
+    bad_top_k = handler(query="find it", top_k=0)
+    assert bad_top_k == {"status": "ERROR", "error_code": "LIBRARY_TOP_K_INVALID", "hits": []}
+
+    bool_top_k = handler(query="find it", top_k=True)  # type: ignore[arg-type]
+    assert bool_top_k == {"status": "ERROR", "error_code": "LIBRARY_TOP_K_INVALID", "hits": []}
+
+    bad_evidence_result = PersonalLocalLibrarySearchResult(
+        query_id="q-1", snapshot_sha256="a" * 64,
+        query_sha256="b" * 64, compatibility_sha256="c" * 64,
+        hits=(PersonalLocalLibrarySearchHit(
+            rank=1, score=0.5, generation_id="gen", revision_id="rev",
+            row_id=0, expected_ordinal=0, window_fingerprint="wf",
+            occurrence_id="occ", source_revision_id="srev", source_sha256="d" * 64,
+            stream_index=0, start_pts=0, end_pts_exclusive=30,
+            timebase_num=1, timebase_den=30,
+            processor_receipt={}, policy={},
+            evidence_class="NOT_OBSERVED", binding_eligible=False,
+        ),),
+    )
+    with patch("vip_fvs.mcp_tools.execute_personal_local_library_search", return_value=bad_evidence_result):
+        assert handler(query="find it", top_k=1) == {
+            "status": "ERROR", "error_code": "INVALID_EVIDENCE_CLASS", "hits": [],
+        }
+
+    bad_coords_result = PersonalLocalLibrarySearchResult(
+        query_id="q-2", snapshot_sha256="a" * 64,
+        query_sha256="b" * 64, compatibility_sha256="c" * 64,
+        hits=(PersonalLocalLibrarySearchHit(
+            rank=1, score=0.5, generation_id="gen", revision_id="rev",
+            row_id=0, expected_ordinal=0, window_fingerprint="wf",
+            occurrence_id="occ", source_revision_id="srev", source_sha256="d" * 64,
+            stream_index=-1, start_pts=0, end_pts_exclusive=30,
+            timebase_num=1, timebase_den=30,
+            processor_receipt={}, policy={},
+            evidence_class="MATCHED", binding_eligible=False,
+        ),),
+    )
+    with patch("vip_fvs.mcp_tools.execute_personal_local_library_search", return_value=bad_coords_result):
+        assert handler(query="find it", top_k=1) == {
+            "status": "ERROR", "error_code": "INVALID_TEMPORAL_COORDINATES", "hits": [],
+        }
+
+    with patch(
+        "vip_fvs.mcp_tools.execute_personal_local_library_search",
+        side_effect=ValueError("LIBRARY_SEARCH_RESULT_BINDING_INVALID"),
+    ):
+        assert handler(query="find it", top_k=1) == {
+            "status": "ERROR", "error_code": "LIBRARY_SEARCH_RESULT_BINDING_INVALID", "hits": [],
+        }
+
+    with patch(
+        "vip_fvs.mcp_tools.execute_personal_local_library_search",
+        side_effect=ValueError("UNEXPECTED_INTERNAL: /private/secret/path"),
+    ):
+        sanitized = handler(query="find it", top_k=1)
+        assert sanitized == {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "hits": []}
+        assert "/private" not in json.dumps(sanitized)
+
+    with patch(
+        "vip_fvs.mcp_tools.execute_personal_local_library_search",
+        side_effect=PersonalLocalLibrarySearchDenied("LIBRARY_AUTHORIZATION_EXPIRED"),
+    ):
+        assert handler(query="find it", top_k=1) == {
+            "status": "ERROR", "error_code": "PERSONAL_LOCAL_LIBRARY_SEARCH_DENIED", "hits": [],
+        }

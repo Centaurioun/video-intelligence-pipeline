@@ -1,7 +1,14 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
+import sys
+
 import pytest
+
+_UNIT_DIR = str(Path(__file__).resolve().parents[1] / "unit")
+if _UNIT_DIR not in sys.path:
+    sys.path.insert(0, _UNIT_DIR)
 
 from test_personal_local_library_artifacts import _persistent_reader_inputs
 
@@ -948,3 +955,114 @@ def test_generated_batch_recovery_reconstructs_in_a_separate_process(monkeypatch
         f"separate-process recovery failed (exit {resumed.returncode})\n"
         f"stdout:\n{resumed.stdout}\nstderr:\n{resumed.stderr}"
     )
+
+
+def test_a21_batch_consent_refusal_progress_interruption_and_reconciliation(monkeypatch, tmp_path, capsys):
+    """A21: batch-consent refusal leaves no grant; acceptance + interruption + progress events reconcile cleanly."""
+    import hashlib
+    from pathlib import Path
+    from gate0.canonical_json import canonical_bytes
+    from vip_fvs import cli_personal_local_library as cli
+    from vip_fvs.personal_local_library_snapshot import PersonalLocalLibraryPreparationBounds
+    from vip_fvs.personal_local_video import PersonalLocalBatchGrant
+
+    should_interrupt = {"enabled": True}
+    calls = {"video": 0}
+
+    def interrupt_second():
+        calls["video"] += 1
+        return should_interrupt["enabled"] and calls["video"] == 2
+
+    row_a, runtime = _generated_batch_member(monkeypatch, tmp_path, "a21-src-A", fail_encoder=interrupt_second)
+    row_b, _ = _generated_batch_member(monkeypatch, tmp_path, "a21-src-B", encoding_budget=3)
+    rows = (row_a, row_b)
+    profiles = [dict(row["preview"].technical_commitments["modality_profile"]) for row in rows]
+    limits = [{
+        "output_root": row["startup"].output_root,
+        "resource_ceilings": dict(row["startup"].resource_ceilings),
+        "max_wall_clock_seconds": row["startup"].max_wall_clock_seconds,
+        "encoding_budget": row["preview"].encoding_budget,
+        "retention_policy": dict(row["startup"].retention_policy),
+    } for row in rows]
+    proposal = {
+        "schema_id": "vip.personal-local.batch-proposal.v1",
+        "profile_sha256": hashlib.sha256(canonical_bytes(profiles[0])).hexdigest(),
+        "limits_sha256": hashlib.sha256(canonical_bytes(limits)).hexdigest(),
+        "members": [{
+            "source_identity": row["preview"].source_identity,
+            "source_revision_id": row["preview"].source_revision_id,
+            "source_sha256": row["preview"].source_sha256,
+            "preview_sha256": row["preview"].sha256,
+            "attempt_ids": [f"a21-attempt-{idx}-1", f"a21-attempt-{idx}-2"],
+        } for idx, row in enumerate(rows)],
+    }
+    proposal_raw = canonical_bytes(proposal)
+    proposal_sha = hashlib.sha256(proposal_raw).hexdigest()
+    proposal_path = tmp_path / "a21-proposal.json"
+    proposal_path.write_bytes(proposal_raw)
+    grant_path = tmp_path / "a21-grant.json"
+
+    # 1. Explicit consent refusal via batch-consent CLI emits CANCELLED and writes no grant.
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "n")
+    assert cli.main([
+        "batch-consent", "--proposal-record", str(proposal_path),
+        "--proposal-sha256", proposal_sha, "--output", str(grant_path),
+    ]) == 0
+    lines = [json.loads(line) for line in capsys.readouterr().out.strip().splitlines()]
+    assert lines[0]["status"] == "AWAITING_ONE_TIME_CONFIRMATION"
+    assert lines[1]["status"] == "CANCELLED"
+    assert not grant_path.exists()
+
+    # 2. Unaccepted grant fails closed in run_personal_local_batch before producer work.
+    bounds = PersonalLocalLibraryPreparationBounds(
+        max_members=2, max_manifest_bytes=100_000, max_member_artifact_bytes=2_000_000,
+        max_total_artifact_bytes=4_000_000, max_window_rows=5,
+        max_result_candidates=5, max_vector_bytes=2_000_000,
+    )
+    unaccepted = {
+        "schema_id": PersonalLocalBatchGrant.SCHEMA_ID, "grant_id": "a21-denied",
+        "proposal_sha256": proposal_sha, "profile_sha256": proposal["profile_sha256"],
+        "limits_sha256": proposal["limits_sha256"], "accepted_at": "2026-12-27T00:00:00Z",
+        "active_session_id": "a21-session", "accepted": False, "members": proposal["members"],
+    }
+    unaccepted_raw = canonical_bytes(unaccepted)
+    with pytest.raises(ValueError, match="CONSENT_REQUIRED|ACCEPTED"):
+        PersonalLocalBatchGrant.from_canonical_bytes(
+            unaccepted_raw, expected_sha256=hashlib.sha256(unaccepted_raw).hexdigest(),
+        )
+
+    # 3. Accepted consent records immutable 0o600 grant -> progress + interruption -> reconciliation.
+    monkeypatch.setattr("builtins.input", lambda _prompt="": "yes")
+    assert cli.main([
+        "batch-consent", "--proposal-record", str(proposal_path),
+        "--proposal-sha256", proposal_sha, "--output", str(grant_path),
+    ]) == 0
+    consent_out = [json.loads(line) for line in capsys.readouterr().out.strip().splitlines()]
+    assert consent_out[-1]["status"] == "CONSENT_RECORDED"
+    grant_raw = grant_path.read_bytes()
+    grant = PersonalLocalBatchGrant.from_canonical_bytes(
+        grant_raw, expected_sha256=consent_out[-1]["grant_sha256"],
+    )
+
+    first_events = []
+    with pytest.raises(KeyboardInterrupt):
+        cli.run_personal_local_batch(
+            grant=grant, expected_grant_sha256=grant.sha256, members=rows,
+            preparation_bounds=bounds, _synthetic_test_runtime=runtime,
+            on_event=first_events.append,
+        )
+    assert any(e["event"] == "SUCCEEDED" and e["source_identity"] == row_a["preview"].source_identity for e in first_events)
+    assert any(e["event"] == "INTERRUPTED" and e["source_identity"] == row_b["preview"].source_identity for e in first_events)
+    assert not (Path(row_a["startup"].output_root) / "library-snapshot-v1.json").exists()
+
+    should_interrupt["enabled"] = False
+    reconcile_events = []
+    snapshot = cli.run_personal_local_batch(
+        grant=grant, expected_grant_sha256=grant.sha256, members=rows,
+        preparation_bounds=bounds, _synthetic_test_runtime=runtime,
+        on_event=reconcile_events.append,
+    )
+    assert calls["video"] == 3
+    assert any(e["event"] == "MEMBER_REUSED" and e["source_identity"] == row_a["preview"].source_identity for e in reconcile_events)
+    assert any(e["event"] == "SUCCEEDED" and e["source_identity"] == row_b["preview"].source_identity for e in reconcile_events)
+    assert len(snapshot.members) == 2

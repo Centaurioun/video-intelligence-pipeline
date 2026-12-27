@@ -75,7 +75,7 @@ def _create_rehearsal_repo(repo: Path) -> list[tuple[str, str]]:
 
     def write_files(version: str) -> tuple[str, str]:
         entrypoint_body = (
-            "import json, pathlib, sys\n"
+            "import json, os, pathlib, sys\n"
             "from vip_fvs import terminology_catalog\n"
             "if __name__ == '__main__':\n"
             "    res = terminology_catalog.resolve_terms('arabesk')\n"
@@ -83,6 +83,12 @@ def _create_rehearsal_repo(repo: Path) -> list[tuple[str, str]]:
             f"        'version': '{version}',\n"
             "        'module': __name__ if '__spec__' not in globals() or __spec__ is None else __spec__.name,\n"
             "        'file': str(pathlib.Path(__file__).resolve()),\n"
+            "        'cwd': os.getcwd(),\n"
+            "        'safe_path': sys.flags.safe_path,\n"
+            "        'dont_write_bytecode': sys.flags.dont_write_bytecode,\n"
+            "        'sys_path': list(sys.path),\n"
+            "        'env_pythonpath': os.environ.get('PYTHONPATH'),\n"
+            "        'argv': sys.argv[1:],\n"
             "        'catalog_version': terminology_catalog.CATALOG_VERSION,\n"
             "        'canonical_terms': list(res.canonical_terms),\n"
             "    }, sort_keys=True))\n"
@@ -423,3 +429,98 @@ def test_build_app_sh_and_plist_contract_checks(tmp_path: Path) -> None:
     )
     injected = plistlib.loads(plist_copy.read_bytes())
     assert injected["VIPDiscoveryWorkspace"] == isolated_workspace
+
+
+def test_desktop_and_mcp_launch_harden_chdir_safe_path_no_bytecode_and_env_isolation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "source_repo"
+    (commit_v1, tree_v1), _v2 = _create_rehearsal_repo(repo)
+    ws = _setup_isolated_workspace(tmp_path)
+    workspace = ws["workspace"]
+    fake_home = ws["fake_home"]
+    python_exe = ws["python_exe"]
+    mps_lock = ws["mps_lock"]
+
+    stage_v1 = workspace / "runtime/releases/.stage-v1"
+    builder.build_release(repo, commit_v1, tree_v1, stage_v1)
+    r1 = runtime_release.activate_release(
+        workspace, stage_v1, python_executable=python_exe, mps_lock_path=mps_lock
+    )
+
+    caller_cwd = tmp_path / "poisoned_cwd"
+    poison_pythonpath = tmp_path / "poisoned_pythonpath"
+    for poison_root, tag in (
+        (caller_cwd, "POISONED_CWD_SHADOW_IMPORTED"),
+        (poison_pythonpath, "POISONED_PYTHONPATH_SHADOW_IMPORTED"),
+    ):
+        pkg = poison_root / "vip_fvs"
+        pkg.mkdir(parents=True)
+        (pkg / "__init__.py").write_text("", encoding="utf-8")
+        for mod in ("bridge.py", "mcp_server.py"):
+            (pkg / mod).write_text(f"raise RuntimeError('{tag}')\n", encoding="utf-8")
+
+    env = {
+        "HOME": str(fake_home),
+        "VIP_WORKSPACE": str(workspace),
+        "PATH": "/usr/bin:/bin",
+        "LANG": "en_US.UTF-8",
+        "PYTHONPATH": f"{poison_pythonpath}{os.pathsep}{caller_cwd}",
+    }
+    launcher_sh = workspace / "runtime/current/launchers/vip-runtime.sh"
+    for surface, expected_module in (("desktop", "vip_fvs.bridge"), ("mcp", "vip_fvs.mcp_server")):
+        proc = subprocess.run(
+            ["/bin/sh", str(launcher_sh), surface, "--probe", "value"],
+            cwd=caller_cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert proc.returncode == 0, f"{surface} failed: stdout={proc.stdout!r} stderr={proc.stderr!r}"
+        payload = json.loads(proc.stdout)
+        assert payload["module"] == expected_module
+        assert payload["cwd"] == str(r1.resolve())
+        assert payload["cwd"] != str(caller_cwd.resolve())
+        assert payload["safe_path"] == 1
+        assert payload["dont_write_bytecode"] == 1
+        assert payload["argv"] == ["--probe", "value"]
+        assert "" not in payload["sys_path"]
+        assert str(caller_cwd.resolve()) not in payload["sys_path"]
+        assert str(poison_pythonpath.resolve()) not in payload["sys_path"]
+        assert str(poison_pythonpath) not in (payload["env_pythonpath"] or "")
+        assert str(caller_cwd) not in (payload["env_pythonpath"] or "")
+        assert Path(payload["file"]).resolve().is_relative_to(r1.resolve())
+
+    assert list(r1.rglob("__pycache__")) == []
+    assert list(r1.rglob("*.pyc")) == []
+
+    # Direct launch.main verification of os.chdir(release_path) + ["-P", "-B", "-m", module]
+    import importlib.util
+
+    installed_launch_py = r1 / "launchers/vip_runtime/launch.py"
+    monkeypatch.syspath_prepend(str(installed_launch_py.parent))
+    spec = importlib.util.spec_from_file_location("installed_launch_rehearsal", installed_launch_py)
+    assert spec is not None and spec.loader is not None
+    installed_launch = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(installed_launch)
+
+    monkeypatch.setenv("VIP_WORKSPACE", str(workspace))
+    for surface, expected_module in (("desktop", "vip_fvs.bridge"), ("mcp", "vip_fvs.mcp_server")):
+        chdir_calls: list[Path] = []
+        exec_calls: list[tuple[str, list[str], dict[str, str]]] = []
+        monkeypatch.setattr(installed_launch.os, "chdir", lambda p: chdir_calls.append(Path(p)))
+        monkeypatch.setattr(
+            installed_launch.os,
+            "execve",
+            lambda exe, cmd, child_env: exec_calls.append((exe, list(cmd), dict(child_env))),
+        )
+        rc = installed_launch.main([surface, "--sample", "arg"])
+        assert rc == 127
+        assert chdir_calls == [r1.resolve()]
+        assert len(exec_calls) == 1
+        exe, cmd, child_env = exec_calls[0]
+        assert exe == str(python_exe)
+        assert cmd == [str(python_exe), "-P", "-B", "-m", expected_module, "--sample", "arg"]
+        assert str(poison_pythonpath) not in child_env.get("PYTHONPATH", "")
+        assert child_env.get("PYTHONDONTWRITEBYTECODE") == "1"

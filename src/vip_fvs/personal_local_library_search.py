@@ -369,10 +369,16 @@ class PersonalLocalLibrarySearchExecutor:
                     window = record.metadata
                     if (window.get("source_sha256") != member.source_sha256
                             or type(window.get("stream_index")) is not int
+                            or window["stream_index"] < 0
                             or type(window.get("start_pts")) is not int
+                            or window["start_pts"] < 0
                             or type(window.get("end_pts_exclusive")) is not int
+                            or window["end_pts_exclusive"] <= window["start_pts"]
                             or type(window.get("timebase_num")) is not int
-                            or type(window.get("timebase_den")) is not int):
+                            or window["timebase_num"] <= 0
+                            or type(window.get("timebase_den")) is not int
+                            or window["timebase_den"] <= 0
+                            or math.gcd(window["timebase_num"], window["timebase_den"]) != 1):
                         raise PersonalLocalLibrarySearchDenied("LIBRARY_WINDOW_TEMPORAL_PROVENANCE_INVALID")
                     metadata.append(PersonalLocalLibrarySearchHit(
                         rank=0, score=0.0, generation_id=member.video_generation_id,

@@ -16,14 +16,15 @@ enable verified occurrence attribution explicitly:
 PYTHONPATH=src:experiments python -m vip_fvs.mcp_server \
   --manifest /absolute/path/to/manifest.json \
   --index-root /absolute/path/to/index \
+  --fake-embedder \
   --model-profile-json /absolute/path/to/model-profile.json \
   --source-manifest-json /absolute/path/to/source-one.json \
   --source-manifest-json /absolute/path/to/source-two.json \
   --attribute-verified-occurrences
 ```
 
-For generated fixtures, add `--fake-embedder`; that mode requires the
-deterministic synthetic runtime and never loads a model. Without verified
+The `--fake-embedder` flag selects the deterministic synthetic runtime for
+generated fixtures and never loads a model. Without verified
 source-manifest inputs, the service does not infer occurrence identity from a
 legacy manifest. Missing or incompatible model-profile/manifest bindings fail
 closed. MCP source availability may remain `UNKNOWN` when the service has no

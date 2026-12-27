@@ -3,6 +3,33 @@ import CryptoKit
 import Combine
 @testable import VIPDesktop
 
+private final class LockedTestValue<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Value
+
+    init(_ value: Value) {
+        self.value = value
+    }
+
+    func withLock<R>(_ body: (inout Value) -> R) -> R {
+        lock.lock()
+        defer { lock.unlock() }
+        return body(&value)
+    }
+
+    func get() -> Value {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+
+    func set(_ newValue: Value) {
+        lock.lock()
+        value = newValue
+        lock.unlock()
+    }
+}
+
 private final class LockedExchangeToken: @unchecked Sendable {
     private let lock = NSLock()
     private var token: BridgeOperationOwnership.ExchangeToken?
@@ -420,6 +447,22 @@ final class BridgeEnvelopeTests: XCTestCase {
         BridgeLaunchConfiguration(executable: "/fake/\(name)", arguments: ["-m", "bridge"], environment: [:])
     }
 
+    private func makeTestBridge(
+        controller: BridgeChildController,
+        operationTimeout: TimeInterval = 5,
+        childExitTimeout: TimeInterval = 5
+    ) -> PythonBridge {
+        var environment = ProcessInfo.processInfo.environment
+        environment["VIP_WORKSPACE"] = "/isolated/test-workspace"
+        let snapshot = environment
+        return PythonBridge(
+            controller: controller,
+            operationTimeout: operationTimeout,
+            childExitTimeout: childExitTimeout,
+            parentEnvironmentProvider: { snapshot }
+        )
+    }
+
     private func aggregateSettings(_ name: String) -> BridgeStartupSettings {
         BridgeStartupSettings(
             pythonPath: "/fake/\(name)", projectRoot: "/project/\(name)",
@@ -466,7 +509,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             "--personal-local-library-model-revision", "revision-7",
             "--personal-local-library-weights-sha256", String(repeating: "b", count: 64),
             "--personal-local-library-processor-digest", "processor-digest",
-        ], bridge: PythonBridge(controller: child))
+        ], bridge: makeTestBridge(controller: child))
     }
 
     @MainActor
@@ -712,7 +755,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             "created_at": "2026-12-02T00:00:00Z",
             "updated_at": "2026-12-02T00:00:00Z",
         ]])])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.section = .collections
 
         model.loadCollections()
@@ -726,7 +769,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     @MainActor
     func testMountedCollectionsAcceptsEmptyAndRejectsMalformedListPayloads() async throws {
         let child = ControlledBridgeChild()
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.section = .collections
 
         child.setNextResponseChunks([try collectionListFrame([])])
@@ -752,7 +795,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             "created_at": "2026-12-02T00:00:00Z",
             "updated_at": "2026-12-02T00:00:00Z",
         ]])])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.loadCollections()
         await waitForModelIdle(model)
 
@@ -770,7 +813,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testMountedLibraryDisclosesE02ManifestCountAndUnobservedArchiveCoverage() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try libraryFrame(revision: "rev-a", total: 1, knownEntryCount: 1)])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.section = .library
 
         model.loadLibrary()
@@ -792,7 +835,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             _ = try JSONDecoder().decode(LibraryCatalogPayload.self, from: JSONSerialization.data(withJSONObject: result))
         } catch { XCTFail("catalog fixture decode failed: \(error)") }
         child.setNextResponseChunks([catalogResponse])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.section = .library
 
         model.loadLibraryCatalog()
@@ -816,7 +859,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testCatalogKeepsAmbiguousRowsVisibleButDoesNotSelectThem() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try mediaCatalogFrame(itemCount: 2, ambiguousIndices: [1])])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
 
         model.loadLibraryCatalog()
         await waitForModelIdle(model)
@@ -833,7 +876,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testCatalogSelectionRetainsCompleteStreamAwareSourceKey() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try mediaCatalogFrame(itemCount: 2, sharedSourceIdentity: true)])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.loadLibraryCatalog()
         await waitForModelIdle(model)
 
@@ -862,7 +905,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try mediaCatalogFrame(itemCount: 10, declaredCount: 60, offset: 50)],
             [try mediaCatalogFrame(itemCount: 1, declaredCount: 1, labelPrefix: "clip-7-")],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.loadLibraryCatalog()
         await waitForModelIdle(model)
         model.loadLibraryCatalog(direction: .next)
@@ -887,7 +930,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testStaleCatalogCompletionCannotReplaceNewFilterOrClearWorkingState() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try mediaCatalogFrame(itemCount: 1, labelPrefix: "accepted-")])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.loadLibraryCatalog()
         await waitForModelIdle(model)
         let acceptedKey = try XCTUnwrap(model.libraryCatalogItems.first?.source_key)
@@ -957,7 +1000,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try wireFrame(["status": "ERROR", "error_code": "CATALOG_UNAVAILABLE"], envelopeStatus: "ERROR")],
             [try mediaCatalogFrame(itemCount: 1, declaredCount: 1, labelPrefix: "filtered-")],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.loadLibraryCatalog()
         await waitForModelIdle(model)
         XCTAssertEqual(model.libraryCatalogItems.map(\.label).count, 50)
@@ -987,7 +1030,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         child.setNextResponseChunks([try wireFrame(
             ["status": "ERROR", "error_code": "CATALOG_UNAVAILABLE"], envelopeStatus: "ERROR"
         )])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
 
         model.loadLibraryCatalog()
         await waitForModelIdle(model)
@@ -1001,7 +1044,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testCatalogResponseAfterStartupContextChangeIsDiscarded() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try mediaCatalogFrame(itemCount: 1)])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         let gate = AsyncResponseGate()
         model.libraryCatalogResponseBarrierForTesting = { await gate.block() }
 
@@ -1023,7 +1066,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testContradictoryLibraryScopeRetainsPreviouslyAcceptedPage() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try libraryFrame(revision: "accepted-revision", total: 1, knownEntryCount: 1)])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.section = .library
 
         model.loadLibrary()
@@ -1044,7 +1087,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         child.setNextResponseChunks([try libraryFrame(
             revision: "legacy-revision", total: 1, knownEntryCount: nil, includeScope: false
         )])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.section = .library
 
         model.loadLibrary()
@@ -1059,7 +1102,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testPresentMalformedOrUnsupportedLibraryScopeRejectsResponseAndRetainsAcceptedPage() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try libraryFrame(revision: "accepted-revision", total: 1, knownEntryCount: 1)])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.section = .library
         model.loadLibrary()
         await waitForModelIdle(model)
@@ -1096,7 +1139,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testExplicitNullLibraryScopeRejectsResponseAndRetainsAcceptedRowsAndScope() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try libraryFrame(revision: "accepted-revision", total: 1, knownEntryCount: 1)])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.section = .library
         model.loadLibrary()
         await waitForModelIdle(model)
@@ -1121,7 +1164,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testStartupContextChangeClearsAcceptedLibraryScopeAndRows() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try libraryFrame(revision: "rev-a", total: 1, knownEntryCount: 1)])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.loadLibrary()
         await waitForModelIdle(model)
         XCTAssertEqual(model.librarySnapshot.scope, .currentManifest(knownEntryCount: 1))
@@ -1136,6 +1179,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testLaunchConfigurationBindsStoreRecoveryAndExcludesAmbientAuthority() {
         let parent = [
             "PATH": "/usr/bin", "TMPDIR": "/tmp", "HOME": "/private/home",
+            "VIP_WORKSPACE": "/isolated/workspace",
             "VIP_FVS_TRUST_CONFIG": "/private/trust.json",
             "VIP_FVS_ACTIVATION_SLOT": "archive",
             "VIP_FVS_SYNTHETIC_RECOVERY_CONFIG": "/tmp/recovery.json",
@@ -1164,7 +1208,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testBridgeChildReceivesRequiredOfflineEnvironment() throws {
         let config = makeBridgeLaunchConfiguration(
             python: "/usr/bin/python3", projectRoot: "/tmp/project", manifest: "/tmp/manifest.json",
-            indexRoot: "/tmp/index", modelProfile: "", parentEnvironment: [:]
+            indexRoot: "/tmp/index", modelProfile: "", parentEnvironment: ["VIP_WORKSPACE": "/isolated/workspace"]
         )
         let child = ProcessBridgeChildController()
         let generation = UUID()
@@ -1221,6 +1265,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testLaunchConfigurationBindsHybridAndVideoConfigsWithoutAmbientForwarding() {
         let parent = [
             "PATH": "/usr/bin",
+            "VIP_WORKSPACE": "/isolated/workspace",
             "VIP_FVS_HYBRID_CONFIG": "/ambient/hybrid.json",
             "VIP_FVS_VIDEO_CONFIG": "/ambient/video.json",
         ]
@@ -1243,25 +1288,52 @@ final class BridgeEnvelopeTests: XCTestCase {
     }
 
     func testNormalDesktopBridgeUsesStableManagedRuntimeLauncher() throws {
-        let config = try makeBridgeLaunchConfiguration(
-            settings: BridgeStartupSettings(
-                pythonPath: "/temporary/worktree/bin/python",
-                projectRoot: "/temporary/agent-worktree",
-                manifestPath: "/data/manifest.json",
-                indexRoot: "/data/index"
-            ),
-            parentEnvironment: ["PATH": "/usr/bin", "PYTHONPATH": "/temporary/agent-worktree/src"]
+        let baseSettings = BridgeStartupSettings(
+            pythonPath: "/temporary/worktree/bin/python",
+            projectRoot: "/temporary/agent-worktree",
+            manifestPath: "/data/manifest.json",
+            indexRoot: "/data/index"
         )
-        let workspace = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("VIP-Workspace", isDirectory: true)
-        let launcher = workspace.appendingPathComponent("runtime/current/launchers/vip-runtime.sh").path
+        XCTAssertThrowsError(
+            try makeBridgeLaunchConfiguration(
+                settings: baseSettings,
+                parentEnvironment: ["PATH": "/usr/bin", "PYTHONPATH": "/temporary/agent-worktree/src"]
+            ),
+            "Workspace mode must not silently fall back to ~/VIP-Workspace without explicit opt-in."
+        )
+
+        let config = try makeBridgeLaunchConfiguration(
+            settings: baseSettings,
+            parentEnvironment: [
+                "PATH": "/usr/bin",
+                "PYTHONPATH": "/temporary/agent-worktree/src",
+                "VIP_WORKSPACE": "/isolated/managed-workspace",
+            ]
+        )
+        let isolatedLauncher = "/isolated/managed-workspace/runtime/current/launchers/vip-runtime.sh"
         XCTAssertEqual(config.executable, "/bin/sh")
-        XCTAssertEqual(config.arguments.first, launcher)
+        XCTAssertEqual(config.arguments.first, isolatedLauncher)
         XCTAssertEqual(config.arguments.dropFirst().first, "desktop")
         XCTAssertFalse(config.arguments.contains("/temporary/worktree/bin/python"))
         XCTAssertFalse(config.arguments.contains("/temporary/agent-worktree"))
         XCTAssertNil(config.environment["PYTHONPATH"])
-        XCTAssertEqual(config.environment["VIP_WORKSPACE"], workspace.path)
+        XCTAssertEqual(config.environment["VIP_WORKSPACE"], "/isolated/managed-workspace")
+
+        #if DEBUG
+        let optInConfig = try makeBridgeLaunchConfiguration(
+            settings: baseSettings,
+            parentEnvironment: [
+                "PATH": "/usr/bin",
+                "VIP_ALLOW_HOST_WORKSPACE_FALLBACK": "1",
+            ]
+        )
+        let hostWorkspace = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("VIP-Workspace", isDirectory: true)
+        let hostLauncher = hostWorkspace.appendingPathComponent("runtime/current/launchers/vip-runtime.sh").path
+        XCTAssertEqual(optInConfig.executable, "/bin/sh")
+        XCTAssertEqual(optInConfig.arguments.first, hostLauncher)
+        XCTAssertEqual(optInConfig.environment["VIP_WORKSPACE"], hostWorkspace.path)
+        #endif
     }
 
     func testExplicitDevelopmentModePreservesCheckoutLaunchPath() throws {
@@ -1293,7 +1365,10 @@ final class BridgeEnvelopeTests: XCTestCase {
             localV2ConfigPath: "/trusted/local-v2.json",
             expectedLocalV2ConfigSHA256: String(repeating: "a", count: 64)
         )
-        let config = try makeBridgeLaunchConfiguration(settings: selected, parentEnvironment: [:])
+        let config = try makeBridgeLaunchConfiguration(
+            settings: selected,
+            parentEnvironment: ["VIP_WORKSPACE": "/isolated/workspace"]
+        )
         XCTAssertTrue(config.arguments.contains("--local-v2-selected"))
         XCTAssertTrue(config.arguments.contains("--local-v2-config"))
         XCTAssertTrue(config.arguments.contains("/trusted/local-v2.json"))
@@ -1304,7 +1379,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             settings: BridgeStartupSettings(
                 pythonPath: "/usr/bin/python3", projectRoot: "/tmp/project",
                 manifestPath: "/tmp/manifest.json", indexRoot: "/tmp/index"
-            ), parentEnvironment: [:]
+            ), parentEnvironment: ["VIP_WORKSPACE": "/isolated/workspace"]
         )
         XCTAssertFalse(ordinary.arguments.contains("--local-v2-selected"))
     }
@@ -1336,6 +1411,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let parent = [
             "PATH": "/usr/bin",
             "TMPDIR": "/tmp",
+            "VIP_WORKSPACE": "/isolated/workspace",
             "VIP_FVS_HYBRID_CONFIG": "/ambient/hybrid.json",
             "VIP_FVS_VIDEO_CONFIG": "/ambient/video.json",
             "VIP_FVS_SOURCE_MANIFEST": "/ambient/source.json",
@@ -1485,7 +1561,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testPythonBridgeRejectsOversizedSplitAndBufferedRecordsThroughInjectedTransport() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         child.setNextResponseChunks([Data(repeating: 0x20, count: 32_000), Data(repeating: 0x20, count: 33_537)])
         XCTAssertThrowsError(try bridge.search(query: "split", topK: 1)) { error in
@@ -1503,7 +1579,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testPythonBridgeAcceptsExactResponseLineLimit() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         let frame = rawFrame(requestID: "vip-1")
         let bindingGrowth = "vip-00000000000000000000000000000000-00000000000000000000000000".utf8.count - "__VIP_REQUEST_ID__".utf8.count
@@ -1515,7 +1591,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testPythonBridgeRejectsBlankNDJSONRecordInsteadOfSkippingIt() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         child.setNextResponseChunks([Data([0x0a]) + rawFrame(requestID: "vip-1") + Data([0x0a])])
         XCTAssertThrowsError(try bridge.search(query: "blank-line", topK: 1)) { error in
@@ -1528,7 +1604,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testPythonBridgeRejectsAlreadyObservedTrailingRecordBytes() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         let first = rawFrame(requestID: "vip-1") + Data([0x0a])
         child.setNextResponseChunks([first + rawFrame(requestID: "vip-unsolicited") + Data([0x0a])])
@@ -1542,7 +1618,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testBridgeRequestPreflightRejectsUnknownOperationsAndMissingRequiredArguments() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         let settings = BridgeStartupSettings(pythonPath: "/fake/python")
         XCTAssertThrowsError(try bridge.run(settings: settings, operation: "unknown_operation", arguments: [:]))
         XCTAssertThrowsError(try bridge.run(settings: settings, operation: "search", arguments: ["top_k": 5]))
@@ -1552,7 +1628,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testBridgeRequestPreflightRejectsOutOfRangeAndWrongVariantArguments() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         let settings = BridgeStartupSettings(pythonPath: "/fake/python")
         for topK in [0, 101] {
             XCTAssertThrowsError(try bridge.run(settings: settings, operation: "search", arguments: ["query": "q", "top_k": topK]))
@@ -1635,7 +1711,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try collectionDetailFrame(selections: [pointSelectionRecord()])],
             [try collectionReferencesFrame([savedWindowReferenceRecord()])],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         let collection = BridgeCollection(
             collection_id: "collection-window-1", title: "Saved moments",
             created_at: "2026-12-14T00:00:00Z", updated_at: "2026-12-14T00:00:00Z"
@@ -1674,7 +1750,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
         for (index, scenario) in scenarios.enumerated() {
             let child = ControlledBridgeChild()
-            let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+            let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
             let collectionA = BridgeCollection(collection_id: "collection-a", title: "Collection A",
                                                created_at: "now", updated_at: "now")
             let collectionB = BridgeCollection(collection_id: "collection-b", title: "Collection B",
@@ -1707,7 +1783,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     @MainActor
     func testCollectionIdentityDoesNotSwitchUntilBothBRowsAreAccepted() async throws {
         let child = ControlledBridgeChild()
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         let collectionA = BridgeCollection(collection_id: "collection-a", title: "Collection A",
                                            created_at: "now", updated_at: "now")
         let collectionB = BridgeCollection(collection_id: "collection-b", title: "Collection B",
@@ -1750,7 +1826,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try collectionDetailFrame()],
             [try collectionReferencesFrame([savedWindowReferenceRecord()])],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         let collection = BridgeCollection(
             collection_id: "collection-window-1", title: "Saved moments",
             created_at: "2026-12-14T00:00:00Z", updated_at: "2026-12-14T00:00:00Z"
@@ -1783,7 +1859,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try collectionDetailFrame()],
             [try collectionReferencesFrame([savedWindowReferenceRecord()])],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.openCollection(BridgeCollection(collection_id: "collection-window-1", title: "Saved",
                                               created_at: "now", updated_at: "now"))
         await waitForModelIdle(model)
@@ -1808,7 +1884,7 @@ final class BridgeEnvelopeTests: XCTestCase {
                                        selections: [pointSelectionRecord(collectionID: "collection-window-1")])],
             [try collectionReferencesFrame([savedWindowReferenceRecord()])],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         let collection = BridgeCollection(collection_id: "collection-window-1", title: "Saved",
                                           created_at: "now", updated_at: "now")
         model.openCollection(collection)
@@ -1873,7 +1949,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try collectionReferencesFrame([savedWindowReferenceRecord(selectionID: "existing-window",
                                                                          collectionID: "collection-1")])],
         ])
-        let pointModel = DiscoveryModel(bridge: PythonBridge(controller: pointChild))
+        let pointModel = DiscoveryModel(bridge: makeTestBridge(controller: pointChild))
         pointModel.selectedCollection = BridgeCollection(collection_id: "collection-1", title: "Saved",
                                                          created_at: "now", updated_at: "now")
         try acceptPointCandidate(pointModel)
@@ -1889,7 +1965,7 @@ final class BridgeEnvelopeTests: XCTestCase {
                        "The post-save reference refresh must preserve existing WINDOW evidence.")
 
         let legacyChild = ControlledBridgeChild()
-        let legacyModel = DiscoveryModel(bridge: PythonBridge(controller: legacyChild))
+        let legacyModel = DiscoveryModel(bridge: makeTestBridge(controller: legacyChild))
         legacyModel.selectedCollection = BridgeCollection(collection_id: "collection-1", title: "Saved",
                                                           created_at: "now", updated_at: "now")
         try acceptPointCandidate(legacyModel, representation: nil, candidateType: "POINT")
@@ -1902,7 +1978,7 @@ final class BridgeEnvelopeTests: XCTestCase {
                                                  (Optional("POINT"), Optional<String>.none),
                                                  (Optional<String>.none, Optional<String>.none)] {
             let child = ControlledBridgeChild()
-            let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+            let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
             model.selectedCollection = BridgeCollection(collection_id: "collection-1", title: "Saved",
                                                          created_at: "now", updated_at: "now")
             try acceptPointCandidate(model, representation: representation, candidateType: candidateType)
@@ -1919,7 +1995,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try collectionDetailFrame()],
             [try collectionReferencesFrame([savedWindowReferenceRecord()])],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         let collection = BridgeCollection(collection_id: "collection-window-1", title: "Saved",
                                           created_at: "now", updated_at: "now")
         model.openCollection(collection)
@@ -1937,7 +2013,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         child.setNextResponseChunks([try collectionListFrame([["collection_id": "stale", "title": "Stale",
                                                                "created_at": "now", "updated_at": "now"]])])
         child.blockNextExchange()
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.collections = [BridgeCollection(collection_id: "current", title: "Current",
                                               created_at: "now", updated_at: "now")]
         model.status = "Current status"
@@ -1972,7 +2048,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         child.setNextResponseChunks([try collectionListFrame([[
             "collection_id": "stale", "title": "Stale", "created_at": "now", "updated_at": "now",
         ]])])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.collections = [BridgeCollection(collection_id: "preserved", title: "Preserved",
                                               created_at: "now", updated_at: "now")]
         model.status = "Before context change"
@@ -2016,7 +2092,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([Data("not-json".utf8)])
         child.blockNextExchange()
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.status = "Current status"
         let collection = BridgeCollection(collection_id: "old", title: "Old",
                                           created_at: "now", updated_at: "now")
@@ -2047,7 +2123,7 @@ final class BridgeEnvelopeTests: XCTestCase {
                                        selections: [pointSelectionRecord(collectionID: "previous")])],
             [try collectionReferencesFrame([savedWindowReferenceRecord(collectionID: "previous")])],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.openCollection(BridgeCollection(collection_id: "previous", title: "Previous",
                                                created_at: "now", updated_at: "now"))
         await waitForModelIdle(model)
@@ -2074,7 +2150,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testRenameRejectsReturnedIdentityMismatchAndPreservesBoundRows() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try collectionMutationFrame(collectionID: "wrong", title: "Renamed")])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
                                                      created_at: "now", updated_at: "now")
         model.savedSelections = [BridgeSavedSelection(selection_id: "owned", collection_id: "current",
@@ -2100,7 +2176,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try collectionMutationFrame(collectionID: "current", title: "Renamed")],
             [try collectionListFrame([collectionRecord(collectionID: "current", title: "Renamed")])],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
                                                      created_at: "now", updated_at: "now")
         model.savedSelections = [BridgeSavedSelection(selection_id: "owned", collection_id: "current",
@@ -2122,7 +2198,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     @MainActor
     func testPointRemovalRequiresSelectionOwnedByCurrentCollection() async throws {
         let child = ControlledBridgeChild()
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
                                                      created_at: "now", updated_at: "now")
         let foreign = BridgeSavedSelection(selection_id: "foreign", collection_id: "other",
@@ -2145,7 +2221,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try collectionDetailFrame(collectionID: "current", title: "Current")],
             [try collectionReferencesFrame([])],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
                                                      created_at: "now", updated_at: "now")
         let selection = try JSONDecoder().decode(BridgeSavedSelection.self,
@@ -2167,7 +2243,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let record = pointSelectionRecord(selectionID: "owned", collectionID: "current")
         let selection = try JSONDecoder().decode(BridgeSavedSelection.self,
             from: JSONSerialization.data(withJSONObject: record))
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.selectedCollection = BridgeCollection(collection_id: "current", title: "Current",
                                                      created_at: "now", updated_at: "now")
         model.savedSelections = [selection]
@@ -2188,7 +2264,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try collectionMutationFrame(collectionID: "stale", title: "Stale")])
         child.blockNextExchange()
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.collectionTitle = "Stale"
         model.status = "Before"
 
@@ -2214,7 +2290,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try collectionMutationFrame(collectionID: "old", title: "Renamed")])
         child.blockNextExchange()
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.selectedCollection = BridgeCollection(collection_id: "old", title: "Old",
                                                      created_at: "now", updated_at: "now")
         model.collectionTitle = "Renamed"
@@ -2243,7 +2319,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([Data("not-json".utf8)])
         child.blockNextExchange()
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         let oldCollection = BridgeCollection(collection_id: "old", title: "Old",
                                              created_at: "now", updated_at: "now")
         model.selectedCollection = oldCollection
@@ -2280,7 +2356,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         child.setNextResponseChunks([try wireFrame(["status": "OK",
             "selection": pointSelectionRecord(collectionID: "old")])])
         child.blockNextExchange()
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.selectedCollection = BridgeCollection(collection_id: "old", title: "Old",
                                                      created_at: "now", updated_at: "now")
         try acceptPointCandidate(model)
@@ -2310,7 +2386,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             [try collectionMutationFrame(collectionID: "created", title: "New collection")],
             [try wireFrame(["status": "OK", "collections": "malformed"])],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         model.collectionTitle = "New collection"
 
         model.createCollection()
@@ -2327,7 +2403,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testMediaStatusShowsMetadataEligibilityAndValidZeroCounts() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try mediaStatusFrame(declaredCount: 0)])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
 
         model.loadMediaStatus()
         await waitForModelIdle(model)
@@ -2350,7 +2426,7 @@ final class BridgeEnvelopeTests: XCTestCase {
                                          ("ERROR", "MEDIA_AUTHORITY_EXPIRED", "ERROR")] {
             let child = ControlledBridgeChild()
             child.setNextResponseChunks([try mediaStatusFailureFrame(status: status, code: code)])
-            let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+            let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
 
             model.loadMediaStatus()
             await waitForModelIdle(model)
@@ -2374,7 +2450,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             "activation_state": "STATUS_ONLY", "mutation_capability": "UNAVAILABLE",
             "reconciliation_preview": [],
         ])]])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         let previousEligibility = model.indexMutationCapability
         let staleGate = AsyncResponseGate()
         model.indexManagerResponseBarrierForTesting = { await staleGate.block() }
@@ -2412,7 +2488,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             "activation_state": "STATUS_ONLY", "mutation_capability": "AUTHORIZED_SYNTHETIC_RECOVERY",
             "reconciliation_preview": [],
         ])])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
 
         model.loadIndexManager()
         await waitForModelIdle(model)
@@ -2430,7 +2506,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             "activation_state": "STATUS_ONLY", "mutation_capability": "AUTHORIZED_SYNTHETIC_RECOVERY",
             "reconciliation_preview": [],
         ])])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
 
         model.loadIndexManager()
         await waitForModelIdle(model)
@@ -2453,7 +2529,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             "activation_state": "STATUS_ONLY", "mutation_capability": "AUTHORIZED_SYNTHETIC_RECOVERY",
             "reconciliation_preview": [],
         ], envelopeStatus: "ERROR")])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
 
         model.loadIndexManager()
         await waitForModelIdle(model)
@@ -2473,7 +2549,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             ])],
             [try wireFrame(["status": "ERROR", "error_code": "INDEX_UNAVAILABLE"], envelopeStatus: "ERROR")],
         ])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
 
         model.loadIndexManager()
         await waitForModelIdle(model)
@@ -2511,7 +2587,7 @@ final class BridgeEnvelopeTests: XCTestCase {
                 "media_manifest": "CONDITIONAL", "media_image": "CONDITIONAL", "media_prepare": "UNAVAILABLE"],
         ])
         child.setResponseSequence([[success], [invalid]])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
 
         model.loadMediaStatus()
         await waitForModelIdle(model)
@@ -2530,7 +2606,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testStaleMediaStatusResponseAfterContextReplacementIsIgnored() async throws {
         let child = ControlledBridgeChild()
         child.setNextResponseChunks([try mediaStatusFrame(declaredCount: 0)])
-        let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
         let gate = AsyncResponseGate()
         model.mediaStatusResponseBarrierForTesting = { await gate.block() }
 
@@ -2550,7 +2626,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testPythonBridgeBoundsAggregateCoalescedResponseBuffer() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         child.setNextResponseChunks([rawFrame(requestID: "vip-1") + Data([0x0a]) + Data(repeating: 0x0a, count: 65_536)])
         XCTAssertThrowsError(try bridge.search(query: "aggregate-buffer", topK: 1)) { error in
@@ -2563,7 +2639,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testPostWriteEOFQuarantinesExactGenerationAndPreventsAnotherWrite() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         child.failNextWriteAfterAcceptingRequest()
         XCTAssertThrowsError(try bridge.search(query: "uncertain-write", topK: 1))
@@ -2576,7 +2652,7 @@ final class BridgeEnvelopeTests: XCTestCase {
     func testCommonResponseContractRejectsMissingAndContradictorySuccessResults() throws {
         for result in ["", #",\"result\":{\"status\":\"ERROR\"}"#] {
             let child = ControlledBridgeChild()
-            let bridge = PythonBridge(controller: child)
+            let bridge = makeTestBridge(controller: child)
             try bridge.start(configuration: configuration("A"))
             let response = #"{"protocol_version":1,"request_id":"vip-1","status":"OK""# + result + "}\n"
             child.setNextResponseChunks([Data(response.utf8)])
@@ -2609,7 +2685,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testSearchOperationRejectsStatusOnlySuccessPayload() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         child.setNextResponseChunks([rawFrame(requestID: "vip-1", result: #"{"status":"OK"}"#) + Data([0x0a])])
 
@@ -2696,7 +2772,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testMismatchedEnvelopeQuarantinesItsGenerationAndTypedDenialDoesNot() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         child.setNextResponseChunks([rawFrame(requestID: "vip-wrong") + Data([0x0a])])
         XCTAssertThrowsError(try bridge.search(query: "mismatch", topK: 1)) { error in
@@ -2720,7 +2796,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testAlreadyExitedOwnedChildIsReconciledBeforeRestart() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         child.confirmExternalExit()
         XCTAssertEqual(bridge.stop(), .stopped)
@@ -2731,7 +2807,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testSameConfigurationReuseAndLegacyAggregateOperationsShareBoundSession() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         let first = configuration("A")
         try bridge.start(configuration: first)
         try bridge.start(configuration: first)
@@ -2746,7 +2822,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testLegacyCallerCannotExecuteAgainstConfigurationInstalledByCompetitor() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         let callerSettings = aggregateSettings("A")
         let callerConfiguration = try makeBridgeLaunchConfiguration(
             settings: callerSettings, parentEnvironment: ProcessInfo.processInfo.environment
@@ -2777,10 +2853,11 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         child.blockNextExchange()
         child.holdReadAfterInterruptUntilReleased()
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         let finished = expectation(description: "physical operation unwinds after exit")
+        let settingsA = aggregateSettings("A")
         DispatchQueue.global().async {
-            _ = try? bridge.searchPersonalLocalLibrary(query: "terminal", topK: 1, settings: self.aggregateSettings("A"))
+            _ = try? bridge.searchPersonalLocalLibrary(query: "terminal", topK: 1, settings: settingsA)
             finished.fulfill()
         }
         XCTAssertTrue(child.waitForExchange())
@@ -2797,12 +2874,13 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testHungAggregateExchangeUsesBoundedTerminalCleanupLikeLegacyExchange() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         child.blockNextExchange()
         child.holdReadAfterInterruptUntilReleased()
         let finished = expectation(description: "aggregate exchange unwinds after its owned child is interrupted")
+        let settingsA = aggregateSettings("A")
         DispatchQueue.global().async {
-            _ = try? bridge.searchPersonalLocalLibrary(query: "hung-aggregate", topK: 1, settings: self.aggregateSettings("A"))
+            _ = try? bridge.searchPersonalLocalLibrary(query: "hung-aggregate", topK: 1, settings: settingsA)
             finished.fulfill()
         }
         XCTAssertTrue(child.waitForExchange())
@@ -2819,28 +2897,29 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testConcurrentConfigurationBoundRequestsCannotCrossRoute() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         let names = ["A", "B", "C", "D"]
         let group = DispatchGroup()
-        let resultLock = NSLock()
-        var returned: [(String, String)] = []
+        let returnedBox = LockedTestValue<[(String, String)]>([])
         for name in names {
+            let settingsForName = aggregateSettings(name)
             group.enter()
             DispatchQueue.global().async {
                 defer { group.leave() }
                 do {
                     let (requestID, data) = try bridge.searchPersonalLocalLibrary(
-                        query: name, topK: 1, settings: self.aggregateSettings(name)
+                        query: name, topK: 1, settings: settingsForName
                     )
                     let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                     let result = envelope?["result"] as? [String: Any]
                     XCTAssertEqual(result?["query_id"] as? String, "query-\(requestID)")
                     let row = (name, result?["query_sha256"] as? String ?? "")
-                    resultLock.lock(); returned.append(row); resultLock.unlock()
+                    returnedBox.withLock { $0.append(row) }
                 } catch { XCTFail("Request \(name) failed: \(error)") }
             }
         }
         XCTAssertEqual(group.wait(timeout: .now() + 5), .success)
+        let returned = returnedBox.get()
         let expectedDigests = Set(names.map { name in
             let digest = SHA256.hash(data: Data(name.utf8)).map { String(format: "%02x", $0) }.joined()
             return "\(name):\(digest)"
@@ -2855,22 +2934,23 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testLegacyAndAggregateRequestsRetainTheirConfigurationUnderContention() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         child.blockNextExchange()
         let group = DispatchGroup()
-        let resultLock = NSLock()
-        var legacyResult: String?
-        var aggregateQueryDigest: String?
+        let legacyResultBox = LockedTestValue<String?>(nil)
+        let aggregateQueryDigestBox = LockedTestValue<String?>(nil)
+        let settingsA = aggregateSettings("A")
+        let settingsB = aggregateSettings("B")
         group.enter()
         DispatchQueue.global().async {
             defer { group.leave() }
             do {
-                let data = try bridge.run(settings: self.aggregateSettings("A"), operation: "search", arguments: [
+                let data = try bridge.run(settings: settingsA, operation: "search", arguments: [
                     "query": "legacy-A", "top_k": 1,
                 ])
                 let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                 let result = envelope?["result"] as? [String: Any]
-                resultLock.lock(); legacyResult = result?["configuration"] as? String; resultLock.unlock()
+                legacyResultBox.set(result?["configuration"] as? String)
             } catch { XCTFail("Legacy bound operation failed: \(error)") }
         }
         XCTAssertTrue(child.waitForExchange())
@@ -2879,18 +2959,18 @@ final class BridgeEnvelopeTests: XCTestCase {
             defer { group.leave() }
             do {
                 let (requestID, data) = try bridge.searchPersonalLocalLibrary(
-                    query: "aggregate-B", topK: 1, settings: self.aggregateSettings("B")
+                    query: "aggregate-B", topK: 1, settings: settingsB
                 )
                 let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                 let result = envelope?["result"] as? [String: Any]
                 XCTAssertEqual(result?["query_id"] as? String, "query-\(requestID)")
-                resultLock.lock(); aggregateQueryDigest = result?["query_sha256"] as? String; resultLock.unlock()
+                aggregateQueryDigestBox.set(result?["query_sha256"] as? String)
             } catch { XCTFail("Aggregate bound operation failed: \(error)") }
         }
         child.releaseBlockedExchange()
         XCTAssertEqual(group.wait(timeout: .now() + 5), .success)
-        XCTAssertEqual(legacyResult, "/fake/A")
-        XCTAssertEqual(aggregateQueryDigest, SHA256.hash(data: Data("aggregate-B".utf8)).map { String(format: "%02x", $0) }.joined())
+        XCTAssertEqual(legacyResultBox.get(), "/fake/A")
+        XCTAssertEqual(aggregateQueryDigestBox.get(), SHA256.hash(data: Data("aggregate-B".utf8)).map { String(format: "%02x", $0) }.joined())
         let recorded = zip(child.requests, child.requestConfigurations).map { req, cfg in
             let op = req["operation"] as? String ?? ""
             let q = (req["arguments"] as? [String: Any])?["query"] as? String ?? ""
@@ -2914,7 +2994,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         child.blockNextExchange()
         child.holdReadAfterInterruptUntilReleased()
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         let model = DiscoveryModel(launcherArguments: args, bridge: bridge)
         let finished = expectation(description: "late Personal Local request rejected")
         Task {
@@ -2942,7 +3022,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testMalformedAggregatePayloadQuarantinesItsGeneration() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         child.setNextResponseChunks([rawFrame(
             requestID: "vip-1", result: #"{"status":"OK","operation":"different-operation","hits":[]}"#
         ) + Data([0x0a])])
@@ -2954,7 +3034,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testDuplicateKeyAggregatePayloadQuarantinesItsGeneration() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         let duplicate = #"{"protocol_version":1,"request_id":"vip-1","status":"OK","result":{"query_id":"q","snapshot_sha256":"b","query_sha256":"8e35c2cd3bf6641bdb0e2050b76932cbb2e6034a0ddacc1d9bea82a6ba57f7cf","compatibility_sha256":"c","hits":[],"hits":[]}}"#.data(using: .utf8)! + Data([0x0a])
         child.setNextResponseChunks([duplicate])
         XCTAssertThrowsError(try bridge.searchPersonalLocalLibrary(
@@ -2965,16 +3045,15 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testHungExchangeIsInvalidatedAndOwnedChildCleanupAllowsRestart() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         try bridge.start(configuration: configuration("A"))
         child.blockNextExchange()
         let finished = expectation(description: "exchange unwinds after owned child interrupt")
-        let outcomeLock = NSLock()
-        var outcome: Result<Data, Error>?
+        let outcomeBox = LockedTestValue<Result<Data, Error>?>(nil)
         DispatchQueue.global().async {
             defer { finished.fulfill() }
-            do { outcome = .success(try bridge.search(query: "hung", topK: 1)) }
-            catch { outcomeLock.lock(); outcome = .failure(error); outcomeLock.unlock() }
+            do { outcomeBox.set(.success(try bridge.search(query: "hung", topK: 1))) }
+            catch { outcomeBox.set(.failure(error)) }
         }
         XCTAssertTrue(child.waitForExchange())
         XCTAssertEqual(bridge.stop(), .drainTimedOut)
@@ -2982,14 +3061,14 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 1), .completed)
         try bridge.start(configuration: configuration("B"))
         XCTAssertEqual(child.launchConfigurations.map(\.executable), ["/fake/A", "/fake/B"])
-        if case .failure(let error) = outcome { XCTAssertTrue(error is BridgeError) }
+        if case .failure(let error) = outcomeBox.get() { XCTAssertTrue(error is BridgeError) }
         else { XCTFail("The late exchange must not publish after terminal admission.") }
     }
 
     func testUnresolvedChildExitRetainsCustodyAndBlocksStartupUntilExitObserved() throws {
         let child = ControlledBridgeChild()
         child.leaveChildRunningOnInterrupt()
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         try bridge.start(configuration: configuration("A"))
         child.blockNextExchange()
         let finished = expectation(description: "exchange unwinds after exit observation")
@@ -3022,7 +3101,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             "--personal-local-library-processor-digest", "processor-digest",
         ]
         let child = ControlledBridgeChild()
-        let model = DiscoveryModel(launcherArguments: args, bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(launcherArguments: args, bridge: makeTestBridge(controller: child))
         XCTAssertEqual(model.personalLocalLibrarySearchCapability, .configured(config))
         let response = try await model.personalLocalDiscoveryClient.searchPersonalLocalLibrary(query: "plié", topK: 1)
         XCTAssertEqual(response.hits.first?.start_pts, 9_007_199_254_740_993)
@@ -3052,7 +3131,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             "--personal-local-library-processor-digest", "processor-digest",
         ]
         let child = ControlledBridgeChild()
-        let model = DiscoveryModel(launcherArguments: args, bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(launcherArguments: args, bridge: makeTestBridge(controller: child))
         let client = model.personalLocalDiscoveryClient
         let firstResponseBarrier = child.enqueueReadBarrier()
         let secondResponseBarrier = child.enqueueReadBarrier()
@@ -3101,7 +3180,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     @MainActor
     func testCapabilityPromotionRequiresValidatedResponseEvidence() async throws {
-        let config = PersonalLocalLibrarySearchStartupConfiguration(
+        _ = PersonalLocalLibrarySearchStartupConfiguration(
             authorizationRecord: "/trusted/record", authorizationSHA256: String(repeating: "a", count: 64),
             modelRoot: "/trusted/model", modelRevision: "revision-7", weightsSHA256: String(repeating: "b", count: 64),
             processorDigest: "processor-digest"
@@ -3115,7 +3194,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         ]
         let child = ControlledBridgeChild()
         child.setNextQueryDigestOverride(String(repeating: "f", count: 64))
-        let model = DiscoveryModel(launcherArguments: args, bridge: PythonBridge(controller: child))
+        let model = DiscoveryModel(launcherArguments: args, bridge: makeTestBridge(controller: child))
         do {
             _ = try await model.personalLocalDiscoveryClient.searchPersonalLocalLibrary(query: "q", topK: 1)
             XCTFail("A syntactically valid but mismatched digest must not constitute backend acceptance.")
@@ -3163,7 +3242,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testBridgeWireLimitCountsTerminatingNewline() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         let base = rawFrame(requestID: "vip-1")
         let bindingGrowth = "vip-00000000000000000000000000000000-00000000000000000000000000".utf8.count - "__VIP_REQUEST_ID__".utf8.count
@@ -3184,7 +3263,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testNotRunningAfterRequestWriteQuarantinesThatGeneration() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         child.failNextReadWithNotRunning()
 
@@ -3197,7 +3276,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testNotRunningBeforeWriteStillReconcilesExitedGeneration() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         child.confirmExternalExit()
 
@@ -3210,7 +3289,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testStopDuringRejectedStartupWaitsForConfirmedChildTermination() throws {
         let child = StartupRaceChild()
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         let startFinished = expectation(description: "startup rejection is reconciled")
         let firstConfiguration = configuration("A")
         DispatchQueue.global().async {
@@ -3230,7 +3309,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testStopDuringInitialConfigurationBoundStartupRetiresUninstalledChild() throws {
         let child = StartupRaceChild()
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         let startupFinished = expectation(description: "configuration-bound startup settles")
         let settings = aggregateSettings("A")
         DispatchQueue.global().async {
@@ -3252,11 +3331,12 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testConcurrentStopsAgainstPendingStartupHaveOneRetirementOwner() throws {
         let child = StartupRaceChild()
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.2)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.2)
         let startupFinished = expectation(description: "pending startup settles")
+        let configB = configuration("B")
         DispatchQueue.global().async {
             defer { startupFinished.fulfill() }
-            try? bridge.start(configuration: self.configuration("B"))
+            try? bridge.start(configuration: configB)
         }
         XCTAssertTrue(child.waitForStart())
         let stops = DispatchGroup()
@@ -3273,11 +3353,12 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testStartupCleanupAndConcurrentRecoveryNeverOverlap() throws {
         let child = StartupRaceChild()
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.2)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.2)
         let startupFinished = expectation(description: "rejected startup cleanup settles")
+        let configB = configuration("B")
         DispatchQueue.global().async {
             defer { startupFinished.fulfill() }
-            try? bridge.start(configuration: self.configuration("B"))
+            try? bridge.start(configuration: configB)
         }
         XCTAssertTrue(child.waitForStart())
         XCTAssertEqual(bridge.stop(), .drainTimedOut)
@@ -3293,7 +3374,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testActiveQuarantineOwnsRetirementBeforeConcurrentStop() throws {
         let child = StartupRaceChild(blockFirstStart: false)
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.2)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.2)
         let settings = aggregateSettings("A")
         try bridge.start(configuration: try makeBridgeLaunchConfiguration(
             settings: settings, parentEnvironment: ProcessInfo.processInfo.environment
@@ -3316,7 +3397,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testTimedOutStopHandsRetirementToRecoveryForReconciliation() throws {
         let child = StartupRaceChild(terminateOnInterrupt: false, blockFirstStart: false)
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         try bridge.start(configuration: configuration("A"))
         XCTAssertEqual(bridge.stop(), .childExitTimedOut)
         child.confirmExternalExit()
@@ -3328,7 +3409,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testStopDuringConfigurationReplacementRetiresNewChildGeneration() throws {
         let child = StartupRaceChild(blockFirstStart: false)
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         try bridge.start(configuration: configuration("A"))
         child.blockNextStart()
         let replacementFinished = expectation(description: "configuration replacement settles")
@@ -3353,7 +3434,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testFailedRetirementOfInstalledGenerationBlocksReplacementLaunch() throws {
         let child = StartupRaceChild(terminateOnInterrupt: false, blockFirstStart: false)
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         try bridge.start(configuration: configuration("A"))
 
         XCTAssertThrowsError(try bridge.start(configuration: configuration("B")))
@@ -3370,11 +3451,12 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testFailedRetirementOfPendingReplacementRetainsItsExactCustody() throws {
         let child = StartupRaceChild(terminateOnInterrupt: false)
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         let startFinished = expectation(description: "pending B cleanup remains exact and unresolved")
+        let configB = configuration("B")
         DispatchQueue.global().async {
             defer { startFinished.fulfill() }
-            try? bridge.start(configuration: self.configuration("B"))
+            try? bridge.start(configuration: configB)
         }
         XCTAssertTrue(child.waitForStart(), "B is physically created while lifecycle activation is still pending.")
         XCTAssertEqual(bridge.stop(), .drainTimedOut)
@@ -3393,12 +3475,13 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testStopBeforeChildCreationKeepsReservedGenerationAndClosesAdmission() throws {
         let child = StartupRaceChild(blockFirstStart: false)
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         child.blockNextStartBeforeCreation()
         let startFinished = expectation(description: "pre-creation reservation settles after stop")
+        let configA = configuration("A")
         DispatchQueue.global().async {
             defer { startFinished.fulfill() }
-            try? bridge.start(configuration: self.configuration("A"))
+            try? bridge.start(configuration: configA)
         }
 
         XCTAssertTrue(child.waitForPreCreation(), "The lifecycle reservation exists before the fake child creation side effect.")
@@ -3413,7 +3496,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testRejectedStartupRemainsUnresolvedUntilPhysicalExitCanBeReconciled() throws {
         let child = StartupRaceChild(terminateOnInterrupt: false)
-        let bridge = PythonBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
+        let bridge = makeTestBridge(controller: child, operationTimeout: 0.02, childExitTimeout: 0.02)
         let startFinished = expectation(description: "startup rejection retains uninstalled generation")
         let firstConfiguration = configuration("A")
         DispatchQueue.global().async {
@@ -3434,7 +3517,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testFixtureRequestIDBindingDoesNotTrimTrailingPayloadBytes() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
         let base = rawFrame(requestID: "vip-1")
         let atBoundaryBeforeBinding = base + Data(repeating: 0x20, count: 65_536 - base.count - 1) + Data([0x0a])
@@ -3449,7 +3532,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testLegacyOccurrenceOnlyPlaybackIsRejectedBeforeBridgeWrite() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: ownershipConfiguration)
         let request = try XCTUnwrap(
             JSONSerialization.jsonObject(with: wireFixture("legacy-playback-request.jsonl")) as? [String: Any]
@@ -3469,7 +3552,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testContradictoryNominalSuccessEnvelopeIsRejectedBeforeReturningLegacyResponse() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         child.setNextResponseChunks([try wireFixture("contradictory-ok-error-response.jsonl")])
 
         var receivedError: Error?
@@ -3518,7 +3601,7 @@ final class BridgeEnvelopeTests: XCTestCase {
             let child = ControlledBridgeChild()
             let response = #"{"protocol_version":1,"request_id":"__VIP_REQUEST_ID__","status":"OK","result":{"status":"OK","availability":"AVAILABLE","occurrence_id":"\#(mismatch.0)","occurrence_identity_state":"VERIFIED","custody_state":"PRESERVED","source_revision_id":"\#(mismatch.1)","source_locator":"/tmp/no-media-is-opened","playback_identity_continuity":"NOT_ESTABLISHED","error_code":null}}"#.data(using: .utf8)!
             child.setNextResponseChunks([response + Data([0x0a])])
-            let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+            let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
             model.playLibrarySource(source)
 
             let deadline = Date().addingTimeInterval(3)
@@ -3547,7 +3630,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
         for source in [missingOccurrence, missingRevision] {
             let child = ControlledBridgeChild()
-            let model = DiscoveryModel(bridge: PythonBridge(controller: child))
+            let model = DiscoveryModel(bridge: makeTestBridge(controller: child))
             model.playLibrarySource(source)
             let deadline = Date().addingTimeInterval(3)
             while model.isWorking && Date() < deadline {
@@ -3575,7 +3658,7 @@ final class BridgeEnvelopeTests: XCTestCase {
                 manifestPath: "/manifest.json", indexRoot: "/index",
                 personalLocalLibrarySearchConfiguration: aggregate
             ),
-            parentEnvironment: ["PATH": "/usr/bin", "VIP_FVS_PERSONAL_LOCAL_LIBRARY_SEARCH_AUTHORIZATION_RECORD": "/ambient/record"]
+            parentEnvironment: ["PATH": "/usr/bin", "VIP_WORKSPACE": "/isolated/workspace", "VIP_FVS_PERSONAL_LOCAL_LIBRARY_SEARCH_AUTHORIZATION_RECORD": "/ambient/record"]
         )
 
         XCTAssertTrue(launch.arguments.contains("--personal-local-library-search-authorization-record"))
@@ -3608,7 +3691,7 @@ final class BridgeEnvelopeTests: XCTestCase {
                 pythonPath: "/usr/bin/python3", projectRoot: "/project",
                 manifestPath: "/manifest.json", indexRoot: "/index",
                 personalLocalLibrarySearchConfiguration: configuration
-            ), parentEnvironment: ["PATH": "/usr/bin"]
+            ), parentEnvironment: ["PATH": "/usr/bin", "VIP_WORKSPACE": "/isolated/workspace"]
         )
         XCTAssertTrue(launch.arguments.contains("--personal-local-model-owner-socket"))
         XCTAssertTrue(launch.arguments.contains("/private/vip/model-owner.sock"))
@@ -3661,7 +3744,7 @@ final class BridgeEnvelopeTests: XCTestCase {
                 pythonPath: "/usr/bin/python3", projectRoot: "/project",
                 manifestPath: "/manifest.json", indexRoot: "/index",
                 personalLocalLibrarySearchConfiguration: nil
-            ), parentEnvironment: [:]
+            ), parentEnvironment: ["VIP_WORKSPACE": "/isolated/workspace"]
         )
         XCTAssertFalse(invalidLaunch.arguments.contains("--personal-local-library-search-authorization-record"))
     }
@@ -3773,7 +3856,7 @@ final class BridgeEnvelopeTests: XCTestCase {
 
     func testPythonBridgeReusesChildForUnchangedConfigurationAndRestartsOnChange() throws {
         let child = ControlledBridgeChild()
-        let bridge = PythonBridge(controller: child)
+        let bridge = makeTestBridge(controller: child)
         defer { _ = bridge.stop() }
 
         let cfg1 = BridgeLaunchConfiguration(
@@ -3869,7 +3952,7 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertEqual(settings.expectedMediaPresentationConfigSHA256, mediaSHA)
         XCTAssertNotNil(settings.personalLocalLibrarySearchConfiguration)
 
-        let launch = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: ["PATH": "/usr/bin"])
+        let launch = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: ["PATH": "/usr/bin", "VIP_WORKSPACE": "/isolated/workspace"])
         XCTAssertEqual(launch.executable, "/bin/sh")
         XCTAssertEqual(launch.arguments.dropFirst().first, "desktop")
         XCTAssertNil(launch.environment["PYTHONPATH"])

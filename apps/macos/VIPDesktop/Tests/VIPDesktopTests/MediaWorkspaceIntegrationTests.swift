@@ -1431,7 +1431,8 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
             "--expected-media-presentation-config-sha256", String(repeating: "d", count: 64),
         ] : []
         let model = DiscoveryModel(launcherArguments: personalLocalArguments + mediaArguments,
-           bridge: PythonBridge(controller: child), makePlaybackPlayer: { _ in AVPlayer() },
+           bridge: PythonBridge(controller: child, parentEnvironmentProvider: { ["VIP_WORKSPACE": "/isolated/workspace"] }),
+           makePlaybackPlayer: { _ in AVPlayer() },
            seekPlaybackPlayer: seekPlaybackPlayer,
            loadPlaybackTrackSegments: loadPlaybackTrackSegments)
         model.discoverSearchMode = .personalLocal
@@ -1454,7 +1455,10 @@ final class MediaWorkspaceIntegrationTests: XCTestCase {
         settings.indexRoot = "/synthetic/index"
         settings.mediaPresentationConfigPath = "/synthetic/config.json"
         settings.expectedMediaPresentationConfigSHA256 = digest
-        let launch = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:])
+        let launch = try makeBridgeLaunchConfiguration(
+            settings: settings,
+            parentEnvironment: ["VIP_WORKSPACE": "/isolated/workspace"]
+        )
         XCTAssertEqual(launch.environment["HF_HUB_OFFLINE"], "1")
         XCTAssertEqual(launch.environment["TRANSFORMERS_OFFLINE"], "1")
         XCTAssertTrue(launch.arguments.contains("--media-presentation-config"))

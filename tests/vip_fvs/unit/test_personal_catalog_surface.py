@@ -299,3 +299,49 @@ def test_cs01_media_catalog_validation_precedes_context(surface, monkeypatch, fi
     def check(call):
         assert call("media_catalog", filter=filters, limit=limit, offset=offset)["error_code"] == code
     execute(check)
+
+
+def test_d11_personal_surface_unindexed_vs_offline_and_library_catalog_paging(
+    surface, monkeypatch,
+):
+    from types import SimpleNamespace
+    import vip_fvs.personal_library_management as mgmt_mod
+
+    execute, _state, folder = surface
+    # Put >50 synthetic files on disk? No, mock completed_generation_with_inventory for >50-row paging
+    entries = tuple(
+        SimpleNamespace(
+            occurrence_id=f"occ-{i:03}",
+            source_revision_id=f"rev-{i:03}",
+            relative_path=f"clip-{i:03}.mp4",
+            sha256=f"{i + 1:064x}",
+        )
+        for i in range(65)
+    )
+    fake_manifest = SimpleNamespace(
+        sha256="a" * 64,
+        coverage_state="COMPLETE",
+        included_occurrence_ids=tuple(e.occurrence_id for e in entries),
+        excluded_occurrences=(),
+    )
+    fake_identity = SimpleNamespace(expected_coverage=())
+    fake_snapshot = SimpleNamespace(entries=entries)
+
+    def check(call):
+        lib_id = call("library_create", path=str(folder))["result"]["library_id"]
+        # 1. Unindexed (unpublished) library: availability=AVAILABLE, coverage=UNPUBLISHED, items=[]
+        st_unindexed = call("library_status", library_id=lib_id)["result"]
+        assert st_unindexed["availability"] == "AVAILABLE"
+        assert st_unindexed["coverage"] == "UNPUBLISHED"
+        assert call("library_catalog", library_id=lib_id, limit=50, offset=0)["result"]["items"] == []
+
+        # 2. >50-row paging in library_catalog
+        monkeypatch.setattr(
+            mgmt_mod, "completed_generation_with_inventory",
+            lambda *_a: (fake_manifest, fake_identity, fake_snapshot),
+        )
+        p1 = call("library_catalog", library_id=lib_id, limit=50, offset=0)["result"]
+        p2 = call("library_catalog", library_id=lib_id, limit=50, offset=50)["result"]
+        assert p1["total"] == 65 and len(p1["items"]) == 50 and p1["offset"] == 0
+        assert p2["total"] == 65 and len(p2["items"]) == 15 and p2["offset"] == 50
+    execute(check)

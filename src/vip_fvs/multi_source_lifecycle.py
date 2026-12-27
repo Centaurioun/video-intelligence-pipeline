@@ -66,7 +66,8 @@ def plan_multi_source_reconciliation(previous: Any, current: Any) -> MultiSource
             kind = "ADDED"
         elif after is None:
             kind = "REMOVED"
-        elif before.source_sha256 == after.source_sha256:
+        elif (before.source_sha256 == after.source_sha256
+              and getattr(before, "selected_stream_index", None) == getattr(after, "selected_stream_index", None)):
             kind = "UNCHANGED"
         else:
             kind = "CHANGED"

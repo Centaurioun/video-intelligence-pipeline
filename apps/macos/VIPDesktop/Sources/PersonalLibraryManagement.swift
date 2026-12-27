@@ -22,7 +22,84 @@ struct ManagedLibraryReply: Decodable {
         let start_pts, end_pts_exclusive, timebase_num, timebase_den: Int64
         let source_revision_id: String?
         let relative_path: String?
+        let evidence_class: String?
         var id: String { occurrence_id + window_fingerprint }
+
+        private enum CodingKeys: String, CodingKey {
+            case occurrence_id, window_fingerprint, score, stream_index
+            case start_pts, end_pts_exclusive, timebase_num, timebase_den
+            case source_revision_id, relative_path, evidence_class
+        }
+
+        init(
+            occurrence_id: String,
+            window_fingerprint: String,
+            score: Double,
+            stream_index: Int? = nil,
+            start_pts: Int64,
+            end_pts_exclusive: Int64,
+            timebase_num: Int64,
+            timebase_den: Int64,
+            source_revision_id: String? = nil,
+            relative_path: String? = nil,
+            evidence_class: String? = nil
+        ) {
+            self.occurrence_id = occurrence_id
+            self.window_fingerprint = window_fingerprint
+            self.score = score
+            self.stream_index = stream_index
+            self.start_pts = start_pts
+            self.end_pts_exclusive = end_pts_exclusive
+            self.timebase_num = timebase_num
+            self.timebase_den = timebase_den
+            self.source_revision_id = source_revision_id
+            self.relative_path = relative_path
+            self.evidence_class = evidence_class
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            occurrence_id = try container.decode(String.self, forKey: .occurrence_id)
+            window_fingerprint = try container.decode(String.self, forKey: .window_fingerprint)
+            score = try container.decode(Double.self, forKey: .score)
+            stream_index = try container.decodeIfPresent(Int.self, forKey: .stream_index)
+            if let stream_index, stream_index < 0 {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .stream_index,
+                    in: container,
+                    debugDescription: "Invalid negative stream_index: \(stream_index)"
+                )
+            }
+            start_pts = try container.decode(Int64.self, forKey: .start_pts)
+            end_pts_exclusive = try container.decode(Int64.self, forKey: .end_pts_exclusive)
+            guard end_pts_exclusive > start_pts else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .end_pts_exclusive,
+                    in: container,
+                    debugDescription: "Invalid PTS interval: end_pts_exclusive (\(end_pts_exclusive)) <= start_pts (\(start_pts))"
+                )
+            }
+            timebase_num = try container.decode(Int64.self, forKey: .timebase_num)
+            timebase_den = try container.decode(Int64.self, forKey: .timebase_den)
+            guard TemporalContract.isValidReducedTimebase(timebase_num, timebase_den) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .timebase_num,
+                    in: container,
+                    debugDescription: "Invalid or unreduced timebase: \(timebase_num)/\(timebase_den)"
+                )
+            }
+            source_revision_id = try container.decodeIfPresent(String.self, forKey: .source_revision_id)
+            relative_path = try container.decodeIfPresent(String.self, forKey: .relative_path)
+            let decodedEvidence = try container.decodeIfPresent(String.self, forKey: .evidence_class)
+            if let decodedEvidence, !AssertionEvidenceClass.isValid(decodedEvidence) {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .evidence_class,
+                    in: container,
+                    debugDescription: "Invalid assertion evidence_class: \(decodedEvidence)"
+                )
+            }
+            evidence_class = decodedEvidence
+        }
     }
     struct CatalogSource: Decodable, Identifiable {
         let occurrence_id, source_revision_id, relative_path, index_state: String
@@ -314,6 +391,18 @@ struct PersonalLibraryManagementView: View {
     @State private var pendingPreviewHits: [String: ManagedLibraryReply.Hit] = [:]
     @State private var previewTasks: [String: Task<Void, Never>] = [:]
     @State private var previewInFlightCount = 0
+
+    nonisolated static func shouldEagerlyLoadPersonalLibraries(
+        bundleWorkspace: String?,
+        settings: BridgeStartupSettings,
+        environment: [String: String]
+    ) -> Bool {
+        guard let bundleWorkspace, !bundleWorkspace.isEmpty else { return false }
+        if settings.developmentRuntimeOverride { return false }
+        if !settings.workspaceRoot.isEmpty { return false }
+        if generatedQualificationFixture(in: environment) != nil { return false }
+        return true
+    }
 
     private enum Destination: String, CaseIterable, Identifiable {
         case discover = "Discover", library = "Library", collections = "Collections"
@@ -648,7 +737,15 @@ struct PersonalLibraryManagementView: View {
             player = nil
             if target == .collections { model.loadCollections() }
         }
-        .onAppear { if discoveryWorkspace != nil { request(.library_list) } }
+        .onAppear {
+            if Self.shouldEagerlyLoadPersonalLibraries(
+                bundleWorkspace: discoveryWorkspace,
+                settings: model.startupSettings,
+                environment: ProcessInfo.processInfo.environment
+            ) {
+                request(.library_list)
+            }
+        }
         .onDisappear {
             libraryModel.invalidateStatusObservation()
             cancelPreviewWork()
@@ -761,8 +858,45 @@ struct PersonalLibraryManagementView: View {
         }
     }
 
+    enum PersonalHitSaveValidationResult: Equatable {
+        case valid(query: String, rank: Int, evidenceClass: String)
+        case invalid(message: String)
+    }
+
+    nonisolated static func validatePersonalHitSaveProvenance(
+        query: String,
+        hits: [ManagedLibraryReply.Hit],
+        hit: ManagedLibraryReply.Hit
+    ) -> PersonalHitSaveValidationResult {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let hitIndex = hits.firstIndex(where: { $0.id == hit.id }) else {
+            return .invalid(message: "Search provenance is unavailable for saving this hit.")
+        }
+        guard let evidenceClass = hit.evidence_class, AssertionEvidenceClass.isValid(evidenceClass) else {
+            return .invalid(message: "Assertion evidence class is unavailable for saving this hit.")
+        }
+        return .valid(query: trimmed, rank: hitIndex + 1, evidenceClass: evidenceClass)
+    }
+
     private func saveToCollection(_ hit: ManagedLibraryReply.Hit) {
         guard let generation = presentationState.generation else { return }
+        let validatedQuery: String
+        let rank: Int
+        let evidenceClass: String
+        switch Self.validatePersonalHitSaveProvenance(
+            query: presentationState.query,
+            hits: presentationState.hits,
+            hit: hit
+        ) {
+        case .valid(let q, let r, let ec):
+            validatedQuery = q
+            rank = r
+            evidenceClass = ec
+        case .invalid(let message):
+            collectionMessage = message
+            return
+        }
         guard !selectedCollectionID.isEmpty else {
             let ref = formatSavedCollectionReference(library: libraryModel.selection, generation: generation, hit: hit)
             collectionMessage = "Select or create a collection first. Reference: \(ref)"
@@ -779,7 +913,10 @@ struct PersonalLibraryManagementView: View {
                     collectionID: targetCollectionID,
                     libraryID: library,
                     generationID: generation,
-                    hit: hit
+                    hit: hit,
+                    query: validatedQuery,
+                    rank: rank,
+                    evidenceClass: evidenceClass
                 )
                 collectionMessage = "Saved to \"\(saved.title)\"."
             } catch {

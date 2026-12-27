@@ -1053,3 +1053,177 @@ def test_multi_entry_initial_build_interruption_and_resume_binds_without_reindex
     assert {item.revision_id for item in retrieved.candidates} == {
         "initial-rev-1", "initial-rev-2", "initial-rev-3",
     }
+
+
+def test_f21_full_interruption_and_resume_records_exact_counters_and_blocks_partial_serving(
+    tmp_path, monkeypatch,
+):
+    """F21: Interruption blocks partial successor serving; resume records exact reused/reindexed/skipped counters."""
+    import numpy as np
+    import persistent_local_index.indexer as indexer
+    from persistent_local_index.media import SampledFrame, StreamInfo
+    from persistent_local_index.model_space import SemanticSpace
+    from vip_fvs.local_semantic import CheckedLocalSemanticRuntime
+    from vip_fvs.multi_source_index import _read_manifest_binding, index_multi_source_manifest
+    from vip_fvs.multi_source_lifecycle import plan_multi_source_reconciliation
+    from vip_fvs.multi_source_retrieval import retrieve_multi_source
+    from vip_fvs.real_source_service import resume_multi_source_reconciliation
+    from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
+    from vip_fvs.source_adapter import (
+        MULTI_SOURCE_MANIFEST_V1_1_SCHEMA,
+        MultiSourceManifest, SourceManifestEntry, _canonical_manifest_bytes, _manifest_body,
+    )
+
+    stable = tmp_path / "stable.bin"
+    replace_src = tmp_path / "replace.bin"
+    dup_stable = tmp_path / "dup_stable.bin"
+    offline = tmp_path / "offline.bin"
+
+    stable_bytes = b"f21-stable-content"
+    old_replace_bytes = b"f21-replace-v1"
+    new_replace_bytes = b"f21-replace-v2"
+    offline_bytes = b"f21-offline-content"
+
+    stable.write_bytes(stable_bytes)
+    replace_src.write_bytes(old_replace_bytes)
+    dup_stable.write_bytes(stable_bytes)
+    offline.write_bytes(offline_bytes)
+
+    def make_entry(path: Path, rev: str, occ: str, payload: bytes) -> SourceManifestEntry:
+        return SourceManifestEntry(
+            revision_id=rev, content_id=f"content:{rev}", source_path=path,
+            source_sha256=hashlib.sha256(payload).hexdigest(),
+            selected_stream_index=0, selection_source="generated-fixture",
+            inventory_digest="1" * 64, policy_decision_ref="fixture-policy",
+            custody_state="PRESERVED",
+            occurrence_id=occ, occurrence_identity_state="VERIFIED",
+        )
+
+    def make_manifest(entries: tuple[SourceManifestEntry, ...]) -> MultiSourceManifest:
+        ordered = tuple(sorted(entries, key=lambda e: (e.revision_id.encode(), str(e.source_path).encode())))
+        digest = hashlib.sha256(
+            _canonical_manifest_bytes(_manifest_body(ordered, schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA))
+        ).hexdigest()
+        return MultiSourceManifest(ordered, digest, schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA)
+
+    previous = make_manifest((
+        make_entry(stable, "rev-stable", "occ-stable", stable_bytes),
+        make_entry(replace_src, "rev-replace-1", "occ-replace-1", old_replace_bytes),
+    ))
+
+    space = SemanticSpace(
+        model_identity="generated-fixture", frozen_revision="fixture-v1",
+        weights_sha256="1" * 64, processor_digest="2" * 64,
+        image_preprocessing_digest="3" * 64,
+        text_preprocessing_contract="padding=max_length", embedding_dim=768,
+        dtype="float32", normalization="l2",
+    )
+    engine = PersistentLocalSemanticIndexEngine()
+    spec = engine.build_generation_spec(space)
+
+    def sample(path, _interval, staging_dir, **_kwargs):
+        staging_dir = Path(staging_dir)
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        frame = staging_dir / "frame.png"
+        frame.write_bytes(Path(path).read_bytes())
+        return [SampledFrame(0, 0.0, 1, 1000, "00:00:00", frame)]
+
+    monkeypatch.setattr(indexer, "probe_stream", lambda _p, **_kw: StreamInfo(0, "synthetic", 16, 16, 1, 1000, 1.0))
+    monkeypatch.setattr(indexer, "sample_one_pass", sample)
+    monkeypatch.setattr(indexer, "make_thumbnail", lambda s, d: (Path(d).parent.mkdir(parents=True, exist_ok=True), Path(d).write_bytes(Path(s).read_bytes())))
+    embed = lambda paths: np.tile(np.eye(1, 768, dtype=np.float32), (len(paths), 1))
+
+    index_root = tmp_path / "index"
+    index_multi_source_manifest(
+        previous, index_root=index_root, engine=engine,
+        semantic_space=space, image_embedder=embed, authorize_source=lambda _e: True,
+    )
+    initial_binding = _read_manifest_binding(index_root)
+    assert initial_binding is not None
+
+    # Update replace_src and build current manifest with unchanged + changed + duplicate + offline.
+    replace_src.write_bytes(new_replace_bytes)
+    current = make_manifest((
+        make_entry(stable, "rev-stable", "occ-stable", stable_bytes),
+        make_entry(replace_src, "rev-replace-2", "occ-replace-2", new_replace_bytes),
+        make_entry(dup_stable, "rev-dup-stable", "occ-dup-stable", stable_bytes),
+        make_entry(offline, "rev-offline", "occ-offline", offline_bytes),
+    ))
+    offline.unlink()  # Disconnected source causes controlled mid-batch failure.
+
+    attempt1_counters = {"reused": 0, "reindexed": 0, "skipped": 0}
+    orig_index_source = engine.index_source
+
+    def make_counting_index(target_counters):
+        def _counting(path, idx_root, s, img_embed, **kwargs):
+            res = orig_index_source(path, idx_root, s, img_embed, **kwargs)
+            disp = res.results[0].disposition if getattr(res, "results", None) else res.disposition
+            if disp == "REUSED_DUPLICATE":
+                target_counters["reused"] += 1
+            elif disp == "INDEXED":
+                target_counters["reindexed"] += 1
+            elif disp == "SKIPPED_UNCHANGED":
+                target_counters["skipped"] += 1
+            return res
+        return _counting
+
+    monkeypatch.setattr(engine, "index_source", make_counting_index(attempt1_counters))
+    journal_path = tmp_path / "f21-journal.json"
+    with pytest.raises(ValueError, match="SOURCE_INDEX_NOT_COMPLETE"):
+        resume_multi_source_reconciliation(
+            journal_path, previous, current, index_root=index_root,
+            engine=engine, semantic_space=space, image_embedder=embed,
+            authorize_source=lambda _e: True,
+        )
+    assert attempt1_counters == {"reused": 1, "reindexed": 1, "skipped": 0}
+
+    # Partial successor generation MUST NOT be served; previous binding remains authoritative.
+    assert _read_manifest_binding(index_root) == initial_binding
+    runtime = CheckedLocalSemanticRuntime(
+        image_embedder=embed,
+        text_embedder=lambda texts: np.tile(np.eye(1, 768, dtype=np.float32), (len(texts), 1)),
+        semantic_space=space, fake=True,
+    )
+    with pytest.raises(ValueError, match="MULTI_SOURCE_MANIFEST_IDENTITY_MISMATCH"):
+        retrieve_multi_source(
+            index_root, current, "partial check", runtime=runtime,
+            semantic_space=space, engine=engine,
+        )
+
+    # Reconnect offline source and record exact reused, reindexed, skipped counters on resume.
+    offline.write_bytes(offline_bytes)
+    resume_counters = {"reused": 0, "reindexed": 0, "skipped": 0}
+    plan = plan_multi_source_reconciliation(previous, current)
+    resume_counters["skipped"] += sum(1 for op in plan.operations if op.kind == "UNCHANGED")
+
+    monkeypatch.setattr(engine, "index_source", make_counting_index(resume_counters))
+    journal = resume_multi_source_reconciliation(
+        journal_path, previous, current, index_root=index_root,
+        engine=engine, semantic_space=space, image_embedder=embed,
+        authorize_source=lambda _e: True,
+    )
+    assert all(op.state == "COMPLETE" for op in journal.operations)
+    assert resume_counters == {"reused": 0, "reindexed": 1, "skipped": 1}
+    total_counters = {
+        k: attempt1_counters[k] + resume_counters[k] for k in ("reused", "reindexed", "skipped")
+    }
+    assert total_counters == {"reused": 1, "reindexed": 2, "skipped": 1}
+
+    # Verify full generation is now bound and all 4 v1.1 occurrences are retrievable.
+    assert _read_manifest_binding(index_root) == {
+        "schema_version": "vip_fvs.multi_source_index_binding.v1",
+        "manifest_digest": current.manifest_digest,
+        "generation_id": spec.generation_id,
+        "space_id": spec.space_id,
+    }
+    retrieved = retrieve_multi_source(
+        index_root, current, "complete check", runtime=runtime,
+        semantic_space=space, engine=engine,
+        allow_verified_multi_occurrence_attribution=True,
+    )
+    assert {c.revision_id for c in retrieved.candidates} == {
+        "rev-stable", "rev-replace-2", "rev-dup-stable", "rev-offline",
+    }
+    assert {c.occurrence_id for c in retrieved.candidates} == {
+        "occ-stable", "occ-replace-2", "occ-dup-stable", "occ-offline",
+    }

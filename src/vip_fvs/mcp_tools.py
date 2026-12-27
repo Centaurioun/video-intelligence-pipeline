@@ -476,6 +476,21 @@ def build_hybrid_point_search_tool(context: object) -> Callable[..., dict[str, o
     """Expose shared hybrid dense+FTS5 point retrieval from startup-bound trust."""
     def search_hybrid(query: str, top_k: int = 10, per_query_top_k: int = 10) -> dict[str, object]:
         try:
+            if type(query) is not str or not query.strip():
+                raise ValueError("INVALID_HYBRID_QUERY")
+            if type(top_k) is not int or not 1 <= top_k <= 1000:
+                raise ValueError("INVALID_HYBRID_TOP_K")
+            if type(per_query_top_k) is not int or not 1 <= per_query_top_k <= 1000:
+                raise ValueError("INVALID_HYBRID_TOP_K")
+            if (
+                getattr(context, "point_metadata_snapshot", None) is None
+                and getattr(context, "expected_point_snapshot_sha256", None) is None
+            ):
+                return {
+                    "status": "UNAVAILABLE",
+                    "error_code": "HYBRID_SEARCH_UNCONFIGURED",
+                    "candidates": [],
+                }
             from .hybrid_product_serving import search_admitted_points_hybrid
 
             return dict(search_admitted_points_hybrid(
@@ -776,6 +791,24 @@ def build_personal_local_search_tool(session: object) -> Callable[..., dict[str,
     return search_personal_local
 
 
+_PERSONAL_LOCAL_LIBRARY_VALUE_ERROR_CODES = frozenset({
+    "LIBRARY_QUERY_INVALID",
+    "LIBRARY_TOP_K_INVALID",
+    "INVALID_TOP_K",
+    "LIBRARY_SEARCH_RESULT_BINDING_INVALID",
+    "INVALID_EVIDENCE_CLASS",
+    "INVALID_TEMPORAL_COORDINATES",
+    "EG2_QUERY_TEXT_INVALID",
+    "LIBRARY_SEARCH_GATE_INVALID",
+    "LIBRARY_SEARCH_REQUIRES_DIRECT_MODALITY_V2",
+    "EG2_DIRECT_MODALITY_IDENTITY_REQUIRED",
+    "EG2_DIRECT_MODALITY_PROFILE_BINDING_MISMATCH",
+    "LIBRARY_MODEL_INVENTORY_COMMITMENT_MISMATCH",
+    "EG2_LIBRARY_SEARCH_RUNTIME_BINDING_MISMATCH",
+    "EG2_LIBRARY_SEARCH_IMPLEMENTATION_MISMATCH",
+})
+
+
 def build_personal_local_library_search_tool(
     session: object, executor: object,
 ) -> Callable[..., dict[str, object]]:
@@ -792,6 +825,10 @@ def build_personal_local_library_search_tool(
 
     def search_personal_local_library(query: str, top_k: int = 5) -> dict[str, object]:
         try:
+            if type(query) is not str or not query.strip():
+                raise ValueError("LIBRARY_QUERY_INVALID")
+            if type(top_k) is not int or top_k < 1:
+                raise ValueError("LIBRARY_TOP_K_INVALID")
             result = execute_personal_local_library_search(
                 session, executor, query=query, top_k=top_k,
             )
@@ -840,6 +877,10 @@ def build_personal_local_library_search_tool(
             }
         except PersonalLocalLibrarySearchDenied:
             return {"status": "ERROR", "error_code": "PERSONAL_LOCAL_LIBRARY_SEARCH_DENIED", "hits": []}
+        except ValueError as exc:
+            raw = str(exc).partition(":")[0]
+            code = raw if raw in _PERSONAL_LOCAL_LIBRARY_VALUE_ERROR_CODES else "DISCOVERY_FAILED"
+            return {"status": "ERROR", "error_code": code, "hits": []}
         except Exception:
             return {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "hits": []}
 
@@ -1130,32 +1171,37 @@ def build_product_handlers(
     context = build_trusted_discovery_context(**context_options)
     resolver_history = session_history if session_history is not None else {}
     hybrid_context = replace(context, runtime=hybrid_runtime) if hybrid_runtime is not None else context
-    raw_hybrid = build_hybrid_point_search_tool(hybrid_context)
-
-    pt_snap = getattr(hybrid_context, "point_metadata_snapshot", None)
-    pt_scope = getattr(pt_snap, "scope", None)
-    pt_gen_id = getattr(pt_scope, "generation_id", None)
-    pt_space_id = getattr(pt_scope, "semantic_space_id", None)
-
-    def search_hybrid_tracked(query: str, top_k: int = 10, per_query_top_k: int = 20) -> dict[str, object]:
-        res = raw_hybrid(query=query, top_k=top_k, per_query_top_k=per_query_top_k)
-        if session_history is not None:
-            _record_session_retrieval_hits(
-                session_history,
-                query=query,
-                response=res,
-                point_generation_id=pt_gen_id,
-                point_semantic_space_id=pt_space_id,
-            )
-        return res
+    hybrid_configured = (
+        getattr(hybrid_context, "point_metadata_snapshot", None) is not None
+        and getattr(hybrid_context, "expected_point_snapshot_sha256", None) is not None
+    )
 
     handlers: dict[str, Callable[..., dict[str, object]]] = {
         "search": build_search_tool(context),
         "candidate_detail": build_candidate_detail_tool(context),
         "similarity": build_similarity_tool(context),
         "search_intelligence": build_search_intelligence_tool(context),
-        "search_hybrid": search_hybrid_tracked if session_history is not None else raw_hybrid,
     }
+    if hybrid_configured:
+        raw_hybrid = build_hybrid_point_search_tool(hybrid_context)
+        pt_snap = getattr(hybrid_context, "point_metadata_snapshot", None)
+        pt_scope = getattr(pt_snap, "scope", None)
+        pt_gen_id = getattr(pt_scope, "generation_id", None)
+        pt_space_id = getattr(pt_scope, "semantic_space_id", None)
+
+        def search_hybrid_tracked(query: str, top_k: int = 10, per_query_top_k: int = 10) -> dict[str, object]:
+            res = raw_hybrid(query=query, top_k=top_k, per_query_top_k=per_query_top_k)
+            if session_history is not None:
+                _record_session_retrieval_hits(
+                    session_history,
+                    query=query,
+                    response=res,
+                    point_generation_id=pt_gen_id,
+                    point_semantic_space_id=pt_space_id,
+                )
+            return res
+
+        handlers["search_hybrid"] = search_hybrid_tracked if session_history is not None else raw_hybrid
     if local_v2_session is not None:
         handlers["search_video_v2"] = build_local_v2_video_search_tool(local_v2_session)
     if personal_local_search_session is not None:

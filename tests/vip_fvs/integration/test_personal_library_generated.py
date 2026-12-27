@@ -259,6 +259,7 @@ def test_synthetic_milestone1_bridge_cfr_vfr_end_to_end(short_root):
                 "timebase_den": hit["timebase_den"],
                 "query": "synthetic",
                 "rank": hit["rank"],
+                "evidence_class": "MATCHED",
             })
             assert saved["status"] == "OK", saved
             sel_id = saved["result"]["reference"]["selection_id"]

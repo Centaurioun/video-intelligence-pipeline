@@ -311,58 +311,76 @@ def test_owner_lease_prevents_idle_shutdown_during_attachment(tmp_path):
 
 def test_shared_start_serialized(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
-    from vip_fvs import personal_delivery as delivery
+    from contextlib import nullcontext
+    import os
+    from pathlib import Path
+    import socket
+    import stat
+    import tempfile
     from threading import Barrier, Lock
+    from vip_fvs import personal_delivery as delivery
+
+    if len(str(tmp_path / "owner.sock").encode("utf-8")) <= 95:
+        ctx = nullcontext(str(tmp_path))
+    else:
+        base = Path("/private/tmp") if Path("/private/tmp").is_dir() else Path(tempfile.gettempdir())
+        ctx = tempfile.TemporaryDirectory(dir=str(base), prefix="vip-sock-")
 
     starts = []
     starts_lock = Lock()
-    import socket
     servers = []
-    def spawn():
-        with starts_lock:
-            starts.append(True)
-            first = len(starts) == 1
-        if first:
-            srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            srv.bind(str(tmp_path / "owner.sock"))
-            srv.listen(4)
-            servers.append(srv)
+    with ctx as sock_dir_str:
+        state_dir = Path(sock_dir_str)
+        os.chmod(state_dir, 0o700)
+        info = state_dir.lstat()
+        assert stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode)
+        assert info.st_uid == os.getuid()
 
-    real_blocking_exclusive = delivery.WriterLock.blocking_exclusive
-    lock_entry = Barrier(2)
-    synchronized_calls = 0
-    calls_lock = Lock()
+        def spawn():
+            with starts_lock:
+                starts.append(True)
+                first = len(starts) == 1
+            if first:
+                srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                srv.bind(str(state_dir / "owner.sock"))
+                srv.listen(4)
+                servers.append(srv)
 
-    def synchronize_startup_lock(cls, lock_path):
-        nonlocal synchronized_calls
-        with calls_lock:
-            synchronize = (lock_path == tmp_path / "startup.lock" and synchronized_calls < 2)
+        real_blocking_exclusive = delivery.WriterLock.blocking_exclusive
+        lock_entry = Barrier(2)
+        synchronized_calls = 0
+        calls_lock = Lock()
+
+        def synchronize_startup_lock(cls, lock_path):
+            nonlocal synchronized_calls
+            with calls_lock:
+                synchronize = (lock_path == state_dir / "startup.lock" and synchronized_calls < 2)
+                if synchronize:
+                    synchronized_calls += 1
             if synchronize:
-                synchronized_calls += 1
-        if synchronize:
-            lock_entry.wait()
-        return real_blocking_exclusive(lock_path)
+                lock_entry.wait()
+            return real_blocking_exclusive(lock_path)
 
-    monkeypatch.setattr(
-        delivery.WriterLock,
-        "blocking_exclusive",
-        classmethod(synchronize_startup_lock),
-    )
-    try:
-        with ThreadPoolExecutor(2) as pool:
-            futures = [
-                pool.submit(delivery.ensure_owner, tmp_path, spawn, lambda: True)
-                for _ in range(2)
-            ]
-            results = [future.result() for future in futures]
-        assert results == [None, None]
-        assert len(starts) == 1
-        with pytest.raises(RuntimeError, match="OWNER_UNAVAILABLE"):
-            delivery.ensure_owner(tmp_path, spawn, lambda: False)
-        assert len(starts) == 1
-    finally:
-        for srv in servers:
-            srv.close()
+        monkeypatch.setattr(
+            delivery.WriterLock,
+            "blocking_exclusive",
+            classmethod(synchronize_startup_lock),
+        )
+        try:
+            with ThreadPoolExecutor(2) as pool:
+                futures = [
+                    pool.submit(delivery.ensure_owner, state_dir, spawn, lambda: True)
+                    for _ in range(2)
+                ]
+                results = [future.result() for future in futures]
+            assert results == [None, None]
+            assert len(starts) == 1
+            with pytest.raises(RuntimeError, match="OWNER_UNAVAILABLE"):
+                delivery.ensure_owner(state_dir, spawn, lambda: False)
+            assert len(starts) == 1
+        finally:
+            for srv in servers:
+                srv.close()
 
 
 def test_launcher_routes_only_installed_personal_surface(tmp_path, monkeypatch):
@@ -598,3 +616,94 @@ def test_stream_timing_rejects_bool_float_and_non_integer_values():
     for bad in invalid_streams:
         with pytest.raises(ValueError, match="^UNSUPPORTED_STREAM_TIMING$"):
             prod.stream_timing(bad)
+
+
+def test_b11_synthetic_runtime_manifest_attribution_and_fail_closed_controls(tmp_path):
+    """B11: Verify synthetic runtime manifest attribution (interpreter, profile, warning/policy, issuer, egress, scratch)."""
+    import hashlib
+    import json
+    from pathlib import Path
+    from vip_fvs.eg2_candidate_identity import (
+        B12SyntheticQualificationPrecallBinding,
+        B12_SYNTHETIC_QUALIFICATION_BINDING_SCHEMA,
+        _B12_SYNTHETIC_QUALIFICATION_WORKLOAD_ID,
+    )
+    from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
+    from vip_fvs.local_semantic import DirectModalityEG2Identity
+
+    manifest_path = Path(__file__).resolve().parents[3] / "config" / "runtime" / "eg2-mps-py313-darwin-arm64-v2.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["authorization"]["model_load_or_inference"] is False
+    assert manifest["runtime"]["python_version"] == "3.13.18"
+    assert manifest["runtime"]["architecture"] == "arm64"
+    assert manifest["runtime"]["backend"] == "mps"
+    assert manifest["runtime"]["id"].endswith(manifest["runtime"]["lock_sha256"])
+    assert manifest["model"]["id"] == "google/embeddinggemma-2"
+    assert len(manifest["model"]["canonical_inventory_sha256"]) == 64
+
+    identity = DirectModalityEG2Identity(
+        representation_id="vip07-real-eg2-point-direct-modality-v2",
+        representation_version=2,
+        model_revision=manifest["model"]["revision"],
+        model_inventory_sha256=manifest["model"]["canonical_inventory_sha256"],
+        weights_sha256="197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79",
+        processor_identity="EG2Processor",
+        processor_digest="168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c",
+        tokenizer_inventory_sha256="2" * 64,
+        effective_modality_config_sha256="6" * 64,
+        runtime_lock_sha256=manifest["runtime"]["lock_sha256"],
+        runtime_identity=manifest["runtime"]["id"],
+        package_set_sha256="84e2c0f6bc42133e2b567925e989ba1771f17541f4636871a2a89fb9b220885b",
+        lexical_interpreter_sha256="747ca8797fea0949368e9e39d0f75b1eeadbae6c24edadda792ae22299e47a01",
+        encoder_contract_id="eg2-direct-v2",
+        encoder_implementation_sha256="3" * 64,
+        prompt_name="Retrieval-query",
+        prompt_task="search result",
+        prompt_text="task: search result | query: ",
+        route_contract_id="route-v2",
+        preprocessing_policy_id="preprocess-v2",
+        capability_kind="POINT",
+    )
+    point_profile, video_profile = _build_direct_modality_eg2_profiles(identity)
+    assert point_profile.representation_kind == "POINT"
+    assert video_profile.representation_kind == "VIDEO_WINDOW"
+
+    marker = tmp_path / "b11-attempt.marker"
+    base_kwargs = dict(
+        schema_id=B12_SYNTHETIC_QUALIFICATION_BINDING_SCHEMA,
+        release_id="b11-synthetic-release-v1",
+        attempt_id="b11-attempt-001",
+        authority_binding_sha256="a" * 64,
+        harness_sha256="b" * 64,
+        model_revision=identity.model_revision,
+        weights_sha256=identity.weights_sha256,
+        processor_digest=identity.processor_digest,
+        model_inventory_sha256=identity.model_inventory_sha256,
+        representation_version="direct-modality-v2",
+        point_profile_fingerprint=point_profile.profile_fingerprint,
+        video_profile_fingerprint=video_profile.profile_fingerprint,
+        workload_id=_B12_SYNTHETIC_QUALIFICATION_WORKLOAD_ID,
+        real_media=False,
+        persistent_index=False,
+        network_egress=False,
+        containment_profile_sha256="c" * 64,
+        max_rss_bytes=6 * 1024**3,
+        max_mps_bytes=8 * 1024**3,
+        max_scratch_bytes=64 * 1024**2,
+        deadline_seconds=60,
+        attempt_marker_path=str(marker),
+    )
+    binding = B12SyntheticQualificationPrecallBinding(**base_kwargs)
+    record = binding.canonical_record()
+    assert record["network_egress"] is False
+    assert record["max_scratch_bytes"] == 64 * 1024**2
+    assert record["deadline_seconds"] == 60
+    assert len(binding.sha256) == 64
+
+    # Egress, scratch, and warning/representation policy tampering must fail closed.
+    with pytest.raises(ValueError, match="NETWORK_EGRESS_FORBIDDEN"):
+        B12SyntheticQualificationPrecallBinding(**{**base_kwargs, "network_egress": True})
+    with pytest.raises(ValueError, match="MAX_SCRATCH_BYTES"):
+        B12SyntheticQualificationPrecallBinding(**{**base_kwargs, "max_scratch_bytes": 0})
+    with pytest.raises(ValueError, match="REPRESENTATION_VERSION"):
+        B12SyntheticQualificationPrecallBinding(**{**base_kwargs, "representation_version": "legacy-v1"})

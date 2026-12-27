@@ -566,3 +566,165 @@ def test_add_selection_accepts_exact_signed_int64_boundaries(tmp_path):
     })
     assert store.list_selections(collection.collection_id) == (min_pts, max_all)
     store.close()
+
+
+def test_personal_collection_workspace_requires_provenance_and_approved_evidence_class(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+    import vip_fvs.personal_library_publication as pub_mod
+    from vip_fvs.personal_delivery import (
+        DeliveryService,
+        DeliveryWindowReferenceVerifier,
+        PersonalCollectionWorkspace,
+    )
+    from vip_fvs.personal_library_jobs import JobStore
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+    media = tmp_path / "media"
+    media.mkdir()
+
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    try:
+        service = DeliveryService(state, registry, jobs, None, allowed=media, desktop=True)
+        lib_id = service.desktop("library_create", {"path": str(media)})["library_id"]
+        wf_fp = "c" * 64
+        src_sha = "b" * 64
+        gen_sha = "a" * 64
+        synthetic_identity = SimpleNamespace(
+            generation={"qualification_mode": "SYNTHETIC"},
+            video_generation_id=gen_sha,
+            video_revision_id="rev-gen-1",
+            space={"synthetic": True},
+            policy={},
+            runtime_identity="synthetic",
+            expected_coverage=({
+                "window_fingerprint": wf_fp,
+                "stream_index": 0,
+                "start_pts": 0,
+                "end_pts_exclusive": 2,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "occurrence_bindings": ({"occurrence_id": "occ-1", "source_revision_id": "rev-1"},),
+            },),
+        )
+        fake_manifest = SimpleNamespace(sha256=gen_sha)
+        fake_snapshot = SimpleNamespace(entries=(
+            SimpleNamespace(occurrence_id="occ-1", source_revision_id="rev-1",
+                            relative_path="clip.mp4", sha256=src_sha),
+        ))
+        monkeypatch.setattr(pub_mod, "completed_generation_with_inventory",
+                            lambda *_a: (fake_manifest, synthetic_identity, fake_snapshot))
+        monkeypatch.setattr(pub_mod, "completed_generation",
+                            lambda *_a: (fake_manifest, synthetic_identity))
+
+        verifier = DeliveryWindowReferenceVerifier(service)
+        store = CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)
+        try:
+            ws = PersonalCollectionWorkspace(store, service, verifier)
+            col = store.create("Personal Saved")
+            base_hit = {
+                "library_id": lib_id,
+                "generation": gen_sha,
+                "occurrence_id": "occ-1",
+                "window_fingerprint": wf_fp,
+                "score": 0.91,
+                "start_pts": 0,
+                "end_pts_exclusive": 2,
+                "timebase_num": 1,
+                "timebase_den": 30,
+            }
+
+            for bad_patch in (
+                {},  # omitted query, rank, evidence_class
+                {"query": "ballet", "rank": 2},  # omitted evidence_class
+                {"query": "ballet", "evidence_class": "MATCHED"},  # omitted rank
+                {"rank": 2, "evidence_class": "MATCHED"},  # omitted query
+                {"query": "   ", "rank": 2, "evidence_class": "MATCHED"},
+                {"query": "ballet\x00", "rank": 2, "evidence_class": "MATCHED"},
+                {"query": "ballet", "rank": 0, "evidence_class": "MATCHED"},
+                {"query": "ballet", "rank": True, "evidence_class": "MATCHED"},
+                {"query": "ballet", "rank": "2", "evidence_class": "MATCHED"},
+                {"query": "ballet", "rank": 2, "evidence_class": "NOT_OBSERVED"},
+                {"query": "ballet", "rank": 2, "evidence_class": "UNKNOWN_CLASS"},
+                {"query": "ballet", "rank": 2, "evidence_class": "MATCHED", "timebase_num": 2, "timebase_den": 60},
+                {"query": "ballet", "rank": 2, "evidence_class": "MATCHED", "timebase_num": 0, "timebase_den": 30},
+                {"query": "ballet", "rank": 2, "evidence_class": "MATCHED", "timebase_num": 1, "timebase_den": 0},
+                {"query": "ballet", "rank": 2, "evidence_class": "MATCHED", "start_pts": 5, "end_pts_exclusive": 5},
+            ):
+                with pytest.raises(ValueError, match="COLLECTION_WINDOW_REFERENCE_INVALID"):
+                    ws.add_window_reference(col.collection_id, {**base_hit, **bad_patch})
+            assert store.list_window_references(col.collection_id) == ()
+
+            saved = ws.add_window_reference(col.collection_id, {
+                **base_hit,
+                "query": "  arabesque leap  ",
+                "rank": 3,
+                "evidence_class": "MATCHED",
+            })
+            assert saved["status"] == "OK"
+            ref = saved["reference"]
+            assert ref["original_query"] == "arabesque leap"
+            assert ref["original_rank"] == 3
+            assert ref["evidence_class"] == "MATCHED"
+            assert not ref["original_query"].startswith("personal-library:")
+            assert store.list_window_references(col.collection_id)[0].evidence_class == "MATCHED"
+
+            # Valid negative PTS (-4..<10, 1/30) must remain accepted
+            neg_wf = "d" * 64
+            neg_identity = SimpleNamespace(
+                **{
+                    **vars(synthetic_identity),
+                    "expected_coverage": ({
+                        "window_fingerprint": neg_wf,
+                        "stream_index": 0,
+                        "start_pts": -4,
+                        "end_pts_exclusive": 10,
+                        "timebase_num": 1,
+                        "timebase_den": 30,
+                        "occurrence_bindings": ({"occurrence_id": "occ-1", "source_revision_id": "rev-1"},),
+                    },),
+                }
+            )
+            monkeypatch.setattr(pub_mod, "completed_generation_with_inventory",
+                                lambda *_a: (fake_manifest, neg_identity, fake_snapshot))
+            monkeypatch.setattr(pub_mod, "completed_generation",
+                                lambda *_a: (fake_manifest, neg_identity))
+            neg_saved = ws.add_window_reference(col.collection_id, {
+                **base_hit,
+                "window_fingerprint": neg_wf,
+                "start_pts": -4,
+                "end_pts_exclusive": 10,
+                "timebase_num": 1,
+                "timebase_den": 30,
+                "query": "negative pts window",
+                "rank": 1,
+                "evidence_class": "MATCHED",
+            })
+            assert neg_saved["status"] == "OK"
+            assert neg_saved["reference"]["hit_key"]["start_pts"] == -4
+            assert neg_saved["reference"]["hit_key"]["end_pts_exclusive"] == 10
+
+            # PersonalCollectionWorkspace.collection_seek_request must also reject non-reduced 2/60 timebase
+            from dataclasses import replace as dc_replace
+            orig_list_refs = store.list_window_references
+            monkeypatch.setattr(store, "list_window_references", lambda cid, *, limit=50, offset=0: tuple(
+                dc_replace(item, hit_key=dc_replace(item.hit_key, timebase_num=2, timebase_den=60))
+                for item in orig_list_refs(cid, limit=limit, offset=offset)
+            ))
+            bad_seek = ws.collection_seek_request(col.collection_id, ref["selection_id"])
+            assert bad_seek == {
+                "status": "UNAVAILABLE",
+                "error_code": "SOURCE_SEEK_UNAVAILABLE",
+                "source_locator": None,
+            }
+            monkeypatch.setattr(store, "list_window_references", orig_list_refs)
+        finally:
+            store.close()
+    finally:
+        jobs.close()
+        registry.close()

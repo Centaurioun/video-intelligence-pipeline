@@ -112,8 +112,8 @@ private final class QualificationEvidence: @unchecked Sendable {
         }
         guard let handle = try? FileHandle(forWritingTo: url) else { return }
         defer { try? handle.close() }
-        try? handle.seekToEnd()
-        try? handle.write(contentsOf: data + Data([0x0a]))
+        _ = try? handle.seekToEnd()
+        _ = try? handle.write(contentsOf: data + Data([0x0a]))
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 }
@@ -606,7 +606,7 @@ final class BridgeProcessQualificationTests: XCTestCase {
         let bridge = PythonBridge(controller: controller, operationTimeout: 1, childExitTimeout: 3)
         defer { _ = bridge.stop(); assertEvidenceIsRestricted(evidence) }
         var model: DiscoveryModel? = DiscoveryModel(bridge: bridge)
-        weak var weakModel = model
+        weak let weakModel = model
         XCTAssertNotNil(model)
         try bridge.start(configuration: configuration("idle", evidence: evidence))
         let generation = try XCTUnwrap(controller.launchedGenerations.first)

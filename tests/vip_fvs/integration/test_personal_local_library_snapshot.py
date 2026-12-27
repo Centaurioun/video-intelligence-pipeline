@@ -1,6 +1,13 @@
 from __future__ import annotations
 
+from pathlib import Path
+import sys
+
 import pytest
+
+_UNIT_DIR = str(Path(__file__).resolve().parents[1] / "unit")
+if _UNIT_DIR not in sys.path:
+    sys.path.insert(0, _UNIT_DIR)
 
 from test_personal_local_library_artifacts import _persistent_reader_inputs
 
@@ -340,3 +347,161 @@ def test_two_member_snapshot_session_reopens_without_rebuilding_and_refuses_stal
     assert json.loads(golden_raw)["snapshot_sha256"] == hashlib.sha256(snapshot.canonical_bytes).hexdigest()
     assert generated_root.encode() not in golden_raw
     (tmp_path / "golden-snapshot.json").write_bytes(golden_raw)
+
+
+def test_a12_cold_reopen_zero_build_and_zero_video_encoder_calls_across_distinct_queries(
+    monkeypatch, tmp_path,
+):
+    """A12: Cold reopen across distinct queries performs 0 video/build calls and refuses stale/incompatible inputs."""
+    import hashlib
+    import importlib.util
+    from dataclasses import replace
+    from pathlib import Path
+    from types import SimpleNamespace
+    import numpy as np
+
+    from gate0.canonical_json import canonical_bytes
+    from persistent_local_index import video_persistence as vp
+    from test_eg2_candidate_identity import _fixed_fake_runtime_inputs
+    from test_personal_local_library_session import _authorization
+    from vip_fvs import personal_local_video as plv
+    from vip_fvs.personal_local_library_artifacts import publish_library_snapshot, read_library_snapshot
+    from vip_fvs.personal_local_library_search import (
+        PersonalLocalLibrarySearchDenied,
+        PersonalLocalLibrarySearchExecutor,
+        current_personal_local_library_implementation_sha256,
+        current_personal_local_library_search_implementation_sha256,
+    )
+    from vip_fvs.personal_local_library_session import (
+        initialize_new_authorized_library_session,
+        open_existing_authorized_library_session,
+    )
+
+    search_helper_spec = importlib.util.spec_from_file_location(
+        "_vip_a12_helper", Path(__file__).with_name("test_personal_local_library_search.py"),
+    )
+    assert search_helper_spec is not None and search_helper_spec.loader is not None
+    search_helper = importlib.util.module_from_spec(search_helper_spec)
+    search_helper_spec.loader.exec_module(search_helper)
+
+    _, model_root, identity, profiles, _, _ = _fixed_fake_runtime_inputs(tmp_path)
+    profile = profiles[1]
+    vector = np.zeros(profile.dimension, dtype=np.float32)
+    vector[0] = 1.0
+    root = tmp_path / "output"
+    member, compatibility, _st, _comp, _term = search_helper._make_member(
+        monkeypatch, tmp_path, attempt_id="a12-cold-1", occurrence_id="a12-cold-occ",
+        profile=profile, vector=vector,
+    )
+    snapshot = publish_library_snapshot(
+        state_root=root, members=(member,), compatibility=compatibility, preparation_bounds=_bounds(),
+    )
+
+    direct_path = tmp_path / "direct-modality.json"
+    direct_path.write_bytes(canonical_bytes(identity.canonical_record()))
+    direct_sha = hashlib.sha256(direct_path.read_bytes()).hexdigest()
+    auth = _authorization(_root=root, _direct_path=direct_path, query_budget=5, constructor_budget=5)
+    auth.update({
+        "members": [member.to_dict()],
+        "snapshot_sha256": snapshot.sha256,
+        "compatibility_sha256": compatibility.sha256,
+        "runtime_identity": identity.runtime_identity,
+        "direct_modality_identity_sha256": direct_sha,
+        "query_implementation_sha256": current_personal_local_library_search_implementation_sha256(),
+        "library_implementation_sha256": current_personal_local_library_implementation_sha256(),
+        "max_vector_bytes": 20_000, "max_artifact_bytes": 4_000_000,
+        "max_member_artifact_bytes": 2_000_000, "max_window_rows": 10,
+        "max_result_candidates": 10, "max_top_k": 5,
+        "max_rss_bytes": 1000, "max_mps_driver_bytes": 1000, "max_temp_bytes": 1000,
+    })
+    auth_raw = canonical_bytes(auth)
+    auth_sha = hashlib.sha256(auth_raw).hexdigest()
+    preview = {k: auth[k] for k in (
+        "snapshot_sha256", "members", "compatibility_sha256", "state_root_path",
+        "state_root_device", "state_root_inode", "direct_modality_identity_path",
+        "direct_modality_identity_sha256",
+    )}
+
+    init_session = initialize_new_authorized_library_session(
+        trusted_local_preview=preview, stable_authorization_record=auth_raw,
+        expected_authorization_sha256=auth_sha,
+    )
+    init_session.close()
+
+    # Forbid any build/video-encoding/write call after cold reopen.
+    video_build_calls = []
+    real_open_video_revision = vp.open_video_revision
+
+    def guarded_open_video_revision(*args, **kwargs):
+        if kwargs.get("create"):
+            video_build_calls.append("open_video_revision_create")
+            raise AssertionError("must not create video revision on cold reopen")
+        return real_open_video_revision(*args, **kwargs)
+
+    monkeypatch.setattr(plv, "run_personal_local_video_workflow", lambda **kw: video_build_calls.append("workflow"))
+    monkeypatch.setattr(plv, "open_personal_local_construction_gate", lambda **kw: video_build_calls.append("gate"))
+    monkeypatch.setattr(vp, "open_video_revision", guarded_open_video_revision)
+    monkeypatch.setattr(vp, "append_video_window", lambda *a, **kw: video_build_calls.append("append"))
+    monkeypatch.setattr(vp, "begin_video_finalization", lambda *a, **kw: video_build_calls.append("finalize"))
+
+    reopened_snapshot = read_library_snapshot(
+        state_root=root, expected_snapshot_sha256=snapshot.sha256, preparation_bounds=_bounds(),
+    )
+    assert reopened_snapshot.sha256 == snapshot.sha256
+
+    text_queries = []
+
+    class QueryOnlyRuntime:
+        profile = profiles[1]
+
+        def embed_texts(self, queries):
+            text_queries.append(tuple(queries))
+            return np.repeat(vector.reshape(1, -1), len(queries), axis=0)
+
+    def loader(**request):
+        gate = request["personal_local_library_search_gate"]
+        gate.claim_constructor()
+        gate.record_constructor_completion()
+        return object(), QueryOnlyRuntime()
+
+    executor = PersonalLocalLibrarySearchExecutor(
+        state_root=root,
+        loader_request={
+            "model_root": str(model_root), "direct_modality_identity": identity,
+            "processor_digest": identity.processor_digest,
+            "model_revision": identity.model_revision,
+            "weights_sha256": identity.weights_sha256,
+        },
+        runtime_loader=loader,
+        resource_sampler=lambda *_args: SimpleNamespace(peak_rss_bytes=1, mps_driver_bytes=1, temp_bytes=0),
+        process_resource_sampler=lambda *_args: SimpleNamespace(peak_rss_bytes=1, temp_bytes=0),
+    )
+
+    reopened_session = open_existing_authorized_library_session(
+        stable_authorization_record=auth_raw, expected_authorization_sha256=auth_sha,
+    )
+    try:
+        for q in ("query one", "query two", "query three"):
+            res = reopened_session.execute_authorized_query(q, top_k=1, executor=executor)
+            assert res.hits[0].occurrence_id == "a12-cold-occ"
+        assert video_build_calls == []
+        assert text_queries == [("query one",), ("query two",), ("query three",)]
+
+        # Incompatible profile refusal on reopened session
+        bad_id = replace(identity, model_revision=identity.model_revision + "-mismatch")
+        bad_exec = PersonalLocalLibrarySearchExecutor(
+            state_root=root,
+            loader_request={
+                "model_root": str(model_root), "direct_modality_identity": bad_id,
+                "processor_digest": bad_id.processor_digest,
+                "model_revision": bad_id.model_revision,
+                "weights_sha256": bad_id.weights_sha256,
+            },
+            runtime_loader=loader,
+            resource_sampler=lambda *_args: SimpleNamespace(peak_rss_bytes=1, mps_driver_bytes=1, temp_bytes=0),
+            process_resource_sampler=lambda *_args: SimpleNamespace(peak_rss_bytes=1, temp_bytes=0),
+        )
+        with pytest.raises(PersonalLocalLibrarySearchDenied, match="LIBRARY_VIDEO_WINDOW_RUNTIME_INCOMPATIBLE"):
+            reopened_session.execute_authorized_query("bad profile", top_k=1, executor=bad_exec)
+    finally:
+        reopened_session.close()

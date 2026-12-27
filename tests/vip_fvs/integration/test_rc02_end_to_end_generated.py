@@ -931,6 +931,9 @@ def test_7_a2_bridge_collections_crud_seek_persistence_and_stale_detection(
             "end_pts_exclusive": window["end_pts_exclusive"],
             "timebase_num": window["timebase_num"],
             "timebase_den": window["timebase_den"],
+            "query": "synthetic",
+            "rank": 1,
+            "evidence_class": "MATCHED",
         }
         added = _bridge_call(
             server,

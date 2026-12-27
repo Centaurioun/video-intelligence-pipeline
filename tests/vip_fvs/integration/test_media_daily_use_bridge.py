@@ -346,3 +346,46 @@ def test_legacy_index_manager_route_and_media_prepare_hold_remain_unchanged(tmp_
         assert legacy["result"]["source_count"] == 1
     finally:
         server.close()
+
+
+def test_d11_bridge_over_50_row_paging_and_missing_index_vs_zero_state(tmp_path):
+    # >50-row paging via BridgeServer media_catalog and library
+    (tmp_path / "full").mkdir()
+    context_105 = _manifest_context(tmp_path / "full", count=105)
+    workspace = _workspace(context_105, tmp_path / "full")
+    service, *_ = _media_fixtures._fixture(tmp_path / "authority")
+    server = _server(context_105, workspace, service)
+    try:
+        p1 = _request(server, "media_catalog", {"filter": {}, "limit": 50, "offset": 0})["result"]
+        p2 = _request(server, "media_catalog", {"filter": {}, "limit": 50, "offset": 50})["result"]
+        p3 = _request(server, "media_catalog", {"filter": {}, "limit": 50, "offset": 100})["result"]
+        assert p1["declared_count"] == 105 and p1["next_offset"] == 50 and len(p1["items"]) == 50
+        assert p2["next_offset"] == 100 and len(p2["items"]) == 50
+        assert p3["next_offset"] is None and len(p3["items"]) == 5
+        assert p1["index_counts"] == {"UNVERIFIED": 105}
+
+        lib1 = _request(server, "library", {"limit": 50, "offset": 0})["result"]
+        lib2 = _request(server, "library", {"limit": 50, "offset": 50})["result"]
+        lib3 = _request(server, "library", {"limit": 50, "offset": 100})["result"]
+        assert lib1["total"] == 105 and len(lib1["sources"]) == 50
+        assert len(lib2["sources"]) == 50 and len(lib3["sources"]) == 5
+        assert lib1["sources"][0]["index_evidence_state"] == "UNVERIFIED"
+
+        mgr = _request(server, "index_manager")["result"]
+        assert mgr["source_count"] == 105
+        assert mgr["index_evidence_state"] == "NOT_VERIFIED"
+    finally:
+        server.close()
+
+    # Zero-source manifest vs missing-index populated manifest
+    (tmp_path / "zero").mkdir()
+    zero_ctx = _manifest_context(tmp_path / "zero", count=0)
+    zero_ws = _workspace(zero_ctx, tmp_path / "zero")
+    zero_srv = _server(zero_ctx, zero_ws, service)
+    try:
+        z_status = _request(zero_srv)["result"]
+        assert z_status["declared_count"] == 0 and z_status["index_counts"] == {}
+        z_mgr = _request(zero_srv, "index_manager")["result"]
+        assert z_mgr["source_count"] == 0 and z_mgr["index_evidence_state"] == "NOT_VERIFIED"
+    finally:
+        zero_srv.close()

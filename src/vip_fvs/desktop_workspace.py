@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -114,18 +115,35 @@ class DesktopWorkspace:
         self.collections.close()
 
     def _occurrence_id(self, entry: object) -> str | None:
-        from .source_adapter import MultiSourceManifest, resolve_manifest_occurrence_ids
+        if (getattr(entry, "occurrence_id", None) is not None
+                and getattr(entry, "occurrence_identity_state", None) == "VERIFIED"):
+            return entry.occurrence_id
+        from .source_adapter import MULTI_SOURCE_MANIFEST_V1_SCHEMA, MultiSourceManifest, resolve_manifest_occurrence_ids
         manifest = self.context.manifest
-        single = MultiSourceManifest((entry,), manifest.manifest_digest, manifest.schema_version)
         try:
+            single = MultiSourceManifest(
+                (entry,),
+                getattr(manifest, "manifest_digest", ""),
+                getattr(manifest, "schema_version", MULTI_SOURCE_MANIFEST_V1_SCHEMA),
+            )
             return resolve_manifest_occurrence_ids(
                 single,
-                inventory_payloads=self.context.inventory_payloads,
-                source_manifest_paths=self.context.source_manifest_paths,
-                allowed_root=self.context.allowed_inventory_root,
+                inventory_payloads=getattr(self.context, "inventory_payloads", ()),
+                source_manifest_paths=getattr(self.context, "source_manifest_paths", ()),
+                allowed_root=getattr(self.context, "allowed_inventory_root", None),
             ).get((entry.revision_id, str(entry.source_path)))
-        except ValueError:
+        except (OSError, TypeError, ValueError):
             return None
+
+    def _resolved_manifest_occurrences(self) -> tuple[list[str | None], dict[str, int]]:
+        resolved: list[str | None] = []
+        counts: dict[str, int] = {}
+        for entry in self.context.manifest.entries:
+            occ_id = self._occurrence_id(entry)
+            resolved.append(occ_id)
+            if type(occ_id) is str and occ_id:
+                counts[occ_id] = counts.get(occ_id, 0) + 1
+        return resolved, counts
 
     def _index_binding(self) -> dict[str, str] | None:
         try:
@@ -150,11 +168,14 @@ class DesktopWorkspace:
 
     @staticmethod
     def _source_available(entry: object) -> bool:
+        source_path = getattr(entry, "source_path", None)
+        if not isinstance(source_path, (str, Path)):
+            return False
         try:
             from .source_adapter import _stream_source_sha256_nofollow
-            digest, _ = _stream_source_sha256_nofollow(entry.source_path)
+            digest, _ = _stream_source_sha256_nofollow(source_path)
             return digest == entry.source_sha256
-        except (OSError, RuntimeError, ValueError):
+        except (OSError, RuntimeError, ValueError, TypeError, AttributeError):
             return False
 
     def library(self, *, limit: int = 50, offset: int = 0) -> dict[str, Any]:
@@ -163,8 +184,10 @@ class DesktopWorkspace:
         sources = []
         manifest_entries = self.context.manifest.entries
         known_entry_count = len(manifest_entries)
+        resolved_all, occurrence_counts = self._resolved_manifest_occurrences()
         entries = manifest_entries[offset:offset + limit]
-        for entry in entries:
+        resolved_page = resolved_all[offset:offset + limit]
+        for entry, resolved_occ in zip(entries, resolved_page):
             state, generation, space = self._index_state(entry)
             available = self._source_available(entry)
             preview_state = "NOT_OBSERVED"
@@ -180,9 +203,17 @@ class DesktopWorkspace:
                     preview_state = "AVAILABLE" if disposition.value == "ADMITTED" else "UNAVAILABLE"
                 except (OSError, ValueError, TypeError):
                     preview_state = "UNAVAILABLE"
+            if type(resolved_occ) is str and resolved_occ:
+                occurrence_id = resolved_occ
+                occurrence_identity_state = (
+                    "AMBIGUOUS" if occurrence_counts.get(resolved_occ, 0) > 1 else "VERIFIED"
+                )
+            else:
+                occurrence_id = entry.occurrence_id
+                occurrence_identity_state = entry.occurrence_identity_state
             sources.append({
-                "occurrence_id": entry.occurrence_id,
-                "occurrence_identity_state": entry.occurrence_identity_state,
+                "occurrence_id": occurrence_id,
+                "occurrence_identity_state": occurrence_identity_state,
                 "revision_id": entry.revision_id,
                 "source_sha256": entry.source_sha256,
                 "stream_index": entry.selected_stream_index,
@@ -203,30 +234,90 @@ class DesktopWorkspace:
         from .media_presentation_contracts import SourceKey
         if type(source_key) is not SourceKey:
             raise ValueError("MEDIA_SOURCE_KEY_INVALID")
-        matches = [entry for entry in self.context.manifest.entries
-                   if entry.occurrence_id == source_key.occurrence_id
-                   and entry.revision_id == source_key.source_revision_id
-                   and entry.source_sha256 == source_key.source_sha256
-                   and entry.selected_stream_index == source_key.stream_index]
+        resolved_all, occurrence_counts = self._resolved_manifest_occurrences()
+        if occurrence_counts.get(source_key.occurrence_id, 0) != 1:
+            raise ValueError("MEDIA_SOURCE_METADATA_UNAVAILABLE")
+        matches = [
+            entry for entry, resolved_occ in zip(self.context.manifest.entries, resolved_all)
+            if resolved_occ == source_key.occurrence_id
+            and entry.revision_id == source_key.source_revision_id
+            and entry.source_sha256 == source_key.source_sha256
+            and entry.selected_stream_index == source_key.stream_index
+        ]
         if len(matches) != 1:
             raise ValueError("MEDIA_SOURCE_METADATA_UNAVAILABLE")
         entry = matches[0]
         index_state, generation, space = self._index_state(entry)
-        return {"source_key": source_key.to_dict(), "occurrence_identity_state": entry.occurrence_identity_state,
+        return {"source_key": source_key.to_dict(), "occurrence_identity_state": "VERIFIED",
                 "index_evidence_state": index_state, "generation_id": generation,
                 "semantic_space_id": space, "source_bytes_read": False}
 
+    def _catalog_context(self) -> object:
+        """Project v1 manifest occurrence identities cleanly for catalog projection."""
+        entries = self.context.manifest.entries
+        if all(
+            getattr(entry, "occurrence_id", None) is not None
+            and getattr(entry, "occurrence_identity_state", None) == "VERIFIED"
+            for entry in entries
+        ):
+            self._active_catalog_context = None
+            self._catalog_source_entries = {}
+            return self.context
+
+        from dataclasses import is_dataclass, replace
+        from types import SimpleNamespace
+
+        projected_entries = []
+        source_map: dict[int, object] = {}
+        for entry in entries:
+            resolved_occ = self._occurrence_id(entry)
+            if (getattr(entry, "occurrence_id", None) is None
+                    and type(resolved_occ) is str and resolved_occ):
+                if is_dataclass(entry):
+                    projected = replace(entry, occurrence_id=resolved_occ, occurrence_identity_state="VERIFIED")
+                else:
+                    projected = SimpleNamespace(
+                        **{**vars(entry), "occurrence_id": resolved_occ, "occurrence_identity_state": "VERIFIED"}
+                    )
+            else:
+                projected = entry
+            source_map[id(projected)] = entry
+            projected_entries.append(projected)
+
+        manifest = self.context.manifest
+        if is_dataclass(manifest):
+            projected_manifest = replace(manifest, entries=tuple(projected_entries))
+        else:
+            projected_manifest = SimpleNamespace(**{**vars(manifest), "entries": tuple(projected_entries)})
+        if is_dataclass(self.context):
+            projected_context = replace(self.context, manifest=projected_manifest)
+        else:
+            projected_context = SimpleNamespace(**{**vars(self.context), "manifest": projected_manifest})
+        self._active_catalog_context = projected_context
+        self._catalog_source_entries = source_map
+        return projected_context
+
     def _media_metadata_lookup(self, context: object, entry: object) -> dict[str, Any] | None:
         """Trusted metadata callback for the accepted T3 media catalog projection."""
-        if context is not self.context or not any(candidate is entry for candidate in self.context.manifest.entries):
+        active_catalog_ctx = getattr(self, "_active_catalog_context", None)
+        if context is self.context:
+            orig_entry = entry
+        elif active_catalog_ctx is not None and context is active_catalog_ctx:
+            orig_entry = getattr(self, "_catalog_source_entries", {}).get(id(entry), entry)
+        else:
             return None
-        index_state, _generation, _space = self._index_state(entry)
+        if not any(candidate is orig_entry for candidate in self.context.manifest.entries):
+            return None
+        occ_id = self._occurrence_id(orig_entry)
+        if type(occ_id) is not str or not occ_id:
+            return None
+        index_state, _generation, _space = self._index_state(orig_entry)
         return {
             "match_state": "MATCHED",
-            "occurrence_id": entry.occurrence_id,
-            "revision_id": entry.revision_id,
-            "source_sha256": entry.source_sha256,
-            "stream_index": entry.selected_stream_index,
+            "occurrence_id": occ_id,
+            "revision_id": orig_entry.revision_id,
+            "source_sha256": orig_entry.source_sha256,
+            "stream_index": orig_entry.selected_stream_index,
             "index_state": index_state,
         }
 
@@ -239,7 +330,7 @@ class DesktopWorkspace:
     def media_catalog(self, *, filter: dict[str, Any], limit: int, offset: int) -> dict[str, Any]:
         from .media_catalog_projection import project_media_catalog
         return project_media_catalog(
-            self.context,
+            self._catalog_context(),
             metadata_lookup=self._media_metadata_lookup,
             preview_summary=self._media_preview_summary,
             filter=filter,
@@ -250,7 +341,7 @@ class DesktopWorkspace:
     def media_catalog_summary(self) -> dict[str, Any]:
         from .media_catalog_projection import summarize_media_catalog
         return summarize_media_catalog(
-            self.context,
+            self._catalog_context(),
             metadata_lookup=self._media_metadata_lookup,
             preview_summary=self._media_preview_summary,
         )
@@ -320,7 +411,12 @@ class DesktopWorkspace:
 
             if (type(target_pts) is not int or type(timebase_num) is not int or timebase_num <= 0
                     or type(timebase_den) is not int or timebase_den <= 0
+                    or math.gcd(timebase_num, timebase_den) != 1
                     or (end_pts is not None and (type(end_pts) is not int or end_pts <= target_pts))):
+                return denied
+            revision_matches = [entry for entry in self.context.manifest.entries
+                                if entry.revision_id == revision_id]
+            if len(revision_matches) != 1:
                 return denied
             occurrence_matches = [entry for entry in self.context.manifest.entries
                                   if self._occurrence_id(entry) == occurrence_id]

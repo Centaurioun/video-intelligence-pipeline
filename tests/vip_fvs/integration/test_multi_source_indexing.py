@@ -568,3 +568,115 @@ def test_removal_last_location_and_restart_preserve_historical_observation(
     conn.close()
     assert remove_two.removed is True and remove_two.object_superseded is True
     assert repeated.removed is False and repeated.object_superseded is False
+
+
+def test_a11_duplicate_locations_distinct_occurrence_id_changed_revision_and_inconsistent_stream_refusal(
+    tmp_path: Path, monkeypatch,
+):
+    """A11: v1.1 duplicate-at-different-location keeps distinct occurrence_id; changed revision & bad stream refuse."""
+    from vip_fvs.source_adapter import (
+        MULTI_SOURCE_MANIFEST_V1_1_SCHEMA,
+        MultiSourceManifest,
+        SourceManifestEntry,
+        _canonical_manifest_bytes,
+        _manifest_body,
+        resolve_manifest_occurrence_ids,
+    )
+
+    one, two = tmp_path / "loc1" / "dup.mp4", tmp_path / "loc2" / "dup.mp4"
+    one.parent.mkdir()
+    two.parent.mkdir()
+    payload = b"a11-shared-content-bytes"
+    one.write_bytes(payload)
+    two.write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+
+    def v11_entry(path: Path, rev: str, occ: str, stream_idx: int = 0) -> SourceManifestEntry:
+        return SourceManifestEntry(
+            revision_id=rev, content_id="content-shared", source_path=path,
+            source_sha256=digest, selected_stream_index=stream_idx,
+            selection_source="generated-fixture", inventory_digest="1" * 64,
+            policy_decision_ref="discovery-policy-fixture", custody_state="PRESERVED",
+            occurrence_id=occ, occurrence_identity_state="VERIFIED",
+        )
+
+    e1 = v11_entry(one, "rev-loc-1", "occ-loc-1")
+    e2 = v11_entry(two, "rev-loc-2", "occ-loc-2")
+
+    # Duplicate occurrence_id across different locations must fail closed.
+    with pytest.raises(ValueError, match="duplicate occurrence_id"):
+        MultiSourceManifest(
+            (e1, v11_entry(two, "rev-loc-2", "occ-loc-1")),
+            "3" * 64,
+            schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA,
+        )
+
+    v11_entries = (e1, e2)
+    v11_digest = hashlib.sha256(
+        _canonical_manifest_bytes(_manifest_body(v11_entries, schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA))
+    ).hexdigest()
+    v11_manifest = MultiSourceManifest(v11_entries, v11_digest, schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA)
+    assert resolve_manifest_occurrence_ids(v11_manifest) == {
+        ("rev-loc-1", str(one)): "occ-loc-1",
+        ("rev-loc-2", str(two)): "occ-loc-2",
+    }
+
+    index_root = tmp_path / "index"
+    harness = _persistent_harness(monkeypatch, index_root=index_root)
+    indexed = _persistent_invoke(v11_manifest, harness, index_root)
+    assert [row.disposition for row in indexed.results] == ["INDEXED", "REUSED_DUPLICATE"]
+    assert one.read_bytes() == payload and two.read_bytes() == payload
+
+    spec = build_generation_spec(harness[1])
+    generation = open_or_create_generation(index_root, spec)
+    conn = connect_db(generation)
+    try:
+        locs = conn.execute("SELECT path, source_sha256 FROM source_locations ORDER BY path").fetchall()
+        assert [(r["path"], r["source_sha256"]) for r in locs] == [
+            (str(one), digest), (str(two), digest),
+        ]
+    finally:
+        conn.close()
+
+    # Changed-revision refusal: modified file on disk fails digest guard without invoking engine.
+    changed = tmp_path / "loc3" / "changed.mp4"
+    changed.parent.mkdir()
+    changed.write_bytes(b"original-revision-bytes")
+    changed_entry = SourceManifestEntry(
+        revision_id="rev-loc-3", content_id="content-changed", source_path=changed,
+        source_sha256=hashlib.sha256(b"original-revision-bytes").hexdigest(),
+        selected_stream_index=0, selection_source="generated-fixture",
+        inventory_digest="1" * 64, policy_decision_ref="discovery-policy-fixture",
+        custody_state="PRESERVED", occurrence_id="occ-loc-3", occurrence_identity_state="VERIFIED",
+    )
+    changed.write_bytes(b"mutated-revision-bytes")
+
+    # Inconsistent-stream refusal: manifest entry claims selected_stream_index=1 when indexed/probed is 0.
+    bad_stream_entry = v11_entry(two, "rev-bad-stream", "occ-bad-stream", stream_idx=1)
+    bad_entries = tuple(sorted(
+        (changed_entry, bad_stream_entry),
+        key=lambda e: (e.revision_id.encode("utf-8"), str(e.source_path).encode("utf-8")),
+    ))
+    bad_digest = hashlib.sha256(
+        _canonical_manifest_bytes(_manifest_body(bad_entries, schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA))
+    ).hexdigest()
+    bad_manifest = MultiSourceManifest(bad_entries, bad_digest, schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA)
+
+    bad_index_root = tmp_path / "index_bad"
+    bad_result = _persistent_invoke(bad_manifest, harness, bad_index_root)
+    by_rev = {row.revision_id: row for row in bad_result.results}
+    assert by_rev["rev-loc-3"].disposition == "REFUSED"
+    assert by_rev["rev-loc-3"].error == "SOURCE_DIGEST_MISMATCH"
+    assert by_rev["rev-bad-stream"].disposition == "FAILED"
+    assert "STREAM_MISMATCH" in (by_rev["rev-bad-stream"].error or "")
+
+    # Also verify reconciliation against existing index_root refuses inconsistent stream & changed revision.
+    from vip_fvs.multi_source_lifecycle import reconcile_multi_source_index
+    rec = reconcile_multi_source_index(
+        v11_manifest, bad_manifest, index_root=index_root,
+        engine=harness[0], semantic_space=harness[1], image_embedder=harness[2],
+        authorize_source=lambda _entry: True,
+    )
+    by_locator = {d.locator: d.disposition for d in rec.dispositions}
+    assert by_locator[str(changed)] == "REFUSED"
+    assert by_locator[str(two)] == "FAILED"

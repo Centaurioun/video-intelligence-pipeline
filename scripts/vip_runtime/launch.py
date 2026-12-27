@@ -86,7 +86,8 @@ def main(argv: list[str] | None = None) -> int:
         os.execve(command[0], command, env)
         return 127
     module = "vip_fvs.bridge" if args.surface == "desktop" else "vip_fvs.mcp_server"
-    command = [str(runtime.python_executable), "-m", module, *args.arguments]
+    os.chdir(release_path)
+    command = [str(runtime.python_executable), "-P", "-B", "-m", module, *args.arguments]
     os.execve(str(runtime.python_executable), command, dict(runtime.child_environment))
     return 127
 

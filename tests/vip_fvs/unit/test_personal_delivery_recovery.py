@@ -7,11 +7,28 @@ import json
 import os
 from pathlib import Path
 import socket
+import stat
+import tempfile
 import threading
 import pytest
 
 from vip_fvs.personal_delivery import _probe_unix_socket, ensure_owner, resolve_playback
 from vip_fvs.personal_library_inventory import InventoryRoot
+
+
+@pytest.fixture
+def short_socket_dir(tmp_path: Path):
+    if len(str(tmp_path / "state" / "owner.sock").encode("utf-8")) <= 95:
+        yield tmp_path
+        return
+    base = Path("/private/tmp") if Path("/private/tmp").is_dir() else Path(tempfile.gettempdir())
+    with tempfile.TemporaryDirectory(dir=str(base), prefix="vip-sock-") as td:
+        sock_dir = Path(td)
+        os.chmod(sock_dir, 0o700)
+        info = sock_dir.lstat()
+        assert stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode)
+        assert info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700
+        yield sock_dir
 
 
 def _bind_unix_socket(path: Path) -> socket.socket:
@@ -21,10 +38,10 @@ def _bind_unix_socket(path: Path) -> socket.socket:
     return sock
 
 
-def test_ensure_owner_rejects_symlink_socket(tmp_path: Path) -> None:
-    state = tmp_path / "state"
+def test_ensure_owner_rejects_symlink_socket(short_socket_dir: Path) -> None:
+    state = short_socket_dir / "state"
     state.mkdir(mode=0o700)
-    target = tmp_path / "other.sock"
+    target = short_socket_dir / "other.sock"
     sock = _bind_unix_socket(target)
     try:
         (state / "owner.sock").symlink_to(target)
@@ -35,7 +52,7 @@ def test_ensure_owner_rejects_symlink_socket(tmp_path: Path) -> None:
             spawned = True
 
         with pytest.raises(RuntimeError, match="OWNER_SOCKET_INVALID"):
-            ensure_owner(state, spawn, lambda: True, mps_lock_path=tmp_path / "mps.lock")
+            ensure_owner(state, spawn, lambda: True, mps_lock_path=short_socket_dir / "mps.lock")
         assert not spawned
     finally:
         sock.close()
@@ -49,15 +66,15 @@ def test_ensure_owner_rejects_regular_file_socket(tmp_path: Path) -> None:
         ensure_owner(state, lambda: None, lambda: True, mps_lock_path=tmp_path / "mps.lock")
 
 
-def test_ensure_owner_stale_socket_recovers_when_mps_lock_absent(tmp_path: Path) -> None:
-    state = tmp_path / "state"
+def test_ensure_owner_stale_socket_recovers_when_mps_lock_absent(short_socket_dir: Path) -> None:
+    state = short_socket_dir / "state"
     state.mkdir(mode=0o700)
     sock_path = state / "owner.sock"
     stale = _bind_unix_socket(sock_path)
     stale.close()  # Leaves stale socket path that returns ConnectionRefusedError
 
     spawned = []
-    mps_lock = tmp_path / "absent-actual-pilot-mps.lock"
+    mps_lock = short_socket_dir / "absent-actual-pilot-mps.lock"
     assert not mps_lock.exists()
 
     ensure_owner(state, lambda: spawned.append(1), lambda: True, mps_lock_path=mps_lock)
@@ -65,14 +82,14 @@ def test_ensure_owner_stale_socket_recovers_when_mps_lock_absent(tmp_path: Path)
     assert not os.path.lexists(sock_path)
 
 
-def test_ensure_owner_stale_socket_refuses_when_mps_lock_busy(tmp_path: Path) -> None:
-    state = tmp_path / "state"
+def test_ensure_owner_stale_socket_refuses_when_mps_lock_busy(short_socket_dir: Path) -> None:
+    state = short_socket_dir / "state"
     state.mkdir(mode=0o700)
     sock_path = state / "owner.sock"
     stale = _bind_unix_socket(sock_path)
     stale.close()
 
-    mps_lock = tmp_path / "actual-pilot-mps.lock"
+    mps_lock = short_socket_dir / "actual-pilot-mps.lock"
     mps_lock.write_bytes(b"")
     holder_fd = os.open(mps_lock, os.O_RDONLY)
     try:
@@ -87,16 +104,16 @@ def test_ensure_owner_stale_socket_refuses_when_mps_lock_busy(tmp_path: Path) ->
         os.close(holder_fd)
 
 
-def test_ensure_owner_stale_socket_fails_closed_on_symlink_mps_lock(tmp_path: Path) -> None:
-    state = tmp_path / "state"
+def test_ensure_owner_stale_socket_fails_closed_on_symlink_mps_lock(short_socket_dir: Path) -> None:
+    state = short_socket_dir / "state"
     state.mkdir(mode=0o700)
     sock_path = state / "owner.sock"
     stale = _bind_unix_socket(sock_path)
     stale.close()
 
-    real_lock = tmp_path / "real.lock"
+    real_lock = short_socket_dir / "real.lock"
     real_lock.write_bytes(b"")
-    link_lock = tmp_path / "link.lock"
+    link_lock = short_socket_dir / "link.lock"
     link_lock.symlink_to(real_lock)
 
     with pytest.raises(RuntimeError, match="OWNER_ORPHAN_LOCK_INVALID"):
@@ -104,8 +121,8 @@ def test_ensure_owner_stale_socket_fails_closed_on_symlink_mps_lock(tmp_path: Pa
     assert os.path.lexists(sock_path)
 
 
-def test_ensure_owner_simultaneous_startup_spawns_once(tmp_path: Path) -> None:
-    state = tmp_path / "state"
+def test_ensure_owner_simultaneous_startup_spawns_once(short_socket_dir: Path) -> None:
+    state = short_socket_dir / "state"
     state.mkdir(mode=0o700)
     sock_path = state / "owner.sock"
     server_holder = []
@@ -122,7 +139,7 @@ def test_ensure_owner_simultaneous_startup_spawns_once(tmp_path: Path) -> None:
 
     def worker():
         try:
-            ensure_owner(state, spawn, lambda: True, mps_lock_path=tmp_path / "mps.lock")
+            ensure_owner(state, spawn, lambda: True, mps_lock_path=short_socket_dir / "mps.lock")
         except Exception as exc:
             errors.append(exc)
 
@@ -139,8 +156,8 @@ def test_ensure_owner_simultaneous_startup_spawns_once(tmp_path: Path) -> None:
             s.close()
 
 
-def test_probe_unix_socket(tmp_path: Path) -> None:
-    sock_path = tmp_path / "owner.sock"
+def test_probe_unix_socket(short_socket_dir: Path) -> None:
+    sock_path = short_socket_dir / "owner.sock"
     assert _probe_unix_socket(sock_path) is False
     sock = _bind_unix_socket(sock_path)
     try:
@@ -687,6 +704,7 @@ def test_personal_local_tampered_identity_still_fails_closed(tmp_path: Path) -> 
                         "library_id": lib_id, "generation": "a" * 64, "occurrence_id": "occ-1",
                         "window_fingerprint": "wf-1", "score": 0.5,
                         "start_pts": 0, "end_pts_exclusive": 1, "timebase_num": 1, "timebase_den": 30,
+                        "query": "q", "rank": 1, "evidence_class": "MATCHED",
                     })
                 preview_svc = PersonalPreviewService(state, service=service)
                 with pytest.raises(ValueError, match="INVALID_PERSONAL_PROFILE"):
@@ -785,6 +803,7 @@ def test_synthetic_milestone1_cfr_vfr_surface_and_source_identity_playback(
                 "timebase_den": hit["timebase_den"],
                 "query": "synthetic",
                 "rank": hit["rank"],
+                "evidence_class": "MATCHED",
             })
             sel_id = saved["reference"]["selection_id"]
             seek_res = workspace.collection_seek_request(col_id, sel_id)
@@ -937,6 +956,7 @@ def test_synthetic_identity_allowed_where_guarded(tmp_path: Path, monkeypatch: p
                 "library_id": lib_id, "generation": gen_sha, "occurrence_id": "occ-1",
                 "window_fingerprint": wf_fp, "score": 0.5,
                 "start_pts": 0, "end_pts_exclusive": 2, "timebase_num": 1, "timebase_den": 30,
+                "query": "q", "rank": 1, "evidence_class": "MATCHED",
             })
             assert added["status"] == "OK"
             seek = ws.collection_seek_request(col.collection_id, added["reference"]["selection_id"])

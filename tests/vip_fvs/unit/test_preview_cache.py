@@ -320,6 +320,62 @@ class PreviewCacheContractTests(unittest.TestCase):
 
         self.assertEqual(result.disposition, PreviewDisposition.ADMITTED)
 
+    def test_d12_corrupt_and_missing_preview_catalog_are_refused(self):
+        import hashlib
+        import json
+        from gate0.canonical_json import canonical_bytes
+        from vip_fvs.preview_catalog import preview_configuration, resolve_cached_preview
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "cache"
+            root.mkdir()
+            valid_bytes = b"synthetic-jpeg-preview-bytes"
+            (root / "ref-valid").write_bytes(valid_bytes)
+            row = {
+                "source_revision_id": "rev-d12",
+                "configuration": preview_configuration("CONTACT_SHEET", 0),
+                "preview_ref": "ref-valid",
+                "preview_kind": "CONTACT_SHEET",
+                "stream_index": 0,
+                "requested_sample_offsets_seconds": [0, 1, 2, 3, 4, 5],
+                "artifact_sha256": hashlib.sha256(valid_bytes).hexdigest(),
+            }
+            body = {"entries": [row]}
+            (root / "catalog.json").write_bytes(canonical_bytes({
+                **body,
+                "catalog_sha256": hashlib.sha256(canonical_bytes(body)).hexdigest(),
+            }))
+
+            # Missing preview kind (FILMSTRIP) -> MISSING / None
+            disp_missing, meta_missing, art_missing = resolve_cached_preview(
+                root, source_revision_id="rev-d12", stream_index=0, kind="FILMSTRIP",
+            )
+            self.assertEqual(disp_missing, PreviewDisposition.MISSING)
+            self.assertIsNone(meta_missing)
+            self.assertIsNone(art_missing)
+
+            # Corrupt preview artifact bytes (sha256 mismatch) -> refused (STALE, None, None)
+            (root / "ref-valid").write_bytes(b"corrupted-preview-bytes")
+            disp_corrupt, meta_corrupt, art_corrupt = resolve_cached_preview(
+                root, source_revision_id="rev-d12", stream_index=0, kind="CONTACT_SHEET",
+            )
+            self.assertEqual(disp_corrupt, PreviewDisposition.STALE)
+            self.assertIsNone(meta_corrupt)
+            self.assertIsNone(art_corrupt)
+
+            # Corrupt catalog.json digest -> refused (STALE, None, None)
+            (root / "ref-valid").write_bytes(valid_bytes)
+            (root / "catalog.json").write_bytes(json.dumps({
+                **body,
+                "catalog_sha256": "0" * 64,
+            }).encode("utf-8"))
+            disp_bad_cat, meta_bad_cat, art_bad_cat = resolve_cached_preview(
+                root, source_revision_id="rev-d12", stream_index=0, kind="CONTACT_SHEET",
+            )
+            self.assertEqual(disp_bad_cat, PreviewDisposition.STALE)
+            self.assertIsNone(meta_bad_cat)
+            self.assertIsNone(art_bad_cat)
+
 
 if __name__ == "__main__":
     unittest.main()

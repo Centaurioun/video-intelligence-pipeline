@@ -1,5 +1,41 @@
 import Foundation
 
+enum AssertionEvidenceClass {
+    static let allowed: Set<String> = [
+        "MEASURED",
+        "MATCHED",
+        "VISUALLY_OBSERVED",
+        "AUDIO_OBSERVED",
+        "EDITORIAL_INFERENCE",
+    ]
+
+    static func isValid(_ value: String) -> Bool {
+        allowed.contains(value)
+    }
+}
+
+enum TemporalContract {
+    static func gcd(_ a: Int64, _ b: Int64) -> Int64 {
+        var x = a < 0 ? -a : a
+        var y = b < 0 ? -b : b
+        while y != 0 {
+            let t = x % y
+            x = y
+            y = t
+        }
+        return x
+    }
+
+    static func isValidReducedTimebase(_ num: Int64, _ den: Int64) -> Bool {
+        num > 0 && den > 0 && gcd(num, den) == 1
+    }
+
+    static func isValidReducedTimebase(_ num: Int?, _ den: Int?) -> Bool {
+        guard let num, let den else { return false }
+        return isValidReducedTimebase(Int64(num), Int64(den))
+    }
+}
+
 enum BridgeOperation: String, CaseIterable {
     case search, search_hybrid, search_video, search_video_v2, search_actual_pilot_video
     case inspect_visual_evidence, search_by_image, search_by_video
@@ -161,6 +197,19 @@ enum BridgeOperation: String, CaseIterable {
                              "image_bytes_base64": .string, "image_byte_length": .integer]]
         }
     }
+
+    var expectedResultOperations: Set<String> {
+        switch self {
+        case .search: [rawValue, "query-multi", "terminology-search"]
+        case .search_hybrid: [rawValue, "query-point-hybrid"]
+        case .search_video, .search_video_v2: [rawValue, "query-video"]
+        case .search_by_image: [rawValue, "search-by-image"]
+        case .similarity: [rawValue, "similar-multi"]
+        case .search_personal_local: [rawValue, "personal-local-search"]
+        case .search_personal_local_library: ["personal-local-library-search"]
+        default: [rawValue]
+        }
+    }
 }
 
 enum BridgePayloadValueKind {
@@ -313,9 +362,9 @@ enum BridgeResponseContract {
                 guard case .object = scope else { throw BridgeError.invalidPayload }
             }
             if case .string(let payloadOperation)? = object["operation"] {
-                let expectedOperation = operation == .search_personal_local_library
-                    ? "personal-local-library-search" : operation.rawValue
-                guard payloadOperation == expectedOperation else { throw BridgeError.invalidPayload }
+                guard operation.expectedResultOperations.contains(payloadOperation) else {
+                    throw BridgeError.invalidPayload
+                }
             }
             try validateMediaPayload(operation, object)
         }

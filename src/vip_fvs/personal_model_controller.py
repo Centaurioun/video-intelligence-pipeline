@@ -3,11 +3,14 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+import errno
 import hashlib
 import hmac
 import os
 from pathlib import Path
 import socket
+import stat
+import tempfile
 import threading
 import time
 from typing import Callable
@@ -260,14 +263,22 @@ class PersonalModelController:
         if self.path.exists() or self.path.is_symlink(): raise FileExistsError("SOCKET_PATH_ALREADY_EXISTS")
         self._scheduler = FairRequestScheduler(guardian, release, queue_limit_per_client=queue_limit_per_client)
         self._server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        tmp_sock = self.path.parent / f".o{uuid.uuid4().hex[:4]}"
-        if len(str(tmp_sock).encode("utf-8")) > 103:
-            self._server.close()
-            self._scheduler.close()
-            raise ValueError("SOCKET_TMP_PATH_TOO_LONG")
+        short_tmp_dir: tempfile.TemporaryDirectory[str] | None = None
         tmp_bound = False
         published = False
         try:
+            tmp_sock = self.path.parent / f".o{uuid.uuid4().hex[:4]}"
+            if len(str(tmp_sock).encode("utf-8")) > 103:
+                short_base = Path("/private/tmp") if Path("/private/tmp").is_dir() else Path(tempfile.gettempdir())
+                short_tmp_dir = tempfile.TemporaryDirectory(dir=str(short_base), prefix="vs-")
+                os.chmod(short_tmp_dir.name, 0o700)
+                dir_stat = os.lstat(short_tmp_dir.name)
+                if (not stat.S_ISDIR(dir_stat.st_mode) or stat.S_ISLNK(dir_stat.st_mode)
+                        or dir_stat.st_uid != os.getuid() or stat.S_IMODE(dir_stat.st_mode) != 0o700):
+                    raise PermissionError("SOCKET_TMP_DIR_UNSAFE")
+                tmp_sock = Path(short_tmp_dir.name) / "o"
+                if len(str(tmp_sock).encode("utf-8")) > 103:
+                    raise ValueError("SOCKET_TMP_PATH_TOO_LONG")
             self._server.bind(str(tmp_sock))
             tmp_bound = True
             os.chmod(tmp_sock, 0o600)
@@ -277,6 +288,10 @@ class PersonalModelController:
                 os.link(tmp_sock, self.path)
             except FileExistsError:
                 raise FileExistsError("SOCKET_PATH_ALREADY_EXISTS")
+            except OSError as exc:
+                if exc.errno == errno.EXDEV:
+                    raise ValueError("SOCKET_TMP_PATH_TOO_LONG") from exc
+                raise
             published = True
             self._endpoint = self.path.lstat()
             tmp_sock.unlink()
@@ -292,6 +307,9 @@ class PersonalModelController:
                 self._remove_endpoint()
             self._scheduler.close()
             raise
+        finally:
+            if short_tmp_dir is not None:
+                short_tmp_dir.cleanup()
         self._closed=threading.Event(); self._clients:set[threading.Thread]=set()
         self._connections:set[socket.socket]=set(); self._connection_lock=threading.Lock()
         self._accept_thread=threading.Thread(target=self._accept,name="vip-model-controller-accept",daemon=True); self._accept_thread.start()

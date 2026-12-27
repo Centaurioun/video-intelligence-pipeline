@@ -7,7 +7,11 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .discovery_service import (
+    DiscoveryCandidate,
     DiscoveryExecutionContext,
+    _CandidateReferenceBinding,
+    _public_candidate,
+    _reference_scope,
     _resolve_candidate_reference,
 )
 from .hybrid_retrieval import (
@@ -174,6 +178,7 @@ def search_admitted_points_hybrid(
         }
 
     dense_hits: list[DensePointHit] = []
+    dense_bindings_by_point_key: dict[str, _CandidateReferenceBinding] = {}
     for fused in retrieval.candidates:
         binding = _resolve_candidate_reference(context, fused.candidate.candidate_ref)
         internal = binding.candidate
@@ -219,6 +224,7 @@ def search_admitted_points_hybrid(
             },
             query=matched_query,
         )
+        dense_bindings_by_point_key[hit.point_key] = binding
         dense_hits.append(hit)
 
     exact_terms: tuple[str, ...] = ()
@@ -290,6 +296,127 @@ def search_admitted_points_hybrid(
         top_k=top_k,
     )
 
+    canonical_meta_by_locator: dict[tuple[int, int, int, int], object] = {}
+    if any(cand.point_key not in dense_bindings_by_point_key for cand in hybrid_result.candidates):
+        from .semantic_index import PersistentLocalSemanticIndexEngine
+        resolver = (
+            effective_context.engine
+            if hasattr(effective_context.engine, "resolve_canonical_points")
+            else PersistentLocalSemanticIndexEngine()
+        )
+        expected_location = str(entry.source_path)
+        for meta in resolver.resolve_canonical_points(
+            Path(effective_context.index_root),
+            spec,
+            source_sha256=entry.source_sha256,
+            stream_index=entry.selected_stream_index,
+            expected_attestation_sha256=getattr(effective_context, "expected_attestation_sha256", None),
+        ):
+            if (
+                getattr(meta, "active", False)
+                and getattr(meta, "source_sha256", None) == entry.source_sha256
+                and getattr(meta, "stream_index", None) == entry.selected_stream_index
+                and expected_location in getattr(meta, "registered_locations", ())
+            ):
+                key = (
+                    int(meta.stream_index),
+                    int(meta.pts),
+                    int(meta.timebase_num),
+                    int(meta.timebase_den),
+                )
+                canonical_meta_by_locator.setdefault(key, meta)
+
+    from .multi_source_retrieval import MultiSourceRetrievalCandidate
+    reference_scope = _reference_scope(effective_context, spec)
+    effective_context.reference_store.activate_scope(reference_scope)
+    identity_refs: dict[tuple[str, str], str] = {}
+    registered_count = 0
+    serialized_candidates: list[dict[str, Any]] = []
+    for cand in hybrid_result.candidates:
+        public_cand: DiscoveryCandidate | None = None
+        eligible = (
+            cand.identity.occurrence_identity_state == "VERIFIED"
+            and cand.identity.stream_attribution_state == "VERIFIED"
+            and isinstance(cand.identity.occurrence_id, str)
+            and bool(cand.identity.occurrence_id)
+            and type(cand.identity.selected_stream_index) is int
+            and cand.identity.selected_stream_index >= 0
+            and cand.identity.generation_id == spec.generation_id
+            and cand.identity.semantic_space_id == spec.space_id
+            and cand.identity.source_revision_id == entry.revision_id
+            and registered_count < effective_context.reference_store.capacity
+        )
+        if eligible:
+            matched_query = cand.query_provenance[0][1] if cand.query_provenance else term_result.original_query
+            base_binding = dense_bindings_by_point_key.get(cand.point_key)
+            if base_binding is not None:
+                internal = replace(
+                    base_binding.candidate,
+                    rank=cand.rank,
+                    score=cand.score,
+                    query=matched_query,
+                    binding_eligible=False,
+                )
+            else:
+                meta = canonical_meta_by_locator.get((
+                    cand.identity.selected_stream_index,
+                    cand.identity.source_sample_pts,
+                    cand.identity.source_timebase_num,
+                    cand.identity.source_timebase_den,
+                ))
+                raw_row_id = getattr(meta, "row_id", None) if meta is not None else None
+                row_id = raw_row_id if type(raw_row_id) is int and raw_row_id >= 0 else None
+                internal = MultiSourceRetrievalCandidate(
+                    query=matched_query,
+                    rank=cand.rank,
+                    score=cand.score,
+                    revision_id=entry.revision_id,
+                    content_id=entry.content_id,
+                    source_path=str(entry.source_path),
+                    source_sha256=entry.source_sha256,
+                    generation_id=spec.generation_id,
+                    space_id=spec.space_id,
+                    source_sample_pts=cand.identity.source_sample_pts,
+                    source_timebase_num=cand.identity.source_timebase_num,
+                    source_timebase_den=cand.identity.source_timebase_den,
+                    timestamp_human=getattr(meta, "timestamp_human", "") or "",
+                    thumbnail_path=getattr(meta, "thumbnail_path", None),
+                    thumbnail_status=getattr(meta, "thumbnail_status", None) or "NOT_OBSERVED",
+                    candidate_type="POINT",
+                    evidence_class="MATCHED",
+                    binding_eligible=False,
+                    occurrence_id=cand.identity.occurrence_id,
+                    occurrence_identity_state="VERIFIED",
+                    row_id=row_id,
+                    selected_stream_index=cand.identity.selected_stream_index,
+                    stream_attribution_state="VERIFIED",
+                    inventory_digest=entry.inventory_digest,
+                )
+            public_cand = _public_candidate(
+                internal,
+                rank=cand.rank,
+                context=effective_context,
+                identity_refs=identity_refs,
+                expected_generation_id=spec.generation_id,
+                expected_space_id=spec.space_id,
+            )
+            registered = effective_context.reference_store.register(
+                public_cand.candidate_ref,
+                _CandidateReferenceBinding(
+                    candidate=internal,
+                    public_candidate=public_cand,
+                    generation_id=spec.generation_id,
+                    semantic_space_id=spec.space_id,
+                    source_revision_id=entry.revision_id,
+                    source_occurrence_id=cand.identity.occurrence_id,
+                ),
+                scope=reference_scope,
+            )
+            if not registered:
+                raise HybridUnavailable("DISCOVERY_CONTEXT_CHANGED_DURING_SEARCH")
+            registered_count += 1
+        serialized_candidates.append(_serialize_candidate(cand, public_candidate=public_cand))
+
     return {
         "operation": "query-point-hybrid",
         "status": hybrid_result.status.value,
@@ -304,17 +431,27 @@ def search_admitted_points_hybrid(
         },
         "queries": list(retrieval.queries),
         "representation_kind": "POINT",
-        "candidates": [_serialize_candidate(cand) for cand in hybrid_result.candidates],
+        "candidates": serialized_candidates,
     }
 
 
-def _serialize_candidate(cand: HybridCandidate) -> dict[str, Any]:
+def _serialize_candidate(
+    cand: HybridCandidate,
+    *,
+    public_candidate: DiscoveryCandidate | None = None,
+) -> dict[str, Any]:
     channels = dict(cand.channel_ranks)
     dense_payload = cand.dense_payload if isinstance(cand.dense_payload, Mapping) else None
     return {
+        "candidate_ref": public_candidate.candidate_ref if public_candidate is not None else None,
+        "generation_ref": public_candidate.generation_ref if public_candidate is not None else None,
+        "semantic_space_ref": public_candidate.semantic_space_ref if public_candidate is not None else None,
+        "source_revision_ref": public_candidate.source_revision_ref if public_candidate is not None else None,
+        "source_occurrence_ref": public_candidate.source_occurrence_ref if public_candidate is not None else None,
         "rank": cand.rank,
         "score": cand.score,
         "point_key": cand.point_key,
+        "candidate_type": "POINT",
         "channel_ranks": [[channel, rank] for channel, rank in cand.channel_ranks],
         "query_provenance": [[channel, q] for channel, q in cand.query_provenance],
         "has_dense_evidence": "DENSE" in channels,
@@ -330,6 +467,8 @@ def _serialize_candidate(cand: HybridCandidate) -> dict[str, Any]:
         "selected_stream_index": cand.identity.selected_stream_index,
         "occurrence_identity_state": cand.identity.occurrence_identity_state,
         "stream_attribution_state": cand.identity.stream_attribution_state,
+        "source_availability": public_candidate.source_availability if public_candidate is not None else "NOT_OBSERVED",
+        "preview_availability": public_candidate.preview_availability if public_candidate is not None else "NOT_OBSERVED",
         "evidence_class": "MATCHED",
         "binding_eligible": False,
         "location_kind": "POINT",

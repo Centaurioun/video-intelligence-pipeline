@@ -6,10 +6,17 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import stat
+import sys
+import tempfile
 import threading
 import time
 
 import pytest
+
+_UNIT_DIR = str(Path(__file__).resolve().parents[1] / "unit")
+if _UNIT_DIR not in sys.path:
+    sys.path.insert(0, _UNIT_DIR)
 
 from vip_fvs.personal_model_client import PersonalModelExecutionClient, PersonalModelExecutionError
 from vip_fvs.personal_model_controller import PersonalModelController
@@ -31,7 +38,22 @@ def _route_worker(connection, pid_path: str):
         }})
 
 
-def test_bridge_and_mcp_executor_routes_share_one_owner_concurrently(tmp_path):
+@pytest.fixture
+def short_socket_dir(tmp_path: Path):
+    if len(str(tmp_path / "owner.sock").encode("utf-8")) <= 95:
+        yield tmp_path
+        return
+    base = Path("/private/tmp") if Path("/private/tmp").is_dir() else Path(tempfile.gettempdir())
+    with tempfile.TemporaryDirectory(dir=str(base), prefix="vip-sock-") as td:
+        sock_dir = Path(td)
+        os.chmod(sock_dir, 0o700)
+        info = sock_dir.lstat()
+        assert stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode)
+        assert info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700
+        yield sock_dir
+
+
+def test_bridge_and_mcp_executor_routes_share_one_owner_concurrently(tmp_path, short_socket_dir):
     from gate0.canonical_json import canonical_bytes
     from test_personal_local_library_session import _authorization
     from vip_fvs.bridge import BridgeServer
@@ -61,57 +83,62 @@ def test_bridge_and_mcp_executor_routes_share_one_owner_concurrently(tmp_path):
     )
 
     release = ReleaseIdentity("synthetic-video-profile", "r1", "a" * 64)
+    sock_path = short_socket_dir / "owner.sock"
     guardian = WorkerGuardian(tmp_path / "owner.lock", _route_worker, (str(tmp_path / "worker.pid"),))
-    controller = PersonalModelController(tmp_path / "owner.sock", guardian, release)
-    desktop_client = PersonalModelExecutionClient(tmp_path / "owner.sock", release, client_id="desktop")
-    mcp_client = PersonalModelExecutionClient(tmp_path / "owner.sock", release, client_id="mcp")
-    entered = {"desktop": threading.Event(), "mcp": threading.Event()}
-    result_ids: dict[str, str] = {}
-
-    class OwnerBackedExecutor:
-        def __init__(self, name, client):
-            self.name, self.client = name, client
-
-        def execute(self, lease):
-            vectors = self.client.embed_texts((lease.query,), timeout=3)
-            assert vectors == [[1.0, 0.0]]
-            entered[self.name].set()
-            lease.construction_gate.claim_constructor()
-            lease.construction_gate.record_constructor_completion()
-            lease.record_outcome("COMPLETED", constructor_entries=1,
-                query_encoding_attempts=1, query_encoding_successes=1)
-            result = PersonalLocalLibrarySearchResult(
-                query_id=lease.query_id,
-                snapshot_sha256=lease.snapshot_sha256,
-                query_sha256=hashlib.sha256(lease.query.encode()).hexdigest(),
-                compatibility_sha256=auth_value["compatibility_sha256"],
-                hits=(PersonalLocalLibrarySearchHit(
-                    rank=1, score=.75, generation_id="generation-generated",
-                    revision_id="revision-generated", row_id=1, expected_ordinal=0,
-                    window_fingerprint="window-generated", occurrence_id="occurrence-generated",
-                    source_revision_id="source-revision-generated", source_sha256="b" * 64,
-                    stream_index=0, start_pts=1001, end_pts_exclusive=2003,
-                    timebase_num=1001, timebase_den=30000,
-                    processor_receipt={"processor_id": "generated"},
-                    policy={"sampling_policy_id": "generated"},
-                ),),
-            )
-            result_ids[self.name] = result.query_id
-            return result
-
-    bridge = BridgeServer(object(), personal_local_library_search_session=desktop_session,
-        personal_local_library_search_executor=OwnerBackedExecutor("desktop", desktop_client))
-    mcp_tool = build_personal_local_library_search_tool(
-        mcp_session, OwnerBackedExecutor("mcp", mcp_client),
-    )
-    request = json.dumps({"protocol_version": 1, "request_id": "desktop-call",
-        "operation": "search_personal_local_library",
-        "arguments": {"query": "desktop query", "top_k": 1}}).encode()
-
-    def call_bridge():
-        return json.loads(bridge.handle_line(request))
-
+    controller = None
+    desktop_client = None
+    mcp_client = None
+    bridge = None
     try:
+        controller = PersonalModelController(sock_path, guardian, release)
+        desktop_client = PersonalModelExecutionClient(sock_path, release, client_id="desktop")
+        mcp_client = PersonalModelExecutionClient(sock_path, release, client_id="mcp")
+        entered = {"desktop": threading.Event(), "mcp": threading.Event()}
+        result_ids: dict[str, str] = {}
+
+        class OwnerBackedExecutor:
+            def __init__(self, name, client):
+                self.name, self.client = name, client
+
+            def execute(self, lease):
+                vectors = self.client.embed_texts((lease.query,), timeout=3)
+                assert vectors == [[1.0, 0.0]]
+                entered[self.name].set()
+                lease.construction_gate.claim_constructor()
+                lease.construction_gate.record_constructor_completion()
+                lease.record_outcome("COMPLETED", constructor_entries=1,
+                    query_encoding_attempts=1, query_encoding_successes=1)
+                result = PersonalLocalLibrarySearchResult(
+                    query_id=lease.query_id,
+                    snapshot_sha256=lease.snapshot_sha256,
+                    query_sha256=hashlib.sha256(lease.query.encode()).hexdigest(),
+                    compatibility_sha256=auth_value["compatibility_sha256"],
+                    hits=(PersonalLocalLibrarySearchHit(
+                        rank=1, score=.75, generation_id="generation-generated",
+                        revision_id="revision-generated", row_id=1, expected_ordinal=0,
+                        window_fingerprint="window-generated", occurrence_id="occurrence-generated",
+                        source_revision_id="source-revision-generated", source_sha256="b" * 64,
+                        stream_index=0, start_pts=1001, end_pts_exclusive=2003,
+                        timebase_num=1001, timebase_den=30000,
+                        processor_receipt={"processor_id": "generated"},
+                        policy={"sampling_policy_id": "generated"},
+                    ),),
+                )
+                result_ids[self.name] = result.query_id
+                return result
+
+        bridge = BridgeServer(object(), personal_local_library_search_session=desktop_session,
+            personal_local_library_search_executor=OwnerBackedExecutor("desktop", desktop_client))
+        mcp_tool = build_personal_local_library_search_tool(
+            mcp_session, OwnerBackedExecutor("mcp", mcp_client),
+        )
+        request = json.dumps({"protocol_version": 1, "request_id": "desktop-call",
+            "operation": "search_personal_local_library",
+            "arguments": {"query": "desktop query", "top_k": 1}}).encode()
+
+        def call_bridge():
+            return json.loads(bridge.handle_line(request))
+
         with ThreadPoolExecutor(max_workers=2) as pool:
             desktop_future = pool.submit(call_bridge)
             mcp_future = pool.submit(mcp_tool, query="mcp query", top_k=1)
@@ -143,9 +170,13 @@ def test_bridge_and_mcp_executor_routes_share_one_owner_concurrently(tmp_path):
         assert int((tmp_path / "worker.pid").read_text()) == worker_pid
         assert guardian.lifecycle == "READY"
     finally:
-        bridge.close()
+        if bridge is not None:
+            bridge.close()
         mcp_session.close()
-        desktop_client.close()
-        mcp_client.close()
-        controller.close()
+        if desktop_client is not None:
+            desktop_client.close()
+        if mcp_client is not None:
+            mcp_client.close()
+        if controller is not None:
+            controller.close()
         guardian.close()

@@ -231,3 +231,36 @@ def test_search_admitted_points_hybrid_refuses_metadata_filter_and_inactive_cano
     # Query matching lexical text ("barre") when canonical point is inactive -> fail closed.
     with pytest.raises(HybridUnavailable, match="LEXICAL_CANONICAL_MATERIALIZATION_FAILED"):
         search_admitted_points_hybrid(query="barre", context=flipped_ctx)
+
+
+def test_search_admitted_points_hybrid_binds_candidate_ref_for_hybrid_and_lexical_only_points(
+    tmp_path: Path,
+) -> None:
+    from vip_fvs.discovery_service import resolve_candidate_reference
+
+    # 1. Hybrid hit (dense + lexical) binds candidate_ref while keeping binding_eligible=False.
+    ctx, _, _, _ = _setup_hybrid_fixture(tmp_path / "hybrid")
+    hybrid_resp = search_admitted_points_hybrid(query="plie", context=ctx, top_k=5, per_query_top_k=5)
+    assert hybrid_resp["status"] == "HYBRID"
+    hybrid_cand = hybrid_resp["candidates"][0]
+    assert isinstance(hybrid_cand["candidate_ref"], str) and hybrid_cand["candidate_ref"]
+    assert hybrid_cand["candidate_type"] == "POINT"
+    assert hybrid_cand["binding_eligible"] is False
+    binding = resolve_candidate_reference(ctx, hybrid_cand["candidate_ref"])
+    assert binding.source_revision_id == "rev-a"
+    assert binding.source_occurrence_id == "occ-a"
+    assert binding.candidate.source_sample_pts == 1001
+
+    # 2. Lexical-only hit (no dense hits) also binds a valid candidate_ref when canonical point is verified.
+    lex_ctx, _, _, _ = _setup_hybrid_fixture(tmp_path / "lexonly", hits={"barre": ()})
+    lex_resp = search_admitted_points_hybrid(query="barre", context=lex_ctx, top_k=5, per_query_top_k=5)
+    assert lex_resp["status"] == "SPARSE_ONLY"
+    lex_cand = lex_resp["candidates"][0]
+    assert lex_cand["has_dense_evidence"] is False
+    assert lex_cand["has_lexical_evidence"] is True
+    assert isinstance(lex_cand["candidate_ref"], str) and lex_cand["candidate_ref"]
+    assert lex_cand["binding_eligible"] is False
+    lex_binding = resolve_candidate_reference(lex_ctx, lex_cand["candidate_ref"])
+    assert lex_binding.source_revision_id == "rev-a"
+    assert lex_binding.source_occurrence_id == "occ-a"
+    assert lex_binding.candidate.source_sample_pts == 1001

@@ -93,7 +93,10 @@ final class SharedRetrievalTests: XCTestCase {
             realEG2ReceiptPath: "/tmp/eg2_receipt.json",
             expectedRealEG2ReceiptSHA256: String(repeating: "a", count: 64)
         )
-        let config = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:])
+        let config = try makeBridgeLaunchConfiguration(
+            settings: settings,
+            parentEnvironment: ["VIP_WORKSPACE": "/isolated/workspace"]
+        )
         XCTAssertFalse(config.arguments.contains("--fake-embedder"))
         XCTAssertTrue(config.arguments.contains("--real-eg2-model-root"))
         XCTAssertTrue(config.arguments.contains("--real-eg2-receipt-json"))

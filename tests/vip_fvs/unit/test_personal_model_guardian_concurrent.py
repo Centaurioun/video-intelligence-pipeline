@@ -8,6 +8,8 @@ import fcntl
 import os
 from pathlib import Path
 import socket
+import stat
+import tempfile
 import threading
 import time
 from typing import Any
@@ -132,8 +134,23 @@ def test_concurrent_startup_lock_contention_barrier_4(tmp_path: Path) -> None:
         replacement.close()
 
 
-def test_simultaneous_controller_spawn_admits_strictly_one_owner(tmp_path: Path) -> None:
-    sock_path = tmp_path / "controller.sock"
+@pytest.fixture
+def short_socket_dir(tmp_path: Path):
+    if len(str(tmp_path / "controller.sock").encode("utf-8")) <= 95:
+        yield tmp_path
+        return
+    base = Path("/private/tmp") if Path("/private/tmp").is_dir() else Path(tempfile.gettempdir())
+    with tempfile.TemporaryDirectory(dir=str(base), prefix="vip-sock-") as td:
+        sock_dir = Path(td)
+        os.chmod(sock_dir, 0o700)
+        info = sock_dir.lstat()
+        assert stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode)
+        assert info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700
+        yield sock_dir
+
+
+def test_simultaneous_controller_spawn_admits_strictly_one_owner(short_socket_dir: Path) -> None:
+    sock_path = short_socket_dir / "controller.sock"
     release = _make_release()
     fake = _FakeGuardian()
     barrier = threading.Barrier(4)
@@ -164,7 +181,7 @@ def test_simultaneous_controller_spawn_admits_strictly_one_owner(tmp_path: Path)
         assert len(errors) == 3
         assert sock_path.exists()
         # No leaked temporary link files (.o*)
-        assert [p for p in tmp_path.iterdir() if p.name.startswith(".o")] == []
+        assert [p for p in short_socket_dir.iterdir() if p.name.startswith(".o")] == []
     finally:
         for w in winners:
             w.close()
@@ -249,9 +266,9 @@ def test_active_abort_active_cancel_and_single_flight_restart_stress(tmp_path: P
         guardian.close()
 
 
-def test_stale_socket_recovery_vs_busy_mps_lock_refusal(tmp_path: Path) -> None:
+def test_stale_socket_recovery_vs_busy_mps_lock_refusal(tmp_path: Path, short_socket_dir: Path) -> None:
     lock_path = tmp_path / "mps.lock"
-    sock_path = tmp_path / "controller.sock"
+    sock_path = short_socket_dir / "controller.sock"
     marker_path = tmp_path / "constructed"
     release = _make_release()
 
@@ -279,12 +296,14 @@ def test_stale_socket_recovery_vs_busy_mps_lock_refusal(tmp_path: Path) -> None:
     # Case 2: Lock is free and stale socket is unlinked -> clean recovery.
     sock_path.unlink()
     guardian = WorkerGuardian(lock_path, _echo_worker, (str(marker_path),), startup_timeout=5.0)
-    controller = PersonalModelController(sock_path, guardian, release)
+    controller = None
     try:
+        controller = PersonalModelController(sock_path, guardian, release)
         assert guardian.lifecycle == "READY"
         assert marker_path.exists()
         assert sock_path.exists()
     finally:
-        controller.close()
+        if controller is not None:
+            controller.close()
         guardian.close()
     assert not sock_path.exists()

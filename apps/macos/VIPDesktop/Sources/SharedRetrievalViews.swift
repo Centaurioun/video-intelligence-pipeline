@@ -97,11 +97,40 @@ struct BridgeVideoHit: Decodable, Identifiable, Equatable {
         window_fingerprint = try container.decode(String.self, forKey: .window_fingerprint)
         source_sha256 = try container.decode(String.self, forKey: .source_sha256)
         stream_index = try container.decode(Int.self, forKey: .stream_index)
+        guard stream_index >= 0 else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .stream_index,
+                in: container,
+                debugDescription: "Invalid negative stream_index: \(stream_index)"
+            )
+        }
         start_pts = try container.decode(Int.self, forKey: .start_pts)
         end_pts_exclusive = try container.decode(Int.self, forKey: .end_pts_exclusive)
+        guard end_pts_exclusive > start_pts else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .end_pts_exclusive,
+                in: container,
+                debugDescription: "Invalid PTS interval: end_pts_exclusive (\(end_pts_exclusive)) <= start_pts (\(start_pts))"
+            )
+        }
         timebase_num = try container.decode(Int.self, forKey: .timebase_num)
         timebase_den = try container.decode(Int.self, forKey: .timebase_den)
-        evidence_class = try container.decode(String.self, forKey: .evidence_class)
+        guard TemporalContract.isValidReducedTimebase(Int64(timebase_num), Int64(timebase_den)) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .timebase_num,
+                in: container,
+                debugDescription: "Invalid or unreduced timebase: \(timebase_num)/\(timebase_den)"
+            )
+        }
+        let decodedEvidenceClass = try container.decode(String.self, forKey: .evidence_class)
+        guard AssertionEvidenceClass.isValid(decodedEvidenceClass) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .evidence_class,
+                in: container,
+                debugDescription: "Invalid assertion evidence_class: \(decodedEvidenceClass)"
+            )
+        }
+        evidence_class = decodedEvidenceClass
         let bindings = try container.decodeIfPresent([BridgeVideoOccurrenceBinding].self, forKey: .occurrence_bindings)
         occurrence_bindings = bindings
         let directOccurrence = try container.decodeIfPresent(String.self, forKey: .occurrence_id)

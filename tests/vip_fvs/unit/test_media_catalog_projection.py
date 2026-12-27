@@ -179,3 +179,166 @@ def test_unknown_filter_fields_and_values_are_rejected():
             context, metadata_lookup=lookup_for, preview_summary=empty_preview_summary,
             filter={"presence": "PROBABLY"}, limit=10, offset=0,
         )
+
+
+def test_desktop_workspace_resolves_v1_manifest_occurrence_ids_consistently(tmp_path):
+    import hashlib
+    from types import SimpleNamespace
+    from gate0.identity import opaque_id
+    from gate0.inventory import ProbeEvidence, SourceOccurrence, build_inventory
+    from gate0.policy import PolicyDecision
+    from vip_fvs.desktop_workspace import DesktopWorkspace
+    from vip_fvs.media_presentation_contracts import SourceKey
+    from vip_fvs.source_adapter import (
+        MultiSourceManifest,
+        SourceManifestEntry,
+        _canonical_manifest_bytes,
+        _manifest_body,
+    )
+
+    media_path = tmp_path / "ballet_v1.mp4"
+    media_path.write_bytes(b"synthetic-v1-media-bytes")
+    media_sha = hashlib.sha256(media_path.read_bytes()).hexdigest()
+    rev_id = "rev-v1-1"
+    occ_id = "occ-v1-verified"
+
+    decision = PolicyDecision(
+        "policy-v1-1", (rev_id,), "DISCOVER", "SYNTHETIC",
+        ("source_manifest", "discovery_authorization"), "LOCAL_ONLY", "LOCAL",
+        "2030-01-01T00:00:00Z", None, "e" * 64, "ALLOW", True,
+    )
+    inventory = build_inventory(
+        (SourceOccurrence(occ_id, rev_id, "content-v1-1", media_path),),
+        {rev_id: ProbeEvidence({"streams": [{"index": 0, "codec_type": "video"}]}, (1, 1000))},
+        decision,
+        now="2026-12-01T00:00:00Z",
+    )
+    sm_doc = {"records": list(inventory.source_records), "revision_ids": [rev_id]}
+    sm_path = tmp_path / "source_manifest.json"
+    sm_bytes = _canonical_manifest_bytes(sm_doc)
+    sm_path.write_bytes(sm_bytes)
+    sm_digest = hashlib.sha256(sm_bytes).hexdigest()
+
+    v1_entry = SourceManifestEntry(
+        revision_id=rev_id,
+        content_id="content-v1-1",
+        source_path=media_path,
+        source_sha256=media_sha,
+        selected_stream_index=0,
+        selection_source="unique_probe",
+        inventory_digest=inventory.inventory_digest,
+        policy_decision_ref=decision.policy_decision_id,
+        custody_state="PRESERVED",
+        inventory_artifact_id=opaque_id("artifact", {"type": "source_manifest.json", "digest": sm_digest}),
+        inventory_payload_digest=sm_digest,
+        occurrence_id=None,
+        occurrence_identity_state="NOT_RECORDED_IN_V1_MANIFEST",
+    )
+    manifest_body = _manifest_body((v1_entry,))
+    manifest_digest = hashlib.sha256(_canonical_manifest_bytes(manifest_body)).hexdigest()
+    manifest = MultiSourceManifest((v1_entry,), manifest_digest)
+
+    index_root = tmp_path / "index"
+    index_root.mkdir()
+    context = SimpleNamespace(
+        index_root=index_root,
+        manifest=manifest,
+        inventory_payloads=(inventory,),
+        source_manifest_paths=(sm_path,),
+        allowed_inventory_root=tmp_path,
+        preview_cache_root=None,
+        engine=SimpleNamespace(build_generation_spec=lambda _s: SimpleNamespace(generation_id="gen-1", space_id="space-1")),
+        semantic_space=object(),
+    )
+    workspace = DesktopWorkspace(context, tmp_path / "collections.sqlite3")
+    workspace._index_binding = lambda: {
+        "manifest_digest": manifest_digest,
+        "generation_id": "gen-1",
+        "space_id": "space-1",
+    }
+    try:
+        lib = workspace.library(limit=50, offset=0)
+        assert lib["sources"][0]["occurrence_id"] == occ_id
+        assert lib["sources"][0]["occurrence_identity_state"] == "VERIFIED"
+
+        cat = workspace.media_catalog(filter={}, limit=50, offset=0)
+        assert cat["items"][0]["identity_state"] == "VERIFIED"
+        assert cat["items"][0]["index_state"] == "INDEXED"
+        assert cat["items"][0]["source_key"] is not None
+        assert cat["items"][0]["source_key"]["occurrence_id"] == occ_id
+
+        summary = workspace.media_catalog_summary()
+        assert summary["index_counts"] == {"INDEXED": 1}
+
+        sk = SourceKey.from_dict(cat["items"][0]["source_key"])
+        meta = workspace.media_source_metadata(sk)
+        assert meta["occurrence_identity_state"] == "VERIFIED"
+        assert meta["index_evidence_state"] == "INDEXED"
+        assert meta["source_bytes_read"] is False
+    finally:
+        workspace.close()
+
+
+def test_d11_over_50_row_paging_filter_clear_and_missing_index_vs_zero_state(tmp_path):
+    from vip_fvs.desktop_workspace import DesktopWorkspace
+
+    # 1. >50-row (105-entry) paging and filter -> clear round-trip
+    context_105 = make_context(105)
+    page1 = project_media_catalog(
+        context_105, metadata_lookup=lookup_for, preview_summary=empty_preview_summary,
+        filter={}, limit=50, offset=0,
+    )
+    page2 = project_media_catalog(
+        context_105, metadata_lookup=lookup_for, preview_summary=empty_preview_summary,
+        filter={}, limit=50, offset=page1["next_offset"],
+    )
+    page3 = project_media_catalog(
+        context_105, metadata_lookup=lookup_for, preview_summary=empty_preview_summary,
+        filter={}, limit=50, offset=page2["next_offset"],
+    )
+    assert page1["declared_count"] == 105 and page1["next_offset"] == 50 and len(page1["items"]) == 50
+    assert page2["next_offset"] == 100 and len(page2["items"]) == 50
+    assert page3["next_offset"] is None and len(page3["items"]) == 5
+    all_labels = [item["label"] for p in (page1, page2, page3) for item in p["items"]]
+    assert len(all_labels) == 105 and len(set(all_labels)) == 105
+
+    filtered = project_media_catalog(
+        context_105, metadata_lookup=lookup_for, preview_summary=empty_preview_summary,
+        filter={"index_state": "UNKNOWN"}, limit=50, offset=0,
+    )
+    assert filtered["filtered_count"] == 5 and filtered["next_offset"] is None
+    cleared = project_media_catalog(
+        context_105, metadata_lookup=lookup_for, preview_summary=empty_preview_summary,
+        filter={}, limit=50, offset=0,
+    )
+    assert cleared["filtered_count"] == 105 and cleared["next_offset"] == 50
+
+    # 2. Missing index vs zero-source manifest in DesktopWorkspace
+    zero_ctx = make_context(0)
+    zero_ctx.index_root = tmp_path / "idx-zero"
+    zero_ctx.index_root.mkdir()
+    zero_ws = DesktopWorkspace(zero_ctx, tmp_path / "col-zero.sqlite3")
+    try:
+        zero_cat = zero_ws.media_catalog(filter={}, limit=50, offset=0)
+        assert zero_cat["declared_count"] == 0
+        assert zero_cat["index_counts"] == {}
+        assert zero_ws.index_manager()["index_evidence_state"] == "NOT_VERIFIED"
+        assert zero_ws.index_manager()["source_count"] == 0
+    finally:
+        zero_ws.close()
+
+    missing_idx_ctx = make_context(3)
+    for idx, entry in enumerate(missing_idx_ctx.manifest.entries):
+        entry.source_path = tmp_path / f"source_{idx}.mp4"
+    missing_idx_ctx.index_root = tmp_path / "idx-missing"
+    missing_idx_ctx.index_root.mkdir()
+    missing_ws = DesktopWorkspace(missing_idx_ctx, tmp_path / "col-missing.sqlite3")
+    try:
+        missing_cat = missing_ws.media_catalog(filter={}, limit=50, offset=0)
+        assert missing_cat["declared_count"] == 3
+        assert missing_cat["index_counts"] == {"UNVERIFIED": 3}
+        mgr = missing_ws.index_manager()
+        assert mgr["source_count"] == 3
+        assert mgr["index_evidence_state"] == "NOT_VERIFIED"
+    finally:
+        missing_ws.close()

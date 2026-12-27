@@ -1,5 +1,8 @@
+import os
 import socket
 import secrets
+import stat
+import tempfile
 import threading
 import time
 import uuid
@@ -198,8 +201,23 @@ def test_connection_disconnect_cancels_only_that_connection_for_same_logical_cli
     finally: guardian.release.set(); scheduler.close()
 
 
-def test_unix_endpoint_serves_independent_request_and_refuses_second_owner(tmp_path):
-    guardian=FakeGuardian(); path=tmp_path/"controller.sock"
+@pytest.fixture
+def short_socket_dir(tmp_path: Path):
+    if len(str(tmp_path / "simultaneous-owner.sock").encode("utf-8")) <= 95:
+        yield tmp_path
+        return
+    base = Path("/private/tmp") if Path("/private/tmp").is_dir() else Path(tempfile.gettempdir())
+    with tempfile.TemporaryDirectory(dir=str(base), prefix="vip-sock-") as td:
+        sock_dir = Path(td)
+        os.chmod(sock_dir, 0o700)
+        info = sock_dir.lstat()
+        assert stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode)
+        assert info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700
+        yield sock_dir
+
+
+def test_unix_endpoint_serves_independent_request_and_refuses_second_owner(short_socket_dir):
+    guardian=FakeGuardian(); path=short_socket_dir/"controller.sock"
     controller=PersonalModelController(path,guardian,RELEASE)
     try:
         assert path.exists()
@@ -218,12 +236,12 @@ def test_unix_endpoint_serves_independent_request_and_refuses_second_owner(tmp_p
     assert not path.exists()
 
 
-def test_simultaneous_controller_startup_on_one_endpoint_admits_exactly_one_owner(tmp_path):
+def test_simultaneous_controller_startup_on_one_endpoint_admits_exactly_one_owner(short_socket_dir):
     from vip_fvs.personal_model_guardian import WorkerGuardian
 
-    path=tmp_path/"simultaneous-owner.sock"
-    marker=tmp_path/"worker.pid"
-    guardian=WorkerGuardian(tmp_path/"one-owner.lock",_single_owner_worker,(str(marker),))
+    path=short_socket_dir/"simultaneous-owner.sock"
+    marker=short_socket_dir/"worker.pid"
+    guardian=WorkerGuardian(short_socket_dir/"one-owner.lock",_single_owner_worker,(str(marker),))
     barrier=threading.Barrier(3)
     def start_controller():
         barrier.wait(timeout=2)
@@ -258,7 +276,7 @@ def test_simultaneous_controller_startup_on_one_endpoint_admits_exactly_one_owne
         guardian.close()
 
 
-def test_guardian_loss_during_shared_request_fails_closed_until_orphan_releases_lock(tmp_path):
+def test_guardian_loss_during_shared_request_fails_closed_until_orphan_releases_lock(tmp_path, short_socket_dir):
     import os
     from concurrent.futures import ThreadPoolExecutor
     from vip_fvs.personal_model_client import PersonalModelExecutionClient, PersonalModelExecutionError
@@ -278,13 +296,15 @@ def test_guardian_loss_during_shared_request_fails_closed_until_orphan_releases_
     active=tmp_path/"inference-active"
     release=tmp_path/"release-orphan"
     pid_path=tmp_path/"worker.pid"
-    socket_path=tmp_path/"guardian-loss.sock"
+    socket_path=short_socket_dir/"guardian-loss.sock"
     guardian=WorkerGuardian(lock,_orphan_until_release_worker,
                             (str(active),str(release),str(pid_path)))
-    controller=PersonalModelController(socket_path,guardian,RELEASE)
-    client=PersonalModelExecutionClient(socket_path,RELEASE,client_id="desktop")
+    controller=None
+    client=None
     worker_pid=None
     try:
+        controller=PersonalModelController(socket_path,guardian,RELEASE)
+        client=PersonalModelExecutionClient(socket_path,RELEASE,client_id="desktop")
         with ThreadPoolExecutor(max_workers=1) as pool:
             future=pool.submit(client.embed_texts,("generated-block",),timeout=5)
             deadline=time.monotonic()+3
@@ -330,11 +350,15 @@ def test_guardian_loss_during_shared_request_fails_closed_until_orphan_releases_
                 replacement.close()
     finally:
         release.touch()
-        client.close(); controller.close(); guardian.close()
+        if client is not None:
+            client.close()
+        if controller is not None:
+            controller.close()
+        guardian.close()
 
 
-def test_unix_disconnect_is_scoped_to_socket_not_shared_client_id(tmp_path):
-    guardian=FakeGuardian(); path=tmp_path/"shared-client.sock"
+def test_unix_disconnect_is_scoped_to_socket_not_shared_client_id(short_socket_dir):
+    guardian=FakeGuardian(); path=short_socket_dir/"shared-client.sock"
     controller=PersonalModelController(path,guardian,RELEASE)
     first=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
     sibling=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
@@ -357,8 +381,8 @@ def test_unix_disconnect_is_scoped_to_socket_not_shared_client_id(tmp_path):
         first.close(); sibling.close(); controller.close()
 
 
-def test_unix_same_client_id_cross_socket_cancel_requires_request_capability(tmp_path):
-    guardian=FakeGuardian(); path=tmp_path/"cancel-capability.sock"
+def test_unix_same_client_id_cross_socket_cancel_requires_request_capability(short_socket_dir):
+    guardian=FakeGuardian(); path=short_socket_dir/"cancel-capability.sock"
     controller=PersonalModelController(path,guardian,RELEASE)
     owner=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
     other=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
@@ -413,7 +437,7 @@ def test_cancel_missing_target_has_correlated_refusal():
     finally: scheduler.close()
 
 
-def test_bind_success_then_listen_failure_removes_only_created_socket(tmp_path,monkeypatch):
+def test_bind_success_then_listen_failure_removes_only_created_socket(short_socket_dir,monkeypatch):
     import vip_fvs.personal_model_controller as module
     original=module.socket.socket
     class ListenFailureSocket:
@@ -423,15 +447,15 @@ def test_bind_success_then_listen_failure_removes_only_created_socket(tmp_path,m
         def close(self): self.inner.close()
         def __getattr__(self,name): return getattr(self.inner,name)
     monkeypatch.setattr(module.socket,"socket",ListenFailureSocket)
-    path=tmp_path/"failed.sock"
+    path=short_socket_dir/"failed.sock"
     try: PersonalModelController(path,FakeGuardian(),RELEASE)
     except OSError: pass
     else: assert False,"injected listen failure should propagate"
     assert not path.exists()
 
 
-def test_shutdown_timeout_still_unblocks_idle_client_and_removes_endpoint(tmp_path):
-    guardian=FakeGuardian(); path=tmp_path/"shutdown.sock"
+def test_shutdown_timeout_still_unblocks_idle_client_and_removes_endpoint(short_socket_dir):
+    guardian=FakeGuardian(); path=short_socket_dir/"shutdown.sock"
     controller=PersonalModelController(path,guardian,RELEASE)
     client=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); client.connect(str(path))
     req=request("desktop",text="block"); client.sendall(encode_frame(req.to_wire()))
@@ -553,17 +577,17 @@ def test_controller_restart_does_not_restore_stale_request_cancellation_authorit
     finally: guardian.release.set(); restarted.close()
 
 
-def test_controller_close_preserves_replaced_endpoint(tmp_path):
-    path = tmp_path / "owner.sock"
+def test_controller_close_preserves_replaced_endpoint(short_socket_dir):
+    path = short_socket_dir / "owner.sock"
     controller = PersonalModelController(path, FakeGuardian(), RELEASE)
-    path.rename(tmp_path / "old.sock")
+    path.rename(short_socket_dir / "old.sock")
     path.write_bytes(b"replacement")
     controller.close()
     assert path.read_bytes() == b"replacement"
 
 
-def test_finished_connection_threads_are_released(tmp_path):
-    path = tmp_path / "owner.sock"
+def test_finished_connection_threads_are_released(short_socket_dir):
+    path = short_socket_dir / "owner.sock"
     controller = PersonalModelController(path, FakeGuardian(), RELEASE)
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
@@ -620,20 +644,66 @@ def test_production_queue_pressure_across_clients_and_cancel():
         scheduler.close()
 
 
-def test_atomic_socket_publication_and_second_owner_refusal(tmp_path):
+def test_atomic_socket_publication_and_second_owner_refusal(short_socket_dir):
     import stat
-    path = tmp_path / "atomic.sock"
+    path = short_socket_dir / "atomic.sock"
     guardian = FakeGuardian()
     controller = PersonalModelController(path, guardian, RELEASE)
     try:
         assert path.exists()
         assert stat.S_IMODE(path.lstat().st_mode) == 0o600
-        leftovers = [p.name for p in tmp_path.iterdir() if p.name.startswith(".o")]
+        leftovers = [p.name for p in short_socket_dir.iterdir() if p.name.startswith(".o")]
         assert leftovers == []
         with pytest.raises(FileExistsError, match="SOCKET_PATH_ALREADY_EXISTS"):
             PersonalModelController(path, guardian, RELEASE)
     finally:
         controller.close()
+    assert not path.exists()
+
+
+def test_controller_publishes_endpoint_near_103b_limit_via_private_short_tmp_sock(short_socket_dir):
+    # Create a nested 0o700 directory so `parent / ".oXXXX"` exceeds 103 bytes
+    # while `socket_path` itself stays <= 103 bytes for AF_UNIX connect.
+    parent = short_socket_dir
+    pad_len = max(1, 97 - len(str(parent).encode("utf-8")) - 1)
+    nested = parent / ("d" * pad_len)
+    nested.mkdir(mode=0o700)
+    path = nested / "s"
+    assert len(str(path).encode("utf-8")) <= 103
+    assert len(str(nested / ".o1234").encode("utf-8")) > 103
+
+    controller = PersonalModelController(path, FakeGuardian(), RELEASE)
+    try:
+        assert path.exists()
+        assert stat.S_IMODE(path.lstat().st_mode) == 0o600
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.connect(str(path))
+            req = request("desktop", text="near-limit")
+            client.sendall(encode_frame(req.to_wire()))
+            resp = read_frame(client, timeout=2)
+            assert resp["request_id"] == req.request_id
+            assert resp["status"] == "OK"
+    finally:
+        controller.close()
+    assert not path.exists()
+
+
+def test_controller_raises_socket_tmp_path_too_long_on_exdev_fallback(short_socket_dir, monkeypatch):
+    import errno
+    import vip_fvs.personal_model_controller as module
+
+    parent = short_socket_dir
+    pad_len = max(1, 97 - len(str(parent).encode("utf-8")) - 1)
+    nested = parent / ("x" * pad_len)
+    nested.mkdir(mode=0o700)
+    path = nested / "s"
+
+    def fail_exdev(src, dst):
+        raise OSError(errno.EXDEV, "Cross-device link")
+
+    monkeypatch.setattr(module.os, "link", fail_exdev)
+    with pytest.raises(ValueError, match="SOCKET_TMP_PATH_TOO_LONG"):
+        PersonalModelController(path, FakeGuardian(), RELEASE)
     assert not path.exists()
 
 
