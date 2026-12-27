@@ -240,6 +240,171 @@ def validate_manifest_closure(candidate: dict[str, object]) -> None:
         visit(artifact_type)
 
 
+UNIMPLEMENTED_FLAGS = (
+    "--sampling",
+    "--target-conservation",
+    "--selected-stream",
+    "--representations",
+    "--ranking",
+    "--determinism",
+    "--metrics",
+    "--decision-precedence",
+    "--retention",
+    "--rollback",
+    "--invalidation",
+)
+EXPECTED_SYNTHETIC_FIXTURE_IDS = (
+    "cfr_4s",
+    "vfr_nonunit",
+    "vfr_negative",
+    "duplicate_pts",
+    "missing_pts",
+    "tie_oracle",
+    "boundary_end",
+)
+SECRET_PATTERN = re.compile(
+    r"AIza[0-9A-Za-z_-]{20,}"
+    r"|AKIA[0-9A-Z]{16}"
+    r"|github_pat_[A-Za-z0-9_]{20,}"
+    r"|(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}"
+    r"|BEGIN( [A-Z]+)? PRIVATE KEY"
+)
+_STATIC_CHECK_FLAGS = (
+    "repeatability",
+    "repeat_comparison_closure",
+    "synthetic_only",
+    "deny_network",
+    "secrets",
+    "redaction",
+    "prohibited_artifacts",
+    "no_provider",
+)
+
+
+_ALLOWED_GOLDEN_POLICY_REL = Path("golden/policy.json")
+
+
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[1]
+
+
+def _requested_unimplemented_flags(args: argparse.Namespace) -> list[str]:
+    return [
+        flag for flag in UNIMPLEMENTED_FLAGS
+        if getattr(args, flag[2:].replace("-", "_"), False)
+    ]
+
+
+def _validate_catalog_entries(catalog: object) -> list[str]:
+    fixtures = catalog.get("fixtures") if isinstance(catalog, dict) else None
+    if not isinstance(fixtures, list):
+        return ["synthetic fixture catalog must contain a 'fixtures' list"]
+    ids = [item.get("id") for item in fixtures if isinstance(item, dict)]
+    if len(ids) != len(fixtures) or tuple(ids) != EXPECTED_SYNTHETIC_FIXTURE_IDS:
+        return [
+            f"synthetic fixture catalog must contain the exact 7 expected fixtures, got {len(fixtures)}"
+        ]
+    return []
+
+
+def _has_forbidden_policy_json(fixtures_dir: Path) -> bool:
+    for path in fixtures_dir.rglob("policy.json"):
+        if path.is_file() and path.relative_to(fixtures_dir) != _ALLOWED_GOLDEN_POLICY_REL:
+            return True
+    return False
+
+
+def validate_synthetic_fixtures(root: Path) -> list[str]:
+    fixtures_dir = root / "tests/gate0/fixtures"
+    catalog_path = fixtures_dir / "catalog.json"
+    if not catalog_path.is_file():
+        return ["synthetic fixture catalog missing: tests/gate0/fixtures/catalog.json"]
+    try:
+        catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError, json.JSONDecodeError) as exc:
+        return [f"synthetic fixture catalog invalid JSON: {exc}"]
+    entry_errors = _validate_catalog_entries(catalog)
+    if entry_errors:
+        return entry_errors
+    if _has_forbidden_policy_json(fixtures_dir):
+        return ["forbidden policy.json found under tests/gate0/fixtures/"]
+    return []
+
+
+def check_tracked_secrets(root: Path) -> list[str]:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "ls-files"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return [f"git ls-files failed: {exc}"]
+    if proc.returncode != 0:
+        detail = proc.stderr.strip() or f"exit code {proc.returncode}"
+        return [f"git ls-files failed ({proc.returncode}): {detail}"]
+    for rel_path in proc.stdout.splitlines():
+        candidate = root / rel_path
+        if candidate.is_file() and SECRET_PATTERN.search(candidate.read_text(encoding="utf-8", errors="ignore")):
+            return ["tracked secret pattern found"]
+    return []
+
+
+def _check_repeatability_fixture(root: Path) -> list[str]:
+    replay = root / "tests/gate0/fixtures/golden/replay.json"
+    try:
+        data = json.loads(replay.read_text(encoding="utf-8"))
+        expected = data.get("frozen_input_digest")
+        if expected and expected != frozen_input_digest(data["mode"], data):
+            return ["replay fixture digest mismatch"]
+    except (OSError, ValueError, json.JSONDecodeError, KeyError) as exc:
+        return [f"repeatability fixture unavailable: {exc}"]
+    return []
+
+
+def _check_deny_network(root: Path) -> list[str]:
+    launcher = (root / "scripts/gate0-run.sh").read_text(encoding="utf-8")
+    if "--unshare-net" not in launcher or "--die-with-parent" not in launcher:
+        return ["launcher lacks bwrap no-network boundary"]
+    return []
+
+
+def _check_no_provider(root: Path) -> list[str]:
+    py_files = [path for path in (root / "src/gate0").rglob("*.py") if path.name != "egress.py"]
+    if not py_files:
+        return []
+    text = "\n".join(path.read_text(encoding="utf-8") for path in py_files)
+    if re.search(r"requests\.|urllib\.request|boto3|google\.generativeai", text):
+        return ["provider/network call surface found"]
+    return []
+
+
+def _check_prohibited_artifacts(root: Path) -> list[str]:
+    prohibited = (root / "models", root / "vectors", root / "indexes", root / "runtime_artifacts")
+    if any(path.exists() for path in prohibited):
+        return ["prohibited runtime artifact directory present"]
+    return []
+
+
+def _run_static_checks(args: argparse.Namespace, root: Path) -> list[str]:
+    # Static/synthetic checks report evidence from checked-in files only;
+    # they never claim real-media/model feasibility.
+    checks = (
+        (args.repeatability or args.repeat_comparison_closure, _check_repeatability_fixture),
+        (args.synthetic_only, validate_synthetic_fixtures),
+        (args.deny_network, _check_deny_network),
+        (args.no_provider, _check_no_provider),
+        (args.secrets or args.redaction, check_tracked_secrets),
+        (args.prohibited_artifacts, _check_prohibited_artifacts),
+    )
+    failures: list[str] = []
+    for enabled, check in checks:
+        if enabled:
+            failures.extend(check(root))
+    return failures
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", action="store_true")
@@ -266,55 +431,27 @@ def main(argv: list[str] | None = None) -> int:
         "rollback", "invalidation", "manifest_closure"))
     if extra or not requested:
         parser.error("provide --config --digests or a T01 verifier check")
+    unimplemented = _requested_unimplemented_flags(args)
+    if unimplemented:
+        for flag in unimplemented:
+            print(f"VERIFY_NOT_IMPLEMENTED: {flag} has no verifier implementation", file=sys.stderr)
+        return 30
     semantic_requested = (args.schemas or args.foreign_keys or args.manifest_closure
                           or args.artifact_count is not None or args.schema_payloads)
-    if any(getattr(args, name, False) for name in ("repeatability", "repeat_comparison_closure", "synthetic_only", "deny_network", "secrets", "redaction", "prohibited_artifacts", "no_provider", "sampling", "target_conservation", "selected_stream", "representations", "ranking", "determinism", "metrics", "decision_precedence", "retention", "rollback", "invalidation", "manifest_closure")):
-        root = Path(__file__).resolve().parents[1]
-        failures = []
-        # Static/synthetic checks report evidence from checked-in files only;
-        # they never claim real-media/model feasibility.
-        if args.repeatability or args.repeat_comparison_closure:
-            replay = root / "tests/gate0/fixtures/golden/replay.json"
-            try:
-                data = json.loads(replay.read_text(encoding="utf-8"))
-                if data.get("frozen_input_digest") and data["frozen_input_digest"] != frozen_input_digest(data["mode"], data):
-                    failures.append("replay fixture digest mismatch")
-            except (OSError, ValueError, json.JSONDecodeError, KeyError) as exc:
-                failures.append(f"repeatability fixture unavailable: {exc}")
-        if args.deny_network:
-            launcher = (root / "scripts/gate0-run.sh").read_text(encoding="utf-8")
-            if "--unshare-net" not in launcher or "--die-with-parent" not in launcher:
-                failures.append("launcher lacks bwrap no-network boundary")
-        if args.no_provider and list((root / "src/gate0").rglob("*.py")):
-            text = "\n".join(path.read_text(encoding="utf-8") for path in (root / "src/gate0").rglob("*.py") if path.name != "egress.py")
-            if re.search(r"requests\.|urllib\.request|boto3|google\.generativeai", text):
-                failures.append("provider/network call surface found")
-        if args.secrets or args.redaction:
-            tracked = subprocess.run(["git", "-C", str(root), "ls-files"], capture_output=True, text=True, check=False).stdout.splitlines()
-            secret_pattern = re.compile(r"AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|BEGIN( [A-Z]+)? PRIVATE KEY")
-            if any(secret_pattern.search((root / path).read_text(encoding="utf-8", errors="ignore")) for path in tracked if (root / path).is_file()):
-                failures.append("tracked secret pattern found")
-        if args.prohibited_artifacts:
-            prohibited = [root / "models", root / "vectors", root / "indexes", root / "runtime_artifacts"]
-            if any(path.exists() for path in prohibited):
-                failures.append("prohibited runtime artifact directory present")
+    if any(getattr(args, name, False) for name in _STATIC_CHECK_FLAGS):
+        root = _repo_root()
+        failures = _run_static_checks(args, root)
         if failures:
             for failure in failures:
                 print(f"VERIFY_INVALID: {failure}", file=sys.stderr)
             return 30
-        if args.repeatability:
-            print("repeatability=PASS")
-        if args.repeat_comparison_closure:
-            print("repeat_comparison_closure=PASS")
-        if args.synthetic_only:
-            print("synthetic_only=PASS")
-        for name in ("deny_network", "secrets", "redaction", "prohibited_artifacts", "no_provider"):
+        for name in _STATIC_CHECK_FLAGS:
             if getattr(args, name):
                 print(f"{name}=PASS")
         if not semantic_requested:
             return 0
     if semantic_requested:
-        root = Path(__file__).resolve().parents[1]
+        root = _repo_root()
         try:
             registry = json.loads((root / "schemas/gate0/registry.json").read_text(encoding="utf-8"))
             artifacts = tuple(registry["artifacts"])

@@ -756,6 +756,11 @@
       "shard": "adversarial-and-scripts"
     },
     {
+      "test_path": "tests/scripts/test_verify_gate0.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
       "test_path": "tests/scripts/test_verify_remaining_work_atlas.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
