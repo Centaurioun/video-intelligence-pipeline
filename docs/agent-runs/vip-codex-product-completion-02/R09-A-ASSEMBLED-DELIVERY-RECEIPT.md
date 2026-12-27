@@ -10,10 +10,10 @@
 
 The R06 native Workspace/MCP receipt evaluated commit `38b2e5b71f5f95cff3d850cf1c9b81d08d88b29b` (tree `89b5717d75b96626d2c55eb422347abd1e543fc0`). That commit is an ancestor of this R09-A source. R06 records controller-reported native observations accepted by RUL-012 for its bounded generated slice. This R09-A work did not repeat that GUI journey.
 
-Current-candidate headless checks were run from this worktree with the existing Python 3.13 project environment at `/Users/yusuf/Repos/video-intelligence-pipeline/.venv`, and `PYTHONPATH=src:experiments` resolving imports to this worktree. The exact command was:
+Current-candidate headless checks were run from this worktree with an existing compatible Python 3.13 project virtual environment and `PYTHONPATH=src:experiments` resolving imports to this worktree. The local interpreter path is withheld. The redacted command was:
 
 ```text
-PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/integration/test_vip_runtime_packaging_rehearsal.py tests/vip_fvs/integration/test_personal_local_bridge.py::test_bridge_close_closes_all_owned_sessions_after_workspace_failure tests/vip_fvs/integration/test_mcp_server.py::test_startup_refusal_and_clean_eof_shutdown
+PYTHONPATH=src:experiments <project-venv-python> -m pytest -q tests/vip_fvs/integration/test_vip_runtime_packaging_rehearsal.py tests/vip_fvs/integration/test_personal_local_bridge.py::test_bridge_close_closes_all_owned_sessions_after_workspace_failure tests/vip_fvs/integration/test_mcp_server.py::test_startup_refusal_and_clean_eof_shutdown
 ```
 
 Result: **5 passed in 16.67s**. The packaging module contains three tests; the other two cases exercise Bridge close behavior and MCP refusal/EOF shutdown. A first attempt with system Python 3.14 could not import `pytest`. A retry with the existing project environment but without the required `PYTHONPATH` failed collection (`vip_fvs` not found). The final command above supplied the repository's documented import path and passed. These failures were environment/collection setup issues, not behavioral RED results.
