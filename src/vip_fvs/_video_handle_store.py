@@ -215,6 +215,25 @@ def close_session_resources(context: Any, connection: Any) -> None:
         connection.close()
 
 
+def _format_session_error_code(exc: BaseException) -> str:
+    code = str(exc).partition(":")[0]
+    if not code:
+        return "LOCAL_V2_SESSION_FAILED"
+    if len(code) > 120:
+        return "LOCAL_V2_SESSION_FAILED"
+    if not code.replace("_", "").replace("-", "").isalnum():
+        return "LOCAL_V2_SESSION_FAILED"
+    return code
+
+
+def send_session_error(connection: Any, exc: BaseException) -> None:
+    """Best-effort send a sanitized session error code over the child IPC connection."""
+    try:
+        connection.send({"kind": "error", "code": _format_session_error_code(exc)})
+    except (BrokenPipeError, OSError):
+        pass
+
+
 def _safe_close_one(handle: Any) -> BaseException | None:
     close_fn = getattr(handle, "close", None)
     if not callable(close_fn):

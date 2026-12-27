@@ -10,11 +10,14 @@ import numpy as np
 _SCORE_CHUNK_ROWS = 4096
 
 
-def _validate_query_array(query_vector: np.ndarray, dimension: int) -> np.ndarray:
+def _require_query_ndarray(query_vector: np.ndarray, dimension: int) -> None:
     if not isinstance(query_vector, np.ndarray):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     if query_vector.shape != (dimension,):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+
+
+def _require_finite_float32(query_vector: np.ndarray) -> np.ndarray:
     if query_vector.dtype != np.dtype("float32"):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     if not np.isfinite(query_vector).all():
@@ -22,35 +25,59 @@ def _validate_query_array(query_vector: np.ndarray, dimension: int) -> np.ndarra
     return query_vector.astype(np.float64, copy=False)
 
 
-def _validate_query_norm(query64: np.ndarray, tolerance: float) -> np.ndarray:
-    query_norm = float(np.linalg.norm(query64))
-    if not math.isfinite(query_norm) or query_norm == 0.0:
-        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
-    if abs(query_norm - 1.0) > tolerance:
-        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
-    return query64
+def _validate_unit_norm(vector64: np.ndarray, tolerance: float, error_code: str) -> None:
+    norm = float(np.linalg.norm(vector64))
+    if not math.isfinite(norm):
+        raise ValueError(error_code)
+    if norm == 0.0:
+        raise ValueError(error_code)
+    if abs(norm - 1.0) > tolerance:
+        raise ValueError(error_code)
 
 
 def validate_query_vector_f64(
     query_vector: np.ndarray, dimension: int, tolerance: float,
 ) -> np.ndarray:
     """Validate float32 unit-normalized query vector and return float64 view."""
-    query64 = _validate_query_array(query_vector, dimension)
-    return _validate_query_norm(query64, tolerance)
+    _require_query_ndarray(query_vector, dimension)
+    query64 = _require_finite_float32(query_vector)
+    _validate_unit_norm(query64, tolerance, "VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    return query64
 
 
-def _validate_profile_and_top_k(profile: Any, top_k: int) -> None:
+def validate_reference_embedding(
+    embedding: Any, dimension: int, tolerance: float,
+) -> np.ndarray:
+    """Validate a prepared reference query embedding as a unit-normalized float32 vector."""
+    query_vector = np.asarray(embedding, dtype=np.float32)
+    if query_vector.shape != (dimension,):
+        raise ValueError("REFERENCE_EMBEDDING_DIM_INVALID")
+    if not np.isfinite(query_vector).all():
+        raise ValueError("REFERENCE_EMBEDDING_DIM_INVALID")
+    vector64 = query_vector.astype(np.float64, copy=False)
+    _validate_unit_norm(vector64, tolerance, "REFERENCE_EMBEDDING_UNNORMALIZED")
+    return query_vector
+
+
+def _validate_profile(profile: Any) -> None:
     from .local_semantic import RealEG2Profile, SyntheticEG2Profile
 
     if not isinstance(profile, (SyntheticEG2Profile, RealEG2Profile)):
         raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
-    if type(top_k) is not int or top_k <= 0:
+
+
+def _validate_top_k(top_k: int) -> None:
+    if type(top_k) is not int:
+        raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
+    if top_k <= 0:
         raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
 
 
 def _validated_handle_matrix(handle: Any, dimension: int) -> np.ndarray:
     matrix = handle.vector_matrix
-    if matrix.ndim != 2 or matrix.shape[1] != dimension:
+    if matrix.ndim != 2:
+        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    if matrix.shape[1] != dimension:
         raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
     return matrix
 
@@ -133,7 +160,8 @@ def score_video_window_handle(
     handle: Any, query_vector: np.ndarray, profile: Any, top_k: int,
 ) -> tuple[Any, ...]:
     """Score mmap vectors in float64 and lazily hydrate only top-K cohort metadata."""
-    _validate_profile_and_top_k(profile, top_k)
+    _validate_profile(profile)
+    _validate_top_k(top_k)
     query64 = validate_query_vector_f64(
         query_vector, profile.dimension, profile.normalization_tolerance,
     )

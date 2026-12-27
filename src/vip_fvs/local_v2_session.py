@@ -27,6 +27,7 @@ from ._video_handle_store import (
     bind_optional_handle_store,
     close_session_resources,
     read_or_acquire_ordinary_v2,
+    send_session_error,
 )
 
 
@@ -129,13 +130,7 @@ def _serve_child(connection: Connection, startup: _ChildStartup) -> None:
     except EOFError:
         return
     except BaseException as exc:
-        try:
-            code = str(exc).partition(":")[0]
-            if not code or len(code) > 120 or not code.replace("_", "").replace("-", "").isalnum():
-                code = "LOCAL_V2_SESSION_FAILED"
-            connection.send({"kind": "error", "code": code})
-        except (BrokenPipeError, OSError):
-            pass
+        send_session_error(connection, exc)
     finally:
         try:
             close_session_resources(context, connection)

@@ -1,22 +1,24 @@
-"""Handle-returning admitted video revision openers (re-exported by video_persistence)."""
+"""Handle-returning and legacy snapshot admitted video revision openers."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
-from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping
 
+from ._video_artifact_capture import (
+    SnapshotVerificationInputs,
+    capture_admitted_video_artifacts,
+    ensure_admitted_artifacts_unchanged,
+    resolve_seal_artifact_metrics,
+    resolve_snapshot_verification_inputs,
+)
 from ._video_revision_handle import (
     AdmittedVideoRevisionHandle,
-    CapturedAdmittedArtifacts,
     HandleInitPayload,
     _ADMITTED_VIDEO_HANDLE_SEAL,
-    _safe_close_resource,
-    capture_admitted_video_artifacts,
-    map_vectors_readonly,
-    validate_vectors_chunked,
 )
+from ._video_vector_validation import validate_committed_vectors_source
 
 _ORDINARY_V2_REQUIRED_KWARGS = frozenset({
     "commitment",
@@ -45,20 +47,25 @@ def open_verified_video_revision_handle(
 ) -> AdmittedVideoRevisionHandle:
     """Open a streaming-verified, fd-pinned, mmap-backed handle under shared WriterLock."""
     from .storage import WriterLock
-    from . import video_persistence as vp
 
     with WriterLock.existing_shared(paths.lock):
         captured = capture_admitted_video_artifacts(paths)
-        transferred = False
-        try:
-            init = _verify_and_build_init_payload(paths, expected_trust, captured, flags)
-            captured.database_fd = None
-            captured.vectors_fd = None
-            transferred = True
-            return AdmittedVideoRevisionHandle(init, _seal=_ADMITTED_VIDEO_HANDLE_SEAL)
-        finally:
-            if not transferred:
-                captured.close()
+        return _build_handle_from_captured(paths, expected_trust, captured, flags)
+
+
+def _build_handle_from_captured(
+    paths: Any, expected_trust: Any, captured: Any, flags: HandleOpenFlags,
+) -> AdmittedVideoRevisionHandle:
+    transferred = False
+    try:
+        init = _verify_and_build_init_payload(paths, expected_trust, captured, flags)
+        captured.database_fd = None
+        captured.vectors_fd = None
+        transferred = True
+        return AdmittedVideoRevisionHandle(init, _seal=_ADMITTED_VIDEO_HANDLE_SEAL)
+    finally:
+        if not transferred:
+            captured.close()
 
 
 def _verify_and_build_init_payload(
@@ -99,6 +106,18 @@ def _verify_and_build_init_payload(
     )
 
 
+def _open_typed_handle(
+    paths: Any,
+    expected_trust: Any,
+    type_and_error: tuple[type, str],
+    flags: HandleOpenFlags,
+) -> AdmittedVideoRevisionHandle:
+    expected_type, error_code = type_and_error
+    if type(expected_trust) is not expected_type:
+        raise ValueError(error_code)
+    return open_verified_video_revision_handle(paths, expected_trust, flags)
+
+
 def open_provisional_real_eg2_video_revision_handle(
     paths: Any, expected_trust: Any,
 ) -> AdmittedVideoRevisionHandle:
@@ -129,10 +148,10 @@ def open_pilot_video_revision_handle(
     """Open a streaming-verified handle for a model-free pilot revision."""
     from .video_persistence import PilotAdmissionTrustExpectation
 
-    if type(expected_trust) is not PilotAdmissionTrustExpectation:
-        raise ValueError("VIDEO_PILOT_ADMISSION_TRUST_EXPECTATION_REQUIRED")
-    return open_verified_video_revision_handle(
-        paths, expected_trust, HandleOpenFlags(allow_pilot=True),
+    return _open_typed_handle(
+        paths, expected_trust,
+        (PilotAdmissionTrustExpectation, "VIDEO_PILOT_ADMISSION_TRUST_EXPECTATION_REQUIRED"),
+        HandleOpenFlags(allow_pilot=True),
     )
 
 
@@ -142,10 +161,10 @@ def open_actual_pilot_video_revision_handle(
     """Open a streaming-verified handle for an actual-pilot revision after authority revalidation."""
     from .video_persistence import ActualPilotAdmissionTrustExpectation
 
-    if type(expected_trust) is not ActualPilotAdmissionTrustExpectation:
-        raise ValueError("ACTUAL_PILOT_ADMISSION_TRUST_EXPECTATION_REQUIRED")
-    return open_verified_video_revision_handle(
-        paths, expected_trust, HandleOpenFlags(allow_actual_pilot=True),
+    return _open_typed_handle(
+        paths, expected_trust,
+        (ActualPilotAdmissionTrustExpectation, "ACTUAL_PILOT_ADMISSION_TRUST_EXPECTATION_REQUIRED"),
+        HandleOpenFlags(allow_actual_pilot=True),
     )
 
 
@@ -155,9 +174,41 @@ def open_personal_local_video_revision_handle(
     """Open a streaming-verified handle for a pinned personal-local revision."""
     from vip_fvs.personal_local_retrieval import PersonalLocalAdmissionTrustExpectation
 
-    if type(expected_trust) is not PersonalLocalAdmissionTrustExpectation:
-        raise ValueError("PERSONAL_LOCAL_ADMISSION_TRUST_EXPECTATION_REQUIRED")
-    return open_verified_video_revision_handle(paths, expected_trust, HandleOpenFlags())
+    return _open_typed_handle(
+        paths, expected_trust,
+        (PersonalLocalAdmissionTrustExpectation, "PERSONAL_LOCAL_ADMISSION_TRUST_EXPECTATION_REQUIRED"),
+        HandleOpenFlags(),
+    )
+
+
+def read_provisional_real_eg2_video_revision(paths: Any, expected_trust: Any) -> Any:
+    """Isolated qualification-only reader for provisional REAL_EG2 snapshots."""
+    with open_provisional_real_eg2_video_revision_handle(paths, expected_trust) as handle:
+        return handle.to_snapshot()
+
+
+def read_admitted_video_revision(paths: Any, expected_trust: Any) -> Any:
+    """Read an immutable snapshot from streaming-verified sealed payloads."""
+    with open_admitted_video_revision_handle(paths, expected_trust) as handle:
+        return handle.to_snapshot()
+
+
+def read_pilot_video_revision(paths: Any, expected_trust: Any) -> Any:
+    """Read a model-free pilot snapshot without granting ordinary admission."""
+    with open_pilot_video_revision_handle(paths, expected_trust) as handle:
+        return handle.to_snapshot()
+
+
+def read_actual_pilot_video_revision(paths: Any, expected_trust: Any) -> Any:
+    """Read actual-pilot output only after current operational authority revalidation."""
+    with open_actual_pilot_video_revision_handle(paths, expected_trust) as handle:
+        return handle.to_snapshot()
+
+
+def read_personal_local_video_revision(paths: Any, expected_trust: Any) -> Any:
+    """Read the pinned RC01 generation using local integrity anchors only."""
+    with open_personal_local_video_revision_handle(paths, expected_trust) as handle:
+        return handle.to_snapshot()
 
 
 def _extract_ordinary_v2_kwargs(kwargs: Mapping[str, object]) -> Mapping[str, object]:
@@ -193,18 +244,16 @@ def _validate_ordinary_v2_proofs(paths: Any, req: Mapping[str, object]) -> tuple
     from . import video_persistence as vp
 
     commitment = req["commitment"]
-    source_rights = req["source_rights"]
-    output_evidence = req["output_evidence"]
-    _require_verifier_proof_types(commitment, source_rights, output_evidence)
+    _require_verifier_proof_types(commitment, req["source_rights"], req["output_evidence"])
     rights = verify_ordinary_v2_source_rights(
-        source_rights.envelope_bytes, expected_sha256=commitment.source_rights_grant_sha256,
+        req["source_rights"].envelope_bytes, expected_sha256=commitment.source_rights_grant_sha256,
         expected_trust_config_sha256=commitment.source_rights_trust_config_sha256,
         expected_status_sha256=commitment.source_rights_trust_status_sha256,
         expected_scope=req["source_rights_expected_scope"], trust=req["source_rights_trust"],
         now_utc=req["now_utc"],
     )
     output = verify_ordinary_v2_output_attestation(
-        output_evidence.envelope_bytes, expected_sha256=commitment.output_attestation_sha256,
+        req["output_evidence"].envelope_bytes, expected_sha256=commitment.output_attestation_sha256,
         expected_trust_config_sha256=commitment.output_trust_config_sha256,
         expected_status_sha256=commitment.output_trust_status_sha256,
         expected_scope=req["output_expected_scope"], trust=req["output_trust"],
@@ -267,7 +316,9 @@ def _check_ordinary_v2_receipt_matches(receipt: Mapping[str, object], commitment
     from vip_fvs.ordinary_v2_admission import OrdinaryV2AdmissionDenied
 
     for field_name, expected_value in commitment.to_dict().items():
-        if field_name != "admission_receipt_sha256" and receipt.get(field_name) != expected_value:
+        if field_name == "admission_receipt_sha256":
+            continue
+        if receipt.get(field_name) != expected_value:
             raise OrdinaryV2AdmissionDenied("ordinary V2 receipt differs from independent commitment")
 
 
@@ -288,6 +339,19 @@ def open_admitted_ordinary_v2_video_revision_handle(
     except BaseException:
         handle.close()
         raise
+
+
+def read_admitted_ordinary_v2_video_revision(
+    paths: Any, **proof_kwargs: object,
+) -> tuple[Any, object]:
+    """Reverify independent proofs and return the authenticated V2 snapshot with its capability."""
+    req = _extract_ordinary_v2_kwargs(proof_kwargs)
+    rights, output, expected_trust = _validate_ordinary_v2_proofs(paths, req)
+    flags = HandleOpenFlags(allow_ordinary_v2=True)
+    with open_verified_video_revision_handle(paths, expected_trust, flags) as handle:
+        snapshot = handle.to_snapshot()
+    capability = _issue_ordinary_v2_capability(paths, snapshot, (req["commitment"], rights, output))
+    return snapshot, capability
 
 
 def _acquire_cached_ordinary_v2_handle(
@@ -311,128 +375,23 @@ def _acquire_cached_ordinary_v2_handle(
         raise
 
 
-def validate_committed_vectors_source(
-    vectors_path: Path,
-    source_pair: tuple[bytes | None, int | None],
-    expected_sha256s: Sequence[str],
-    dim_and_tol: tuple[int, float],
-) -> None:
-    """Validate committed vectors from payload bytes, pinned fd, or file path."""
-    vector_payload, vectors_fd = source_pair
-    dimension, tolerance = dim_and_tol
-    if vector_payload is not None:
-        validate_vectors_chunked(vector_payload, expected_sha256s, dimension, tolerance)
-        return
-    if vectors_fd is not None:
-        _validate_vectors_from_fd(vectors_fd, expected_sha256s, dimension, tolerance)
-        return
-    with vectors_path.open("rb") as vector_handle:
-        validate_vectors_chunked(vector_handle, expected_sha256s, dimension, tolerance)
-
-
-def _validate_vectors_from_fd(
-    vectors_fd: int, expected_sha256s: Sequence[str], dimension: int, tolerance: float,
-) -> None:
-    mapping, matrix = map_vectors_readonly(vectors_fd, len(expected_sha256s), dimension)
-    try:
-        validate_vectors_chunked(matrix, expected_sha256s, dimension, tolerance)
-    finally:
-        del matrix
-        _safe_close_resource(mapping)
-
-
-def resolve_seal_artifact_metrics(
-    paths: Any,
-    captured: CapturedAdmittedArtifacts | None,
-    database_payload: bytes | None,
-    vector_payload: bytes | None,
-) -> tuple[str, str, int, int | None]:
-    """Return (db_sha256, vec_sha256, vectors_size, vectors_fd) for seal validation."""
-    if captured is not None:
-        return (
-            captured.sha256s["database"],
-            captured.sha256s["vectors"],
-            captured.sizes["vectors"],
-            captured.vectors_fd,
-        )
-    persisted_db = paths.database.read_bytes() if database_payload is None else database_payload
-    persisted_vec = paths.vectors.read_bytes() if vector_payload is None else vector_payload
-    vectors_size = len(persisted_vec) if vector_payload is not None else paths.vectors.stat().st_size
-    return (
-        hashlib.sha256(persisted_db).hexdigest(),
-        hashlib.sha256(persisted_vec).hexdigest(),
-        vectors_size,
-        None,
-    )
-
-
-@dataclass(frozen=True)
-class SnapshotVerificationInputs:
-    """Normalized artifact bytes, SHA-256 digests, sizes, and fds for snapshot verification."""
-
-    manifest_bytes: bytes
-    seal_bytes: bytes
-    admission_bytes: bytes
-    database_bytes: bytes | None
-    vector_bytes: bytes | None
-    db_sha256: str
-    vec_sha256: str
-    manifest_sha256: str
-    seal_sha256: str
-    vectors_size: int
-    database_fd: int | None
-    vectors_fd: int | None
-
-
-def _load_artifact_bytes_from_disk(paths: Any) -> tuple[dict[str, bytes], int]:
-    loaded = {
-        "manifest": paths.manifest.read_bytes(),
-        "database": paths.database.read_bytes(),
-        "vectors": paths.vectors.read_bytes(),
-        "seal": paths.seal_receipt.read_bytes(),
-        "admission": paths.admission_receipt.read_bytes(),
-    }
-    return loaded, paths.vectors.stat().st_size
-
-
-def resolve_snapshot_verification_inputs(
-    paths: Any,
-    captured: CapturedAdmittedArtifacts | None,
-    payloads: Mapping[str, bytes] | None,
-    database_fd: int | None,
-) -> SnapshotVerificationInputs:
-    """Resolve verification inputs from streaming capture, in-memory payloads, or disk paths."""
-    if captured is not None:
-        return SnapshotVerificationInputs(
-            manifest_bytes=captured.control_payloads["manifest"],
-            seal_bytes=captured.control_payloads["seal"],
-            admission_bytes=captured.control_payloads["admission"],
-            database_bytes=None,
-            vector_bytes=None,
-            db_sha256=captured.sha256s["database"],
-            vec_sha256=captured.sha256s["vectors"],
-            manifest_sha256=captured.sha256s["manifest"],
-            seal_sha256=captured.sha256s["seal"],
-            vectors_size=captured.sizes["vectors"],
-            database_fd=captured.database_fd,
-            vectors_fd=captured.vectors_fd,
-        )
-    raw_map, vectors_size = (
-        (payloads, len(payloads["vectors"]))
-        if payloads is not None
-        else _load_artifact_bytes_from_disk(paths)
-    )
-    return SnapshotVerificationInputs(
-        manifest_bytes=raw_map["manifest"],
-        seal_bytes=raw_map["seal"],
-        admission_bytes=raw_map["admission"],
-        database_bytes=raw_map["database"],
-        vector_bytes=raw_map["vectors"],
-        db_sha256=hashlib.sha256(raw_map["database"]).hexdigest(),
-        vec_sha256=hashlib.sha256(raw_map["vectors"]).hexdigest(),
-        manifest_sha256=hashlib.sha256(raw_map["manifest"]).hexdigest(),
-        seal_sha256=hashlib.sha256(raw_map["seal"]).hexdigest(),
-        vectors_size=vectors_size,
-        database_fd=database_fd,
-        vectors_fd=None,
-    )
+__all__ = [
+    "HandleOpenFlags",
+    "SnapshotVerificationInputs",
+    "open_actual_pilot_video_revision_handle",
+    "open_admitted_ordinary_v2_video_revision_handle",
+    "open_admitted_video_revision_handle",
+    "open_personal_local_video_revision_handle",
+    "open_pilot_video_revision_handle",
+    "open_provisional_real_eg2_video_revision_handle",
+    "open_verified_video_revision_handle",
+    "read_actual_pilot_video_revision",
+    "read_admitted_ordinary_v2_video_revision",
+    "read_admitted_video_revision",
+    "read_personal_local_video_revision",
+    "read_pilot_video_revision",
+    "read_provisional_real_eg2_video_revision",
+    "resolve_seal_artifact_metrics",
+    "resolve_snapshot_verification_inputs",
+    "validate_committed_vectors_source",
+]

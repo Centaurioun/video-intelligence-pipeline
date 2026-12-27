@@ -153,12 +153,10 @@ def search_by_video_reference(
             ordered_reference_media_sha256 = hashlib.sha256(
                 "".join(frame.expected_sha256 for frame in entry.frames).encode("ascii")
             ).hexdigest()
-            query_vector = np.asarray(prepared.embedding, dtype=np.float32)
-            if (query_vector.shape != (profile.dimension,) or not np.isfinite(query_vector).all()):
-                raise ValueError("REFERENCE_EMBEDDING_DIM_INVALID")
-            norm = float(np.linalg.norm(query_vector.astype(np.float64, copy=False)))
-            if not math.isfinite(norm) or norm == 0 or abs(norm - 1.0) > profile.normalization_tolerance:
-                raise ValueError("REFERENCE_EMBEDDING_UNNORMALIZED")
+            from ._video_lazy_scoring import validate_reference_embedding
+            query_vector = validate_reference_embedding(
+                prepared.embedding, profile.dimension, profile.normalization_tolerance,
+            )
 
             from .video_retrieval import _score_video_window_snapshot
             scored = _score_video_window_snapshot(snapshot, query_vector, profile, top_k)

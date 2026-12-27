@@ -1131,50 +1131,9 @@ def _validate_committed_prefix(store: VideoStore, rows: int, committed_bytes: in
         if receipt is None:
             raise ValueError("VIDEO_COMMITTED_RECEIPT_MISSING")
         receipt_json = parse_canonical_json(bytes(receipt["canonical_json"]))
-        if not frames or tuple(frame["ordinal"] for frame in frames) != tuple(range(len(frames))) or any(frames[i]["pts"] >= frames[i + 1]["pts"] for i in range(len(frames) - 1)):
-            raise ValueError("VIDEO_COMMITTED_FRAME_EVIDENCE_INVALID")
-        receipt_fields = {
-            "schema_id", "window_fingerprint", "frame_ids", "decoded_input_sha256s",
-            "retained_frame_count", "output_frame_ids", "evidence_scope",
-            "processor_tensor_sha256", "model_consumed_tensor_sha256",
-        }
-        if (set(receipt_json) != receipt_fields
-                or type(receipt["schema_id"]) is not str
-                or type(receipt["retained_frame_count"]) is not int
-                or type(receipt_json.get("schema_id")) is not str
-                or type(receipt_json.get("window_fingerprint")) is not str
-                or type(receipt_json.get("frame_ids")) is not list
-                or any(type(value) is not str for value in receipt_json["frame_ids"])
-                or type(receipt_json.get("decoded_input_sha256s")) is not list
-                or any(type(value) is not str for value in receipt_json["decoded_input_sha256s"])
-                or type(receipt_json.get("retained_frame_count")) is not int
-                or (receipt_json.get("output_frame_ids") is not None and (
-                    type(receipt_json["output_frame_ids"]) is not list
-                    or any(type(value) is not str for value in receipt_json["output_frame_ids"])
-                ))
-                or type(receipt["evidence_scope"]) is not str
-                or type(receipt_json.get("evidence_scope")) is not str):
-            raise ValueError("VIDEO_COMMITTED_RECEIPT_FIELDS_INVALID")
-        if (receipt["schema_id"] != "vip07.video-processor-receipt.v1" or receipt["retained_frame_count"] != len(frames)
-                or receipt_json.get("window_fingerprint") != row["window_fingerprint"]
-                or receipt_json.get("frame_ids") != [frame["frame_id"] for frame in frames]
-                or receipt_json.get("decoded_input_sha256s") != [frame["decoded_input_sha256"] for frame in frames]
-                or receipt_json.get("retained_frame_count") != len(frames)
-                or receipt["evidence_scope"] != receipt_json.get("evidence_scope")):
-            raise ValueError("VIDEO_COMMITTED_RECEIPT_FIELDS_INVALID")
-        if receipt_json.get("output_frame_ids") not in (None, [frame["frame_id"] for frame in frames]):
-            raise ValueError("VIDEO_COMMITTED_RECEIPT_OUTPUT_IDS_INVALID")
-        if receipt_json.get("evidence_scope") == "preflight":
-            if receipt_json.get("processor_tensor_sha256") is not None or receipt_json.get("model_consumed_tensor_sha256") is not None:
-                raise ValueError("VIDEO_COMMITTED_PREFLIGHT_DIGESTS_INVALID")
-        elif receipt_json.get("evidence_scope") == "forward_bound":
-            _require_digest(receipt_json.get("processor_tensor_sha256"), "PROCESSOR_TENSOR_SHA256")
-            _require_digest(receipt_json.get("model_consumed_tensor_sha256"), "MODEL_CONSUMED_TENSOR_SHA256")
-        else:
-            raise ValueError("VIDEO_COMMITTED_RECEIPT_SCOPE_INVALID")
-        expected_metadata_fields = expected
-        if any(type(frame["pts"]) is not int or not expected_metadata_fields["start_pts"] <= frame["pts"] < expected_metadata_fields["end_pts_exclusive"] or type(frame["decoded_input_sha256"]) is not str or _SHA256_RE.fullmatch(frame["decoded_input_sha256"]) is None for frame in frames):
-            raise ValueError("VIDEO_COMMITTED_FRAME_FIELDS_INVALID")
+        from ._video_vector_validation import validate_committed_frames, validate_committed_processor_receipt
+        validate_committed_frames(frames, expected)
+        validate_committed_processor_receipt(receipt, receipt_json, frames, row["window_fingerprint"])
         persisted_window = OrderedVideoWindow(
             source_sha256=parsed_metadata["source_sha256"],
             stream_index=parsed_metadata["stream_index"], start_pts=parsed_metadata["start_pts"],
@@ -2559,7 +2518,9 @@ from ._video_revision_handle import (
     _ADMITTED_VIDEO_HANDLE_SEAL,
     authenticated_handle_digest,
     capture_admitted_video_artifacts,
+    capture_admitted_video_artifacts as _capture_admitted_video_payloads,
     ensure_admitted_artifacts_unchanged,
+    ensure_admitted_artifacts_unchanged as _ensure_admitted_payloads_unchanged,
     file_signature as _file_signature,
 )
 from ._video_revision_openers import (
@@ -2571,6 +2532,12 @@ from ._video_revision_openers import (
     open_pilot_video_revision_handle,
     open_provisional_real_eg2_video_revision_handle,
     open_verified_video_revision_handle,
+    read_actual_pilot_video_revision,
+    read_admitted_ordinary_v2_video_revision,
+    read_admitted_video_revision,
+    read_personal_local_video_revision,
+    read_pilot_video_revision,
+    read_provisional_real_eg2_video_revision,
 )
 
 
@@ -2643,110 +2610,3 @@ def _freeze_json_value(value: object) -> object:
     if isinstance(value, list):
         return tuple(_freeze_json_value(item) for item in value)
     return value
-
-
-def _capture_admitted_video_payloads(paths: VideoRevisionPaths) -> CapturedAdmittedArtifacts:
-    return capture_admitted_video_artifacts(paths)
-
-
-def _ensure_admitted_payloads_unchanged(
-    paths: VideoRevisionPaths,
-    signatures: Mapping[str, tuple[int, int, int, int, int]],
-) -> None:
-    ensure_admitted_artifacts_unchanged(paths, signatures)
-
-
-def read_provisional_real_eg2_video_revision(
-    paths: VideoRevisionPaths,
-    expected_trust: AdmissionTrustExpectation,
-) -> AdmittedVideoRevisionSnapshot:
-    """Isolated qualification-only reader for provisional REAL_EG2 snapshots."""
-    with open_provisional_real_eg2_video_revision_handle(paths, expected_trust) as handle:
-        return handle.to_snapshot()
-
-
-def read_admitted_video_revision(
-    paths: VideoRevisionPaths,
-    expected_trust: AdmissionTrustExpectation,
-) -> AdmittedVideoRevisionSnapshot:
-    """Read an immutable snapshot from streaming-verified sealed payloads."""
-    with open_admitted_video_revision_handle(paths, expected_trust) as handle:
-        return handle.to_snapshot()
-
-
-def read_pilot_video_revision(
-    paths: VideoRevisionPaths,
-    expected_trust: PilotAdmissionTrustExpectation,
-) -> AdmittedVideoRevisionSnapshot:
-    """Read a model-free pilot snapshot without granting ordinary admission."""
-    with open_pilot_video_revision_handle(paths, expected_trust) as handle:
-        return handle.to_snapshot()
-
-
-def read_actual_pilot_video_revision(
-    paths: VideoRevisionPaths,
-    expected_trust: ActualPilotAdmissionTrustExpectation,
-) -> AdmittedVideoRevisionSnapshot:
-    """Read actual-pilot output only after current operational authority revalidation."""
-    with open_actual_pilot_video_revision_handle(paths, expected_trust) as handle:
-        return handle.to_snapshot()
-
-
-def read_personal_local_video_revision(
-    paths: VideoRevisionPaths,
-    expected_trust: object,
-) -> AdmittedVideoRevisionSnapshot:
-    """Read the pinned RC01 generation using local integrity anchors only.
-
-    This dedicated entry point preserves the historic admission receipt and
-    verifies its digest chain without revalidating the pilot's current grant.
-    """
-    with open_personal_local_video_revision_handle(paths, expected_trust) as handle:
-        return handle.to_snapshot()
-
-
-def read_admitted_ordinary_v2_video_revision(
-    paths: VideoRevisionPaths,
-    *, commitment: object,
-    source_rights: object,
-    output_evidence: object,
-    source_rights_trust: object,
-    output_trust: object,
-    source_rights_expected_scope: object,
-    output_expected_scope: object,
-    now_utc: object,
-) -> tuple[AdmittedVideoRevisionSnapshot, VerifiedOrdinaryV2AdmissionCapability]:
-    """Reverify independent proofs and return the authenticated V2 snapshot with its capability."""
-    from ._video_revision_openers import _issue_ordinary_v2_capability, _validate_ordinary_v2_proofs
-
-    req = {
-        "commitment": commitment, "source_rights": source_rights,
-        "output_evidence": output_evidence, "source_rights_trust": source_rights_trust,
-        "output_trust": output_trust, "source_rights_expected_scope": source_rights_expected_scope,
-        "output_expected_scope": output_expected_scope, "now_utc": now_utc,
-    }
-    rights, output, expected_trust = _validate_ordinary_v2_proofs(paths, req)
-    snapshot = _read_verified_video_revision_snapshot(
-        paths, expected_trust, allow_provisional=False, allow_ordinary_v2=True,
-    )
-    capability = _issue_ordinary_v2_capability(paths, snapshot, (commitment, rights, output))
-    return snapshot, capability
-
-
-def _read_verified_video_revision_snapshot(
-    paths: VideoRevisionPaths,
-    expected_trust: AdmissionTrustExpectation,
-    *,
-    allow_provisional: bool,
-    allow_pilot: bool = False,
-    allow_actual_pilot: bool = False,
-    allow_ordinary_v2: bool = False,
-) -> AdmittedVideoRevisionSnapshot:
-    flags = HandleOpenFlags(
-        allow_provisional=allow_provisional,
-        allow_pilot=allow_pilot,
-        allow_actual_pilot=allow_actual_pilot,
-        allow_ordinary_v2=allow_ordinary_v2,
-    )
-    with open_verified_video_revision_handle(paths, expected_trust, flags) as handle:
-        return handle.to_snapshot()
