@@ -111,6 +111,7 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
     private var blockCurrentRead = false
     private var launches: [BridgeLaunchConfiguration] = []
     private var interruptions = 0
+    private var readCalls = 0
     private var exchangedConfigurations: [BridgeLaunchConfiguration] = []
     private var exchangedRequests: [[String: Any]] = []
     private var responseChunks: [Data] = []
@@ -123,6 +124,7 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
     var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
     var launchConfigurations: [BridgeLaunchConfiguration] { lock.lock(); defer { lock.unlock() }; return launches }
     var interruptionCount: Int { lock.lock(); defer { lock.unlock() }; return interruptions }
+    var readCallCount: Int { lock.lock(); defer { lock.unlock() }; return readCalls }
     var requestConfigurations: [BridgeLaunchConfiguration] { lock.lock(); defer { lock.unlock() }; return exchangedConfigurations }
     var requests: [[String: Any]] { lock.lock(); defer { lock.unlock() }; return exchangedRequests }
 
@@ -290,6 +292,7 @@ private final class ControlledBridgeChild: BridgeChildController, @unchecked Sen
 
     func readChunk(generation expectedGeneration: UUID) throws -> Data {
         lock.lock()
+        readCalls += 1
         let shouldBlock = blockCurrentRead
         blockCurrentRead = false
         let readBarrier = currentReadBarrier
@@ -2641,12 +2644,33 @@ final class BridgeEnvelopeTests: XCTestCase {
         let child = ControlledBridgeChild()
         let bridge = makeTestBridge(controller: child)
         try bridge.start(configuration: configuration("A"))
-        child.failNextWriteAfterAcceptingRequest()
+        child.setNextResponseChunks([])
         XCTAssertThrowsError(try bridge.search(query: "uncertain-write", topK: 1))
+        XCTAssertEqual(child.readCallCount, 1, "Post-write EOF must be observed through the response read path.")
         let writesAfterFailure = child.requests.count
         XCTAssertEqual(child.interruptionCount, 1, "Post-write EOF makes this generation's stream uncertain.")
         XCTAssertThrowsError(try bridge.search(query: "must-not-write", topK: 1))
         XCTAssertEqual(child.requests.count, writesAfterFailure, "The uncertain generation must not receive another request.")
+    }
+
+    func testGeneratedFixtureWithoutDevelopmentOverrideIsRefusedBeforeChildLaunch() throws {
+        let child = ControlledBridgeChild()
+        let bridge = PythonBridge(
+            controller: child,
+            parentEnvironmentProvider: { ["VIP_CP05_FIXTURE": "/private/tmp/generated-fixture"] }
+        )
+
+        XCTAssertThrowsError(try bridge.run(
+            settings: BridgeStartupSettings(manifestPath: "/isolated/manifest.json", indexRoot: "/isolated/index"),
+            operation: "index_manager",
+            arguments: [:]
+        )) { error in
+            guard case BridgeError.invalidArguments = error else {
+                return XCTFail("Expected the generated fixture launch refusal, got \(error)")
+            }
+        }
+        XCTAssertTrue(child.launchConfigurations.isEmpty, "A refused launch must not start the child.")
+        XCTAssertTrue(child.requests.isEmpty, "A refused launch must not write a request.")
     }
 
     func testCommonResponseContractRejectsMissingAndContradictorySuccessResults() throws {
