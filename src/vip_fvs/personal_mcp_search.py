@@ -19,6 +19,28 @@ def _compact_search_result(result):
     return dict(result, hits=hits)
 
 
+def _is_hidden_path_field(key, allow_relative_path):
+    if key == "relative_path":
+        return not allow_relative_path
+    return key == "path" or key.endswith("_path")
+
+
+def _strip_path_fields(hit, allow_relative_path=False):
+    return {
+        key: value for key, value in hit.items()
+        if not _is_hidden_path_field(key, allow_relative_path)
+    }
+
+
+def _project_search_result(result, *, compact=False, allow_relative_path_disclosure=False):
+    """Project fresh hit records with fail-closed filesystem path redaction."""
+    if compact:
+        return _compact_search_result(result)
+    allow_paths = allow_relative_path_disclosure is True
+    hits = [_strip_path_fields(hit, allow_paths) for hit in result["hits"]]
+    return dict(result, hits=hits)
+
+
 def _options(args):
     compact = args.pop("compact", False)
     if type(compact) is not bool:
@@ -32,7 +54,14 @@ def _missing_publication(pointer):
     return dict(status="ERROR", error_code=code, hits=[])
 
 
-def mcp_search(service, scope, search, arguments):
+def mcp_search(
+    service,
+    scope,
+    search,
+    arguments,
+    *,
+    allow_relative_path_disclosure: bool = False,
+):
     """Check the authorized library before revealing model or publication state."""
     args = arguments.copy()
     compact, options = _options(args)
@@ -47,6 +76,9 @@ def mcp_search(service, scope, search, arguments):
                         args["query"], top_k=top_k, **options)
     except MissingSearchPublication:
         return _missing_publication(service.index / key / "current")
-    if compact:
-        result = _compact_search_result(result)
-    return dict(status="OK", **result)
+    projected = _project_search_result(
+        result,
+        compact=compact,
+        allow_relative_path_disclosure=allow_relative_path_disclosure,
+    )
+    return dict(status="OK", **projected)

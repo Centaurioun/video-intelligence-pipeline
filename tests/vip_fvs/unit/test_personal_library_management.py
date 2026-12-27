@@ -276,7 +276,10 @@ def test_mcp_video_mode_groups_before_limit_and_preserves_moments(management, mo
     identity = SimpleNamespace(
         generation={"qualification_mode": "GENERATED"}, video_generation_id="g",
         video_revision_id="r", video_space_id="s", video_policy_id="p", runtime_identity={},
-        declared_inventory=[dict(occurrence_id=o, source_sha256="b"*64) for o in "ABC"],
+        declared_inventory=[
+            dict(occurrence_id=o, source_sha256="b"*64, relative_path=f"private/folder/{o}.mov")
+            for o in "ABC"
+        ],
         expected_coverage=windows)
     monkeypatch.setattr(pub, "_completed_generation_for_caller", lambda *a: (manifest, identity, "t"))
     monkeypatch.setattr(pub, "_matrix", lambda *a, **kw: np.array([[1, 0], [4, 1], [2, 1], [1, 1]]))
@@ -284,10 +287,18 @@ def test_mcp_video_mode_groups_before_limit_and_preserves_moments(management, mo
     args = dict(library_id=key, query="dance", top_k=3)
     assert mcp_server._valid_arguments("library_search", dict(args, mode="VIDEO"))
     assert search(**args) == search(**args, mode="MOMENT")
-    assert [h["occurrence_id"] for h in search(**args)["hits"]] == ["A", "A", "B"]
+    moment_hits = search(**args)["hits"]
+    assert [h["occurrence_id"] for h in moment_hits] == ["A", "A", "B"]
+    assert all("relative_path" not in h for h in moment_hits)
+    assert all("relative_path" not in h for h in search(**args, compact=True)["hits"])
     hits = search(**args, mode="VIDEO")["hits"]
     assert [(h["occurrence_id"], h["rank"], h["start_pts"]) for h in hits] == [
         ("A", 1, 0), ("B", 2, 180), ("C", 3, 270)]
+    assert all("relative_path" not in h for h in hits)
+    assert all("relative_path" not in h for h in search(**args, mode="VIDEO", compact=True)["hits"])
+    desktop_hits = service.desktop("library_search", args)["hits"]
+    assert [h["relative_path"] for h in desktop_hits] == [
+        "private/folder/A.mov", "private/folder/A.mov", "private/folder/B.mov"]
     for bad in (True, "video", None, []):
         assert not mcp_server._valid_arguments("library_search", dict(args, mode=bad))
         with pytest.raises(ValueError):
