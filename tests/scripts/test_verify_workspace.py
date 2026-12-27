@@ -32,7 +32,7 @@ assert REAL_GIT, "Real git binary not found in PATH"
 SUBPROCESS_TIMEOUT_S = 60
 _BASE_PATH_TOOLS = (
     "bash", "basename", "cat", "cut", "dirname", "env", "find", "git",
-    "grep", "python3", "ruby", "sed", "sha256sum", "shasum", "tr", "wc",
+    "grep", "python3", "ruby", "sed", "sha256sum", "shasum", "tr", "uname", "wc",
 )
 
 
