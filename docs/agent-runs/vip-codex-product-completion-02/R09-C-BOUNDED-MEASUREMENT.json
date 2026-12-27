@@ -29,7 +29,7 @@
   },
   "fresh_process_first_query": {
     "invocation": "python -m vip_fvs.cli query-local --query 'red generated scene' --index-root <temporary-index> --top-k 1 --fake-embedder",
-    "method": "three serial fresh CLI processes against the same completed generated index; wall time starts immediately before Popen and ends after process exit and stdout/stderr collection; sampled process RSS with /bin/ps every approximately 5 ms",
+    "method": "three serial fresh CLI processes against the same completed generated index; wall time starts immediately before Popen and ends after process exit and stdout/stderr collection; sampled process RSS with ps every approximately 5 ms",
     "samples": [
       {"iteration": 1, "process_to_json_result_wall_ms": 100.821, "sampled_peak_rss_bytes": 44974080, "result_count": 1},
       {"iteration": 2, "process_to_json_result_wall_ms": 104.228, "sampled_peak_rss_bytes": 45105152, "result_count": 1},
