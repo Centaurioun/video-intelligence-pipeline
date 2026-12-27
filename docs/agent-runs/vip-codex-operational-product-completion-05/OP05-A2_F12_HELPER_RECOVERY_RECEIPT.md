@@ -45,11 +45,23 @@ Therefore the later text is classified as a client-side `BridgeError.invalidArgu
 
 ## M1 scope boundary
 
-The Co-Owner’s new note reports that the preserved M1 report identifies a prior-candidate App Sandbox issue in `src/vip_fvs/preview_cache.py` and seven sibling root-traversal call sites. That historical lead is not current-candidate reproduction evidence. The Co-Owner scope confirmation is pending. No preview-cache or sibling-module source was changed, and no M1 reproduction was completed in this lane.
+The Co-Owner’s note reports that the preserved M1 report identifies a prior-candidate App Sandbox issue in `src/vip_fvs/preview_cache.py` and seven sibling root-traversal call sites. That historical lead is not current-candidate reproduction evidence. RUL-006 has since arrived with conditional authority for a narrow `preview_cache.py` correction only after current-candidate reproduction. No preview-cache or sibling-module source was changed, and no M1 GUI reproduction was completed in this lane.
 
 ## Remaining status
 
 - No F12 source or test change was justified.
 - No protected or Owner media, model/provider/network activity, signing for release, installation, PR #569 change, canonical-main change, CodeScene run, or shared-register change occurred.
 - The complete-settings native startup route, helper stderr/exit cause, generated indexing/contact-sheet/filmstrip, and source immutability across a completed read remain `NOT_OBSERVED`.
-- The workspace authorization picker timeout prevented completing this A2 reproduction. The M1 correction remains blocked pending Co-Owner scope confirmation.
+- The workspace authorization picker timeout prevented completing the helper-startup reproduction. A narrow M1 correction remains blocked because the RUL-006 current-candidate root-traversal failure was not reproduced; live App Sandbox root traversal remains `NOT_OBSERVED`.
+
+## RUL-006 focused follow-up
+
+RUL-006’s conditional reproduction gate was checked against candidate `61a5e0c`. The A2 worktree’s `src/vip_fvs/preview_cache.py` blob (`131ab19dd915c115b7a091651e5026e9b1bbe8d9`) and `tests/vip_fvs/unit/test_preview_cache.py` blob (`c672ee4bb7b3d2018d530c6111a23ee047bbf4bf`) exactly match that candidate.
+
+`_sandbox_fs.py` was inspected first. It already provides a Darwin App Sandbox fallback that lstats reachable prefixes, refuses symlinks and non-directories, opens the deepest existing directory with `O_NOFOLLOW`, checks opened dev/inode identity, and validates `F_GETPATH` when available. `preview_cache._open_preview_cache_root_nofollow` invokes this helper after `EPERM` or `EACCES` during descriptor-relative root traversal.
+
+One focused generated-only test was run with the existing local Python 3.13.18 environment and A2 worktree imports:
+
+`PYTHONPATH=experiments:src:. <installed-python-3.13.18> -B -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_preview_cache.py::PreviewCacheContractTests::test_sandbox_eperm_ancestor_opens_cache_root_and_still_refuses_symlinks`
+
+Result: `1 passed in 0.13s`. The test injects `EPERM` at opening `/`, exercises the fallback on a generated preview artifact, and verifies root and ancestor symlink refusal. It is a deterministic simulated-EPERM test, not a live App Sandbox process observation. It did not reproduce the historical failure on current candidate. No TDD change was made because the RUL-006 reproduction condition was not met. The seven sibling modules remain outside A2 write scope.
