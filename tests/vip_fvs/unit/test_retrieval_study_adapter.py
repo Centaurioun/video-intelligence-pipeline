@@ -727,3 +727,227 @@ class RetrievalStudyAdapterTests(unittest.TestCase):
         metrics["video_ordinal_agreement"]["ordinal_weighted_agreement"]["QUADRATIC"]["weighted_kappa"],
         Fraction(2, 3),
     )
+
+  def test_shared_video_revision_across_queries_with_differing_labels_succeeds(self):
+    queries = (
+        StudyQuery("q1", "query one"),
+        StudyQuery("q2", "query two"),
+        StudyQuery("q3", "query three"),
+        StudyQuery("q4", "query four"),
+        StudyQuery("q5", "query five"),
+    )
+    rankings = (
+        {"kind": "video", "query_id": "q1", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q1", "rank": 1},
+        {"kind": "video", "query_id": "q1", "arm_id": "metadata", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q1", "rank": 1},
+        {"kind": "video", "query_id": "q2", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q2", "rank": 1},
+        {"kind": "video", "query_id": "q3", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q3", "rank": 1},
+        {"kind": "video", "query_id": "q4", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q4", "rank": 1},
+        {"kind": "video", "query_id": "q5", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q5", "rank": 1},
+    )
+    judgments = {
+        "j-q1": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+        "j-q2": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+        "j-q3": {"judgeability": "JUDGEABLE", "usefulness": "PARTLY_USEFUL"},
+        "j-q4": {"judgeability": "CANNOT_JUDGE", "usefulness": None},
+        # j-q5 intentionally omitted (unjudged / None)
+    }
+    statuses = {(q.query_id, arm): "COMPLETED" for q in queries for arm in ("semantic", "metadata")}
+    metrics = recompute_metrics(
+        top_k=5, slots=(), labels={}, queries=queries, arms=("semantic", "metadata"),
+        execution_statuses=statuses,
+        query_answerability={q.query_id: "ANSWERABLE" for q in queries},
+        video_rankings=rankings, video_judgments=judgments, gallery_size=1,
+    )
+    sem = metrics["arm_metrics"]["semantic"]
+    met = metrics["arm_metrics"]["metadata"]
+    self.assertEqual(sem["video_useful_count"], 1)
+    self.assertEqual(sem["video_partly_useful_count"], 1)
+    self.assertEqual(sem["video_useful_lower_count"], 1)
+    self.assertEqual(sem["video_useful_upper_count"], 3)
+    self.assertEqual(sem["video_discovery_success"]["value"], Fraction(1, 5))
+    self.assertEqual(met["video_useful_count"], 1)
+    self.assertEqual(met["video_useful_lower_count"], 1)
+    self.assertEqual(met["video_useful_upper_count"], 1)
+    self.assertEqual(met["video_discovery_success"]["value"], Fraction(1, 5))
+    self.assertEqual(sem["per_query"]["q1"]["video_useful_lower"], 1)
+    self.assertEqual(sem["per_query"]["q1"]["video_useful_upper"], 1)
+    self.assertEqual(sem["per_query"]["q2"]["video_useful_lower"], 0)
+    self.assertEqual(sem["per_query"]["q2"]["video_useful_upper"], 0)
+    self.assertEqual(sem["per_query"]["q3"]["video_partly_useful"], 1)
+    self.assertEqual(sem["per_query"]["q4"]["video_judgment_incomplete"], True)
+    self.assertEqual(sem["per_query"]["q5"]["video_judgment_incomplete"], True)
+    self.assertEqual(met["per_query"]["q2"]["video_useful_lower"], 0)
+    self.assertEqual(metrics["paired_video_by_query"]["q1"]["difference"], 0)
+    self.assertEqual(metrics["paired_video_by_query"]["q2"]["difference"], 0)
+    self.assertEqual(metrics["paired_video_difference"]["value"], Fraction(0, 5))
+    self.assertEqual(
+        recompute_metrics(
+            top_k=5, slots=(), labels={}, queries=queries, arms=("semantic", "metadata"),
+            execution_statuses=statuses,
+            query_answerability={q.query_id: "ANSWERABLE" for q in queries},
+            video_rankings=tuple(reversed(rankings)), video_judgments=judgments, gallery_size=1,
+        ),
+        metrics,
+    )
+
+  def test_distinct_source_revisions_for_same_video_remain_distinct_within_and_across_queries(self):
+    queries = (StudyQuery("q1", "query one"), StudyQuery("q2", "query two"))
+    rankings = (
+        {"kind": "video", "query_id": "q1", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "rev-1", "judge_id": "j-q1-r1", "rank": 1},
+        {"kind": "video", "query_id": "q1", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "rev-2", "judge_id": "j-q1-r2", "rank": 2},
+        {"kind": "video", "query_id": "q2", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "rev-1", "judge_id": "j-q2-r1", "rank": 1},
+        {"kind": "video", "query_id": "q2", "arm_id": "metadata", "video_id": "v1",
+         "source_revision_id": "rev-2", "judge_id": "j-q2-r2", "rank": 1},
+    )
+    judgments = {
+        "j-q1-r1": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+        "j-q1-r2": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+        "j-q2-r1": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+        "j-q2-r2": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+    }
+    statuses = {(q.query_id, arm): "COMPLETED" for q in queries for arm in ("semantic", "metadata")}
+    metrics = recompute_metrics(
+        top_k=5, slots=(), labels={}, queries=queries, arms=("semantic", "metadata"),
+        execution_statuses=statuses, video_rankings=rankings, video_judgments=judgments,
+    )
+    sem = metrics["arm_metrics"]["semantic"]
+    self.assertEqual(sem["per_query"]["q1"]["returned_video_count"], 2)
+    self.assertEqual(sem["per_query"]["q1"]["video_useful_lower"], 1)
+    self.assertEqual(sem["per_query"]["q2"]["video_useful_lower"], 0)
+    self.assertEqual(metrics["paired_video_by_query"]["q1"]["difference"], 1)
+    self.assertEqual(metrics["paired_video_by_query"]["q2"]["difference"], -1)
+    self.assertEqual(metrics["paired_video_difference"]["value"], Fraction(0, 2))
+
+  def test_intra_query_cross_arm_and_duplicate_rank_pooling_rules(self):
+    queries = (StudyQuery("q1", "query one"), StudyQuery("q2", "query two"))
+    statuses = {(q.query_id, arm): "COMPLETED" for q in queries for arm in ("semantic", "metadata")}
+
+    # 1) Cross-arm shared judge_id on q1 with differing label on q2 -> succeeds.
+    shared_jid_rankings = (
+        {"kind": "video", "query_id": "q1", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q1-shared", "rank": 1},
+        {"kind": "video", "query_id": "q1", "arm_id": "metadata", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q1-shared", "rank": 1},
+        {"kind": "video", "query_id": "q2", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q2", "rank": 1},
+    )
+    shared_jid_metrics = recompute_metrics(
+        top_k=2, slots=(), labels={}, queries=queries, arms=("semantic", "metadata"),
+        execution_statuses=statuses, video_rankings=shared_jid_rankings,
+        video_judgments={
+            "j-q1-shared": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+            "j-q2": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+        },
+    )
+    self.assertEqual(shared_jid_metrics["paired_video_by_query"]["q1"]["difference"], 0)
+    self.assertEqual(shared_jid_metrics["paired_video_by_query"]["q2"]["difference"], 0)
+
+    # 2) Cross-arm distinct judge_ids on q1 with IDENTICAL judgments (plus q2 differing) -> succeeds.
+    distinct_identical_rankings = (
+        {"kind": "video", "query_id": "q1", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q1-sem", "rank": 1},
+        {"kind": "video", "query_id": "q1", "arm_id": "metadata", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q1-meta", "rank": 1},
+        {"kind": "video", "query_id": "q2", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q2-sem", "rank": 1},
+    )
+    distinct_identical_metrics = recompute_metrics(
+        top_k=2, slots=(), labels={}, queries=queries, arms=("semantic", "metadata"),
+        execution_statuses=statuses, video_rankings=distinct_identical_rankings,
+        video_judgments={
+            "j-q1-sem": {"judgeability": "JUDGEABLE", "usefulness": "PARTLY_USEFUL"},
+            "j-q1-meta": {"judgeability": "JUDGEABLE", "usefulness": "PARTLY_USEFUL"},
+            "j-q2-sem": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+        },
+    )
+    self.assertEqual(
+        distinct_identical_metrics["arm_metrics"]["semantic"]["per_query"]["q1"]["video_partly_useful"],
+        1,
+    )
+    self.assertEqual(
+        distinct_identical_metrics["arm_metrics"]["semantic"]["per_query"]["q2"]["video_useful_lower"],
+        1,
+    )
+
+    # 2b) Within-arm duplicate ranks on q1 with IDENTICAL judgments -> succeeds.
+    within_arm_identical_rankings = (
+        {"kind": "video", "query_id": "q1", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q1-r1", "rank": 1},
+        {"kind": "video", "query_id": "q1", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q1-r2", "rank": 2},
+        {"kind": "video", "query_id": "q2", "arm_id": "semantic", "video_id": "v1",
+         "source_revision_id": "r1", "judge_id": "j-q2", "rank": 1},
+    )
+    within_arm_identical_metrics = recompute_metrics(
+        top_k=2, slots=(), labels={}, queries=queries, arms=("semantic", "metadata"),
+        execution_statuses=statuses, video_rankings=within_arm_identical_rankings,
+        video_judgments={
+            "j-q1-r1": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+            "j-q1-r2": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+            "j-q2": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+        },
+    )
+    self.assertEqual(within_arm_identical_metrics["arm_metrics"]["semantic"]["video_useful_count"], 1)
+
+    # 3) Negative controls: intra-query conflict MUST raise CONFLICTING_POOLED_VIDEO_LABELS
+    # even when q2 is present with a valid judgment on the same (video_id, source_revision_id).
+    conflict_cases = (
+        (
+            "cross_arm_distinct_judge_ids_conflict",
+            distinct_identical_rankings,
+            {
+                "j-q1-sem": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+                "j-q1-meta": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+                "j-q2-sem": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+            },
+        ),
+        (
+            "cross_arm_missing_vs_judged",
+            distinct_identical_rankings,
+            {
+                "j-q1-meta": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+                "j-q2-sem": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+            },
+        ),
+        (
+            "cross_arm_judged_vs_missing",
+            distinct_identical_rankings,
+            {
+                "j-q1-sem": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+                "j-q2-sem": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+            },
+        ),
+        (
+            "within_arm_duplicate_ranks_conflict",
+            within_arm_identical_rankings,
+            {
+                "j-q1-r1": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+                "j-q1-r2": {"judgeability": "CANNOT_JUDGE", "usefulness": None},
+                "j-q2": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+            },
+        ),
+        (
+            "within_arm_duplicate_ranks_judged_vs_missing",
+            within_arm_identical_rankings,
+            {
+                "j-q1-r1": {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+                "j-q2": {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+            },
+        ),
+    )
+    for case_name, bad_rankings, bad_judgments in conflict_cases:
+      with self.subTest(case=case_name):
+        with self.assertRaisesRegex(ValueError, "CONFLICTING_POOLED_VIDEO_LABELS"):
+          recompute_metrics(
+              top_k=2, slots=(), labels={}, queries=queries, arms=("semantic", "metadata"),
+              execution_statuses=statuses, video_rankings=bad_rankings, video_judgments=bad_judgments,
+          )

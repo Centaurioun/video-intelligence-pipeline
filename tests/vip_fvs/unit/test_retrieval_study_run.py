@@ -697,6 +697,272 @@ class RetrievalStudyRunTests(unittest.TestCase):
                 ),
             })
 
+    def test_multi_query_shared_gallery_study_preserves_per_query_attribution_and_blinding(self):
+        import hashlib
+        from vip_fvs.personal_local_library_search import (
+            PersonalLocalLibrarySearchHit,
+            PersonalLocalLibrarySearchResult,
+        )
+
+        queries = (
+            StudyQuery("q1", "pirouette turn studio", False),
+            StudyQuery("q2", "arabesque stage spotlight", False),
+            StudyQuery("q3", "occluded background motion", False),
+            StudyQuery("q4", "absent underwater diver", True),
+        )
+        answerability = (
+            ("q1", "ANSWERABLE"),
+            ("q2", "ANSWERABLE"),
+            ("q3", "UNKNOWN_OR_NOT_EVALUABLE"),
+            ("q4", "CONFIRMED_NO_MATCH"),
+        )
+        spec = StudyRunSpec(
+            study_id="shared-gallery-study",
+            queries=queries,
+            arms=(
+                ArmSpec("semantic", "PRIMARY"),
+                ArmSpec("metadata", "PRIMARY"),
+                ArmSpec("metadata_forced_top_k_sensitivity", "SENSITIVITY"),
+            ),
+            source_snapshot_digest="a" * 64,
+            corpus_manifest_digest="b" * 64,
+            retrieval_config_digests=(
+                ("semantic", "1" * 64),
+                ("metadata", "2" * 64),
+                ("metadata_forced_top_k_sensitivity", "3" * 64),
+            ),
+            model_tool_identity="fixture-b22-v1",
+            run_id="shared-gallery-run-1",
+            query_answerability=answerability,
+            gallery_size=3,
+            require_complete_query_answerability=True,
+        )
+        gallery = (
+            MetadataVideo("vid-1", "rev-shared-1", title="pirouette turn studio", tags=("studio",)),
+            MetadataVideo("vid-2", "rev-shared-2", title="arabesque stage spotlight", tags=("stage",)),
+            MetadataVideo("vid-3", "rev-shared-3", title="pirouette stage curtain", tags=("curtain",)),
+        )
+        occ_map = {"occ-1": "vid-1", "occ-2": "vid-2", "occ-3": "vid-3"}
+        compat_sha = "f" * 64
+
+        def b22_pair(query: StudyQuery, hit_specs: tuple[tuple[int, float, int], ...], *, abstained: bool = False):
+            hits = tuple(
+                PersonalLocalLibrarySearchHit(
+                    rank=rank, score=score, generation_id=f"gen-{vid_idx}", revision_id=f"lib-rev-{vid_idx}",
+                    row_id=rank - 1, expected_ordinal=rank - 1, window_fingerprint=f"wf-{query.query_id}-{rank}",
+                    occurrence_id=f"occ-{vid_idx}", source_revision_id=f"rev-shared-{vid_idx}",
+                    source_sha256=f"{vid_idx}" * 64, stream_index=0, start_pts=pts,
+                    end_pts_exclusive=pts + 100, timebase_num=1, timebase_den=30,
+                    processor_receipt={}, policy={},
+                )
+                for rank, (vid_idx, score, pts) in enumerate(hit_specs, start=1)
+            )
+            res = PersonalLocalLibrarySearchResult(
+                query_id=f"lib-{query.query_id}", snapshot_sha256="a" * 64,
+                query_sha256=hashlib.sha256(query.text.encode("utf-8")).hexdigest(),
+                compatibility_sha256=compat_sha, hits=hits,
+            )
+            return pair_result_from_personal_local_library_search(
+                res, query_id=query.query_id, arm_id="semantic", spec=spec,
+                video_id_by_occurrence=occ_map, explicit_abstention=abstained,
+                expected_compatibility_sha256=compat_sha,
+            )
+
+        pairs = (
+            b22_pair(queries[0], ((1, 0.95, 0), (3, 0.70, 120))),
+            pair_result_from_metadata_ranking(gallery, query_id="q1", arm_id="metadata", spec=spec),
+            pair_result_from_metadata_ranking(gallery, query_id="q1", arm_id="metadata_forced_top_k_sensitivity", spec=spec),
+            b22_pair(queries[1], ((2, 0.92, 60), (1, 0.65, 180))),
+            pair_result_from_metadata_ranking(gallery, query_id="q2", arm_id="metadata", spec=spec),
+            pair_result_from_metadata_ranking(gallery, query_id="q2", arm_id="metadata_forced_top_k_sensitivity", spec=spec),
+            b22_pair(queries[2], ((1, 0.45, 30),)),
+            pair_result_from_metadata_ranking(gallery, query_id="q3", arm_id="metadata", spec=spec),
+            pair_result_from_metadata_ranking(gallery, query_id="q3", arm_id="metadata_forced_top_k_sensitivity", spec=spec),
+            b22_pair(queries[3], (), abstained=True),
+            pair_result_from_metadata_ranking(gallery, query_id="q4", arm_id="metadata", spec=spec),
+            pair_result_from_metadata_ranking(gallery, query_id="q4", arm_id="metadata_forced_top_k_sensitivity", spec=spec),
+        )
+        run_seed = bytes(range(32))
+        initial = run_study(spec, pairs, run_seed=run_seed)
+
+        # Blinded evaluation preservation: strict allowlist, no leakage, distinct per-query judge_ids.
+        allowlist = {"judge_id", "query_id", "query", "kind", "video_label", "moment_label"}
+        forbidden = {"arm_id", "rank", "score", "video_id", "source_revision_id", "locator", "run_seed"}
+        for pub in initial.public_judgments:
+            self.assertEqual(set(pub.keys()), allowlist)
+            self.assertTrue(forbidden.isdisjoint(pub.keys()))
+            self.assertIsNone(pub["video_label"])
+            self.assertIsNone(pub["moment_label"])
+        self.assertNotIn(run_seed.hex(), repr(initial))
+
+        video_resolvers = [r for r in initial.private_resolvers if r["kind"] == "video"]
+        v1_judge_ids = {r["query_id"]: r["judge_id"] for r in video_resolvers if r["video_id"] == "vid-1"}
+        self.assertEqual(set(v1_judge_ids.keys()), {"q1", "q2", "q3", "q4"})
+        self.assertEqual(len(set(v1_judge_ids.values())), 4)
+
+        # Cross-arm rankings for (q1, vid-1, rev-shared-1) share one judge_id.
+        q1_v1_ranking_jids = {
+            r["judge_id"] for r in initial.private_rankings
+            if r["kind"] == "video" and r["query_id"] == "q1" and r["video_id"] == "vid-1"
+            and r["arm_id"] in {"semantic", "metadata"}
+        }
+        self.assertEqual(q1_v1_ranking_jids, {v1_judge_ids["q1"]})
+
+        # Assign conflicting per-query labels to the SAME shared (vid-1, rev-shared-1):
+        # q1 -> USEFUL, q2 -> NOT_USEFUL, q3 -> CANNOT_JUDGE.
+        # On vid-2: q2 -> USEFUL, q1 -> NOT_USEFUL. On vid-3: q1 -> PARTLY_USEFUL, q2 -> NOT_USEFUL.
+        adjudicated = {}
+        independent = {}
+        for r in initial.private_resolvers:
+            jid = r["judge_id"]
+            qid = r["query_id"]
+            vid = r["video_id"]
+            if r["kind"] == "video":
+                if qid == "q3":
+                    adjudicated[jid] = {"judgeability": "CANNOT_JUDGE", "usefulness": None}
+                    independent[jid] = (
+                        {"judgeability": "CANNOT_JUDGE", "usefulness": None},
+                        {"judgeability": "CANNOT_JUDGE", "usefulness": None},
+                    )
+                elif (qid == "q1" and vid == "vid-1") or (qid == "q2" and vid == "vid-2"):
+                    adjudicated[jid] = {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"}
+                    independent[jid] = (
+                        {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+                        {"judgeability": "JUDGEABLE", "usefulness": "USEFUL"},
+                    )
+                elif qid == "q1" and vid == "vid-3":
+                    adjudicated[jid] = {"judgeability": "JUDGEABLE", "usefulness": "PARTLY_USEFUL"}
+                    independent[jid] = (
+                        {"judgeability": "JUDGEABLE", "usefulness": "PARTLY_USEFUL"},
+                        {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+                    )
+                else:
+                    adjudicated[jid] = {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"}
+                    independent[jid] = (
+                        {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+                        {"judgeability": "JUDGEABLE", "usefulness": "NOT_USEFUL"},
+                    )
+            else:
+                if qid == "q3":
+                    adjudicated[jid] = {"judgeability": "CANNOT_JUDGE", "useful": None, "moment_usefulness": None}
+                else:
+                    useful = (qid == "q1" and vid == "vid-1") or (qid == "q2" and vid == "vid-2")
+                    adjudicated[jid] = {
+                        "judgeability": "JUDGEABLE",
+                        "useful": useful,
+                        "moment_usefulness": 2 if useful else 0,
+                    }
+
+        study = run_study(
+            spec, pairs, run_seed=run_seed,
+            adjudicated_labels=adjudicated, independent_labels=independent,
+        )
+        self.assertNotIn(run_seed.hex(), repr(study))
+
+        # Exact Fraction conservation & zero cross-query contamination across Top-1/3/5/10.
+        k1_sem = study.secondary_metrics_k1["arm_metrics"]["semantic"]
+        k1_met = study.secondary_metrics_k1["arm_metrics"]["metadata"]
+        k5_sem = study.primary_metrics_k5["arm_metrics"]["semantic"]
+        k5_met = study.primary_metrics_k5["arm_metrics"]["metadata"]
+
+        # At k=1, q1: sem has vid-1 (USEFUL), met has vid-1 (USEFUL). q2: sem has vid-2 (USEFUL), met has vid-2 (USEFUL).
+        self.assertEqual(k1_sem["video_useful_count"], 2)
+        self.assertEqual(k1_sem["video_discovery_success"]["value"], Fraction(2, 4))
+        self.assertEqual(k1_met["video_useful_count"], 2)
+        self.assertEqual(study.secondary_metrics_k1["paired_video_difference"]["value"], Fraction(0, 4))
+        self.assertEqual(k5_sem["video_partly_useful_count"], 1)
+        self.assertEqual(k5_sem["video_useful_lower_count"], 2)
+        self.assertEqual(k5_sem["video_useful_upper_count"], 3)
+        self.assertEqual(k5_sem["per_query"]["q1"]["video_useful_lower"], 1)
+        self.assertEqual(k5_sem["per_query"]["q2"]["video_useful_lower"], 1)
+        self.assertEqual(k5_sem["per_query"]["q3"]["video_useful_lower"], 0)
+        self.assertEqual(k5_sem["per_query"]["q3"]["video_useful_upper"], 1)
+        self.assertEqual(k5_sem["abstention"]["value"], Fraction(1, 1))
+        self.assertEqual(k5_sem["confirmed_no_match_any_result_rate"]["value"], Fraction(0, 1))
+        self.assertEqual(k5_met["abstention"]["value"], Fraction(0, 1))
+        self.assertEqual(study.primary_metrics_k5["paired_video_difference"]["value"], Fraction(0, 4))
+        self.assertEqual(study.primary_metrics_k5["paired_video_difference"]["lower_numerator"], 0)
+        self.assertEqual(study.primary_metrics_k5["paired_video_difference"]["upper_numerator"], 1)
+        self.assertEqual(
+            study.secondary_metrics_k3["paired_video_difference"]["value"],
+            study.primary_metrics_k10["paired_video_difference"]["value"],
+        )
+
+        # Direct recompute_metrics parity across k=1, 3, 5, 10 on the shared-revision study.
+        from retrieval_study_adapter import recompute_metrics
+        moment_by_id = {m.candidate_id: m for p in pairs for m in p.temporal_candidates}
+        video_judgments = {
+            r["judge_id"]: adjudicated[r["judge_id"]]
+            for r in study.private_rankings
+            if r["kind"] == "video" and r["judge_id"] in adjudicated
+        }
+        moment_labels_by_cid = {
+            r["candidate_id"]: adjudicated[r["judge_id"]]
+            for r in study.private_rankings
+            if r["kind"] == "moment" and r["judge_id"] in adjudicated
+        }
+        judge_kind = {r["judge_id"]: r["kind"] for r in study.private_resolvers}
+        ind_video = {
+            jid: {
+                "judgeability_labels": (pair[0]["judgeability"], pair[1]["judgeability"]),
+                "usefulness_labels": (pair[0]["usefulness"], pair[1]["usefulness"]),
+            }
+            for jid, pair in study.independent_labels.items()
+            if judge_kind[jid] == "video"
+        }
+        pair_statuses = {
+            (r.query_id, r.arm_id): ("COMPLETED" if r.execution_status == "COMPLETED" else r.execution_status)
+            for r in study.ledger if r.arm_id in {"semantic", "metadata"}
+        }
+        abstentions = frozenset(
+            (r.query_id, r.arm_id) for r in study.ledger
+            if r.explicit_abstention and r.arm_id in {"semantic", "metadata"}
+        )
+        for k, expected_bundle in (
+            (1, study.secondary_metrics_k1),
+            (3, study.secondary_metrics_k3),
+            (5, study.primary_metrics_k5),
+            (10, study.primary_metrics_k10),
+        ):
+            v_rows = tuple(
+                r for r in study.private_rankings
+                if r["kind"] == "video" and r["arm_id"] in {"semantic", "metadata"} and r["rank"] <= k
+            )
+            s_rows = tuple(
+                {"query_id": m.query_id, "arm_id": m.arm_id, "candidate_id": m.candidate_id, "rank": m.rank}
+                for m in moment_by_id.values()
+                if m.arm_id in {"semantic", "metadata"} and m.rank <= k
+            )
+            recomputed = recompute_metrics(
+                top_k=k, slots=s_rows, labels=moment_labels_by_cid,
+                video_rankings=v_rows, video_judgments=video_judgments,
+                queries=spec.queries, arms=("semantic", "metadata"),
+                execution_statuses=pair_statuses,
+                query_answerability=dict(spec.query_answerability),
+                abstentions=abstentions, metadata_has_moment_localization=False,
+                gallery_size=3, require_complete_query_answerability=True,
+                independent_moment_labels={},
+                independent_video_labels=ind_video,
+            )
+            self.assertEqual(recomputed, expected_bundle)
+
+        # Determinism across permuted pair_results & MetadataVideo order.
+        permuted_gallery = tuple(reversed(gallery))
+        permuted_pairs = tuple(reversed(tuple(
+            pair_result_from_metadata_ranking(permuted_gallery, query_id=p.query_id, arm_id=p.arm_id, spec=spec)
+            if p.arm_id.startswith("metadata") else p
+            for p in pairs
+        )))
+        permuted_study = run_study(
+            spec, permuted_pairs, run_seed=run_seed,
+            adjudicated_labels=adjudicated, independent_labels=independent,
+        )
+        self.assertEqual(study.artifact_digest, permuted_study.artifact_digest)
+        self.assertEqual(study.primary_metrics_k5, permuted_study.primary_metrics_k5)
+        self.assertEqual(study.secondary_metrics_k1, permuted_study.secondary_metrics_k1)
+        self.assertEqual(study.secondary_metrics_k3, permuted_study.secondary_metrics_k3)
+        self.assertEqual(study.primary_metrics_k10, permuted_study.primary_metrics_k10)
+
 
 if __name__ == "__main__":
     unittest.main()
