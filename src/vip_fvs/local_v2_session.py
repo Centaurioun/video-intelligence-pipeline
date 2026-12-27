@@ -22,7 +22,12 @@ import json
 from typing import Mapping
 
 from gate0.canonical_json import canonical_bytes
-from ._video_handle_store import VideoRevisionHandleStore
+from ._video_handle_store import (
+    VideoRevisionHandleStore,
+    bind_optional_handle_store,
+    close_session_resources,
+    read_or_acquire_ordinary_v2,
+)
 
 
 _MAX_SESSION_SECONDS = 60.0
@@ -133,14 +138,9 @@ def _serve_child(connection: Connection, startup: _ChildStartup) -> None:
             pass
     finally:
         try:
-            handle_store = getattr(context, "handle_store", None)
-            if handle_store is not None:
-                handle_store.close()
+            close_session_resources(context, connection)
         finally:
-            try:
-                connection.close()
-            finally:
-                context = None
+            context = None
 
 
 def _open_production_context(config: object, *, started: float | None = None,
@@ -204,75 +204,70 @@ def _open_production_context(config: object, *, started: float | None = None,
     )
     authority.require_production_local_v2_grant(grant)
     paths = video_revision_paths(config.index_root_path, commitment.generation_id, commitment.revision_id)
-    handle_store = VideoRevisionHandleStore(max_entries=4)
-    try:
-        admission = _read_ordinary_snapshot(config, commitment, now, handle_store=handle_store)
-        if type(admission) is not tuple or len(admission) != 8:
-            raise LocalV2SessionError("LOCAL_V2_ADMISSION_SNAPSHOT_CONTRACT_INVALID")
-        snapshot, capability, rights, output, rights_trust, output_trust = admission[:6]
-        # Admission and all six static commitments are checked before the one-shot reservation.
-        if (scope.index_root_id != str(config.index_root_path)
-                or scope.generation_id != commitment.generation_id
-                or scope.revision_id != commitment.revision_id
-                or scope.admission_receipt_sha256 != commitment.admission_receipt_sha256
-                or scope.source_id != commitment.source_id
-                or scope.source_revision != commitment.source_revision
-                or scope.source_rights_grant_sha256 != commitment.source_rights_grant_sha256
-                or dict(scope.implementation_digests) != binding.canonical_record()["application_implementation_digests"]
-                or scope.model_revision != commitment.model_revision
-                or scope.model_inventory_sha256 != commitment.model_inventory_sha256
-                or scope.weights_sha256 != commitment.weights_sha256
-                or scope.processor_digest != commitment.processor_digest
-                or scope.runtime_lock_sha256 != commitment.runtime_lock_sha256
-                or scope.package_set_sha256 != commitment.package_set_sha256
-                or scope.effective_modality_config_sha256 != commitment.effective_modality_config_sha256
-                or scope.max_model_loads != 1 or scope.max_queries > _MAX_QUERIES
-                or scope.max_encoded_inputs > _MAX_ENCODED_INPUTS
-                or scope.max_wall_clock_seconds > _MAX_SESSION_SECONDS
-                or scope.max_rss_bytes > _MAX_RSS_BYTES
-                or scope.max_mps_driver_bytes > _MAX_MPS_DRIVER_BYTES
-                or scope.max_temp_bytes > _MAX_TEMP_BYTES):
-            raise LocalV2SessionError("LOCAL_V2_GRANT_ADMISSION_MISMATCH")
-        reservation = authority.reserve_local_v2_construction(grant)
-        scope = grant.payload.scope
-        limits = {
-            "max_queries": scope.max_queries,
-            "max_encoded_inputs": scope.max_encoded_inputs,
-            "max_wall_clock_seconds": scope.max_wall_clock_seconds,
-            "max_rss_bytes": scope.max_rss_bytes,
-            "max_mps_driver_bytes": scope.max_mps_driver_bytes,
-            "max_temp_bytes": scope.max_temp_bytes,
-        }
-        if (scope.max_model_loads != 1 or any(type(value) is not int or value <= 0 for value in limits.values())
-                or limits["max_queries"] > _MAX_QUERIES or limits["max_encoded_inputs"] > _MAX_ENCODED_INPUTS):
-            raise LocalV2SessionError("LOCAL_V2_SIGNED_RESOURCE_CEILINGS_INVALID")
-        _enforce_sampled_resources(_ResourceContext(config.reservation_root, limits), time.monotonic())
-        authority_expires_at = _minimum_authority_expiry(
-            grant, serving_trust, rights, output, rights_trust, output_trust,
+    admission = _read_ordinary_snapshot(config, commitment, now)
+    if type(admission) is not tuple or len(admission) != 8:
+        raise LocalV2SessionError("LOCAL_V2_ADMISSION_SNAPSHOT_CONTRACT_INVALID")
+    snapshot, capability, rights, output, rights_trust, output_trust = admission[:6]
+    # Admission and all six static commitments are checked before the one-shot reservation.
+    if (scope.index_root_id != str(config.index_root_path)
+            or scope.generation_id != commitment.generation_id
+            or scope.revision_id != commitment.revision_id
+            or scope.admission_receipt_sha256 != commitment.admission_receipt_sha256
+            or scope.source_id != commitment.source_id
+            or scope.source_revision != commitment.source_revision
+            or scope.source_rights_grant_sha256 != commitment.source_rights_grant_sha256
+            or dict(scope.implementation_digests) != binding.canonical_record()["application_implementation_digests"]
+            or scope.model_revision != commitment.model_revision
+            or scope.model_inventory_sha256 != commitment.model_inventory_sha256
+            or scope.weights_sha256 != commitment.weights_sha256
+            or scope.processor_digest != commitment.processor_digest
+            or scope.runtime_lock_sha256 != commitment.runtime_lock_sha256
+            or scope.package_set_sha256 != commitment.package_set_sha256
+            or scope.effective_modality_config_sha256 != commitment.effective_modality_config_sha256
+            or scope.max_model_loads != 1 or scope.max_queries > _MAX_QUERIES
+            or scope.max_encoded_inputs > _MAX_ENCODED_INPUTS
+            or scope.max_wall_clock_seconds > _MAX_SESSION_SECONDS
+            or scope.max_rss_bytes > _MAX_RSS_BYTES
+            or scope.max_mps_driver_bytes > _MAX_MPS_DRIVER_BYTES
+            or scope.max_temp_bytes > _MAX_TEMP_BYTES):
+        raise LocalV2SessionError("LOCAL_V2_GRANT_ADMISSION_MISMATCH")
+    reservation = authority.reserve_local_v2_construction(grant)
+    scope = grant.payload.scope
+    limits = {
+        "max_queries": scope.max_queries,
+        "max_encoded_inputs": scope.max_encoded_inputs,
+        "max_wall_clock_seconds": scope.max_wall_clock_seconds,
+        "max_rss_bytes": scope.max_rss_bytes,
+        "max_mps_driver_bytes": scope.max_mps_driver_bytes,
+        "max_temp_bytes": scope.max_temp_bytes,
+    }
+    if (scope.max_model_loads != 1 or any(type(value) is not int or value <= 0 for value in limits.values())
+            or limits["max_queries"] > _MAX_QUERIES or limits["max_encoded_inputs"] > _MAX_ENCODED_INPUTS):
+        raise LocalV2SessionError("LOCAL_V2_SIGNED_RESOURCE_CEILINGS_INVALID")
+    _enforce_sampled_resources(_ResourceContext(config.reservation_root, limits), time.monotonic())
+    authority_expires_at = _minimum_authority_expiry(
+        grant, serving_trust, rights, output, rights_trust, output_trust,
+    )
+    construction_started = time.monotonic() if started is None else started
+    _require_construction_deadline(construction_started, limits["max_wall_clock_seconds"], authority_expires_at)
+    if before_construct is not None:
+        now_before_construct = datetime.now(timezone.utc)
+        before_construct(
+            limits["max_wall_clock_seconds"], time.monotonic() - construction_started,
+            (authority_expires_at - now_before_construct).total_seconds(),
         )
-        construction_started = time.monotonic() if started is None else started
-        _require_construction_deadline(construction_started, limits["max_wall_clock_seconds"], authority_expires_at)
-        if before_construct is not None:
-            now_before_construct = datetime.now(timezone.utc)
-            before_construct(
-                limits["max_wall_clock_seconds"], time.monotonic() - construction_started,
-                (authority_expires_at - now_before_construct).total_seconds(),
-            )
-        _require_construction_deadline(construction_started, limits["max_wall_clock_seconds"], authority_expires_at)
-        point_runtime, video_runtime = load_controlled_local_eg2_v2_runtime(
-            startup_config=config, technical_identity=technical, grant=grant,
-            precall_binding=binding, reservation=reservation,
-        )
-        _require_construction_deadline(construction_started, limits["max_wall_clock_seconds"], authority_expires_at)
-        result = _ProductionContext(
-            config, commitment, point_runtime, video_runtime, paths, limits, reservation, authority_expires_at,
-            scope.exact_query_commitment, handle_store,
-        )
-        _enforce_sampled_resources(result, time.monotonic())
-        return result
-    except BaseException:
-        handle_store.close()
-        raise
+    _require_construction_deadline(construction_started, limits["max_wall_clock_seconds"], authority_expires_at)
+    point_runtime, video_runtime = load_controlled_local_eg2_v2_runtime(
+        startup_config=config, technical_identity=technical, grant=grant,
+        precall_binding=binding, reservation=reservation,
+    )
+    _require_construction_deadline(construction_started, limits["max_wall_clock_seconds"], authority_expires_at)
+    result = _ProductionContext(
+        config, commitment, point_runtime, video_runtime, paths, limits, reservation, authority_expires_at,
+        scope.exact_query_commitment, VideoRevisionHandleStore(max_entries=4),
+    )
+    _enforce_sampled_resources(result, time.monotonic())
+    return result
 
 
 def _search_production_context(context: object, *, query: str, top_k: int) -> Mapping[str, object]:
@@ -280,20 +275,17 @@ def _search_production_context(context: object, *, query: str, top_k: int) -> Ma
         raise LocalV2SessionError("LOCAL_V2_PRODUCTION_CONTEXT_INVALID")
     from .video_serving import search_admitted_ordinary_v2_video
     _revalidate_serving_grant(context, datetime.now(timezone.utc))
-    fresh = _read_ordinary_snapshot(
-        context.config, context.commitment, datetime.now(timezone.utc),
-        handle_store=context.handle_store,
-    )
-    # The serving boundary performs its own fresh proof and capability verification.
-    return search_admitted_ordinary_v2_video(
-        paths=context.paths, commitment=context.commitment,
-        source_rights=fresh[2], output_evidence=fresh[3],
-        source_rights_trust=fresh[4], output_trust=fresh[5],
-        source_rights_expected_scope=fresh[6], output_expected_scope=fresh[7],
-        runtime=context.video_runtime, query=query, top_k=top_k,
-        now_utc=datetime.now(timezone.utc),
-        handle_store=context.handle_store,
-    )
+    with bind_optional_handle_store(context.handle_store):
+        fresh = _read_ordinary_snapshot(context.config, context.commitment, datetime.now(timezone.utc))
+        # The serving boundary performs its own fresh proof and capability verification.
+        return search_admitted_ordinary_v2_video(
+            paths=context.paths, commitment=context.commitment,
+            source_rights=fresh[2], output_evidence=fresh[3],
+            source_rights_trust=fresh[4], output_trust=fresh[5],
+            source_rights_expected_scope=fresh[6], output_expected_scope=fresh[7],
+            runtime=context.video_runtime, query=query, top_k=top_k,
+            now_utc=datetime.now(timezone.utc),
+        )
 
 
 def _ordinary_admission_snapshot(config: object, commitment: object, now: datetime) -> tuple[object, object]:
@@ -541,10 +533,7 @@ def _expected_scope(envelope: object) -> object:
     )
 
 
-def _read_ordinary_snapshot(
-    config: object, commitment: object, now: datetime, *,
-    handle_store: VideoRevisionHandleStore | None = None,
-) -> tuple[object, ...]:
+def _read_ordinary_snapshot(config: object, commitment: object, now: datetime) -> tuple[object, ...]:
     from persistent_local_index.video_persistence import (
         open_admitted_ordinary_v2_video_revision_handle,
         read_admitted_ordinary_v2_video_revision,
@@ -582,21 +571,17 @@ def _read_ordinary_snapshot(
         expected_scope=_expected_scope(output_envelope), trust=output_trust, now_utc=now,
     )
     paths = video_revision_paths(config.index_root_path, commitment.generation_id, commitment.revision_id)
-    if handle_store is not None:
-        snapshot, capability = open_admitted_ordinary_v2_video_revision_handle(
-            paths, commitment=commitment, source_rights=rights, output_evidence=output,
-            source_rights_trust=rights_trust, output_trust=output_trust,
-            source_rights_expected_scope=_expected_scope(rights_envelope),
-            output_expected_scope=_expected_scope(output_envelope), now_utc=now,
-            handle_store=handle_store,
-        )
-    else:
-        snapshot, capability = read_admitted_ordinary_v2_video_revision(
-            paths, commitment=commitment, source_rights=rights, output_evidence=output,
-            source_rights_trust=rights_trust, output_trust=output_trust,
-            source_rights_expected_scope=_expected_scope(rights_envelope),
-            output_expected_scope=_expected_scope(output_envelope), now_utc=now,
-        )
+    snapshot, capability = read_or_acquire_ordinary_v2(
+        open_admitted_ordinary_v2_video_revision_handle,
+        read_admitted_ordinary_v2_video_revision,
+        {
+            "paths": paths, "commitment": commitment, "source_rights": rights,
+            "output_evidence": output, "source_rights_trust": rights_trust,
+            "output_trust": output_trust,
+            "source_rights_expected_scope": _expected_scope(rights_envelope),
+            "output_expected_scope": _expected_scope(output_envelope), "now_utc": now,
+        },
+    )
     return (
         snapshot, capability, rights, output, rights_trust, output_trust,
         _expected_scope(rights_envelope), _expected_scope(output_envelope),

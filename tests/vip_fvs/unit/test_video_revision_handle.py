@@ -51,17 +51,8 @@ def _unit_vector(dim: int, hot_index: int) -> np.ndarray:
     return vec
 
 
-def _build_admitted_revision(
-    index_root: Path,
-    *,
-    dimension: int = 8,
-    vectors: list[np.ndarray] | None = None,
-    profile_suffix: str = "v1",
-):
-    """Persist, seal, and admit a synthetic video revision with arbitrary window count & dimension."""
-    if vectors is None:
-        vectors = [_unit_vector(dimension, i) for i in range(6)]
-    profile = SyntheticEG2Profile(
+def _make_test_profile(dimension: int, profile_suffix: str) -> SyntheticEG2Profile:
+    return SyntheticEG2Profile(
         profile_id=f"vip07-handle-test-{profile_suffix}",
         model_identity=f"vip07-handle-model-{profile_suffix}",
         processor_identity="vip07-handle-processor-v1",
@@ -71,85 +62,63 @@ def _build_admitted_revision(
         normalization_tolerance=1e-6,
         runtime_identity=f"vip07-handle-runtime-{profile_suffix}",
     )
-    template = VideoBuildSpec.synthetic_fixture()
-    base_cov = dict(template.expected_coverage[0])
-    base_binding = dict(base_cov["occurrence_bindings"][0])
-    base_inv = dict(template.declared_inventory[0])
 
-    windows: list[tuple[OrderedVideoWindow, ProcessorReceipt, dict]] = []
-    coverages: list[dict] = []
-    for idx in range(len(vectors)):
-        start_pts = idx * 10
-        end_pts = start_pts + 2
-        frame_id = f"frame-{idx}"
-        frame_digest = hashlib.sha256(f"frame-{profile_suffix}-{idx}".encode()).hexdigest()
-        frame = OrderedVideoFrame(frame_id, start_pts, frame_digest, None)
-        window = OrderedVideoWindow(
-            base_cov["source_sha256"], base_cov["stream_index"],
-            start_pts, end_pts,
-            base_cov["timebase_num"], base_cov["timebase_den"],
-            base_cov["construction_id"], base_cov["sampling_policy_id"],
-            base_cov["sampling_policy_version"], (frame,),
-        )
-        fp = ordered_video_window_fingerprint(window)
-        binding = {
-            **base_binding,
-            "temporal_binding_sha256": temporal_binding_sha256(
-                window_fingerprint=fp,
-                occurrence_id=base_binding["occurrence_id"],
-                source_revision_id=base_binding["source_revision_id"],
-                source_sha256=window.source_sha256,
-                authorization_ref=base_binding["authorization_ref"],
-                stream_index=window.stream_index,
-                start_pts=window.start_pts,
-                end_pts_exclusive=window.end_pts_exclusive,
-                timebase_num=window.timebase_num,
-                timebase_den=window.timebase_den,
-            ),
-        }
-        cov = {
-            **base_cov,
-            "expected_ordinal": idx,
-            "start_pts": start_pts,
-            "end_pts_exclusive": end_pts,
-            "window_fingerprint": fp,
-            "occurrence_bindings": (binding,),
-        }
-        receipt = ProcessorReceipt(
-            fp, (frame_id,), (frame_digest,), 1, None, "preflight", None, None,
-        )
-        windows.append((window, receipt, cov))
-        coverages.append(cov)
 
-    spec_template = replace(
-        template,
-        declared_inventory=(base_inv,),
-        expected_coverage=tuple(coverages),
+def _make_window_entry(
+    base_cov: dict, base_binding: dict, idx: int, profile_suffix: str,
+) -> tuple[OrderedVideoWindow, ProcessorReceipt, dict]:
+    start_pts = idx * 10
+    end_pts = start_pts + 2
+    frame_id = f"frame-{idx}"
+    frame_digest = hashlib.sha256(f"frame-{profile_suffix}-{idx}".encode()).hexdigest()
+    frame = OrderedVideoFrame(frame_id, start_pts, frame_digest, None)
+    window = OrderedVideoWindow(
+        base_cov["source_sha256"], base_cov["stream_index"],
+        start_pts, end_pts,
+        base_cov["timebase_num"], base_cov["timebase_den"],
+        base_cov["construction_id"], base_cov["sampling_policy_id"],
+        base_cov["sampling_policy_version"], (frame,),
     )
-    query_vec = _unit_vector(dimension, 0)
-    runtime = resolve_synthetic_eg2_runtime(
-        profile=profile,
-        text_encoder=lambda texts: np.tile(query_vec, (len(texts), 1)),
-        video_encoder=lambda _windows: None,
+    fp = ordered_video_window_fingerprint(window)
+    binding = {
+        **base_binding,
+        "temporal_binding_sha256": temporal_binding_sha256(
+            window_fingerprint=fp,
+            occurrence_id=base_binding["occurrence_id"],
+            source_revision_id=base_binding["source_revision_id"],
+            source_sha256=window.source_sha256,
+            authorization_ref=base_binding["authorization_ref"],
+            stream_index=window.stream_index,
+            start_pts=window.start_pts,
+            end_pts_exclusive=window.end_pts_exclusive,
+            timebase_num=window.timebase_num,
+            timebase_den=window.timebase_den,
+        ),
+    }
+    cov = {
+        **base_cov,
+        "expected_ordinal": idx,
+        "start_pts": start_pts,
+        "end_pts_exclusive": end_pts,
+        "window_fingerprint": fp,
+        "occurrence_bindings": (binding,),
+    }
+    receipt = ProcessorReceipt(
+        fp, (frame_id,), (frame_digest,), 1, None, "preflight", None, None,
     )
-    bound_spec = runtime.bind_video_build_spec(spec_template)
-    identity = build_video_identity(bound_spec)
-    paths = video_revision_paths(index_root, identity.video_generation_id, identity.video_revision_id)
+    return window, receipt, cov
 
-    with open_video_revision(paths, identity, create=True) as store:
-        for (window, receipt, cov), vec in zip(windows, vectors, strict=True):
-            append_video_window(store, window, receipt, cov["occurrence_bindings"], vec)
-        begin_video_finalization(store)
-    seal = resume_video_finalization(paths, identity)
-    canonical = lambda value: json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=True
-    ).encode()
+
+def _publish_synthetic_admission(paths, identity, seal) -> AdmissionTrustExpectation:
+    def _canonical(value):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
+
     admission = {
         "schema_id": "vip07.video-admission-receipt.v1",
         "generation_id": identity.video_generation_id,
         "revision_id": identity.video_revision_id,
         "seal_receipt_sha256": hashlib.sha256(
-            b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00" + canonical(seal)
+            b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00" + _canonical(seal)
         ).hexdigest(),
         "immutable_manifest_sha256": seal["immutable_manifest_sha256"],
         "logical_records_sha256": seal["logical_records_sha256"],
@@ -158,7 +127,7 @@ def _build_admitted_revision(
         "trusted_authorization_ref": "auth:synthetic-handle-test",
     }
     receipt_digest = hashlib.sha256(
-        b"VIP07:VIDEO-ADMISSION-RECEIPT:v1\x00" + canonical(admission)
+        b"VIP07:VIDEO-ADMISSION-RECEIPT:v1\x00" + _canonical(admission)
     ).hexdigest()
     trust = AdmissionTrustExpectation(
         identity.video_generation_id,
@@ -169,6 +138,50 @@ def _build_admitted_revision(
     publish_video_admission(
         paths, seal, AdmissionDecision("ADMITTED", admission["trusted_authorization_ref"]), trust,
     )
+    return trust
+
+
+def _persist_and_seal_revision(paths, identity, entries, vectors):
+    with open_video_revision(paths, identity, create=True) as store:
+        for (window, receipt, cov), vec in zip(entries, vectors, strict=True):
+            append_video_window(store, window, receipt, cov["occurrence_bindings"], vec)
+        begin_video_finalization(store)
+    return resume_video_finalization(paths, identity)
+
+
+def _build_admitted_revision(
+    index_root: Path,
+    *,
+    dimension: int = 8,
+    vectors: list[np.ndarray] | None = None,
+    profile_suffix: str = "v1",
+):
+    """Persist, seal, and admit a synthetic video revision with arbitrary window count & dimension."""
+    if vectors is None:
+        vectors = [_unit_vector(dimension, i) for i in range(6)]
+    profile = _make_test_profile(dimension, profile_suffix)
+    template = VideoBuildSpec.synthetic_fixture()
+    base_cov = dict(template.expected_coverage[0])
+    base_binding = dict(base_cov["occurrence_bindings"][0])
+    base_inv = dict(template.declared_inventory[0])
+
+    entries = [_make_window_entry(base_cov, base_binding, idx, profile_suffix) for idx in range(len(vectors))]
+    spec_template = replace(
+        template,
+        declared_inventory=(base_inv,),
+        expected_coverage=tuple(cov for _, _, cov in entries),
+    )
+    query_vec = _unit_vector(dimension, 0)
+    runtime = resolve_synthetic_eg2_runtime(
+        profile=profile,
+        text_encoder=lambda texts: np.tile(query_vec, (len(texts), 1)),
+        video_encoder=lambda _windows: None,
+    )
+    bound_spec = runtime.bind_video_build_spec(spec_template)
+    identity = build_video_identity(bound_spec)
+    paths = video_revision_paths(index_root, identity.video_generation_id, identity.video_revision_id)
+    seal = _persist_and_seal_revision(paths, identity, entries, vectors)
+    trust = _publish_synthetic_admission(paths, identity, seal)
     return profile, runtime, identity, paths, trust
 
 
@@ -233,12 +246,16 @@ def test_handle_lazy_scoring_matches_legacy_snapshot_parity_and_cohort_ties(tmp_
 
     legacy_snapshot = read_admitted_video_revision(paths, trust)
     with open_admitted_video_revision_handle(paths, trust) as handle:
-        for top_k in (1, 2, 3, 5, 7, 10, 20):
-            legacy_hits = _score_video_window_snapshot(legacy_snapshot, query_vec, profile, top_k)
-            handle_hits = _score_video_window_snapshot(handle, query_vec, profile, top_k)
-            assert handle_hits == legacy_hits
-            if top_k <= 5:
-                assert [h.vector_row_id for h in handle_hits] == [0, 2, 4, 6, 8][:top_k]
+        _assert_parity_across_top_k(handle, legacy_snapshot, query_vec, profile)
+
+
+def _assert_parity_across_top_k(handle, legacy_snapshot, query_vec, profile) -> None:
+    for top_k in (1, 2, 3, 5, 7, 10, 20):
+        legacy_hits = _score_video_window_snapshot(legacy_snapshot, query_vec, profile, top_k)
+        handle_hits = _score_video_window_snapshot(handle, query_vec, profile, top_k)
+        assert handle_hits == legacy_hits
+        if top_k <= 5:
+            assert [h.vector_row_id for h in handle_hits] == [0, 2, 4, 6, 8][:top_k]
 
 
 @pytest.mark.parametrize("artifact_attr", ["manifest", "database", "vectors", "seal_receipt", "admission_receipt"])
@@ -299,32 +316,32 @@ def test_mid_open_replacement_fails_closed_with_zero_fd_leak(tmp_path, monkeypat
 
 def test_handle_store_reuses_per_generation_evicts_and_re_verifies_on_reopen(tmp_path, monkeypatch):
     """VideoRevisionHandleStore caches per generation, closes on LRU eviction, and re-verifies on reopen."""
-    import vip_fvs.video_retrieval as vr
+    import persistent_local_index.video_persistence as vp
 
     index_root = tmp_path / "index"
     _p1, rt1, id1, paths1, trust1 = _build_admitted_revision(index_root, dimension=8, profile_suffix="gen1")
     _p2, rt2, id2, paths2, trust2 = _build_admitted_revision(index_root, dimension=8, profile_suffix="gen2")
 
     open_calls: list[tuple[str, str]] = []
-    real_open = vr.open_admitted_video_revision_handle
+    real_open = vp.open_admitted_video_revision_handle
 
     def counting_open(paths, expected_trust):
         open_calls.append((expected_trust.video_generation_id, expected_trust.video_revision_id))
         return real_open(paths, expected_trust)
 
-    monkeypatch.setattr(vr, "open_admitted_video_revision_handle", counting_open)
+    monkeypatch.setattr(vp, "open_admitted_video_revision_handle", counting_open)
 
     fd_before = _open_fd_count()
-    with VideoRevisionHandleStore(max_entries=1) as store:
+    with VideoRevisionHandleStore(max_entries=1) as store, store.bind():
         r1 = search_admitted_video(
             index_root=index_root, generation_id=id1.video_generation_id,
             revision_id=id1.video_revision_id, admission_receipt_sha256=trust1.admission_receipt_sha256,
-            runtime=rt1, query="first query", top_k=3, handle_store=store,
+            runtime=rt1, query="first query", top_k=3,
         )
         r2 = search_admitted_video(
             index_root=index_root, generation_id=id1.video_generation_id,
             revision_id=id1.video_revision_id, admission_receipt_sha256=trust1.admission_receipt_sha256,
-            runtime=rt1, query="second query", top_k=3, handle_store=store,
+            runtime=rt1, query="second query", top_k=3,
         )
         assert r1["status"] == "OK" and r2["status"] == "OK"
         assert len(open_calls) == 1
@@ -337,7 +354,7 @@ def test_handle_store_reuses_per_generation_evicts_and_re_verifies_on_reopen(tmp
         r3 = search_admitted_video(
             index_root=index_root, generation_id=id2.video_generation_id,
             revision_id=id2.video_revision_id, admission_receipt_sha256=trust2.admission_receipt_sha256,
-            runtime=rt2, query="gen2 query", top_k=3, handle_store=store,
+            runtime=rt2, query="gen2 query", top_k=3,
         )
         assert r3["status"] == "OK"
         assert len(open_calls) == 2
@@ -351,7 +368,7 @@ def test_handle_store_reuses_per_generation_evicts_and_re_verifies_on_reopen(tmp
         with pytest.raises(ValueError, match="VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH"):
             rank_admitted_video_windows(
                 paths1, id1.video_generation_id, id1.video_revision_id,
-                trust1, rt1, "reopen tampered", top_k=3, handle_store=store,
+                trust1, rt1, "reopen tampered", top_k=3,
             )
         assert len(open_calls) == 3
 

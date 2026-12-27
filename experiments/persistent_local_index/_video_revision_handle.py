@@ -57,22 +57,40 @@ def _open_regular_readonly(path: Path) -> int:
         raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED") from exc
 
 
-def _stream_hash_fd(fd: int, *, buffer_limit: int | None) -> tuple[str, int, bytes | None]:
+def _stream_hash_only(fd: int) -> tuple[str, int, None]:
     hasher = hashlib.sha256()
     total = 0
-    chunks: list[bytes] | None = [] if buffer_limit is not None else None
-    while True:
-        chunk = os.read(fd, STREAM_CHUNK_BYTES)
-        if not chunk:
-            break
+    while chunk := os.read(fd, STREAM_CHUNK_BYTES):
         hasher.update(chunk)
         total += len(chunk)
-        if chunks is not None:
-            if total > buffer_limit:
-                raise ValueError("VIDEO_ADMITTED_CONTROL_FILE_TOO_LARGE")
-            chunks.append(chunk)
-    raw = b"".join(chunks) if chunks is not None else None
-    return hasher.hexdigest(), total, raw
+    return hasher.hexdigest(), total, None
+
+
+def _stream_hash_buffered(fd: int, buffer_limit: int) -> tuple[str, int, bytes]:
+    hasher = hashlib.sha256()
+    total = 0
+    chunks: list[bytes] = []
+    while chunk := os.read(fd, STREAM_CHUNK_BYTES):
+        hasher.update(chunk)
+        total += len(chunk)
+        if total > buffer_limit:
+            raise ValueError("VIDEO_ADMITTED_CONTROL_FILE_TOO_LARGE")
+        chunks.append(chunk)
+    return hasher.hexdigest(), total, b"".join(chunks)
+
+
+def _stream_hash_fd(fd: int, *, buffer_limit: int | None) -> tuple[str, int, bytes | None]:
+    if buffer_limit is None:
+        return _stream_hash_only(fd)
+    return _stream_hash_buffered(fd, buffer_limit)
+
+
+def _assert_fd_unchanged(path: Path, fd: int, before_sig: FileSignature) -> None:
+    after_sig, _ = _fstat_signature(fd)
+    if after_sig != before_sig:
+        raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+    if file_signature(path) != before_sig:
+        raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
 
 
 def _verify_captured_fd(
@@ -84,9 +102,9 @@ def _verify_captured_fd(
     if buffer_limit is not None and before_size > buffer_limit:
         raise ValueError("VIDEO_ADMITTED_CONTROL_FILE_TOO_LARGE")
     digest, total, raw = _stream_hash_fd(fd, buffer_limit=buffer_limit)
-    after_sig, _ = _fstat_signature(fd)
-    if total != before_size or before_sig != after_sig or file_signature(path) != before_sig:
+    if total != before_size:
         raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+    _assert_fd_unchanged(path, fd, before_sig)
     return digest, total, raw
 
 
@@ -109,16 +127,22 @@ class CapturedAdmittedArtifacts:
         _close_fds(db_fd, vec_fd)
 
 
+def _safe_close_fd(fd: int | None) -> OSError | None:
+    if fd is None:
+        return None
+    try:
+        os.close(fd)
+    except OSError as exc:
+        return exc
+    return None
+
+
 def _close_fds(*fds: int | None) -> None:
-    first_error: BaseException | None = None
+    first_error: OSError | None = None
     for fd in fds:
-        if fd is None:
-            continue
-        try:
-            os.close(fd)
-        except OSError as exc:
-            if first_error is None:
-                first_error = exc
+        err = _safe_close_fd(fd)
+        if err is not None and first_error is None:
+            first_error = err
     if first_error is not None:
         raise first_error
 
@@ -133,11 +157,51 @@ def _named_artifact_paths(paths: Any) -> dict[str, Path]:
     }
 
 
+def _is_missing_path(path: Path) -> bool:
+    return not path.exists() and not path.is_symlink()
+
+
 def _check_artifact_presence(named_paths: Mapping[str, Path]) -> None:
-    if any(not named_paths[k].exists() and not named_paths[k].is_symlink() for k in ("manifest", "database", "vectors")):
+    if any(_is_missing_path(named_paths[k]) for k in ("manifest", "database", "vectors")):
         raise ValueError("VIDEO_REVISION_INCOMPLETE")
-    if any(not named_paths[k].exists() and not named_paths[k].is_symlink() for k in ("seal", "admission")):
+    if any(_is_missing_path(named_paths[k]) for k in ("seal", "admission")):
         raise ValueError("VIDEO_ADMISSION_RECEIPT_MISSING")
+
+
+def _capture_single_artifact(
+    key: str, path: Path, expected_sig: FileSignature,
+) -> tuple[str, int, bytes | None, int | None]:
+    fd = _open_regular_readonly(path)
+    keep_fd = key in ("database", "vectors")
+    buf_limit = MAX_ADMITTED_VIDEO_CONTROL_BYTES if key in _CONTROL_KEYS else None
+    try:
+        digest, total, raw = _verify_captured_fd(path, fd, expected_sig, buffer_limit=buf_limit)
+    except BaseException:
+        os.close(fd)
+        raise
+    if not keep_fd:
+        os.close(fd)
+        return digest, total, raw, None
+    return digest, total, raw, fd
+
+
+def _capture_all_artifacts(
+    named_paths: Mapping[str, Path],
+    initial: Mapping[str, FileSignature],
+    retained: dict[str, int],
+) -> tuple[dict[str, bytes], dict[str, str], dict[str, int]]:
+    control_payloads: dict[str, bytes] = {}
+    sha256s: dict[str, str] = {}
+    sizes: dict[str, int] = {}
+    for key, path in named_paths.items():
+        digest, total, raw, kept_fd = _capture_single_artifact(key, path, initial[key])
+        sha256s[key] = digest
+        sizes[key] = total
+        if raw is not None:
+            control_payloads[key] = raw
+        if kept_fd is not None:
+            retained[key] = kept_fd
+    return control_payloads, sha256s, sizes
 
 
 def capture_admitted_video_artifacts(paths: Any) -> CapturedAdmittedArtifacts:
@@ -145,28 +209,9 @@ def capture_admitted_video_artifacts(paths: Any) -> CapturedAdmittedArtifacts:
     named_paths = _named_artifact_paths(paths)
     _check_artifact_presence(named_paths)
     initial = {key: file_signature(path) for key, path in named_paths.items()}
-    control_payloads: dict[str, bytes] = {}
-    sha256s: dict[str, str] = {}
-    sizes: dict[str, int] = {}
-    signatures: dict[str, FileSignature] = {}
     retained: dict[str, int] = {}
     try:
-        for key, path in named_paths.items():
-            fd = _open_regular_readonly(path)
-            keep_fd = key in ("database", "vectors")
-            buf_limit = MAX_ADMITTED_VIDEO_CONTROL_BYTES if key in _CONTROL_KEYS else None
-            try:
-                digest, total, raw = _verify_captured_fd(path, fd, initial[key], buffer_limit=buf_limit)
-                sha256s[key] = digest
-                sizes[key] = total
-                signatures[key] = initial[key]
-                if raw is not None:
-                    control_payloads[key] = raw
-                if keep_fd:
-                    retained[key] = fd
-            finally:
-                if not keep_fd or key not in retained:
-                    os.close(fd)
+        control_payloads, sha256s, sizes = _capture_all_artifacts(named_paths, initial, retained)
     except BaseException:
         _close_fds(*retained.values())
         raise
@@ -174,7 +219,7 @@ def capture_admitted_video_artifacts(paths: Any) -> CapturedAdmittedArtifacts:
         control_payloads=control_payloads,
         sha256s=sha256s,
         sizes=sizes,
-        signatures=signatures,
+        signatures=initial,
         database_fd=retained["database"],
         vectors_fd=retained["vectors"],
     )
@@ -345,15 +390,19 @@ def _fetch_expected_occurrences_grouped(
     return grouped
 
 
+def _is_sha256_str(value: object) -> bool:
+    return type(value) is str and len(value) == 64
+
+
 def authenticated_handle_digest(handle: "AdmittedVideoRevisionHandle") -> str:
     """O(1) commitment digest bound to identity, all 5 artifact SHA-256s, and logical records."""
     from .video_persistence import canonical_json_bytes
 
     logical_sha = handle.seal.get("logical_records_sha256")
-    if type(logical_sha) is not str or len(logical_sha) != 64:
+    if not _is_sha256_str(logical_sha):
         raise ValueError("VIDEO_HANDLE_LOGICAL_RECORDS_DIGEST_MISSING")
     commitments = {key: handle.artifact_commitments.get(key) for key in _ALL_ARTIFACT_KEYS}
-    if any(type(v) is not str or len(v) != 64 for v in commitments.values()):
+    if not all(_is_sha256_str(v) for v in commitments.values()):
         raise ValueError("VIDEO_HANDLE_ARTIFACT_COMMITMENTS_INVALID")
     projection = {
         "generation_id": handle.generation_id,
@@ -375,6 +424,11 @@ def _freeze_value(value: object) -> object:
     return value
 
 
+def _safe_close_resource(resource: Any) -> None:
+    if resource is not None:
+        resource.close()
+
+
 def _cleanup_handle_resources(state: dict[str, Any]) -> None:
     """Idempotent deterministic resource cleanup (shared by close() and finalizer)."""
     state["closed"] = True
@@ -384,12 +438,10 @@ def _cleanup_handle_resources(state: dict[str, Any]) -> None:
     db_fd = state.pop("database_fd", None)
     vec_fd = state.pop("vectors_fd", None)
     try:
-        if mapping is not None:
-            mapping.close()
+        _safe_close_resource(mapping)
     finally:
         try:
-            if conn is not None:
-                conn.close()
+            _safe_close_resource(conn)
         finally:
             _close_fds(db_fd, vec_fd)
 

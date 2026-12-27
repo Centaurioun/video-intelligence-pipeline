@@ -331,24 +331,20 @@ def _score_video_window_snapshot(
     top_k: int,
 ) -> tuple[VideoWindowSearchHit, ...]:
     """Score one already-authenticated snapshot or handle without reopening persistence."""
-    if isinstance(snapshot, AdmittedVideoRevisionHandle):
-        from ._video_lazy_scoring import score_video_window_handle
+    from ._video_lazy_scoring import (
+        build_video_search_hit,
+        score_video_window_handle,
+        validate_query_vector_f64,
+    )
 
+    if isinstance(snapshot, AdmittedVideoRevisionHandle):
         return score_video_window_handle(snapshot, query_vector, profile, top_k)
     if not isinstance(profile, (SyntheticEG2Profile, RealEG2Profile)):
         raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
     if type(top_k) is not int or top_k <= 0:
         raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
     dimension = profile.dimension
-    if (not isinstance(query_vector, np.ndarray)
-            or query_vector.shape != (dimension,)
-            or query_vector.dtype != np.dtype("float32")
-            or not np.isfinite(query_vector).all()):
-        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
-    query_norm = float(np.linalg.norm(query_vector.astype(np.float64, copy=False)))
-    if (not math.isfinite(query_norm) or query_norm == 0.0
-            or abs(query_norm - 1.0) > profile.normalization_tolerance):
-        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    validate_query_vector_f64(query_vector, dimension, profile.normalization_tolerance)
     if len(snapshot.records) != len(snapshot.vectors):
         raise ValueError("VIDEO_RETRIEVAL_SNAPSHOT_ROW_COUNT_INVALID")
 
@@ -372,36 +368,12 @@ def _score_video_window_snapshot(
             -item[0], snapshot.records[item[1]].expected_ordinal, snapshot.records[item[1]].vector_row_id,
         ),
     ))
-
-    hits: list[VideoWindowSearchHit] = []
-    for rank, (score, input_ordinal) in enumerate(scored_rows[:top_k], start=1):
-        record = snapshot.records[input_ordinal]
-        metadata = record.metadata
-        frames = tuple(
-            MappingProxyType(dict(frame)) for frame in metadata["frames"]
+    return tuple(
+        build_video_search_hit(
+            snapshot, snapshot.records[input_ordinal], profile.profile_fingerprint, (rank, score),
         )
-        hits.append(VideoWindowSearchHit(
-            rank=rank,
-            score=score,
-            generation_id=snapshot.generation_id,
-            revision_id=snapshot.revision_id,
-            video_space_id=snapshot.video_space_id,
-            profile_fingerprint=profile.profile_fingerprint,
-            vector_row_id=record.vector_row_id,
-            expected_ordinal=record.expected_ordinal,
-            window_fingerprint=metadata["window_fingerprint"],
-            source_sha256=metadata["source_sha256"],
-            stream_index=metadata["stream_index"],
-            start_pts=metadata["start_pts"],
-            end_pts_exclusive=metadata["end_pts_exclusive"],
-            timebase_num=metadata["timebase_num"],
-            timebase_den=metadata["timebase_den"],
-            occurrence_bindings=record.occurrence_bindings,
-            frames=frames,
-            policy=snapshot.policy,
-            processor_receipt=record.processor_receipt,
-        ))
-    return tuple(hits)
+        for rank, (score, input_ordinal) in enumerate(scored_rows[:top_k], start=1)
+    )
 
 
 def search_admitted_ordinary_v2_video_snapshot(
@@ -489,7 +461,6 @@ def rank_admitted_video_windows(
     query: str,
     *,
     top_k: int = 10,
-    handle_store: object | None = None,
     _allow_test_double_control_flow: bool = False,
 ) -> VideoWindowSearchResult:
     """Rank every admitted window using exact float64-accumulated inner product."""
@@ -517,47 +488,31 @@ def rank_admitted_video_windows(
             or not generation_id or not revision_id):
         raise ValueError("VIDEO_RETRIEVAL_REVISION_IDENTITY_INVALID")
 
-    if handle_store is not None:
-        mode = getattr(expected_trust, "expected_qualification_mode", "SYNTHETIC")
-        key = (str(paths.root), generation_id, revision_id, mode, expected_trust.admission_receipt_sha256)
-        snapshot = handle_store.acquire(
-            key, lambda: open_admitted_video_revision_handle(paths, expected_trust),
+    from ._video_handle_store import acquire_serving_snapshot
+
+    with acquire_serving_snapshot(
+        paths,
+        expected_trust,
+        reader_pair=(read_admitted_video_revision, _DEFAULT_READ_ADMITTED_VIDEO_REVISION),
+    ) as snapshot:
+        _require_compatible_snapshot(snapshot, generation_id, revision_id, runtime)
+
+        query_batch = runtime.embed_texts((query,))
+        dimension = runtime.profile.dimension
+        if (not isinstance(query_batch, np.ndarray)
+                or query_batch.shape != (1, dimension)
+                or query_batch.dtype != np.dtype("float32")
+                or not np.isfinite(query_batch).all()):
+            raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+        hits = _score_video_window_snapshot(snapshot, query_batch[0], runtime.profile, top_k)
+        return VideoWindowSearchResult(
+            query=query,
+            generation_id=snapshot.generation_id,
+            revision_id=snapshot.revision_id,
+            video_space_id=snapshot.video_space_id,
+            profile_fingerprint=runtime.profile.profile_fingerprint,
+            hits=hits,
         )
-        return _rank_loaded_video_snapshot(snapshot, generation_id, revision_id, runtime, query, top_k)
-    use_handle = read_admitted_video_revision is _DEFAULT_READ_ADMITTED_VIDEO_REVISION
-    if use_handle:
-        with open_admitted_video_revision_handle(paths, expected_trust) as snapshot:
-            return _rank_loaded_video_snapshot(snapshot, generation_id, revision_id, runtime, query, top_k)
-    snapshot = read_admitted_video_revision(paths, expected_trust)
-    return _rank_loaded_video_snapshot(snapshot, generation_id, revision_id, runtime, query, top_k)
-
-
-def _rank_loaded_video_snapshot(
-    snapshot: AdmittedVideoRevisionSnapshot | AdmittedVideoRevisionHandle,
-    generation_id: str,
-    revision_id: str,
-    runtime: CheckedSyntheticEG2Runtime | CheckedRealEG2Runtime,
-    query: str,
-    top_k: int,
-) -> VideoWindowSearchResult:
-    _require_compatible_snapshot(snapshot, generation_id, revision_id, runtime)
-
-    query_batch = runtime.embed_texts((query,))
-    dimension = runtime.profile.dimension
-    if (not isinstance(query_batch, np.ndarray)
-            or query_batch.shape != (1, dimension)
-            or query_batch.dtype != np.dtype("float32")
-            or not np.isfinite(query_batch).all()):
-        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
-    hits = _score_video_window_snapshot(snapshot, query_batch[0], runtime.profile, top_k)
-    return VideoWindowSearchResult(
-        query=query,
-        generation_id=snapshot.generation_id,
-        revision_id=snapshot.revision_id,
-        video_space_id=snapshot.video_space_id,
-        profile_fingerprint=runtime.profile.profile_fingerprint,
-        hits=hits,
-    )
 
 
 def rank_provisional_real_eg2_video_windows(

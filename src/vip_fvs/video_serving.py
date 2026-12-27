@@ -14,11 +14,14 @@ import numpy as np
 
 from persistent_local_index.video_persistence import (
     AdmissionTrustExpectation,
-    open_admitted_video_revision_handle,
     read_admitted_video_revision as _DEFAULT_READ_ADMITTED_VIDEO_REVISION,
     video_revision_paths,
 )
-from ._video_handle_store import VideoRevisionHandleStore
+from ._video_handle_store import (
+    VideoRevisionHandleStore,
+    acquire_ordinary_v2_handle,
+    acquire_serving_snapshot,
+)
 from .local_semantic import (
     CheckedRealEG2Runtime,
     CheckedSyntheticEG2Runtime,
@@ -103,7 +106,6 @@ def search_by_video_reference(
         raise ValueError("VIDEO_QUERY_ADMISSION_IDENTITY_INVALID")
 
     _validate_index_root(Path(context.index_root))
-    owned_handle = None
     try:
         bound_spec = runtime.bind_video_build_spec(context.video_build_spec)
         identity = build_video_identity(bound_spec)
@@ -120,56 +122,46 @@ def search_by_video_reference(
             context.expected_admission_receipt_sha256,
             expected_qualification_mode="SYNTHETIC",
         )
-        if context.handle_store is not None:
-            key = (
-                str(paths.root),
-                identity.video_generation_id,
-                identity.video_revision_id,
-                "SYNTHETIC",
-                context.expected_admission_receipt_sha256,
-            )
-            snapshot = context.handle_store.acquire(
-                key, lambda: open_admitted_video_revision_handle(paths, trust),
-            )
-        elif read_admitted_video_revision is _DEFAULT_READ_ADMITTED_VIDEO_REVISION:
-            owned_handle = open_admitted_video_revision_handle(paths, trust)
-            snapshot = owned_handle
-        else:
-            snapshot = read_admitted_video_revision(paths, trust)
-        _validate_video_reference_snapshot(snapshot, identity, runtime)
+        with acquire_serving_snapshot(
+            paths,
+            trust,
+            handle_store=context.handle_store,
+            reader_pair=(read_admitted_video_revision, _DEFAULT_READ_ADMITTED_VIDEO_REVISION),
+        ) as snapshot:
+            _validate_video_reference_snapshot(snapshot, identity, runtime)
 
-        gate = ReferenceCapabilityGate(
-            allow_video_reference=True,
-            runtime_identity=profile.profile_fingerprint,
-        )
-        request = QueryEnvelope.activate_reference(
-            QueryModality.VIDEO_REFERENCE,
-            ReferenceQuery(
-                reference_id=entry.reference_id,
-                provenance_ref=entry.provenance_ref,
-                source_revision_ref=entry.source_revision_id,
-            ),
-            gate=gate,
-        )
-        prepared = prepare_and_consume_reference_query(
-            request,
-            registry=context.registry,
-            startup_context=startup,
-            runtime=runtime,
-        )
-        _validate_prepared_video_reference(prepared, entry, startup, identity, profile)
-        ordered_reference_media_sha256 = hashlib.sha256(
-            "".join(frame.expected_sha256 for frame in entry.frames).encode("ascii")
-        ).hexdigest()
-        query_vector = np.asarray(prepared.embedding, dtype=np.float32)
-        if (query_vector.shape != (profile.dimension,) or not np.isfinite(query_vector).all()):
-            raise ValueError("REFERENCE_EMBEDDING_DIM_INVALID")
-        norm = float(np.linalg.norm(query_vector.astype(np.float64, copy=False)))
-        if not math.isfinite(norm) or norm == 0 or abs(norm - 1.0) > profile.normalization_tolerance:
-            raise ValueError("REFERENCE_EMBEDDING_UNNORMALIZED")
+            gate = ReferenceCapabilityGate(
+                allow_video_reference=True,
+                runtime_identity=profile.profile_fingerprint,
+            )
+            request = QueryEnvelope.activate_reference(
+                QueryModality.VIDEO_REFERENCE,
+                ReferenceQuery(
+                    reference_id=entry.reference_id,
+                    provenance_ref=entry.provenance_ref,
+                    source_revision_ref=entry.source_revision_id,
+                ),
+                gate=gate,
+            )
+            prepared = prepare_and_consume_reference_query(
+                request,
+                registry=context.registry,
+                startup_context=startup,
+                runtime=runtime,
+            )
+            _validate_prepared_video_reference(prepared, entry, startup, identity, profile)
+            ordered_reference_media_sha256 = hashlib.sha256(
+                "".join(frame.expected_sha256 for frame in entry.frames).encode("ascii")
+            ).hexdigest()
+            query_vector = np.asarray(prepared.embedding, dtype=np.float32)
+            if (query_vector.shape != (profile.dimension,) or not np.isfinite(query_vector).all()):
+                raise ValueError("REFERENCE_EMBEDDING_DIM_INVALID")
+            norm = float(np.linalg.norm(query_vector.astype(np.float64, copy=False)))
+            if not math.isfinite(norm) or norm == 0 or abs(norm - 1.0) > profile.normalization_tolerance:
+                raise ValueError("REFERENCE_EMBEDDING_UNNORMALIZED")
 
-        from .video_retrieval import _score_video_window_snapshot
-        scored = _score_video_window_snapshot(snapshot, query_vector, profile, top_k)
+            from .video_retrieval import _score_video_window_snapshot
+            scored = _score_video_window_snapshot(snapshot, query_vector, profile, top_k)
         projected_hits = []
         for hit in scored:
             projected_hits.append({
@@ -242,9 +234,6 @@ def search_by_video_reference(
     except Exception as exc:
         public = project_public_reference_error(exc)
         raise ValueError(public["error_code"]) from None
-    finally:
-        if owned_handle is not None:
-            owned_handle.close()
 
 
 def _validate_video_reference_snapshot(snapshot: object, identity: object, runtime: object) -> None:
@@ -332,7 +321,6 @@ def search_admitted_video(
     runtime: CheckedSyntheticEG2Runtime | CheckedRealEG2Runtime,
     query: str,
     top_k: int = 10,
-    handle_store: VideoRevisionHandleStore | None = None,
     _allow_test_double_control_flow: bool = False,
 ) -> Mapping[str, object]:
     """Validate trust inputs and return the path-free admitted-window contract."""
@@ -371,7 +359,6 @@ def search_admitted_video(
             runtime,
             query,
             top_k=top_k,
-            handle_store=handle_store,
             _allow_test_double_control_flow=_allow_test_double_control_flow,
         )
     except sqlite3.DatabaseError as exc:
@@ -432,7 +419,6 @@ def search_admitted_ordinary_v2_video(
     query: str,
     top_k: int = 10,
     now_utc: object,
-    handle_store: VideoRevisionHandleStore | None = None,
 ) -> Mapping[str, object]:
     """Reverify ordinary-V2 proof inputs, then serve only its authenticated handle."""
     from persistent_local_index.video_persistence import (
@@ -450,25 +436,21 @@ def search_admitted_ordinary_v2_video(
         raise ValueError("REAL_EG2_VIDEO_WINDOW_PROFILE_REQUIRED")
     if type(top_k) is not int or not 1 <= top_k <= 100:
         raise ValueError("INVALID_TOP_K")
-    owned_handle = None
     try:
-        handle, capability = open_admitted_ordinary_v2_video_revision_handle(
-            paths, commitment=commitment, source_rights=source_rights,
-            output_evidence=output_evidence, source_rights_trust=source_rights_trust,
-            output_trust=output_trust, source_rights_expected_scope=source_rights_expected_scope,
-            output_expected_scope=output_expected_scope, now_utc=now_utc,
-            handle_store=handle_store,
-        )
-        if handle_store is None:
-            owned_handle = handle
-        result = search_admitted_ordinary_v2_video_snapshot(
-            snapshot=handle, capability=capability, runtime=runtime, query=query, top_k=top_k,
-        )
+        with acquire_ordinary_v2_handle(
+            open_admitted_ordinary_v2_video_revision_handle,
+            {
+                "paths": paths, "commitment": commitment, "source_rights": source_rights,
+                "output_evidence": output_evidence, "source_rights_trust": source_rights_trust,
+                "output_trust": output_trust, "source_rights_expected_scope": source_rights_expected_scope,
+                "output_expected_scope": output_expected_scope, "now_utc": now_utc,
+            },
+        ) as (handle, capability):
+            result = search_admitted_ordinary_v2_video_snapshot(
+                snapshot=handle, capability=capability, runtime=runtime, query=query, top_k=top_k,
+            )
     except sqlite3.DatabaseError as exc:
         raise ValueError("VIDEO_QUERY_STORAGE_UNAVAILABLE") from exc
-    finally:
-        if owned_handle is not None:
-            owned_handle.close()
     return project_video_window_search_result(result)
 
 

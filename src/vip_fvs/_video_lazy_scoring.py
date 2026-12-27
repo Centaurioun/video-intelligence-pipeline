@@ -10,21 +10,49 @@ import numpy as np
 _SCORE_CHUNK_ROWS = 4096
 
 
-def _validate_query_for_handle(
-    query_vector: np.ndarray, dimension: int, tolerance: float,
-) -> np.ndarray:
-    if (
-        not isinstance(query_vector, np.ndarray)
-        or query_vector.shape != (dimension,)
-        or query_vector.dtype != np.dtype("float32")
-        or not np.isfinite(query_vector).all()
-    ):
+def _validate_query_array(query_vector: np.ndarray, dimension: int) -> np.ndarray:
+    if not isinstance(query_vector, np.ndarray):
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
-    query64 = query_vector.astype(np.float64, copy=False)
+    if query_vector.shape != (dimension,):
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    if query_vector.dtype != np.dtype("float32"):
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    if not np.isfinite(query_vector).all():
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    return query_vector.astype(np.float64, copy=False)
+
+
+def _validate_query_norm(query64: np.ndarray, tolerance: float) -> np.ndarray:
     query_norm = float(np.linalg.norm(query64))
-    if not math.isfinite(query_norm) or query_norm == 0.0 or abs(query_norm - 1.0) > tolerance:
+    if not math.isfinite(query_norm) or query_norm == 0.0:
+        raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
+    if abs(query_norm - 1.0) > tolerance:
         raise ValueError("VIDEO_RETRIEVAL_QUERY_EMBEDDING_INVALID")
     return query64
+
+
+def validate_query_vector_f64(
+    query_vector: np.ndarray, dimension: int, tolerance: float,
+) -> np.ndarray:
+    """Validate float32 unit-normalized query vector and return float64 view."""
+    query64 = _validate_query_array(query_vector, dimension)
+    return _validate_query_norm(query64, tolerance)
+
+
+def _validate_profile_and_top_k(profile: Any, top_k: int) -> None:
+    from .local_semantic import RealEG2Profile, SyntheticEG2Profile
+
+    if not isinstance(profile, (SyntheticEG2Profile, RealEG2Profile)):
+        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
+    if type(top_k) is not int or top_k <= 0:
+        raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
+
+
+def _validated_handle_matrix(handle: Any, dimension: int) -> np.ndarray:
+    matrix = handle.vector_matrix
+    if matrix.ndim != 2 or matrix.shape[1] != dimension:
+        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    return matrix
 
 
 def _compute_scores_chunked(matrix: np.ndarray, query64: np.ndarray) -> np.ndarray:
@@ -52,9 +80,27 @@ def _select_topk_cohort_row_ids(scores: np.ndarray, top_k: int) -> list[int]:
     return [int(idx) for idx in np.flatnonzero(scores >= threshold)]
 
 
-def _build_hit(
+def _hydrate_and_sort_candidates(
+    handle: Any, scores: np.ndarray, candidate_ids: list[int], top_k: int,
+) -> tuple[list[int], dict[int, Any]]:
+    records = handle.fetch_records_by_row_ids(candidate_ids)
+    if len(records) != len(candidate_ids):
+        raise ValueError("VIDEO_RETRIEVAL_SNAPSHOT_ROW_COUNT_INVALID")
+    ordered_ids = sorted(
+        candidate_ids,
+        key=lambda rid: (
+            -float(scores[rid]),
+            records[rid].expected_ordinal,
+            records[rid].vector_row_id,
+        ),
+    )[:top_k]
+    return ordered_ids, records
+
+
+def build_video_search_hit(
     handle: Any, record: Any, profile_fingerprint: str, rank_and_score: tuple[int, float],
 ) -> Any:
+    """Build one VideoWindowSearchHit from a snapshot/handle and hydrated record."""
     from .video_retrieval import VideoWindowSearchHit
 
     rank, score = rank_and_score
@@ -87,34 +133,19 @@ def score_video_window_handle(
     handle: Any, query_vector: np.ndarray, profile: Any, top_k: int,
 ) -> tuple[Any, ...]:
     """Score mmap vectors in float64 and lazily hydrate only top-K cohort metadata."""
-    from .local_semantic import RealEG2Profile, SyntheticEG2Profile
-
-    if not isinstance(profile, (SyntheticEG2Profile, RealEG2Profile)):
-        raise ValueError("VIDEO_RETRIEVAL_PROFILE_INCOMPATIBLE")
-    if type(top_k) is not int or top_k <= 0:
-        raise ValueError("VIDEO_RETRIEVAL_TOP_K_INVALID")
-    query64 = _validate_query_for_handle(
+    _validate_profile_and_top_k(profile, top_k)
+    query64 = validate_query_vector_f64(
         query_vector, profile.dimension, profile.normalization_tolerance,
     )
-    matrix = handle.vector_matrix
-    if matrix.ndim != 2 or matrix.shape[1] != profile.dimension:
-        raise ValueError("VIDEO_RETRIEVAL_PERSISTED_VECTOR_INVALID")
+    matrix = _validated_handle_matrix(handle, profile.dimension)
     if matrix.shape[0] == 0:
         return ()
     scores = _compute_scores_chunked(matrix, query64)
     candidate_ids = _select_topk_cohort_row_ids(scores, top_k)
-    records = handle.fetch_records_by_row_ids(candidate_ids)
-    if len(records) != len(candidate_ids):
-        raise ValueError("VIDEO_RETRIEVAL_SNAPSHOT_ROW_COUNT_INVALID")
-    ordered_ids = sorted(
-        candidate_ids,
-        key=lambda rid: (
-            -float(scores[rid]),
-            records[rid].expected_ordinal,
-            records[rid].vector_row_id,
-        ),
-    )[:top_k]
+    ordered_ids, records = _hydrate_and_sort_candidates(handle, scores, candidate_ids, top_k)
     return tuple(
-        _build_hit(handle, records[rid], profile.profile_fingerprint, (rank, float(scores[rid])))
+        build_video_search_hit(
+            handle, records[rid], profile.profile_fingerprint, (rank, float(scores[rid])),
+        )
         for rank, rid in enumerate(ordered_ids, start=1)
     )
