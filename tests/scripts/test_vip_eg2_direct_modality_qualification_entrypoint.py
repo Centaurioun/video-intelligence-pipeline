@@ -34,6 +34,10 @@ def test_entrypoint_forwards_exact_arguments_offline_without_loading_model(monke
         "--expected-binding-sha256", "a" * 64,
         "--execution-release", "/authority/release.json",
         "--execution-mode", "preflight-only",
+        "--b12-qualification-binding", "/authority/b12-binding.json",
+        "--expected-b12-binding-sha256", "b" * 64,
+        "--b12-authority-binding", "/authority/b12-authority.json",
+        "--expected-b12-authority-sha256", "c" * 64,
     ]
 
     def run(command, *, capture_output, check, env, text):

@@ -841,6 +841,38 @@ def _verify_candidate_source_implementation_digests(
     return observed
 
 
+def _load_trusted_b12_qualification_binding(
+    path: str | Path,
+    expected_digest: str,
+):
+    """Read one externally pinned B12 binding without following links."""
+    import stat
+    from .eg2_candidate_identity import B12SyntheticQualificationPrecallBinding
+
+    if (not isinstance(expected_digest, str) or len(expected_digest) != 64
+            or any(character not in "0123456789abcdef" for character in expected_digest)):
+        raise ValueError("EG2_B12_QUALIFICATION_TRUSTED_DIGEST_INVALID")
+    try:
+        fd = os.open(Path(path), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as exc:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_PATH_INVALID") from exc
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("EG2_B12_QUALIFICATION_BINDING_PATH_INVALID")
+        binding = B12SyntheticQualificationPrecallBinding.from_json(stream.read())
+    if binding.sha256 != expected_digest:
+        raise ValueError("EG2_B12_QUALIFICATION_BINDING_DIGEST_MISMATCH")
+    return binding
+
+
+def _validate_candidate_bound_b12_harness(binding: object, observer_sha256: str) -> None:
+    """Bind the one-shot B12 authorization to the candidate's exact observer bytes."""
+    if (not isinstance(observer_sha256, str) or len(observer_sha256) != 64
+            or getattr(binding, "harness_sha256", None) != observer_sha256):
+        raise ValueError("EG2_B12_QUALIFICATION_HARNESS_MISMATCH")
+
+
 def _run_direct_modality_attempt(args: object) -> int:
     """Validate a mode-bound R223 release before either preflight or execution."""
     import importlib.metadata
@@ -848,6 +880,7 @@ def _run_direct_modality_attempt(args: object) -> int:
     import stat
     import subprocess
     from .eg2_candidate_identity import (
+        b12_synthetic_qualification_loader_scope,
         load_trusted_precall_binding,
         validate_mode_bound_release,
         validate_trusted_precall_binding,
@@ -865,6 +898,16 @@ def _run_direct_modality_attempt(args: object) -> int:
             or os.environ.get("TRANSFORMERS_OFFLINE") != "1"
             or os.environ.get("PYTHONDONTWRITEBYTECODE") != "1"):
         raise ValueError("R215_RESTRICTED_ENVIRONMENT_REQUIRED")
+    b12_args = (
+        getattr(args, "b12_qualification_binding", None),
+        getattr(args, "expected_b12_binding_sha256", None),
+        getattr(args, "b12_authority_binding", None),
+        getattr(args, "expected_b12_authority_sha256", None),
+    )
+    if args.execution_mode == "actual-qualification" and not all(b12_args):
+        raise ValueError("R221_B12_QUALIFICATION_AUTHORITY_REQUIRED")
+    if args.execution_mode == "preflight-only" and any(b12_args):
+        raise ValueError("R221_B12_QUALIFICATION_AUTHORITY_FORBIDDEN_FOR_PREFLIGHT")
     repo = Path(__file__).resolve().parents[2]
     binding_path = Path(args.precall_binding)
     release_path = Path(args.execution_release)
@@ -915,6 +958,15 @@ def _run_direct_modality_attempt(args: object) -> int:
     source_digests = _verify_candidate_source_implementation_digests(
         repo, record["source_implementation_digests"],
     )
+    if args.execution_mode == "actual-qualification":
+        b12_binding = _load_trusted_b12_qualification_binding(
+            args.b12_qualification_binding, args.expected_b12_binding_sha256,
+        )
+        _validate_candidate_bound_b12_harness(b12_binding, source_digests["observer"])
+        if b12_binding.authority_binding_sha256 != args.expected_b12_authority_sha256:
+            raise ValueError("EG2_B12_QUALIFICATION_AUTHORITY_DIGEST_MISMATCH")
+    else:
+        b12_binding = None
 
     runtime_cfg = json.loads((repo / "config/runtime/eg2-mps-py313-darwin-arm64-v2.json").read_text())
     runtime = runtime_cfg["runtime"]
@@ -1142,23 +1194,28 @@ def _run_direct_modality_attempt(args: object) -> int:
             representation_version="direct-modality-v2",
             direct_modality_identity=identity,
             expected_profile_fingerprints=(point_profile.profile_fingerprint, video_profile.profile_fingerprint),
-            precall_binding=binding, expected_binding_digest=release["binding_sha256"],
-            expected_binding_values=live, model_entry_observations_out=model_entry_obs,
+            b12_qualification_binding=b12_binding,
+            model_entry_observations_out=model_entry_obs,
         )
 
-    receipt = run_bounded_eg2_qualification(
-        campaign_id=binding.campaign_id, work_root=Path(args.work_root),
-        artifact_verifier=lambda: artifact_inventory, loader=load,
-        queries=("Sahnenin ortasında piruet yapan balerini bul.",),
-        images=(image,), image_bytes=image_bytes, windows=(window,),
-        processor_observer=lambda: processor_obs,
-        resource_sampler=lambda: sample_local_mps_resources(started, Path(args.work_root)),
-        limits=EG2ResourceLimits(), expected_point_generation_id=point_spec.generation_id,
-        expected_video_revision_id=video_identity.video_revision_id,
-        precall_binding=binding, expected_binding_digest=release["binding_sha256"],
-        expected_binding_values=live, precomputed_index_identities=prepared,
-        model_entry_observations=model_entry_obs,
-    )
+    with b12_synthetic_qualification_loader_scope(
+        binding=b12_binding,
+        authority_binding_path=args.b12_authority_binding,
+        expected_trusted_binding_sha256=args.expected_b12_authority_sha256,
+    ):
+        receipt = run_bounded_eg2_qualification(
+            campaign_id=binding.campaign_id, work_root=Path(args.work_root),
+            artifact_verifier=lambda: artifact_inventory, loader=load,
+            queries=("Sahnenin ortasında piruet yapan balerini bul.",),
+            images=(image,), image_bytes=image_bytes, windows=(window,),
+            processor_observer=lambda: processor_obs,
+            resource_sampler=lambda: sample_local_mps_resources(started, Path(args.work_root)),
+            limits=EG2ResourceLimits(), expected_point_generation_id=point_spec.generation_id,
+            expected_video_revision_id=video_identity.video_revision_id,
+            precall_binding=binding, expected_binding_digest=release["binding_sha256"],
+            expected_binding_values=live, precomputed_index_identities=prepared,
+            model_entry_observations=model_entry_obs,
+        )
     output = Path(args.work_root) / "eg2_direct_modality_qualification_receipt.json"
     output.write_text(json.dumps(receipt, indent=2, sort_keys=True), encoding="utf-8")
     print(str(output))
@@ -1187,7 +1244,20 @@ def _main() -> int:
     parser.add_argument("--expected-binding-sha256")
     parser.add_argument("--execution-release")
     parser.add_argument("--execution-mode", choices=("preflight-only", "actual-qualification"))
+    parser.add_argument("--b12-qualification-binding")
+    parser.add_argument("--expected-b12-binding-sha256")
+    parser.add_argument("--b12-authority-binding")
+    parser.add_argument("--expected-b12-authority-sha256")
     args = parser.parse_args()
+
+    b12_args = (
+        args.b12_qualification_binding,
+        args.expected_b12_binding_sha256,
+        args.b12_authority_binding,
+        args.expected_b12_authority_sha256,
+    )
+    if args.representation_version != "direct-modality-v2" and any(b12_args):
+        raise ValueError("R221_B12_QUALIFICATION_REQUIRES_DIRECT_MODALITY_V2")
 
     work_root = Path(args.work_root)
     if work_root.exists():
@@ -1199,6 +1269,16 @@ def _main() -> int:
             raise ValueError("R221_MODE_BOUND_PRECALL_ARGUMENTS_REQUIRED")
         if args.timeout_seconds != 60.0 or args.campaign_id != "vip07-r223-eg2-shared-retrieval-007":
             raise ValueError("R221_EXECUTION_CAMPAIGN_OR_TIMEOUT_MISMATCH")
+        b12_args = (
+            args.b12_qualification_binding,
+            args.expected_b12_binding_sha256,
+            args.b12_authority_binding,
+            args.expected_b12_authority_sha256,
+        )
+        if args.execution_mode == "actual-qualification" and not all(b12_args):
+            raise ValueError("R221_B12_QUALIFICATION_AUTHORITY_REQUIRED")
+        if args.execution_mode == "preflight-only" and any(b12_args):
+            raise ValueError("R221_B12_QUALIFICATION_AUTHORITY_FORBIDDEN_FOR_PREFLIGHT")
         if not args.supervised_child:
             command = [
                 sys.executable, "-m", "vip_fvs.eg2_qualification",
@@ -1210,6 +1290,14 @@ def _main() -> int:
                 "--execution-release", args.execution_release,
                 "--execution-mode", args.execution_mode,
             ]
+            for option, value in (
+                ("--b12-qualification-binding", args.b12_qualification_binding),
+                ("--expected-b12-binding-sha256", args.expected_b12_binding_sha256),
+                ("--b12-authority-binding", args.b12_authority_binding),
+                ("--expected-b12-authority-sha256", args.expected_b12_authority_sha256),
+            ):
+                if value is not None:
+                    command.extend([option, value])
             env = os.environ.copy()
             env.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
                         "PYTHONDONTWRITEBYTECODE": "1"})
