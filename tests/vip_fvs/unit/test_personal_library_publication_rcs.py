@@ -9,6 +9,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
+from test_personal_library_search_relative_path import binding_eligibility_snapshot, synthetic_snapshot as _synthetic_snapshot
 from vip_fvs import personal_library_publication as pub
 from vip_fvs.personal_library_jobs import JobStore
 from vip_fvs.personal_library_management import LibraryManagement
@@ -170,27 +171,6 @@ def _synthetic_manifest():
     )
 
 
-def _synthetic_snapshot():
-    from types import SimpleNamespace
-
-    return SimpleNamespace(
-        entries=(
-            SimpleNamespace(
-                occurrence_id="occ-1",
-                source_revision_id="srev-1",
-                relative_path="a.mp4",
-                sha256="1" * 64,
-            ),
-            SimpleNamespace(
-                occurrence_id="occ-2",
-                source_revision_id="srev-2",
-                relative_path="b.mp4",
-                sha256="2" * 64,
-            ),
-        ),
-    )
-
-
 class _BoundClient:
     def __init__(self, vector, *, runtime_identity="rt-1", video_space_id=None, space=None):
         from vip_fvs.video_retrieval import derive_video_space_id
@@ -212,12 +192,11 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
 
     manifest = _synthetic_manifest()
     identity = _synthetic_identity()
-    snapshot = _synthetic_snapshot()
     bad_norm_client = _BoundClient([1.0 + 1e-4, 0.0])
     inv = 1.0 / np.sqrt(2.0)
     tie_client = _BoundClient([inv, inv])
 
-    with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, identity, snapshot)), \
+    with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, identity, _synthetic_snapshot())), \
          patch.object(pub, "_matrix", return_value=matrix):
         with pytest.raises(ValueError, match="QUERY_VECTOR_INVALID"):
             pub.search(tmp_path, "lib-1", None, bad_norm_client, "hello", top_k=2)
@@ -313,29 +292,7 @@ def _make_binding_eligibility_generation():
             ),
         ),
     )
-    snapshot = SimpleNamespace(
-        entries=(
-            SimpleNamespace(
-                occurrence_id="occ-single",
-                source_revision_id="srev-single",
-                relative_path="single.mp4",
-                sha256="1" * 64,
-            ),
-            SimpleNamespace(
-                occurrence_id="occ-dup-a",
-                source_revision_id="srev-dup",
-                relative_path="dup_a.mp4",
-                sha256="2" * 64,
-            ),
-            SimpleNamespace(
-                occurrence_id="occ-dup-b",
-                source_revision_id="srev-dup",
-                relative_path="dup_b.mp4",
-                sha256="2" * 64,
-            ),
-        ),
-    )
-    return manifest, identity, snapshot
+    return manifest, identity, binding_eligibility_snapshot()
 
 
 def test_search_matched_hits_never_binding_eligible(tmp_path):
@@ -576,20 +533,18 @@ def test_personal_local_search_delegates_space_and_norm_checks(tmp_path):
         video_space_id=prod_binding.video_space_id,
     )
     client = PersonalModelExecutionClient(tmp_path / "owner.sock", production_release(), client_id="reader")
-    snapshot = _synthetic_snapshot()
     try:
-        with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, valid_identity, snapshot)), \
+        with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, valid_identity, _synthetic_snapshot())), \
              patch.object(pub, "_matrix", return_value=unit_row), \
              patch.object(client, "embed_texts", return_value=[[1.0] + [0.0] * 767]):
             res = pub.search(tmp_path, "lib-1", None, client, "hello", top_k=1)
             assert len(res["hits"]) == 1
-            assert res["hits"][0]["score"] == 1.0
-            assert res["hits"][0]["relative_path"] == "a.mp4"
+            assert res["hits"][0]["score"] == 1.0 and res["hits"][0]["relative_path"] == "a.mp4"
 
         bad_matrix = np.zeros((1, 768), dtype="<f4")
         bad_matrix[0, 0] = 2.0
         bad_matrix.setflags(write=False)
-        with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, valid_identity, snapshot)), \
+        with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, valid_identity, _synthetic_snapshot())), \
              patch.object(pub, "_matrix", return_value=bad_matrix), \
              patch.object(client, "embed_texts", return_value=[[1.0] + [0.0] * 767]):
             with pytest.raises(ValueError, match="LIBRARY_VECTOR_INVALID"):
@@ -601,7 +556,7 @@ def test_personal_local_search_delegates_space_and_norm_checks(tmp_path):
             runtime_identity=prod_runtime,
             video_space_id=prod_binding.video_space_id,
         )
-        with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, drifted, snapshot)):
+        with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, drifted, _synthetic_snapshot())):
             with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
                 pub.search(tmp_path, "lib-1", None, client, "hello", top_k=1)
 
@@ -611,11 +566,11 @@ def test_personal_local_search_delegates_space_and_norm_checks(tmp_path):
             runtime_identity=prod_runtime,
             video_space_id="0" * 64,
         )
-        with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, bad_id, snapshot)):
+        with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, bad_id, _synthetic_snapshot())):
             with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
                 pub.search(tmp_path, "lib-1", None, client, "hello", top_k=1)
 
-        with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, valid_identity, snapshot)):
+        with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, valid_identity, _synthetic_snapshot())):
             with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
                 pub.search(tmp_path, "lib-1", None, _BoundClient([1.0] + [0.0] * 767), "hello", top_k=1)
     finally:
@@ -626,11 +581,10 @@ def test_search_rejects_forged_noncanonical_id_and_self_consistent_altered_space
     from vip_fvs.video_retrieval import derive_video_space_id
 
     manifest = _synthetic_manifest()
-    snapshot = _synthetic_snapshot()
     forged_id = "f" * 64
     forged_identity = _synthetic_identity(video_space_id=forged_id)
     forged_client = _BoundClient([1.0, 0.0], video_space_id=forged_id)
-    with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, forged_identity, snapshot)):
+    with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, forged_identity, _synthetic_snapshot())):
         with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
             pub.search(tmp_path, "lib-1", None, forged_client, "hello", top_k=1)
 
@@ -640,7 +594,7 @@ def test_search_rejects_forged_noncanonical_id_and_self_consistent_altered_space
         video_space_id=derive_video_space_id(altered_space),
     )
     valid_client = _BoundClient([1.0, 0.0])
-    with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, rehashed_identity, snapshot)):
+    with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, rehashed_identity, _synthetic_snapshot())):
         with pytest.raises(ValueError, match="LIBRARY_CLIENT_PROFILE_MISMATCH"):
             pub.search(tmp_path, "lib-1", None, valid_client, "hello", top_k=1)
     assert valid_client.calls == 0
