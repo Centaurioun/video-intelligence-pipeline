@@ -105,21 +105,44 @@ def test_parked_gate3_modules_are_excluded_from_active_discovery() -> None:
     assert not any(path.startswith("tests/gate3/") for path in discovered)
 
 
-def test_unlisted_active_test_file_causes_audit_to_fail_closed(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "case",
+    [
+        (
+            [
+                "tests/vip_fvs/adversarial/test_new_unclassified.py",
+                "tests/gate3/test_parked_ignored.py",
+            ],
+            "tests/vip_fvs/adversarial/test_new_unclassified.py",
+            ("tests/gate3/test_parked_ignored.py",),
+        ),
+        (
+            ["experiments/persistent_local_index/tests/test_unclassified_pli.py"],
+            "experiments/persistent_local_index/tests/test_unclassified_pli.py",
+            (),
+        ),
+    ],
+    ids=["active_tests_root", "persistent_local_index_root"],
+)
+def test_unlisted_active_test_file_causes_audit_to_fail_closed(
+    tmp_path: Path,
+    case: tuple[list[str], str, tuple[str, ...]],
+) -> None:
+    extra_files, expected_unlisted, expected_absent = case
     repo, manifest_path = _copy_minimal_repo(
         tmp_path,
         test_files=[
             "tests/vip_fvs/unit/test_alpha.py",
             "tests/vip_fvs/integration/test_media.py",
-            "tests/vip_fvs/adversarial/test_new_unclassified.py",
-            "tests/gate3/test_parked_ignored.py",
+            *extra_files,
         ],
         modules=_base_valid_modules(),
     )
     proc = _run_script("audit", "--repo-root", str(repo), "--manifest", str(manifest_path))
     assert proc.returncode == 1
-    assert "tests/vip_fvs/adversarial/test_new_unclassified.py" in proc.stderr
-    assert "tests/gate3/test_parked_ignored.py" not in proc.stderr
+    assert expected_unlisted in proc.stderr
+    for absent in expected_absent:
+        assert absent not in proc.stderr
 
 
 @pytest.mark.parametrize(
@@ -392,40 +415,22 @@ def test_persistent_local_index_discovery_and_manifest_classification() -> None:
     errors, shard_paths = list_shard_modules(ROOT, MANIFEST, "persistent-local-index")
     assert errors == [], f"persistent-local-index list-shard failed: {errors}"
     assert len(shard_paths) == 16
-    session_test = "experiments/persistent_local_index/tests/test_siglip2_session.py"
-    embedding_test = "experiments/persistent_local_index/tests/test_embedding.py"
-    for manual_test in (session_test, embedding_test):
-        assert manual_test in pli_discovered
-        assert manual_test not in shard_paths
 
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
     assert "experiments/persistent_local_index/tests/" not in payload.get("out_of_scope_roots", {})
     by_path = {entry["test_path"]: entry for entry in payload["modules"]}
-    session_entry = by_path[session_test]
-    assert session_entry["tier"] == "manual-qualification"
-    assert session_entry["shard"] is None
-    assert "import torch" in session_entry["rationale"]
-    assert "550" in session_entry["rationale"]
-    embedding_entry = by_path[embedding_test]
-    assert embedding_entry["tier"] == "manual-qualification"
-    assert embedding_entry["shard"] is None
-    assert "import torch" in embedding_entry["rationale"]
-    assert "embedding.py" in embedding_entry["rationale"]
-
-
-def test_unlisted_persistent_local_index_test_fails_closed(tmp_path: Path) -> None:
-    repo, manifest_path = _copy_minimal_repo(
-        tmp_path,
-        test_files=[
-            "tests/vip_fvs/unit/test_alpha.py",
-            "tests/vip_fvs/integration/test_media.py",
-            "experiments/persistent_local_index/tests/test_unclassified_pli.py",
-        ],
-        modules=_base_valid_modules(),
+    manual_cases = (
+        ("experiments/persistent_local_index/tests/test_siglip2_session.py", "550"),
+        ("experiments/persistent_local_index/tests/test_embedding.py", "embedding.py"),
     )
-    proc = _run_script("audit", "--repo-root", str(repo), "--manifest", str(manifest_path))
-    assert proc.returncode == 1
-    assert "experiments/persistent_local_index/tests/test_unclassified_pli.py" in proc.stderr
+    for manual_test, expected_detail in manual_cases:
+        assert manual_test in pli_discovered
+        assert manual_test not in shard_paths
+        entry = by_path[manual_test]
+        assert entry["tier"] == "manual-qualification"
+        assert entry["shard"] is None
+        assert "import torch" in entry["rationale"]
+        assert expected_detail in entry["rationale"]
 
 
 def test_persistent_local_index_job_wiring_in_workflow() -> None:
