@@ -549,8 +549,7 @@ class D2Package:
         symlinked artifact cannot be followed outside it.
         """
 
-        if name not in self.artifact_names:
-            raise D2IntakeError(D2_REASON_ARTIFACT_MISSING, name)
+        _require(name in self.artifact_names, D2_REASON_ARTIFACT_MISSING, name)
         root = self.package_dir.resolve()
         try:
             resolved = (self.package_dir / name).resolve(strict=True)
@@ -558,15 +557,12 @@ class D2Package:
             raise D2IntakeError(D2_REASON_ARTIFACT_MISSING, name) from exc
         except OSError as exc:
             raise D2IntakeError("D2_ARTIFACT_INVALID", f"{name}: {exc}") from exc
-        if not resolved.is_relative_to(root):
-            raise D2IntakeError("D2_PACKAGE_PATH_ESCAPE", name)
-        if not resolved.is_file():
-            raise D2IntakeError("D2_ARTIFACT_INVALID", f"{name}: not a regular file")
+        _require(resolved.is_relative_to(root), "D2_PACKAGE_PATH_ESCAPE", name)
+        _require(resolved.is_file(), "D2_ARTIFACT_INVALID", f"{name}: not a regular file")
         return resolved
 
     def artifact_json(self, name: str) -> Mapping[str, Any]:
-        if name not in self.artifact_names:
-            raise D2IntakeError(D2_REASON_ARTIFACT_MISSING, name)
+        _require(name in self.artifact_names, D2_REASON_ARTIFACT_MISSING, name)
         path = self.artifact_path(name)
         try:
             text = path.read_text(encoding="utf-8")
@@ -625,10 +621,8 @@ def _resolve_package_manifest(package_dir: str | Path) -> tuple[Path, Path]:
         raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(raw_manifest)) from exc
     except OSError as exc:
         raise D2IntakeError("D2_PACKAGE_INVALID", f"{raw_manifest}: {exc}") from exc
-    if not manifest_path.is_relative_to(root):
-        raise D2IntakeError("D2_PACKAGE_PATH_ESCAPE", str(manifest_path))
-    if not manifest_path.is_file():
-        raise D2IntakeError("D2_PACKAGE_NOT_FOUND", str(manifest_path))
+    _require(manifest_path.is_relative_to(root), "D2_PACKAGE_PATH_ESCAPE", str(manifest_path))
+    _require(manifest_path.is_file(), "D2_PACKAGE_NOT_FOUND", str(manifest_path))
     return root, manifest_path
 
 
@@ -647,8 +641,7 @@ def _reject_unexpected_json_files(root: Path, allowed: frozenset[str]) -> None:
             if Path(entry.name).suffix.lower() != ".json":
                 continue
             rel_path = Path(entry.path).relative_to(root).as_posix()
-            if rel_path not in allowed:
-                raise D2IntakeError("D2_PACKAGE_UNEXPECTED_FILE", rel_path)
+            _require(rel_path in allowed, "D2_PACKAGE_UNEXPECTED_FILE", rel_path)
 
 
 def _reraise_unless_missing(exc: D2IntakeError) -> None:
