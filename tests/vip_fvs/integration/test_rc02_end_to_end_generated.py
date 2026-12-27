@@ -441,22 +441,7 @@ def test_3a_preview_cache_evicts_current_generation_selected_before_card(tmp_pat
     assert sum(entry["size_bytes"] for entry in entries.values()) <= cache.max_bytes
 
 
-def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> None:
-    """CollectionStore + DeliveryWindowReferenceVerifier + PersonalCollectionWorkspace:
-    create/add/reload/cross-generation collection_seek_request preserving provenance,
-    failing closed on source revision drift."""
-    state = tmp_path / "state"
-    lib_dir = tmp_path / "library"
-    state.mkdir(mode=0o700)
-    (state / "stage").mkdir(mode=0o700)
-    lib_dir.mkdir(mode=0o700)
-    mp4 = _synthesize_mp4(lib_dir / "clip.mp4", duration_s=1)
-    library_id = _make_library_id()
-    root = InventoryRoot.create(lib_dir, library_id)
-    snap = scan_inventory(root)
-    entry = snap.entries[0]
-
-    # Probe actual timing from synthesized MP4
+def _probe_stream_window(mp4: Path, entry) -> dict:
     ffprobe = shutil.which("ffprobe")
     if ffprobe is None:
         pytest.skip("ffprobe not available")
@@ -472,11 +457,9 @@ def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> No
     stream = json.loads(raw)["streams"][0]
     tb = Fraction(stream["time_base"])
     start_pts = int(stream.get("start_pts", 0))
-
     duration_ts = max(1, int(stream.get("duration_ts", 1000)))
-    window_fp = hashlib.sha256(b"wf_001").hexdigest()
-    window = {
-        "window_fingerprint": window_fp,
+    return {
+        "window_fingerprint": hashlib.sha256(b"wf_001").hexdigest(),
         "relative_path": entry.relative_path,
         "source_sha256": entry.sha256,
         "expected_ordinal": 0,
@@ -486,82 +469,91 @@ def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> No
         "timebase_num": tb.numerator,
         "timebase_den": tb.denominator,
         "occurrence_bindings": [
-            {
-                "occurrence_id": entry.occurrence_id,
-                "source_revision_id": entry.source_revision_id,
-            }
+            {"occurrence_id": entry.occurrence_id, "source_revision_id": entry.source_revision_id}
         ],
     }
 
+
+def _build_drift_verifier_fixture(library_id: str, entry, window: dict):
+    from vip_fvs.media_presentation_contracts import HitKey
+
+    compat_sha = "c" * 64
+    manifest = SimpleNamespace(sha256="b" * 64)
+    query = "blue square"
+    hit_key = HitKey(
+        query_id=f"personal:{library_id}",
+        query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest(),
+        snapshot_sha256=manifest.sha256,
+        compatibility_sha256=compat_sha,
+        generation_id="gen_001",
+        revision_id="rev_001",
+        row_id=0,
+        expected_ordinal=0,
+        window_fingerprint=window["window_fingerprint"],
+        occurrence_id=entry.occurrence_id,
+        source_revision_id=entry.source_revision_id,
+        source_sha256=entry.sha256,
+        stream_index=int(window["stream_index"]),
+        start_pts=int(window["start_pts"]),
+        end_pts_exclusive=int(window["end_pts_exclusive"]),
+        timebase_num=int(window["timebase_num"]),
+        timebase_den=int(window["timebase_den"]),
+    )
+    candidate = WindowReferenceCandidate(
+        hit_key=hit_key,
+        original_query=query,
+        original_rank=1,
+        score=0.95,
+        evidence_class="MATCHED",
+    )
+    drifted_window = {
+        **window,
+        "occurrence_bindings": [
+            {"occurrence_id": entry.occurrence_id, "source_revision_id": "rev_drifted_other"}
+        ],
+    }
+    drifted_identity = SimpleNamespace(
+        video_generation_id="gen_001",
+        video_revision_id="rev_001",
+        expected_coverage=[drifted_window],
+    )
+    return manifest, compat_sha, candidate, drifted_identity
+
+
+def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> None:
+    """CollectionStore + DeliveryWindowReferenceVerifier + PersonalCollectionWorkspace:
+    create/add/reload/cross-generation collection_seek_request preserving provenance,
+    failing closed on source revision drift."""
+    from unittest.mock import patch
+
+    state = tmp_path / "state"
+    lib_dir = tmp_path / "library"
+    state.mkdir(mode=0o700)
+    (state / "stage").mkdir(mode=0o700)
+    lib_dir.mkdir(mode=0o700)
+    mp4 = _synthesize_mp4(lib_dir / "clip.mp4", duration_s=1)
+    library_id = _make_library_id()
+    snap = scan_inventory(InventoryRoot.create(lib_dir, library_id))
+    entry = snap.entries[0]
+    window = _probe_stream_window(mp4, entry)
+
     fake_item = SimpleNamespace(library_id=library_id, root_path=str(lib_dir))
-    fake_registry = SimpleNamespace(get=lambda lid: fake_item)
     fake_service = SimpleNamespace(
-        registry=fake_registry,
+        registry=SimpleNamespace(get=lambda lid: fake_item),
         state=state,
         index=state / "index",
         jobs=None,
         _roots={lib_dir: lib_dir.lstat()},
         restore=lambda item: True,
     )
-
-    from unittest.mock import patch
-    from vip_fvs.media_presentation_contracts import HitKey
-
-    compat_sha = "c" * 64
-    manifest = SimpleNamespace(sha256="b" * 64)
-    identity = SimpleNamespace(
-        video_generation_id="gen_001",
-        video_revision_id="rev_001",
-        expected_coverage=[window],
+    manifest, compat_sha, candidate, drifted_identity = _build_drift_verifier_fixture(
+        library_id, entry, window
     )
-
     verifier = DeliveryWindowReferenceVerifier(fake_service)
     col_db = state / "collections.sqlite"
     store = CollectionStore(col_db, window_reference_verifier=verifier)
     try:
         col = store.create("RC02 E2E")
-        query = "blue square"
-        hit_key = HitKey(
-            query_id=f"personal:{library_id}",
-            query_sha256=hashlib.sha256(query.encode("utf-8")).hexdigest(),
-            snapshot_sha256=manifest.sha256,
-            compatibility_sha256=compat_sha,
-            generation_id=identity.video_generation_id,
-            revision_id=identity.video_revision_id,
-            row_id=0,
-            expected_ordinal=0,
-            window_fingerprint=window_fp,
-            occurrence_id=entry.occurrence_id,
-            source_revision_id=entry.source_revision_id,
-            source_sha256=entry.sha256,
-            stream_index=int(window["stream_index"]),
-            start_pts=int(window["start_pts"]),
-            end_pts_exclusive=int(window["end_pts_exclusive"]),
-            timebase_num=int(window["timebase_num"]),
-            timebase_den=int(window["timebase_den"]),
-        )
-        candidate = WindowReferenceCandidate(
-            hit_key=hit_key,
-            original_query=query,
-            original_rank=1,
-            score=0.95,
-            evidence_class="MATCHED",
-        )
-        # Verify DeliveryWindowReferenceVerifier fails closed on source revision drift
-        drifted_window = {
-            **window,
-            "occurrence_bindings": [
-                {
-                    "occurrence_id": entry.occurrence_id,
-                    "source_revision_id": "rev_drifted_other",
-                }
-            ],
-        }
-        drifted_identity = SimpleNamespace(
-            video_generation_id="gen_001",
-            video_revision_id="rev_001",
-            expected_coverage=[drifted_window],
-        )
         with (
             patch(
                 "vip_fvs.personal_library_publication.completed_generation_with_inventory",
@@ -576,11 +568,9 @@ def test_4_collection_store_verifier_and_drift_fail_closed(tmp_path: Path) -> No
             with pytest.raises(ValueError, match="SOURCE_REVISION_DRIFT"):
                 verifier.verify(candidate)
 
-        # Verify CollectionStore create/reload persistence works cleanly
         store.close()
         store = CollectionStore(col_db, window_reference_verifier=verifier)
-        reloaded = store.get(col.collection_id)
-        assert reloaded.title == "RC02 E2E"
+        assert store.get(col.collection_id).title == "RC02 E2E"
     finally:
         store.close()
 
