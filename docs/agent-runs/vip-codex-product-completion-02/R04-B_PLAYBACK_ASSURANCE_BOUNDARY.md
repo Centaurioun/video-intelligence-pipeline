@@ -1,0 +1,35 @@
+# R04-B playback assurance boundary
+
+**Campaign:** `VIP-CODEX-PRODUCT-COMPLETION-02`
+**Candidate reviewed:** controlled successor head `24e2966c8018ce6e58ffc771f3ea2571c6c879eb`; R05-B code candidate `b46f83232c6bdc133193b6560739dc8badb55999` received a reported independent Critic PASS and provisional Architect acceptance under RUL-010. R05-B4 follow-up `c87d598236479cb4104925d58678752b72a75255` received independent Critic PASS.
+**Disposition:** provisional architecture boundary consistent with RUL-008 and RUL-010; not native runtime qualification or final product acceptance.
+
+## Contract question
+
+The active Discovery v1 product contract requires source-attributed moments that can be visually inspected and played from the original source. VIP-FIN-26 D23 requires observing native source/window playback and recovery; its sandbox dependency/qualification remains separate. D24 requires the first-user journey, save/reopen after restart and a pinned direct query. The project charter and canonical typed-interval contract require source-native stream/timebase evidence where temporal claims are made and prohibit inferring VFR frame identity from nominal FPS.
+
+Those requirements support P1/P2 below. The reviewed Discovery v1 text does not require proving identity of the exact bytes consumed by AVPlayer or measuring which decoded frame was actually displayed. The latter are stronger playback assurance levels, distinct from source attribution and temporal target handoff.
+
+## Assurance levels
+
+| Level | Claim | Contract / implementation finding | Evidence state |
+|---|---|---|---|
+| P1 | Source occurrence and revision are verified before playback | Saved references retain occurrence/revision identity. Current Bridge and source adapters check identity, custody and expected revision; the R05-B correction extends v1 occurrence recovery through the existing verified source-manifest mechanism and is still under review. | Implemented in reviewed source path; generated native playback success after R05-B is NOT_OBSERVED. |
+| P2 | Source-native temporal target is validated and supplied to the player | The native playback path uses source PTS and rational timebase, subtracts the stream-start PTS with overflow checking, maps presentation time through loaded AVAsset track segments, waits for readiness and requests a zero-tolerance seek. The source does not infer a VFR frame from seconds multiplied by nominal FPS. | Implemented in source; actual corrected-candidate player handoff remains NOT_OBSERVED. |
+| P3 | Identity of bytes actually consumed by the player is established | Pre-playback source digest verification exists, but no consumed-byte identity receipt or player-integrated byte measurement was found in the reviewed path. Admission-time verification cannot establish bytes later read by AVPlayer. | NOT_OBSERVED. Not an established D23/D24 requirement. |
+| P4 | Requested PTS is measured to correspond to the displayed frame | A successful AVPlayer seek completion is not a decoded-frame identity measurement. No displayed-frame PTS receipt or measured requested-to-displayed correspondence was found. | NOT_OBSERVED. Not an established D23/D24 requirement. |
+
+## Disposition
+
+Keep P1/P2 as the Discovery v1 playback contract. Keep P3/P4 explicitly unqualified capabilities and do not imply them from a successful seek or playback status. Do not expand the native player architecture to add P3/P4 unless a governing approved contract is found that requires them or new evidence shows P1/P2 cannot be provided safely.
+
+RUL-010 releases a bounded generated-only native journey using the corrected R05-B candidate. That journey can establish evidence for the applicable synthetic slice, but it does not by itself satisfy D23's separate sandbox/host qualification, real-source authority or all D24 actions. The earlier native `SOURCE_PLAYBACK_UNAVAILABLE` refusal remains a distinct accepted observation; the occurrence-resolution cause is plausible, and session mode remains a separate variable until independently exercised. R05-B4's one-resolution/context-binding correction received independent review, but does not establish source-file immutability after the path is returned.
+
+## Source basis and limits
+
+- `docs/project/00_PROJECT_CHARTER.md` — source-native deterministic temporal evidence and VFR rule.
+- `docs/architecture/CANONICAL_CONTRACTS.md` — typed interval domains, evidence refinement and required provenance for source PTS/frame claims.
+- `docs/superpowers/specs/2026-12-01-vip-ai-first-mcp-retrieval-design.md` — active discovery outcome includes source-attributed candidates, visual inspection and original-source playback.
+- Local sanitized VIP-FIN-26 D23/D24 rows preserved in `VIP_FIN_26_CURRENT_REGISTER.md` and the source handoff register.
+- `apps/macos/VIPDesktop/Sources/PersonalLibraryManagement.swift` and `PlaybackController.swift` — source-PTS/timebase conversion and AVAsset track-segment mapping implementation.
+- RUL-008 provisionally accepts this four-level distinction while requiring the governing-contract audit. RUL-010 keeps the corrected native journey released and P3/P4 unqualified. This source review is static and does not establish native player behavior, consumed bytes, or displayed-frame correspondence.
