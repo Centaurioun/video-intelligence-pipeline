@@ -29,6 +29,7 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
+import stat
 import traceback
 import uuid
 from contextlib import closing, contextmanager, nullcontext
@@ -186,11 +187,68 @@ def _stat_result_fingerprint(stat_result: os.stat_result) -> tuple[int, int, int
 def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
     """Return metadata used to detect replacement and transient in-place writes.
 
-    ctime is filesystem supplied; filesystems with coarse ctime resolution can
-    miss multiple writes within one timestamp tick, so the digest check remains
-    necessary and metadata is a supplementary mutation guard.
+    Uses ``lstat`` and requires a regular file so symlink swaps cannot spoof
+    target metadata.  ctime is filesystem supplied; filesystems with coarse
+    ctime resolution can miss multiple writes within one timestamp tick, so
+    the digest check remains necessary and metadata is a supplementary
+    mutation guard.
     """
-    return _stat_result_fingerprint(video.stat())
+    st = os.lstat(video)
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError("SOURCE_NOT_REGULAR_FILE")
+    return _stat_result_fingerprint(st)
+
+
+@contextmanager
+def _open_regular_nofollow(locator: Path, error_code: str):
+    """Open ``locator`` without following symlinks and verify it is a regular file."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(locator, flags)
+    except OSError as exc:
+        raise ValueError(error_code) from exc
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError(error_code)
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        yield handle
+
+
+def _check_fd_fingerprint(
+    fd: int,
+    expected: tuple[int, int, int, int, int],
+    error_code: str = "SOURCE_CHANGED_DURING_SNAPSHOT",
+) -> None:
+    if _stat_result_fingerprint(os.fstat(fd)) != expected:
+        raise ValueError(error_code)
+
+
+def _stream_hash_regular_nofollow(
+    locator: Path,
+    before: tuple[int, int, int, int, int],
+    *,
+    destination: Any = None,
+    error_code: str = "SOURCE_CHANGED_DURING_SNAPSHOT",
+) -> str:
+    """Hash (and optionally copy) a regular no-follow source bound to ``before``."""
+    hasher = hashlib.sha256()
+    bytes_read = 0
+    with _open_regular_nofollow(locator, error_code) as source:
+        _check_fd_fingerprint(source.fileno(), before, error_code)
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            bytes_read += len(chunk)
+            hasher.update(chunk)
+            if destination is not None:
+                destination.write(chunk)
+        _check_fd_fingerprint(source.fileno(), before, error_code)
+    if bytes_read != before[2]:
+        raise ValueError(error_code)
+    return hasher.hexdigest()
 
 
 def _observe_source_locator(
@@ -199,20 +257,13 @@ def _observe_source_locator(
     """Compute a single-pass streaming SHA-256 of ``locator`` with stat guard."""
     locator = Path(locator)
     before = _source_stat_fingerprint(locator)
-    hasher = hashlib.sha256()
-    with locator.open("rb") as source:
-        if _stat_result_fingerprint(os.fstat(source.fileno())) != before:
-            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
-        for chunk in iter(lambda: source.read(1 << 20), b""):
-            hasher.update(chunk)
-        if _stat_result_fingerprint(os.fstat(source.fileno())) != before:
-            raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    source_sha256 = _stream_hash_regular_nofollow(locator, before)
     after = _source_stat_fingerprint(locator)
     if after != before:
         raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
     observation = _LocatorObservation(
         source_path=locator,
-        source_sha256=hasher.hexdigest(),
+        source_sha256=source_sha256,
         last_observed_size=after[2],
         last_observed_mtime_ns=after[3],
         last_observed_at=_utc_now(),
@@ -220,10 +271,15 @@ def _observe_source_locator(
     return observation, before
 
 
-def _check_fd_fingerprint(
-    fd: int, expected: tuple[int, int, int, int, int],
+def _verify_snapshot_identity(
+    locator: Path,
+    before: tuple[int, int, int, int, int],
+    source_sha256: str,
+    expected_sha256: str | None,
 ) -> None:
-    if _stat_result_fingerprint(os.fstat(fd)) != expected:
+    if _source_stat_fingerprint(locator) != before:
+        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    if expected_sha256 is not None and source_sha256 != expected_sha256:
         raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
 
 
@@ -241,26 +297,16 @@ def _copy_source_snapshot(
     if expected_fingerprint is not None and before != expected_fingerprint:
         raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
     snapshot.parent.mkdir(parents=True, exist_ok=True)
-    hasher = hashlib.sha256()
-    with locator.open("rb") as source, snapshot.open("wb") as destination:
-        _check_fd_fingerprint(source.fileno(), before)
-        for chunk in iter(lambda: source.read(1 << 20), b""):
-            hasher.update(chunk)
-            destination.write(chunk)
-        _check_fd_fingerprint(source.fileno(), before)
+    with snapshot.open("wb") as destination:
+        source_sha256 = _stream_hash_regular_nofollow(locator, before, destination=destination)
         destination.flush()
         os.fsync(destination.fileno())
-    after = _source_stat_fingerprint(locator)
-    source_sha256 = hasher.hexdigest()
-    if after != before:
-        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
-    if expected_sha256 is not None and source_sha256 != expected_sha256:
-        raise ValueError("SOURCE_CHANGED_DURING_SNAPSHOT")
+    _verify_snapshot_identity(locator, before, source_sha256, expected_sha256)
     observation = _LocatorObservation(
         source_path=locator,
         source_sha256=source_sha256,
-        last_observed_size=after[2],
-        last_observed_mtime_ns=after[3],
+        last_observed_size=before[2],
+        last_observed_mtime_ns=before[3],
         last_observed_at=_utc_now(),
     )
     return observation, before
@@ -279,11 +325,22 @@ def _check_locator_for_change_detection(
         raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
 
 
-def _check_locator_fingerprint(
-    locator: Path,
+def _revalidate_complete_reuse_locator(
+    observation: _LocatorObservation,
     initial_fingerprint: tuple[int, int, int, int, int],
 ) -> None:
+    """Re-verify regular no-follow locator bytes and digest before COMPLETE reuse."""
+    locator = observation.source_path
     if _source_stat_fingerprint(locator) != initial_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+    revalidated_sha256 = _stream_hash_regular_nofollow(
+        locator,
+        initial_fingerprint,
+        error_code="SOURCE_CHANGED_DURING_INDEXING",
+    )
+    if _source_stat_fingerprint(locator) != initial_fingerprint:
+        raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
+    if revalidated_sha256 != observation.source_sha256:
         raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
 
 
@@ -369,7 +426,7 @@ def _try_reuse_complete_source(
             " AND last_observed_size=? AND last_observed_mtime_ns=?",
             (str(ctx.video), sha256, obs.last_observed_size, obs.last_observed_mtime_ns),
         ).fetchone() is not None
-        _check_locator_fingerprint(ctx.video, initial_fingerprint)
+        _revalidate_complete_reuse_locator(obs, initial_fingerprint)
         if ctx.spec.schema_version != 2 or not unchanged:
             with conn:
                 _upsert_location(conn, obs)

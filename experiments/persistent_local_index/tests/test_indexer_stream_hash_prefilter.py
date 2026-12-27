@@ -22,7 +22,7 @@ from persistent_local_index.indexer import (
 )
 from persistent_local_index.media import SampledFrame, StreamInfo
 from persistent_local_index.model_space import SemanticSpace, build_generation_spec
-from persistent_local_index.storage import open_or_create_generation
+from persistent_local_index.storage import connect_db, open_or_create_generation
 
 
 def _make_spec():
@@ -248,3 +248,212 @@ def test_complete_fast_path_rejects_locator_change_before_upsert(
     result = index_one_source(source, generation, spec, _fake_embedder)
     assert result.disposition == "FAILED"
     assert "SOURCE_CHANGED_DURING_INDEXING" in (result.error or "")
+
+
+def _location_map(generation) -> dict[str, str]:
+    conn = connect_db(generation)
+    try:
+        rows = conn.execute("SELECT path, source_sha256 FROM source_locations").fetchall()
+        return {str(row[0]): str(row[1]) for row in rows}
+    finally:
+        conn.close()
+
+
+def _object_state(generation, sha256: str) -> tuple[str, int]:
+    conn = connect_db(generation)
+    try:
+        row = conn.execute(
+            "SELECT state, active FROM source_objects WHERE source_sha256=?",
+            (sha256,),
+        ).fetchone()
+        assert row is not None
+        return str(row["state"]), int(row["active"])
+    finally:
+        conn.close()
+
+
+def test_complete_reuse_rejects_same_metadata_changed_bytes_without_stale_upsert(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In-place byte mutation with unchanged reported stat metadata must fail closed before upsert."""
+    _stub_media_pipeline(monkeypatch)
+    spec = _make_spec()
+    generation = open_or_create_generation(tmp_path / "index", spec)
+    media = tmp_path / "media"
+    media.mkdir(parents=True)
+
+    payload_a = b"A" * (64 * 1024)
+    payload_b = b"B" * (64 * 1024)
+    source_a = media / "a.mp4"
+    source_a.write_bytes(payload_a)
+    first = index_one_source(source_a, generation, spec, _fake_embedder)
+    assert first.disposition == "INDEXED"
+
+    duplicate = media / "dup.mp4"
+    duplicate.write_bytes(payload_a)
+    real_observe = indexer_module._observe_source_locator
+
+    def mutate_in_place_after_observe(locator: Path):
+        obs, initial_fp = real_observe(locator)
+        with locator.open("r+b") as handle:
+            handle.write(payload_b)
+        monkeypatch.setattr(indexer_module, "_stat_result_fingerprint", lambda _st: initial_fp)
+        return obs, initial_fp
+
+    monkeypatch.setattr(indexer_module, "_observe_source_locator", mutate_in_place_after_observe)
+    result = index_one_source(duplicate, generation, spec, _fake_embedder)
+
+    assert result.disposition == "FAILED"
+    assert "SOURCE_CHANGED_DURING_INDEXING" in (result.error or "")
+    assert str(duplicate) not in _location_map(generation)
+    assert _object_state(generation, first.source_sha256) == ("COMPLETE", 1)
+
+
+def test_complete_reuse_rejects_inode_replacement_and_preserves_multi_location_retention(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Inode replacement between observation and reuse fails closed; valid reuse preserves #538 locations."""
+    _stub_media_pipeline(monkeypatch)
+    spec = _make_spec()
+    generation = open_or_create_generation(tmp_path / "index", spec)
+    media = tmp_path / "media"
+    media.mkdir(parents=True)
+
+    source_a = media / "a.mp4"
+    alias_a = media / "a-alias.mp4"
+    source_b = media / "b.mp4"
+    source_a.write_bytes(b"ALPHA" * 4096)
+    shutil.copy2(source_a, alias_a)
+    source_b.write_bytes(b"BRAVO" * 4096)
+
+    idx_a = index_one_source(source_a, generation, spec, _fake_embedder)
+    idx_alias = index_one_source(alias_a, generation, spec, _fake_embedder)
+    idx_b = index_one_source(source_b, generation, spec, _fake_embedder)
+    assert (idx_a.disposition, idx_alias.disposition, idx_b.disposition) == (
+        "INDEXED", "REUSED_DUPLICATE", "INDEXED",
+    )
+
+    shutil.copyfile(source_b, source_a)
+    replacement = media / "replacement.mp4"
+    replacement.write_bytes(b"CHARL" * 4096)
+    real_observe = indexer_module._observe_source_locator
+
+    def replace_inode_after_observe(locator: Path):
+        obs, initial_fp = real_observe(locator)
+        os.replace(replacement, locator)
+        return obs, initial_fp
+
+    monkeypatch.setattr(indexer_module, "_observe_source_locator", replace_inode_after_observe)
+    failed = index_one_source(source_a, generation, spec, _fake_embedder)
+    assert failed.disposition == "FAILED"
+    assert "SOURCE_CHANGED_DURING_INDEXING" in (failed.error or "")
+    assert _location_map(generation)[str(source_a)] == idx_a.source_sha256
+    assert _location_map(generation)[str(alias_a)] == idx_a.source_sha256
+
+    monkeypatch.setattr(indexer_module, "_observe_source_locator", real_observe)
+    shutil.copyfile(source_b, source_a)
+    reused = index_one_source(source_a, generation, spec, _fake_embedder)
+    assert reused.disposition == "REUSED_DUPLICATE"
+    assert reused.source_sha256 == idx_b.source_sha256
+    assert _location_map(generation) == {
+        str(source_a): idx_b.source_sha256,
+        str(alias_a): idx_a.source_sha256,
+        str(source_b): idx_b.source_sha256,
+    }
+    assert _object_state(generation, idx_a.source_sha256) == ("COMPLETE", 1)
+    assert _object_state(generation, idx_b.source_sha256) == ("COMPLETE", 1)
+
+
+def test_complete_reuse_rejects_symlink_swap_without_stale_association(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Replacing the locator with a symlink to identical bytes before reuse must fail closed."""
+    _stub_media_pipeline(monkeypatch)
+    spec = _make_spec()
+    generation = open_or_create_generation(tmp_path / "index", spec)
+    media = tmp_path / "media"
+    media.mkdir(parents=True)
+
+    source_a = media / "a.mp4"
+    source_a.write_bytes(b"SYMLINK-GUARD" * 4096)
+    first = index_one_source(source_a, generation, spec, _fake_embedder)
+    assert first.disposition == "INDEXED"
+
+    duplicate = media / "dup-link.mp4"
+    shutil.copy2(source_a, duplicate)
+    real_observe = indexer_module._observe_source_locator
+
+    def swap_to_symlink_after_observe(locator: Path):
+        obs, initial_fp = real_observe(locator)
+        locator.unlink()
+        locator.symlink_to(source_a)
+        monkeypatch.setattr(indexer_module, "_stat_result_fingerprint", lambda _st: initial_fp)
+        return obs, initial_fp
+
+    monkeypatch.setattr(indexer_module, "_observe_source_locator", swap_to_symlink_after_observe)
+    result = index_one_source(duplicate, generation, spec, _fake_embedder)
+
+    assert result.disposition == "FAILED"
+    assert str(duplicate) not in _location_map(generation)
+
+
+class _ShortReadHandle:
+    def __init__(self, inner, *, fail_io: bool):
+        self._inner = inner
+        self._fail_io = fail_io
+        self._done = False
+
+    def fileno(self) -> int:
+        return self._inner.fileno()
+
+    def read(self, size: int = -1) -> bytes:
+        if self._fail_io:
+            raise OSError("simulated read error")
+        if self._done:
+            return b""
+        self._done = True
+        return self._inner.read(16)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self._inner.close()
+        return False
+
+
+@pytest.mark.parametrize("fail_io", [False, True])
+def test_complete_reuse_rejects_short_or_failed_read_without_stale_association(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fail_io: bool,
+) -> None:
+    """Short reads and I/O errors during COMPLETE reuse revalidation fail closed before upsert."""
+    _stub_media_pipeline(monkeypatch)
+    spec = _make_spec()
+    generation = open_or_create_generation(tmp_path / "index", spec)
+    media = tmp_path / "media"
+    media.mkdir(parents=True)
+
+    source_a = media / "a.mp4"
+    source_a.write_bytes(b"SHORT-READ-GUARD" * 4096)
+    first = index_one_source(source_a, generation, spec, _fake_embedder)
+    assert first.disposition == "INDEXED"
+
+    duplicate = media / f"dup-{'io' if fail_io else 'short'}.mp4"
+    shutil.copy2(source_a, duplicate)
+    real_observe = indexer_module._observe_source_locator
+    real_fdopen = os.fdopen
+
+    def inject_read_fault_after_observe(locator: Path):
+        obs, initial_fp = real_observe(locator)
+        monkeypatch.setattr(
+            os, "fdopen",
+            lambda fd, mode="rb": _ShortReadHandle(real_fdopen(fd, mode), fail_io=fail_io),
+        )
+        return obs, initial_fp
+
+    monkeypatch.setattr(indexer_module, "_observe_source_locator", inject_read_fault_after_observe)
+    result = index_one_source(duplicate, generation, spec, _fake_embedder)
+
+    assert result.disposition == "FAILED"
+    assert str(duplicate) not in _location_map(generation)
+
