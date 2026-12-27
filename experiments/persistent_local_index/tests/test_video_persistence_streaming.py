@@ -44,93 +44,83 @@ def _open_fd_count() -> int:
     return len(os.listdir(fd_dir))
 
 
-def _build_admitted_archive(
-    root: Path,
-    *,
-    num_windows: int,
-    dimension: int,
-    vectors: np.ndarray | None = None,
-) -> tuple[vp.VideoRevisionPaths, AdmissionTrustExpectation, np.ndarray]:
-    template = VideoBuildSpec.synthetic_fixture(window_start_pts=0)
-    original = template.expected_coverage[0]
-    space = {**dict(template.space), "dimension": dimension}
-
-    expected_coverage = []
-    windows_and_receipts = []
-    for idx in range(num_windows):
-        start = idx * 2
-        end = start + 2
-        frames = (
-            OrderedVideoFrame(f"frame-{idx}-0", start, f"{idx + 1:064x}", None),
-        )
-        window = OrderedVideoWindow(
-            source_sha256=original["source_sha256"],
-            stream_index=original["stream_index"],
-            start_pts=start,
-            end_pts_exclusive=end,
-            timebase_num=original["timebase_num"],
-            timebase_den=original["timebase_den"],
-            construction_id=original["construction_id"],
-            sampling_policy_id=original["sampling_policy_id"],
-            sampling_policy_version=original["sampling_policy_version"],
-            frames=frames,
-        )
-        fingerprint = ordered_video_window_fingerprint(window)
-        binding = dict(original["occurrence_bindings"][0])
-        binding["temporal_binding_sha256"] = temporal_binding_sha256(
-            window_fingerprint=fingerprint,
-            occurrence_id=binding["occurrence_id"],
-            source_revision_id=binding["source_revision_id"],
-            source_sha256=window.source_sha256,
-            authorization_ref=binding["authorization_ref"],
-            stream_index=window.stream_index,
-            start_pts=start,
-            end_pts_exclusive=end,
-            timebase_num=window.timebase_num,
-            timebase_den=window.timebase_den,
-        )
-        expected_coverage.append({
-            **original,
-            "expected_ordinal": idx,
-            "window_fingerprint": fingerprint,
-            "start_pts": start,
-            "end_pts_exclusive": end,
-            "occurrence_bindings": (binding,),
-        })
-        receipt = ProcessorReceipt(
-            window_fingerprint=fingerprint,
-            frame_ids=(frames[0].frame_id,),
-            decoded_input_sha256s=(frames[0].decoded_input_sha256,),
-            retained_frame_count=1,
-            output_frame_ids=None,
-            evidence_scope="preflight",
-            processor_tensor_sha256=None,
-            model_consumed_tensor_sha256=None,
-        )
-        windows_and_receipts.append((window, receipt, (binding,)))
-
-    spec = replace(
-        template,
-        space=space,
-        expected_coverage=tuple(expected_coverage),
+def _build_window_and_binding(
+    original: dict[str, object],
+    idx: int,
+) -> tuple[OrderedVideoWindow, str, dict[str, object]]:
+    start = idx * 2
+    end = start + 2
+    frames = (
+        OrderedVideoFrame(f"frame-{idx}-0", start, f"{idx + 1:064x}", None),
     )
-    identity = build_video_identity(spec)
-    paths = video_revision_paths(
-        root, identity.video_generation_id, identity.video_revision_id,
+    window = OrderedVideoWindow(
+        source_sha256=original["source_sha256"],
+        stream_index=original["stream_index"],
+        start_pts=start,
+        end_pts_exclusive=end,
+        timebase_num=original["timebase_num"],
+        timebase_den=original["timebase_den"],
+        construction_id=original["construction_id"],
+        sampling_policy_id=original["sampling_policy_id"],
+        sampling_policy_version=original["sampling_policy_version"],
+        frames=frames,
     )
+    fingerprint = ordered_video_window_fingerprint(window)
+    binding = dict(original["occurrence_bindings"][0])
+    binding["temporal_binding_sha256"] = temporal_binding_sha256(
+        window_fingerprint=fingerprint,
+        occurrence_id=binding["occurrence_id"],
+        source_revision_id=binding["source_revision_id"],
+        source_sha256=window.source_sha256,
+        authorization_ref=binding["authorization_ref"],
+        stream_index=window.stream_index,
+        start_pts=start,
+        end_pts_exclusive=end,
+        timebase_num=window.timebase_num,
+        timebase_den=window.timebase_den,
+    )
+    return window, fingerprint, binding
 
-    if vectors is None:
-        rng = np.random.default_rng(42 + num_windows)
-        mat = rng.standard_normal((num_windows, dimension)).astype(np.float32)
-        norms = np.linalg.norm(mat.astype(np.float64), axis=1, keepdims=True)
-        vectors = (mat / norms).astype(np.float32)
 
-    with open_video_revision(paths, identity, create=True) as store:
-        for idx, (window, receipt, bindings) in enumerate(windows_and_receipts):
-            append_video_window(store, window, receipt, bindings, vectors[idx])
-        begin_video_finalization(store)
-    seal = resume_video_finalization(paths, identity)
+def _build_window_entry(
+    original: dict[str, object],
+    idx: int,
+) -> tuple[dict[str, object], tuple[OrderedVideoWindow, ProcessorReceipt, tuple[dict[str, object], ...]]]:
+    window, fingerprint, binding = _build_window_and_binding(original, idx)
+    frame = window.frames[0]
+    coverage_entry = {
+        **original,
+        "expected_ordinal": idx,
+        "window_fingerprint": fingerprint,
+        "start_pts": window.start_pts,
+        "end_pts_exclusive": window.end_pts_exclusive,
+        "occurrence_bindings": (binding,),
+    }
+    receipt = ProcessorReceipt(
+        window_fingerprint=fingerprint,
+        frame_ids=(frame.frame_id,),
+        decoded_input_sha256s=(frame.decoded_input_sha256,),
+        retained_frame_count=1,
+        output_frame_ids=None,
+        evidence_scope="preflight",
+        processor_tensor_sha256=None,
+        model_consumed_tensor_sha256=None,
+    )
+    return coverage_entry, (window, receipt, (binding,))
 
+
+def _default_unit_vectors(num_windows: int, dimension: int) -> np.ndarray:
+    rng = np.random.default_rng(42 + num_windows)
+    mat = rng.standard_normal((num_windows, dimension)).astype(np.float32)
+    norms = np.linalg.norm(mat.astype(np.float64), axis=1, keepdims=True)
+    return (mat / norms).astype(np.float32)
+
+
+def _admit_sealed_revision(
+    paths: vp.VideoRevisionPaths,
+    identity: vp.VideoIdentity,
+    seal: dict[str, object],
+) -> AdmissionTrustExpectation:
     admission = {
         "schema_id": "vip07.video-admission-receipt.v1",
         "generation_id": identity.video_generation_id,
@@ -157,7 +147,38 @@ def _build_admitted_archive(
         AdmissionDecision("ADMITTED", "streaming-sha256-test"),
         trust,
     )
-    return paths, trust, vectors
+    return trust
+
+
+def _build_admitted_archive(
+    root: Path,
+    *,
+    num_windows: int,
+    dimension: int,
+    vectors: np.ndarray | None = None,
+) -> tuple[vp.VideoRevisionPaths, AdmissionTrustExpectation, np.ndarray]:
+    template = VideoBuildSpec.synthetic_fixture(window_start_pts=0)
+    original = template.expected_coverage[0]
+    entries = [_build_window_entry(original, idx) for idx in range(num_windows)]
+    spec = replace(
+        template,
+        space={**dict(template.space), "dimension": dimension},
+        expected_coverage=tuple(coverage for coverage, _ in entries),
+    )
+    identity = build_video_identity(spec)
+    paths = video_revision_paths(
+        root, identity.video_generation_id, identity.video_revision_id,
+    )
+    resolved_vectors = (
+        _default_unit_vectors(num_windows, dimension) if vectors is None else vectors
+    )
+    with open_video_revision(paths, identity, create=True) as store:
+        for idx, (_, (window, receipt, bindings)) in enumerate(entries):
+            append_video_window(store, window, receipt, bindings, resolved_vectors[idx])
+        begin_video_finalization(store)
+    seal = resume_video_finalization(paths, identity)
+    trust = _admit_sealed_revision(paths, identity, seal)
+    return paths, trust, resolved_vectors
 
 
 def _synthetic_profile(dimension: int, tolerance: float = 1e-6) -> SyntheticEG2Profile:
@@ -172,36 +193,35 @@ def _synthetic_profile(dimension: int, tolerance: float = 1e-6) -> SyntheticEG2P
     )
 
 
-def test_streaming_reader_opens_and_scores_archive_over_64_mib(tmp_path: Path) -> None:
-    """Archive exceeding 64 MiB opens via streaming SHA-256 and scores exact top-K hits."""
-    dimension = 1048576  # 4 MiB per float32 vector row
-    num_windows = 17  # 17 * 4 MiB = 68 MiB > 64 MiB
+def _build_large_tie_vectors(num_windows: int, dimension: int) -> np.ndarray:
     vectors = np.zeros((num_windows, dimension), dtype=np.float32)
     for i in range(num_windows):
         vectors[i, i] = 1.0
-    # Make rows 5 and 12 tie with row 0 on coordinate 0 so tie-breaking is also verified.
     vectors[5, :] = 0.0
     vectors[5, 0] = 1.0
     vectors[12, :] = 0.0
     vectors[12, 0] = 1.0
+    return vectors
 
+
+def test_streaming_reader_opens_and_scores_archive_over_64_mib(tmp_path: Path) -> None:
+    """Archive exceeding 64 MiB opens via streaming SHA-256 and scores exact top-K hits."""
+    dimension = 1048576  # 4 MiB per float32 vector row
+    num_windows = 17  # 17 * 4 MiB = 68 MiB > 64 MiB
     paths, trust, _ = _build_admitted_archive(
         tmp_path / "index-over-64m",
         num_windows=num_windows,
         dimension=dimension,
-        vectors=vectors,
+        vectors=_build_large_tie_vectors(num_windows, dimension),
     )
     assert paths.vectors.stat().st_size > 64 * 1024 * 1024
 
     fds_before = _open_fd_count()
     snapshot = read_admitted_video_revision(paths, trust)
-    fds_after = _open_fd_count()
-    assert fds_after == fds_before
+    assert _open_fd_count() == fds_before
 
     assert len(snapshot.records) == num_windows
-    assert len(snapshot.vectors) == num_windows
     assert isinstance(snapshot.vectors, ReadOnlyVectorSequence)
-
     matrix = snapshot.vectors.as_float32_matrix()
     assert matrix.shape == (num_windows, dimension)
     assert matrix.flags.writeable is False
@@ -210,13 +230,28 @@ def test_streaming_reader_opens_and_scores_archive_over_64_mib(tmp_path: Path) -
 
     query = np.zeros((dimension,), dtype=np.float32)
     query[0] = 1.0
-    profile = _synthetic_profile(dimension)
-    hits = _score_video_window_snapshot(snapshot, query, profile, top_k=5)
+    hits = _score_video_window_snapshot(snapshot, query, _synthetic_profile(dimension), top_k=5)
     assert [(h.expected_ordinal, h.vector_row_id, h.score) for h in hits[:3]] == [
-        (0, 0, 1.0),
-        (5, 5, 1.0),
-        (12, 12, 1.0),
+        (0, 0, 1.0), (5, 5, 1.0), (12, 12, 1.0),
     ]
+
+
+def _measure_read_queries(
+    paths: vp.VideoRevisionPaths,
+    trust: AdmissionTrustExpectation,
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[int, vp.AdmittedVideoRevisionSnapshot]:
+    real_open = vp._open_video_database_snapshot
+    statements: list[str] = []
+
+    def traced_open(fd: int) -> sqlite3.Connection:
+        conn = real_open(fd)
+        conn.set_trace_callback(statements.append)
+        return conn
+
+    monkeypatch.setattr(vp, "_open_video_database_snapshot", traced_open)
+    snapshot = read_admitted_video_revision(paths, trust)
+    return len(statements), snapshot
 
 
 def test_batched_sqlite_queries_are_constant_in_window_count(
@@ -229,38 +264,22 @@ def test_batched_sqlite_queries_are_constant_in_window_count(
     paths_large, trust_large, _ = _build_admitted_archive(
         tmp_path / "index-w32", num_windows=32, dimension=8,
     )
-
-    real_open = vp._open_video_database_snapshot
-
-    def measure_queries(paths: vp.VideoRevisionPaths, trust: AdmissionTrustExpectation) -> tuple[int, vp.AdmittedVideoRevisionSnapshot]:
-        statements: list[str] = []
-
-        def traced_open(fd: int):
-            conn = real_open(fd)
-            conn.set_trace_callback(statements.append)
-            return conn
-
-        monkeypatch.setattr(vp, "_open_video_database_snapshot", traced_open)
-        snapshot = read_admitted_video_revision(paths, trust)
-        return len(statements), snapshot
-
-    count_w4, snap_w4 = measure_queries(paths_small, trust_small)
-    count_w32, snap_w32 = measure_queries(paths_large, trust_large)
+    count_w4, snap_w4 = _measure_read_queries(paths_small, trust_small, monkeypatch)
+    count_w32, snap_w32 = _measure_read_queries(paths_large, trust_large, monkeypatch)
 
     assert count_w4 == count_w32
     assert len(snap_w4.records) == 4
     assert len(snap_w32.records) == 32
 
-    # Bit-for-bit scoring parity between ReadOnlyVectorSequence and plain tuple[bytes, ...]
     tuple_vectors = tuple(bytes(v) for v in snap_w4.vectors)
     snap_tuple = replace(snap_w4, vectors=tuple_vectors)
     assert vp._authenticated_snapshot_digest(snap_w4) == vp._authenticated_snapshot_digest(snap_tuple)
 
     profile = _synthetic_profile(8)
     query = vecs_small[2].copy()
-    hits_view = _score_video_window_snapshot(snap_w4, query, profile, top_k=4)
-    hits_tuple = _score_video_window_snapshot(snap_tuple, query, profile, top_k=4)
-    assert hits_view == hits_tuple
+    assert _score_video_window_snapshot(snap_w4, query, profile, top_k=4) == (
+        _score_video_window_snapshot(snap_tuple, query, profile, top_k=4)
+    )
 
 
 @pytest.mark.parametrize(
