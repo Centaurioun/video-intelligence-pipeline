@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import struct
 import subprocess
 
 from gate0.feasibility.macos_stage_b_evidence_constants import (
@@ -166,15 +167,32 @@ def additive_mdrt_paths(base_commit: str, head_commit: str) -> tuple[str, ...]:
     return tuple(sorted(paths))
 
 
+def _encode_identity_oid(value: object) -> bytes:
+    if not isinstance(value, str) or not _HEX40.fullmatch(value):
+        _fail("invalid generation authority object id")
+    raw = value.encode("ascii")
+    if len(raw) > 0xFFFF:
+        _fail("generation authority identity exceeds u16 length")
+    return struct.pack(">H", len(raw)) + raw
+
+
+def _encode_generation_ordinal(ordinal: object) -> bytes:
+    if type(ordinal) is not int or not 1 <= ordinal <= 0xFFFFFFFFFFFFFFFF:
+        _fail("invalid generation ordinal")
+    return struct.pack(">Q", ordinal)
+
+
 def derive_generation_identity(authority: AuthorityTuple) -> str:
     if type(authority) is not AuthorityTuple:
         _fail("invalid generation authority")
-    values = (authority.base_controller_commit, authority.applicable_spec_blob, authority.applicable_plan_blob)
-    if any(not isinstance(x, str) or not _HEX40.fullmatch(x) for x in values):
-        _fail("invalid generation authority object id")
-    if type(authority.generation_ordinal) is not int or authority.generation_ordinal < 1:
-        _fail("invalid generation ordinal")
-    payload = json.dumps([*values, authority.generation_ordinal], separators=(",", ":"), ensure_ascii=True).encode()
+    ids = (
+        authority.base_controller_commit,
+        authority.applicable_spec_blob,
+        authority.applicable_plan_blob,
+    )
+    encoded_ids = b"".join(_encode_identity_oid(value) for value in ids)
+    encoded_ordinal = _encode_generation_ordinal(authority.generation_ordinal)
+    payload = b"G0_GENERATION_IDENTITY_V1\0" + encoded_ids + encoded_ordinal
     return hashlib.sha256(payload).hexdigest()
 
 

@@ -92,6 +92,7 @@ def n4a_lineage(tmp_path, monkeypatch):
     monkeypatch.setattr(git_mod, "_discover_repository_root_from_module_location", lambda: root)
     anchor = anchor_mod.create_s7_anchor(base, artifacts)
     context = git_mod.verify_repository_context(authority, anchor.commit_sha)
+    assert context.generation_identity == generation
     anchored_s1 = anchor_mod.resolve_anchored_s1(context, anchor)
     build_context = boundary._create_verifier_owned_build_context(context, anchor)
     return {"root": root, "authority": authority, "generation": generation, "anchor": anchor,
@@ -1428,3 +1429,60 @@ def test_concurrent_claim_race_allows_at_most_one_public_consumer(n4a_lineage, m
         assert winners[0][2] is result.primitive
     else:
         assert winners[0][2].parent_s7_commit_sha == n4a_lineage["anchor"].commit_sha
+
+
+def test_git_and_authority_derive_identical_v1_generation_identity(n4a_lineage):
+    known = AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, 1)
+    expected = "9e453044b0cf70bea4ef887c155e711e96aa021fdb88b816a19a10ca088e6540"
+    assert derive_generation_identity(known) == expected
+    assert git_mod.derive_generation_identity(known) == expected
+    assert n4a_lineage["context"].generation_identity == derive_generation_identity(
+        n4a_lineage["authority"],
+    )
+    assert git_mod.derive_generation_identity(
+        n4a_lineage["authority"],
+    ) == n4a_lineage["generation"]
+
+    invalid_inputs = (
+        ("not-an-authority",),
+        AuthorityTuple("", "b" * 40, "c" * 40, "d" * 40, 1),
+        AuthorityTuple("A" * 40, "b" * 40, "c" * 40, "d" * 40, 1),
+        AuthorityTuple("g" * 40, "b" * 40, "c" * 40, "d" * 40, 1),
+        AuthorityTuple("a" * 39, "b" * 40, "c" * 40, "d" * 40, 1),
+        AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, True),
+        AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, 0),
+        AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, -1),
+        AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, "1"),
+        AuthorityTuple("a" * 40, "b" * 40, "c" * 40, "d" * 40, 2**64),
+    )
+    for bad in invalid_inputs:
+        with pytest.raises(EvidenceDagError) as exc_info:
+            git_mod.derive_generation_identity(bad)
+        assert exc_info.value.code is EvidenceFailureCode.GENERATION_IDENTITY_COLLISION
+
+
+def test_verify_repository_context_rejects_committed_v1_generation_replay(n4a_lineage):
+    root = n4a_lineage["root"]
+    manifest_path = root / "S10" / "result-manifest.json"
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(
+        json.dumps({"generation_identity": n4a_lineage["generation"]}),
+        encoding="utf-8",
+    )
+    env = {
+        **os.environ,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_AUTHOR_NAME": "test",
+        "GIT_AUTHOR_EMAIL": "test@example.invalid",
+        "GIT_COMMITTER_NAME": "test",
+        "GIT_COMMITTER_EMAIL": "test@example.invalid",
+    }
+    subprocess.run(("git", "add", "S10/result-manifest.json"), cwd=root, env=env, check=True)
+    subprocess.run(("git", "commit", "-q", "-m", "commit s10 manifest"), cwd=root, env=env, check=True)
+    replay_commit = subprocess.run(
+        ("git", "rev-parse", "HEAD"), cwd=root, env=env, check=True, stdout=subprocess.PIPE,
+    ).stdout.decode().strip()
+    with pytest.raises(EvidenceDagError) as exc_info:
+        git_mod.verify_repository_context(n4a_lineage["authority"], replay_commit)
+    assert exc_info.value.code is EvidenceFailureCode.GENERATION_IDENTITY_COLLISION
