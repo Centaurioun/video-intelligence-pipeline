@@ -527,9 +527,8 @@
     },
     {
       "test_path": "tests/gate1/integration/test_generated_cli.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "Hardcodes workstation-local interpreter /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python (line 15); cannot run on ubuntu-latest until parameterized to sys.executable."
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-controller-and-gate1"
     },
     {
       "test_path": "tests/gate1/integration/test_generated_determinism.py",
@@ -767,9 +766,8 @@
     },
     {
       "test_path": "tests/scripts/test_verify_workspace.py",
-      "tier": "manual-qualification",
-      "shard": null,
-      "rationale": "4 of 20 tests (test_02, test_04, test_05, test_08) invoke live scripts/verify-workspace.sh without mock_github_env and require authenticated gh CLI access to private repository metadata."
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
     },
     {
       "test_path": "tests/scripts/test_verify_workspace_source_authorization.py",
