@@ -218,7 +218,9 @@ def test_profile_duplicate_occurrences_and_revalidation(tmp_path, monkeypatch):
                 assert len(result["hits"]) == 1
                 hit = result["hits"][0]
                 assert len({b["occurrence_id"] for b in hit["occurrence_bindings"]}) == 2
+                assert {b["relative_path"] for b in hit["occurrence_bindings"]} == {"a.mp4", "b.mp4"}
                 assert hit["occurrence_id"] == hit["occurrence_bindings"][0]["occurrence_id"]
+                assert hit["relative_path"] == hit["occurrence_bindings"][0]["relative_path"]
             finally:
                 client.close()
         finally:
