@@ -45,14 +45,11 @@ def _preview_real(
     admission_bindings: Sequence[AdmissionBinding] | None = None,
 ) -> dict[str, Any]:
     """Run the explicitly authorized local REAL preview chain."""
+    from ._preview_auth_io import seal_preview_evidence_pair
     from .local_preview import LocalPreviewAdapter
     from .real_plan import load_real_plan
     from .real_preview_qc import TechnicalQC
-    from .real_preview_receipt import (
-        build_real_preview_receipt,
-        save_real_preview_receipt,
-        seal_preview_evidence_file,
-    )
+    from .real_preview_receipt import build_real_preview_receipt, save_real_preview_receipt
     from .real_preview_verifier import verify_preview
 
     plan_path = Path(args.plan).resolve()
@@ -116,12 +113,7 @@ def _preview_real(
     verifier = verification.to_record()
     qc_report = TechnicalQC.evaluate(verification)
     qc = qc_report.to_record()
-    verifier_path = seal_preview_evidence_file(
-        verifier, output_root / "verifier.json", authorized_output_root=output_root,
-    )
-    qc_path = seal_preview_evidence_file(
-        qc, output_root / "technical-qc.json", authorized_output_root=output_root,
-    )
+    verifier_path, qc_path = seal_preview_evidence_pair(verifier, qc, output_root=output_root)
     receipt = build_real_preview_receipt(plan_artifacts=artifacts, authorization=authorization,
                                          preview=artifact, verifier=verifier, technical_qc=qc,
                                          run_id=args.run_id, attempt_id=args.attempt_id,

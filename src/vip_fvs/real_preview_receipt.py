@@ -6,16 +6,14 @@ evidence and never confers export, production, Gate-3, or synthetic authority.
 """
 from __future__ import annotations
 
-import errno
 import hashlib
 import json
 import os
 from pathlib import Path
-import stat
-import sys
 import tempfile
 from typing import Any, Mapping
 
+from ._preview_auth_io import seal_preview_evidence_file
 from .human_decision import load_human_decision
 from .real_plan import load_real_plan
 from .review_bundle import load_review_bundle
@@ -188,139 +186,6 @@ class RealPreviewReceipt:
 
     def to_record(self) -> dict[str, Any]:
         return {**self.record, "record_digest": self.record_digest}
-
-
-def _reject_symlink_ancestors(target: Path, *, allow_missing: bool = False) -> None:
-    """Reject any symlink in ancestor directory components of ``target``."""
-    raw = target if target.is_absolute() else Path(os.getcwd()) / target
-    parts = raw.parts
-    if len(parts) <= 2:
-        return
-    ancestors = parts[:-1]
-    start_idx = 1
-    cur = Path(ancestors[0])
-    if (
-        sys.platform == "darwin"
-        and len(ancestors) >= 2
-        and ancestors[0] == os.sep
-        and ancestors[1] in ("tmp", "var", "etc")
-    ):
-        alias_path = Path(os.sep, ancestors[1])
-        try:
-            info = alias_path.lstat()
-            if stat.S_ISLNK(info.st_mode) and os.readlink(alias_path) in (
-                f"private/{ancestors[1]}", f"/private/{ancestors[1]}"
-            ):
-                cur = Path(os.sep, "private", ancestors[1])
-                start_idx = 2
-        except OSError:
-            pass
-    for comp in ancestors[start_idx:]:
-        cur = cur / comp
-        try:
-            info = os.lstat(cur)
-        except FileNotFoundError:
-            if allow_missing:
-                continue
-            raise ValueError(f"preview evidence parent does not exist: {cur}")
-        except OSError as exc:
-            raise ValueError(f"cannot stat preview evidence parent: {cur}") from exc
-        if stat.S_ISLNK(info.st_mode):
-            raise ValueError(f"preview evidence parent is a symlink: {cur}")
-
-
-def _verify_existing_evidence_target(target: Path, expected_data: bytes) -> bool:
-    """Inspect an existing evidence file with O_NOFOLLOW; return True if identical, False if missing."""
-    flags = (
-        os.O_RDONLY
-        | getattr(os, "O_NOFOLLOW", 0)
-        | getattr(os, "O_NONBLOCK", 0)
-    )
-    try:
-        fd = os.open(os.fspath(target), flags)
-    except FileNotFoundError:
-        return False
-    except OSError as exc:
-        if exc.errno == errno.ELOOP:
-            raise ValueError(f"preview evidence target is a symlink: {target}") from exc
-        raise ValueError(f"cannot inspect existing preview evidence target: {target}") from exc
-    try:
-        st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode):
-            raise ValueError(f"preview evidence target must be a regular file: {target}")
-        with os.fdopen(fd, "rb") as stream:
-            fd = -1
-            existing = stream.read()
-    finally:
-        if fd >= 0:
-            os.close(fd)
-    if existing != expected_data:
-        raise ValueError(f"sealed preview evidence differs: {target}")
-    return True
-
-
-def seal_preview_evidence_file(
-    record: Mapping[str, Any],
-    path: str | os.PathLike[str],
-    *,
-    authorized_output_root: str | os.PathLike[str] | None = None,
-) -> Path:
-    """Publish one canonical JSON preview evidence file atomically without following symlinks."""
-    if not isinstance(record, Mapping):
-        raise TypeError("evidence record must be a mapping")
-    data = _canonical(dict(record)) + b"\n"
-    target = Path(path)
-    _reject_symlink_ancestors(target, allow_missing=True)
-    if authorized_output_root is not None:
-        root_path = Path(authorized_output_root)
-        _reject_symlink_ancestors(root_path, allow_missing=True)
-        try:
-            root_lstat = os.lstat(root_path)
-        except FileNotFoundError:
-            root_lstat = None
-        if root_lstat is not None and stat.S_ISLNK(root_lstat.st_mode):
-            raise ValueError(f"authorized_output_root is a symlink: {root_path}")
-        resolved_root = root_path.resolve()
-        candidate = target.parent.resolve() / target.name
-        try:
-            candidate.relative_to(resolved_root)
-        except ValueError as exc:
-            raise ValueError(f"preview evidence path outside authorized output root: {target}") from exc
-    target.parent.mkdir(parents=True, exist_ok=True)
-    parent_stat = os.lstat(target.parent)
-    if stat.S_ISLNK(parent_stat.st_mode) or not stat.S_ISDIR(parent_stat.st_mode):
-        raise ValueError(f"preview evidence parent must be a real directory: {target.parent}")
-    if _verify_existing_evidence_target(target, data):
-        return target
-    fd, temporary = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            fd = -1
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        try:
-            os.link(temporary, target)
-        except FileExistsError:
-            if not _verify_existing_evidence_target(target, data):
-                raise ValueError(f"sealed preview evidence conflict: {target}")
-    finally:
-        if fd >= 0:
-            os.close(fd)
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
-    try:
-        directory_fd = os.open(target.parent, os.O_RDONLY)
-    except OSError:
-        directory_fd = -1
-    if directory_fd >= 0:
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
-    return target
 
 
 def save_real_preview_receipt(receipt: RealPreviewReceipt, path: str | os.PathLike[str], *, authorized_output_root: str | os.PathLike[str] | None = None) -> Path:
