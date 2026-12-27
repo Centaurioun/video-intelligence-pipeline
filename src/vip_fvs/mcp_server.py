@@ -181,6 +181,29 @@ _TOOLS = (
 )
 
 
+def _valid_str_field(spec: dict[str, Any], value: object) -> bool:
+    if type(value) is not str:
+        return False
+    enum_values = spec.get("enum")
+    return enum_values is None or value in enum_values
+
+
+def _valid_int_field(spec: dict[str, Any], value: object) -> bool:
+    if type(value) is not int:
+        return False
+    minimum = spec.get("minimum")
+    return minimum is None or value >= minimum
+
+
+def _valid_visual_candidate_field(spec: dict[str, Any], value: object) -> bool:
+    field_type = spec["type"]
+    if field_type == "string":
+        return _valid_str_field(spec, value)
+    if field_type == "integer":
+        return _valid_int_field(spec, value)
+    return False
+
+
 def _valid_visual_candidate(item: object) -> bool:
     if type(item) is not dict:
         return False
@@ -188,81 +211,101 @@ def _valid_visual_candidate(item: object) -> bool:
         return False
     if not set(_VISUAL_EVIDENCE_CANDIDATE_REQUIRED).issubset(item):
         return False
-    for field, value in item.items():
-        spec = _VISUAL_EVIDENCE_CANDIDATE_PROPERTIES[field]
-        if spec["type"] == "string":
-            if type(value) is not str:
-                return False
-            enum_values = spec.get("enum")
-            if enum_values is not None and value not in enum_values:
-                return False
-        elif spec["type"] == "integer":
-            if type(value) is not int:
-                return False
-            minimum = spec.get("minimum")
-            if minimum is not None and value < minimum:
-                return False
-        else:
-            return False
-    return True
+    return all(
+        _valid_visual_candidate_field(_VISUAL_EVIDENCE_CANDIDATE_PROPERTIES[field], value)
+        for field, value in item.items()
+    )
+
+
+def _valid_metadata_filter_item(field: str, item: object) -> bool:
+    if field == "codec":
+        return type(item) is str
+    return type(item) is int and item >= _FILTER_PROPERTIES[field].get("minimum", 0)
+
+
+def _valid_metadata_filter(value: object) -> bool:
+    if type(value) is not dict:
+        return False
+    if set(value) - set(_FILTER_PROPERTIES):
+        return False
+    return all(_valid_metadata_filter_item(field, item) for field, item in value.items())
+
+
+def _valid_candidates_list(value: object) -> bool:
+    if type(value) is not list:
+        return False
+    if not 1 <= len(value) <= 4:
+        return False
+    return all(_valid_visual_candidate(item) for item in value)
+
+
+def _valid_id_argument(value: object) -> bool:
+    if type(value) is not str:
+        return False
+    if not value.strip():
+        return False
+    return len(value.encode("utf-8")) <= _MAX_ID_BYTES
+
+
+def _valid_query_argument(value: object) -> bool:
+    return type(value) is str and len(value.encode("utf-8")) <= _MAX_QUERY_BYTES
+
+
+def _valid_int_range(low: int, high: int):
+    return lambda value: type(value) is int and low <= value <= high
+
+
+def _valid_enum_str(allowed: frozenset[str]):
+    return lambda value: type(value) is str and value in allowed
+
+
+_ARGUMENT_VALIDATORS: dict[str, Any] = {
+    "metadata_filter": _valid_metadata_filter,
+    "top_k": _valid_int_range(1, 100),
+    "per_query_top_k": _valid_int_range(1, 100),
+    "mode": _valid_enum_str(frozenset({"MOMENT", "VIDEO"})),
+    "candidates": _valid_candidates_list,
+    "include_images": lambda value: type(value) is bool,
+    "compact": lambda value: type(value) is bool,
+    "request_source_context_preview": lambda value: type(value) is str,
+    "timestamp_ms": lambda value: type(value) is int and value >= 0,
+    "max_frames": _valid_int_range(1, 4),
+    "profile": _valid_enum_str(frozenset({"CARD", "SELECTED"})),
+    "query": _valid_query_argument,
+}
+
+
+def _valid_argument_value(key: str, value: object) -> bool:
+    validator = _ARGUMENT_VALIDATORS.get(key)
+    if validator is not None:
+        return bool(validator(value))
+    if key in _ID_ARGUMENT_KEYS:
+        return _valid_id_argument(value)
+    return type(value) is str
+
+
+_TOOL_SCHEMAS: dict[str, dict[str, Any]] = {tool.name: tool.inputSchema for tool in _TOOLS}
+
+
+def _has_required_tool_locator(name: str, args: dict[str, Any]) -> bool:
+    if name != "library_inspect_frame":
+        return True
+    return bool({"source_ref", "source_sha256"} & set(args))
 
 
 def _valid_arguments(name: str, args: object) -> bool:
     if type(args) is not dict:
         return False
-    schemas = {tool.name: tool.inputSchema for tool in _TOOLS}
-    schema = schemas.get(name)
-    if schema is None or set(args) - set(schema["properties"]):
+    schema = _TOOL_SCHEMAS.get(name)
+    if schema is None:
+        return False
+    if set(args) - set(schema["properties"]):
         return False
     if not set(schema["required"]).issubset(args):
         return False
-    if name == "library_inspect_frame":
-        if "source_ref" not in args and "source_sha256" not in args:
-            return False
-    for key, value in args.items():
-        if key == "metadata_filter":
-            if type(value) is not dict or set(value) - set(_FILTER_PROPERTIES):
-                return False
-            if any(type(item) is not str for field, item in value.items()
-                   if field == "codec"):
-                return False
-            if any(type(item) is not int or item < _FILTER_PROPERTIES[field].get("minimum", 0)
-                   for field, item in value.items() if field != "codec"):
-                return False
-        elif key in {"top_k", "per_query_top_k"}:
-            if type(value) is not int or not 1 <= value <= 100:
-                return False
-        elif key == "mode":
-            if type(value) is not str or value not in {"MOMENT", "VIDEO"}:
-                return False
-        elif key == "candidates":
-            if (type(value) is not list or not (1 <= len(value) <= 4)
-                    or not all(_valid_visual_candidate(item) for item in value)):
-                return False
-        elif key in {"include_images", "compact"}:
-            if type(value) is not bool:
-                return False
-        elif key == "request_source_context_preview":
-            if type(value) is not str:
-                return False
-        elif key == "timestamp_ms":
-            if type(value) is not int or value < 0:
-                return False
-        elif key == "max_frames":
-            if type(value) is not int or not 1 <= value <= 4:
-                return False
-        elif key == "profile":
-            if type(value) is not str or value not in {"CARD", "SELECTED"}:
-                return False
-        elif key == "query":
-            if type(value) is not str or len(value.encode("utf-8")) > _MAX_QUERY_BYTES:
-                return False
-        elif key in _ID_ARGUMENT_KEYS:
-            if type(value) is not str or not value.strip() or len(value.encode("utf-8")) > _MAX_ID_BYTES:
-                return False
-        elif type(value) is not str:
-            return False
-    return True
+    if not _has_required_tool_locator(name, args):
+        return False
+    return all(_valid_argument_value(key, value) for key, value in args.items())
 
 
 def _enabled_tool_specs(handlers: dict[str, Any]) -> tuple[types.Tool, ...]:

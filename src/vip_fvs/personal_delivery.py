@@ -1122,15 +1122,10 @@ def run_surface(
                     if first_error is not None:
                         raise first_error
             elif mode == "mcp":
-                effective_budget = (
-                    max_frame_response_bytes
-                    if max_frame_response_bytes is not None
-                    else _DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES
-                )
                 _run_personal_mcp_surface(
                     state, client, allowed, service,
                     allow_frame_disclosure=allow_frame_disclosure,
-                    max_frame_response_bytes=effective_budget,
+                    max_frame_response_bytes=max_frame_response_bytes,
                 )
         finally:
             client.close()
@@ -1138,258 +1133,11 @@ def run_surface(
             registry.close()
 
 
-_PERSONAL_FRAME_MAX_FRAMES = 4
-_DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES = 256 * 1024
-_PERSONAL_FRAME_ALLOWED_ARGS = frozenset({
-    "library_id",
-    "source_ref",
-    "source_sha256",
-    "window_fingerprint",
-    "timestamp_ms",
-    "max_frames",
-    "profile",
-})
-
-
-def _validate_personal_frame_args(args: object) -> dict[str, object]:
-    if type(args) is not dict or set(args) - _PERSONAL_FRAME_ALLOWED_ARGS:
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    library_id = args.get("library_id")
-    if type(library_id) is not str or not library_id.strip():
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    source_ref = args.get("source_ref")
-    source_sha256 = args.get("source_sha256")
-    window_fingerprint = args.get("window_fingerprint")
-    if source_ref is None and source_sha256 is None:
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    for val in (source_ref, source_sha256, window_fingerprint):
-        if val is not None and (type(val) is not str or not val.strip() or len(val.encode("utf-8")) > 256):
-            raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    timestamp_ms = args.get("timestamp_ms")
-    if timestamp_ms is not None and (type(timestamp_ms) is not int or timestamp_ms < 0):
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    max_frames = args.get("max_frames", 1)
-    if type(max_frames) is not int or not 1 <= max_frames <= _PERSONAL_FRAME_MAX_FRAMES:
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    profile = args.get("profile", "CARD")
-    if type(profile) is not str or profile not in {"CARD", "SELECTED"}:
-        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    return {
-        "library_id": library_id,
-        "source_ref": source_ref,
-        "source_sha256": source_sha256,
-        "window_fingerprint": window_fingerprint,
-        "timestamp_ms": timestamp_ms,
-        "max_frames": max_frames,
-        "profile": profile,
-    }
-
-
-def _serialized_frame_envelope_bytes(bundle: dict[str, object], images: list[dict[str, str]]) -> int:
-    bundle_text = json.dumps(bundle, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    envelope: list[dict[str, str]] = [{"type": "text", "text": bundle_text}]
-    for img in images:
-        envelope.append({
-            "type": "image",
-            "data": img["data_base64"],
-            "mimeType": img["mime_type"],
-        })
-    return len(
-        json.dumps(envelope, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
-    )
-
-
-def inspect_personal_frame_evidence(
-    view: DeliveryService,
-    authorized_ids: frozenset[str] | list[str] | tuple[str, ...],
-    args: dict[str, object],
-    *,
-    allow_frame_disclosure: bool = False,
-    max_serialized_response_bytes: int = _DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES,
-) -> dict[str, object]:
-    """Return bounded JPEG frame evidence for an authorized personal library.
-
-    Fails closed unless ``allow_frame_disclosure is True``. Never discloses
-    raw filesystem paths, library names, or existence for unauthorized/revoked
-    libraries, and never writes preview derivatives into ``index/``.
-    """
-    from fractions import Fraction
-    from .media_presentation_contracts import MediaScope
-    from .personal_library_publication import completed_generation_with_inventory
-    from .personal_library_registry import LibraryId
-    from .personal_preview_adapter import PREVIEW_MAX_BYTES, PersonalPreviewService
-    from .personal_production import validate_identity
-
-    # Fail closed before touching registry or filesystem state.
-    if allow_frame_disclosure is not True:
-        return {"status": "ERROR", "error_code": "VISUAL_DISCLOSURE_UNAUTHORIZED"}
-
-    validated = _validate_personal_frame_args(args)
-    if type(max_serialized_response_bytes) is not int or max_serialized_response_bytes <= 0:
-        return {"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"}
-
-    library_id = str(validated["library_id"])
-    try:
-        LibraryId(library_id)
-    except ValueError:
-        return {"status": "ERROR", "error_code": "LIBRARY_UNAUTHORIZED"}
-
-    scope = frozenset(authorized_ids)
-    if library_id not in scope:
-        return {"status": "ERROR", "error_code": "LIBRARY_UNAUTHORIZED"}
-
-    try:
-        item = view.registry.get(library_id)
-    except KeyError:
-        return {"status": "ERROR", "error_code": "LIBRARY_UNAUTHORIZED"}
-
-    if view.allowed is not None and Path(item.root_path) != view.allowed:
-        return {"status": "ERROR", "error_code": "LIBRARY_UNAUTHORIZED"}
-    if not view.restore(item):
-        return {"status": "ERROR", "error_code": "LIBRARY_UNAUTHORIZED"}
-
-    try:
-        manifest, identity, snapshot = completed_generation_with_inventory(
-            view.index, library_id, view.jobs,
-        )
-    except FileNotFoundError:
-        pointer = view.index / library_id / "current"
-        code = "LIBRARY_GENERATION_INVALID" if os.path.lexists(pointer) else "LIBRARY_NOT_INDEXED"
-        return {"status": "ERROR", "error_code": code}
-    except (ValueError, OSError, TypeError, KeyError):
-        return {"status": "ERROR", "error_code": "LIBRARY_GENERATION_INVALID"}
-
-    if not _is_synthetic_identity(identity):
-        validate_identity(identity)
-
-    entries_by_key = {
-        (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-    }
-    source_ref = validated["source_ref"]
-    source_sha256 = validated["source_sha256"]
-    window_fingerprint = validated["window_fingerprint"]
-    timestamp_ms = validated["timestamp_ms"]
-    max_frames = int(validated["max_frames"])
-    profile = str(validated["profile"])
-
-    candidates: list[tuple[Fraction, Fraction, dict, dict, object]] = []
-    for window in identity.expected_coverage:
-        if window_fingerprint is not None and window["window_fingerprint"] != window_fingerprint:
-            continue
-        for binding in window["occurrence_bindings"]:
-            entry = entries_by_key.get((binding["occurrence_id"], binding["source_revision_id"]))
-            if entry is None:
-                continue
-            if source_ref is not None and binding["occurrence_id"] != source_ref:
-                continue
-            if source_sha256 is not None and entry.sha256 != source_sha256:
-                continue
-            start_ms = Fraction(int(window["start_pts"]) * int(window["timebase_num"]) * 1000, int(window["timebase_den"]))
-            end_ms = Fraction(int(window["end_pts_exclusive"]) * int(window["timebase_num"]) * 1000, int(window["timebase_den"]))
-            candidates.append((start_ms, end_ms, window, binding, entry))
-
-    if not candidates:
-        return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
-
-    if timestamp_ms is not None:
-        target = Fraction(int(timestamp_ms), 1)
-        candidates.sort(key=lambda c: (
-            0 if c[0] <= target < c[1] else 1,
-            abs(target - c[0]),
-            c[0],
-            str(c[2]["window_fingerprint"]),
-            str(c[3]["occurrence_id"]),
-        ))
-    else:
-        candidates.sort(key=lambda c: (
-            c[0],
-            c[1],
-            str(c[2]["window_fingerprint"]),
-            str(c[3]["occurrence_id"]),
-        ))
-
-    selected = candidates[:max_frames]
-    preview_service = view.preview_service
-    if preview_service is None:
-        preview_service = PersonalPreviewService(view.state, service=view)
-
-    frames: list[dict[str, object]] = []
-    images: list[dict[str, str]] = []
-    for _start_ms, _end_ms, window, binding, entry in selected:
-        scope_obj = MediaScope.from_dict({
-            "kind": "RETAINED_WINDOW",
-            "selection_id": (
-                f"personal:{library_id}:{manifest.sha256}:"
-                f"{binding['occurrence_id']}:{window['window_fingerprint']}"
-            ),
-        })
-        try:
-            manifest_res = preview_service.personal_manifest(scope_obj, limit=8, offset=0)
-        except ValueError:
-            continue
-        ready = [
-            s for s in manifest_res["samples"]
-            if s.get("profile") == profile and s.get("media_state") == "READY"
-        ]
-        if not ready:
-            continue
-        sample = ready[0]
-        try:
-            img_res = preview_service.personal_image(scope_obj, sample["derivative_id"])
-        except ValueError:
-            continue
-        byte_len = int(img_res["image_byte_length"])
-        if byte_len <= 0 or byte_len > PREVIEW_MAX_BYTES or sample.get("mime") != "image/jpeg":
-            continue
-        frames.append({
-            "library_id": library_id,
-            "generation": manifest.sha256,
-            "source_ref": binding["occurrence_id"],
-            "source_revision_id": binding["source_revision_id"],
-            "source_sha256": entry.sha256,
-            "window_fingerprint": window["window_fingerprint"],
-            "derivative_id": sample["derivative_id"],
-            "artifact_sha256": sample["artifact_sha256"],
-            "profile": sample["profile"],
-            "mime_type": "image/jpeg",
-            "byte_length": byte_len,
-            "width": int(sample["width"]),
-            "height": int(sample["height"]),
-            "stream_index": int(window["stream_index"]),
-            "pts": int(sample["pts"]),
-            "timebase_num": int(sample["timebase_num"]),
-            "timebase_den": int(sample["timebase_den"]),
-            "timing_basis": "SOURCE_NATIVE_PTS",
-            "evidence_class": "VISUALLY_OBSERVED",
-        })
-        images.append({
-            "data_base64": str(img_res["image_bytes_base64"]),
-            "mime_type": "image/jpeg",
-        })
-
-    if not frames:
-        return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
-
-    bundle: dict[str, object] = {
-        "status": "OK",
-        "library_id": library_id,
-        "generation": manifest.sha256,
-        "frame_count": len(frames),
-        "frames": frames,
-        "budget": {
-            "max_frames": _PERSONAL_FRAME_MAX_FRAMES,
-            "max_frame_bytes": PREVIEW_MAX_BYTES,
-            "max_serialized_response_bytes": max_serialized_response_bytes,
-        },
-    }
-    if _serialized_frame_envelope_bytes(bundle, images) > max_serialized_response_bytes:
-        return {"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"}
-
-    return {
-        "status": "OK",
-        "bundle": bundle,
-        "images": images,
-    }
+from .personal_frame_evidence import (
+    _DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES,
+    _PERSONAL_FRAME_MAX_FRAMES,
+    inspect_personal_frame_evidence,
+)
 
 
 def _invoke_personal_mcp_operation(
@@ -1400,13 +1148,18 @@ def _invoke_personal_mcp_operation(
     args,
     *,
     allow_frame_disclosure: bool = False,
-    max_frame_response_bytes: int = _DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES,
+    max_frame_response_bytes: int | None = None,
 ):
     from .personal_library_registry import PersonalLibraryRegistry
 
     if operation == "library_inspect_frame" and allow_frame_disclosure is not True:
         return {"status": "ERROR", "error_code": "VISUAL_DISCLOSURE_UNAUTHORIZED"}
 
+    budget = (
+        _DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES
+        if max_frame_response_bytes is None
+        else max_frame_response_bytes
+    )
     db = PersonalLibraryRegistry(state / "registry")
     store = JobStore(state / "jobs")
     try:
@@ -1418,7 +1171,7 @@ def _invoke_personal_mcp_operation(
                 ids,
                 args,
                 allow_frame_disclosure=allow_frame_disclosure,
-                max_serialized_response_bytes=max_frame_response_bytes,
+                max_serialized_response_bytes=budget,
             )
         return view.mcp_handlers(ids)[operation](**args)
     except (ValueError, KeyError) as exc:
@@ -1435,7 +1188,7 @@ def _run_personal_mcp_surface(
     service,
     *,
     allow_frame_disclosure: bool = False,
-    max_frame_response_bytes: int = _DEFAULT_PERSONAL_FRAME_RESPONSE_BUDGET_BYTES,
+    max_frame_response_bytes: int | None = None,
 ) -> None:
     import asyncio
     from .mcp_server import _make_server, _serve

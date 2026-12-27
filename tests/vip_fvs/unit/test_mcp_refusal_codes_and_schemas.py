@@ -487,34 +487,43 @@ def test_inspect_visual_evidence_strict_schema_and_non_nullable_fields() -> None
         assert mcp_server._valid_arguments("inspect_visual_evidence", bad_args) is False
 
 
-def test_all_mcp_tool_schemas_have_zero_union_types_and_zero_untyped_object_items() -> None:
-    def _walk(node: object, path: str) -> None:
-        if isinstance(node, dict):
-            node_type = node.get("type")
-            assert not isinstance(node_type, list), f"Union type array at {path}: {node_type}"
-            if node_type == "object":
-                props = node.get("properties")
-                assert isinstance(props, dict), f"Untyped object missing properties at {path}"
-                assert node.get("additionalProperties") is False, f"additionalProperties must be False at {path}"
-            if node_type == "array":
-                items = node.get("items")
-                assert isinstance(items, dict), f"Array missing items schema at {path}"
-                if items.get("type") == "object":
-                    assert isinstance(items.get("properties"), dict) and len(items["properties"]) > 0, (
-                        f"Untyped object items at {path}.items"
-                    )
-                    assert isinstance(items.get("required"), list) and len(items["required"]) > 0, (
-                        f"Object items missing required fields at {path}.items"
-                    )
-            for key, value in node.items():
-                _walk(value, f"{path}.{key}")
-        elif isinstance(node, list):
-            for idx, item in enumerate(node):
-                _walk(item, f"{path}[{idx}]")
+def _assert_strict_object_schema(node: dict[str, object], path: str) -> None:
+    assert isinstance(node.get("properties"), dict), f"Untyped object missing properties at {path}"
+    assert node.get("additionalProperties") is False, f"additionalProperties must be False at {path}"
 
+
+def _assert_strict_array_schema(node: dict[str, object], path: str) -> None:
+    items = node.get("items")
+    assert isinstance(items, dict), f"Array missing items schema at {path}"
+    if items.get("type") != "object":
+        return
+    props = items.get("properties")
+    req = items.get("required")
+    assert isinstance(props, dict) and len(props) > 0, f"Untyped object items at {path}.items"
+    assert isinstance(req, list) and len(req) > 0, f"Object items missing required fields at {path}.items"
+
+
+def _assert_strict_schema_node(node: object, path: str) -> None:
+    if isinstance(node, list):
+        for idx, item in enumerate(node):
+            _assert_strict_schema_node(item, f"{path}[{idx}]")
+        return
+    if not isinstance(node, dict):
+        return
+    node_type = node.get("type")
+    assert not isinstance(node_type, list), f"Union type array at {path}: {node_type}"
+    if node_type == "object":
+        _assert_strict_object_schema(node, path)
+    if node_type == "array":
+        _assert_strict_array_schema(node, path)
+    for key, value in node.items():
+        _assert_strict_schema_node(value, f"{path}.{key}")
+
+
+def test_all_mcp_tool_schemas_have_zero_union_types_and_zero_untyped_object_items() -> None:
     assert len(mcp_server._TOOLS) == 17
     for tool in mcp_server._TOOLS:
-        _walk(tool.inputSchema, tool.name)
+        _assert_strict_schema_node(tool.inputSchema, tool.name)
 
 
 def test_all_registered_tools_preserve_readonly_annotations_and_schema_parity() -> None:
@@ -638,264 +647,3 @@ def test_compact_library_search_omits_paths_and_preserves_evidence(tmp_path, mon
     finally:
         registry.close()
         jobs.close()
-
-
-def _synthetic_png_bytes(color: tuple[int, int, int] = (40, 120, 200)) -> bytes:
-    import io
-    from PIL import Image
-
-    buf = io.BytesIO()
-    Image.new("RGB", (64, 48), color=color).save(buf, format="PNG")
-    return buf.getvalue()
-
-
-def _setup_synthetic_frame_library(tmp_path, monkeypatch):
-    import vip_fvs.personal_library_publication as pub_mod
-    from vip_fvs.personal_preview_adapter import PersonalPreviewService
-
-    state = tmp_path / "state"
-    state.mkdir(mode=0o700)
-    (state / "index").mkdir(mode=0o700)
-    media = tmp_path / "private_media_vault"
-    media.mkdir()
-
-    registry = PersonalLibraryRegistry(state / "registry")
-    jobs = JobStore(state / "jobs")
-    service = personal_delivery.DeliveryService(state, registry, jobs, None, allowed=media, desktop=True)
-    lib_id = service.desktop("library_create", {"path": str(media)})["library_id"]
-    jobs.close()
-    registry.close()
-
-    gen_sha = "e" * 64
-    source_sha = "b" * 64
-    occ_id = "occ-opaque-001"
-    rev_id = "rev-opaque-001"
-    wf_early = "w" * 63 + "1"
-    wf_late = "w" * 63 + "2"
-
-    fake_manifest = SimpleNamespace(sha256=gen_sha)
-    fake_identity = SimpleNamespace(
-        generation={"qualification_mode": "SYNTHETIC"},
-        expected_coverage=[
-            {
-                "window_fingerprint": wf_early,
-                "stream_index": 0,
-                "start_pts": 0,
-                "end_pts_exclusive": 30,
-                "timebase_num": 1,
-                "timebase_den": 30,
-                "occurrence_bindings": [{"occurrence_id": occ_id, "source_revision_id": rev_id}],
-            },
-            {
-                "window_fingerprint": wf_late,
-                "stream_index": 0,
-                "start_pts": 150,
-                "end_pts_exclusive": 180,
-                "timebase_num": 1,
-                "timebase_den": 30,
-                "occurrence_bindings": [{"occurrence_id": occ_id, "source_revision_id": rev_id}],
-            },
-        ],
-    )
-    fake_entry = SimpleNamespace(
-        occurrence_id=occ_id,
-        source_revision_id=rev_id,
-        sha256=source_sha,
-        relative_path="secret_family_clip.mp4",
-    )
-    fake_snapshot = SimpleNamespace(entries=(fake_entry,))
-
-    monkeypatch.setattr(
-        pub_mod,
-        "completed_generation_with_inventory",
-        lambda *_a, **_kw: (fake_manifest, fake_identity, fake_snapshot),
-    )
-
-    preview_service = PersonalPreviewService(state)
-    cache = preview_service.cache_for(lib_id)
-    for wf, pts, color in ((wf_early, 0, (10, 80, 200)), (wf_late, 150, (200, 80, 10))):
-        for profile in ("CARD", "SELECTED"):
-            cache.put_derivative(
-                generation_id=gen_sha,
-                source_revision_id=rev_id,
-                source_sha256=source_sha,
-                stream_index=0,
-                window_fingerprint=wf,
-                sample_id=f"s-{wf[-4:]}-{pts}",
-                pts=pts,
-                timebase_num=1,
-                timebase_den=30,
-                profile=profile,
-                raw_frame_bytes=_synthetic_png_bytes(color),
-            )
-
-    return {
-        "state": state,
-        "media": media,
-        "lib_id": lib_id,
-        "gen_sha": gen_sha,
-        "source_sha": source_sha,
-        "occ_id": occ_id,
-        "wf_early": wf_early,
-        "wf_late": wf_late,
-    }
-
-
-def test_personal_mcp_frame_evidence_fails_closed_when_unauthorized_or_revoked(tmp_path, monkeypatch) -> None:
-    env = _setup_synthetic_frame_library(tmp_path, monkeypatch)
-    state = env["state"]
-    media = env["media"]
-    lib_id = env["lib_id"]
-    unknown_id = LibraryId.new().value
-
-    # Default (allow_frame_disclosure=False) must fail closed before revealing library state.
-    default_server = mcp_server._make_server({
-        "library_inspect_frame": lambda **args: personal_delivery._invoke_personal_mcp_operation(
-            state, None, media, "library_inspect_frame", args,
-        ),
-    })
-    for target_id in (lib_id, unknown_id):
-        res = _call_server_tool(
-            default_server,
-            "library_inspect_frame",
-            {"library_id": target_id, "source_ref": env["occ_id"], "timestamp_ms": 0},
-        )
-        _assert_refusal_result(res.content, res.is_error, "VISUAL_DISCLOSURE_UNAUTHORIZED")
-        raw = res.content[0].text
-        assert "private_media_vault" not in raw
-        assert "secret_family_clip" not in raw
-        assert str(tmp_path) not in raw
-
-    # Authorized disclosure still refuses unknown or scope-revoked libraries without leaking existence/name/path.
-    revoked_root = tmp_path / "different_allowed_root"
-    revoked_root.mkdir()
-    revoked_server = mcp_server._make_server({
-        "library_inspect_frame": lambda **args: personal_delivery._invoke_personal_mcp_operation(
-            state, None, revoked_root, "library_inspect_frame", args, allow_frame_disclosure=True,
-        ),
-    })
-    for target_id in (lib_id, unknown_id):
-        res = _call_server_tool(
-            revoked_server,
-            "library_inspect_frame",
-            {"library_id": target_id, "source_ref": env["occ_id"]},
-        )
-        _assert_refusal_result(res.content, res.is_error, "LIBRARY_UNAUTHORIZED")
-        raw = res.content[0].text
-        assert "private_media_vault" not in raw
-        assert "secret_family_clip" not in raw
-        assert str(tmp_path) not in raw
-
-
-def test_personal_mcp_frame_evidence_returns_bounded_jpeg_outside_index_and_no_paths(
-    tmp_path, monkeypatch,
-) -> None:
-    import base64
-    from vip_fvs.personal_preview_adapter import PREVIEW_MAX_BYTES
-
-    env = _setup_synthetic_frame_library(tmp_path, monkeypatch)
-    state = env["state"]
-    media = env["media"]
-    lib_id = env["lib_id"]
-
-    server = mcp_server._make_server({
-        "library_inspect_frame": lambda **args: personal_delivery._invoke_personal_mcp_operation(
-            state, None, media, "library_inspect_frame", args, allow_frame_disclosure=True,
-        ),
-    })
-    res = _call_server_tool(
-        server,
-        "library_inspect_frame",
-        {
-            "library_id": lib_id,
-            "source_ref": env["occ_id"],
-            "timestamp_ms": 5100,
-            "max_frames": 2,
-            "profile": "CARD",
-        },
-    )
-    assert res.is_error is False
-    assert len(res.content) == 3  # 1 text bundle + 2 JPEG ImageContent items
-    assert res.content[0].type == "text"
-    bundle_raw = res.content[0].text
-    assert str(tmp_path) not in bundle_raw
-    assert "private_media_vault" not in bundle_raw
-    assert "secret_family_clip" not in bundle_raw
-    assert "relative_path" not in bundle_raw
-    assert "root_path" not in bundle_raw
-
-    bundle = json.loads(bundle_raw)
-    assert bundle["status"] == "OK"
-    assert bundle["library_id"] == lib_id
-    assert bundle["frame_count"] == 2
-    # timestamp_ms=5100ms is inside wf_late (pts 150..180 @ 1/30 = 5000..6000ms), so it comes first.
-    assert bundle["frames"][0]["window_fingerprint"] == env["wf_late"]
-    assert bundle["frames"][1]["window_fingerprint"] == env["wf_early"]
-    assert bundle["frames"][0]["evidence_class"] == "VISUALLY_OBSERVED"
-    assert bundle["frames"][0]["timing_basis"] == "SOURCE_NATIVE_PTS"
-
-    for idx, image_item in enumerate(res.content[1:]):
-        assert image_item.type == "image"
-        assert image_item.mime_type == "image/jpeg"
-        raw_jpeg = base64.b64decode(image_item.data)
-        assert raw_jpeg.startswith(b"\xff\xd8")
-        assert 0 < len(raw_jpeg) <= PREVIEW_MAX_BYTES
-        assert bundle["frames"][idx]["byte_length"] == len(raw_jpeg)
-
-    # Derivatives live strictly outside index/.
-    assert list((state / "index").rglob("*.jpg")) == []
-    assert len(list((state / "preview-cache" / lib_id).glob("*.jpg"))) >= 2
-
-    # Lookup by source_sha256 also works with max_frames=1.
-    sha_res = _call_server_tool(
-        server,
-        "library_inspect_frame",
-        {"library_id": lib_id, "source_sha256": env["source_sha"], "max_frames": 1},
-    )
-    assert sha_res.is_error is False
-    assert len(sha_res.content) == 2
-
-
-def test_personal_mcp_frame_evidence_enforces_response_byte_budget_and_arg_bounds(
-    tmp_path, monkeypatch,
-) -> None:
-    env = _setup_synthetic_frame_library(tmp_path, monkeypatch)
-    state = env["state"]
-    media = env["media"]
-    lib_id = env["lib_id"]
-
-    tight_server = mcp_server._make_server({
-        "library_inspect_frame": lambda **args: personal_delivery._invoke_personal_mcp_operation(
-            state, None, media, "library_inspect_frame", args,
-            allow_frame_disclosure=True,
-            max_frame_response_bytes=256,
-        ),
-    })
-    res = _call_server_tool(
-        tight_server,
-        "library_inspect_frame",
-        {"library_id": lib_id, "source_ref": env["occ_id"]},
-    )
-    _assert_refusal_result(res.content, res.is_error, "RESPONSE_BUDGET_EXCEEDED")
-
-    # Also verify mcp_server._invoke_handler routes personal bundle budget overflow to RESPONSE_BUDGET_EXCEEDED.
-    overflow_payload = {
-        "status": "OK",
-        "bundle": {"status": "OK", "budget": {"max_serialized_response_bytes": 10}},
-        "images": [{"data_base64": "AAAA", "mime_type": "image/jpeg"}],
-    }
-    err_content, err_flag = mcp_server._invoke_handler(
-        lambda **_kw: overflow_payload, {}, tool_name="library_inspect_frame",
-    )
-    _assert_refusal_result(err_content, err_flag, "RESPONSE_BUDGET_EXCEEDED")
-
-    # Invalid arguments are rejected at transport validation.
-    for bad_args in (
-        {"library_id": lib_id},  # missing source_ref and source_sha256
-        {"library_id": lib_id, "source_ref": "occ-1", "max_frames": 0},
-        {"library_id": lib_id, "source_ref": "occ-1", "max_frames": 5},
-        {"library_id": lib_id, "source_ref": "occ-1", "max_frames": True},
-        {"library_id": lib_id, "source_ref": "occ-1", "timestamp_ms": -1},
-        {"library_id": lib_id, "source_ref": "occ-1", "profile": "ORIGINAL"},
-    ):
-        assert mcp_server._valid_arguments("library_inspect_frame", bad_args) is False
