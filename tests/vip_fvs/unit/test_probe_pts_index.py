@@ -187,6 +187,47 @@ def test_agreeing_legacy_and_merged_layouts_are_not_double_counted(tmp_path: Pat
     assert parsed.packet_pts_by_stream[0] == (40, 80)
 
 
+def test_agreeing_merged_first_and_legacy_layouts_are_not_double_counted(tmp_path: Path) -> None:
+    frames = [
+        {"stream_index": 0, "best_effort_timestamp": 80},
+        {"stream_index": 0, "best_effort_timestamp": 40},
+        {"stream_index": 0, "best_effort_timestamp": 40},
+        {"stream_index": 1, "best_effort_timestamp": 960},
+    ]
+    packets = [
+        {"stream_index": 0, "pts": 80},
+        {"stream_index": 0, "pts": 40},
+        {"stream_index": 0, "pts": 40},
+        {"stream_index": 1, "pts": 960},
+    ]
+    payload = {
+        "streams": [
+            {"index": 0, "codec_type": "video", "time_base": "1/1000"},
+            {"index": 1, "codec_type": "audio", "time_base": "1/48000"},
+        ],
+        "packets_and_frames": [
+            {**frames[0], "type": "frame"}, {**packets[0], "type": "packet"},
+            {**frames[1], "type": "frame"}, {**packets[1], "type": "packet"},
+            {**frames[2], "type": "frame"}, {**packets[2], "type": "packet"},
+            {**frames[3], "type": "frame"}, {**packets[3], "type": "packet"},
+        ],
+        "frames": frames,
+        "packets": packets,
+    }
+    raw_text = json.dumps(payload)
+    assert raw_text.index('"packets_and_frames"') < raw_text.index('"frames"')
+    assert raw_text.index('"packets_and_frames"') < raw_text.index('"packets"')
+    path = tmp_path / "merged-first-agree.json"
+    path.write_text(raw_text, encoding="utf-8")
+    parsed = stream_parse_raw_probe(path)
+    exp_f0, exp_p0 = _legacy_expected_multisets(payload, 0)
+    exp_f1, exp_p1 = _legacy_expected_multisets(payload, 1)
+    assert parsed.frame_pts_by_stream[0] == exp_f0 == (40, 40, 80)
+    assert parsed.packet_pts_by_stream[0] == exp_p0 == (40, 40, 80)
+    assert parsed.frame_pts_by_stream[1] == exp_f1 == (960,)
+    assert parsed.packet_pts_by_stream[1] == exp_p1 == (960,)
+
+
 @pytest.mark.parametrize(
     "raw_text",
     [
@@ -211,6 +252,14 @@ def test_agreeing_legacy_and_merged_layouts_are_not_double_counted(tmp_path: Pat
         json.dumps({
             "packets": [{"stream_index": 0, "pts": 40}],
             "packets_and_frames": [{"type": "packet", "stream_index": 0, "pts": 41}],
+        }),
+        json.dumps({
+            "packets_and_frames": [{"type": "frame", "stream_index": 0, "best_effort_timestamp": 41}],
+            "frames": [{"stream_index": 0, "best_effort_timestamp": 40}],
+        }),
+        json.dumps({
+            "packets_and_frames": [{"type": "packet", "stream_index": 0, "pts": 41}],
+            "packets": [{"stream_index": 0, "pts": 40}],
         }),
     ],
 )

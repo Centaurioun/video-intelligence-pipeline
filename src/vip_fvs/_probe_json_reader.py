@@ -345,20 +345,22 @@ class _RowStreamAccumulator:
 
     def __init__(self) -> None:
         self.seen = False
+        self.collected_ticks = False
         self.count = 0
         self.digest = hashlib.sha256()
         self.pts_by_stream: dict[int, list[int]] = {}
 
-    def reset(self) -> None:
+    def reset(self, *, collect_ticks: bool = False) -> None:
         self.seen = True
+        self.collected_ticks = collect_ticks
         self.count = 0
         self.digest = hashlib.sha256()
         self.pts_by_stream = {}
 
-    def record(self, row: Mapping[str, Any], aliases: tuple[str, ...], *, collect_ticks: bool) -> None:
+    def record(self, row: Mapping[str, Any], aliases: tuple[str, ...]) -> None:
         self.count += 1
         _update_row_identity_hash(self.digest, row, aliases)
-        if collect_ticks:
+        if self.collected_ticks:
             _record_row_tick(self.pts_by_stream, row, aliases)
 
     def matches_layout(self, other: _RowStreamAccumulator) -> bool:
@@ -394,11 +396,11 @@ def _consume_legacy_rows(
     if reader.peek() != "[":
         reader.skip_value()
         raise FfprobePayloadShapeError(spec.not_array_code)
-    stats.reset()
+    stats.reset(collect_ticks=collect_ticks)
     for index, entry in enumerate(reader.iter_array_values()):
         if not isinstance(entry, Mapping):
             raise FfprobePayloadShapeError(f"{spec.row_code_prefix}_{index}_NOT_OBJECT")
-        stats.record(entry, spec.aliases, collect_ticks=collect_ticks)
+        stats.record(entry, spec.aliases)
 
 
 def _consume_merged_row(
@@ -411,14 +413,10 @@ def _consume_merged_row(
     acc.merged_row_count += 1
     kind = entry.get("type")
     if kind == "frame":
-        acc.merged_frames.record(
-            entry, FRAME_PRESENTATION_ALIASES, collect_ticks=not acc.legacy_frames.seen,
-        )
+        acc.merged_frames.record(entry, FRAME_PRESENTATION_ALIASES)
         return
     if kind == "packet":
-        acc.merged_packets.record(
-            entry, PACKET_PRESENTATION_ALIASES, collect_ticks=not acc.legacy_packets.seen,
-        )
+        acc.merged_packets.record(entry, PACKET_PRESENTATION_ALIASES)
         return
     raise FfprobePayloadShapeError(f"FFPROBE_PAYLOAD_MERGED_ROW_{index}_KIND_UNPROVEN")
 
@@ -429,8 +427,8 @@ def _consume_merged_rows(reader: _IncrementalJsonReader, acc: _ProbeStreamAccumu
         raise FfprobePayloadShapeError("FFPROBE_PAYLOAD_PACKETS_AND_FRAMES_NOT_ARRAY")
     acc.has_merged = True
     acc.merged_row_count = 0
-    acc.merged_frames.reset()
-    acc.merged_packets.reset()
+    acc.merged_frames.reset(collect_ticks=not acc.legacy_frames.collected_ticks)
+    acc.merged_packets.reset(collect_ticks=not acc.legacy_packets.collected_ticks)
     for index, entry in enumerate(reader.iter_array_values()):
         _consume_merged_row(entry, index, acc)
 
@@ -441,10 +439,14 @@ def _consume_row_table_field(
     acc: _ProbeStreamAccumulator,
 ) -> bool:
     if key == "frames":
-        _consume_legacy_rows(reader, acc.legacy_frames, _FRAMES_TABLE_SPEC, collect_ticks=not acc.has_merged)
+        _consume_legacy_rows(
+            reader, acc.legacy_frames, _FRAMES_TABLE_SPEC, collect_ticks=not acc.merged_frames.collected_ticks,
+        )
         return True
     if key == "packets":
-        _consume_legacy_rows(reader, acc.legacy_packets, _PACKETS_TABLE_SPEC, collect_ticks=not acc.has_merged)
+        _consume_legacy_rows(
+            reader, acc.legacy_packets, _PACKETS_TABLE_SPEC, collect_ticks=not acc.merged_packets.collected_ticks,
+        )
         return True
     if key == "packets_and_frames":
         _consume_merged_rows(reader, acc)
@@ -502,7 +504,7 @@ def _sorted_pts_table(
     legacy: _RowStreamAccumulator,
     merged: _RowStreamAccumulator,
 ) -> dict[int, tuple[int, ...]]:
-    raw = legacy.pts_by_stream if legacy.seen else merged.pts_by_stream
+    raw = legacy.pts_by_stream if legacy.collected_ticks else merged.pts_by_stream
     return {k: tuple(sorted(v)) for k, v in sorted(raw.items())}
 
 
