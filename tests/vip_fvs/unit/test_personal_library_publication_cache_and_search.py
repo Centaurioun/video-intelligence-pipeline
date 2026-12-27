@@ -130,7 +130,8 @@ def test_matrix_and_search_reject_zero_and_non_finite_vectors(tmp_path):
         bad_matrix = arr.copy()
         bad_matrix.setflags(write=False)
         search_identity = _synthetic_identity()
-        with patch.object(pub, "completed_generation", return_value=(manifest, search_identity)), \
+        empty_snapshot = SimpleNamespace(entries=())
+        with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, search_identity, empty_snapshot)), \
              patch.object(pub, "_matrix", return_value=bad_matrix):
             with pytest.raises(ValueError, match="LIBRARY_VECTOR_INVALID"):
                 pub.search(tmp_path, "lib-bad", None, _BoundClient([1.0, 0.0]), "hello", top_k=1)
@@ -184,29 +185,41 @@ def _parity_fixture(rows: int, dim: int):
         video_policy_id="policy-1", runtime_identity="rt-1", space=space,
         declared_inventory=inventory, expected_coverage=coverage,
     )
-    return matrix, space, identity
+    snapshot = SimpleNamespace(
+        entries=tuple(
+            SimpleNamespace(
+                occurrence_id=m["occurrence_id"],
+                source_revision_id=m["source_revision_id"],
+                relative_path=m["relative_path"],
+                sha256=m["source_sha256"],
+            )
+            for m in inventory
+        ),
+    )
+    return matrix, space, identity, snapshot
 
 
 def test_search_matches_brute_force_reference_with_ties_and_multi_bindings(tmp_path):
     rows, dim = 40, 16
-    matrix, space, identity = _parity_fixture(rows, dim)
+    matrix, space, identity, snapshot = _parity_fixture(rows, dim)
     manifest = SimpleNamespace(sha256="e" * 64, coverage_state="COMPLETE", excluded_occurrences=())
     query_vec = np.zeros(dim, dtype=np.float64)
     query_vec[0] = 1.0
     client = _BoundClient(query_vec.tolist(), space=space)
 
     ref_scores = np.clip(np.sum(matrix.astype(np.float64) * query_vec, axis=1, dtype=np.float64), -1.0, 1.0)
-    ref_hits = pub._materialize_hits(identity, ref_scores, range(rows))
+    ref_hits = pub._materialize_hits(identity, ref_scores, range(rows), snapshot)
     ref_hits.sort(key=lambda h: (
         -h["score"], h["window_fingerprint"], h["occurrence_id"], h["source_revision_id"],
     ))
 
-    with patch.object(pub, "completed_generation", return_value=(manifest, identity)), \
+    with patch.object(pub, "completed_generation_with_inventory", return_value=(manifest, identity, snapshot)), \
          patch.object(pub, "_matrix", return_value=matrix):
         for top_k in (1, 3, 5, 10):
             res = pub.search(tmp_path, "lib-parity", None, client, "query", top_k=top_k)
             expected = [dict(h, rank=idx) for idx, h in enumerate(ref_hits[:top_k], start=1)]
             assert res["hits"] == expected
+            assert all(h["relative_path"].endswith(".mp4") for h in res["hits"])
 
 
 def _build_sealed_unit_fixture(tmp_path):

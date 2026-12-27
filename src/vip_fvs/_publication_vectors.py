@@ -88,17 +88,49 @@ def candidate_rows(scores: Any, top_k: int):
     return np.flatnonzero(scores >= threshold)
 
 
-def materialize_hits(identity: Any, scores: Any, rows: Any) -> list[dict[str, Any]]:
-    inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
+def build_inventory_lookups(identity: Any, snapshot: Any):
+    inventory_by_key = {
+        (m["occurrence_id"], m["source_revision_id"]): m
+        for m in identity.declared_inventory
+    }
+    snapshot_entries = snapshot.entries if snapshot is not None else ()
+    snapshot_by_key = {
+        (entry.occurrence_id, entry.source_revision_id): entry
+        for entry in snapshot_entries
+    }
+    return inventory_by_key, snapshot_by_key
+
+
+def resolve_hit_inventory_fields(
+    inventory_by_key: dict[tuple[str, str], dict[str, Any]],
+    snapshot_by_key: dict[tuple[str, str], Any],
+    occ_id: str,
+    src_rev_id: str,
+) -> tuple[str, str]:
+    key = (occ_id, src_rev_id)
+    inv = inventory_by_key.get(key, {})
+    entry = snapshot_by_key.get(key)
+    relative_path = (entry.relative_path or "") if entry is not None else ""
+    entry_sha256 = (entry.sha256 or "") if entry is not None else ""
+    source_sha256 = inv.get("source_sha256") or entry_sha256
+    return relative_path, source_sha256
+
+
+def materialize_hits(
+    identity: Any, scores: Any, rows: Any, snapshot: Any = None,
+) -> list[dict[str, Any]]:
+    inventory_by_key, snapshot_by_key = build_inventory_lookups(identity, snapshot)
     raw_hits: list[dict[str, Any]] = []
     for row_idx in rows:
         row = int(row_idx)
         window = identity.expected_coverage[row]
         score_val = float(scores[row])
-        bindings = window["occurrence_bindings"]
-        for binding in bindings:
+        for binding in window["occurrence_bindings"]:
             occ_id = binding["occurrence_id"]
-            inv = inventory_by_occ.get(occ_id, {})
+            src_rev_id = binding["source_revision_id"]
+            relative_path, source_sha256 = resolve_hit_inventory_fields(
+                inventory_by_key, snapshot_by_key, occ_id, src_rev_id,
+            )
             raw_hits.append({
                 "score": score_val,
                 "generation_id": identity.video_generation_id,
@@ -113,20 +145,22 @@ def materialize_hits(identity: Any, scores: Any, rows: Any) -> list[dict[str, An
                 "timebase_num": window["timebase_num"],
                 "timebase_den": window["timebase_den"],
                 "occurrence_id": occ_id,
-                "source_revision_id": binding["source_revision_id"],
-                "relative_path": inv.get("relative_path", ""),
-                "source_sha256": inv.get("source_sha256", ""),
+                "source_revision_id": src_rev_id,
+                "relative_path": relative_path,
+                "source_sha256": source_sha256,
                 "evidence_class": "MATCHED",
                 "binding_eligible": False,
             })
     return raw_hits
 
 
-def rank_hits(identity: Any, scores: Any, top_k: int) -> list[dict[str, Any]]:
+def rank_hits(
+    identity: Any, scores: Any, top_k: int, snapshot: Any = None,
+) -> list[dict[str, Any]]:
     candidates = candidate_rows(scores, top_k)
-    raw_hits = materialize_hits(identity, scores, candidates)
+    raw_hits = materialize_hits(identity, scores, candidates, snapshot)
     if len(raw_hits) < top_k and len(candidates) < len(scores):
-        raw_hits = materialize_hits(identity, scores, range(len(scores)))
+        raw_hits = materialize_hits(identity, scores, range(len(scores)), snapshot)
     raw_hits.sort(key=lambda h: (
         -h["score"],
         h["window_fingerprint"],

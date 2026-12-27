@@ -26,9 +26,12 @@ from ._publication_io import (
     store_atomic as _store, switch_current as _switch, sync_dir as _sync, validate_digest as _digest,
 )
 from ._publication_vectors import (
-    VECTOR_CHUNK_ROWS as _VECTOR_CHUNK_ROWS, build_search_response as _build_search_response,
+    VECTOR_CHUNK_ROWS as _VECTOR_CHUNK_ROWS,
+    build_inventory_lookups as _build_inventory_lookups,
+    build_search_response as _build_search_response,
     cached_matrix_hit as _cached_matrix_hit_map, candidate_rows as _candidate_rows,
     compatibility_digest, materialize_hits as _materialize_hits, rank_hits as _rank_hits,
+    resolve_hit_inventory_fields as _resolve_hit_inventory_fields,
     validated_row_norms as _validated_row_norms,
 )
 from .personal_library_generation import (
@@ -483,7 +486,7 @@ def search(index, library_id, jobs, client, query, *, top_k):
     import numpy as np
 
     validate_library_query(query, top_k)
-    manifest, identity = completed_generation(index, library_id, jobs)
+    manifest, identity, snapshot = completed_generation_with_inventory(index, library_id, jobs)
     binding = _resolve_search_binding(identity, client)
     _validate_search_compatibility(identity, binding)
     matrix = _matrix(index, manifest, identity)
@@ -492,7 +495,7 @@ def search(index, library_id, jobs, client, query, *, top_k):
         dtype=np.float64,
     )
     response = _build_search_response(manifest, identity, library_id, query)
-    response["hits"] = _rank_hits(identity, scores, top_k)
+    response["hits"] = _rank_hits(identity, scores, top_k, snapshot)
     return response
 
 
