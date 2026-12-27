@@ -729,6 +729,12 @@
       "rationale": "Pure-Python workflow-contract tests and subprocess probes use temporary stub or empty PATH values; they verify FFmpeg provisioning and skip-guard behavior without requiring real FFmpeg or media decoding."
     },
     {
+      "test_path": "tests/scripts/test_op05_f22_resource_monitor.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts",
+      "rationale": "Synthetic resource-monitor tests use mocked metrics and bounded local child processes; no media, model, or MPS workload."
+    },
+    {
       "test_path": "tests/scripts/test_preflight_remaining_work_launch.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
@@ -768,6 +774,12 @@
       "test_path": "tests/scripts/test_verify_workspace_source_authorization.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
+    },
+    {
+      "test_path": "tests/scripts/test_vip_eg2_direct_modality_qualification_entrypoint.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts",
+      "rationale": "Generated-file CLI entrypoint tests exercise argument refusal and source digest binding without model execution."
     },
     {
       "test_path": "tests/scripts/test_vip_runtime_activation.py",
@@ -1614,6 +1626,12 @@
       "test_path": "tests/vip_fvs/unit/test_query_terminology.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_r221_source_binding.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit",
+      "rationale": "Synthetic candidate-binding and model-entry refusal tests use temporary files and constructor doubles; no model or MPS execution."
     },
     {
       "test_path": "tests/vip_fvs/unit/test_rc02_stage_a_challenger.py",
