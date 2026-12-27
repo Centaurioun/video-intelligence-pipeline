@@ -563,6 +563,7 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
     var workspaceRoot: String = ""
     var syntheticRecoveryConfigPath: String = ""
     var allowHostWorkspaceFallback: Bool = false
+    var attributeVerifiedOccurrences: Bool? = nil
 
     static func parse(arguments: [String]) -> CoreBridgeStartupConfiguration? {
         let singleFlags: Set<String> = [
@@ -587,6 +588,7 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
         var sawRecognizedFlag = false
         var developmentRuntimeOverride = false
         var allowHostWorkspaceFallback = false
+        var attributeVerifiedOccurrences: Bool?
         var index = 0
         while index < arguments.count {
             let flag = arguments[index]
@@ -598,6 +600,11 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
             } else if flag == "--allow-host-workspace-fallback" {
                 guard !allowHostWorkspaceFallback else { return nil }
                 allowHostWorkspaceFallback = true
+                sawRecognizedFlag = true
+                index += 1
+            } else if flag == "--attribute-verified-occurrences" {
+                guard attributeVerifiedOccurrences == nil else { return nil }
+                attributeVerifiedOccurrences = true
                 sawRecognizedFlag = true
                 index += 1
             } else if singleFlags.contains(flag) {
@@ -666,7 +673,8 @@ struct CoreBridgeStartupConfiguration: Equatable, Sendable {
             developmentRuntimeOverride: developmentRuntimeOverride,
             workspaceRoot: workspaceRoot,
             syntheticRecoveryConfigPath: singleValues["--synthetic-recovery-config"] ?? "",
-            allowHostWorkspaceFallback: allowHostWorkspaceFallback
+            allowHostWorkspaceFallback: allowHostWorkspaceFallback,
+            attributeVerifiedOccurrences: attributeVerifiedOccurrences
         )
     }
 }
@@ -2353,6 +2361,9 @@ final class DiscoveryModel: ObservableObject {
     @Published var retrievalMode: RetrievalMode = .dense { didSet { if oldValue != retrievalMode { handleRetrievalModeChange() } } }
     @Published var hybridConfigPath = "" { didSet { if oldValue != hybridConfigPath { handleStartupSettingsChange() } } }
     @Published var videoConfigPath = "" { didSet { if oldValue != videoConfigPath { handleStartupSettingsChange() } } }
+    @Published private(set) var settingsFileStatus = "Settings have not been saved yet."
+    private let desktopSettingsStore: DesktopSettingsStore?
+    private let coreStartupOverrides: CoreBridgeStartupConfiguration?
     @Published var videoHits: [BridgeVideoHit] = []
     @Published var selectedVideoHit: BridgeVideoHit?
     @Published private(set) var acknowledgedActualPilotSnapshot: BridgeMediaAcceptSnapshot?
@@ -2607,14 +2618,19 @@ final class DiscoveryModel: ObservableObject {
         workspacePreferenceDefaults: UserDefaults? = nil,
         bookmarkStore: SecurityScopedBookmarkStore? = nil,
         accessManager: SecurityScopedAccessManager = SecurityScopedAccessManager(),
-        openPanelPresenter: any OpenPanelPresenting = SystemOpenPanelPresenter()
+        openPanelPresenter: any OpenPanelPresenting = SystemOpenPanelPresenter(),
+        desktopSettingsStore: DesktopSettingsStore? = nil
     ) {
+        let coreStartup = CoreBridgeStartupConfiguration.parse(arguments: launcherArguments)
         self.bridge = bridge
         let preferenceStore = WorkspacePreferenceStore(defaults: workspacePreferenceDefaults)
         self.workspacePreferenceStore = preferenceStore
         self.bookmarkStore = bookmarkStore ?? SecurityScopedBookmarkStore(defaults: workspacePreferenceDefaults)
         self.accessManager = accessManager
         self.openPanelPresenter = openPanelPresenter
+        self.desktopSettingsStore = desktopSettingsStore ?? (workspacePreferenceDefaults === UserDefaults.standard
+            ? (try? DesktopSettingsStore.applicationDefault()) : nil)
+        self.coreStartupOverrides = coreStartup
         self.workspacePresentation = preferenceStore.load()
         self.makePlaybackPlayer = makePlaybackPlayer
         self.seekPlaybackPlayer = seekPlaybackPlayer
@@ -2622,7 +2638,7 @@ final class DiscoveryModel: ObservableObject {
         personalLocalLibrarySearchCapability = PersonalLocalLibrarySearchStartupConfiguration.parse(arguments: launcherArguments)
         personalLocalLibrarySearchStartupConfiguration = personalLocalLibrarySearchCapability.startupConfiguration
         mediaPresentationStartupConfiguration = MediaPresentationStartupConfiguration.parse(arguments: launcherArguments)
-        if let coreStartup = CoreBridgeStartupConfiguration.parse(arguments: launcherArguments) {
+        if let coreStartup {
             pythonPath = coreStartup.pythonPath
             projectRoot = coreStartup.projectRoot
             manifestPath = coreStartup.manifestPath
@@ -2639,11 +2655,91 @@ final class DiscoveryModel: ObservableObject {
             workspaceRoot = coreStartup.workspaceRoot
             syntheticRecoveryConfigPath = coreStartup.syntheticRecoveryConfigPath
             allowHostWorkspaceFallback = coreStartup.allowHostWorkspaceFallback
+            if let attributeVerifiedOccurrences = coreStartup.attributeVerifiedOccurrences {
+                self.attributeVerifiedOccurrences = attributeVerifiedOccurrences
+            }
             if actualPilotRetrievalConfiguration != nil || personalLocalRetrievalConfiguration != nil {
                 retrievalMode = .video
             }
         }
+        loadDesktopSettings(showStatus: false)
         restorePersistedSecurityScopedBookmarks()
+    }
+
+    func saveDesktopSettings() {
+        guard let desktopSettingsStore else {
+            settingsFileStatus = "Application settings are disabled for isolated or ephemeral preference runs."
+            return
+        }
+        do {
+            try desktopSettingsStore.save(currentDesktopSettingsDocument)
+            settingsFileStatus = "Saved. Restart the app to load this file automatically."
+        } catch {
+            settingsFileStatus = "Could not save settings: \(error.localizedDescription)"
+        }
+    }
+
+    func reloadDesktopSettings() {
+        loadDesktopSettings(showStatus: true)
+    }
+
+    func clearDesktopSettings() {
+        guard let desktopSettingsStore else {
+            settingsFileStatus = "Application settings are disabled for isolated or ephemeral preference runs."
+            return
+        }
+        do {
+            try desktopSettingsStore.clear()
+            settingsFileStatus = "Saved settings cleared. Current values are unchanged."
+        } catch {
+            settingsFileStatus = "Could not clear settings: \(error.localizedDescription)"
+        }
+    }
+
+    func revealDesktopSettings() {
+        guard let desktopSettingsStore else {
+            settingsFileStatus = "Could not locate the application settings folder."
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([desktopSettingsStore.fileURL])
+    }
+
+    private var currentDesktopSettingsDocument: DesktopSettingsDocument {
+        DesktopSettingsDocument(
+            manifestPath: manifestPath,
+            indexRoot: indexRoot, modelProfilePath: modelProfilePath,
+            sourceManifestPaths: sourceManifestPaths,
+            expectedAttestationSHA256: expectedAttestationSHA256,
+            allowedInventoryRoot: allowedInventoryRoot,
+            attributeVerifiedOccurrences: attributeVerifiedOccurrences,
+            hybridConfigPath: hybridConfigPath, videoConfigPath: videoConfigPath
+        )
+    }
+
+    private func loadDesktopSettings(showStatus: Bool) {
+        guard let desktopSettingsStore else {
+            if showStatus { settingsFileStatus = "Application settings are disabled for isolated or ephemeral preference runs." }
+            return
+        }
+        do {
+            guard let settings = try desktopSettingsStore.load() else {
+                if showStatus { settingsFileStatus = "No saved settings file exists yet." }
+                return
+            }
+            let overrides = coreStartupOverrides
+            manifestPath = overrides.flatMap { $0.manifestPath.isEmpty ? nil : $0.manifestPath } ?? settings.manifestPath
+            indexRoot = overrides.flatMap { $0.indexRoot.isEmpty ? nil : $0.indexRoot } ?? settings.indexRoot
+            modelProfilePath = overrides.flatMap { $0.modelProfilePath.isEmpty ? nil : $0.modelProfilePath } ?? settings.modelProfilePath
+            sourceManifestPaths = overrides.flatMap { $0.sourceManifestPaths.isEmpty ? nil : $0.sourceManifestPaths } ?? settings.sourceManifestPaths
+            expectedAttestationSHA256 = overrides.flatMap { $0.expectedAttestationSHA256.isEmpty ? nil : $0.expectedAttestationSHA256 } ?? settings.expectedAttestationSHA256
+            allowedInventoryRoot = overrides.flatMap { $0.allowedInventoryRoot.isEmpty ? nil : $0.allowedInventoryRoot } ?? settings.allowedInventoryRoot
+            attributeVerifiedOccurrences = overrides?.attributeVerifiedOccurrences ?? settings.attributeVerifiedOccurrences
+            hybridConfigPath = overrides.flatMap { $0.hybridConfigPath.isEmpty ? nil : $0.hybridConfigPath } ?? settings.hybridConfigPath
+            videoConfigPath = overrides.flatMap { $0.videoConfigPath.isEmpty ? nil : $0.videoConfigPath } ?? settings.videoConfigPath
+            settingsFileStatus = "Loaded editable settings from the application support file. File paths do not grant access or activate model serving."
+        } catch {
+            settingsFileStatus = "Saved settings could not be loaded: \(error.localizedDescription)"
+        }
     }
 
     private func restorePersistedSecurityScopedBookmarks() {
@@ -6483,6 +6579,18 @@ struct DiscoveryView: View {
             TextField("Local V2 startup config path", text: $model.localV2ConfigPath).textFieldStyle(.roundedBorder)
             TextField("Expected local V2 config SHA-256", text: $model.expectedLocalV2ConfigSHA256).textFieldStyle(.roundedBorder)
             Text("Requests cannot replace these startup paths.")
+                .font(.caption2).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Button("Save Settings") { model.saveDesktopSettings() }
+                Button("Open Settings File in Finder") { model.revealDesktopSettings() }
+                Button("Reload File") { model.reloadDesktopSettings() }
+                Button("Clear Saved File") { model.clearDesktopSettings() }
+            }
+            .controlSize(.small)
+            .disabled(model.isWorking)
+            Text("Editable JSON in private Application Support. It stores paths and optional config paths only; file edits are read on restart or Reload. Paths do not grant folder access.")
+                .font(.caption2).foregroundStyle(.secondary)
+            Text(model.settingsFileStatus)
                 .font(.caption2).foregroundStyle(.secondary)
         }
         .disabled(model.isWorking)
