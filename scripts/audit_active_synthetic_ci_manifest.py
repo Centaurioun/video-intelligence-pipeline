@@ -228,11 +228,12 @@ class _OutcomeContext:
 def _strip_plugin_tokens(tokens: list[str]) -> list[str]:
     cleaned: list[str] = []
     idx = 0
+    plugin_pair = ["-p", _PLUGIN_MODULE]
     while idx < len(tokens):
-        token = tokens[idx]
-        if token == "-p" and idx + 1 < len(tokens) and tokens[idx + 1] == _PLUGIN_MODULE:
+        if tokens[idx : idx + 2] == plugin_pair:
             idx += 2
             continue
+        token = tokens[idx]
         if token != f"-p{_PLUGIN_MODULE}":
             cleaned.append(token)
         idx += 1
