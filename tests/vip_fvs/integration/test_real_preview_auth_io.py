@@ -16,6 +16,7 @@ from vip_fvs import real_plan
 from vip_fvs import real_preview_qc
 from vip_fvs import real_preview_receipt
 from vip_fvs import real_preview_verifier
+from vip_fvs._sealed_evidence_io import write_sealed_evidence_json
 
 
 def _make_valid_preview_auth_record(output_root: Path) -> tuple[dict[str, object], str]:
@@ -333,7 +334,7 @@ def test_write_sealed_evidence_json_handles_link_race_and_cleans_temp_file(
 
     monkeypatch.setattr(os, "link", race_diff)
     with pytest.raises(ValueError, match="differs"):
-        cli._write_sealed_evidence_json(diff_target, payload)
+        write_sealed_evidence_json(diff_target, payload)
     assert diff_target.read_bytes() == b'{"status":"DIFFERENT"}\n'
     assert [p.name for p in diff_dir.iterdir()] == ["verifier.json"]
 
@@ -350,7 +351,7 @@ def test_write_sealed_evidence_json_handles_link_race_and_cleans_temp_file(
 
     monkeypatch.setattr(os, "link", race_symlink)
     with pytest.raises(ValueError, match="symlink"):
-        cli._write_sealed_evidence_json(sym_target, payload)
+        write_sealed_evidence_json(sym_target, payload)
     assert [p.name for p in sym_dir.iterdir()] == ["verifier.json"]
 
     # Race with identical regular file succeeds idempotently and cleans up temp file
@@ -363,6 +364,6 @@ def test_write_sealed_evidence_json_handles_link_race_and_cleans_temp_file(
         raise FileExistsError(dst)
 
     monkeypatch.setattr(os, "link", race_identical)
-    assert cli._write_sealed_evidence_json(same_target, payload) == same_target
+    assert write_sealed_evidence_json(same_target, payload) == same_target
     assert same_target.read_bytes() == canonical
     assert [p.name for p in same_dir.iterdir()] == ["verifier.json"]
