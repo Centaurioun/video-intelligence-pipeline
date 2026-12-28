@@ -734,6 +734,11 @@
       "shard": "adversarial-and-scripts"
     },
     {
+      "test_path": "tests/scripts/test_remaining_work_authority.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "adversarial-and-scripts"
+    },
+    {
       "test_path": "tests/scripts/test_remaining_work_contracts.py",
       "tier": "linux-synthetic-fast",
       "shard": "adversarial-and-scripts"
