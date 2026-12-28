@@ -141,7 +141,13 @@ def test_library_search_omitted_top_k_defaults_to_ten(management, monkeypatch):
     assert mcp_server._valid_arguments("library_search", {"library_id": key, "query": "dance"}) is True
     handlers = service.mcp_handlers(frozenset({key}))
     result = handlers["library_search"](library_id=key, query="dance")
-    assert result == {"status": "OK", "hits": []}
+    assert result == {
+        "status": "OK",
+        "hits": [],
+        "total": 0,
+        "has_more": False,
+        "next_cursor": None,
+    }
     assert captured == {"library_id": key, "query": "dance", "top_k": 10}
 
 
@@ -294,3 +300,103 @@ def test_mcp_video_mode_groups_before_limit_and_preserves_moments(management, mo
             search(**args, mode=bad)
     with pytest.raises(ValueError, match="LIBRARY_SCOPE_DENIED"):
         service.mcp_handlers([])["library_search"](**args, mode="VIDEO")
+
+
+def test_mcp_search_cursor_pagination_preserves_video_and_moment_grouping_and_rejects_mismatches(
+    management, monkeypatch,
+):
+    import numpy as np
+    from vip_fvs import personal_library_publication as pub
+
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    other_folder = folder.parent / "relinked"
+    other_key = service.desktop("library_create", {"path": str(other_folder)})["library_id"]
+    service.client = SimpleNamespace(client_id="client-alpha", embed_texts=lambda texts, timeout: [[1., 0.]])
+
+    gen_state = {"sha": "a" * 64}
+    windows = [
+        dict(window_fingerprint=str(i), stream_index=0, start_pts=i * 90,
+             end_pts_exclusive=(i + 1) * 90, timebase_num=1, timebase_den=90,
+             occurrence_bindings=[dict(occurrence_id=occ, source_revision_id="same")])
+        for i, occ in enumerate(("A", "A", "B", "C"))
+    ]
+    identity = SimpleNamespace(
+        generation={"qualification_mode": "GENERATED"}, video_generation_id="g",
+        video_revision_id="r", video_space_id="s", video_policy_id="p", runtime_identity={},
+        declared_inventory=[dict(occurrence_id=o, source_sha256="b" * 64) for o in "ABC"],
+        expected_coverage=windows,
+    )
+    monkeypatch.setattr(
+        pub,
+        "_completed_generation_for_caller",
+        lambda *_a: (
+            SimpleNamespace(sha256=gen_state["sha"], coverage_state="COMPLETE", excluded_occurrences=[]),
+            identity,
+            "t",
+        ),
+    )
+    monkeypatch.setattr(pub, "_matrix", lambda *a, **kw: np.array([[1, 0], [4, 1], [2, 1], [1, 1]]))
+
+    handlers = service.mcp_handlers([key, other_key])
+    search_fn = handlers["library_search"]
+
+    # VIDEO mode groups [A, A, B, C] -> [A, B, C] (total=3) before page slicing.
+    v_page1 = search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2)
+    assert v_page1["total"] == 3
+    assert v_page1["has_more"] is True
+    assert isinstance(v_page1["next_cursor"], str)
+    assert [(h["occurrence_id"], h["rank"], h["start_pts"]) for h in v_page1["hits"]] == [
+        ("A", 1, 0),
+        ("B", 2, 180),
+    ]
+    v_page2 = search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=v_page1["next_cursor"])
+    assert v_page2["total"] == 3
+    assert v_page2["has_more"] is False
+    assert v_page2["next_cursor"] is None
+    assert [(h["occurrence_id"], h["rank"], h["start_pts"]) for h in v_page2["hits"]] == [
+        ("C", 3, 270),
+    ]
+
+    # MOMENT mode preserves all 4 ranked windows across pages (total=4).
+    m_page1 = search_fn(library_id=key, query="dance", mode="MOMENT", top_k=2, compact=True)
+    assert m_page1["total"] == 4
+    assert m_page1["has_more"] is True
+    assert [(h["occurrence_id"], h["rank"]) for h in m_page1["hits"]] == [("A", 1), ("A", 2)]
+    assert "relative_path" not in m_page1["hits"][0]
+    m_page2 = search_fn(
+        library_id=key, query="dance", mode="MOMENT", top_k=2, compact=True, cursor=m_page1["next_cursor"],
+    )
+    assert m_page2["total"] == 4
+    assert m_page2["has_more"] is False
+    assert m_page2["next_cursor"] is None
+    assert [(h["occurrence_id"], h["rank"]) for h in m_page2["hits"]] == [("B", 3), ("C", 4)]
+
+    # Cursor validation failures: malformed, query, mode, library_id, cross-tool, scope, client, generation.
+    with pytest.raises(ValueError, match="LIBRARY_CURSOR_INVALID"):
+        search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2, cursor="corrupt-cursor")
+    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
+        search_fn(library_id=key, query="other-query", mode="VIDEO", top_k=2, cursor=v_page1["next_cursor"])
+    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
+        search_fn(library_id=key, query="dance", mode="MOMENT", top_k=2, cursor=v_page1["next_cursor"])
+    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
+        search_fn(library_id=other_key, query="dance", mode="VIDEO", top_k=2, cursor=v_page1["next_cursor"])
+    list_page = handlers["library_list"](limit=1)
+    assert list_page["has_more"] is True
+    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
+        search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=list_page["next_cursor"])
+    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
+        handlers["library_list"](limit=1, cursor=v_page1["next_cursor"])
+    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
+        service.mcp_handlers([key])["library_search"](
+            library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=v_page1["next_cursor"],
+        )
+    with pytest.raises(ValueError, match="LIBRARY_CURSOR_MISMATCH"):
+        service.mcp_handlers([key, other_key], client_id="client-beta")["library_search"](
+            library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=v_page1["next_cursor"],
+        )
+
+    # Generation change invalidates cursor as stale.
+    gen_state["sha"] = "f" * 64
+    with pytest.raises(ValueError, match="LIBRARY_CURSOR_STALE"):
+        search_fn(library_id=key, query="dance", mode="VIDEO", top_k=2, cursor=v_page1["next_cursor"])
