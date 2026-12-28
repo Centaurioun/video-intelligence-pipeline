@@ -395,22 +395,28 @@ struct DiscoveryView: View {
             onPlay: { Task { await model.playPersonalLocalSource(for: hit) } }
         )
         .onMoveCommand { direction in
-            guard focusControls, !model.isWorking,
-                  let samples = model.personalLocalMediaSamples[hit.id]?.filter({ $0.profile == "SELECTED" }),
-                  !samples.isEmpty else { return }
-            let current = model.personalLocalMediaSelectionIndex[hit.id] ?? 0
-            switch direction {
-            case .left:
-                if let next = ResearchFocusPresentation.steppedSampleIndex(current: current, delta: -1, count: samples.count) {
-                    model.selectPersonalLocalSample(next, for: hit)
-                }
-            case .right:
-                if let next = ResearchFocusPresentation.steppedSampleIndex(current: current, delta: 1, count: samples.count) {
-                    model.selectPersonalLocalSample(next, for: hit)
-                }
-            default: break
-            }
+            guard focusControls else { return }
+            moveSample(direction, for: hit)
         }
+    }
+
+    private func moveSample(_ direction: MoveCommandDirection, for hit: PersonalLocalSearchHit) {
+        guard !model.isWorking else { return }
+        switch direction {
+        case .left: stepSample(for: hit, by: -1)
+        case .right: stepSample(for: hit, by: 1)
+        default: break
+        }
+    }
+
+    private func stepSample(for hit: PersonalLocalSearchHit, by delta: Int) {
+        let current = model.personalLocalMediaSelectionIndex[hit.id] ?? 0
+        guard let samples = model.personalLocalMediaSamples[hit.id]?.filter({ $0.profile == "SELECTED" }),
+              !samples.isEmpty,
+              let next = ResearchFocusPresentation.steppedSampleIndex(
+                  current: current, delta: delta, count: samples.count
+              ) else { return }
+        model.selectPersonalLocalSample(next, for: hit)
     }
 
     private func candidatePresentation(_ item: BridgeCandidate) -> CandidatePresentation {

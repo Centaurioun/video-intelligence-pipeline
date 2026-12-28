@@ -194,6 +194,31 @@ struct BridgeCandidate: Decodable, Identifiable {
         self.location_kind = location_kind
     }
 
+    private static func validateTimebase(
+        _ numerator: Int?, _ denominator: Int?, key: CodingKeys, description: String,
+        in container: KeyedDecodingContainer<CodingKeys>
+    ) throws {
+        guard numerator != nil || denominator != nil else { return }
+        guard TemporalContract.isValidReducedTimebase(numerator, denominator) else {
+            throw DecodingError.dataCorruptedError(forKey: key, in: container, debugDescription: description)
+        }
+    }
+
+    private static func validateInterval(
+        _ interval_start_pts: Int?, _ interval_end_pts_exclusive: Int?,
+        in container: KeyedDecodingContainer<CodingKeys>
+    ) throws {
+        if interval_start_pts != nil || interval_end_pts_exclusive != nil {
+            guard let start = interval_start_pts, let end = interval_end_pts_exclusive, end > start else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .interval_end_pts_exclusive,
+                    in: container,
+                    debugDescription: "Invalid interval PTS bounds"
+                )
+            }
+        }
+    }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         candidate_ref = try container.decodeIfPresent(String.self, forKey: .candidate_ref)
@@ -215,15 +240,8 @@ struct BridgeCandidate: Decodable, Identifiable {
         source_sample_pts = try container.decodeIfPresent(Int.self, forKey: .source_sample_pts)
         source_timebase_num = try container.decodeIfPresent(Int.self, forKey: .source_timebase_num)
         source_timebase_den = try container.decodeIfPresent(Int.self, forKey: .source_timebase_den)
-        if source_timebase_num != nil || source_timebase_den != nil {
-            guard TemporalContract.isValidReducedTimebase(source_timebase_num, source_timebase_den) else {
-                throw DecodingError.dataCorruptedError(
-                    forKey: .source_timebase_num,
-                    in: container,
-                    debugDescription: "Invalid or unreduced source timebase: \(String(describing: source_timebase_num))/\(String(describing: source_timebase_den))"
-                )
-            }
-        }
+        try Self.validateTimebase(source_timebase_num, source_timebase_den,
+                                  key: .source_timebase_num, description: "Invalid or unreduced source timebase: \(String(describing: source_timebase_num))/\(String(describing: source_timebase_den))", in: container)
         selected_stream_index = try container.decodeIfPresent(Int.self, forKey: .selected_stream_index)
         if let selected_stream_index, selected_stream_index < 0 {
             throw DecodingError.dataCorruptedError(
@@ -239,26 +257,11 @@ struct BridgeCandidate: Decodable, Identifiable {
         interval_availability = try container.decodeIfPresent(String.self, forKey: .interval_availability)
         interval_start_pts = try container.decodeIfPresent(Int.self, forKey: .interval_start_pts)
         interval_end_pts_exclusive = try container.decodeIfPresent(Int.self, forKey: .interval_end_pts_exclusive)
-        if interval_start_pts != nil || interval_end_pts_exclusive != nil {
-            guard let start = interval_start_pts, let end = interval_end_pts_exclusive, end > start else {
-                throw DecodingError.dataCorruptedError(
-                    forKey: .interval_end_pts_exclusive,
-                    in: container,
-                    debugDescription: "Invalid interval PTS bounds"
-                )
-            }
-        }
+        try Self.validateInterval(interval_start_pts, interval_end_pts_exclusive, in: container)
         interval_timebase_num = try container.decodeIfPresent(Int.self, forKey: .interval_timebase_num)
         interval_timebase_den = try container.decodeIfPresent(Int.self, forKey: .interval_timebase_den)
-        if interval_timebase_num != nil || interval_timebase_den != nil {
-            guard TemporalContract.isValidReducedTimebase(interval_timebase_num, interval_timebase_den) else {
-                throw DecodingError.dataCorruptedError(
-                    forKey: .interval_timebase_num,
-                    in: container,
-                    debugDescription: "Invalid or unreduced interval timebase"
-                )
-            }
-        }
+        try Self.validateTimebase(interval_timebase_num, interval_timebase_den,
+                                  key: .interval_timebase_num, description: "Invalid or unreduced interval timebase", in: container)
         interval_provenance = try container.decodeIfPresent(String.self, forKey: .interval_provenance)
         point_key = try container.decodeIfPresent(String.self, forKey: .point_key)
         has_dense_evidence = try container.decodeIfPresent(Bool.self, forKey: .has_dense_evidence)
