@@ -9,11 +9,17 @@ from .personal_library_publication import (
     completed_generation, completed_generation_with_inventory, search, validate_library_query,
 )
 from .personal_library_registry import LibraryId
+from .personal_mcp_pagination import (
+    DEFAULT_LIBRARY_LIST_LIMIT,
+    paginate_items,
+    validate_offset,
+    validate_pagination_args,
+)
 from .personal_mcp_search import mcp_search
 
 _FIELDS = {
-    "library_list": set(), "library_create": {"path"}, "library_relink": {"library_id", "path"},
-    "library_status": {"library_id"}, "library_search": {"library_id", "query", "top_k"},
+    "library_list": {"limit", "offset"}, "library_create": {"path"}, "library_relink": {"library_id", "path"},
+    "library_status": {"library_id"}, "library_search": {"library_id", "query", "top_k", "offset"},
     "library_index": {"library_id"}, "library_cancel": {"library_id", "job_id"},
     "library_retry": {"library_id", "job_id"},
     "library_catalog": {"library_id", "limit", "offset"},
@@ -22,7 +28,8 @@ _FIELDS = {
     "library_playback": {"library_id", "occurrence_id", "window_fingerprint", "generation"},
 }
 _OPTIONAL_FIELDS = {
-    "library_search": {"top_k"},
+    "library_list": {"limit", "offset"},
+    "library_search": {"top_k", "offset"},
     "library_catalog": {"limit", "offset"},
     "library_samples": {"limit", "offset"},
     "library_reconcile": {"execution_id"},
@@ -45,8 +52,11 @@ class LibraryManagement:
             return
         if "path" in args and type(args["path"]) is not str:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+        if op == "library_list":
+            validate_pagination_args(args.get("limit", DEFAULT_LIBRARY_LIST_LIMIT), args.get("offset", 0))
         if op == "library_search":
             validate_library_query(args["query"], args.get("top_k", 10))
+            validate_offset(args.get("offset", 0))
         if op in ("library_catalog", "library_samples"):
             limit, offset = args.get("limit", 8 if op == "library_samples" else 50), args.get("offset", 0)
             maximum = 32 if op == "library_samples" else 100
@@ -101,12 +111,23 @@ class LibraryManagement:
             raise ValueError("LIBRARY_SCOPE_DENIED")
         return self.registry.get(key)
 
+    def _list_libraries(self, args, scope):
+        limit, offset = validate_pagination_args(
+            args.get("limit", DEFAULT_LIBRARY_LIST_LIMIT),
+            args.get("offset", 0),
+        )
+        all_items = [
+            dict(library_id=item.library_id, name=item.name)
+            for item in self.registry.libraries()
+            if scope is None or item.library_id in scope
+        ]
+        page, total, has_more = paginate_items(all_items, limit=limit, offset=offset)
+        return dict(status="OK", libraries=page, offset=offset, total=total, has_more=has_more)
+
     def _dispatch(self, op, args, scope):
         self.validate_arguments(op, args)
         if op == "library_list":
-            return dict(status="OK", libraries=[
-                dict(library_id=item.library_id, name=item.name) for item in self.registry.libraries()
-                if scope is None or item.library_id in scope])
+            return self._list_libraries(args, scope)
         if "path" in args:
             if scope is not None or type(args["path"]) is not str:
                 raise ValueError("LIBRARY_SCOPE_DENIED")
@@ -121,8 +142,9 @@ class LibraryManagement:
         if op == "library_search":
             if self.client is None:
                 return dict(status="UNAVAILABLE")
+            options = {"offset": args["offset"]} if "offset" in args else {}
             return dict(status="OK", **search(self.index, key, self.jobs, self.client,
-                                              args["query"], top_k=args.get("top_k", 10)))
+                                              args["query"], top_k=args.get("top_k", 10), **options))
         if op == "library_relink":
             with self.jobs.publication_guard(key):
                 latest = self.jobs.latest(key)

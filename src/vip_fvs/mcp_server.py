@@ -16,6 +16,12 @@ from mcp.server.stdio import stdio_server
 import mcp.types as types
 
 from .mcp_tools import build_product_handlers
+from .personal_mcp_pagination import (
+    DEFAULT_LIBRARY_LIST_LIMIT,
+    MAX_LIBRARY_LIST_LIMIT,
+    PERSONAL_MCP_MAX_RESPONSE_BYTES,
+    fit_personal_mcp_payload,
+)
 
 # The pinned MCP SDK serializes the aliased JSON field as ``inputSchema`` but
 # exposes it as ``input_schema`` in Python. Keep the existing adapter's public
@@ -35,10 +41,13 @@ _FILTER_PROPERTIES = {
 _FILTER_SCHEMA = {"type": "object", "properties": _FILTER_PROPERTIES,
                   "additionalProperties": False}
 _TOP_K = {"type": "integer", "minimum": 1, "maximum": 100}
+_LIMIT = {"type": "integer", "minimum": 1, "maximum": MAX_LIBRARY_LIST_LIMIT, "default": DEFAULT_LIBRARY_LIST_LIMIT}
+_OFFSET = {"type": "integer", "minimum": 0, "default": 0}
 _READ_ONLY = types.ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 _LOGGER = logging.getLogger(__name__)
 _MAX_QUERY_BYTES = 1024
 _MAX_ID_BYTES = 256
+_PERSONAL_MCP_MAX_RESPONSE_BYTES = PERSONAL_MCP_MAX_RESPONSE_BYTES
 _ID_ARGUMENT_KEYS = frozenset({"library_id", "candidate_ref", "reference_id"})
 _PERSONAL_LIBRARY_TOOLS = frozenset({"library_list", "library_status", "library_search"})
 _IMAGE_REFERENCE_PERMISSION_CODES = frozenset({
@@ -49,7 +58,8 @@ _IMAGE_REFERENCE_PERMISSION_CODES = frozenset({
 _IMAGE_REFERENCE_EXTRA_VALUE_CODES = frozenset({"REFERENCE_ADMISSION_FAILED", "INVALID_TOP_K"})
 _TOOLS = (
     types.Tool(name="library_list", description="List authorized personal libraries.", inputSchema={
-        "type": "object", "properties": {}, "required": [], "additionalProperties": False},
+        "type": "object", "properties": {"limit": _LIMIT, "offset": _OFFSET},
+        "required": [], "additionalProperties": False},
         annotations=_READ_ONLY),
     types.Tool(name="library_status", description="Check job progress and verified coverage.", inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"}},
@@ -58,7 +68,7 @@ _TOOLS = (
         "Search an authorized library. Use VIDEO for distinct source occurrences or MOMENT "
         "for ranked time windows. Matches are candidates, not verified frames."), inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"},
-        "query": {"type": "string"}, "top_k": _TOP_K,
+        "query": {"type": "string"}, "top_k": _TOP_K, "offset": _OFFSET,
         "compact": {"type": "boolean", "default": False,
                     "description": "Omit paths, hashes and repeated index metadata from hits. "
                                    "Keep native PTS, evidence and opaque source references."},
@@ -137,8 +147,11 @@ def _valid_arguments(name: str, args: object) -> bool:
             if any(type(item) is not int or item < _FILTER_PROPERTIES[field].get("minimum", 0)
                    for field, item in value.items() if field != "codec"):
                 return False
-        elif key in {"top_k", "per_query_top_k"}:
+        elif key in {"top_k", "per_query_top_k", "limit"}:
             if type(value) is not int or not 1 <= value <= 100:
+                return False
+        elif key == "offset":
+            if type(value) is not int or value < 0:
                 return False
         elif key == "mode":
             if type(value) is not str or value not in {"MOMENT", "VIDEO"}:
@@ -356,8 +369,22 @@ def _format_visual_bundle(
     return content, False
 
 
+def _serialize_personal_mcp_payload(
+    payload: dict[str, Any],
+    *,
+    max_bytes: int,
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    text, _was_trimmed = fit_personal_mcp_payload(payload, max_bytes=max_bytes)
+    if text is None:
+        return _json_result({"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"}), True
+    return [types.TextContent(type="text", text=text)], False
+
+
 def _serialize_handler_payload(
     payload: object,
+    *,
+    tool_name: str | None = None,
+    max_response_bytes: int | None = None,
 ) -> tuple[list[types.TextContent | types.ImageContent], bool]:
     if not isinstance(payload, dict):
         return _unexpected_error_result()
@@ -368,6 +395,9 @@ def _serialize_handler_payload(
         return _json_result(payload), True
     if "bundle" in payload and "images" in payload:
         return _format_visual_bundle(payload)
+    if tool_name in _PERSONAL_LIBRARY_TOOLS:
+        budget = _PERSONAL_MCP_MAX_RESPONSE_BYTES if max_response_bytes is None else max_response_bytes
+        return _serialize_personal_mcp_payload(payload, max_bytes=budget)
     return _json_result(payload), False
 
 
@@ -385,7 +415,7 @@ def _invoke_handler(
             return _json_result({"status": "ERROR", "error_code": code}), True
         return _unexpected_error_result()
     try:
-        return _serialize_handler_payload(payload)
+        return _serialize_handler_payload(payload, tool_name=tool_name)
     except Exception:
         return _unexpected_error_result()
 

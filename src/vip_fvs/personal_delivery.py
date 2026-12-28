@@ -21,6 +21,7 @@ from persistent_local_index.video_persistence import build_video_identity, open_
 from .personal_library_inventory import InventoryRoot, scan_inventory
 from .personal_library_jobs import JobStore, ExecutionObservation
 from .personal_library_management import LibraryManagement
+from .personal_mcp_pagination import DEFAULT_LIBRARY_LIST_LIMIT, paginate_items
 from .personal_library_indexing import (
     IndexingCancelled, execute_video_index_job, finish_video_index_job, live_index_execution,
 )
@@ -168,10 +169,14 @@ class DeliveryService(LibraryManagement):
             if Path(target.root_path) != self.allowed:
                 raise ValueError("LIBRARY_SCOPE_DENIED")
         if operation == "library_list" and self.allowed is not None:
-            return dict(status="OK", libraries=[
+            limit = arguments.get("limit", DEFAULT_LIBRARY_LIST_LIMIT)
+            offset = arguments.get("offset", 0)
+            items = [
                 dict(library_id=item.library_id, name=item.name)
                 for item in self.registry.libraries() if Path(item.root_path) == self.allowed
-            ])
+            ]
+            page, total, has_more = paginate_items(items, limit=limit, offset=offset)
+            return dict(status="OK", libraries=page, offset=offset, total=total, has_more=has_more)
         if operation in ("library_create", "library_relink"):
             if self.allowed is not None and arguments["path"] != str(self.allowed):
                 raise ValueError("LIBRARY_SCOPE_DENIED")

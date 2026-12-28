@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 
 from .personal_library_publication import MissingSearchPublication, validate_library_query
+from .personal_mcp_pagination import validate_offset
 
 
 _COMPACT_FIELDS = (
@@ -24,6 +25,8 @@ def _options(args):
     if type(compact) is not bool:
         raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     options = {"mode": args.pop("mode")} if "mode" in args else {}
+    if "offset" in args:
+        options["offset"] = validate_offset(args.pop("offset"))
     return compact, options
 
 
