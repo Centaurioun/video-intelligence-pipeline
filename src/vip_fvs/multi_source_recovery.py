@@ -221,15 +221,20 @@ class MultiSourceRunJournal:
         try:
             outcome = index_entry(entry)
             disposition = getattr(outcome, "disposition", outcome)
+            successful = disposition in {"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"}
+            if successful and getattr(outcome, "error", None) is None:
+                self._record_transition(record, "COMPLETE")
+                return None
             if disposition in {"FAILED", "REFUSED"}:
-                detail = getattr(outcome, "error", None)
-                reason = f"{disposition}:{detail}" if detail else str(disposition)
-                self._record_transition(record, "FAILED", reason)
-                return RuntimeError(reason)
-            self._record_transition(record, "COMPLETE")
-            return None
+                reason = str(disposition)
+            elif successful:
+                reason = "INDEX_RESULT_ERROR"
+            else:
+                reason = "UNKNOWN_INDEX_DISPOSITION"
+            self._record_transition(record, "FAILED", reason)
+            return RuntimeError(reason)
         except Exception as exc:
-            self._record_transition(record, "FAILED", f"{type(exc).__name__}:{exc}")
+            self._record_transition(record, "FAILED", type(exc).__name__)
             return exc
 
     def _eligible_index_operations(
@@ -326,7 +331,7 @@ class MultiSourceRunJournal:
             self._record_transition(record, "COMPLETE")
             return None
         except Exception as exc:
-            self._record_transition(record, "FAILED", f"{type(exc).__name__}:{exc}")
+            self._record_transition(record, "FAILED", type(exc).__name__)
             return exc
 
     def _run_removal_operations(

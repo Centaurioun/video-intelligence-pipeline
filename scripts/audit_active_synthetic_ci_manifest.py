@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Fail-closed auditor and shard resolver for ACTIVE_SYNTHETIC_CI_MANIFEST.json.
 
-Scans ``tests/**/test_*.py`` (excluding configured parked prefixes such as
-``tests/gate3/``) and verifies 1:1 coverage against the versioned JSON manifest.
+Scans ``tests/**/test_*.py`` and ``experiments/persistent_local_index/tests/test_*.py``
+(excluding configured parked prefixes such as ``tests/gate3/``) and verifies 1:1
+coverage against the versioned JSON manifest.
 Exits non-zero on any unclassified active test module, dangling manifest path,
 duplicate entry, parked path inclusion, invalid or inconsistent tier/shard/
 workflow assignment, empty shard, or missing rationale for non-sharded tiers.
@@ -51,9 +52,15 @@ def discover_active_test_modules(
     if not tests_dir.is_dir():
         raise FileNotFoundError(f"tests directory not found: {tests_dir}")
 
+    search_dirs = [tests_dir]
+    persistent_index_tests_dir = repo_root / "experiments" / "persistent_local_index" / "tests"
+    if persistent_index_tests_dir.is_dir():
+        search_dirs.append(persistent_index_tests_dir)
+
     discovered = [
         rel
-        for path in sorted(tests_dir.rglob("test_*.py"))
+        for search_dir in search_dirs
+        for path in sorted(search_dir.rglob("test_*.py"))
         if (rel := _is_active_test_file(repo_root, path, excluded_prefixes)) is not None
     ]
     return sorted(discovered)
