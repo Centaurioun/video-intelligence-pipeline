@@ -424,6 +424,8 @@ struct PersonalLibraryManagementView: View {
 
     @State private var destination: Destination = .discover
     @State private var showsFocus = false
+    @FocusState private var focusedDestination: Destination?
+    @FocusState private var focusedFocusSampleID: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -440,18 +442,7 @@ struct PersonalLibraryManagementView: View {
                 .pickerStyle(.menu)
                 .fixedSize()
                 ForEach(Destination.allCases) { target in
-                    Button {
-                        destination = target
-                    } label: {
-                        Text(target.rawValue)
-                            .font(.subheadline.weight(destination == target ? .semibold : .regular))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(destination == target ? Color.accentColor.opacity(0.16) : Color.clear,
-                                        in: RoundedRectangle(cornerRadius: 7))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(destination == target ? .isSelected : [])
+                    destinationTabButton(for: target)
                 }
                 Spacer(minLength: 8)
                 Text("LOCAL · PERSONAL")
@@ -705,31 +696,7 @@ struct PersonalLibraryManagementView: View {
                                 "Candidate-local samples · selected \(selectedIndex + 1) of \(localSamples.count)")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
-                        ScrollView(.horizontal) {
-                            LazyHStack(alignment: .top, spacing: 10) {
-                                ForEach(localSamples) { sample in
-                                    Button { selectResearchHit(sample.id) } label: {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            if let preview = previewCache.images[sample.id] {
-                                                Image(nsImage: preview).resizable().scaledToFit()
-                                                    .frame(width: 150, height: 86)
-                                            } else {
-                                                Text(previewStates[sample.id]?.accessibilityDescription ?? "Cached sample unavailable")
-                                                    .font(.caption).frame(width: 150, height: 86)
-                                            }
-                                            Text(verbatim: sample.windowTiming)
-                                                .font(.caption2.monospaced()).lineLimit(2)
-                                        }
-                                        .padding(4)
-                                        .background(sample.id == hit.id ? Color.accentColor.opacity(0.16) : Color.clear,
-                                                    in: RoundedRectangle(cornerRadius: 7))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Select candidate sample at PTS \(sample.start_pts)")
-                                    .onAppear { enqueuePreviewIfNeeded(sample) }
-                                }
-                            }.padding(.vertical, 4)
-                        }.frame(height: 124)
+                        focusFilmstrip(localSamples: localSamples, selectedHit: hit, selectedIndex: selectedIndex)
                         }
                         Button("Play original") {
                             showsFocus = false
@@ -793,6 +760,92 @@ struct PersonalLibraryManagementView: View {
             player?.pause(); player = nil
             playbackAccessLease?.release(); playbackAccessLease = nil
             previewCache.clear(); previewStates = [:]
+        }
+    }
+
+    private func destinationTabButton(for target: Destination) -> some View {
+        Button {
+            focusedDestination = target
+            destination = target
+        } label: {
+            Text(target.rawValue)
+                .font(.subheadline.weight(destination == target ? .semibold : .regular))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+        }
+        .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: destination == target,
+            focusValue: target,
+            focused: $focusedDestination,
+            cornerRadius: 7,
+            badgeStyle: .inlineTrailing,
+            unselectedFill: .clear,
+            selectedFill: Color.accentColor.opacity(0.16)
+        )
+    }
+
+    private func focusFilmstrip(
+        localSamples: [ManagedLibraryReply.Hit],
+        selectedHit: ManagedLibraryReply.Hit,
+        selectedIndex: Int
+    ) -> some View {
+        let activeIndex = PersonalKeyboardSampleScrubberLogic.activeSampleIndex(
+            sampleIDs: localSamples.map(\.id),
+            focusedID: focusedFocusSampleID,
+            selectedID: selectedHit.id,
+            hoveredID: nil
+        ) ?? selectedIndex
+        return PersonalKeyboardSampleScrubber(
+            sampleCount: localSamples.count,
+            activeIndex: activeIndex,
+            accessibilityLabel: "Focus candidate-local sample filmstrip",
+            onStepIndex: { nextIndex in
+                guard localSamples.indices.contains(nextIndex) else { return }
+                let target = localSamples[nextIndex]
+                focusedFocusSampleID = target.id
+                selectResearchHit(target.id)
+            },
+            onFocusActivate: {
+                guard localSamples.indices.contains(activeIndex) else { return }
+                selectResearchHit(localSamples[activeIndex].id)
+            }
+        ) {
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 10) {
+                    ForEach(localSamples) { sample in
+                        Button {
+                            focusedFocusSampleID = sample.id
+                            selectResearchHit(sample.id)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                if let preview = previewCache.images[sample.id] {
+                                    Image(nsImage: preview).resizable().scaledToFit()
+                                        .frame(width: 150, height: 86)
+                                } else {
+                                    Text(previewStates[sample.id]?.accessibilityDescription ?? "Cached sample unavailable")
+                                        .font(.caption).frame(width: 150, height: 86)
+                                }
+                                Text(verbatim: sample.windowTiming)
+                                    .font(.caption2.monospaced()).lineLimit(2)
+                            }
+                            .padding(4)
+                        }
+                        .buttonStyle(.plain)
+                        .personalSelectableSurface(
+                            isSelected: sample.id == selectedHit.id,
+                            focusValue: sample.id,
+                            focused: $focusedFocusSampleID,
+                            cornerRadius: 7,
+                            badgeStyle: .topTrailing,
+                            unselectedFill: .clear,
+                            selectedFill: Color.accentColor.opacity(0.16)
+                        )
+                        .accessibilityLabel("Select candidate sample at PTS \(sample.start_pts)")
+                        .onAppear { enqueuePreviewIfNeeded(sample) }
+                    }
+                }.padding(.vertical, 4)
+            }.frame(height: 124)
         }
     }
 
