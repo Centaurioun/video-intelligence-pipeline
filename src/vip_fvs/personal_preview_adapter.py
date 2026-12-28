@@ -350,6 +350,17 @@ class PersonalPreviewCache:
         updated["last_access_ns"] = time.monotonic_ns()
         return new_derivative_id, updated
 
+    def _rekey_matching_locked(self, matching, manifest, target_generation_id):
+        rekeyed = 0
+        for old_key, entry in matching:
+            manifest.pop(old_key, None)
+            result = self._rekey_entry_locked(entry, target_generation_id)
+            if result is not None:
+                new_derivative_id, updated = result
+                manifest[new_derivative_id] = updated
+                rekeyed += 1
+        return rekeyed
+
     def rekey_generation(self, source_generation_id: str, target_generation_id: str) -> int:
         """Atomically rekey cached derivatives from a staging generation to a sealed generation."""
         if (not isinstance(source_generation_id, str) or not source_generation_id
@@ -368,14 +379,7 @@ class PersonalPreviewCache:
                 if source_generation_id in self._generation_order:
                     self._generation_order.remove(source_generation_id)
                 return 0
-            rekeyed = 0
-            for old_key, entry in matching:
-                manifest.pop(old_key, None)
-                result = self._rekey_entry_locked(entry, target_generation_id)
-                if result is not None:
-                    new_derivative_id, updated = result
-                    manifest[new_derivative_id] = updated
-                    rekeyed += 1
+            rekeyed = self._rekey_matching_locked(matching, manifest, target_generation_id)
             if source_generation_id in self._generation_order:
                 self._generation_order.remove(source_generation_id)
             if rekeyed > 0 and target_generation_id not in self._generation_order:
@@ -438,6 +442,58 @@ class PersonalPreviewCache:
                 pass
             total -= int(entry["size_bytes"])
             manifest.pop(key, None)
+
+
+def _matching_timebases(bases, expected_tb: Fraction) -> bool:
+    try:
+        return bool(bases) and all(Fraction(value) == expected_tb for value in bases)
+    except (ValueError, ZeroDivisionError):
+        return False
+
+
+def _manifest_samples(by_profile, window, window_fingerprint, parent_commitment):
+    win_start = int(window["start_pts"])
+    default_sample_id = f"w-{window_fingerprint[:16]}-p{win_start}"
+    all_samples: list[dict] = []
+    for profile in ("CARD", "SELECTED"):
+        rec = by_profile.get(profile)
+        if rec is not None:
+            all_samples.append({
+                "sample_id": rec.sample_id,
+                "pts": int(rec.pts),
+                "timebase_num": int(rec.timebase_num),
+                "timebase_den": int(rec.timebase_den),
+                "timing_basis": "SOURCE_NATIVE_PTS",
+                "requested_position": None,
+                "media_state": "READY",
+                "derivative_id": rec.derivative_id,
+                "profile": profile,
+                "artifact_sha256": rec.render_sha256,
+                "mime": "image/jpeg",
+                "byte_length": int(rec.size_bytes),
+                "width": int(rec.width),
+                "height": int(rec.height),
+                "parent_commitment_sha256": parent_commitment,
+            })
+        else:
+            all_samples.append({
+                "sample_id": default_sample_id,
+                "pts": int(window["start_pts"]),
+                "timebase_num": int(window["timebase_num"]),
+                "timebase_den": int(window["timebase_den"]),
+                "timing_basis": "SOURCE_NATIVE_PTS",
+                "requested_position": None,
+                "media_state": "UNAVAILABLE",
+                "derivative_id": None,
+                "profile": profile,
+                "artifact_sha256": None,
+                "mime": None,
+                "byte_length": None,
+                "width": None,
+                "height": None,
+                "parent_commitment_sha256": parent_commitment,
+            })
+    return all_samples
 
 
 class PersonalPreviewService:
@@ -560,21 +616,17 @@ class PersonalPreviewService:
         root = InventoryRoot.create(Path(item.root_path), item.library_id)
         if not os.path.samestat(root._selected, service._roots[root.path]):
             raise ValueError("LIBRARY_OFFLINE")
-        entries_by_key = {
-            (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-        }
-        for window in identity.expected_coverage:
-            if window["window_fingerprint"] != window_fingerprint:
-                continue
-            for binding in window["occurrence_bindings"]:
-                if binding["occurrence_id"] == occurrence_id:
-                    entry = entries_by_key.get(
-                        (binding["occurrence_id"], binding["source_revision_id"])
-                    )
-                    if entry is None:
-                        raise ValueError("PREVIEW_SOURCE_UNAVAILABLE")
-                    return root, manifest, identity, window, binding, entry
-        raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
+        from ._personal_delivery_collections import find_sealed_window_binding, index_snapshot_entries
+
+        entries_by_key = index_snapshot_entries(snapshot)
+        matched = find_sealed_window_binding(identity.expected_coverage, window_fingerprint, occurrence_id)
+        if matched is None:
+            raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
+        _, window, binding = matched
+        entry = entries_by_key.get((binding["occurrence_id"], binding["source_revision_id"]))
+        if entry is None:
+            raise ValueError("PREVIEW_SOURCE_UNAVAILABLE")
+        return root, manifest, identity, window, binding, entry
 
     @staticmethod
     def _parse_single_frame_showinfo(
@@ -594,14 +646,8 @@ class PersonalPreviewService:
         if not lines:
             return None
         bases = SHOWINFO_CONFIG_TIMEBASE.findall(lines)
-        if not bases:
+        if not _matching_timebases(bases, expected_tb):
             return None
-        for raw_tb in bases:
-            try:
-                if Fraction(raw_tb) != expected_tb:
-                    return None
-            except (ValueError, ZeroDivisionError):
-                return None
         decoded_pts_list: list[int] = []
         for match in SHOWINFO_FRAME_TIMING.finditer(lines):
             raw_pts = match.group("pts")
@@ -775,51 +821,9 @@ class PersonalPreviewService:
         by_profile = {r.profile: r for r in cached if _is_verified_record(r)}
         if "CARD" not in by_profile or "SELECTED" not in by_profile:
             extracted = self._extract_on_demand(cache, root, manifest, window, entry)
-            if extracted:
-                for r in extracted:
-                    if _is_verified_record(r):
-                        by_profile[r.profile] = r
+            by_profile.update((r.profile, r) for r in (extracted or ()) if _is_verified_record(r))
 
-        default_sample_id = f"w-{window_fingerprint[:16]}-p{win_start}"
-        all_samples: list[dict] = []
-        for profile in ("CARD", "SELECTED"):
-            rec = by_profile.get(profile)
-            if rec is not None:
-                all_samples.append({
-                    "sample_id": rec.sample_id,
-                    "pts": int(rec.pts),
-                    "timebase_num": int(rec.timebase_num),
-                    "timebase_den": int(rec.timebase_den),
-                    "timing_basis": "SOURCE_NATIVE_PTS",
-                    "requested_position": None,
-                    "media_state": "READY",
-                    "derivative_id": rec.derivative_id,
-                    "profile": profile,
-                    "artifact_sha256": rec.render_sha256,
-                    "mime": "image/jpeg",
-                    "byte_length": int(rec.size_bytes),
-                    "width": int(rec.width),
-                    "height": int(rec.height),
-                    "parent_commitment_sha256": parent_commitment,
-                })
-            else:
-                all_samples.append({
-                    "sample_id": default_sample_id,
-                    "pts": int(window["start_pts"]),
-                    "timebase_num": int(window["timebase_num"]),
-                    "timebase_den": int(window["timebase_den"]),
-                    "timing_basis": "SOURCE_NATIVE_PTS",
-                    "requested_position": None,
-                    "media_state": "UNAVAILABLE",
-                    "derivative_id": None,
-                    "profile": profile,
-                    "artifact_sha256": None,
-                    "mime": None,
-                    "byte_length": None,
-                    "width": None,
-                    "height": None,
-                    "parent_commitment_sha256": parent_commitment,
-                })
+        all_samples = _manifest_samples(by_profile, window, window_fingerprint, parent_commitment)
 
         scope_dict = scope.to_dict()
         manifest_commitment = self._commitment_sha256({"scope": scope_dict, "samples": all_samples})

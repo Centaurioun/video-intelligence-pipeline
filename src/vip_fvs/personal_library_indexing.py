@@ -102,100 +102,85 @@ def _unit_receipt(unit: VideoWindowUnit) -> ProcessorReceipt:
     )
 
 
-def execute_video_index_job(
-    *,
-    inventory_root: InventoryRoot,
-    inventory: InventorySnapshot,
-    job_store: JobStore,
-    job_id: str,
-    execution_owner: ExecutionOwner,
-    video_store: VideoStore,
-    units: Sequence[VideoWindowUnit],
-    client: PersonalModelExecutionClient,
-    batch_size: int = MAX_INDEX_WINDOWS_PER_BATCH,
-    prior_generation: str | None = None,
-    cancellation_requested: Callable[[], bool] = lambda: False,
-) -> JobRecord:
-    """Embed and persist declared source windows with revalidation and checkpoints.
+def _verify_member(inventory_root, member, verified_members, stat_by_path):
+    if member.occurrence_id not in verified_members:
+        verify_source_revision(inventory_root, member)
+        verified_members.add(member.occurrence_id)
+    else:
+        verify_source_stat(
+            inventory_root,
+            member,
+            expected_stat=stat_by_path.get(member.relative_path),
+        )
 
-    Each shared-owner request contains at most four windows and at most sixteen
-    encoded frames per window (enforced by the IPC contract). A batch returns
-    before another begins, allowing the Controller's round-robin scheduler to
-    admit interactive search between indexing batches.
-    """
-    if (type(inventory_root) is not InventoryRoot or type(inventory) is not InventorySnapshot
-            or inventory_root.library_id != inventory.library_id):
-        raise IndexingError("INVENTORY_ROOT_OR_SNAPSHOT_INVALID")
-    if type(batch_size) is not int or not 1 <= batch_size <= MAX_INDEX_WINDOWS_PER_BATCH:
-        raise IndexingError("INDEX_BATCH_SIZE_INVALID")
-    if not units or any(type(unit) is not VideoWindowUnit for unit in units):
-        raise IndexingError("INDEX_WINDOW_UNITS_REQUIRED")
-    job = _confirmed_job(job_store, job_id, execution_owner)
-    if job.library_id != inventory.library_id or job.total_units != len(units):
-        raise IndexingError("JOB_INVENTORY_BINDING_MISMATCH")
 
-    if video_store.identity.generation["qualification_mode"] != "SYNTHETIC":
-        from .personal_production import production_release, validate_identity
-        validate_identity(video_store.identity)
-        if (type(execution_owner) is not LiveIndexExecution or type(client) is not PersonalModelExecutionClient
-                or client._release != production_release()):
-            raise IndexingError("INDEX_PRODUCTION_OWNER_REQUIRED")
-        batch_size = 1
-    elif getattr(getattr(client, "_release", None), "production_images", False):
-        raise IndexingError("INDEX_PROFILE_MISMATCH")
-    if isinstance(execution_owner, LiveIndexExecution) and (
-            execution_owner.client is not client or execution_owner.library_id != job.library_id):
-        raise IndexingError("JOB_CLIENT_BINDING_MISMATCH")
-    inventory_by_occurrence = {entry.occurrence_id: entry for entry in inventory.entries}
-    stat_by_path = getattr(inventory, "_stat_by_path", {})
-    verified_members: set[str] = set()
-    expected_by_fingerprint = {
-        item["window_fingerprint"]: item for item in video_store.identity.expected_coverage
-    }
-    units_by_fingerprint: dict[str, VideoWindowUnit] = {}
+def _verify_preseal_sources(job_store, job_id, units, inventory_root, stat_by_path):
+    job = job_store.get(job_id)
+    if job.completed_units != job.total_units:
+        raise IndexingError("INDEX_JOB_CHECKPOINTS_INCOMPLETE")
+    preseal_verified: set[str] = set()
     for unit in units:
-        for frame in unit.window.frames:
-            if type(frame.payload) is bytes:
-                frame_bytes(frame)
-            else:
-                from .personal_production import StagedFrame
-                if type(frame.payload) is not StagedFrame or frame.payload.digest != frame.decoded_input_sha256:
-                    raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
-                batch_size = 1
-        fingerprint = unit.fingerprint
-        if fingerprint in units_by_fingerprint or fingerprint not in expected_by_fingerprint:
-            raise IndexingError("INDEX_WINDOW_IDENTITY_INVALID")
-        entry = inventory_by_occurrence.get(unit.entry.occurrence_id)
-        expected = expected_by_fingerprint[fingerprint]
-        if (entry != unit.entry or unit.window.source_sha256 != entry.sha256
-                or tuple(dict(binding) for binding in unit.occurrence_bindings)
-                != tuple(dict(binding) for binding in expected["occurrence_bindings"])):
-            raise IndexingError("INDEX_WINDOW_SOURCE_BINDING_MISMATCH")
-        if not any(binding["occurrence_id"] == entry.occurrence_id
-                   and binding["source_revision_id"] == entry.source_revision_id
-                   for binding in unit.occurrence_bindings):
-            raise IndexingError("INDEX_WINDOW_REVISION_BINDING_MISMATCH")
-        for binding in unit.occurrence_bindings:
-            member = inventory_by_occurrence.get(binding["occurrence_id"])
-            if (member is None or member.sha256 != entry.sha256
-                    or member.source_revision_id != binding["source_revision_id"]):
-                raise IndexingError("INDEX_WINDOW_REVISION_BINDING_MISMATCH")
-            if member.occurrence_id not in verified_members:
-                verify_source_revision(inventory_root, member)
-                verified_members.add(member.occurrence_id)
-            else:
-                verify_source_stat(
-                    inventory_root,
-                    member,
-                    expected_stat=stat_by_path.get(member.relative_path),
-                )
-        units_by_fingerprint[fingerprint] = unit
-    ordered_fingerprints = tuple(item["window_fingerprint"] for item in video_store.identity.expected_coverage)
-    if set(units_by_fingerprint) != set(ordered_fingerprints):
-        raise IndexingError("INDEX_WINDOW_COVERAGE_MISMATCH")
-    if set(job_store.declared_unit_ids(job_id)) != set(units_by_fingerprint):
-        raise IndexingError("JOB_DECLARED_UNITS_MISMATCH")
+        _verify_member(inventory_root, unit.entry, preseal_verified, stat_by_path)
+    return job
 
+
+def _commit_window(video_store, unit, vector, job_store, job_id, references):
+    append_video_window(
+        video_store,
+        unit.window,
+        _unit_receipt(unit),
+        unit.occurrence_bindings,
+        np.asarray(vector, dtype=np.float32),
+    )
+    job_store.checkpoint(
+        job_id,
+        unit.fingerprint,
+        artifact_ref=references[unit.fingerprint],
+    )
+
+
+def _run_model_batch(client, video_payloads, reusable, batch, job_store, job_id):
+    try:
+        vectors = _embed_missing_windows(client, video_payloads, reusable, batch)
+    except PersonalModelExecutionError as exc:
+        _record_model_failure(job_store, job_id, exc)
+        raise
+    return vectors
+
+
+def _prepare_model_batch(batch, inventory_root, stat_by_path, reusable):
+    for unit in batch:
+        verify_source_stat(
+            inventory_root,
+            unit.entry,
+            expected_stat=stat_by_path.get(unit.entry.relative_path),
+        )
+    video_payloads = tuple(
+        tuple(frame_bytes(frame) for frame in unit.window.frames)
+        for unit in batch if unit.fingerprint not in reusable
+    )
+    return video_payloads
+
+
+def _embed_missing_windows(client, video_payloads, reusable, batch):
+    fresh = client.embed_videos(video_payloads, timeout=120.0) if video_payloads else []
+    if len(fresh) != len(video_payloads):
+        raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
+    pending = iter(fresh)
+    vectors = [reusable[u.fingerprint] if u.fingerprint in reusable else next(pending)
+               for u in batch]
+    return vectors
+
+
+def _record_model_failure(job_store, job_id, exc):
+    if job_store.get(job_id).state == "RUNNING":
+        if exc.code in {"QUEUE_FULL", "RELEASE_MISMATCH"}:
+            job_store.transition(job_id, "FAILED", error_code=exc.code)
+        else:
+            job_store.transition(job_id, "INTERRUPTED_UNCERTAIN")
+
+
+def _recover_pending_units(video_store, job_store, job_id, units_by_fingerprint, ordered_fingerprints, inventory_root, stat_by_path):
     # Recovery reconciles only the existing persistence log; RUNNING job state
     # is separately checked against the live execution owner above.
     recover_video_revision(video_store)
@@ -222,6 +207,133 @@ def execute_video_index_job(
                                  artifact_ref=references[fingerprint])
         elif fingerprint not in committed:
             remaining.append(unit)
+    return references, remaining
+
+
+def _prepare_index_units(inventory, inventory_root, video_store, units, batch_size):
+    inventory_by_occurrence = {entry.occurrence_id: entry for entry in inventory.entries}
+    stat_by_path = getattr(inventory, "_stat_by_path", {})
+    verified_members: set[str] = set()
+    expected_by_fingerprint = {
+        item["window_fingerprint"]: item for item in video_store.identity.expected_coverage
+    }
+    units_by_fingerprint: dict[str, VideoWindowUnit] = {}
+    for unit in units:
+        batch_size = _validate_window_frames(unit, batch_size)
+        fingerprint, entry = _validate_unit_binding(unit, units_by_fingerprint, expected_by_fingerprint, inventory_by_occurrence)
+        _verify_bound_sources(unit, entry, inventory_by_occurrence, inventory_root, verified_members, stat_by_path)
+        units_by_fingerprint[fingerprint] = unit
+    ordered_fingerprints = tuple(item["window_fingerprint"] for item in video_store.identity.expected_coverage)
+    if set(units_by_fingerprint) != set(ordered_fingerprints):
+        raise IndexingError("INDEX_WINDOW_COVERAGE_MISMATCH")
+    return ordered_fingerprints, units_by_fingerprint, stat_by_path, batch_size
+
+
+def _verify_bound_sources(unit, entry, inventory_by_occurrence, inventory_root, verified_members, stat_by_path):
+    for binding in unit.occurrence_bindings:
+        member = inventory_by_occurrence.get(binding["occurrence_id"])
+        if (member is None or member.sha256 != entry.sha256
+                or member.source_revision_id != binding["source_revision_id"]):
+            raise IndexingError("INDEX_WINDOW_REVISION_BINDING_MISMATCH")
+        _verify_member(inventory_root, member, verified_members, stat_by_path)
+
+
+def _validate_unit_binding(unit, units_by_fingerprint, expected_by_fingerprint, inventory_by_occurrence):
+    fingerprint = unit.fingerprint
+    if fingerprint in units_by_fingerprint or fingerprint not in expected_by_fingerprint:
+        raise IndexingError("INDEX_WINDOW_IDENTITY_INVALID")
+    entry = inventory_by_occurrence.get(unit.entry.occurrence_id)
+    expected = expected_by_fingerprint[fingerprint]
+    if (entry != unit.entry or unit.window.source_sha256 != entry.sha256
+            or tuple(dict(binding) for binding in unit.occurrence_bindings)
+            != tuple(dict(binding) for binding in expected["occurrence_bindings"])):
+        raise IndexingError("INDEX_WINDOW_SOURCE_BINDING_MISMATCH")
+    if not any(binding["occurrence_id"] == entry.occurrence_id
+               and binding["source_revision_id"] == entry.source_revision_id
+               for binding in unit.occurrence_bindings):
+        raise IndexingError("INDEX_WINDOW_REVISION_BINDING_MISMATCH")
+    return fingerprint, entry
+
+
+def _validate_window_frames(unit, batch_size):
+    for frame in unit.window.frames:
+        if type(frame.payload) is bytes:
+            frame_bytes(frame)
+        else:
+            _validate_staged_frame(frame)
+            batch_size = 1
+    return batch_size
+
+
+def _validate_staged_frame(frame):
+    from .personal_production import StagedFrame
+    if type(frame.payload) is not StagedFrame or frame.payload.digest != frame.decoded_input_sha256:
+        raise IndexingError("INDEX_FRAME_DIGEST_MISMATCH")
+
+
+def _authorized_batch_size(video_store, execution_owner, client, batch_size, job):
+    if video_store.identity.generation["qualification_mode"] != "SYNTHETIC":
+        from .personal_production import production_release, validate_identity
+        validate_identity(video_store.identity)
+        if (type(execution_owner) is not LiveIndexExecution or type(client) is not PersonalModelExecutionClient
+                or client._release != production_release()):
+            raise IndexingError("INDEX_PRODUCTION_OWNER_REQUIRED")
+        batch_size = 1
+    elif getattr(getattr(client, "_release", None), "production_images", False):
+        raise IndexingError("INDEX_PROFILE_MISMATCH")
+    if isinstance(execution_owner, LiveIndexExecution) and (
+            execution_owner.client is not client or execution_owner.library_id != job.library_id):
+        raise IndexingError("JOB_CLIENT_BINDING_MISMATCH")
+    return batch_size
+
+
+def _validate_index_inputs(inventory_root, inventory, batch_size, units):
+    if (type(inventory_root) is not InventoryRoot or type(inventory) is not InventorySnapshot
+            or inventory_root.library_id != inventory.library_id):
+        raise IndexingError("INVENTORY_ROOT_OR_SNAPSHOT_INVALID")
+    if type(batch_size) is not int or not 1 <= batch_size <= MAX_INDEX_WINDOWS_PER_BATCH:
+        raise IndexingError("INDEX_BATCH_SIZE_INVALID")
+    if not units or any(type(unit) is not VideoWindowUnit for unit in units):
+        raise IndexingError("INDEX_WINDOW_UNITS_REQUIRED")
+
+
+def _check_cancellation(cancellation_requested: Callable[[], bool], code: str) -> None:
+    if cancellation_requested():
+        raise IndexingCancelled(code)
+
+
+def execute_video_index_job(
+    *,
+    inventory_root: InventoryRoot,
+    inventory: InventorySnapshot,
+    job_store: JobStore,
+    job_id: str,
+    execution_owner: ExecutionOwner,
+    video_store: VideoStore,
+    units: Sequence[VideoWindowUnit],
+    client: PersonalModelExecutionClient,
+    batch_size: int = MAX_INDEX_WINDOWS_PER_BATCH,
+    prior_generation: str | None = None,
+    cancellation_requested: Callable[[], bool] = lambda: False,
+) -> JobRecord:
+    """Embed and persist declared source windows with revalidation and checkpoints.
+
+    Each shared-owner request contains at most four windows and at most sixteen
+    encoded frames per window (enforced by the IPC contract). A batch returns
+    before another begins, allowing the Controller's round-robin scheduler to
+    admit interactive search between indexing batches.
+    """
+    _validate_index_inputs(inventory_root, inventory, batch_size, units)
+    job = _confirmed_job(job_store, job_id, execution_owner)
+    if job.library_id != inventory.library_id or job.total_units != len(units):
+        raise IndexingError("JOB_INVENTORY_BINDING_MISMATCH")
+
+    batch_size = _authorized_batch_size(video_store, execution_owner, client, batch_size, job)
+    ordered_fingerprints, units_by_fingerprint, stat_by_path, batch_size = _prepare_index_units(inventory, inventory_root, video_store, units, batch_size)
+    if set(job_store.declared_unit_ids(job_id)) != set(units_by_fingerprint):
+        raise IndexingError("JOB_DECLARED_UNITS_MISMATCH")
+
+    references, remaining = _recover_pending_units(video_store, job_store, job_id, units_by_fingerprint, ordered_fingerprints, inventory_root, stat_by_path)
 
     reusable = {}
     if prior_generation is not None:
@@ -230,78 +342,28 @@ def execute_video_index_job(
         reusable = reusable_windows(video_store.paths.root.parents[2], job.library_id, job_store,
                                     video_store.identity, prior_generation)
     for offset in range(0, len(remaining), batch_size):
-        if cancellation_requested():
-            raise IndexingCancelled("INDEX_JOB_CANCELLED_AT_BATCH_BOUNDARY")
+        _check_cancellation(cancellation_requested, "INDEX_JOB_CANCELLED_AT_BATCH_BOUNDARY")
         batch = remaining[offset:offset + batch_size]
-        for unit in batch:
-            verify_source_stat(
-                inventory_root,
-                unit.entry,
-                expected_stat=stat_by_path.get(unit.entry.relative_path),
-            )
-        video_payloads = tuple(
-            tuple(frame_bytes(frame) for frame in unit.window.frames)
-            for unit in batch if unit.fingerprint not in reusable
-        )
+        video_payloads = _prepare_model_batch(batch, inventory_root, stat_by_path, reusable)
         _confirmed_job(job_store, job_id, execution_owner)
-        try:
-            fresh = client.embed_videos(video_payloads, timeout=120.0) if video_payloads else []
-            if len(fresh) != len(video_payloads):
-                raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
-            pending = iter(fresh)
-            vectors = [reusable[u.fingerprint] if u.fingerprint in reusable else next(pending)
-                       for u in batch]
-        except PersonalModelExecutionError as exc:
-            if job_store.get(job_id).state == "RUNNING":
-                if exc.code in {"QUEUE_FULL", "RELEASE_MISMATCH"}:
-                    job_store.transition(job_id, "FAILED", error_code=exc.code)
-                else:
-                    job_store.transition(job_id, "INTERRUPTED_UNCERTAIN")
-            raise
-        if cancellation_requested():
-            raise IndexingCancelled("INDEX_JOB_CANCELLED_AFTER_OWNER_RESPONSE")
+        vectors = _run_model_batch(client, video_payloads, reusable, batch, job_store, job_id)
+        _check_cancellation(cancellation_requested, "INDEX_JOB_CANCELLED_AFTER_OWNER_RESPONSE")
         if len(vectors) != len(batch):
             raise IndexingError("SHARED_OWNER_VIDEO_RESULT_COUNT_INVALID")
         for unit, vector in zip(batch, vectors, strict=True):
-            if cancellation_requested():
-                raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_WINDOW_COMMIT")
+            _check_cancellation(cancellation_requested, "INDEX_JOB_CANCELLED_BEFORE_WINDOW_COMMIT")
             verify_source_stat(
                 inventory_root,
                 unit.entry,
                 expected_stat=stat_by_path.get(unit.entry.relative_path),
             )
             _confirmed_job(job_store, job_id, execution_owner)
-            append_video_window(
-                video_store,
-                unit.window,
-                _unit_receipt(unit),
-                unit.occurrence_bindings,
-                np.asarray(vector, dtype=np.float32),
-            )
-            job_store.checkpoint(
-                job_id,
-                unit.fingerprint,
-                artifact_ref=references[unit.fingerprint],
-            )
-            committed.add(unit.fingerprint)
+            _commit_window(video_store, unit, vector, job_store, job_id, references)
 
-    job = job_store.get(job_id)
-    if job.completed_units != job.total_units:
-        raise IndexingError("INDEX_JOB_CHECKPOINTS_INCOMPLETE")
-    preseal_verified: set[str] = set()
-    for unit in units:
-        if unit.entry.occurrence_id not in preseal_verified:
-            verify_source_revision(inventory_root, unit.entry)
-            preseal_verified.add(unit.entry.occurrence_id)
-        else:
-            verify_source_stat(
-                inventory_root,
-                unit.entry,
-                expected_stat=stat_by_path.get(unit.entry.relative_path),
-            )
+
+    job = _verify_preseal_sources(job_store, job_id, units, inventory_root, stat_by_path)
     _confirmed_job(job_store, job_id, execution_owner)
-    if cancellation_requested():
-        raise IndexingCancelled("INDEX_JOB_CANCELLED_BEFORE_FINALIZATION")
+    _check_cancellation(cancellation_requested, "INDEX_JOB_CANCELLED_BEFORE_FINALIZATION")
     begin_video_finalization(video_store)
     return job
 

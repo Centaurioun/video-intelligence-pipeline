@@ -535,17 +535,16 @@ def inspect_personal_frame_evidence(
     selected = ordered[:int(validated["max_frames"])]
     preview_service = view.preview_service or PersonalPreviewService(view.state, service=view)
     ctx = _FrameLookupContext(library_id, manifest.sha256, str(validated["profile"]))
-    if validated["motion_offset_ms"] is not None:
+    motion_requested = validated["motion_offset_ms"] is not None
+    if (motion_requested or generation) and len(candidates) != 1:
+        return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
+    if motion_requested:
         from .personal_motion import motion_samples
-        if len(candidates) != 1:
-            return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
         try:
             frames, images = motion_samples(preview_service, ctx, candidates[0], validated)
         except (OSError, ValueError, subprocess.SubprocessError):
             return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
     elif generation:
-        if len(candidates) != 1:
-            return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
         peers = _collect_matching_windows(identity, snapshot, _SourceSelector(
             selector.source_ref, selector.source_sha256, None))
         frames, images = _context_samples(preview_service, ctx, candidates[0], peers)

@@ -129,6 +129,27 @@ def _resolve_authoritative_point(
     )
 
 
+def _match_video_window(snapshot, cand):
+    matched_win = None
+    for w in snapshot.records:
+        if w.metadata.get("window_fingerprint") == cand.window_fingerprint:
+            matched_win = w
+            break
+    if matched_win is None:
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    meta = matched_win.metadata
+    if (
+        meta.get("source_sha256") != cand.source_sha256
+        or meta.get("stream_index") != cand.selected_stream_index
+        or meta.get("start_pts") != cand.start_pts
+        or meta.get("end_pts_exclusive") != cand.end_pts_exclusive
+        or meta.get("timebase_num") != cand.timebase.num
+        or meta.get("timebase_den") != cand.timebase.den
+    ):
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    return matched_win
+
+
 def _resolve_authoritative_video_window(
     cand: VideoWindowCandidateIdentity,
     index_context: TrustedIndexContext,
@@ -165,23 +186,7 @@ def _resolve_authoritative_video_window(
     ):
         raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
 
-    matched_win = None
-    for w in snapshot.records:
-        if w.metadata.get("window_fingerprint") == cand.window_fingerprint:
-            matched_win = w
-            break
-    if matched_win is None:
-        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
-    meta = matched_win.metadata
-    if (
-        meta.get("source_sha256") != cand.source_sha256
-        or meta.get("stream_index") != cand.selected_stream_index
-        or meta.get("start_pts") != cand.start_pts
-        or meta.get("end_pts_exclusive") != cand.end_pts_exclusive
-        or meta.get("timebase_num") != cand.timebase.num
-        or meta.get("timebase_den") != cand.timebase.den
-    ):
-        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    matched_win = _match_video_window(snapshot, cand)
 
     auth_source_rev: str | None = None
     for occ in matched_win.occurrence_bindings:
@@ -211,6 +216,19 @@ def _resolve_candidate(
     raise TypeError("CANDIDATE_IDENTITY_UNVERIFIED")
 
 
+def _append_verified_bindings(manifest, resolved, matched):
+    for binding in manifest.bindings:
+        try:
+            verify_temporal_attribution(
+                resolved.identity,
+                binding,
+                expected_source_revision_id=resolved.authoritative_source_revision_id,
+            )
+        except ValueError:
+            continue
+        matched.append((binding, manifest.manifest_sha256))
+
+
 def _select_matching_bindings(
     resolved: ResolvedCandidate,
     manifests: Sequence[NativePtsFrameBindingManifest],
@@ -219,16 +237,7 @@ def _select_matching_bindings(
     for manifest in manifests:
         if manifest.generation_id != resolved.identity.generation_id:
             continue
-        for binding in manifest.bindings:
-            try:
-                verify_temporal_attribution(
-                    resolved.identity,
-                    binding,
-                    expected_source_revision_id=resolved.authoritative_source_revision_id,
-                )
-            except ValueError:
-                continue
-            matched.append((binding, manifest.manifest_sha256))
+        _append_verified_bindings(manifest, resolved, matched)
     return matched
 
 
@@ -253,6 +262,47 @@ def _verify_image_bytes(
         raise ValueError("VISUAL_EVIDENCE_IMAGE_MISMATCH") from exc
     if actual_mime != expected_mime or actual_w != expected_width or actual_h != expected_height:
         raise ValueError("VISUAL_EVIDENCE_IMAGE_MISMATCH")
+
+
+def _matches_history(hist, resolved, cand):
+    if isinstance(cand, PointCandidateIdentity):
+        matches_full = (
+            hist.get("generation_id") == cand.generation_id
+            and hist.get("semantic_space_id") == cand.semantic_space_id
+            and hist.get("point_key") == cand.point_key
+            and hist.get("source_revision_id") == resolved.authoritative_source_revision_id
+            and hist.get("occurrence_id") == resolved.authoritative_occurrence_id
+            and hist.get("selected_stream_index") == cand.selected_stream_index
+            and hist.get("source_sample_pts") == cand.source_sample_pts
+            and hist.get("timebase_num") == cand.timebase.num
+            and hist.get("timebase_den") == cand.timebase.den
+        )
+    else:
+        occ_match = _matches_occurrence(hist, resolved)
+        matches_full = (
+            hist.get("generation_id") == cand.generation_id
+            and hist.get("index_revision_id") == cand.revision_id
+            and hist.get("video_space_id") == cand.video_space_id
+            and hist.get("profile_fingerprint") == cand.profile_fingerprint
+            and hist.get("window_fingerprint") == cand.window_fingerprint
+            and occ_match
+        )
+    return matches_full
+
+
+def _matches_occurrence(hist, resolved):
+    occ_match = (
+        hist.get("source_revision_id") == resolved.authoritative_source_revision_id
+        and hist.get("occurrence_id") == resolved.authoritative_occurrence_id
+    )
+    if not occ_match and isinstance(hist.get("occurrence_bindings"), (list, tuple)):
+        occ_match = any(
+            isinstance(b, Mapping)
+            and b.get("occurrence_id") == resolved.authoritative_occurrence_id
+            and b.get("source_revision_id") == resolved.authoritative_source_revision_id
+            for b in hist["occurrence_bindings"]
+        )
+    return occ_match
 
 
 def _retrieval_evidence_block(
@@ -283,38 +333,7 @@ def _retrieval_evidence_block(
             False,
         )
     if hist is not None:
-        if isinstance(cand, PointCandidateIdentity):
-            matches_full = (
-                hist.get("generation_id") == cand.generation_id
-                and hist.get("semantic_space_id") == cand.semantic_space_id
-                and hist.get("point_key") == cand.point_key
-                and hist.get("source_revision_id") == resolved.authoritative_source_revision_id
-                and hist.get("occurrence_id") == resolved.authoritative_occurrence_id
-                and hist.get("selected_stream_index") == cand.selected_stream_index
-                and hist.get("source_sample_pts") == cand.source_sample_pts
-                and hist.get("timebase_num") == cand.timebase.num
-                and hist.get("timebase_den") == cand.timebase.den
-            )
-        else:
-            occ_match = (
-                hist.get("source_revision_id") == resolved.authoritative_source_revision_id
-                and hist.get("occurrence_id") == resolved.authoritative_occurrence_id
-            )
-            if not occ_match and isinstance(hist.get("occurrence_bindings"), (list, tuple)):
-                occ_match = any(
-                    isinstance(b, Mapping)
-                    and b.get("occurrence_id") == resolved.authoritative_occurrence_id
-                    and b.get("source_revision_id") == resolved.authoritative_source_revision_id
-                    for b in hist["occurrence_bindings"]
-                )
-            matches_full = (
-                hist.get("generation_id") == cand.generation_id
-                and hist.get("index_revision_id") == cand.revision_id
-                and hist.get("video_space_id") == cand.video_space_id
-                and hist.get("profile_fingerprint") == cand.profile_fingerprint
-                and hist.get("window_fingerprint") == cand.window_fingerprint
-                and occ_match
-            )
+        matches_full = _matches_history(hist, resolved, cand)
         if matches_full:
             return (
                 {
@@ -389,6 +408,138 @@ def _source_attribution_block(resolved: ResolvedCandidate) -> dict[str, Any]:
     }
 
 
+def _enforce_bundle_size(metadata_payload, active_budget, accountant):
+    for _ in range(3):
+        meta_len = len(json.dumps(metadata_payload, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+        if metadata_payload["budget"]["observed_metadata_bytes"] == meta_len:
+            break
+        metadata_payload["budget"]["observed_metadata_bytes"] = meta_len
+    meta_len = len(json.dumps(metadata_payload, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    if meta_len > active_budget.max_metadata_bytes:
+        raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+    if meta_len + accountant.observed_base64_bytes > active_budget.max_serialized_response_bytes:
+        raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+
+
+def _append_bound_frames(matched_bindings, accountant, disclosure, request, artifact_root, image_bytes_out, visual_artifacts, abstention_reasons):
+    accountant.reserve_frames(candidate_frames=len(matched_bindings))
+    for binding, manifest_sha in matched_bindings:
+        if not disclosure.allows_image_bytes or not request.include_images:
+            _append_undelivered_frame(binding, manifest_sha, disclosure, abstention_reasons, visual_artifacts)
+            continue
+
+        _deliver_frame(artifact_root, binding, manifest_sha, accountant, image_bytes_out, visual_artifacts)
+
+
+def _append_unbound_frame(visual_artifacts, abstention_reasons):
+    abstention_reasons.append("CANDIDATE_NATIVE_FRAME_UNBOUND")
+    visual_artifacts.append(
+        {
+            "artifact_id": None,
+            "evidence_scope": "CANDIDATE_BOUND_NATIVE_PTS",
+            "availability": "UNAVAILABLE",
+            "evidence_class": None,
+            "observation_status": "NOT_OBSERVED",
+            "timing_basis": "SOURCE_NATIVE_PTS",
+            "frame_count": 0,
+            "abstention_reasons": ["CANDIDATE_NATIVE_FRAME_UNBOUND"],
+        }
+    )
+
+
+def _append_undelivered_frame(binding, manifest_sha, disclosure, abstention_reasons, visual_artifacts):
+    if not disclosure.allows_image_bytes:
+        abstention_reasons.append("DISCLOSURE_NOT_AUTHORIZED")
+    visual_artifacts.append(
+        {
+            "artifact_id": binding.binding_id,
+            "binding_manifest_sha256": manifest_sha,
+            "evidence_scope": "CANDIDATE_BOUND_NATIVE_PTS",
+            "availability": "REDACTED" if not disclosure.allows_image_bytes else "METADATA_ONLY",
+            "evidence_class": None,
+            "observation_status": "NOT_OBSERVED",
+            "timing_basis": "SOURCE_NATIVE_PTS",
+            "frame_count": 1,
+            "sample_pts": binding.sample_pts,
+            "timebase_num": binding.timebase.num,
+            "timebase_den": binding.timebase.den,
+            "configuration_digest": binding.configuration_digest,
+            "expected_artifact_sha256": binding.artifact_sha256,
+            "mime_type": binding.mime_type,
+            "width": binding.width,
+            "height": binding.height,
+        }
+    )
+
+
+def _deliver_frame(artifact_root, binding, manifest_sha, accountant, image_bytes_out, visual_artifacts):
+    if artifact_root is None:
+        raise ValueError("VISUAL_EVIDENCE_ARTIFACT_ROOT_REQUIRED")
+
+    raw_bytes, measured_size = read_regular_file_bounded_nofollow(
+        Path(artifact_root) / binding.relative_path,
+        allowed_root=Path(artifact_root),
+        max_bytes=accountant.remaining_raw_allowance(),
+        pre_read_validator=accountant.check_pre_read_bytes,
+    )
+    actual_sha = hashlib.sha256(raw_bytes).hexdigest()
+    if actual_sha != binding.artifact_sha256:
+        raise ValueError("VISUAL_EVIDENCE_DIGEST_MISMATCH")
+    _verify_image_bytes(
+        raw_bytes,
+        expected_mime=binding.mime_type,
+        expected_width=binding.width,
+        expected_height=binding.height,
+    )
+    accountant.reserve_artifact_bytes(measured_size)
+    accountant.verified_frames += 1
+    accountant.delivered_frames += 1
+    img_idx = len(image_bytes_out)
+    image_bytes_out.append(raw_bytes)
+    visual_artifacts.append(
+        {
+            "artifact_id": binding.binding_id,
+            "binding_manifest_sha256": manifest_sha,
+            "evidence_scope": "CANDIDATE_BOUND_NATIVE_PTS",
+            "availability": "AVAILABLE",
+            "evidence_class": "MEASURED",
+            "observation_status": "NOT_OBSERVED",
+            "timing_basis": "SOURCE_NATIVE_PTS",
+            "frame_count": 1,
+            "sample_pts": binding.sample_pts,
+            "timebase_num": binding.timebase.num,
+            "timebase_den": binding.timebase.den,
+            "configuration_digest": binding.configuration_digest,
+            "artifact_sha256": actual_sha,
+            "mime_type": binding.mime_type,
+            "width": binding.width,
+            "height": binding.height,
+            "byte_size": measured_size,
+            "image_ref": f"image_content[{img_idx}]",
+        }
+    )
+
+
+def _check_synthetic_disclosures(disclosure, resolved_candidates, artifact_root):
+    if disclosure.scope == DisclosureScope.SYNTHETIC_LOCAL_TEST_CLIENT:
+        for resolved in resolved_candidates:
+            disclosure.require_synthetic_image_disclosure(
+                generation_id=resolved.identity.generation_id,
+                coordinate_domain=resolved.trusted_coordinate_domain,
+                artifact_root=artifact_root,
+            )
+
+
+def _binding_manifests(binding_manifest):
+    if binding_manifest is None:
+        manifests: tuple[NativePtsFrameBindingManifest, ...] = ()
+    elif isinstance(binding_manifest, NativePtsFrameBindingManifest):
+        manifests = (binding_manifest,)
+    else:
+        manifests = tuple(binding_manifest)
+    return manifests
+
+
 def inspect_visual_evidence(
     request: VisualEvidenceRequest,
     *,
@@ -412,22 +563,11 @@ def inspect_visual_evidence(
         cfg = preview_configuration(request.request_source_context_preview, 0)  # type: ignore[arg-type]
         accountant.reserve_frames(candidate_frames=int(cfg["sample_count"]))
 
-    if binding_manifest is None:
-        manifests: tuple[NativePtsFrameBindingManifest, ...] = ()
-    elif isinstance(binding_manifest, NativePtsFrameBindingManifest):
-        manifests = (binding_manifest,)
-    else:
-        manifests = tuple(binding_manifest)
+    manifests = _binding_manifests(binding_manifest)
 
     resolved_candidates = [_resolve_candidate(c, index_context) for c in request.candidates]
 
-    if disclosure.scope == DisclosureScope.SYNTHETIC_LOCAL_TEST_CLIENT:
-        for resolved in resolved_candidates:
-            disclosure.require_synthetic_image_disclosure(
-                generation_id=resolved.identity.generation_id,
-                coordinate_domain=resolved.trusted_coordinate_domain,
-                artifact_root=artifact_root,
-            )
+    _check_synthetic_disclosures(disclosure, resolved_candidates, artifact_root)
 
     items: list[dict[str, Any]] = []
     image_bytes_out: list[bytes] = []
@@ -442,92 +582,9 @@ def inspect_visual_evidence(
         abstention_reasons: list[str] = []
 
         if not matched_bindings:
-            abstention_reasons.append("CANDIDATE_NATIVE_FRAME_UNBOUND")
-            visual_artifacts.append(
-                {
-                    "artifact_id": None,
-                    "evidence_scope": "CANDIDATE_BOUND_NATIVE_PTS",
-                    "availability": "UNAVAILABLE",
-                    "evidence_class": None,
-                    "observation_status": "NOT_OBSERVED",
-                    "timing_basis": "SOURCE_NATIVE_PTS",
-                    "frame_count": 0,
-                    "abstention_reasons": ["CANDIDATE_NATIVE_FRAME_UNBOUND"],
-                }
-            )
+            _append_unbound_frame(visual_artifacts, abstention_reasons)
         else:
-            accountant.reserve_frames(candidate_frames=len(matched_bindings))
-            for binding, manifest_sha in matched_bindings:
-                if not disclosure.allows_image_bytes or not request.include_images:
-                    if not disclosure.allows_image_bytes:
-                        abstention_reasons.append("DISCLOSURE_NOT_AUTHORIZED")
-                    visual_artifacts.append(
-                        {
-                            "artifact_id": binding.binding_id,
-                            "binding_manifest_sha256": manifest_sha,
-                            "evidence_scope": "CANDIDATE_BOUND_NATIVE_PTS",
-                            "availability": "REDACTED" if not disclosure.allows_image_bytes else "METADATA_ONLY",
-                            "evidence_class": None,
-                            "observation_status": "NOT_OBSERVED",
-                            "timing_basis": "SOURCE_NATIVE_PTS",
-                            "frame_count": 1,
-                            "sample_pts": binding.sample_pts,
-                            "timebase_num": binding.timebase.num,
-                            "timebase_den": binding.timebase.den,
-                            "configuration_digest": binding.configuration_digest,
-                            "expected_artifact_sha256": binding.artifact_sha256,
-                            "mime_type": binding.mime_type,
-                            "width": binding.width,
-                            "height": binding.height,
-                        }
-                    )
-                    continue
-
-                if artifact_root is None:
-                    raise ValueError("VISUAL_EVIDENCE_ARTIFACT_ROOT_REQUIRED")
-
-                raw_bytes, measured_size = read_regular_file_bounded_nofollow(
-                    Path(artifact_root) / binding.relative_path,
-                    allowed_root=Path(artifact_root),
-                    max_bytes=accountant.remaining_raw_allowance(),
-                    pre_read_validator=accountant.check_pre_read_bytes,
-                )
-                actual_sha = hashlib.sha256(raw_bytes).hexdigest()
-                if actual_sha != binding.artifact_sha256:
-                    raise ValueError("VISUAL_EVIDENCE_DIGEST_MISMATCH")
-                _verify_image_bytes(
-                    raw_bytes,
-                    expected_mime=binding.mime_type,
-                    expected_width=binding.width,
-                    expected_height=binding.height,
-                )
-                accountant.reserve_artifact_bytes(measured_size)
-                accountant.verified_frames += 1
-                accountant.delivered_frames += 1
-                img_idx = len(image_bytes_out)
-                image_bytes_out.append(raw_bytes)
-                visual_artifacts.append(
-                    {
-                        "artifact_id": binding.binding_id,
-                        "binding_manifest_sha256": manifest_sha,
-                        "evidence_scope": "CANDIDATE_BOUND_NATIVE_PTS",
-                        "availability": "AVAILABLE",
-                        "evidence_class": "MEASURED",
-                        "observation_status": "NOT_OBSERVED",
-                        "timing_basis": "SOURCE_NATIVE_PTS",
-                        "frame_count": 1,
-                        "sample_pts": binding.sample_pts,
-                        "timebase_num": binding.timebase.num,
-                        "timebase_den": binding.timebase.den,
-                        "configuration_digest": binding.configuration_digest,
-                        "artifact_sha256": actual_sha,
-                        "mime_type": binding.mime_type,
-                        "width": binding.width,
-                        "height": binding.height,
-                        "byte_size": measured_size,
-                        "image_ref": f"image_content[{img_idx}]",
-                    }
-                )
+            _append_bound_frames(matched_bindings, accountant, disclosure, request, artifact_root, image_bytes_out, visual_artifacts, abstention_reasons)
 
         retrieval_ev, can_claim_match = _retrieval_evidence_block(resolved, session_retrieval_history)
         items.append(
@@ -576,17 +633,109 @@ def inspect_visual_evidence(
         },
         "items": items,
     }
-    for _ in range(3):
-        meta_len = len(json.dumps(metadata_payload, sort_keys=True, separators=(",", ":")).encode("utf-8"))
-        if metadata_payload["budget"]["observed_metadata_bytes"] == meta_len:
-            break
-        metadata_payload["budget"]["observed_metadata_bytes"] = meta_len
-    meta_len = len(json.dumps(metadata_payload, sort_keys=True, separators=(",", ":")).encode("utf-8"))
-    if meta_len > active_budget.max_metadata_bytes:
-        raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
-    if meta_len + accountant.observed_base64_bytes > active_budget.max_serialized_response_bytes:
-        raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+    _enforce_bundle_size(metadata_payload, active_budget, accountant)
     return metadata_payload, tuple(image_bytes_out)
+
+
+def _read_point_snapshot(pt_cfg):
+    from .lexical_sidecar import LexicalScope
+    from .point_metadata_snapshot import (
+        POINT_METADATA_SNAPSHOT_SCHEMA,
+        PointMetadataSnapshot,
+        PointMetadataSnapshotRecord,
+    )
+
+    snap_path = Path(pt_cfg["snapshot_path"])
+    snap_bytes, _ = read_regular_file_bounded_nofollow(
+        snap_path,
+        allowed_root=Path(pt_cfg.get("snapshot_allowed_root", snap_path.parent)),
+        max_bytes=2 * 1024 * 1024,
+    )
+    snap_data = json.loads(snap_bytes.decode("utf-8"))
+    if snap_data.get("schema_id") != POINT_METADATA_SNAPSHOT_SCHEMA:
+        raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
+    sc_data = snap_data["scope"]
+    snap_scope = LexicalScope(
+        generation_id=sc_data["generation_id"],
+        revision_id=sc_data["revision_id"],
+        representation=sc_data["representation"],
+        semantic_space_id=sc_data["semantic_space_id"],
+        runtime_identity=sc_data["runtime_identity"],
+    )
+    records = tuple(PointMetadataSnapshotRecord(**rec) for rec in snap_data["records"])
+    pt_snap = PointMetadataSnapshot(
+        schema_id=snap_data["schema_id"],
+        scope=snap_scope,
+        manifest_digest=snap_data["manifest_digest"],
+        expected_attestation_sha256=snap_data.get("expected_attestation_sha256"),
+        records=records,
+        snapshot_digest=snap_data["snapshot_digest"],
+        synthetic_qualification=snap_data.get("synthetic_qualification", "SYNTHETIC_QUALIFIED_V1"),
+    )
+    return pt_snap
+
+
+def _checked_point_spec(pt_cfg, pt_space, build_generation_spec):
+    schema_version = pt_cfg.get("generation_schema_version", 1)
+    provenance_version = pt_cfg.get("provenance_contract_version")
+    if type(schema_version) is not int or schema_version not in (1, 2):
+        raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+    if schema_version == 2:
+        if type(provenance_version) is not int or provenance_version != 1:
+            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+        if type(pt_cfg.get("expected_generation_id")) is not str:
+            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+    elif provenance_version is not None:
+        raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+    try:
+        pt_spec = build_generation_spec(
+            pt_space,
+            schema_version=schema_version,
+            provenance_contract_version=provenance_version,
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError("VISUAL_RAG_CONFIG_INVALID") from exc
+    expected_generation_id = pt_cfg.get("expected_generation_id")
+    if expected_generation_id is not None and expected_generation_id != pt_spec.generation_id:
+        raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+    return pt_spec
+
+
+def _load_binding_manifests(cfg):
+    manifests_list = []
+    for entry in cfg.get("binding_manifests", ()):
+        if not isinstance(entry, dict) or not entry.get("path") or not entry.get("expected_sha256"):
+            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+        m_path = Path(entry["path"])
+        manifests_list.append(
+            load_trusted_native_frame_binding_manifest(
+                m_path,
+                expected_manifest_sha256=str(entry["expected_sha256"]),
+                allowed_root=Path(entry["allowed_root"]) if entry.get("allowed_root") else m_path.parent,
+            )
+        )
+    return manifests_list
+
+
+def _configured_disclosure(cfg):
+    disc_raw = cfg.get("disclosure")
+    if not isinstance(disc_raw, dict):
+        raise ValueError("DISCLOSURE_NOT_AUTHORIZED")
+    scope_str = str(disc_raw.get("scope", "METADATA_ONLY"))
+    scope_map = {s.value: s for s in DisclosureScope}
+    if scope_str not in scope_map:
+        raise ValueError("DISCLOSURE_NOT_AUTHORIZED")
+    disclosure = ServerDisclosureContext(
+        scope=scope_map[scope_str],
+        authorized_synthetic_only=bool(disc_raw.get("authorized_synthetic_only", False)),
+        authorized_generation_ids=frozenset(str(x) for x in disc_raw.get("authorized_generation_ids", ())),
+        authorized_artifact_root=(
+            Path(disc_raw["authorized_artifact_root"])
+            if disc_raw.get("authorized_artifact_root") is not None
+            else None
+        ),
+    )
+    return disclosure
 
 
 def load_server_visual_rag_context(
@@ -608,39 +757,12 @@ def load_server_visual_rag_context(
     if not isinstance(cfg, dict):
         raise ValueError("VISUAL_RAG_CONFIG_INVALID")
 
-    disc_raw = cfg.get("disclosure")
-    if not isinstance(disc_raw, dict):
-        raise ValueError("DISCLOSURE_NOT_AUTHORIZED")
-    scope_str = str(disc_raw.get("scope", "METADATA_ONLY"))
-    scope_map = {s.value: s for s in DisclosureScope}
-    if scope_str not in scope_map:
-        raise ValueError("DISCLOSURE_NOT_AUTHORIZED")
-    disclosure = ServerDisclosureContext(
-        scope=scope_map[scope_str],
-        authorized_synthetic_only=bool(disc_raw.get("authorized_synthetic_only", False)),
-        authorized_generation_ids=frozenset(str(x) for x in disc_raw.get("authorized_generation_ids", ())),
-        authorized_artifact_root=(
-            Path(disc_raw["authorized_artifact_root"])
-            if disc_raw.get("authorized_artifact_root") is not None
-            else None
-        ),
-    )
+    disclosure = _configured_disclosure(cfg)
 
     artifact_root_raw = cfg.get("artifact_root")
     artifact_root = Path(artifact_root_raw) if artifact_root_raw is not None else None
 
-    manifests_list = []
-    for entry in cfg.get("binding_manifests", ()):
-        if not isinstance(entry, dict) or not entry.get("path") or not entry.get("expected_sha256"):
-            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
-        m_path = Path(entry["path"])
-        manifests_list.append(
-            load_trusted_native_frame_binding_manifest(
-                m_path,
-                expected_manifest_sha256=str(entry["expected_sha256"]),
-                allowed_root=Path(entry["allowed_root"]) if entry.get("allowed_root") else m_path.parent,
-            )
-        )
+    manifests_list = _load_binding_manifests(cfg)
 
     pt_cfg = cfg.get("point_index")
     pt_index_root: Path | None = None
@@ -655,12 +777,6 @@ def load_server_visual_rag_context(
     pt_runtime_id: str | None = None
 
     if isinstance(pt_cfg, dict):
-        from .lexical_sidecar import LexicalScope
-        from .point_metadata_snapshot import (
-            POINT_METADATA_SNAPSHOT_SCHEMA,
-            PointMetadataSnapshot,
-            PointMetadataSnapshotRecord,
-        )
         from .semantic_index import SemanticSpace
         from persistent_local_index.model_space import build_generation_spec
         from .source_adapter import load_multi_source_manifest
@@ -669,59 +785,12 @@ def load_server_visual_rag_context(
         space_raw = dict(pt_cfg["semantic_space"])
         space_raw["embedding_dim"] = int(space_raw["embedding_dim"])
         pt_space = SemanticSpace(**space_raw)
-        schema_version = pt_cfg.get("generation_schema_version", 1)
-        provenance_version = pt_cfg.get("provenance_contract_version")
-        if type(schema_version) is not int or schema_version not in (1, 2):
-            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
-        if schema_version == 2:
-            if type(provenance_version) is not int or provenance_version != 1:
-                raise ValueError("VISUAL_RAG_CONFIG_INVALID")
-            if type(pt_cfg.get("expected_generation_id")) is not str:
-                raise ValueError("VISUAL_RAG_CONFIG_INVALID")
-        elif provenance_version is not None:
-            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
-        try:
-            pt_spec = build_generation_spec(
-                pt_space,
-                schema_version=schema_version,
-                provenance_contract_version=provenance_version,
-            )
-        except (TypeError, ValueError) as exc:
-            raise ValueError("VISUAL_RAG_CONFIG_INVALID") from exc
-        expected_generation_id = pt_cfg.get("expected_generation_id")
-        if expected_generation_id is not None and expected_generation_id != pt_spec.generation_id:
-            raise ValueError("VISUAL_RAG_CONFIG_INVALID")
+        pt_spec = _checked_point_spec(pt_cfg, pt_space, build_generation_spec)
         pt_manifest = load_multi_source_manifest(
             Path(pt_cfg["manifest_path"]),
             allowed_root=Path(pt_cfg.get("manifest_allowed_root", Path(pt_cfg["manifest_path"]).parent)),
         )
-        snap_path = Path(pt_cfg["snapshot_path"])
-        snap_bytes, _ = read_regular_file_bounded_nofollow(
-            snap_path,
-            allowed_root=Path(pt_cfg.get("snapshot_allowed_root", snap_path.parent)),
-            max_bytes=2 * 1024 * 1024,
-        )
-        snap_data = json.loads(snap_bytes.decode("utf-8"))
-        if snap_data.get("schema_id") != POINT_METADATA_SNAPSHOT_SCHEMA:
-            raise ValueError("POINT_METADATA_SNAPSHOT_SCHEMA_UNSUPPORTED")
-        sc_data = snap_data["scope"]
-        snap_scope = LexicalScope(
-            generation_id=sc_data["generation_id"],
-            revision_id=sc_data["revision_id"],
-            representation=sc_data["representation"],
-            semantic_space_id=sc_data["semantic_space_id"],
-            runtime_identity=sc_data["runtime_identity"],
-        )
-        records = tuple(PointMetadataSnapshotRecord(**rec) for rec in snap_data["records"])
-        pt_snap = PointMetadataSnapshot(
-            schema_id=snap_data["schema_id"],
-            scope=snap_scope,
-            manifest_digest=snap_data["manifest_digest"],
-            expected_attestation_sha256=snap_data.get("expected_attestation_sha256"),
-            records=records,
-            snapshot_digest=snap_data["snapshot_digest"],
-            synthetic_qualification=snap_data.get("synthetic_qualification", "SYNTHETIC_QUALIFIED_V1"),
-        )
+        pt_snap = _read_point_snapshot(pt_cfg)
         pt_snap_sha = str(pt_cfg["expected_snapshot_sha256"])
         pt_src_manifests = tuple(Path(p) for p in pt_cfg.get("source_manifest_paths", ()))
         if pt_cfg.get("allowed_inventory_root") is not None:
