@@ -55,18 +55,22 @@ def observed_pilot_artifact_identities(
     }
 
 
+def _validate_json_mapping(value):
+    if any(type(key) is not str for key in value):
+        raise ValueError("JSON_OBJECT_KEYS_MUST_BE_STRINGS")
+    for item in value.values():
+        _validate_json_value(item)
+
+
 def _validate_json_value(value: object) -> None:
     if value is None or type(value) in (str, bool, int):
         return
+    if type(value) is float and not math.isfinite(value):
+        raise ValueError("NONFINITE_JSON_NUMBER")
     if type(value) is float:
-        if not math.isfinite(value):
-            raise ValueError("NONFINITE_JSON_NUMBER")
         return
     if isinstance(value, Mapping):
-        if any(type(key) is not str for key in value):
-            raise ValueError("JSON_OBJECT_KEYS_MUST_BE_STRINGS")
-        for item in value.values():
-            _validate_json_value(item)
+        _validate_json_mapping(value)
         return
     if type(value) in (list, tuple):
         for item in value:
@@ -160,8 +164,6 @@ import tempfile
 import numpy as np
 import fcntl
 from contextlib import contextmanager
-from contextlib import contextmanager
-from dataclasses import field
 from typing import TYPE_CHECKING, Iterator, Sequence
 
 if TYPE_CHECKING:
@@ -411,6 +413,105 @@ def _canonical_array(value: Sequence[Mapping[str, object]], fields: Sequence[str
     return result
 
 
+def _check_window_policy(window, policy, seen_fingerprints):
+    if window["window_fingerprint"] in seen_fingerprints:
+        raise ValueError("EXPECTED_WINDOW_FINGERPRINT_DUPLICATE")
+    seen_fingerprints.add(window["window_fingerprint"])
+    if (window["construction_id"] != policy["window_construction_id"]
+            or window["sampling_policy_id"] != policy["sampling_policy_id"]
+            or window["sampling_policy_version"] != policy["sampling_policy_version"]
+            or type(window["sampling_policy_version"]) is not int):
+        raise ValueError("EXPECTED_POLICY_VERSION_MISMATCH")
+
+
+def _index_inventory(inventory):
+    by_occurrence: dict[str, dict[str, object]] = {}
+    for entry in inventory:
+        _check_inventory_entry(entry)
+        if entry["occurrence_id"] in by_occurrence:
+            raise ValueError("DECLARED_OCCURRENCE_DUPLICATE")
+        by_occurrence[entry["occurrence_id"]] = entry
+    return by_occurrence
+
+
+def _check_inventory_entry(entry):
+    for key in ("occurrence_id", "source_revision_id", "authorization_ref"):
+        if type(entry[key]) is not str or not entry[key]:
+            raise ValueError(f"INVENTORY_{key.upper()}_INVALID")
+    _require_digest(entry["source_sha256"], "INVENTORY_SOURCE_SHA256")
+
+
+def _check_video_space(space):
+    for key in ("model_identity", "processor_identity", "encoder_contract_id"):
+        if type(space[key]) is not str or not space[key]:
+            raise ValueError(f"{key.upper()}_REQUIRED")
+    if space["d01_fingerprint"] != "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176":
+        raise ValueError("D01_FINGERPRINT_MISMATCH")
+    _require_i64(space["dimension"], "VECTOR_DIMENSION", minimum=1)
+    if space["dtype"] != "<f4" or type(space["normalization_tolerance"]) is not float or space["normalization_tolerance"] != 1e-6:
+        raise ValueError("VIDEO_VECTOR_CONTRACT_INVALID")
+
+
+def _check_video_policy(policy):
+    for key, value in policy.items():
+        if key == "sampling_policy_version":
+            _require_i64(value, "POLICY_SAMPLING_VERSION", minimum=1)
+        elif type(value) is not str or not value:
+            raise ValueError(f"VIDEO_POLICY_{key.upper()}_INVALID")
+
+
+def _bind_expected_occurrences(window, by_occurrence, seen_occurrences):
+    bindings = window["occurrence_bindings"]
+    if not isinstance(bindings, (list, tuple)) or not bindings:
+        raise ValueError("EXPECTED_WINDOW_REQUIRES_OCCURRENCE")
+    seen_in_window: set[str] = set()
+    for raw_binding in bindings:
+        occurrence_id = _validated_occurrence(raw_binding, by_occurrence, window, seen_in_window)
+        seen_in_window.add(occurrence_id)
+        seen_occurrences.add(occurrence_id)
+    ordered_bindings = tuple(sorted((dict(b) for b in bindings), key=lambda b: b["occurrence_id"]))
+    window["occurrence_bindings"] = ordered_bindings
+
+
+def _validated_occurrence(raw_binding, by_occurrence, window, seen_in_window):
+    binding = _exact_object(raw_binding, _BINDING_FIELDS, "EXPECTED_BINDING")
+    occurrence_id = binding["occurrence_id"]
+    inventory_entry = by_occurrence.get(occurrence_id) if type(occurrence_id) is str else None
+    if inventory_entry is None or occurrence_id in seen_in_window:
+        raise ValueError("EXPECTED_OCCURRENCE_UNKNOWN_OR_DUPLICATE")
+    if (binding["source_revision_id"] != inventory_entry["source_revision_id"]
+            or binding["authorization_ref"] != inventory_entry["authorization_ref"]
+            or inventory_entry["source_sha256"] != window["source_sha256"]):
+        raise ValueError("EXPECTED_OCCURRENCE_AUTHORIZATION_MISMATCH")
+    expected_temporal = temporal_binding_sha256(
+        window_fingerprint=window["window_fingerprint"],
+        occurrence_id=occurrence_id,
+        source_revision_id=binding["source_revision_id"],
+        source_sha256=window["source_sha256"],
+        authorization_ref=binding["authorization_ref"],
+        stream_index=window["stream_index"],
+        start_pts=window["start_pts"],
+        end_pts_exclusive=window["end_pts_exclusive"],
+        timebase_num=window["timebase_num"],
+        timebase_den=window["timebase_den"],
+    )
+    if binding["temporal_binding_sha256"] != expected_temporal:
+        raise ValueError("TEMPORAL_BINDING_MISMATCH")
+    return occurrence_id
+
+
+def _validate_window_coordinates(window):
+    for key in ("window_fingerprint", "source_sha256"):
+        _require_digest(window[key], f"EXPECTED_{key.upper()}")
+    for key in ("stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den", "sampling_policy_version"):
+        _require_i64(window[key], f"EXPECTED_{key.upper()}", minimum=0 if key == "stream_index" else (_I64_MIN if key in ("start_pts", "end_pts_exclusive") else 1))
+    if window["end_pts_exclusive"] <= window["start_pts"]:
+        raise ValueError("EXPECTED_WINDOW_INTERVAL_INVALID")
+    for key in ("construction_id", "sampling_policy_id"):
+        if type(window[key]) is not str or not window[key]:
+            raise ValueError(f"EXPECTED_{key.upper()}_INVALID")
+
+
 def _validated_inputs(spec: VideoBuildSpec) -> tuple[dict[str, object], dict[str, object], tuple[dict[str, object], ...], tuple[dict[str, object], ...], int]:
     if type(spec.qualification_mode) is not str or spec.qualification_mode not in {"SYNTHETIC", "REAL_EG2", "PERSONAL_LOCAL"}:
         raise ValueError("QUALIFICATION_MODE_INVALID")
@@ -431,86 +532,21 @@ def _validated_inputs(spec: VideoBuildSpec) -> tuple[dict[str, object], dict[str
         raise ValueError("VIDEO_SPACE_SCHEMA_INVALID")
     if policy["schema_id"] != "vip07.video-policy.v1":
         raise ValueError("VIDEO_POLICY_SCHEMA_INVALID")
-    for key, value in policy.items():
-        if key == "sampling_policy_version":
-            _require_i64(value, "POLICY_SAMPLING_VERSION", minimum=1)
-        elif type(value) is not str or not value:
-            raise ValueError(f"VIDEO_POLICY_{key.upper()}_INVALID")
-    for key in ("model_identity", "processor_identity", "encoder_contract_id"):
-        if type(space[key]) is not str or not space[key]:
-            raise ValueError(f"{key.upper()}_REQUIRED")
-    if space["d01_fingerprint"] != "4342bac72a65554bc06abb8eda6e5200da3393dbd3fda6427669a7cb6f8b4176":
-        raise ValueError("D01_FINGERPRINT_MISMATCH")
-    _require_i64(space["dimension"], "VECTOR_DIMENSION", minimum=1)
-    if space["dtype"] != "<f4" or type(space["normalization_tolerance"]) is not float or space["normalization_tolerance"] != 1e-6:
-        raise ValueError("VIDEO_VECTOR_CONTRACT_INVALID")
+    _check_video_policy(policy)
+    _check_video_space(space)
     inventory = _canonical_array(spec.declared_inventory, _INVENTORY_FIELDS, "DECLARED_INVENTORY")
     expected = _canonical_array(
         _video_identity_expected_coverage(spec.expected_coverage),
         _EXPECTED_FIELDS,
         "EXPECTED_COVERAGE",
     )
-    by_occurrence: dict[str, dict[str, object]] = {}
-    for entry in inventory:
-        for key in ("occurrence_id", "source_revision_id", "authorization_ref"):
-            if type(entry[key]) is not str or not entry[key]:
-                raise ValueError(f"INVENTORY_{key.upper()}_INVALID")
-        _require_digest(entry["source_sha256"], "INVENTORY_SOURCE_SHA256")
-        if entry["occurrence_id"] in by_occurrence:
-            raise ValueError("DECLARED_OCCURRENCE_DUPLICATE")
-        by_occurrence[entry["occurrence_id"]] = entry
+    by_occurrence = _index_inventory(inventory)
     seen_occurrences: set[str] = set()
     seen_fingerprints: set[str] = set()
     for window in expected:
-        for key in ("window_fingerprint", "source_sha256"):
-            _require_digest(window[key], f"EXPECTED_{key.upper()}")
-        for key in ("stream_index", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den", "sampling_policy_version"):
-            _require_i64(window[key], f"EXPECTED_{key.upper()}", minimum=0 if key == "stream_index" else (_I64_MIN if key in ("start_pts", "end_pts_exclusive") else 1))
-        if window["end_pts_exclusive"] <= window["start_pts"]:
-            raise ValueError("EXPECTED_WINDOW_INTERVAL_INVALID")
-        for key in ("construction_id", "sampling_policy_id"):
-            if type(window[key]) is not str or not window[key]:
-                raise ValueError(f"EXPECTED_{key.upper()}_INVALID")
-        if window["window_fingerprint"] in seen_fingerprints:
-            raise ValueError("EXPECTED_WINDOW_FINGERPRINT_DUPLICATE")
-        seen_fingerprints.add(window["window_fingerprint"])
-        if (window["construction_id"] != policy["window_construction_id"]
-                or window["sampling_policy_id"] != policy["sampling_policy_id"]
-                or window["sampling_policy_version"] != policy["sampling_policy_version"]
-                or type(window["sampling_policy_version"]) is not int):
-            raise ValueError("EXPECTED_POLICY_VERSION_MISMATCH")
-        bindings = window["occurrence_bindings"]
-        if not isinstance(bindings, (list, tuple)) or not bindings:
-            raise ValueError("EXPECTED_WINDOW_REQUIRES_OCCURRENCE")
-        seen_in_window: set[str] = set()
-        for raw_binding in bindings:
-            binding = _exact_object(raw_binding, _BINDING_FIELDS, "EXPECTED_BINDING")
-            occurrence_id = binding["occurrence_id"]
-            inventory_entry = by_occurrence.get(occurrence_id) if type(occurrence_id) is str else None
-            if inventory_entry is None or occurrence_id in seen_in_window:
-                raise ValueError("EXPECTED_OCCURRENCE_UNKNOWN_OR_DUPLICATE")
-            if (binding["source_revision_id"] != inventory_entry["source_revision_id"]
-                    or binding["authorization_ref"] != inventory_entry["authorization_ref"]
-                    or inventory_entry["source_sha256"] != window["source_sha256"]):
-                raise ValueError("EXPECTED_OCCURRENCE_AUTHORIZATION_MISMATCH")
-            expected_temporal = temporal_binding_sha256(
-                window_fingerprint=window["window_fingerprint"],
-                occurrence_id=occurrence_id,
-                source_revision_id=binding["source_revision_id"],
-                source_sha256=window["source_sha256"],
-                authorization_ref=binding["authorization_ref"],
-                stream_index=window["stream_index"],
-                start_pts=window["start_pts"],
-                end_pts_exclusive=window["end_pts_exclusive"],
-                timebase_num=window["timebase_num"],
-                timebase_den=window["timebase_den"],
-            )
-            if binding["temporal_binding_sha256"] != expected_temporal:
-                raise ValueError("TEMPORAL_BINDING_MISMATCH")
-            seen_in_window.add(occurrence_id)
-            seen_occurrences.add(occurrence_id)
-        ordered_bindings = tuple(sorted((dict(b) for b in bindings), key=lambda b: b["occurrence_id"]))
-        window["occurrence_bindings"] = ordered_bindings
+        _validate_window_coordinates(window)
+        _check_window_policy(window, policy, seen_fingerprints)
+        _bind_expected_occurrences(window, by_occurrence, seen_occurrences)
     if seen_occurrences != set(by_occurrence):
         raise ValueError("DECLARED_OCCURRENCE_UNCOVERED")
     effective_schema_version = 2 if requested_schema_version == 2 or any(
@@ -728,6 +764,42 @@ def _initialize_video_db(conn: sqlite3.Connection, identity: VideoIdentity, spec
             outcome_ordinal += 1
 
 
+def _ensure_revision_tables(conn, create, identity):
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+    if not tables:
+        if not create:
+            raise ValueError("VIDEO_SCHEMA_MISSING")
+        _initialize_video_db(conn, identity, _spec_from_identity(identity))
+    else:
+        _validate_existing_schema(tables, conn, identity)
+
+
+def _validate_existing_schema(tables, conn, identity):
+    expected_tables = {"video_generation_state", "video_source_inventory", "video_expected_windows", "video_expected_occurrences", "video_execution_outcomes", "video_windows", "video_window_frames", "video_window_occurrences", "video_processor_receipts"}
+    if tables != expected_tables:
+        raise ValueError("VIDEO_SCHEMA_MISMATCH")
+    row = conn.execute("SELECT video_generation_id, video_revision_id, immutable_manifest_sha256 FROM video_generation_state WHERE singleton=1").fetchone()
+    if row is None or tuple(row) != (identity.video_generation_id, identity.video_revision_id, identity.immutable_manifest_sha256):
+        raise ValueError("VIDEO_DATABASE_IDENTITY_MISMATCH")
+
+
+def _prepare_revision_files(paths, identity):
+    if not paths.root.exists():
+        paths.root.mkdir(parents=True)
+        paths.staging.mkdir()
+        _write_new_file(paths.vectors, b"")
+        _write_new_file(paths.manifest, canonical_json_bytes(identity.manifest))
+    else:
+        _check_existing_revision(paths, identity)
+
+
+def _check_existing_revision(paths, identity):
+    if not paths.manifest.is_file() or not paths.database.is_file() or not paths.vectors.is_file():
+        raise ValueError("VIDEO_REVISION_INCOMPLETE")
+    if paths.manifest.read_bytes() != canonical_json_bytes(identity.manifest):
+        raise ValueError("VIDEO_MANIFEST_IDENTITY_MISMATCH")
+
+
 @contextmanager
 def open_video_revision(
     paths: VideoRevisionPaths, identity: VideoIdentity, *, create: bool, _allow_finalization: bool = False
@@ -747,30 +819,10 @@ def open_video_revision(
     with WriterLock(paths.lock) as lock:
         if paths.finalization_intent.exists() and not _allow_finalization:
             raise ValueError("VIDEO_FINALIZATION_ALREADY_STARTED")
-        if not paths.root.exists():
-            paths.root.mkdir(parents=True)
-            paths.staging.mkdir()
-            _write_new_file(paths.vectors, b"")
-            _write_new_file(paths.manifest, canonical_json_bytes(identity.manifest))
-        else:
-            if not paths.manifest.is_file() or not paths.database.is_file() or not paths.vectors.is_file():
-                raise ValueError("VIDEO_REVISION_INCOMPLETE")
-            if paths.manifest.read_bytes() != canonical_json_bytes(identity.manifest):
-                raise ValueError("VIDEO_MANIFEST_IDENTITY_MISMATCH")
+        _prepare_revision_files(paths, identity)
         conn = _connect_video_db(paths)
         try:
-            tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
-            if not tables:
-                if not create:
-                    raise ValueError("VIDEO_SCHEMA_MISSING")
-                _initialize_video_db(conn, identity, _spec_from_identity(identity))
-            else:
-                expected_tables = {"video_generation_state", "video_source_inventory", "video_expected_windows", "video_expected_occurrences", "video_execution_outcomes", "video_windows", "video_window_frames", "video_window_occurrences", "video_processor_receipts"}
-                if tables != expected_tables:
-                    raise ValueError("VIDEO_SCHEMA_MISMATCH")
-                row = conn.execute("SELECT video_generation_id, video_revision_id, immutable_manifest_sha256 FROM video_generation_state WHERE singleton=1").fetchone()
-                if row is None or tuple(row) != (identity.video_generation_id, identity.video_revision_id, identity.immutable_manifest_sha256):
-                    raise ValueError("VIDEO_DATABASE_IDENTITY_MISMATCH")
+            _ensure_revision_tables(conn, create, identity)
             store = VideoStore(paths, identity, conn, lock)
             try:
                 yield store
@@ -840,18 +892,19 @@ def _require_video_geometry(rows: int, size: int, width: int) -> None:
     require_committed_geometry(rows, size, width)
 
 
-def _snapshot_receipt(window: object, receipt: object) -> tuple[dict[str, object], bytes, str]:
-    from vip_fvs.eg2_runtime import (
-        OrderedVideoWindow, ProcessorReceipt, _validate_window, ordered_video_window_fingerprint,
-    )
+def _receipt_tensor_digests(receipt):
+    processor_digest = receipt.processor_tensor_sha256
+    model_digest = receipt.model_consumed_tensor_sha256
+    if receipt.evidence_scope == "preflight":
+        if processor_digest is not None or model_digest is not None:
+            raise ValueError("PREFLIGHT_RECEIPT_DIGESTS_MUST_BE_NULL")
+    else:
+        _require_digest(processor_digest, "PROCESSOR_TENSOR_SHA256")
+        _require_digest(model_digest, "MODEL_CONSUMED_TENSOR_SHA256")
+    return processor_digest, model_digest
 
-    if type(window) is not OrderedVideoWindow or type(receipt) is not ProcessorReceipt:
-        raise ValueError("VIDEO_WINDOW_AND_TYPED_RECEIPT_REQUIRED")
-    fingerprint = _validate_window(window)
-    if type(receipt.window_fingerprint) is not str or receipt.window_fingerprint != fingerprint:
-        raise ValueError("PROCESSOR_RECEIPT_WINDOW_MISMATCH")
-    if type(window.frames) is not tuple or not window.frames:
-        raise ValueError("VIDEO_WINDOW_FRAMES_INVALID")
+
+def _snapshot_frames(window):
     frame_ids: list[str] = []
     frame_digests: list[str] = []
     frames: list[dict[str, object]] = []
@@ -869,6 +922,22 @@ def _snapshot_receipt(window: object, receipt: object) -> tuple[dict[str, object
         frame_digests.append(digest)
         frames.append({"ordinal": ordinal, "frame_id": frame.frame_id, "pts": pts, "decoded_input_sha256": digest})
         previous_pts = pts
+    return frame_ids, frame_digests, frames
+
+
+def _snapshot_receipt(window: object, receipt: object) -> tuple[dict[str, object], bytes, str]:
+    from vip_fvs.eg2_runtime import (
+        OrderedVideoWindow, ProcessorReceipt, _validate_window, ordered_video_window_fingerprint,
+    )
+
+    if type(window) is not OrderedVideoWindow or type(receipt) is not ProcessorReceipt:
+        raise ValueError("VIDEO_WINDOW_AND_TYPED_RECEIPT_REQUIRED")
+    fingerprint = _validate_window(window)
+    if type(receipt.window_fingerprint) is not str or receipt.window_fingerprint != fingerprint:
+        raise ValueError("PROCESSOR_RECEIPT_WINDOW_MISMATCH")
+    if type(window.frames) is not tuple or not window.frames:
+        raise ValueError("VIDEO_WINDOW_FRAMES_INVALID")
+    frame_ids, frame_digests, frames = _snapshot_frames(window)
     if (type(receipt.frame_ids) is not tuple
             or any(type(value) is not str for value in receipt.frame_ids)
             or receipt.frame_ids != tuple(frame_ids)):
@@ -886,14 +955,7 @@ def _snapshot_receipt(window: object, receipt: object) -> tuple[dict[str, object
         raise ValueError("PROCESSOR_RECEIPT_OUTPUT_IDS_INVALID")
     if type(receipt.evidence_scope) is not str or receipt.evidence_scope not in ("preflight", "forward_bound"):
         raise ValueError("PROCESSOR_RECEIPT_SCOPE_INVALID")
-    processor_digest = receipt.processor_tensor_sha256
-    model_digest = receipt.model_consumed_tensor_sha256
-    if receipt.evidence_scope == "preflight":
-        if processor_digest is not None or model_digest is not None:
-            raise ValueError("PREFLIGHT_RECEIPT_DIGESTS_MUST_BE_NULL")
-    else:
-        _require_digest(processor_digest, "PROCESSOR_TENSOR_SHA256")
-        _require_digest(model_digest, "MODEL_CONSUMED_TENSOR_SHA256")
+    processor_digest, model_digest = _receipt_tensor_digests(receipt)
     obj = {
         "schema_id": "vip07.video-processor-receipt.v1",
         "window_fingerprint": fingerprint,
@@ -1025,27 +1087,7 @@ def append_video_window(store: VideoStore, window: object, receipt: object,
     return row_id
 
 
-def recover_video_revision(store: VideoStore) -> tuple[int, int]:
-    conn = store.require_writer()
-    _read_finalization_intent(store)
-    checkpoint = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
-    if checkpoint is None or checkpoint[0] != 0 or checkpoint[1] != checkpoint[2]:
-        raise ValueError("VIDEO_SQLITE_RECOVERY_CHECKPOINT_FAILED")
-    for suffix in ("-wal", "-journal"):
-        sidecar = Path(str(store.paths.database) + suffix)
-        if sidecar.exists() and sidecar.stat().st_size:
-            raise ValueError("VIDEO_SQLITE_SIDECAR_REQUIRES_REESTABLISHMENT")
-    rows, committed_bytes = _video_committed_counts(conn)
-    row_width = store.identity.space["dimension"] * 4
-    _require_video_geometry(rows, committed_bytes, row_width)
-    physical = store.paths.vectors.stat().st_size
-    if physical < committed_bytes:
-        raise ValueError("VIDEO_VECTOR_SHORTER_THAN_COMMITTED")
-    stale_mirror = _validate_committed_prefix(store, rows, committed_bytes, allow_stale_mirror=True)
-    if physical == committed_bytes:
-        if stale_mirror:
-            _write_committed_mirror(store.paths, store.identity, rows, committed_bytes)
-        return rows, committed_bytes
+def _truncate_vector_tail(store, physical, committed_bytes, row_width):
     tail = physical - committed_bytes
     if tail % row_width:
         raise ValueError("VIDEO_VECTOR_TAIL_NOT_ROW_ALIGNED")
@@ -1054,26 +1096,68 @@ def recover_video_revision(store: VideoStore) -> tuple[int, int]:
         handle.flush()
         os.fsync(handle.fileno())
     _sync_parent(store.paths.vectors)
+
+
+def _checkpoint_recovery(conn, store):
+    checkpoint = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+    if checkpoint is None or checkpoint[0] != 0 or checkpoint[1] != checkpoint[2]:
+        raise ValueError("VIDEO_SQLITE_RECOVERY_CHECKPOINT_FAILED")
+    for suffix in ("-wal", "-journal"):
+        sidecar = Path(str(store.paths.database) + suffix)
+        if sidecar.exists() and sidecar.stat().st_size:
+            raise ValueError("VIDEO_SQLITE_SIDECAR_REQUIRES_REESTABLISHMENT")
+
+
+def recover_video_revision(store: VideoStore) -> tuple[int, int]:
+    conn = store.require_writer()
+    _read_finalization_intent(store)
+    _checkpoint_recovery(conn, store)
+    rows, committed_bytes = _video_committed_counts(conn)
+    row_width = store.identity.space["dimension"] * 4
+    _require_video_geometry(rows, committed_bytes, row_width)
+    physical = store.paths.vectors.stat().st_size
+    if physical < committed_bytes:
+        raise ValueError("VIDEO_VECTOR_SHORTER_THAN_COMMITTED")
+    stale_mirror = _validate_committed_prefix(store, rows, committed_bytes, allow_stale_mirror=True)
+    if physical > committed_bytes:
+        _truncate_vector_tail(store, physical, committed_bytes, row_width)
     if stale_mirror:
         _write_committed_mirror(store.paths, store.identity, rows, committed_bytes)
     return rows, committed_bytes
 
 
-def _validate_committed_prefix(store: VideoStore, rows: int, committed_bytes: int,
-                               *, allow_stale_mirror: bool = False,
-                               vector_payload: bytes | None = None) -> bool:
-    conn = store.connection
-    identity = store.identity
-    if type(rows) is not int or rows < 0 or rows > len(identity.expected_coverage):
-        raise ValueError("VIDEO_COMMITTED_ROW_COUNT_INVALID")
-    state = conn.execute("SELECT * FROM video_generation_state WHERE singleton=1").fetchone()
-    if state is None or tuple(state[key] for key in ("video_generation_id", "video_revision_id", "video_space_id", "video_policy_id", "d01_fingerprint", "declared_inventory_sha256", "expected_coverage_sha256", "immutable_manifest_sha256", "vector_dimension", "vector_dtype", "normalization_tolerance", "qualification_mode")) != (
-        identity.video_generation_id, identity.video_revision_id, identity.video_space_id, identity.video_policy_id,
-        identity.space["d01_fingerprint"], identity.declared_inventory_sha256, identity.expected_coverage_sha256,
-        identity.immutable_manifest_sha256, identity.space["dimension"], identity.space["dtype"],
-        identity.space["normalization_tolerance"], identity.generation["qualification_mode"],
-    ):
-        raise ValueError("VIDEO_COMMITTED_STATE_IDENTITY_INVALID")
+def _read_mirror_counts(store, identity):
+    mirror = parse_canonical_json(store.paths.committed_mirror.read_bytes())
+    if (set(mirror) != {"video_generation_id", "video_revision_id", "committed_window_count", "committed_vector_bytes"}
+            or mirror.get("video_generation_id") != identity.video_generation_id
+            or mirror.get("video_revision_id") != identity.video_revision_id
+            or type(mirror.get("committed_window_count")) is not int
+            or type(mirror.get("committed_vector_bytes")) is not int):
+        raise ValueError("VIDEO_COMMITTED_MIRROR_INVALID")
+    mirror_rows, mirror_bytes = mirror["committed_window_count"], mirror["committed_vector_bytes"]
+    return mirror_rows, mirror_bytes
+
+
+def _load_committed_windows(conn, rows):
+    if tuple(row[0] for row in conn.execute("SELECT vector_row_id FROM video_windows ORDER BY vector_row_id")) != tuple(range(rows)):
+        raise ValueError("VIDEO_COMMITTED_ROW_IDS_INVALID")
+    _check_orphan_evidence(conn)
+    if tuple(row[0] for row in conn.execute("SELECT vector_row_id FROM video_processor_receipts ORDER BY vector_row_id")) != tuple(range(rows)):
+        raise ValueError("VIDEO_COMMITTED_RECEIPT_ROW_SET_INVALID")
+    windows = conn.execute("SELECT * FROM video_windows ORDER BY vector_row_id").fetchall()
+    if len(windows) != rows:
+        raise ValueError("VIDEO_COMMITTED_WINDOW_COUNT_MISMATCH")
+    return windows
+
+
+def _check_committed_bindings(conn, identity):
+    actual_bindings = tuple(tuple(row) for row in conn.execute("SELECT ew.expected_ordinal,eo.occurrence_id,eo.source_revision_id,eo.authorization_ref,eo.temporal_binding_sha256 FROM video_expected_occurrences eo JOIN video_expected_windows ew USING(expected_ordinal) ORDER BY ew.expected_ordinal,eo.occurrence_id"))
+    expected_bindings = tuple((item["expected_ordinal"], binding["occurrence_id"], binding["source_revision_id"], binding["authorization_ref"], binding["temporal_binding_sha256"]) for item in identity.expected_coverage for binding in sorted(item["occurrence_bindings"], key=lambda value: value["occurrence_id"]))
+    if actual_bindings != expected_bindings:
+        raise ValueError("VIDEO_COMMITTED_EXPECTED_BINDINGS_MISMATCH")
+
+
+def _check_committed_inventory(conn, identity):
     actual_inventory = tuple(tuple(row) for row in conn.execute("SELECT inventory_ordinal,occurrence_id,source_revision_id,source_sha256,authorization_ref FROM video_source_inventory ORDER BY inventory_ordinal"))
     expected_inventory = tuple(tuple(item[field] for field in _INVENTORY_FIELDS) for item in identity.declared_inventory)
     if actual_inventory != expected_inventory:
@@ -1083,117 +1167,20 @@ def _validate_committed_prefix(store: VideoStore, rows: int, committed_bytes: in
     expected_windows = tuple(tuple(item[field] for field in coverage_fields) for item in identity.expected_coverage)
     if actual_expected != expected_windows:
         raise ValueError("VIDEO_COMMITTED_EXPECTED_WINDOWS_MISMATCH")
-    actual_bindings = tuple(tuple(row) for row in conn.execute("SELECT ew.expected_ordinal,eo.occurrence_id,eo.source_revision_id,eo.authorization_ref,eo.temporal_binding_sha256 FROM video_expected_occurrences eo JOIN video_expected_windows ew USING(expected_ordinal) ORDER BY ew.expected_ordinal,eo.occurrence_id"))
-    expected_bindings = tuple((item["expected_ordinal"], binding["occurrence_id"], binding["source_revision_id"], binding["authorization_ref"], binding["temporal_binding_sha256"]) for item in identity.expected_coverage for binding in sorted(item["occurrence_bindings"], key=lambda value: value["occurrence_id"]))
-    if actual_bindings != expected_bindings:
-        raise ValueError("VIDEO_COMMITTED_EXPECTED_BINDINGS_MISMATCH")
-    if tuple(row[0] for row in conn.execute("SELECT vector_row_id FROM video_windows ORDER BY vector_row_id")) != tuple(range(rows)):
-        raise ValueError("VIDEO_COMMITTED_ROW_IDS_INVALID")
-    for table in ("video_window_frames", "video_window_occurrences", "video_processor_receipts"):
-        if conn.execute(f"SELECT 1 FROM {table} evidence LEFT JOIN video_windows w USING(vector_row_id) WHERE w.vector_row_id IS NULL LIMIT 1").fetchone():
-            raise ValueError("VIDEO_COMMITTED_ORPHAN_EVIDENCE")
-    if tuple(row[0] for row in conn.execute("SELECT vector_row_id FROM video_processor_receipts ORDER BY vector_row_id")) != tuple(range(rows)):
-        raise ValueError("VIDEO_COMMITTED_RECEIPT_ROW_SET_INVALID")
-    windows = conn.execute("SELECT * FROM video_windows ORDER BY vector_row_id").fetchall()
-    if len(windows) != rows:
-        raise ValueError("VIDEO_COMMITTED_WINDOW_COUNT_MISMATCH")
-    if vector_payload is None:
-        vector_handle = store.paths.vectors.open("rb")
-    else:
-        vector_handle = None
-    try:
-        for row in windows:
-            offset = row["vector_row_id"] * store.identity.space["dimension"] * 4
-            if vector_payload is None:
-                vector_handle.seek(offset)
-                vector_bytes = vector_handle.read(store.identity.space["dimension"] * 4)
-            else:
-                vector_bytes = vector_payload[offset:offset + store.identity.space["dimension"] * 4]
-            if len(vector_bytes) != store.identity.space["dimension"] * 4 or _domain_sha(b"VIP07:VIDEO-WINDOW-VECTOR:v1\x00", vector_bytes) != row["vector_sha256"]:
-                raise ValueError("VIDEO_COMMITTED_VECTOR_CORRUPT")
-            vector = np.frombuffer(vector_bytes, dtype="<f4")
-            if not np.isfinite(vector).all() or abs(float(np.linalg.norm(vector.astype(np.float64))) - 1.0) > identity.space["normalization_tolerance"]:
-                raise ValueError("VIDEO_COMMITTED_VECTOR_CONTRACT_INVALID")
-            metadata = bytes(row["metadata_json"])
-            if _domain_sha(b"VIP07:VIDEO-WINDOW-METADATA:v1\x00", metadata) != row["metadata_sha256"]:
-                raise ValueError("VIDEO_COMMITTED_METADATA_CORRUPT")
-            parsed_metadata = parse_canonical_json(metadata)
-            expected = identity.expected_coverage[row["vector_row_id"]]
-            expected_metadata = {"schema_id": "vip07.video-window-metadata.v1", **{key: expected[key] for key in expected if key not in ("expected_ordinal", "occurrence_bindings")}, "window_fingerprint": expected["window_fingerprint"], "frames": [{"ordinal": frame["ordinal"], "frame_id": frame["frame_id"], "pts": frame["pts"], "decoded_input_sha256": frame["decoded_input_sha256"]} for frame in conn.execute("SELECT ordinal,frame_id,pts,decoded_input_sha256 FROM video_window_frames WHERE vector_row_id=? ORDER BY ordinal", (row["vector_row_id"],))]}
-            if canonical_json_bytes(parsed_metadata) != canonical_json_bytes(expected_metadata):
-                raise ValueError("VIDEO_COMMITTED_METADATA_FIELDS_INVALID")
-            frames = conn.execute("SELECT ordinal,frame_id,pts,decoded_input_sha256 FROM video_window_frames WHERE vector_row_id=? ORDER BY ordinal", (row["vector_row_id"],)).fetchall()
-            receipt = conn.execute("SELECT * FROM video_processor_receipts WHERE vector_row_id=?", (row["vector_row_id"],)).fetchone()
-            if receipt is None:
-                raise ValueError("VIDEO_COMMITTED_RECEIPT_MISSING")
-            receipt_json = parse_canonical_json(bytes(receipt["canonical_json"]))
-            if not frames or tuple(frame["ordinal"] for frame in frames) != tuple(range(len(frames))) or any(frames[i]["pts"] >= frames[i + 1]["pts"] for i in range(len(frames) - 1)):
-                raise ValueError("VIDEO_COMMITTED_FRAME_EVIDENCE_INVALID")
-            receipt_fields = {
-                "schema_id", "window_fingerprint", "frame_ids", "decoded_input_sha256s",
-                "retained_frame_count", "output_frame_ids", "evidence_scope",
-                "processor_tensor_sha256", "model_consumed_tensor_sha256",
-            }
-            if (set(receipt_json) != receipt_fields
-                    or type(receipt["schema_id"]) is not str
-                    or type(receipt["retained_frame_count"]) is not int
-                    or type(receipt_json.get("schema_id")) is not str
-                    or type(receipt_json.get("window_fingerprint")) is not str
-                    or type(receipt_json.get("frame_ids")) is not list
-                    or any(type(value) is not str for value in receipt_json["frame_ids"])
-                    or type(receipt_json.get("decoded_input_sha256s")) is not list
-                    or any(type(value) is not str for value in receipt_json["decoded_input_sha256s"])
-                    or type(receipt_json.get("retained_frame_count")) is not int
-                    or (receipt_json.get("output_frame_ids") is not None and (
-                        type(receipt_json["output_frame_ids"]) is not list
-                        or any(type(value) is not str for value in receipt_json["output_frame_ids"])
-                    ))
-                    or type(receipt["evidence_scope"]) is not str
-                    or type(receipt_json.get("evidence_scope")) is not str):
-                raise ValueError("VIDEO_COMMITTED_RECEIPT_FIELDS_INVALID")
-            if (receipt["schema_id"] != "vip07.video-processor-receipt.v1" or receipt["retained_frame_count"] != len(frames)
-                    or receipt_json.get("window_fingerprint") != row["window_fingerprint"]
-                    or receipt_json.get("frame_ids") != [frame["frame_id"] for frame in frames]
-                    or receipt_json.get("decoded_input_sha256s") != [frame["decoded_input_sha256"] for frame in frames]
-                    or receipt_json.get("retained_frame_count") != len(frames)
-                    or receipt["evidence_scope"] != receipt_json.get("evidence_scope")):
-                raise ValueError("VIDEO_COMMITTED_RECEIPT_FIELDS_INVALID")
-            if receipt_json.get("output_frame_ids") not in (None, [frame["frame_id"] for frame in frames]):
-                raise ValueError("VIDEO_COMMITTED_RECEIPT_OUTPUT_IDS_INVALID")
-            if receipt_json.get("evidence_scope") == "preflight":
-                if receipt_json.get("processor_tensor_sha256") is not None or receipt_json.get("model_consumed_tensor_sha256") is not None:
-                    raise ValueError("VIDEO_COMMITTED_PREFLIGHT_DIGESTS_INVALID")
-            elif receipt_json.get("evidence_scope") == "forward_bound":
-                _require_digest(receipt_json.get("processor_tensor_sha256"), "PROCESSOR_TENSOR_SHA256")
-                _require_digest(receipt_json.get("model_consumed_tensor_sha256"), "MODEL_CONSUMED_TENSOR_SHA256")
-            else:
-                raise ValueError("VIDEO_COMMITTED_RECEIPT_SCOPE_INVALID")
-            expected_metadata_fields = expected
-            if any(type(frame["pts"]) is not int or not expected_metadata_fields["start_pts"] <= frame["pts"] < expected_metadata_fields["end_pts_exclusive"] or type(frame["decoded_input_sha256"]) is not str or _SHA256_RE.fullmatch(frame["decoded_input_sha256"]) is None for frame in frames):
-                raise ValueError("VIDEO_COMMITTED_FRAME_FIELDS_INVALID")
-            from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ordered_video_window_fingerprint
-            persisted_window = OrderedVideoWindow(
-                source_sha256=parsed_metadata["source_sha256"],
-                stream_index=parsed_metadata["stream_index"], start_pts=parsed_metadata["start_pts"],
-                end_pts_exclusive=parsed_metadata["end_pts_exclusive"],
-                timebase_num=parsed_metadata["timebase_num"], timebase_den=parsed_metadata["timebase_den"],
-                construction_id=parsed_metadata["construction_id"],
-                sampling_policy_id=parsed_metadata["sampling_policy_id"],
-                sampling_policy_version=parsed_metadata["sampling_policy_version"],
-                frames=tuple(OrderedVideoFrame(frame["frame_id"], frame["pts"], frame["decoded_input_sha256"], None)
-                             for frame in frames),
-            )
-            if ordered_video_window_fingerprint(persisted_window) != row["window_fingerprint"]:
-                raise ValueError("VIDEO_COMMITTED_D01_FINGERPRINT_MISMATCH")
-            expected_row_bindings = tuple(sorted((binding["occurrence_id"], binding["source_revision_id"], binding["authorization_ref"], binding["temporal_binding_sha256"]) for binding in expected["occurrence_bindings"]))
-            actual_row_bindings = tuple(tuple(item) for item in conn.execute("SELECT occurrence_id,source_revision_id,authorization_ref,temporal_binding_sha256 FROM video_window_occurrences WHERE vector_row_id=? ORDER BY occurrence_id", (row["vector_row_id"],)))
-            if actual_row_bindings != expected_row_bindings:
-                raise ValueError("VIDEO_COMMITTED_ROW_BINDINGS_INVALID")
-            if _domain_sha(b"VIP07:VIDEO-PROCESSOR-RECEIPT:v1\x00", bytes(receipt["canonical_json"])) != receipt["receipt_sha256"] or receipt["receipt_sha256"] != row["processor_receipt_sha256"]:
-                raise ValueError("VIDEO_COMMITTED_RECEIPT_CORRUPT")
-    finally:
-        if vector_handle is not None:
-            vector_handle.close()
+
+
+def _check_committed_state(conn, identity):
+    state = conn.execute("SELECT * FROM video_generation_state WHERE singleton=1").fetchone()
+    if state is None or tuple(state[key] for key in ("video_generation_id", "video_revision_id", "video_space_id", "video_policy_id", "d01_fingerprint", "declared_inventory_sha256", "expected_coverage_sha256", "immutable_manifest_sha256", "vector_dimension", "vector_dtype", "normalization_tolerance", "qualification_mode")) != (
+        identity.video_generation_id, identity.video_revision_id, identity.video_space_id, identity.video_policy_id,
+        identity.space["d01_fingerprint"], identity.declared_inventory_sha256, identity.expected_coverage_sha256,
+        identity.immutable_manifest_sha256, identity.space["dimension"], identity.space["dtype"],
+        identity.space["normalization_tolerance"], identity.generation["qualification_mode"],
+    ):
+        raise ValueError("VIDEO_COMMITTED_STATE_IDENTITY_INVALID")
+
+
+def _check_execution_outcomes(identity, rows, conn):
     expected_outcomes = {}
     for item in identity.declared_inventory:
         required = [index for index, coverage in enumerate(identity.expected_coverage) if any(binding["occurrence_id"] == item["occurrence_id"] for binding in coverage["occurrence_bindings"])]
@@ -1205,16 +1192,155 @@ def _validate_committed_prefix(store: VideoStore, rows: int, committed_bytes: in
             or len(outcome_keys) != len(set(outcome_keys)) or set(outcome_keys) != set(expected_outcomes)
             or any((outcome["status"], outcome["vector_row_id"]) != expected_outcomes[(outcome["subject_kind"], outcome["subject_id"])] or outcome["reason_code"] is not None for outcome in outcomes)):
         raise ValueError("VIDEO_COMMITTED_OUTCOMES_INVALID")
+
+
+def _check_orphan_evidence(conn):
+    for table in ("video_window_frames", "video_window_occurrences", "video_processor_receipts"):
+        if conn.execute(f"SELECT 1 FROM {table} evidence LEFT JOIN video_windows w USING(vector_row_id) WHERE w.vector_row_id IS NULL LIMIT 1").fetchone():
+            raise ValueError("VIDEO_COMMITTED_ORPHAN_EVIDENCE")
+
+
+def _validate_window_receipt(conn, row, expected, parsed_metadata):
+    frames = conn.execute("SELECT ordinal,frame_id,pts,decoded_input_sha256 FROM video_window_frames WHERE vector_row_id=? ORDER BY ordinal", (row["vector_row_id"],)).fetchall()
+    receipt = conn.execute("SELECT * FROM video_processor_receipts WHERE vector_row_id=?", (row["vector_row_id"],)).fetchone()
+    if receipt is None:
+        raise ValueError("VIDEO_COMMITTED_RECEIPT_MISSING")
+    receipt_json = parse_canonical_json(bytes(receipt["canonical_json"]))
+    if not frames or tuple(frame["ordinal"] for frame in frames) != tuple(range(len(frames))) or any(frames[i]["pts"] >= frames[i + 1]["pts"] for i in range(len(frames) - 1)):
+        raise ValueError("VIDEO_COMMITTED_FRAME_EVIDENCE_INVALID")
+    _validate_receipt_shape(receipt_json, receipt)
+    if (receipt["schema_id"] != "vip07.video-processor-receipt.v1" or receipt["retained_frame_count"] != len(frames)
+            or receipt_json.get("window_fingerprint") != row["window_fingerprint"]
+            or receipt_json.get("frame_ids") != [frame["frame_id"] for frame in frames]
+            or receipt_json.get("decoded_input_sha256s") != [frame["decoded_input_sha256"] for frame in frames]
+            or receipt_json.get("retained_frame_count") != len(frames)
+            or receipt["evidence_scope"] != receipt_json.get("evidence_scope")):
+        raise ValueError("VIDEO_COMMITTED_RECEIPT_FIELDS_INVALID")
+    if receipt_json.get("output_frame_ids") not in (None, [frame["frame_id"] for frame in frames]):
+        raise ValueError("VIDEO_COMMITTED_RECEIPT_OUTPUT_IDS_INVALID")
+    _validate_committed_tensor_scope(receipt_json)
+    _validate_persisted_frames(frames, expected, parsed_metadata, row)
+    _validate_row_bindings(conn, row, expected)
+    if _domain_sha(b"VIP07:VIDEO-PROCESSOR-RECEIPT:v1\x00", bytes(receipt["canonical_json"])) != receipt["receipt_sha256"] or receipt["receipt_sha256"] != row["processor_receipt_sha256"]:
+        raise ValueError("VIDEO_COMMITTED_RECEIPT_CORRUPT")
+
+
+def _validate_row_bindings(conn, row, expected):
+    expected_row_bindings = tuple(sorted((binding["occurrence_id"], binding["source_revision_id"], binding["authorization_ref"], binding["temporal_binding_sha256"]) for binding in expected["occurrence_bindings"]))
+    actual_row_bindings = tuple(tuple(item) for item in conn.execute("SELECT occurrence_id,source_revision_id,authorization_ref,temporal_binding_sha256 FROM video_window_occurrences WHERE vector_row_id=? ORDER BY occurrence_id", (row["vector_row_id"],)))
+    if actual_row_bindings != expected_row_bindings:
+        raise ValueError("VIDEO_COMMITTED_ROW_BINDINGS_INVALID")
+
+
+def _validate_persisted_frames(frames, expected, parsed_metadata, row):
+    expected_metadata_fields = expected
+    if any(type(frame["pts"]) is not int or not expected_metadata_fields["start_pts"] <= frame["pts"] < expected_metadata_fields["end_pts_exclusive"] or type(frame["decoded_input_sha256"]) is not str or _SHA256_RE.fullmatch(frame["decoded_input_sha256"]) is None for frame in frames):
+        raise ValueError("VIDEO_COMMITTED_FRAME_FIELDS_INVALID")
+    from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ordered_video_window_fingerprint
+    persisted_window = OrderedVideoWindow(
+        source_sha256=parsed_metadata["source_sha256"],
+        stream_index=parsed_metadata["stream_index"], start_pts=parsed_metadata["start_pts"],
+        end_pts_exclusive=parsed_metadata["end_pts_exclusive"],
+        timebase_num=parsed_metadata["timebase_num"], timebase_den=parsed_metadata["timebase_den"],
+        construction_id=parsed_metadata["construction_id"],
+        sampling_policy_id=parsed_metadata["sampling_policy_id"],
+        sampling_policy_version=parsed_metadata["sampling_policy_version"],
+        frames=tuple(OrderedVideoFrame(frame["frame_id"], frame["pts"], frame["decoded_input_sha256"], None)
+                     for frame in frames),
+    )
+    if ordered_video_window_fingerprint(persisted_window) != row["window_fingerprint"]:
+        raise ValueError("VIDEO_COMMITTED_D01_FINGERPRINT_MISMATCH")
+
+
+def _validate_committed_tensor_scope(receipt_json):
+    if receipt_json.get("evidence_scope") == "preflight":
+        if receipt_json.get("processor_tensor_sha256") is not None or receipt_json.get("model_consumed_tensor_sha256") is not None:
+            raise ValueError("VIDEO_COMMITTED_PREFLIGHT_DIGESTS_INVALID")
+    elif receipt_json.get("evidence_scope") == "forward_bound":
+        _require_digest(receipt_json.get("processor_tensor_sha256"), "PROCESSOR_TENSOR_SHA256")
+        _require_digest(receipt_json.get("model_consumed_tensor_sha256"), "MODEL_CONSUMED_TENSOR_SHA256")
+    else:
+        raise ValueError("VIDEO_COMMITTED_RECEIPT_SCOPE_INVALID")
+
+
+def _validate_receipt_shape(receipt_json, receipt):
+    receipt_fields = {
+        "schema_id", "window_fingerprint", "frame_ids", "decoded_input_sha256s",
+        "retained_frame_count", "output_frame_ids", "evidence_scope",
+        "processor_tensor_sha256", "model_consumed_tensor_sha256",
+    }
+    if (set(receipt_json) != receipt_fields
+            or type(receipt["schema_id"]) is not str
+            or type(receipt["retained_frame_count"]) is not int
+            or type(receipt_json.get("schema_id")) is not str
+            or type(receipt_json.get("window_fingerprint")) is not str
+            or type(receipt_json.get("frame_ids")) is not list
+            or any(type(value) is not str for value in receipt_json["frame_ids"])
+            or type(receipt_json.get("decoded_input_sha256s")) is not list
+            or any(type(value) is not str for value in receipt_json["decoded_input_sha256s"])
+            or type(receipt_json.get("retained_frame_count")) is not int
+            or (receipt_json.get("output_frame_ids") is not None and (
+                type(receipt_json["output_frame_ids"]) is not list
+                or any(type(value) is not str for value in receipt_json["output_frame_ids"])
+            ))
+            or type(receipt["evidence_scope"]) is not str
+            or type(receipt_json.get("evidence_scope")) is not str):
+        raise ValueError("VIDEO_COMMITTED_RECEIPT_FIELDS_INVALID")
+
+
+def _committed_metadata(row, identity, conn):
+    metadata = bytes(row["metadata_json"])
+    if _domain_sha(b"VIP07:VIDEO-WINDOW-METADATA:v1\x00", metadata) != row["metadata_sha256"]:
+        raise ValueError("VIDEO_COMMITTED_METADATA_CORRUPT")
+    parsed_metadata = parse_canonical_json(metadata)
+    expected = identity.expected_coverage[row["vector_row_id"]]
+    expected_metadata = {"schema_id": "vip07.video-window-metadata.v1", **{key: expected[key] for key in expected if key not in ("expected_ordinal", "occurrence_bindings")}, "window_fingerprint": expected["window_fingerprint"], "frames": [{"ordinal": frame["ordinal"], "frame_id": frame["frame_id"], "pts": frame["pts"], "decoded_input_sha256": frame["decoded_input_sha256"]} for frame in conn.execute("SELECT ordinal,frame_id,pts,decoded_input_sha256 FROM video_window_frames WHERE vector_row_id=? ORDER BY ordinal", (row["vector_row_id"],))]}
+    if canonical_json_bytes(parsed_metadata) != canonical_json_bytes(expected_metadata):
+        raise ValueError("VIDEO_COMMITTED_METADATA_FIELDS_INVALID")
+    return parsed_metadata, expected
+
+
+def _validate_committed_vector(row, store, vector_payload, vector_handle, identity):
+    offset = row["vector_row_id"] * store.identity.space["dimension"] * 4
+    if vector_payload is None:
+        vector_handle.seek(offset)
+        vector_bytes = vector_handle.read(store.identity.space["dimension"] * 4)
+    else:
+        vector_bytes = vector_payload[offset:offset + store.identity.space["dimension"] * 4]
+    if len(vector_bytes) != store.identity.space["dimension"] * 4 or _domain_sha(b"VIP07:VIDEO-WINDOW-VECTOR:v1\x00", vector_bytes) != row["vector_sha256"]:
+        raise ValueError("VIDEO_COMMITTED_VECTOR_CORRUPT")
+    vector = np.frombuffer(vector_bytes, dtype="<f4")
+    if not np.isfinite(vector).all() or abs(float(np.linalg.norm(vector.astype(np.float64))) - 1.0) > identity.space["normalization_tolerance"]:
+        raise ValueError("VIDEO_COMMITTED_VECTOR_CONTRACT_INVALID")
+
+
+def _validate_committed_prefix(store: VideoStore, rows: int, committed_bytes: int,
+                               *, allow_stale_mirror: bool = False,
+                               vector_payload: bytes | None = None) -> bool:
+    conn = store.connection
+    identity = store.identity
+    if type(rows) is not int or rows < 0 or rows > len(identity.expected_coverage):
+        raise ValueError("VIDEO_COMMITTED_ROW_COUNT_INVALID")
+    _check_committed_state(conn, identity)
+    _check_committed_inventory(conn, identity)
+    _check_committed_bindings(conn, identity)
+    windows = _load_committed_windows(conn, rows)
+    if vector_payload is None:
+        vector_handle = store.paths.vectors.open("rb")
+    else:
+        vector_handle = None
+    try:
+        for row in windows:
+            _validate_committed_vector(row, store, vector_payload, vector_handle, identity)
+            parsed_metadata, expected = _committed_metadata(row, identity, conn)
+            _validate_window_receipt(conn, row, expected, parsed_metadata)
+    finally:
+        if vector_handle is not None:
+            vector_handle.close()
+    _check_execution_outcomes(identity, rows, conn)
     stale_mirror = False
     if store.paths.committed_mirror.exists():
-        mirror = parse_canonical_json(store.paths.committed_mirror.read_bytes())
-        if (set(mirror) != {"video_generation_id", "video_revision_id", "committed_window_count", "committed_vector_bytes"}
-                or mirror.get("video_generation_id") != identity.video_generation_id
-                or mirror.get("video_revision_id") != identity.video_revision_id
-                or type(mirror.get("committed_window_count")) is not int
-                or type(mirror.get("committed_vector_bytes")) is not int):
-            raise ValueError("VIDEO_COMMITTED_MIRROR_INVALID")
-        mirror_rows, mirror_bytes = mirror["committed_window_count"], mirror["committed_vector_bytes"]
+        mirror_rows, mirror_bytes = _read_mirror_counts(store, identity)
         if (mirror_rows, mirror_bytes) == (rows, committed_bytes):
             return False
         if (mirror_rows < 0 or mirror_rows >= rows or mirror_bytes < 0
@@ -1284,6 +1410,14 @@ def begin_video_finalization(store: VideoStore) -> dict[str, object]:
     return record
 
 
+def _logical_record(row):
+    item = dict(row)
+    for key, value in tuple(item.items()):
+        if isinstance(value, bytes) and key in ("metadata_json", "canonical_json"):
+            item[key] = parse_canonical_json(value)
+    return item
+
+
 def _logical_records_sha256(conn: sqlite3.Connection) -> str:
     projections = {
         "declared_inventory": ("SELECT * FROM video_source_inventory ORDER BY inventory_ordinal",),
@@ -1296,14 +1430,7 @@ def _logical_records_sha256(conn: sqlite3.Connection) -> str:
     }
     records: dict[str, list[dict[str, object]]] = {}
     for name, (query,) in projections.items():
-        values = []
-        for row in conn.execute(query):
-            item = dict(row)
-            for key, value in tuple(item.items()):
-                if isinstance(value, bytes) and key in ("metadata_json", "canonical_json"):
-                    item[key] = parse_canonical_json(value)
-            values.append(item)
-        records[name] = values
+        records[name] = [_logical_record(row) for row in conn.execute(query)]
     expected_coverage = []
     for row in conn.execute("SELECT * FROM video_expected_windows ORDER BY expected_ordinal"):
         item = dict(row)
@@ -1899,6 +2026,48 @@ def _reconcile_actual_pilot_output_commitments(
     return claims
 
 
+def _check_pilot_window_scope(payload, snapshot, coverage):
+    expected_windows = tuple(item["window_fingerprint"] for item in coverage)
+    if tuple(payload.get("planned_index", {}).get("window_fingerprints", ())) != expected_windows:
+        raise ValueError("PILOT_BUILD_WINDOW_COVERAGE_MISMATCH")
+    observed_windows = tuple(
+        record.metadata.get("window_fingerprint") for record in sorted(snapshot.records, key=lambda row: row.expected_ordinal)
+    )
+    if (observed_windows != expected_windows or len(snapshot.records) != len(expected_windows)
+            or len(snapshot.vectors) != len(snapshot.records)):
+        raise ValueError("PILOT_BUILD_WINDOW_COVERAGE_MISMATCH")
+    coverage_fields = (
+        "window_fingerprint", "source_sha256", "stream_index", "start_pts", "end_pts_exclusive",
+        "timebase_num", "timebase_den", "construction_id", "sampling_policy_id", "sampling_policy_version",
+    )
+    for row, expected in zip(sorted(snapshot.records, key=lambda item: item.expected_ordinal), coverage):
+        if (row.expected_ordinal != expected["expected_ordinal"]
+                or any(row.metadata.get(key) != expected[key] for key in coverage_fields)
+                or tuple(sorted((vars(item)["occurrence_id"], vars(item)["source_revision_id"],
+                                 vars(item)["authorization_ref"], vars(item)["temporal_binding_sha256"])
+                                for item in row.occurrence_bindings))
+                != tuple(sorted((item["occurrence_id"], item["source_revision_id"],
+                                 item["authorization_ref"], item["temporal_binding_sha256"])
+                                for item in expected["occurrence_bindings"]))):
+            raise ValueError("PILOT_BUILD_WINDOW_COVERAGE_MISMATCH")
+
+
+def _check_pilot_source_scope(payload, inventory, identity):
+    assets = payload.get("corpus", {}).get("assets")
+    asset_map: dict[tuple[str, str], str] = {}
+    for item in inventory:
+        key = (item["source_sha256"], item["source_revision_id"])
+        if key in asset_map and asset_map[key] != item["authorization_ref"]:
+            raise ValueError("PILOT_BUILD_SOURCE_SCOPE_MISMATCH")
+        asset_map[key] = item["authorization_ref"]
+    expected_assets = sorted((source, revision, auth_ref) for (source, revision), auth_ref in asset_map.items())
+    if (type(assets) not in (list, tuple)
+            or sorted((item.get("source_sha256"), item.get("source_revision_id"), item.get("authorization_ref"))
+                      for item in assets) != expected_assets
+            or payload.get("corpus", {}).get("declared_inventory_sha256") != identity["declared_inventory_sha256"]):
+        raise ValueError("PILOT_BUILD_SOURCE_SCOPE_MISMATCH")
+
+
 def _reconcile_pilot_build_to_authenticated_snapshot(
     build_authority: object, snapshot: "AdmittedVideoRevisionSnapshot",
 ) -> dict[str, str]:
@@ -1934,19 +2103,7 @@ def _reconcile_pilot_build_to_authenticated_snapshot(
         raise ValueError("PILOT_BUILD_INDEX_IDENTITY_MISMATCH")
     if payload.get("planned_index", {}).get("identity") != identity:
         raise ValueError("PILOT_BUILD_INDEX_IDENTITY_MISMATCH")
-    assets = payload.get("corpus", {}).get("assets")
-    asset_map: dict[tuple[str, str], str] = {}
-    for item in inventory:
-        key = (item["source_sha256"], item["source_revision_id"])
-        if key in asset_map and asset_map[key] != item["authorization_ref"]:
-            raise ValueError("PILOT_BUILD_SOURCE_SCOPE_MISMATCH")
-        asset_map[key] = item["authorization_ref"]
-    expected_assets = sorted((source, revision, auth_ref) for (source, revision), auth_ref in asset_map.items())
-    if (type(assets) not in (list, tuple)
-            or sorted((item.get("source_sha256"), item.get("source_revision_id"), item.get("authorization_ref"))
-                      for item in assets) != expected_assets
-            or payload.get("corpus", {}).get("declared_inventory_sha256") != identity["declared_inventory_sha256"]):
-        raise ValueError("PILOT_BUILD_SOURCE_SCOPE_MISMATCH")
+    _check_pilot_source_scope(payload, inventory, identity)
     if payload.get("representation", {}).get("profile_fingerprint") != snapshot.runtime_identity:
         raise ValueError("PILOT_BUILD_REPRESENTATION_MISMATCH")
     policy = dict(snapshot.policy)
@@ -1957,29 +2114,7 @@ def _reconcile_pilot_build_to_authenticated_snapshot(
         ("sampling_policy_version", "sampling_policy_version"),
     )):
         raise ValueError("PILOT_BUILD_SAMPLING_POLICY_MISMATCH")
-    expected_windows = tuple(item["window_fingerprint"] for item in coverage)
-    if tuple(payload.get("planned_index", {}).get("window_fingerprints", ())) != expected_windows:
-        raise ValueError("PILOT_BUILD_WINDOW_COVERAGE_MISMATCH")
-    observed_windows = tuple(
-        record.metadata.get("window_fingerprint") for record in sorted(snapshot.records, key=lambda row: row.expected_ordinal)
-    )
-    if (observed_windows != expected_windows or len(snapshot.records) != len(expected_windows)
-            or len(snapshot.vectors) != len(snapshot.records)):
-        raise ValueError("PILOT_BUILD_WINDOW_COVERAGE_MISMATCH")
-    coverage_fields = (
-        "window_fingerprint", "source_sha256", "stream_index", "start_pts", "end_pts_exclusive",
-        "timebase_num", "timebase_den", "construction_id", "sampling_policy_id", "sampling_policy_version",
-    )
-    for row, expected in zip(sorted(snapshot.records, key=lambda item: item.expected_ordinal), coverage):
-        if (row.expected_ordinal != expected["expected_ordinal"]
-                or any(row.metadata.get(key) != expected[key] for key in coverage_fields)
-                or tuple(sorted((vars(item)["occurrence_id"], vars(item)["source_revision_id"],
-                                 vars(item)["authorization_ref"], vars(item)["temporal_binding_sha256"])
-                                for item in row.occurrence_bindings))
-                != tuple(sorted((item["occurrence_id"], item["source_revision_id"],
-                                 item["authorization_ref"], item["temporal_binding_sha256"])
-                                for item in expected["occurrence_bindings"]))):
-            raise ValueError("PILOT_BUILD_WINDOW_COVERAGE_MISMATCH")
+    _check_pilot_window_scope(payload, snapshot, coverage)
     seal_fields = {
         "schema_id", "generation_id", "revision_id", "space_id", "policy_id", "d01_fingerprint",
         "declared_inventory_sha256", "expected_coverage_sha256", "immutable_manifest_sha256",
@@ -2287,16 +2422,53 @@ def publish_ordinary_v2_video_admission(
         return receipt, digest
 
 
-def _verify_admitted_video_revision_snapshot(
-    paths: VideoRevisionPaths,
-    expected_trust: AdmissionTrustExpectation,
-    payloads: Mapping[str, bytes] | None = None,
-    *, database_fd: int | None = None,
-    allow_provisional: bool = False,
-    allow_pilot: bool = False,
-    allow_actual_pilot: bool = False,
-    allow_ordinary_v2: bool = False,
-) -> dict[str, object]:
+def _check_sealed_database(paths, database_fd, seal, identity, vector_bytes, payloads):
+    db = (_open_video_database_snapshot(database_fd) if database_fd is not None else
+          sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True))
+    db.row_factory = sqlite3.Row
+    try:
+        state = db.execute("SELECT * FROM video_generation_state WHERE singleton=1").fetchone()
+        rows, committed_vector_bytes = _video_committed_counts(db)
+        _require_video_geometry(rows, committed_vector_bytes, seal["vector_dimension"] * 4)
+        if state["qualification_mode"] != identity.generation["qualification_mode"] or rows != seal["committed_window_count"] or committed_vector_bytes != seal["committed_vector_bytes"]:
+            raise ValueError("VIDEO_SEALED_STATE_MISMATCH")
+        store = VideoStore(paths, identity, db, object())
+        _validate_complete_revision(
+            store, rows, committed_vector_bytes,
+            vector_payload=vector_bytes if payloads is not None else None,
+        )
+        if (len(vector_bytes) if payloads is not None else paths.vectors.stat().st_size) != committed_vector_bytes or committed_vector_bytes != rows * identity.space["dimension"] * 4:
+            raise ValueError("VIDEO_SEALED_VECTOR_LENGTH_MISMATCH")
+        if _logical_records_sha256(db) != seal.get("logical_records_sha256"):
+            raise ValueError("VIDEO_LOGICAL_RECORDS_DIGEST_MISMATCH")
+    finally:
+        db.close()
+
+
+def _check_admission_identity(admission, identity, seal):
+    if (admission.get("generation_id"), admission.get("revision_id"), admission.get("immutable_manifest_sha256"), admission.get("logical_records_sha256"), admission.get("coverage_state")) != (
+        identity.video_generation_id, identity.video_revision_id, identity.immutable_manifest_sha256,
+        seal.get("logical_records_sha256"), "COMPLETE",
+    ):
+        raise ValueError("VIDEO_ADMISSION_IDENTITY_INVALID")
+    if _domain_sha(b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00", canonical_json_bytes(seal)) != admission.get("seal_receipt_sha256"):
+        raise ValueError("VIDEO_SEAL_RECEIPT_DIGEST_MISMATCH")
+
+
+def _check_admission_keys(seal, admission, expected_mode, expected_admission_keys):
+    if set(seal) != {
+        "schema_id", "generation_id", "revision_id", "space_id", "policy_id", "d01_fingerprint",
+        "declared_inventory_sha256", "expected_coverage_sha256", "immutable_manifest_sha256",
+        "logical_records_sha256", "sqlite_file_sha256", "vector_file_sha256", "vector_dimension",
+        "vector_dtype", "normalization_tolerance", "committed_window_count", "committed_vector_bytes",
+        "coverage_state", "qualification_mode",
+    } or set(admission) != expected_admission_keys:
+        raise ValueError("VIDEO_ADMISSION_RECORD_FIELDS_INVALID")
+    if seal.get("schema_id") != "vip07.video-seal-receipt.v1" or seal.get("qualification_mode") != expected_mode:
+        raise ValueError("VIDEO_SEAL_RECEIPT_INVALID")
+
+
+def _admission_trust_flags(expected_trust, allow_pilot, allow_actual_pilot):
     from vip_fvs.personal_local_retrieval import PersonalLocalAdmissionTrustExpectation
 
     pilot = type(expected_trust) is PilotAdmissionTrustExpectation
@@ -2311,6 +2483,170 @@ def _verify_admitted_video_revision_snapshot(
             or type(expected_trust.video_revision_id) is not str):
         raise ValueError("VIDEO_ADMISSION_TRUST_IDENTITY_INVALID")
     _require_digest(expected_trust.admission_receipt_sha256, "ADMISSION_RECEIPT_SHA256")
+    return pilot, actual_pilot, personal_local
+
+
+def _check_pilot_commitments(identity, seal, actual_inventory, verified_authority, admission):
+    observed = observed_pilot_artifact_identities(
+        runtime_identity=str(identity.generation["runtime_identity"]),
+        space=identity.space, policy=identity.policy,
+        declared_inventory=identity.declared_inventory,
+        expected_coverage=identity.expected_coverage,
+        seal=seal, artifact_inventory=actual_inventory,
+    )
+    reconciled = _reconcile_actual_pilot_output_commitments(verified_authority, observed)
+    if any(admission.get(key) != value for key, value in reconciled.items()):
+        raise ValueError("VIDEO_ACTUAL_PILOT_OUTPUT_EVIDENCE_MISMATCH")
+
+
+def _check_personal_anchor(expected_trust, actual_inventory, identity, admission):
+    expected_commitments = expected_trust.artifact_commitments
+    if (actual_inventory != expected_commitments
+            or expected_trust.video_generation_id != identity.video_generation_id
+            or expected_trust.video_revision_id != identity.video_revision_id
+            or expected_trust.model_identity != identity.generation.get("runtime_identity")
+            or admission.get("runtime_representation_identity_sha256") != expected_trust.model_identity):
+        raise ValueError("PERSONAL_LOCAL_INDEX_ANCHOR_MISMATCH")
+
+
+def _check_artifact_inventory(admission, manifest_bytes, database_bytes, vector_bytes, seal_bytes, allow_ordinary_v2):
+    inventory = admission.get("artifact_inventory")
+    actual_inventory = {
+        "manifest": hashlib.sha256(manifest_bytes).hexdigest(),
+        "database": hashlib.sha256(database_bytes).hexdigest(),
+        "vectors": hashlib.sha256(vector_bytes).hexdigest(),
+        "seal": hashlib.sha256(seal_bytes).hexdigest(),
+    }
+    if type(inventory) is not dict or inventory != actual_inventory:
+        raise ValueError("VIDEO_ADMITTED_ARTIFACT_INVENTORY_MISMATCH")
+    if allow_ordinary_v2 and hashlib.sha256(canonical_json_bytes(actual_inventory)).hexdigest() != admission.get("output_inventory_sha256"):
+        # The scope is verified by the independent output verifier; its
+        # output inventory digest binds this exact sealed artifact set.
+        raise ValueError("VIDEO_ORDINARY_V2_OUTPUT_INVENTORY_MISMATCH")
+    return actual_inventory
+
+
+def _check_seal_fields(seal, identity, expected_trust):
+    if (seal.get("generation_id"), seal.get("revision_id")) != (
+        expected_trust.video_generation_id, expected_trust.video_revision_id
+    ):
+        raise ValueError("VIDEO_SEAL_IDENTITY_MISMATCH")
+    expected_seal_fields = {
+        "space_id": identity.video_space_id, "policy_id": identity.video_policy_id,
+        "d01_fingerprint": identity.space["d01_fingerprint"],
+        "declared_inventory_sha256": identity.declared_inventory_sha256,
+        "expected_coverage_sha256": identity.expected_coverage_sha256,
+        "immutable_manifest_sha256": identity.immutable_manifest_sha256,
+        "vector_dimension": identity.space["dimension"], "vector_dtype": identity.space["dtype"],
+        "normalization_tolerance": identity.space["normalization_tolerance"],
+        "coverage_state": "COMPLETE", "qualification_mode": identity.generation["qualification_mode"],
+    }
+    if any(seal.get(key) != value or type(seal.get(key)) is not type(value) for key, value in expected_seal_fields.items()):
+        raise ValueError("VIDEO_SEAL_IDENTITY_INVALID")
+    for key in ("committed_window_count", "committed_vector_bytes"):
+        if type(seal.get(key)) is not int or seal[key] < 0:
+            raise ValueError("VIDEO_SEAL_COUNT_INVALID")
+    for key in ("logical_records_sha256", "sqlite_file_sha256", "vector_file_sha256"):
+        _require_digest(seal.get(key), f"SEAL_{key.upper()}")
+
+
+def _check_runtime_profile(admission, identity, paths, allow_ordinary_v2):
+    _require_digest(admission.get("profile_fingerprint"), "REAL_EG2_PROFILE_FINGERPRINT")
+    if identity.generation.get("runtime_identity") != admission.get("profile_fingerprint"):
+        raise ValueError("VIDEO_REAL_EG2_PROFILE_FINGERPRINT_MISMATCH")
+    if allow_ordinary_v2:
+        _require_digest(admission.get("model_inventory_sha256"), "ORDINARY_V2_MODEL_INVENTORY_SHA256")
+        _require_digest(admission.get("weights_sha256"), "ORDINARY_V2_WEIGHTS_SHA256")
+        _require_digest(admission.get("processor_digest"), "ORDINARY_V2_PROCESSOR_DIGEST")
+        if admission.get("index_root_id") != str(paths.root.parents[2]):
+            raise ValueError("VIDEO_ORDINARY_V2_INDEX_ROOT_MISMATCH")
+    else:
+        _require_digest(admission.get("qualification_receipt_sha256"), "REAL_EG2_QUALIFICATION_RECEIPT_SHA256")
+
+
+def _check_manifest_identity(manifest, expected_trust):
+    if (manifest.get("video_generation_id"), manifest.get("video_revision_id")) != (
+        expected_trust.video_generation_id, expected_trust.video_revision_id
+    ):
+        raise ValueError("VIDEO_MANIFEST_IDENTITY_MISMATCH")
+    if set(manifest) != {"schema_id", "video_generation_id", "video_revision_id", "video_space_id", "video_policy_id", "space", "policy", "generation"} or manifest.get("schema_id") != "vip07.video-manifest.v1":
+        raise ValueError("VIDEO_MANIFEST_FIELDS_INVALID")
+    generation = manifest.get("generation")
+    if type(generation) is not dict or set(generation) != set(_GENERATION_FIELDS) or generation.get("schema_id") != "vip07.video-generation.v1":
+        raise ValueError("VIDEO_GENERATION_FIELDS_INVALID")
+
+
+def _check_ordinary_receipt(admission):
+    if (admission.get("schema_id") != "vip07.video-admission-receipt.v2"
+            or admission.get("decision") != "ADMITTED"
+            or admission.get("coverage_state") != "COMPLETE"
+            or admission.get("representation_version") != "direct-modality-v2"):
+        raise ValueError("VIDEO_ORDINARY_V2_ADMISSION_RECEIPT_INVALID")
+
+
+def _check_provisional_receipt(admission):
+    if (admission.get("schema_id") != "vip07.video-provisional-qualification-receipt.v1"
+            or admission.get("decision") != "PROVISIONAL_QUALIFICATION"
+            or admission.get("coverage_state") != "COMPLETE"
+            or not admission.get("trusted_authorization_ref")):
+        raise ValueError("VIDEO_PROVISIONAL_RECEIPT_INVALID")
+
+
+def _check_pilot_receipt(admission, expected_trust):
+    if (admission.get("schema_id") != "vip07.pilot-video-admission-receipt.v1"
+            or admission.get("decision") != "PILOT_ONLY_ADMITTED"
+            or admission.get("coverage_state") != "COMPLETE"
+            or admission.get("build_authority_sha256") != expected_trust.build_authority_sha256):
+        raise ValueError("VIDEO_PILOT_ADMISSION_RECEIPT_INVALID")
+
+
+def _check_personal_receipt(admission):
+    operational_identity = admission.get("operational_authorization")
+    expected_operational_identity_fields = {
+        "authorization_digest", "authorization_ref", "build_authority_sha256",
+        "execution_identity_sha256", "output_evidence_sha256",
+        "runtime_representation_identity_sha256", "source_window_authorization_sha256",
+    }
+    if (admission.get("schema_id") != "vip07.actual-pilot-video-admission-receipt.v1"
+            or admission.get("decision") != "ACTUAL_PILOT_ONLY_ADMITTED"
+            or admission.get("coverage_state") != "COMPLETE"
+            or type(operational_identity) is not dict
+            or set(operational_identity) != expected_operational_identity_fields):
+        raise ValueError("PERSONAL_LOCAL_HISTORICAL_ADMISSION_INVALID")
+    for key in ("output_evidence_sha256", "execution_output_evidence_sha256",
+                "runtime_representation_identity_sha256", "source_window_authorization_sha256"):
+        _require_digest(admission.get(key), "PERSONAL_LOCAL_" + key.upper())
+    for key in ("authorization_digest", "build_authority_sha256", "execution_identity_sha256",
+                "output_evidence_sha256", "runtime_representation_identity_sha256",
+                "source_window_authorization_sha256"):
+        _require_digest(operational_identity.get(key), "PERSONAL_LOCAL_ORIGINAL_" + key.upper())
+    if (operational_identity.get("output_evidence_sha256") != admission.get("output_evidence_sha256")
+            or admission.get("execution_output_evidence_sha256") != admission.get("output_evidence_sha256")
+            or operational_identity.get("runtime_representation_identity_sha256")
+            != admission.get("runtime_representation_identity_sha256")
+            or operational_identity.get("source_window_authorization_sha256")
+            != admission.get("source_window_authorization_sha256")):
+        raise ValueError("PERSONAL_LOCAL_HISTORICAL_EVIDENCE_IDENTITY_MISMATCH")
+
+
+def _check_actual_pilot_receipt(expected_trust, admission):
+    verified_authority = _verify_actual_pilot_authority(
+        expected_trust.operational_authorization, expected_trust.operational_authority_verifier
+    )
+    if (admission.get("schema_id") != "vip07.actual-pilot-video-admission-receipt.v1"
+            or admission.get("decision") != "ACTUAL_PILOT_ONLY_ADMITTED"
+            or admission.get("coverage_state") != "COMPLETE"
+            or admission.get("operational_authorization") != verified_authority
+            or admission.get("runtime_representation_identity_sha256") != verified_authority["runtime_representation_identity_sha256"]
+            or admission.get("source_window_authorization_sha256") != verified_authority["source_window_authorization_sha256"]):
+        raise ValueError("VIDEO_ACTUAL_PILOT_ADMISSION_RECEIPT_INVALID")
+    _require_digest(admission.get("output_evidence_sha256"), "ACTUAL_PILOT_OUTPUT_EVIDENCE_SHA256")
+    _require_digest(admission.get("execution_output_evidence_sha256"),
+                    "ACTUAL_PILOT_EXECUTION_OUTPUT_EVIDENCE_SHA256")
+    return verified_authority
+
+
+def _check_admission_paths(paths, expected_trust, payloads):
     expected_paths = video_revision_paths(
         paths.root.parents[2], expected_trust.video_generation_id, expected_trust.video_revision_id
     )
@@ -2323,6 +2659,20 @@ def _verify_admitted_video_revision_snapshot(
     for suffix in ("-wal", "-shm", "-journal"):
         if Path(str(paths.database) + suffix).exists():
             raise ValueError("VIDEO_READONLY_SQLITE_SIDECAR_PRESENT")
+
+
+def _verify_admitted_video_revision_snapshot(
+    paths: VideoRevisionPaths,
+    expected_trust: AdmissionTrustExpectation,
+    payloads: Mapping[str, bytes] | None = None,
+    *, database_fd: int | None = None,
+    allow_provisional: bool = False,
+    allow_pilot: bool = False,
+    allow_actual_pilot: bool = False,
+    allow_ordinary_v2: bool = False,
+) -> dict[str, object]:
+    pilot, actual_pilot, personal_local = _admission_trust_flags(expected_trust, allow_pilot, allow_actual_pilot)
+    _check_admission_paths(paths, expected_trust, payloads)
     try:
         manifest_bytes = paths.manifest.read_bytes() if payloads is None else payloads["manifest"]
         database_bytes = paths.database.read_bytes() if payloads is None else payloads["database"]
@@ -2362,75 +2712,17 @@ def _verify_admitted_video_revision_snapshot(
         expected_admission_keys = expected_admission_keys | {
             "qualification_mode", "profile_fingerprint", "qualification_receipt_sha256",
         }
-    if set(seal) != {
-        "schema_id", "generation_id", "revision_id", "space_id", "policy_id", "d01_fingerprint",
-        "declared_inventory_sha256", "expected_coverage_sha256", "immutable_manifest_sha256",
-        "logical_records_sha256", "sqlite_file_sha256", "vector_file_sha256", "vector_dimension",
-        "vector_dtype", "normalization_tolerance", "committed_window_count", "committed_vector_bytes",
-        "coverage_state", "qualification_mode",
-    } or set(admission) != expected_admission_keys:
-        raise ValueError("VIDEO_ADMISSION_RECORD_FIELDS_INVALID")
-    if seal.get("schema_id") != "vip07.video-seal-receipt.v1" or seal.get("qualification_mode") != expected_mode:
-        raise ValueError("VIDEO_SEAL_RECEIPT_INVALID")
+    _check_admission_keys(seal, admission, expected_mode, expected_admission_keys)
     if actual_pilot:
-        verified_authority = _verify_actual_pilot_authority(
-            expected_trust.operational_authorization, expected_trust.operational_authority_verifier
-        )
-        if (admission.get("schema_id") != "vip07.actual-pilot-video-admission-receipt.v1"
-                or admission.get("decision") != "ACTUAL_PILOT_ONLY_ADMITTED"
-                or admission.get("coverage_state") != "COMPLETE"
-                or admission.get("operational_authorization") != verified_authority
-                or admission.get("runtime_representation_identity_sha256") != verified_authority["runtime_representation_identity_sha256"]
-                or admission.get("source_window_authorization_sha256") != verified_authority["source_window_authorization_sha256"]):
-            raise ValueError("VIDEO_ACTUAL_PILOT_ADMISSION_RECEIPT_INVALID")
-        _require_digest(admission.get("output_evidence_sha256"), "ACTUAL_PILOT_OUTPUT_EVIDENCE_SHA256")
-        _require_digest(admission.get("execution_output_evidence_sha256"),
-                        "ACTUAL_PILOT_EXECUTION_OUTPUT_EVIDENCE_SHA256")
+        verified_authority = _check_actual_pilot_receipt(expected_trust, admission)
     elif personal_local:
-        operational_identity = admission.get("operational_authorization")
-        expected_operational_identity_fields = {
-            "authorization_digest", "authorization_ref", "build_authority_sha256",
-            "execution_identity_sha256", "output_evidence_sha256",
-            "runtime_representation_identity_sha256", "source_window_authorization_sha256",
-        }
-        if (admission.get("schema_id") != "vip07.actual-pilot-video-admission-receipt.v1"
-                or admission.get("decision") != "ACTUAL_PILOT_ONLY_ADMITTED"
-                or admission.get("coverage_state") != "COMPLETE"
-                or type(operational_identity) is not dict
-                or set(operational_identity) != expected_operational_identity_fields):
-            raise ValueError("PERSONAL_LOCAL_HISTORICAL_ADMISSION_INVALID")
-        for key in ("output_evidence_sha256", "execution_output_evidence_sha256",
-                    "runtime_representation_identity_sha256", "source_window_authorization_sha256"):
-            _require_digest(admission.get(key), "PERSONAL_LOCAL_" + key.upper())
-        for key in ("authorization_digest", "build_authority_sha256", "execution_identity_sha256",
-                    "output_evidence_sha256", "runtime_representation_identity_sha256",
-                    "source_window_authorization_sha256"):
-            _require_digest(operational_identity.get(key), "PERSONAL_LOCAL_ORIGINAL_" + key.upper())
-        if (operational_identity.get("output_evidence_sha256") != admission.get("output_evidence_sha256")
-                or admission.get("execution_output_evidence_sha256") != admission.get("output_evidence_sha256")
-                or operational_identity.get("runtime_representation_identity_sha256")
-                != admission.get("runtime_representation_identity_sha256")
-                or operational_identity.get("source_window_authorization_sha256")
-                != admission.get("source_window_authorization_sha256")):
-            raise ValueError("PERSONAL_LOCAL_HISTORICAL_EVIDENCE_IDENTITY_MISMATCH")
+        _check_personal_receipt(admission)
     elif pilot:
-        if (admission.get("schema_id") != "vip07.pilot-video-admission-receipt.v1"
-                or admission.get("decision") != "PILOT_ONLY_ADMITTED"
-                or admission.get("coverage_state") != "COMPLETE"
-                or admission.get("build_authority_sha256") != expected_trust.build_authority_sha256):
-            raise ValueError("VIDEO_PILOT_ADMISSION_RECEIPT_INVALID")
+        _check_pilot_receipt(admission, expected_trust)
     elif allow_provisional:
-        if (admission.get("schema_id") != "vip07.video-provisional-qualification-receipt.v1"
-                or admission.get("decision") != "PROVISIONAL_QUALIFICATION"
-                or admission.get("coverage_state") != "COMPLETE"
-                or not admission.get("trusted_authorization_ref")):
-            raise ValueError("VIDEO_PROVISIONAL_RECEIPT_INVALID")
+        _check_provisional_receipt(admission)
     elif allow_ordinary_v2:
-        if (admission.get("schema_id") != "vip07.video-admission-receipt.v2"
-                or admission.get("decision") != "ADMITTED"
-                or admission.get("coverage_state") != "COMPLETE"
-                or admission.get("representation_version") != "direct-modality-v2"):
-            raise ValueError("VIDEO_ORDINARY_V2_ADMISSION_RECEIPT_INVALID")
+        _check_ordinary_receipt(admission)
     elif (admission.get("schema_id") != "vip07.video-admission-receipt.v1"
           or admission.get("decision") != "ADMITTED"
           or admission.get("coverage_state") != "COMPLETE"
@@ -2442,15 +2734,7 @@ def _verify_admitted_video_revision_snapshot(
          and type(admission.get("trusted_authorization_ref")) is not str)
             or type(admission.get("decision")) is not str or type(admission.get("coverage_state")) is not str):
         raise ValueError("VIDEO_ADMISSION_RECEIPT_FIELDS_INVALID")
-    if (manifest.get("video_generation_id"), manifest.get("video_revision_id")) != (
-        expected_trust.video_generation_id, expected_trust.video_revision_id
-    ):
-        raise ValueError("VIDEO_MANIFEST_IDENTITY_MISMATCH")
-    if set(manifest) != {"schema_id", "video_generation_id", "video_revision_id", "video_space_id", "video_policy_id", "space", "policy", "generation"} or manifest.get("schema_id") != "vip07.video-manifest.v1":
-        raise ValueError("VIDEO_MANIFEST_FIELDS_INVALID")
-    generation = manifest.get("generation")
-    if type(generation) is not dict or set(generation) != set(_GENERATION_FIELDS) or generation.get("schema_id") != "vip07.video-generation.v1":
-        raise ValueError("VIDEO_GENERATION_FIELDS_INVALID")
+    _check_manifest_identity(manifest, expected_trust)
     identity = _identity_from_persisted(
         paths, expected_trust.video_generation_id, expected_trust.video_revision_id,
         manifest_payload=manifest_bytes if payloads is not None else None,
@@ -2460,17 +2744,7 @@ def _verify_admitted_video_revision_snapshot(
     if identity.generation.get("qualification_mode") != expected_mode:
         raise ValueError("VIDEO_GENERATION_MODE_MISMATCH")
     if not allow_provisional and expected_mode == "REAL_EG2" and not actual_pilot and not personal_local:
-        _require_digest(admission.get("profile_fingerprint"), "REAL_EG2_PROFILE_FINGERPRINT")
-        if identity.generation.get("runtime_identity") != admission.get("profile_fingerprint"):
-            raise ValueError("VIDEO_REAL_EG2_PROFILE_FINGERPRINT_MISMATCH")
-        if allow_ordinary_v2:
-            _require_digest(admission.get("model_inventory_sha256"), "ORDINARY_V2_MODEL_INVENTORY_SHA256")
-            _require_digest(admission.get("weights_sha256"), "ORDINARY_V2_WEIGHTS_SHA256")
-            _require_digest(admission.get("processor_digest"), "ORDINARY_V2_PROCESSOR_DIGEST")
-            if admission.get("index_root_id") != str(paths.root.parents[2]):
-                raise ValueError("VIDEO_ORDINARY_V2_INDEX_ROOT_MISMATCH")
-        else:
-            _require_digest(admission.get("qualification_receipt_sha256"), "REAL_EG2_QUALIFICATION_RECEIPT_SHA256")
+        _check_runtime_profile(admission, identity, paths, allow_ordinary_v2)
     if _domain_sha(b"VIP07:VIDEO-MANIFEST:v1\x00", canonical_json_bytes(manifest)) != seal.get("immutable_manifest_sha256"):
         raise ValueError("VIDEO_MANIFEST_DIGEST_MISMATCH")
     _validate_seal_payload(
@@ -2481,89 +2755,17 @@ def _verify_admitted_video_revision_snapshot(
         vector_payload=vector_bytes if payloads is not None else None,
         database_fd=database_fd,
     )
-    if (seal.get("generation_id"), seal.get("revision_id")) != (
-        expected_trust.video_generation_id, expected_trust.video_revision_id
-    ):
-        raise ValueError("VIDEO_SEAL_IDENTITY_MISMATCH")
-    expected_seal_fields = {
-        "space_id": identity.video_space_id, "policy_id": identity.video_policy_id,
-        "d01_fingerprint": identity.space["d01_fingerprint"],
-        "declared_inventory_sha256": identity.declared_inventory_sha256,
-        "expected_coverage_sha256": identity.expected_coverage_sha256,
-        "immutable_manifest_sha256": identity.immutable_manifest_sha256,
-        "vector_dimension": identity.space["dimension"], "vector_dtype": identity.space["dtype"],
-        "normalization_tolerance": identity.space["normalization_tolerance"],
-        "coverage_state": "COMPLETE", "qualification_mode": identity.generation["qualification_mode"],
-    }
-    if any(seal.get(key) != value or type(seal.get(key)) is not type(value) for key, value in expected_seal_fields.items()):
-        raise ValueError("VIDEO_SEAL_IDENTITY_INVALID")
-    for key in ("committed_window_count", "committed_vector_bytes"):
-        if type(seal.get(key)) is not int or seal[key] < 0:
-            raise ValueError("VIDEO_SEAL_COUNT_INVALID")
-    for key in ("logical_records_sha256", "sqlite_file_sha256", "vector_file_sha256"):
-        _require_digest(seal.get(key), f"SEAL_{key.upper()}")
-    if (admission.get("generation_id"), admission.get("revision_id"), admission.get("immutable_manifest_sha256"), admission.get("logical_records_sha256"), admission.get("coverage_state")) != (
-        identity.video_generation_id, identity.video_revision_id, identity.immutable_manifest_sha256,
-        seal.get("logical_records_sha256"), "COMPLETE",
-    ):
-        raise ValueError("VIDEO_ADMISSION_IDENTITY_INVALID")
-    if _domain_sha(b"VIP07:VIDEO-SEAL-RECEIPT:v1\x00", canonical_json_bytes(seal)) != admission.get("seal_receipt_sha256"):
-        raise ValueError("VIDEO_SEAL_RECEIPT_DIGEST_MISMATCH")
+    _check_seal_fields(seal, identity, expected_trust)
+    _check_admission_identity(admission, identity, seal)
     if hashlib.sha256(database_bytes).hexdigest() != seal.get("sqlite_file_sha256") or hashlib.sha256(vector_bytes).hexdigest() != seal.get("vector_file_sha256"):
         raise ValueError("VIDEO_SEALED_PAYLOAD_DIGEST_MISMATCH")
     if pilot or actual_pilot or personal_local or allow_ordinary_v2:
-        inventory = admission.get("artifact_inventory")
-        actual_inventory = {
-            "manifest": hashlib.sha256(manifest_bytes).hexdigest(),
-            "database": hashlib.sha256(database_bytes).hexdigest(),
-            "vectors": hashlib.sha256(vector_bytes).hexdigest(),
-            "seal": hashlib.sha256(seal_bytes).hexdigest(),
-        }
-        if type(inventory) is not dict or inventory != actual_inventory:
-            raise ValueError("VIDEO_ADMITTED_ARTIFACT_INVENTORY_MISMATCH")
-        if allow_ordinary_v2 and hashlib.sha256(canonical_json_bytes(actual_inventory)).hexdigest() != admission.get("output_inventory_sha256"):
-            # The scope is verified by the independent output verifier; its
-            # output inventory digest binds this exact sealed artifact set.
-            raise ValueError("VIDEO_ORDINARY_V2_OUTPUT_INVENTORY_MISMATCH")
+        actual_inventory = _check_artifact_inventory(admission, manifest_bytes, database_bytes, vector_bytes, seal_bytes, allow_ordinary_v2)
     if personal_local:
-        expected_commitments = expected_trust.artifact_commitments
-        if (actual_inventory != expected_commitments
-                or expected_trust.video_generation_id != identity.video_generation_id
-                or expected_trust.video_revision_id != identity.video_revision_id
-                or expected_trust.model_identity != identity.generation.get("runtime_identity")
-                or admission.get("runtime_representation_identity_sha256") != expected_trust.model_identity):
-            raise ValueError("PERSONAL_LOCAL_INDEX_ANCHOR_MISMATCH")
+        _check_personal_anchor(expected_trust, actual_inventory, identity, admission)
     if actual_pilot:
-        observed = observed_pilot_artifact_identities(
-            runtime_identity=str(identity.generation["runtime_identity"]),
-            space=identity.space, policy=identity.policy,
-            declared_inventory=identity.declared_inventory,
-            expected_coverage=identity.expected_coverage,
-            seal=seal, artifact_inventory=actual_inventory,
-        )
-        reconciled = _reconcile_actual_pilot_output_commitments(verified_authority, observed)
-        if any(admission.get(key) != value for key, value in reconciled.items()):
-            raise ValueError("VIDEO_ACTUAL_PILOT_OUTPUT_EVIDENCE_MISMATCH")
-    db = (_open_video_database_snapshot(database_fd) if database_fd is not None else
-          sqlite3.connect(f"file:{paths.database}?mode=ro&immutable=1", uri=True))
-    db.row_factory = sqlite3.Row
-    try:
-        state = db.execute("SELECT * FROM video_generation_state WHERE singleton=1").fetchone()
-        rows, committed_vector_bytes = _video_committed_counts(db)
-        _require_video_geometry(rows, committed_vector_bytes, seal["vector_dimension"] * 4)
-        if state["qualification_mode"] != identity.generation["qualification_mode"] or rows != seal["committed_window_count"] or committed_vector_bytes != seal["committed_vector_bytes"]:
-            raise ValueError("VIDEO_SEALED_STATE_MISMATCH")
-        store = VideoStore(paths, identity, db, object())
-        _validate_complete_revision(
-            store, rows, committed_vector_bytes,
-            vector_payload=vector_bytes if payloads is not None else None,
-        )
-        if (len(vector_bytes) if payloads is not None else paths.vectors.stat().st_size) != committed_vector_bytes or committed_vector_bytes != rows * identity.space["dimension"] * 4:
-            raise ValueError("VIDEO_SEALED_VECTOR_LENGTH_MISMATCH")
-        if _logical_records_sha256(db) != seal.get("logical_records_sha256"):
-            raise ValueError("VIDEO_LOGICAL_RECORDS_DIGEST_MISMATCH")
-    finally:
-        db.close()
+        _check_pilot_commitments(identity, seal, actual_inventory, verified_authority, admission)
+    _check_sealed_database(paths, database_fd, seal, identity, vector_bytes, payloads)
     return {"generation_id": expected_trust.video_generation_id,
             "revision_id": expected_trust.video_revision_id,
             "coverage_state": "COMPLETE", "decision": "ADMITTED"}
@@ -2651,6 +2853,42 @@ def _file_signature(path: Path) -> tuple[int, int, int, int, int]:
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
+def _close_snapshot_descriptor(fd):
+    if fd is not None:
+        os.close(fd)
+
+
+def _read_snapshot_artifact(fd, initial, key, captured_bytes, path):
+    before = os.fstat(fd)
+    before_signature = (
+        before.st_dev, before.st_ino, before.st_size,
+        before.st_mtime_ns, before.st_ctime_ns,
+    )
+    if not stat.S_ISREG(before.st_mode) or before_signature != initial[key]:
+        raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+    remaining_limit = MAX_ADMITTED_VIDEO_SNAPSHOT_BYTES - captured_bytes
+    if before.st_size > remaining_limit:
+        raise ValueError("VIDEO_ADMITTED_SNAPSHOT_LIMIT_EXCEEDED")
+    chunks: list[bytes] = []
+    remaining = remaining_limit + 1
+    while remaining:
+        chunk = os.read(fd, min(1024 * 1024, remaining))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    raw = b"".join(chunks)
+    after = os.fstat(fd)
+    after_signature = (
+        after.st_dev, after.st_ino, after.st_size,
+        after.st_mtime_ns, after.st_ctime_ns,
+    )
+    if (len(raw) != before.st_size or before_signature != after_signature
+            or _file_signature(path) != before_signature):
+        raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+    return raw, before_signature
+
+
 def _capture_admitted_video_payloads(
     paths: VideoRevisionPaths,
 ) -> tuple[dict[str, bytes], dict[str, tuple[int, int, int, int, int]], int]:
@@ -2678,33 +2916,7 @@ def _capture_admitted_video_payloads(
             fd = os.open(path, os.O_RDONLY | nofollow)
             keep_fd = key == "database"
             try:
-                before = os.fstat(fd)
-                before_signature = (
-                    before.st_dev, before.st_ino, before.st_size,
-                    before.st_mtime_ns, before.st_ctime_ns,
-                )
-                if not stat.S_ISREG(before.st_mode) or before_signature != initial[key]:
-                    raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
-                remaining_limit = MAX_ADMITTED_VIDEO_SNAPSHOT_BYTES - captured_bytes
-                if before.st_size > remaining_limit:
-                    raise ValueError("VIDEO_ADMITTED_SNAPSHOT_LIMIT_EXCEEDED")
-                chunks: list[bytes] = []
-                remaining = remaining_limit + 1
-                while remaining:
-                    chunk = os.read(fd, min(1024 * 1024, remaining))
-                    if not chunk:
-                        break
-                    chunks.append(chunk)
-                    remaining -= len(chunk)
-                raw = b"".join(chunks)
-                after = os.fstat(fd)
-                after_signature = (
-                    after.st_dev, after.st_ino, after.st_size,
-                    after.st_mtime_ns, after.st_ctime_ns,
-                )
-                if (len(raw) != before.st_size or before_signature != after_signature
-                        or _file_signature(path) != before_signature):
-                    raise ValueError("VIDEO_SNAPSHOT_FILE_CHANGED")
+                raw, before_signature = _read_snapshot_artifact(fd, initial, key, captured_bytes, path)
                 payloads[key] = raw
                 signatures[key] = before_signature
                 captured_bytes += len(raw)
@@ -2714,12 +2926,10 @@ def _capture_admitted_video_payloads(
                 else:
                     os.close(fd)
     except BaseException:
-        if database_fd is not None:
-            os.close(database_fd)
+        _close_snapshot_descriptor(database_fd)
         raise
     if sum(map(len, payloads.values())) > MAX_ADMITTED_VIDEO_SNAPSHOT_BYTES:
-        if database_fd is not None:
-            os.close(database_fd)
+        _close_snapshot_descriptor(database_fd)
         raise ValueError("VIDEO_ADMITTED_SNAPSHOT_LIMIT_EXCEEDED")
     if database_fd is None:
         raise ValueError("VIDEO_DATABASE_SNAPSHOT_DESCRIPTOR_REQUIRED")
