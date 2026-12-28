@@ -1,0 +1,282 @@
+[
+  {
+    "id": "TP-001",
+    "status": "candidate",
+    "owner": "Codex review",
+    "pr": 679,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/679",
+    "tests": "55 passed",
+    "next_action": "Reconcile with #674 before adoption. Keep opening stat and replacement checks.",
+    "blocker_or_trigger": "Reconcile with #674 before adoption. Keep opening stat and replacement checks."
+  },
+  {
+    "id": "DB-001",
+    "status": "candidate",
+    "owner": "Codex review",
+    "pr": 680,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/680",
+    "tests": "511 passed, 11 skipped",
+    "next_action": "Exercise native UI on an isolated host.",
+    "blocker_or_trigger": "Exercise native UI on an isolated host."
+  },
+  {
+    "id": "DB-002",
+    "status": "candidate",
+    "owner": "Codex review",
+    "pr": 680,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/680",
+    "tests": "511 passed, 11 skipped",
+    "next_action": "Exercise native UI on an isolated host.",
+    "blocker_or_trigger": "Exercise native UI on an isolated host."
+  },
+  {
+    "id": "DB-003",
+    "status": "candidate",
+    "owner": "Codex review",
+    "pr": 680,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/680",
+    "tests": "511 passed, 11 skipped",
+    "next_action": "Exercise native UI on an isolated host.",
+    "blocker_or_trigger": "Exercise native UI on an isolated host."
+  },
+  {
+    "id": "RM-01",
+    "status": "regression coverage",
+    "owner": "Codex review",
+    "pr": 681,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/681",
+    "tests": "190 passed",
+    "next_action": "Preserve MOMENT ranking and existing best-per-video behavior.",
+    "blocker_or_trigger": "Preserve MOMENT ranking and existing best-per-video behavior."
+  },
+  {
+    "id": "RM-04",
+    "status": "regression coverage",
+    "owner": "Codex review",
+    "pr": 681,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/681",
+    "tests": "190 passed",
+    "next_action": "Preserve MOMENT ranking and existing best-per-video behavior.",
+    "blocker_or_trigger": "Preserve MOMENT ranking and existing best-per-video behavior."
+  },
+  {
+    "id": "CC-001",
+    "status": "partial",
+    "owner": "Codex review",
+    "pr": 683,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/683",
+    "tests": "48 index, 39 product and 23 Gate 2 passed",
+    "next_action": "Review #684 too. Frozen Gate 0 inputs prevent two file changes.",
+    "blocker_or_trigger": "Review #684 too. Frozen Gate 0 inputs prevent two file changes."
+  },
+  {
+    "id": "IR-03",
+    "status": "candidate",
+    "owner": "Codex review",
+    "pr": 682,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/682",
+    "tests": "44 passed",
+    "next_action": "Review lock compatibility and release identity before adoption.",
+    "blocker_or_trigger": "Review lock compatibility and release identity before adoption."
+  },
+  {
+    "id": "RM-05",
+    "status": "candidate",
+    "owner": "Codex review",
+    "pr": 689,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/689",
+    "tests": "468 passed",
+    "next_action": "Compare with #612 on historical base.",
+    "blocker_or_trigger": "Compare with #612 on historical base."
+  },
+  {
+    "id": "QG-002",
+    "status": "candidate",
+    "owner": "Codex review",
+    "pr": 687,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/687",
+    "tests": "67 passed",
+    "next_action": "Review verifier behavior against already landed #601 and #623.",
+    "blocker_or_trigger": "Review verifier behavior against already landed #601 and #623."
+  },
+  {
+    "id": "MH-003",
+    "status": "ancestry checked",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Review dependent branches before closure. No closures.",
+    "blocker_or_trigger": "Review dependent branches before closure. No closures."
+  },
+  {
+    "id": "IR-01",
+    "status": "deferred",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Validate producer identity and prior index compatibility before further decomposition.",
+    "blocker_or_trigger": "Validate producer identity and prior index compatibility before further decomposition."
+  },
+  {
+    "id": "IR-04",
+    "status": "deferred",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Validate producer identity and prior index compatibility before further decomposition.",
+    "blocker_or_trigger": "Validate producer identity and prior index compatibility before further decomposition."
+  },
+  {
+    "id": "IR-02",
+    "status": "preserved",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "483 index suite passes",
+    "next_action": "Keep bounded transient retry.",
+    "blocker_or_trigger": "Keep bounded transient retry."
+  },
+  {
+    "id": "QG-003",
+    "status": "parked",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Preserve editing and exports.",
+    "blocker_or_trigger": "Preserve editing and exports."
+  },
+  {
+    "id": "MH-001",
+    "status": "baseline",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Compare equivalent full scans after adoption.",
+    "blocker_or_trigger": "Compare equivalent full scans after adoption."
+  },
+  {
+    "id": "MH-004",
+    "status": "baseline",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Compare equivalent full scans after adoption.",
+    "blocker_or_trigger": "Compare equivalent full scans after adoption."
+  },
+  {
+    "id": "MH-002",
+    "status": "monitor",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Recheck high-scoring files with critical rules when touched.",
+    "blocker_or_trigger": "Recheck high-scoring files with critical rules when touched."
+  },
+  {
+    "id": "CC-002",
+    "status": "deferred",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Require concrete coupling cost and check hash boundaries.",
+    "blocker_or_trigger": "Require concrete coupling cost and check hash boundaries."
+  },
+  {
+    "id": "CC-004",
+    "status": "deferred",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Require concrete coupling cost and check hash boundaries.",
+    "blocker_or_trigger": "Require concrete coupling cost and check hash boundaries."
+  },
+  {
+    "id": "CC-005",
+    "status": "deferred",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Profile representative loads before caching or changing normalization.",
+    "blocker_or_trigger": "Profile representative loads before caching or changing normalization."
+  },
+  {
+    "id": "RM-02",
+    "status": "deferred",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Profile representative loads before caching or changing normalization.",
+    "blocker_or_trigger": "Profile representative loads before caching or changing normalization."
+  },
+  {
+    "id": "QG-004",
+    "status": "monitor",
+    "owner": "Codex review",
+    "pr": null,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/677",
+    "tests": "Review only",
+    "next_action": "Split only with verified CI discovery.",
+    "blocker_or_trigger": "Split only with verified CI discovery."
+  },
+  {
+    "id": "RM-03",
+    "status": "existing PR",
+    "owner": "Codex review",
+    "pr": 673,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/673",
+    "tests": "Review only",
+    "next_action": "Validate session self-digest migration before adopting.",
+    "blocker_or_trigger": "Validate session self-digest migration before adopting."
+  },
+  {
+    "id": "TP-002",
+    "status": "existing PR",
+    "owner": "Codex review",
+    "pr": 675,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/675",
+    "tests": "Review only",
+    "next_action": "Review latest CodeScene failures and build identity.",
+    "blocker_or_trigger": "Review latest CodeScene failures and build identity."
+  },
+  {
+    "id": "TP-003",
+    "status": "existing PR",
+    "owner": "Codex review",
+    "pr": 604,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/604",
+    "tests": "Review only",
+    "next_action": "Verify transaction equivalence against current main.",
+    "blocker_or_trigger": "Verify transaction equivalence against current main."
+  },
+  {
+    "id": "QG-001",
+    "status": "existing PR",
+    "owner": "Codex review",
+    "pr": 634,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/634",
+    "tests": "Review only",
+    "next_action": "Preserve distinct numerical tolerances pending consumer evidence.",
+    "blocker_or_trigger": "Preserve distinct numerical tolerances pending consumer evidence."
+  },
+  {
+    "id": "CC-003",
+    "status": "existing PR",
+    "owner": "Codex review",
+    "pr": 634,
+    "evidence": "https://github.com/Centaurioun/video-intelligence-pipeline/pull/634",
+    "tests": "Review only",
+    "next_action": "Preserve distinct numerical tolerances pending consumer evidence.",
+    "blocker_or_trigger": "Preserve distinct numerical tolerances pending consumer evidence."
+  }
+]
