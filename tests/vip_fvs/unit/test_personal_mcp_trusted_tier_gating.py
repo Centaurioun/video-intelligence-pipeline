@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -113,76 +114,132 @@ def _write_management_config(tmp_path: Path) -> Path:
     return config
 
 
+@dataclass(frozen=True)
+class _ProtocolCase:
+    tool_name: str
+    policy: PersonalMcpSessionPolicy
+    arguments: dict[str, Any]
+    expected_error: str | None = None
+
+
+_RESTRICTED_ALL_POLICY = PersonalMcpSessionPolicy(
+    "sess-restricted", client_tier="RESTRICTED", allow_all_registered=True,
+)
+_TRUSTED_ALL_POLICY = PersonalMcpSessionPolicy(
+    "sess-trusted-local", client_tier="TRUSTED_LOCAL", allow_all_registered=True,
+)
+_SCOPED_RESTRICTED_POLICY = PersonalMcpSessionPolicy(
+    "sess-scoped", client_tier="RESTRICTED", allowed_library_ids=frozenset({"lib-allowed"}),
+)
+_SCOPED_TRUSTED_POLICY = PersonalMcpSessionPolicy(
+    "sess-scoped", client_tier="TRUSTED_LOCAL", allowed_library_ids=frozenset({"lib-allowed"}),
+)
+
+_ATTACH_MANAGEMENT_CASES = [
+    (PersonalMcpSessionPolicy("sess-default-restricted"), {"library_search"}),
+    (_RESTRICTED_ALL_POLICY, {"library_search"}),
+    (
+        PersonalMcpSessionPolicy("sess-cloud-all", client_tier="CLOUD", allow_all_registered=True),
+        {"library_search"},
+    ),
+    (_SCOPED_TRUSTED_POLICY, {"library_search"}),
+    (None, {"library_search"}),
+    (_TRUSTED_ALL_POLICY, {"library_search", *_PR597_TOOLS}),
+]
+
+_PROTOCOL_CASES = [
+    *(
+        pytest.param(
+            _ProtocolCase(
+                name,
+                _RESTRICTED_ALL_POLICY,
+                _sample_args(name, "lib-a"),
+                "LIBRARY_SCOPE_DENIED",
+            ),
+            id=f"restricted-denies-{name}",
+        )
+        for name in _PR597_MANAGEMENT_TOOLS
+    ),
+    *(
+        pytest.param(
+            _ProtocolCase(
+                name,
+                _RESTRICTED_ALL_POLICY,
+                _sample_args(name, "lib-a"),
+                "COLLECTION_ACCESS_DENIED",
+            ),
+            id=f"restricted-denies-{name}",
+        )
+        for name in _PR597_COLLECTION_TOOLS
+    ),
+    *(
+        pytest.param(
+            _ProtocolCase(name, _TRUSTED_ALL_POLICY, _sample_args(name, "lib-a")),
+            id=f"trusted-full-workspace-permits-{name}",
+        )
+        for name in _PR597_TOOLS
+    ),
+    *(
+        pytest.param(
+            _ProtocolCase(
+                name,
+                _SCOPED_RESTRICTED_POLICY,
+                {**_sample_args(name, "lib-allowed"), "library_ids": ["lib-allowed", "lib-denied"]},
+                "LIBRARY_UNAUTHORIZED",
+            ),
+            id=f"multi-library-rejects-unauthorized-{name}",
+        )
+        for name in ("library_shortlist", "collection_save")
+    ),
+    *(
+        pytest.param(
+            _ProtocolCase(
+                name,
+                _SCOPED_TRUSTED_POLICY,
+                _sample_args(name, "lib-denied"),
+                "LIBRARY_UNAUTHORIZED",
+            ),
+            id=f"single-library-rejects-unauthorized-{name}",
+        )
+        for name in ("library_index", "library_cancel", "library_retry")
+    ),
+]
+
+
 def test_all_14_personal_tools_registered_in_personal_library_tools() -> None:
     assert frozenset(_ALL_PERSONAL_TOOLS) == mcp_server._PERSONAL_LIBRARY_TOOLS
 
 
-@pytest.mark.parametrize(
-    "policy",
-    [
-        PersonalMcpSessionPolicy("sess-default-restricted"),
-        PersonalMcpSessionPolicy("sess-restricted-all", client_tier="RESTRICTED", allow_all_registered=True),
-        PersonalMcpSessionPolicy("sess-cloud-all", client_tier="CLOUD", allow_all_registered=True),
-        PersonalMcpSessionPolicy(
-            "sess-trusted-scoped",
-            client_tier="TRUSTED_LOCAL",
-            allowed_library_ids=frozenset({"lib-a"}),
-        ),
-        None,
-    ],
-)
-def test_attach_management_skips_non_trusted_or_scoped_policies(
-    tmp_path: Path, policy: object,
+@pytest.mark.parametrize("policy,expected_tools", _ATTACH_MANAGEMENT_CASES)
+def test_attach_management_gating_by_session_policy(
+    tmp_path: Path, policy: object, expected_tools: set[str],
 ) -> None:
     config = _write_management_config(tmp_path)
     service = SimpleNamespace(state=tmp_path / "state", allowed=None)
     handlers: dict[str, Any] = {"library_search": lambda **_kw: {"status": "OK"}}
 
     personal_management.attach_management(handlers, service, policy, config)
-    assert set(handlers) == {"library_search"}
+    assert set(handlers) == expected_tools
 
 
-def test_attach_management_attaches_handlers_only_for_trusted_local_full_workspace(
-    tmp_path: Path,
-) -> None:
-    config = _write_management_config(tmp_path)
-    service = SimpleNamespace(state=tmp_path / "state", allowed=None)
-    handlers: dict[str, Any] = {"library_search": lambda **_kw: {"status": "OK"}}
-    policy = PersonalMcpSessionPolicy(
-        "sess-trusted-local",
-        client_tier="TRUSTED_LOCAL",
-        allow_all_registered=True,
-    )
-
-    personal_management.attach_management(handlers, service, policy, config)
-    assert set(handlers) == {"library_search", *_PR597_TOOLS}
-
-
-@pytest.mark.parametrize(
-    "tool_name,expected_code",
-    [
-        *((name, "LIBRARY_SCOPE_DENIED") for name in _PR597_MANAGEMENT_TOOLS),
-        *((name, "COLLECTION_ACCESS_DENIED") for name in _PR597_COLLECTION_TOOLS),
-    ],
-)
-def test_restricted_session_denied_for_all_pr597_tools_via_mcp_protocol(
-    tool_name: str, expected_code: str,
-) -> None:
+@pytest.mark.parametrize("case", _PROTOCOL_CASES)
+def test_mcp_protocol_policy_gating(case: _ProtocolCase) -> None:
     called: list[str] = []
-    policy = PersonalMcpSessionPolicy(
-        "sess-restricted",
-        client_tier="RESTRICTED",
-        allow_all_registered=True,
-    )
     server = mcp_server._make_server(
-        {tool_name: lambda **_kw: called.append(tool_name) or {"status": "OK"}},
-        session_policy=policy,
+        {case.tool_name: lambda **_kw: called.append(case.tool_name) or {"status": "OK"}},
+        session_policy=case.policy,
     )
 
-    result = _call_tool(server, tool_name, _sample_args(tool_name, "lib-a"))
-    assert result.is_error is True
-    assert json.loads(result.content[0].text) == {"status": "ERROR", "error_code": expected_code}
-    assert called == []
+    result = _call_tool(server, case.tool_name, case.arguments)
+    payload = json.loads(result.content[0].text)
+    if case.expected_error is None:
+        assert result.is_error is False
+        assert payload == {"status": "OK"}
+        assert called == [case.tool_name]
+    else:
+        assert result.is_error is True
+        assert payload == {"status": "ERROR", "error_code": case.expected_error}
+        assert called == []
 
 
 @pytest.mark.parametrize("tool_name", _PR597_TOOLS)
@@ -197,75 +254,6 @@ def test_trusted_local_scoped_session_cannot_invoke_pr597_tools(tool_name: str) 
         policy, tool_name, _sample_args(tool_name, "lib-a"),
     )
     assert denied == {"status": "ERROR", "error_code": expected}
-
-
-@pytest.mark.parametrize("tool_name", _PR597_TOOLS)
-def test_trusted_local_full_workspace_session_permits_pr597_tools(tool_name: str) -> None:
-    called: list[str] = []
-    policy = PersonalMcpSessionPolicy(
-        "sess-trusted-local",
-        client_tier="TRUSTED_LOCAL",
-        allow_all_registered=True,
-    )
-    server = mcp_server._make_server(
-        {tool_name: lambda **_kw: called.append(tool_name) or {"status": "OK"}},
-        session_policy=policy,
-    )
-
-    result = _call_tool(server, tool_name, _sample_args(tool_name, "lib-a"))
-    assert result.is_error is False
-    assert json.loads(result.content[0].text) == {"status": "OK"}
-    assert called == [tool_name]
-
-
-@pytest.mark.parametrize("tool_name", ("library_shortlist", "collection_save"))
-def test_multi_library_target_enforcement_rejects_any_unauthorized_library_id(
-    tool_name: str,
-) -> None:
-    called: list[str] = []
-    policy = PersonalMcpSessionPolicy(
-        "sess-scoped",
-        client_tier="RESTRICTED",
-        allowed_library_ids=frozenset({"lib-allowed"}),
-    )
-    server = mcp_server._make_server(
-        {tool_name: lambda **_kw: called.append(tool_name) or {"status": "OK"}},
-        session_policy=policy,
-    )
-    args = _sample_args(tool_name, "lib-allowed")
-    args["library_ids"] = ["lib-allowed", "lib-denied"]
-
-    result = _call_tool(server, tool_name, args)
-    assert result.is_error is True
-    assert json.loads(result.content[0].text) == {
-        "status": "ERROR",
-        "error_code": "LIBRARY_UNAUTHORIZED",
-    }
-    assert called == []
-
-
-@pytest.mark.parametrize("tool_name", ("library_index", "library_cancel", "library_retry"))
-def test_management_single_library_target_enforcement_rejects_unauthorized_id(
-    tool_name: str,
-) -> None:
-    called: list[str] = []
-    policy = PersonalMcpSessionPolicy(
-        "sess-scoped",
-        client_tier="TRUSTED_LOCAL",
-        allowed_library_ids=frozenset({"lib-allowed"}),
-    )
-    server = mcp_server._make_server(
-        {tool_name: lambda **_kw: called.append(tool_name) or {"status": "OK"}},
-        session_policy=policy,
-    )
-
-    result = _call_tool(server, tool_name, _sample_args(tool_name, "lib-denied"))
-    assert result.is_error is True
-    assert json.loads(result.content[0].text) == {
-        "status": "ERROR",
-        "error_code": "LIBRARY_UNAUTHORIZED",
-    }
-    assert called == []
 
 
 def test_launcher_session_policy_grants_trusted_local_only_for_full_workspace(tmp_path: Path) -> None:
