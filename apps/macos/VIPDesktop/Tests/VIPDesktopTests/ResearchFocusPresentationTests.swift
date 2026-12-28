@@ -125,4 +125,23 @@ final class ResearchFocusPresentationTests: XCTestCase {
         XCTAssertFalse(ResearchResultProjection.shouldLoadNextSamplePage(
             selectedWindowFingerprint: nil, loadedWindowFingerprints: [], loadedCount: 0, totalCount: 34))
     }
+
+    func testComparisonAndFocusSteppingSupportsAllRankedCrossSourceAndSameOccurrence() {
+        let hitA1 = hit("a-late", occurrenceID: "source-a", startPTS: 90, stream: 0)
+        let hitB1 = hit("b-mid", occurrenceID: "source-b", startPTS: 20, stream: 0)
+        let hitA2 = hit("a-early", occurrenceID: "source-a", startPTS: 10, stream: 0)
+        let ranked = [hitA1, hitB1, hitA2]
+
+        let allCandidates = MomentComparisonStepping.candidates(from: ranked, anchor: hitA1, scope: .allRanked)
+        XCTAssertEqual(allCandidates.map(\.id), ranked.map(\.id))
+        XCTAssertEqual(MomentComparisonStepping.steppedHit(in: allCandidates, currentID: hitA1.id, delta: 1)?.id, hitB1.id)
+        XCTAssertEqual(MomentComparisonStepping.steppedHit(in: allCandidates, currentID: hitB1.id, delta: 1)?.id, hitA2.id)
+        XCTAssertNil(MomentComparisonStepping.steppedHit(in: allCandidates, currentID: hitA2.id, delta: 1))
+        XCTAssertNil(MomentComparisonStepping.steppedHit(in: allCandidates, currentID: hitA1.id, delta: -1))
+
+        let sameCandidates = MomentComparisonStepping.candidates(from: ranked, anchor: hitA1, scope: .sameOccurrence)
+        XCTAssertEqual(sameCandidates.map(\.id), [hitA2.id, hitA1.id])
+        XCTAssertEqual(MomentComparisonStepping.steppedHit(in: sameCandidates, currentID: hitA1.id, delta: -1)?.id, hitA2.id)
+        XCTAssertNil(MomentComparisonStepping.steppedHit(in: sameCandidates, currentID: hitA1.id, delta: 1))
+    }
 }

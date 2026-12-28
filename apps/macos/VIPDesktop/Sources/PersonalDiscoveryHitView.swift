@@ -31,6 +31,7 @@ struct PersonalDiscoveryResults: View {
     let onSelect: (String) -> Void
     let onPlay: (ManagedLibraryReply.Hit) -> Void
     let onSaveToCollection: ((ManagedLibraryReply.Hit) -> Void)?
+    let comparisonConfig: ResultsComparisonConfig?
 
     init(
         hits: [ManagedLibraryReply.Hit],
@@ -43,7 +44,8 @@ struct PersonalDiscoveryResults: View {
         onPreviewHidden: @escaping (String) -> Void = { _ in },
         onSelect: @escaping (String) -> Void,
         onPlay: @escaping (ManagedLibraryReply.Hit) -> Void,
-        onSaveToCollection: ((ManagedLibraryReply.Hit) -> Void)? = nil
+        onSaveToCollection: ((ManagedLibraryReply.Hit) -> Void)? = nil,
+        comparisonConfig: ResultsComparisonConfig? = nil
     ) {
         self.hits = hits
         self.presentation = presentation
@@ -56,6 +58,7 @@ struct PersonalDiscoveryResults: View {
         self.onSelect = onSelect
         self.onPlay = onPlay
         self.onSaveToCollection = onSaveToCollection
+        self.comparisonConfig = comparisonConfig
     }
 
     private func item(_ hit: ManagedLibraryReply.Hit, compact: Bool) -> some View {
@@ -65,12 +68,13 @@ struct PersonalDiscoveryResults: View {
             layout: presentation.layout,
             selected: selected == hit.id,
             previewImage: previewImages[hit.id],
-            previewState: previewStates[hit.id] ?? .notRequested,
+            previewState: effectivePreviewCardState(image: previewImages[hit.id], rawState: previewStates[hit.id]),
             onPreviewVisible: { onPreviewVisible(hit) },
             onPreviewHidden: { onPreviewHidden(hit.id) },
             onSelect: { onSelect(hit.id) },
             onPlay: { onPlay(hit) },
-            onSaveToCollection: onSaveToCollection.map { handler in { handler(hit) } }
+            onSaveToCollection: onSaveToCollection.map { handler in { handler(hit) } },
+            comparisonControl: comparisonConfig?.control(for: hit)
         )
     }
 
@@ -105,6 +109,7 @@ struct PersonalDiscoveryHitView: View {
     let onSelect: () -> Void
     let onPlay: () -> Void
     let onSaveToCollection: (() -> Void)?
+    let comparisonControl: HitComparisonControl?
 
     init(
         hit: ManagedLibraryReply.Hit,
@@ -117,7 +122,8 @@ struct PersonalDiscoveryHitView: View {
         onPreviewHidden: @escaping () -> Void = {},
         onSelect: @escaping () -> Void,
         onPlay: @escaping () -> Void,
-        onSaveToCollection: (() -> Void)? = nil
+        onSaveToCollection: (() -> Void)? = nil,
+        comparisonControl: HitComparisonControl? = nil
     ) {
         self.hit = hit
         self.compact = compact
@@ -130,6 +136,7 @@ struct PersonalDiscoveryHitView: View {
         self.onSelect = onSelect
         self.onPlay = onPlay
         self.onSaveToCollection = onSaveToCollection
+        self.comparisonControl = comparisonControl
     }
 
     private var seconds: Double? {
@@ -187,6 +194,9 @@ struct PersonalDiscoveryHitView: View {
                     Button("Save", systemImage: "bookmark", action: onSaveToCollection)
                         .controlSize(.small)
                 }
+                if let comparisonControl {
+                    comparisonButtons(control: comparisonControl)
+                }
             }
         }
         .padding(compact ? 5 : 12)
@@ -224,6 +234,20 @@ struct PersonalDiscoveryHitView: View {
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
         }
     }
+
+    private func comparisonButtons(control: HitComparisonControl) -> some View {
+        HStack(spacing: 4) {
+            ForEach(ComparisonSlot.allCases) { slot in
+                let isAssigned = control.assignedSlot == slot
+                Button("Compare \(slot.shortLabel)") {
+                    control.onAssign(slot)
+                }
+                .controlSize(.small)
+                .accessibilityLabel("Assign to comparison \(slot.displayLabel)")
+                .accessibilityAddTraits(isAssigned ? .isSelected : [])
+            }
+        }
+    }
 }
 
 struct PersonalResearchResults: View {
@@ -240,6 +264,7 @@ struct PersonalResearchResults: View {
     let onSelect: (String) -> Void
     let onPlay: (ManagedLibraryReply.Hit) -> Void
     let onSave: (ManagedLibraryReply.Hit) -> Void
+    var comparisonConfig: ResultsComparisonConfig? = nil
 
     @State private var sources: [ManagedLibraryReply.CatalogSource] = []
     @State private var sourceCatalogStatus = "Loading source catalog…"
@@ -286,11 +311,15 @@ struct PersonalResearchResults: View {
                     if let selectedHit {
                         PersonalDiscoveryHitView(hit: selectedHit, compact: false, layout: .research,
                             selected: true, previewImage: previewImages[selectedHit.id],
-                            previewState: previewStates[selectedHit.id] ?? .notRequested,
+                            previewState: effectivePreviewCardState(
+                                image: previewImages[selectedHit.id],
+                                rawState: previewStates[selectedHit.id]
+                            ),
                             onPreviewVisible: { onPreviewVisible(selectedHit) },
                             onPreviewHidden: { onPreviewHidden(selectedHit.id) },
                             onSelect: { onSelect(selectedHit.id) },
-                            onPlay: { onPlay(selectedHit) }, onSaveToCollection: { onSave(selectedHit) })
+                            onPlay: { onPlay(selectedHit) }, onSaveToCollection: { onSave(selectedHit) },
+                            comparisonControl: comparisonConfig?.control(for: selectedHit))
 
                         let local = ResearchResultProjection.candidateLocalHits(hits,
                             selectedOccurrenceID: selectedHit.occurrence_id,
@@ -305,13 +334,20 @@ struct PersonalResearchResults: View {
                                             if let image = previewImages[hit.id] {
                                                 Image(nsImage: image).resizable().scaledToFit().frame(width: 112, height: 68)
                                             } else {
-                                                Text((previewStates[hit.id] ?? .notRequested).accessibilityDescription)
+                                                let state = effectivePreviewCardState(
+                                                    image: nil,
+                                                    rawState: previewStates[hit.id]
+                                                )
+                                                Text(state.accessibilityDescription)
                                                     .font(.caption2).frame(width: 112, height: 68)
                                             }
                                             Text(verbatim: SourceTimingFormatting.sampleTiming(pts: hit.start_pts, timebaseNumerator: hit.timebase_num, timebaseDenominator: hit.timebase_den))
                                                 .font(.caption2.monospaced())
                                         }
-                                    }.buttonStyle(.plain)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .onAppear { onPreviewVisible(hit) }
+                                    .onDisappear { onPreviewHidden(hit.id) }
                                 }
                             }
                         }

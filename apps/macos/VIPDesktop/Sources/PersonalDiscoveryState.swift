@@ -1,5 +1,92 @@
 import Foundation
 
+enum ComparisonSlot: String, Equatable, CaseIterable, Identifiable, Sendable {
+    case primary
+    case secondary
+
+    var id: Self { self }
+
+    var displayLabel: String {
+        switch self {
+        case .primary: "Slot A"
+        case .secondary: "Slot B"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .primary: "A"
+        case .secondary: "B"
+        }
+    }
+
+    var toggled: ComparisonSlot {
+        self == .primary ? .secondary : .primary
+    }
+}
+
+struct ComparisonPair: Equatable, Sendable {
+    var primaryHitID: String?
+    var secondaryHitID: String?
+    var activeSlot: ComparisonSlot = .primary
+
+    var activeHitID: String? {
+        hitID(for: activeSlot)
+    }
+
+    var isComplete: Bool {
+        primaryHitID != nil && secondaryHitID != nil
+    }
+
+    var hasAnyHit: Bool {
+        primaryHitID != nil || secondaryHitID != nil
+    }
+
+    func hitID(for slot: ComparisonSlot) -> String? {
+        switch slot {
+        case .primary: primaryHitID
+        case .secondary: secondaryHitID
+        }
+    }
+
+    func slot(for hitID: String) -> ComparisonSlot? {
+        if primaryHitID == hitID { return .primary }
+        if secondaryHitID == hitID { return .secondary }
+        return nil
+    }
+
+    mutating func assign(_ hitID: String, to slot: ComparisonSlot) {
+        switch slot {
+        case .primary: primaryHitID = hitID
+        case .secondary: secondaryHitID = hitID
+        }
+        activeSlot = slot
+    }
+
+    mutating func toggleActiveSlot() {
+        activeSlot = activeSlot.toggled
+    }
+
+    mutating func swapSlots() {
+        let previousPrimary = primaryHitID
+        primaryHitID = secondaryHitID
+        secondaryHitID = previousPrimary
+    }
+
+    mutating func clearSlot(_ slot: ComparisonSlot) {
+        switch slot {
+        case .primary: primaryHitID = nil
+        case .secondary: secondaryHitID = nil
+        }
+    }
+
+    mutating func clear() {
+        primaryHitID = nil
+        secondaryHitID = nil
+        activeSlot = .primary
+    }
+}
+
 struct PersonalDiscoveryState {
     struct SearchToken: Equatable {
         let library: String
@@ -13,6 +100,7 @@ struct PersonalDiscoveryState {
     private(set) var hits: [ManagedLibraryReply.Hit] = []
     private var revision = 0
     private(set) var selectedHit: String?
+    private(set) var comparison = ComparisonPair()
 
     mutating func selectLibrary(_ id: String) {
         guard id != library else { return }
@@ -38,6 +126,7 @@ struct PersonalDiscoveryState {
         generation = nil
         hits = []
         selectedHit = nil
+        comparison.clear()
     }
 
     mutating func discardObsoleteResults(library: String, generation: String?) -> Bool {
@@ -71,6 +160,56 @@ struct PersonalDiscoveryState {
         guard hits.contains(where: { $0.id == id }) else { return }
         if selectedHit != id { invalidatePlayback() }
         selectedHit = id
+    }
+
+    mutating func assignComparison(_ id: String, to slot: ComparisonSlot) {
+        guard hits.contains(where: { $0.id == id }) else { return }
+        comparison.assign(id, to: slot)
+        selectHit(id)
+    }
+
+    mutating func assignComparisonAuto(_ id: String) {
+        guard hits.contains(where: { $0.id == id }) else { return }
+        let target: ComparisonSlot
+        if comparison.primaryHitID == nil || comparison.primaryHitID == id {
+            target = .primary
+        } else if comparison.secondaryHitID == nil {
+            target = .secondary
+        } else {
+            target = comparison.activeSlot
+        }
+        assignComparison(id, to: target)
+    }
+
+    mutating func setActiveComparisonSlot(_ slot: ComparisonSlot) {
+        comparison.activeSlot = slot
+        if let activeID = comparison.activeHitID {
+            selectHit(activeID)
+        }
+    }
+
+    mutating func toggleActiveComparisonSlot() {
+        setActiveComparisonSlot(comparison.activeSlot.toggled)
+    }
+
+    mutating func swapComparisonSlots() {
+        comparison.swapSlots()
+        if let activeID = comparison.activeHitID {
+            selectHit(activeID)
+        }
+    }
+
+    mutating func clearComparisonSlot(_ slot: ComparisonSlot) {
+        comparison.clearSlot(slot)
+    }
+
+    mutating func clearComparison() {
+        comparison.clear()
+    }
+
+    func comparisonHit(for slot: ComparisonSlot) -> ManagedLibraryReply.Hit? {
+        guard let id = comparison.hitID(for: slot) else { return nil }
+        return hits.first(where: { $0.id == id })
     }
 }
 

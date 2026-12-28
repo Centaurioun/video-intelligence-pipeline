@@ -424,6 +424,8 @@ struct PersonalLibraryManagementView: View {
 
     @State private var destination: Destination = .discover
     @State private var showsFocus = false
+    @State private var showsComparison = false
+    @State private var comparisonSteppingScope: ComparisonSteppingScope = .allRanked
 
     var body: some View {
         VStack(spacing: 0) {
@@ -496,8 +498,9 @@ struct PersonalLibraryManagementView: View {
                                 cancelPreviewWork()
                                 previewStates = [:]
                                 _ = previewCache.sync(library: libraryModel.selection, generation: nil)
-                                player?.pause(); player = nil
-                                playbackAccessLease?.release(); playbackAccessLease = nil
+                                stopActivePlayback()
+                                showsFocus = false
+                                showsComparison = false
                                 libraryModel.clearDetail()
                                 if !libraryModel.busy && !libraryModel.selection.isEmpty { request(.library_status) }
                             }
@@ -510,14 +513,19 @@ struct PersonalLibraryManagementView: View {
                             HStack {
                                 TextField("Search this library", text: Binding(get: { presentationState.query }, set: {
                                     if $0 != presentationState.query {
-                                        player?.pause(); player = nil
-                                        playbackAccessLease?.release(); playbackAccessLease = nil
+                                        stopActivePlayback()
+                                        showsComparison = false
                                         presentationState.setQuery($0)
                                     }
                                 })).textFieldStyle(.roundedBorder)
                                 .onSubmit { submitSearch() }
                                 Button("Find moments") { submitSearch() }
                                     .disabled(presentationState.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                Button(showsComparison ? "Hide Compare" : "Compare", systemImage: "rectangle.split.2x1") {
+                                    showsComparison.toggle()
+                                }
+                                .disabled(presentationState.hits.isEmpty)
+                                .accessibilityAddTraits(showsComparison ? .isSelected : [])
                             }.disabled(libraryModel.busy || model.isWorking)
                         }
                         if destination == .library, let generation = detail.generation {
@@ -525,7 +533,7 @@ struct PersonalLibraryManagementView: View {
                                 display: model.workspacePresentation.display, images: previewCache.images,
                                 states: previewStates, onVisible: enqueuePreviewIfNeeded,
                                 onHidden: previewDidDisappear)
-                                .id(generation + model.workspacePresentation.display.rawValue)
+                                .id(generation)
                         } else if destination == .discover {
                             AdaptiveWorkspaceSplit(presentation: model.workspacePresentation) {
                                 if model.workspacePresentation.layout == .research {
@@ -539,7 +547,8 @@ struct PersonalLibraryManagementView: View {
                                         onPreviewHidden: previewDidDisappear,
                                         onSelect: selectResearchHit,
                                         onPlay: play,
-                                        onSave: saveToCollection
+                                        onSave: saveToCollection,
+                                        comparisonConfig: resultsComparisonConfig
                                     )
                                 } else {
                                     PersonalDiscoveryResults(
@@ -549,13 +558,7 @@ struct PersonalLibraryManagementView: View {
                                         previewStates: previewStates,
                                         onPreviewVisible: enqueuePreviewIfNeeded,
                                         onPreviewHidden: previewDidDisappear,
-                                        onSelect: { hitID in
-                                            if hitID != presentationState.selectedHit {
-                                                player?.pause(); player = nil
-                                                playbackAccessLease?.release(); playbackAccessLease = nil
-                                                presentationState.selectHit(hitID)
-                                            }
-                                        },
+                                        onSelect: selectResearchHit,
                                         onPlay: { hit in
                                             presentationState.selectHit(hit.id)
                                             play(hit)
@@ -563,24 +566,26 @@ struct PersonalLibraryManagementView: View {
                                         onSaveToCollection: { hit in
                                             presentationState.selectHit(hit.id)
                                             saveToCollection(hit)
-                                        })
+                                        },
+                                        comparisonConfig: resultsComparisonConfig)
                                 }
                             } inspection: {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("Inspector").font(.headline)
-                                    if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
-                                        Text("Candidate window").font(.subheadline.weight(.medium))
-                                        Button("Focus") { showsFocus = true }
-                                            .disabled(previewCache.images[hit.id] == nil)
-                                        Text("Occurrence \(hit.occurrence_id)")
-                                        Text("Generation \(presentationState.generation ?? "Unavailable")").font(.caption.monospaced())
-                                        Text(verbatim: hit.windowTiming)
-                                            .font(.caption.monospaced())
-                                    }
-                                }.padding(12)
+                                discoverInspectorPane
                             }.frame(height: 300).disabled(libraryModel.busy || model.isWorking)
+                            if showsComparison {
+                                PersonalMomentComparisonDrawer(
+                                    context: momentComparisonContext,
+                                    actions: momentComparisonActions,
+                                    steppingScope: $comparisonSteppingScope
+                                )
+                                .disabled(libraryModel.busy || model.isWorking)
+                            }
+                            if !presentationState.hits.isEmpty || player != nil {
+                                discoverPlayerContainer
+                            }
+                        } else if let player {
+                            VideoPlayer(player: player).frame(height: 320)
                         }
-                        if let player { VideoPlayer(player: player).frame(height: 320) }
                     }
                     if destination == .index || destination == .library || destination == .discover {
                         Text(detail.summary).font(.callout)
@@ -660,85 +665,11 @@ struct PersonalLibraryManagementView: View {
                 }
             }
             .sheet(isPresented: $showsFocus) {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        Text("Focus").font(.title2)
-                        Spacer()
-                        Button("Back to results") { showsFocus = false }.keyboardShortcut(.cancelAction)
-                    }
-                    if let hit = presentationState.hits.first(where: { $0.id == presentationState.selectedHit }) {
-                        let localSamples = ResearchResultProjection.orderedCandidateLocalSamples(
-                            presentationState.hits, selectedOccurrenceID: hit.occurrence_id,
-                            selectedStreamIndex: hit.stream_index)
-                        let selectedIndex = localSamples.firstIndex(where: { $0.id == hit.id }) ?? 0
-                        if let image = previewCache.images[hit.id] {
-                            Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 430)
-                                .accessibilityLabel("Selected cached candidate sample")
-                        } else {
-                            Text(previewStates[hit.id]?.accessibilityDescription ?? "Loading selected sample preview…")
-                                .frame(maxWidth: .infinity, minHeight: 180)
-                        }
-                        let sourceLabel = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
-                        Text("\(sourceLabel) · candidate-local indexed samples")
-                            .font(.subheadline.weight(.medium))
-                        Text(verbatim: hit.windowTiming).font(.caption.monospaced())
-                        if localSamples.isEmpty {
-                            Text("Chronological sample order unavailable.")
-                                .font(.caption).foregroundStyle(.secondary)
-                        } else {
-                        HStack {
-                            Button("Previous sample") {
-                                if let index = ResearchFocusPresentation.steppedSampleIndex(
-                                    current: selectedIndex, delta: -1, count: localSamples.count) {
-                                    selectResearchHit(localSamples[index].id)
-                                }
-                            }.disabled(ResearchFocusPresentation.steppedSampleIndex(
-                                current: selectedIndex, delta: -1, count: localSamples.count) == selectedIndex)
-                            Button("Next sample") {
-                                if let index = ResearchFocusPresentation.steppedSampleIndex(
-                                    current: selectedIndex, delta: 1, count: localSamples.count) {
-                                    selectResearchHit(localSamples[index].id)
-                                }
-                            }.disabled(ResearchFocusPresentation.steppedSampleIndex(
-                                current: selectedIndex, delta: 1, count: localSamples.count) == selectedIndex)
-                            Text(hit.stream_index == nil ? "Sample stream identity unavailable" :
-                                "Candidate-local samples · selected \(selectedIndex + 1) of \(localSamples.count)")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        ScrollView(.horizontal) {
-                            LazyHStack(alignment: .top, spacing: 10) {
-                                ForEach(localSamples) { sample in
-                                    Button { selectResearchHit(sample.id) } label: {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            if let preview = previewCache.images[sample.id] {
-                                                Image(nsImage: preview).resizable().scaledToFit()
-                                                    .frame(width: 150, height: 86)
-                                            } else {
-                                                Text(previewStates[sample.id]?.accessibilityDescription ?? "Cached sample unavailable")
-                                                    .font(.caption).frame(width: 150, height: 86)
-                                            }
-                                            Text(verbatim: sample.windowTiming)
-                                                .font(.caption2.monospaced()).lineLimit(2)
-                                        }
-                                        .padding(4)
-                                        .background(sample.id == hit.id ? Color.accentColor.opacity(0.16) : Color.clear,
-                                                    in: RoundedRectangle(cornerRadius: 7))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Select candidate sample at PTS \(sample.start_pts)")
-                                    .onAppear { enqueuePreviewIfNeeded(sample) }
-                                }
-                            }.padding(.vertical, 4)
-                        }.frame(height: 124)
-                        }
-                        Button("Play original") {
-                            showsFocus = false
-                            play(hit)
-                        }
-                    } else {
-                        Text("Cached visual unavailable.").foregroundStyle(.secondary)
-                    }
-                }.padding(24).frame(minWidth: 520, minHeight: 340)
+                PersonalFocusSheetView(
+                    context: focusSheetContext,
+                    actions: focusSheetActions,
+                    steppingScope: $comparisonSteppingScope
+                )
             }
             }
             .padding(.horizontal, 16)
@@ -752,11 +683,9 @@ struct PersonalLibraryManagementView: View {
             guard let detail = libraryModel.detail, let library = detail.library_id,
                   library == libraryModel.selection,
                   presentationState.discardObsoleteResults(library: library, generation: generation) else { return }
-            player?.pause()
-            player = nil
-            playbackAccessLease?.release()
-            playbackAccessLease = nil
+            stopActivePlayback()
             showsFocus = false
+            showsComparison = false
             if !browsingSourceWindows {
                 cancelPreviewWork()
                 previewCache.clear()
@@ -1033,10 +962,177 @@ struct PersonalLibraryManagementView: View {
         }
     }
 
+    private func stopActivePlayback() {
+        player?.pause()
+        player = nil
+        playbackAccessLease?.release()
+        playbackAccessLease = nil
+    }
+
+    private var selectedDiscoveryHit: ManagedLibraryReply.Hit? {
+        presentationState.hits.first(where: { $0.id == presentationState.selectedHit })
+    }
+
+    private var discoverInspectorPane: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Inspector").font(.headline)
+                if let hit = selectedDiscoveryHit {
+                    discoverInspectorContent(for: hit)
+                } else {
+                    Text("Select a ranked moment to inspect its preview and provenance.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private func discoverInspectorContent(for hit: ManagedLibraryReply.Hit) -> some View {
+        let previewImage = previewCache.images[hit.id]
+        let previewState = effectivePreviewCardState(image: previewImage, rawState: previewStates[hit.id])
+        Group {
+            if let previewImage {
+                Image(nsImage: previewImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, height: 110)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .accessibilityLabel("Selected moment preview frame")
+            } else {
+                Label(previewState.accessibilityDescription, systemImage: previewState == .loading ? "hourglass" : "photo")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, height: 84)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+            }
+        }
+        .id(hit.id)
+        .onAppear { enqueuePreviewIfNeeded(hit) }
+        .onDisappear { previewDidDisappear(hit.id) }
+
+        Text("Candidate window").font(.subheadline.weight(.medium))
+        HStack(spacing: 6) {
+            Button("Focus") { showsFocus = true }
+                .disabled(previewImage == nil)
+            Button("Compare A") { assignComparisonHit(hit, to: .primary) }
+            Button("Compare B") { assignComparisonHit(hit, to: .secondary) }
+        }
+        .controlSize(.small)
+        Text("Occurrence \(hit.occurrence_id)").font(.caption)
+        Text("Generation \(presentationState.generation ?? "Unavailable")").font(.caption.monospaced())
+        Text(verbatim: hit.windowTiming).font(.caption.monospaced())
+    }
+
+    private var discoverPlayerContainer: some View {
+        Group {
+            if let player {
+                VideoPlayer(player: player)
+            } else {
+                ContentUnavailableView(
+                    "Original playback idle",
+                    systemImage: "play.rectangle",
+                    description: Text("Choose Play original on any ranked hit or comparison slot to seek native media here.")
+                )
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 320)
+    }
+
+    private var resultsComparisonConfig: ResultsComparisonConfig {
+        ResultsComparisonConfig(pair: presentationState.comparison, onAssign: assignComparisonHit)
+    }
+
+    private var momentComparisonContext: MomentComparisonContext {
+        MomentComparisonContext(
+            pair: presentationState.comparison,
+            hits: presentationState.hits,
+            previewImages: previewCache.images,
+            previewStates: previewStates
+        )
+    }
+
+    private var momentComparisonActions: MomentComparisonActions {
+        MomentComparisonActions(
+            onSelectSlot: selectComparisonSlot,
+            onToggleSlot: toggleComparisonSlot,
+            onSwapSlots: swapComparisonSlots,
+            onClearSlot: { presentationState.clearComparisonSlot($0) },
+            onStepActiveSlot: stepActiveComparisonSlot,
+            onPlay: { hit in
+                presentationState.selectHit(hit.id)
+                play(hit)
+            },
+            onSave: saveToCollection,
+            onPreviewVisible: enqueuePreviewIfNeeded,
+            onPreviewHidden: previewDidDisappear,
+            onClose: { showsComparison = false }
+        )
+    }
+
+    private var focusSheetContext: PersonalFocusSheetContext {
+        PersonalFocusSheetContext(
+            hits: presentationState.hits,
+            selectedHit: selectedDiscoveryHit,
+            previewImages: previewCache.images,
+            previewStates: previewStates
+        )
+    }
+
+    private var focusSheetActions: PersonalFocusSheetActions {
+        PersonalFocusSheetActions(
+            onSelect: selectResearchHit,
+            onPlay: play,
+            onPreviewVisible: enqueuePreviewIfNeeded,
+            onClose: { showsFocus = false }
+        )
+    }
+
+    private func assignComparisonHit(_ hit: ManagedLibraryReply.Hit, to slot: ComparisonSlot) {
+        if hit.id != presentationState.selectedHit { stopActivePlayback() }
+        presentationState.assignComparison(hit.id, to: slot)
+        showsComparison = true
+    }
+
+    private func selectComparisonSlot(_ slot: ComparisonSlot) {
+        let nextID = presentationState.comparison.hitID(for: slot)
+        if let nextID, nextID != presentationState.selectedHit { stopActivePlayback() }
+        presentationState.setActiveComparisonSlot(slot)
+    }
+
+    private func toggleComparisonSlot() {
+        selectComparisonSlot(presentationState.comparison.activeSlot.toggled)
+    }
+
+    private func swapComparisonSlots() {
+        let previousSelected = presentationState.selectedHit
+        presentationState.swapComparisonSlots()
+        if presentationState.selectedHit != previousSelected { stopActivePlayback() }
+    }
+
+    private func stepActiveComparisonSlot(delta: Int, scope: ComparisonSteppingScope) {
+        let activeSlot = presentationState.comparison.activeSlot
+        let anchor = presentationState.comparisonHit(for: activeSlot) ?? selectedDiscoveryHit
+        let candidates = MomentComparisonStepping.candidates(
+            from: presentationState.hits,
+            anchor: anchor,
+            scope: scope
+        )
+        guard let nextHit = MomentComparisonStepping.steppedHit(
+            in: candidates,
+            currentID: anchor?.id,
+            delta: delta
+        ) else { return }
+        assignComparisonHit(nextHit, to: activeSlot)
+    }
+
     private func selectResearchHit(_ hitID: String) {
         guard hitID != presentationState.selectedHit else { return }
-        player?.pause(); player = nil
-        playbackAccessLease?.release(); playbackAccessLease = nil
+        stopActivePlayback()
         presentationState.selectHit(hitID)
     }
 
