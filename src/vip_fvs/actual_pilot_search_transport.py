@@ -209,6 +209,51 @@ def add_actual_pilot_retrieval_startup_arguments(parser: object) -> None:
     )
 
 
+_HARDWARE_SE_DISALLOWED_LOCAL_FIELDS = (
+    "local_policy_attestation_path",
+    "expected_local_policy_attestation_sha256",
+    "precall_binding_path",
+    "expected_precall_binding_sha256",
+)
+
+
+_OPEN_QUERY_ONLY_FIELDS = ("max_query_chars", "session_ttl_seconds", "max_campaign_model_loads")
+
+
+_REQUIRED_OFFLINE_ENV_FLAGS = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "PYTHONNOUSERSITE")
+
+
+def _is_nonempty_str(value: object) -> bool:
+    return type(value) is str and bool(value.strip())
+
+
+def _has_any_attr(args: object, names: tuple[str, ...]) -> bool:
+    return any(getattr(args, name, None) is not None for name in names)
+
+
+_PILOT_CONFLICT_FLAGS = (
+    ("fake_embedder", "ACTUAL_PILOT_AND_FAKE_EMBEDDER_AMBIGUOUS"),
+    ("local_v2_selected", "ACTUAL_PILOT_AND_LOCAL_V2_AMBIGUOUS"),
+)
+
+
+def _validate_personal_local_startup_args(
+    args: object,
+    personal_config_path: object,
+    config_path: object,
+    expected_sha256: object,
+) -> bool:
+    if config_path is not None or expected_sha256 is not None:
+        raise ValueError("PERSONAL_LOCAL_AND_PILOT_CONFIG_AMBIGUOUS")
+    if not _is_nonempty_str(personal_config_path):
+        raise ValueError("PERSONAL_LOCAL_CONFIG_PATH_INVALID")
+    if bool(getattr(args, "fake_embedder", False)) or bool(getattr(args, "local_v2_selected", False)):
+        raise ValueError("PERSONAL_LOCAL_STARTUP_MODE_AMBIGUOUS")
+    if _has_any_attr(args, _LEGACY_REAL_EG2_ARGS) or _has_any_attr(args, _PERSONAL_LOCAL_ARGS):
+        raise ValueError("PERSONAL_LOCAL_STARTUP_MODE_AMBIGUOUS")
+    return True
+
+
 def validate_actual_pilot_retrieval_ambiguity(args: object) -> bool:
     """Validate actual-pilot startup flag completeness and mutual exclusion.
 
@@ -219,34 +264,19 @@ def validate_actual_pilot_retrieval_ambiguity(args: object) -> bool:
     expected_sha256 = getattr(args, "expected_actual_pilot_retrieval_config_sha256", None)
     personal_config_path = getattr(args, "personal_local_retrieval_config", None)
     if personal_config_path is not None:
-        if config_path is not None or expected_sha256 is not None:
-            raise ValueError("PERSONAL_LOCAL_AND_PILOT_CONFIG_AMBIGUOUS")
-        if type(personal_config_path) is not str or not personal_config_path.strip():
-            raise ValueError("PERSONAL_LOCAL_CONFIG_PATH_INVALID")
-        if bool(getattr(args, "fake_embedder", False)) or any(
-            getattr(args, name, None) is not None for name in _LEGACY_REAL_EG2_ARGS
-        ) or bool(getattr(args, "local_v2_selected", False)) or any(
-            getattr(args, name, None) is not None for name in _PERSONAL_LOCAL_ARGS
-        ):
-            raise ValueError("PERSONAL_LOCAL_STARTUP_MODE_AMBIGUOUS")
-        return True
+        return _validate_personal_local_startup_args(
+            args, personal_config_path, config_path, expected_sha256,
+        )
     if config_path is None and expected_sha256 is None:
         return False
-    if (
-        type(config_path) is not str
-        or not config_path.strip()
-        or type(expected_sha256) is not str
-        or not expected_sha256.strip()
-    ):
+    if not _is_nonempty_str(config_path) or not _is_nonempty_str(expected_sha256):
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_STARTUP_ARGUMENTS_INCOMPLETE")
-
-    if bool(getattr(args, "fake_embedder", False)):
-        raise ValueError("ACTUAL_PILOT_AND_FAKE_EMBEDDER_AMBIGUOUS")
-    if any(getattr(args, name, None) is not None for name in _LEGACY_REAL_EG2_ARGS):
+    for attr_name, error_code in _PILOT_CONFLICT_FLAGS:
+        if bool(getattr(args, attr_name, False)):
+            raise ValueError(error_code)
+    if _has_any_attr(args, _LEGACY_REAL_EG2_ARGS):
         raise ValueError("ACTUAL_PILOT_AND_LEGACY_REAL_EG2_AMBIGUOUS")
-    if bool(getattr(args, "local_v2_selected", False)):
-        raise ValueError("ACTUAL_PILOT_AND_LOCAL_V2_AMBIGUOUS")
-    if any(getattr(args, name, None) is not None for name in _PERSONAL_LOCAL_ARGS):
+    if _has_any_attr(args, _PERSONAL_LOCAL_ARGS):
         raise ValueError("ACTUAL_PILOT_AND_PERSONAL_LOCAL_AMBIGUOUS")
     return True
 
@@ -264,6 +294,20 @@ def _reject_json_constant(_value: str) -> Any:
     raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
 
 
+def _parse_strict_json_dict(raw: bytes, *, invalid_code: str) -> dict[str, Any]:
+    try:
+        doc = json.loads(
+            raw.decode("utf-8", "strict"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(invalid_code) from exc
+    if type(doc) is not dict:
+        raise ValueError(invalid_code)
+    return doc
+
+
 def _validate_absolute_path_str(value: object, *, code: str) -> Path:
     if type(value) is not str or not value or "\x00" in value:
         raise ValueError(code)
@@ -273,14 +317,18 @@ def _validate_absolute_path_str(value: object, *, code: str) -> Path:
     return path
 
 
+def _check_regular_single_link(fd: int, max_bytes: int, code: str) -> None:
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > max_bytes:
+        raise ValueError(f"{code}_FILE_INVALID")
+
+
 def _read_pinned_regular_file(path: object, *, max_bytes: int, code: str) -> bytes:
     file_path = _validate_absolute_path_str(path, code=f"{code}_PATH_INVALID")
     fd = -1
     try:
         fd = os.open(file_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-        info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > max_bytes:
-            raise ValueError(f"{code}_FILE_INVALID")
+        _check_regular_single_link(fd, max_bytes, code)
         with os.fdopen(fd, "rb", closefd=True) as stream:
             fd = -1
             raw = stream.read(max_bytes + 1)
@@ -296,12 +344,192 @@ def _read_pinned_regular_file(path: object, *, max_bytes: int, code: str) -> byt
             os.close(fd)
 
 
+def _is_hex64(value: object) -> bool:
+    return type(value) is str and _HEX64.fullmatch(value) is not None
+
+
+def _is_positive_int(value: object) -> bool:
+    return type(value) is int and value > 0
+
+
+def _require_nonempty_fields(doc: Mapping[str, Any], names: tuple[str, ...]) -> None:
+    for field_name in names:
+        if not _is_nonempty_str(doc[field_name]):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+
+
+def _require_hex64_fields(doc: Mapping[str, Any], names: tuple[str, ...]) -> None:
+    for field_name in names:
+        if not _is_hex64(doc[field_name]):
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+
+
+def _validate_core_config_fields(doc: Mapping[str, Any]) -> None:
+    if set(doc) - _ALL_CONFIG_FIELDS:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_UNKNOWN_FIELDS")
+    if _REQUIRED_CONFIG_FIELDS - set(doc):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    if doc["schema_id"] != CONFIG_SCHEMA_ID:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_SCHEMA_INVALID")
+    _require_nonempty_fields(doc, ("generation_id", "revision_id", "video_space_id", "runtime_identity"))
+    _require_hex64_fields(
+        doc,
+        ("profile_fingerprint", "admission_receipt_sha256", "expected_retrieval_authority_sha256"),
+    )
+    for field_name in ("reservation_id", "attempt_id"):
+        if type(doc[field_name]) is not str or _ATTEMPT_ID.fullmatch(doc[field_name]) is None:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    if not _is_positive_int(doc["max_queries"]):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+
+
+def _resolve_config_authority_mode(doc: Mapping[str, Any]) -> str:
+    from .local_policy_authority import resolve_authority_mode
+
+    has_local = "local_policy_path" in doc or "expected_local_policy_sha256" in doc
+    has_hw = "operational_release_path" in doc or "expected_operational_release_sha256" in doc
+    if "authority_mode" in doc:
+        return resolve_authority_mode(
+            doc["authority_mode"],
+            has_local_policy_inputs=has_local,
+            has_hardware_se_inputs=has_hw,
+        )
+    if has_local and has_hw:
+        raise ValueError("AUTHORITY_MODE_MIXED_CONFLICT")
+    return "LOCAL_POLICY" if has_local else "HARDWARE_SE"
+
+
+def _parse_pinned_path_pair(
+    doc: Mapping[str, Any],
+    keys: tuple[str, str],
+    codes: tuple[str, str],
+) -> tuple[Path | None, str | None]:
+    path_key, sha_key = keys
+    incomplete_code, sha_code = codes
+    has_path = path_key in doc
+    has_sha = sha_key in doc
+    if not has_path and not has_sha:
+        return None, None
+    if not has_path or not has_sha:
+        raise ValueError(incomplete_code)
+    path = _validate_absolute_path_str(doc[path_key], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    sha = doc[sha_key]
+    if not _is_hex64(sha):
+        raise ValueError(sha_code)
+    return path, sha
+
+
+def _parse_local_policy_config_fields(doc: Mapping[str, Any]) -> dict[str, Any]:
+    local_codes = ("LOCAL_POLICY_CONFIG_INCOMPLETE", "LOCAL_POLICY_SHA256_INVALID")
+    local_policy_path, expected_local_policy_sha256 = _parse_pinned_path_pair(
+        doc, ("local_policy_path", "expected_local_policy_sha256"), local_codes,
+    )
+    if local_policy_path is None or expected_local_policy_sha256 is None:
+        raise ValueError("LOCAL_POLICY_CONFIG_INCOMPLETE")
+    att_path, att_sha = _parse_pinned_path_pair(
+        doc, ("local_policy_attestation_path", "expected_local_policy_attestation_sha256"), local_codes,
+    )
+    dm_path, dm_sha = _parse_pinned_path_pair(
+        doc, ("direct_modality_identity_path", "expected_direct_modality_identity_sha256"), local_codes,
+    )
+    precall_path, precall_sha = _parse_pinned_path_pair(
+        doc, ("precall_binding_path", "expected_precall_binding_sha256"), local_codes,
+    )
+    model_root = (
+        _validate_absolute_path_str(doc["model_root"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+        if doc.get("model_root") is not None
+        else None
+    )
+    return {
+        "operational_release_path": None,
+        "expected_operational_release_sha256": None,
+        "local_policy_path": local_policy_path,
+        "expected_local_policy_sha256": expected_local_policy_sha256,
+        "local_policy_attestation_path": att_path,
+        "expected_local_policy_attestation_sha256": att_sha,
+        "model_root": model_root,
+        "direct_modality_identity_path": dm_path,
+        "expected_direct_modality_identity_sha256": dm_sha,
+        "precall_binding_path": precall_path,
+        "expected_precall_binding_sha256": precall_sha,
+    }
+
+
+def _parse_hardware_se_config_fields(doc: Mapping[str, Any]) -> dict[str, Any]:
+    if any(k in doc for k in _HARDWARE_SE_DISALLOWED_LOCAL_FIELDS):
+        raise ValueError("AUTHORITY_MODE_MIXED_CONFLICT")
+    op_path, op_sha = _parse_pinned_path_pair(
+        doc,
+        ("operational_release_path", "expected_operational_release_sha256"),
+        ("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID", "ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID"),
+    )
+    if op_path is None or op_sha is None:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    return {
+        "operational_release_path": op_path,
+        "expected_operational_release_sha256": op_sha,
+    }
+
+
+def _parse_bounded_int(doc: Mapping[str, Any], key: str, default: int, upper: int) -> int:
+    if key not in doc:
+        return default
+    raw = doc[key]
+    if type(raw) is not int or not 1 <= raw <= upper:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    return raw
+
+
+def _parse_query_scope_config_fields(
+    doc: Mapping[str, Any],
+    authority_mode: str,
+) -> tuple[str, int, int, int]:
+    query_scope_mode = doc.get("query_scope_mode", "FIXED_QUERY")
+    if type(query_scope_mode) is not str or query_scope_mode not in VALID_QUERY_SCOPE_MODES:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    has_open_fields = any(k in doc for k in _OPEN_QUERY_ONLY_FIELDS)
+    if authority_mode != "LOCAL_POLICY" and (query_scope_mode == "OPEN_QUERY" or has_open_fields):
+        raise ValueError("OPEN_QUERY_REQUIRES_LOCAL_POLICY")
+    if query_scope_mode != "OPEN_QUERY":
+        if has_open_fields:
+            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+        return (
+            query_scope_mode,
+            DEFAULT_OPEN_QUERY_MAX_CHARS,
+            DEFAULT_OPEN_QUERY_SESSION_TTL_SECONDS,
+            DEFAULT_MAX_CAMPAIGN_MODEL_LOADS,
+        )
+    if "allowed_query_sha256s" in doc:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    return (
+        query_scope_mode,
+        _parse_bounded_int(doc, "max_query_chars", DEFAULT_OPEN_QUERY_MAX_CHARS, HARD_MAX_OPEN_QUERY_CHARS),
+        _parse_bounded_int(
+            doc, "session_ttl_seconds", DEFAULT_OPEN_QUERY_SESSION_TTL_SECONDS, HARD_MAX_OPEN_QUERY_SESSION_TTL_SECONDS,
+        ),
+        _parse_bounded_int(
+            doc, "max_campaign_model_loads", DEFAULT_MAX_CAMPAIGN_MODEL_LOADS, HARD_MAX_CAMPAIGN_MODEL_LOADS,
+        ),
+    )
+
+
+def _parse_allowed_query_sha256s(doc: Mapping[str, Any]) -> tuple[str, ...] | None:
+    if "allowed_query_sha256s" not in doc or doc["allowed_query_sha256s"] is None:
+        return None
+    raw_queries = doc["allowed_query_sha256s"]
+    if type(raw_queries) is not list or not raw_queries:
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    if any(not _is_hex64(q) for q in raw_queries):
+        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    return tuple(raw_queries)
+
+
 def load_actual_pilot_retrieval_config(
     config_path: str | Path,
     expected_sha256: str,
 ) -> ActualPilotRetrievalConfig:
     """Load and verify a closed, digest-pinned actual-pilot retrieval config."""
-    if type(expected_sha256) is not str or _HEX64.fullmatch(expected_sha256) is None:
+    if not _is_hex64(expected_sha256):
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_SHA256_INVALID")
     raw = _read_pinned_regular_file(
         os.fspath(config_path),
@@ -311,253 +539,54 @@ def load_actual_pilot_retrieval_config(
     actual_sha256 = hashlib.sha256(raw).hexdigest()
     if actual_sha256 != expected_sha256:
         raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_SHA256_MISMATCH")
-    try:
-        doc = json.loads(
-            raw.decode("utf-8", "strict"),
-            object_pairs_hook=_unique_json_object,
-            parse_constant=_reject_json_constant,
-        )
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID") from exc
-    if type(doc) is not dict:
-        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+    doc = _parse_strict_json_dict(raw, invalid_code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
     if doc.get("schema_id") == "vip07.personal-local-retrieval-config.v1":
         from .personal_local_retrieval import load_personal_local_retrieval_config
         return load_personal_local_retrieval_config(config_path, expected_sha256)  # type: ignore[return-value]
-    unknown = set(doc) - _ALL_CONFIG_FIELDS
-    if unknown:
-        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_UNKNOWN_FIELDS")
-    missing = _REQUIRED_CONFIG_FIELDS - set(doc)
-    if missing:
-        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-    if doc["schema_id"] != CONFIG_SCHEMA_ID:
-        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_SCHEMA_INVALID")
 
-    for field_name in ("generation_id", "revision_id", "video_space_id", "runtime_identity"):
-        if type(doc[field_name]) is not str or not doc[field_name].strip():
-            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-    for field_name in (
-        "profile_fingerprint",
-        "admission_receipt_sha256",
-        "expected_retrieval_authority_sha256",
-    ):
-        if type(doc[field_name]) is not str or _HEX64.fullmatch(doc[field_name]) is None:
-            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-    for field_name in ("reservation_id", "attempt_id"):
-        if type(doc[field_name]) is not str or _ATTEMPT_ID.fullmatch(doc[field_name]) is None:
-            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-    if type(doc["max_queries"]) is not int or doc["max_queries"] <= 0:
-        raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-
-    from .local_policy_authority import resolve_authority_mode
-
-    has_local = ("local_policy_path" in doc or "expected_local_policy_sha256" in doc)
-    has_hw = ("operational_release_path" in doc or "expected_operational_release_sha256" in doc)
-    if "authority_mode" in doc:
-        authority_mode = resolve_authority_mode(
-            doc["authority_mode"],
-            has_local_policy_inputs=has_local,
-            has_hardware_se_inputs=has_hw,
-        )
-    else:
-        if has_local and has_hw:
-            raise ValueError("AUTHORITY_MODE_MIXED_CONFLICT")
-        authority_mode = "LOCAL_POLICY" if has_local else "HARDWARE_SE"
-
-    index_root = _validate_absolute_path_str(
-        doc["index_root"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+    _validate_core_config_fields(doc)
+    authority_mode = _resolve_config_authority_mode(doc)
+    mode_fields = (
+        _parse_local_policy_config_fields(doc)
+        if authority_mode == "LOCAL_POLICY"
+        else _parse_hardware_se_config_fields(doc)
     )
-    retrieval_authority_path = _validate_absolute_path_str(
-        doc["retrieval_authority_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
-    )
-    operational_release_path: Path | None = None
-    expected_operational_release_sha256: str | None = None
-    local_policy_path: Path | None = None
-    expected_local_policy_sha256: str | None = None
-    local_policy_attestation_path: Path | None = None
-    expected_local_policy_attestation_sha256: str | None = None
-    model_root: Path | None = None
-    direct_modality_identity_path: Path | None = None
-    expected_direct_modality_identity_sha256: str | None = None
-    precall_binding_path: Path | None = None
-    expected_precall_binding_sha256: str | None = None
-    query_scope_mode: str = "FIXED_QUERY"
-    max_query_chars: int = DEFAULT_OPEN_QUERY_MAX_CHARS
-    session_ttl_seconds: int = DEFAULT_OPEN_QUERY_SESSION_TTL_SECONDS
-    max_campaign_model_loads: int = DEFAULT_MAX_CAMPAIGN_MODEL_LOADS
-    if authority_mode == "LOCAL_POLICY":
-        if "local_policy_path" not in doc or "expected_local_policy_sha256" not in doc:
-            raise ValueError("LOCAL_POLICY_CONFIG_INCOMPLETE")
-        local_policy_path = _validate_absolute_path_str(
-            doc["local_policy_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
-        )
-        expected_local_policy_sha256 = doc["expected_local_policy_sha256"]
-        if (
-            type(expected_local_policy_sha256) is not str
-            or _HEX64.fullmatch(expected_local_policy_sha256) is None
-        ):
-            raise ValueError("LOCAL_POLICY_SHA256_INVALID")
-        if "local_policy_attestation_path" in doc or "expected_local_policy_attestation_sha256" in doc:
-            if "local_policy_attestation_path" not in doc or "expected_local_policy_attestation_sha256" not in doc:
-                raise ValueError("LOCAL_POLICY_CONFIG_INCOMPLETE")
-            local_policy_attestation_path = _validate_absolute_path_str(
-                doc["local_policy_attestation_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
-            )
-            expected_local_policy_attestation_sha256 = doc["expected_local_policy_attestation_sha256"]
-            if (
-                type(expected_local_policy_attestation_sha256) is not str
-                or _HEX64.fullmatch(expected_local_policy_attestation_sha256) is None
-            ):
-                raise ValueError("LOCAL_POLICY_SHA256_INVALID")
-        if "model_root" in doc and doc["model_root"] is not None:
-            model_root = _validate_absolute_path_str(
-                doc["model_root"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
-            )
-        if "direct_modality_identity_path" in doc or "expected_direct_modality_identity_sha256" in doc:
-            if "direct_modality_identity_path" not in doc or "expected_direct_modality_identity_sha256" not in doc:
-                raise ValueError("LOCAL_POLICY_CONFIG_INCOMPLETE")
-            direct_modality_identity_path = _validate_absolute_path_str(
-                doc["direct_modality_identity_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
-            )
-            expected_direct_modality_identity_sha256 = doc["expected_direct_modality_identity_sha256"]
-            if (
-                type(expected_direct_modality_identity_sha256) is not str
-                or _HEX64.fullmatch(expected_direct_modality_identity_sha256) is None
-            ):
-                raise ValueError("LOCAL_POLICY_SHA256_INVALID")
-        if "precall_binding_path" in doc or "expected_precall_binding_sha256" in doc:
-            if "precall_binding_path" not in doc or "expected_precall_binding_sha256" not in doc:
-                raise ValueError("LOCAL_POLICY_CONFIG_INCOMPLETE")
-            precall_binding_path = _validate_absolute_path_str(
-                doc["precall_binding_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
-            )
-            expected_precall_binding_sha256 = doc["expected_precall_binding_sha256"]
-            if (
-                type(expected_precall_binding_sha256) is not str
-                or _HEX64.fullmatch(expected_precall_binding_sha256) is None
-            ):
-                raise ValueError("LOCAL_POLICY_SHA256_INVALID")
-    else:
-        if any(
-            k in doc
-            for k in (
-                "local_policy_attestation_path",
-                "expected_local_policy_attestation_sha256",
-                "precall_binding_path",
-                "expected_precall_binding_sha256",
-            )
-        ):
-            raise ValueError("AUTHORITY_MODE_MIXED_CONFLICT")
-        if "operational_release_path" not in doc or "expected_operational_release_sha256" not in doc:
-            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-        operational_release_path = _validate_absolute_path_str(
-            doc["operational_release_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
-        )
-        expected_operational_release_sha256 = doc["expected_operational_release_sha256"]
-        if (
-            type(expected_operational_release_sha256) is not str
-            or _HEX64.fullmatch(expected_operational_release_sha256) is None
-        ):
-            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-    reservation_dir = _validate_absolute_path_str(
-        doc["reservation_dir"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+    query_scope_mode, max_query_chars, session_ttl_seconds, max_campaign_model_loads = (
+        _parse_query_scope_config_fields(doc, authority_mode)
     )
     mps_lock_path = (
-        _validate_absolute_path_str(
-            doc["mps_lock_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
-        )
-        if "mps_lock_path" in doc and doc["mps_lock_path"] is not None
+        _validate_absolute_path_str(doc["mps_lock_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
+        if doc.get("mps_lock_path") is not None
         else DEFAULT_GLOBAL_MPS_LOCK_PATH
     )
-
-    query_scope_mode = "FIXED_QUERY"
-    if "query_scope_mode" in doc:
-        raw_mode = doc["query_scope_mode"]
-        if type(raw_mode) is not str or raw_mode not in VALID_QUERY_SCOPE_MODES:
-            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-        query_scope_mode = raw_mode
-
-    open_query_only_fields = ("max_query_chars", "session_ttl_seconds", "max_campaign_model_loads")
-    if authority_mode != "LOCAL_POLICY":
-        if query_scope_mode == "OPEN_QUERY" or any(k in doc for k in open_query_only_fields):
-            raise ValueError("OPEN_QUERY_REQUIRES_LOCAL_POLICY")
-
-    max_query_chars = DEFAULT_OPEN_QUERY_MAX_CHARS
-    session_ttl_seconds = DEFAULT_OPEN_QUERY_SESSION_TTL_SECONDS
-    max_campaign_model_loads = DEFAULT_MAX_CAMPAIGN_MODEL_LOADS
-    if query_scope_mode == "OPEN_QUERY":
-        if "allowed_query_sha256s" in doc:
-            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-        if "max_query_chars" in doc:
-            raw_max_chars = doc["max_query_chars"]
-            if type(raw_max_chars) is not int or not 1 <= raw_max_chars <= HARD_MAX_OPEN_QUERY_CHARS:
-                raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-            max_query_chars = raw_max_chars
-        if "session_ttl_seconds" in doc:
-            raw_ttl = doc["session_ttl_seconds"]
-            if (
-                type(raw_ttl) is not int
-                or not 1 <= raw_ttl <= HARD_MAX_OPEN_QUERY_SESSION_TTL_SECONDS
-            ):
-                raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-            session_ttl_seconds = raw_ttl
-        if "max_campaign_model_loads" in doc:
-            raw_loads = doc["max_campaign_model_loads"]
-            if (
-                type(raw_loads) is not int
-                or not 1 <= raw_loads <= HARD_MAX_CAMPAIGN_MODEL_LOADS
-            ):
-                raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-            max_campaign_model_loads = raw_loads
-    else:
-        if any(k in doc for k in open_query_only_fields):
-            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-
-    allowed_queries: tuple[str, ...] | None = None
-    if "allowed_query_sha256s" in doc and doc["allowed_query_sha256s"] is not None:
-        raw_queries = doc["allowed_query_sha256s"]
-        if (
-            type(raw_queries) is not list
-            or not raw_queries
-            or any(type(q) is not str or _HEX64.fullmatch(q) is None for q in raw_queries)
-        ):
-            raise ValueError("ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID")
-        allowed_queries = tuple(raw_queries)
-
     return ActualPilotRetrievalConfig(
         config_path=Path(os.fspath(config_path)),
         config_sha256=actual_sha256,
-        index_root=index_root,
+        index_root=_validate_absolute_path_str(doc["index_root"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID"),
         generation_id=doc["generation_id"],
         revision_id=doc["revision_id"],
         video_space_id=doc["video_space_id"],
         profile_fingerprint=doc["profile_fingerprint"],
         runtime_identity=doc["runtime_identity"],
         admission_receipt_sha256=doc["admission_receipt_sha256"],
-        retrieval_authority_path=retrieval_authority_path,
+        retrieval_authority_path=_validate_absolute_path_str(
+            doc["retrieval_authority_path"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+        ),
         expected_retrieval_authority_sha256=doc["expected_retrieval_authority_sha256"],
-        operational_release_path=operational_release_path,
-        expected_operational_release_sha256=expected_operational_release_sha256,
-        reservation_dir=reservation_dir,
+        reservation_dir=_validate_absolute_path_str(
+            doc["reservation_dir"], code="ACTUAL_PILOT_RETRIEVAL_CONFIG_INVALID",
+        ),
         reservation_id=doc["reservation_id"],
         attempt_id=doc["attempt_id"],
         max_queries=doc["max_queries"],
         mps_lock_path=mps_lock_path,
-        allowed_query_sha256s=allowed_queries,
+        allowed_query_sha256s=_parse_allowed_query_sha256s(doc),
         authority_mode=authority_mode,
-        local_policy_path=local_policy_path,
-        expected_local_policy_sha256=expected_local_policy_sha256,
-        local_policy_attestation_path=local_policy_attestation_path,
-        expected_local_policy_attestation_sha256=expected_local_policy_attestation_sha256,
-        model_root=model_root,
-        direct_modality_identity_path=direct_modality_identity_path,
-        expected_direct_modality_identity_sha256=expected_direct_modality_identity_sha256,
-        precall_binding_path=precall_binding_path,
-        expected_precall_binding_sha256=expected_precall_binding_sha256,
         query_scope_mode=query_scope_mode,
         max_query_chars=max_query_chars,
         session_ttl_seconds=session_ttl_seconds,
         max_campaign_model_loads=max_campaign_model_loads,
+        **mode_fields,
     )
 
 
