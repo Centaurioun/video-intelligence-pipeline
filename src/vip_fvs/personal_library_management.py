@@ -111,6 +111,38 @@ class LibraryManagement:
             raise ValueError("LIBRARY_SCOPE_DENIED")
         return self.registry.get(key)
 
+    def _library_status(self, key, job, available):
+        result = dict(status="OK", library_id=key,
+                      availability="AVAILABLE" if available else "OFFLINE",
+                      state=job.state if job else "IDLE", job_id=job.job_id if job else None,
+                      completed=job.completed_units if job else 0,
+                      total=self._status_total(job),
+                      can_index=available and self.enqueue is not None)
+        if job and job.error_code:
+            code = job.error_code
+            result["error_code"] = (
+                code if isinstance(code, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{1,63}", code)
+                else "INDEXING_FAILED"
+            )
+        self._describe_publication(key, result)
+        return result
+
+    def _describe_publication(self, key, result):
+        try:
+            manifest, _ = completed_generation(self.index, key, self.jobs)
+        except PublicationDigestMismatch:
+            result["coverage"] = "INVALID"
+            result.setdefault("error_code", "LIBRARY_INDEX_VERIFICATION_FAILED")
+        except FileNotFoundError:
+            pointer = self.index / key / "current"
+            result["coverage"] = "INVALID" if os.path.lexists(pointer) else "UNPUBLISHED"
+        except (ValueError, OSError, TypeError, KeyError):
+            result["coverage"] = "INVALID"
+        else:
+            result.update(generation=manifest.sha256, coverage=manifest.coverage_state,
+                          included=len(manifest.included_occurrence_ids),
+                          excluded=len(manifest.excluded_occurrences))
+
     def _dispatch(self, op, args, scope):
         self.validate_arguments(op, args)
         if op == "library_list":
@@ -143,33 +175,7 @@ class LibraryManagement:
         job = self.jobs.latest(key)
         available = self._available(Path(library.root_path))
         if op == "library_status":
-            result = dict(status="OK", library_id=key,
-                          availability="AVAILABLE" if available else "OFFLINE",
-                          state=job.state if job else "IDLE", job_id=job.job_id if job else None,
-                          completed=job.completed_units if job else 0,
-                          total=self._status_total(job),
-                          can_index=available and self.enqueue is not None)
-            if job and job.error_code:
-                code = job.error_code
-                result["error_code"] = (
-                    code if isinstance(code, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{1,63}", code)
-                    else "INDEXING_FAILED"
-                )
-            try:
-                manifest, _ = completed_generation(self.index, key, self.jobs)
-            except PublicationDigestMismatch:
-                result["coverage"] = "INVALID"
-                result.setdefault("error_code", "LIBRARY_INDEX_VERIFICATION_FAILED")
-            except FileNotFoundError:
-                pointer = self.index / key / "current"
-                result["coverage"] = "INVALID" if os.path.lexists(pointer) else "UNPUBLISHED"
-            except (ValueError, OSError, TypeError, KeyError):
-                result["coverage"] = "INVALID"
-            else:
-                result.update(generation=manifest.sha256, coverage=manifest.coverage_state,
-                              included=len(manifest.included_occurrence_ids),
-                              excluded=len(manifest.excluded_occurrences))
-            return result
+            return self._library_status(key, job, available)
         if op == "library_catalog":
             self.validate_arguments(op, args, values=True)
             limit = args.get("limit", 50)
