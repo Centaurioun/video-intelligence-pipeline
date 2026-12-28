@@ -155,6 +155,7 @@ def video_revision_paths(
 import hashlib
 import os
 import sqlite3
+import time
 import tempfile
 import numpy as np
 import fcntl
@@ -1647,11 +1648,24 @@ def _verify_persisted_ordinary_build_evidence(
         raise ValueError("ORDINARY_BUILD_RESERVATION_OR_CONSTRUCTOR_CLAIM_MISMATCH")
 
 
+def _connect_snapshot_fd(fd: int) -> sqlite3.Connection:
+    """Retry transient descriptor opens without resolving the source path again."""
+    uri = f"file:/dev/fd/{fd}?mode=ro&immutable=1"
+    for delay in (0.01, 0.03):
+        try:
+            return sqlite3.connect(uri, uri=True)
+        except sqlite3.OperationalError as exc:
+            if getattr(exc, "sqlite_errorcode", None) != sqlite3.SQLITE_CANTOPEN:
+                raise
+            time.sleep(delay)
+    return sqlite3.connect(uri, uri=True)
+
+
 def _open_video_database_snapshot(fd: int) -> sqlite3.Connection:
     # /dev/fd keeps SQLite on the already-opened, hashed file object while the
     # reader holds its cooperative shared lock; no second path lookup is used.
     os.lseek(fd, 0, os.SEEK_SET)
-    connection = sqlite3.connect(f"file:/dev/fd/{fd}?mode=ro&immutable=1", uri=True)
+    connection = _connect_snapshot_fd(fd)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys=ON")
     return connection

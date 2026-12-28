@@ -170,6 +170,11 @@
       "shard": "persistent-local-index"
     },
     {
+      "test_path": "experiments/persistent_local_index/tests/test_snapshot_open.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
       "test_path": "experiments/persistent_local_index/tests/test_source_lifecycle.py",
       "tier": "linux-synthetic-media",
       "shard": "persistent-local-index"
