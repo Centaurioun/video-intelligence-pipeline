@@ -176,6 +176,19 @@ def desktop_call(state, operation, args):
         threading.Thread(target=proc.wait, daemon=True).start()
 
 
+def writer_busy(state):
+    """A cancelled preparation may still hold the desktop writer lock."""
+    import fcntl
+    try:
+        with (state / "preparation.lock").open("rb") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except FileNotFoundError:
+        return False
+    except BlockingIOError:
+        return True
+    return False
+
+
 def folder_operation(service, policy, config, operation, **args):
     import fcntl
     from .personal_library_registry import PersonalLibraryRegistry
@@ -229,6 +242,8 @@ def folder_operation(service, policy, config, operation, **args):
                         return error("LIBRARY_RETRY_DENIED")
                 elif latest and latest.state in ("PREPARING", "QUEUED", "RUNNING", "CANCELLING"):
                     return dict(status="OK", state=latest.state, job_id=latest.job_id, existing=True)
+            if operation != "library_cancel" and writer_busy(state):
+                return error("LIBRARY_BUSY")
             return desktop_call(state, operation, args)
     except BlockingIOError:
         return error("LIBRARY_BUSY")

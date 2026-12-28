@@ -81,3 +81,13 @@ def test_registration_revoked_without_calling_bridge(tmp_path, monkeypatch):
     config.write_text("{}")
     assert pm.folder_operation(service, None, config, "library_register", folder="studio")["status"] == "ERROR"
     assert len(calls)==1
+
+
+def test_index_does_not_start_while_previous_writer_is_draining(tmp_path):
+    import fcntl
+    from vip_fvs.personal_management import writer_busy
+    assert not writer_busy(tmp_path)
+    with (tmp_path/"preparation.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert writer_busy(tmp_path)
+    assert not writer_busy(tmp_path)
