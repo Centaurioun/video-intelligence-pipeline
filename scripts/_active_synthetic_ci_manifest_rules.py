@@ -1,6 +1,7 @@
 """Validation rules for docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json."""
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 from typing import Any
 
@@ -279,3 +280,110 @@ def check_coverage_and_shards(
     errors.extend(f"unclassified active test module (missing from manifest): {path}" for path in unclassified)
     errors.extend(f"dangling manifest entry (file does not exist on disk): {path}" for path in dangling)
     _check_nonempty_shards(summary["shard_counts"], errors)
+
+
+_FFMPEG_MEDIA_TOOLS = frozenset({"ffmpeg", "ffprobe"})
+_FFMPEG_ENV_VARS = frozenset({"VIP_FFMPEG", "VIP_FFPROBE"})
+_FFMPEG_HELPER_NAMES = frozenset(
+    {
+        "resolve_ffmpeg",
+        "resolve_ffprobe",
+        "require_ffmpeg_or_skip",
+        "require_ffmpeg_and_ffprobe_or_skip",
+    }
+)
+_SKIP_CALL_NAMES = frozenset({"skip", "skipif"})
+
+# Narrow allowlist of mock-only unit tests in linux-synthetic-fast that reference
+# FFmpeg env vars or path-resolution helpers without invoking real FFmpeg binaries.
+FAST_SHARD_FFMPEG_AST_ALLOWLIST: dict[str, str] = {
+    "tests/vip_fvs/unit/test_personal_motion.py": (
+        "Mock-only unit tests monkeypatching subprocess.run and setting VIP_FFMPEG to a synthetic path."
+    ),
+    "tests/vip_fvs/unit/test_tool_paths.py": (
+        "Mock-only unit tests monkeypatching shutil.which to verify resolve_ffmpeg/resolve_ffprobe fallback logic."
+    ),
+}
+
+
+def _call_target_name(func: ast.expr) -> str | None:
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return None
+
+
+def _is_which_ffmpeg_call(node: ast.Call) -> str | None:
+    if _call_target_name(node.func) != "which" or not node.args:
+        return None
+    first = node.args[0]
+    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+        if first.value.lower() in _FFMPEG_MEDIA_TOOLS:
+            return f"L{node.lineno}: which({first.value!r})"
+    return None
+
+
+def _is_ffmpeg_skip_call(node: ast.Call) -> str | None:
+    target = _call_target_name(node.func)
+    if target not in _SKIP_CALL_NAMES:
+        return None
+    for arg in list(node.args) + [kw.value for kw in node.keywords]:
+        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            lowered = arg.value.lower()
+            if any(tool in lowered for tool in _FFMPEG_MEDIA_TOOLS):
+                return f"L{node.lineno}: {target}({arg.value!r})"
+    return None
+
+
+def find_ffmpeg_ast_violations(source: str, filename: str = "<string>") -> list[str]:
+    """Return static AST findings indicating FFmpeg/FFprobe usage or skips."""
+    tree = ast.parse(source, filename=filename)
+    findings: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            if hit := _is_which_ffmpeg_call(node):
+                findings.append(hit)
+            if hit := _is_ffmpeg_skip_call(node):
+                findings.append(hit)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if node.value in _FFMPEG_ENV_VARS:
+                findings.append(f"L{node.lineno}: env {node.value!r}")
+        elif isinstance(node, ast.Name) and node.id in _FFMPEG_HELPER_NAMES:
+            findings.append(f"L{node.lineno}: name {node.id}")
+        elif isinstance(node, ast.Attribute) and node.attr in _FFMPEG_HELPER_NAMES:
+            findings.append(f"L{node.lineno}: attr .{node.attr}")
+        elif isinstance(node, ast.alias) and node.name in _FFMPEG_HELPER_NAMES:
+            findings.append(f"L{node.lineno}: import {node.name}")
+    return findings
+
+
+def check_fast_shard_ffmpeg_references(
+    repo_root: Path,
+    modules_raw: list[Any],
+    errors: list[str],
+) -> None:
+    """Reject linux-synthetic-fast modules that statically reference FFmpeg/FFprobe."""
+    for entry in modules_raw:
+        if not isinstance(entry, dict) or entry.get("tier") != "linux-synthetic-fast":
+            continue
+        test_path = entry.get("test_path")
+        if not isinstance(test_path, str) or test_path in FAST_SHARD_FFMPEG_AST_ALLOWLIST:
+            continue
+        file_path = repo_root / test_path
+        if not file_path.is_file():
+            continue
+        try:
+            source = file_path.read_text(encoding="utf-8")
+            findings = find_ffmpeg_ast_violations(source, filename=test_path)
+        except (OSError, SyntaxError) as exc:
+            errors.append(f"{test_path}: failed AST parse during FFmpeg fast-shard audit: {exc}")
+            continue
+        if findings:
+            detail = ", ".join(findings[:5])
+            if len(findings) > 5:
+                detail += f", ... (+{len(findings) - 5} more)"
+            errors.append(
+                f"{test_path}: linux-synthetic-fast module references FFmpeg/FFprobe ({detail}); "
+                "assign it to tier 'linux-synthetic-media' or explicitly allowlist mock-only unit tests"
+            )

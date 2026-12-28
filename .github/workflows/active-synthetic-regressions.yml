@@ -88,6 +88,7 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: src:experiments:scripts
+          VIP_FORBID_FFMPEG_SKIPS: '1'
         run: |
           set -euo pipefail
           shard_list_file="$(mktemp)"

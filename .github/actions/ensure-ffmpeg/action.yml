@@ -7,13 +7,76 @@ description: >-
 runs:
   using: composite
   steps:
+    - name: Compute OS release key for FFmpeg APT cache
+      id: os-release
+      shell: bash
+      run: |
+        set -euo pipefail
+        os_id="unknown"
+        os_ver="unknown"
+        if test -r /etc/os-release; then
+          # shellcheck disable=SC1091
+          . /etc/os-release
+          os_id="${ID:-unknown}"
+          os_ver="${VERSION_ID:-unknown}"
+        fi
+        mkdir -p "${{ runner.temp }}/apt-ffmpeg-cache"
+        echo "key=${os_id}-${os_ver}" >> "$GITHUB_OUTPUT"
+
+    - name: Cache FFmpeg APT packages
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/apt-ffmpeg-cache
+        key: apt-ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ steps.os-release.outputs.key }}
+        restore-keys: |
+          apt-ffmpeg-${{ runner.os }}-${{ runner.arch }}-
+
     - name: Verify or install FFmpeg and FFprobe
       shell: bash
       run: |
         set -euo pipefail
+        shopt -s nullglob
+        cache_dir="${{ runner.temp }}/apt-ffmpeg-cache"
+        mkdir -p "$cache_dir"
         if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ffmpeg
+          cached_debs=("$cache_dir"/*.deb)
+          if (( ${#cached_debs[@]} > 0 )); then
+            sudo cp -n "${cached_debs[@]}" /var/cache/apt/archives/
+          fi
+          installed=0
+          for attempt in 1 2 3; do
+            if (( attempt >= 2 )); then
+              echo "Switching Ubuntu APT mirror to archive.ubuntu.com for attempt ${attempt}..." >&2
+              if test -f /etc/apt/sources.list; then
+                sudo sed -i 's|azure\.archive\.ubuntu\.com|archive.ubuntu.com|g' /etc/apt/sources.list
+              fi
+              if test -f /etc/apt/sources.list.d/ubuntu.sources; then
+                sudo sed -i 's|azure\.archive\.ubuntu\.com|archive.ubuntu.com|g' /etc/apt/sources.list.d/ubuntu.sources
+              fi
+            fi
+            if timeout 120s sudo apt-get update \
+              -o Acquire::http::Timeout=30 \
+              -o Acquire::https::Timeout=30 \
+              -o Acquire::Retries=3 \
+              && timeout 300s sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ffmpeg \
+              -o Acquire::http::Timeout=30 \
+              -o Acquire::https::Timeout=30 \
+              -o Acquire::Retries=3; then
+              installed=1
+              break
+            fi
+            echo "WARNING: FFmpeg APT install attempt ${attempt} failed; retrying..." >&2
+            sleep $((attempt * 5))
+          done
+          if (( installed != 1 )); then
+            echo "ERROR: failed to install ffmpeg after 3 bounded attempts." >&2
+            exit 1
+          fi
+          archive_debs=(/var/cache/apt/archives/*.deb)
+          if (( ${#archive_debs[@]} > 0 )); then
+            sudo cp -n "${archive_debs[@]}" "$cache_dir"/
+            sudo chown -R "$(id -u):$(id -g)" "$cache_dir"
+          fi
         fi
         if ! command -v ffmpeg >/dev/null 2>&1; then
           echo "ERROR: ffmpeg is unavailable after provisioning." >&2

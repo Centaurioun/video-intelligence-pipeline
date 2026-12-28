@@ -14,6 +14,7 @@ ACTION_PATH = ROOT / ".github/actions/ensure-ffmpeg/action.yml"
 VIP_WORKFLOW_PATH = ROOT / ".github/workflows/vip-mega-goal-synthetic.yml"
 GATE0_WORKFLOW_PATH = ROOT / ".github/workflows/gate0-broad-synthetic-regressions.yml"
 ACTIVE_SYNTHETIC_WORKFLOW_PATH = ROOT / ".github/workflows/active-synthetic-regressions.yml"
+SMOKE_WORKFLOW_PATH = ROOT / ".github/workflows/python-synthetic-smoke.yml"
 FORBIDDEN_TOKENS = ("continue-on-error", "xfail", "if [ -f", "|| true", "--ignore=")
 FFPROBE_REAL_TEST = (
     "tests/gate0/media/test_bounded_process.py"
@@ -36,7 +37,12 @@ def _assert_contains_all(text: str, required: tuple[str, ...], label: str) -> No
     assert not missing, f"{label} missing required content: {missing}"
 
 
-def _subprocess_env(*, require_ffmpeg: bool, path_value: str) -> dict[str, str]:
+def _subprocess_env(
+    *,
+    require_ffmpeg: bool,
+    path_value: str,
+    forbid_ffmpeg_skips: bool = False,
+) -> dict[str, str]:
     env = dict(os.environ)
     env["PATH"] = path_value
     env["PYTHONPATH"] = os.pathsep.join(
@@ -46,6 +52,10 @@ def _subprocess_env(*, require_ffmpeg: bool, path_value: str) -> dict[str, str]:
         env["VIP_REQUIRE_FFMPEG"] = "1"
     else:
         env.pop("VIP_REQUIRE_FFMPEG", None)
+    if forbid_ffmpeg_skips:
+        env["VIP_FORBID_FFMPEG_SKIPS"] = "1"
+    else:
+        env.pop("VIP_FORBID_FFMPEG_SKIPS", None)
     return env
 
 
@@ -80,14 +90,21 @@ def _run_guard_probe(
     files: dict[str, str],
     *,
     require_ffmpeg: bool,
+    forbid_ffmpeg_skips: bool = False,
+    with_stub_tools: bool = True,
 ) -> subprocess.CompletedProcess[str]:
-    stub_bin = _make_stub_bin(tmp_path)
+    bin_dir = _make_stub_bin(tmp_path) if with_stub_tools else (tmp_path / "empty-bin")
+    bin_dir.mkdir(exist_ok=True)
     targets: list[str] = []
     for filename, content in files.items():
         path = tmp_path / filename
         path.write_text(content, encoding="utf-8")
         targets.append(str(path))
-    env = _subprocess_env(require_ffmpeg=require_ffmpeg, path_value=str(stub_bin))
+    env = _subprocess_env(
+        require_ffmpeg=require_ffmpeg,
+        forbid_ffmpeg_skips=forbid_ffmpeg_skips,
+        path_value=str(bin_dir),
+    )
     env["PYTHONPATH"] = os.pathsep.join((str(ROOT), env["PYTHONPATH"]))
     return _run_pytest(["-p", "conftest", *targets], env=env)
 
@@ -97,10 +114,14 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
     _assert_no_forbidden_tokens(text, str(ACTION_PATH))
     required = (
         "using: composite",
+        "actions/cache@v4",
         "shell: bash",
         "set -euo pipefail",
         "command -v ffmpeg",
         "command -v ffprobe",
+        "timeout ",
+        "Acquire::Retries=3",
+        "archive.ubuntu.com",
         "apt-get update",
         "apt-get install -y ffmpeg",
         "ffmpeg -version",
@@ -128,8 +149,13 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
             "  linux-synthetic-media:\n",
             ('python -m pytest -q -rs "${shard_tests[@]}"',),
         ),
+        (
+            SMOKE_WORKFLOW_PATH,
+            None,
+            ("python -m pytest -q",),
+        ),
     ],
-    ids=("vip-mega-goal", "gate0-broad", "active-synthetic-media"),
+    ids=("vip-mega-goal", "gate0-broad", "active-synthetic-media", "python-synthetic-smoke"),
 )
 def test_workflow_provisions_ffmpeg_and_enforces_skip_guard(
     workflow_path: Path,
@@ -163,11 +189,20 @@ def test_active_synthetic_fast_reports_skips_without_requiring_ffmpeg() -> None:
         fast_section,
         (
             "python-version: ['3.11', '3.14']",
+            "VIP_FORBID_FFMPEG_SKIPS: '1'",
             'python -m pytest -q -rs "${shard_tests[@]}"',
         ),
         f"{ACTIVE_SYNTHETIC_WORKFLOW_PATH} (linux-synthetic-fast)",
     )
     assert "VIP_REQUIRE_FFMPEG" not in fast_section
+
+
+def test_python_synthetic_smoke_uses_ensure_ffmpeg_without_inline_apt() -> None:
+    text = _read_text(SMOKE_WORKFLOW_PATH)
+    _assert_no_forbidden_tokens(text, str(SMOKE_WORKFLOW_PATH))
+    assert "uses: ./.github/actions/ensure-ffmpeg" in text
+    assert "VIP_REQUIRE_FFMPEG: '1'" in text
+    assert "apt-get" not in text
 
 
 def test_active_synthetic_workflow_uses_ensure_ffmpeg_and_skip_summaries() -> None:
@@ -345,6 +380,97 @@ _GUARD_BEHAVIOR_CASES = [
 @pytest.mark.parametrize("case", _GUARD_BEHAVIOR_CASES)
 def test_ci_skip_guard_behavioral_matrix(tmp_path: Path, case: _GuardCase) -> None:
     proc = _run_guard_probe(tmp_path, case.files, require_ffmpeg=case.require_ffmpeg)
+    combined = proc.stdout + proc.stderr
+    assert proc.returncode == case.expected_rc, combined
+    _assert_contains_all(combined, case.expected_tokens, "pytest output")
+    for token in case.forbidden_tokens:
+        assert token not in combined, f"Unexpected token {token!r} in pytest output:\n{combined}"
+
+
+@dataclass(frozen=True)
+class _ForbidSkipCase:
+    files: dict[str, str]
+    expected_rc: int
+    expected_tokens: tuple[str, ...]
+    forbidden_tokens: tuple[str, ...] = ()
+
+
+_FORBID_FFMPEG_SKIP_CASES = [
+    pytest.param(
+        _ForbidSkipCase(
+            files={
+                "test_ffmpeg_skip.py": (
+                    "import pytest\n\ndef test_skips() -> None:\n"
+                    "    pytest.skip('ffmpeg not installed')\n"
+                ),
+            },
+            expected_rc=1,
+            expected_tokens=("VIP_FORBID_FFMPEG_SKIPS skip guard", "ffmpeg not installed"),
+        ),
+        id="runtime-ffmpeg-skip-fails-closed",
+    ),
+    pytest.param(
+        _ForbidSkipCase(
+            files={
+                "test_ffprobe_collection_skip.py": (
+                    "import pytest\n"
+                    "pytest.skip('ffprobe unavailable', allow_module_level=True)\n"
+                ),
+                "test_ok.py": "def test_passes() -> None:\n    assert True\n",
+            },
+            expected_rc=1,
+            expected_tokens=(
+                "1 passed",
+                "VIP_FORBID_FFMPEG_SKIPS skip guard",
+                "ffprobe unavailable",
+            ),
+        ),
+        id="collection-ffprobe-skip-fails-closed",
+    ),
+    pytest.param(
+        _ForbidSkipCase(
+            files={
+                "test_platform_skip.py": (
+                    "import pytest\n\ndef test_macos() -> None:\n"
+                    "    pytest.skip('macOS native only')\n"
+                    "def test_ok() -> None:\n    assert True\n"
+                ),
+            },
+            expected_rc=0,
+            expected_tokens=("1 passed", "1 skipped"),
+            forbidden_tokens=("VIP_FORBID_FFMPEG_SKIPS skip guard",),
+        ),
+        id="unrelated-platform-skip-allowed",
+    ),
+    pytest.param(
+        _ForbidSkipCase(
+            files={
+                "test_xfail_ffmpeg.py": (
+                    "import pytest\n\n@pytest.mark.xfail(reason='known ffmpeg codec quirk')\n"
+                    "def test_expected_fail() -> None:\n    assert False\n"
+                ),
+            },
+            expected_rc=0,
+            expected_tokens=("1 xfailed",),
+            forbidden_tokens=("VIP_FORBID_FFMPEG_SKIPS skip guard",),
+        ),
+        id="legitimate-xfail-allowed",
+    ),
+]
+
+
+@pytest.mark.parametrize("case", _FORBID_FFMPEG_SKIP_CASES)
+def test_forbid_ffmpeg_skips_behavioral_matrix(
+    tmp_path: Path,
+    case: _ForbidSkipCase,
+) -> None:
+    proc = _run_guard_probe(
+        tmp_path,
+        case.files,
+        require_ffmpeg=False,
+        forbid_ffmpeg_skips=True,
+        with_stub_tools=False,
+    )
     combined = proc.stdout + proc.stderr
     assert proc.returncode == case.expected_rc, combined
     _assert_contains_all(combined, case.expected_tokens, "pytest output")

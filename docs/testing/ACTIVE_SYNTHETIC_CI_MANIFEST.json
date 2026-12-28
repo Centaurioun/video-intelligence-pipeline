@@ -1146,8 +1146,8 @@
     },
     {
       "test_path": "tests/vip_fvs/integration/test_mcp_shared_parity.py",
-      "tier": "linux-synthetic-fast",
-      "shard": "vip-fvs-integration-fast"
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
     },
     {
       "test_path": "tests/vip_fvs/integration/test_mcp_video_reference_stdio.py",
@@ -1363,8 +1363,8 @@
     },
     {
       "test_path": "tests/vip_fvs/test_d24_actual_pilot_collections_and_previews.py",
-      "tier": "linux-synthetic-fast",
-      "shard": "vip-fvs-integration-fast"
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
     },
     {
       "test_path": "tests/vip_fvs/test_stream_identity_bind.py",
@@ -1601,8 +1601,8 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_delivery_recovery.py",
-      "tier": "linux-synthetic-fast",
-      "shard": "vip-fvs-unit"
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_personal_frame_evidence.py",
@@ -1846,8 +1846,8 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_rc02_stage_a_challenger.py",
-      "tier": "linux-synthetic-fast",
-      "shard": "vip-fvs-unit"
+      "tier": "linux-synthetic-media",
+      "shard": "linux-synthetic-media"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_real_plan.py",

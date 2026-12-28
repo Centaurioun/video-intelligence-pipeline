@@ -19,10 +19,13 @@ from pathlib import Path
 from typing import Any
 
 from _active_synthetic_ci_manifest_rules import (
+    FAST_SHARD_FFMPEG_AST_ALLOWLIST,
     VALID_TIERS,
     check_coverage_and_shards,
+    check_fast_shard_ffmpeg_references,
     check_header,
     collect_manifest_paths,
+    find_ffmpeg_ast_violations,
     has_prefix,
     parse_dedicated_workflows,
     parse_excluded_prefixes,
@@ -127,6 +130,7 @@ def _audit_loaded_manifest(
     manifest_paths = collect_manifest_paths(modules_raw, context, errors)
     summary["total_manifest_modules"] = len(manifest_paths)
     check_coverage_and_shards(discovered, manifest_paths, summary, errors)
+    check_fast_shard_ffmpeg_references(repo_root, modules_raw, errors)
     return errors, summary, payload
 
 

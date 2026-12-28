@@ -720,11 +720,11 @@ def test_personal_local_tampered_identity_still_fails_closed(tmp_path: Path) -> 
 def test_synthetic_milestone1_cfr_vfr_surface_and_source_identity_playback(
     tmp_path: Path,
 ) -> None:
-    import shutil
     import sys
     import time
-    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
-        pytest.skip("ffmpeg/ffprobe unavailable")
+    from tests.vip_fvs.tool_paths import require_ffmpeg_and_ffprobe_or_skip
+
+    require_ffmpeg_and_ffprobe_or_skip("ffmpeg/ffprobe unavailable")
     integration_dir = str(Path(__file__).resolve().parents[1] / "integration")
     if integration_dir not in sys.path:
         sys.path.insert(0, integration_dir)

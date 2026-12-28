@@ -422,3 +422,100 @@ def test_tiered_workflow_enforces_guardrails_and_references_all_shards() -> None
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
     for shard_id in payload["shards"]:
         assert shard_id in text, f"Manifest shard {shard_id!r} is not wired into active-synthetic-regressions.yml"
+
+
+def test_reassigned_ffmpeg_modules_are_in_linux_synthetic_media_shard() -> None:
+    errors, media_paths = list_shard_modules(ROOT, MANIFEST, "linux-synthetic-media")
+    assert errors == []
+    for expected in (
+        "tests/vip_fvs/unit/test_personal_delivery_recovery.py",
+        "tests/vip_fvs/unit/test_rc02_stage_a_challenger.py",
+        "tests/vip_fvs/integration/test_mcp_shared_parity.py",
+        "tests/vip_fvs/test_d24_actual_pilot_collections_and_previews.py",
+    ):
+        assert expected in media_paths
+
+
+@pytest.mark.parametrize(
+    ("source", "expected_fragment"),
+    [
+        (
+            "import shutil\ndef test_bad():\n    assert shutil.which('ffmpeg')\n",
+            "which('ffmpeg')",
+        ),
+        (
+            "import shutil\ndef test_bad():\n    assert shutil.which('ffprobe')\n",
+            "which('ffprobe')",
+        ),
+        (
+            "import os\ndef test_bad():\n    return os.environ.get('VIP_FFMPEG')\n",
+            "env 'VIP_FFMPEG'",
+        ),
+        (
+            "from tests.vip_fvs.tool_paths import resolve_ffmpeg\ndef test_bad():\n    resolve_ffmpeg()\n",
+            "resolve_ffmpeg",
+        ),
+        (
+            "import pytest\ndef test_bad():\n    pytest.skip('ffmpeg unavailable')\n",
+            "skip('ffmpeg unavailable')",
+        ),
+    ],
+    ids=["which_ffmpeg", "which_ffprobe", "env_vip_ffmpeg", "resolve_ffmpeg", "skip_ffmpeg"],
+)
+def test_fast_shard_ffmpeg_ast_audit_rejects_misclassified_module(
+    tmp_path: Path,
+    source: str,
+    expected_fragment: str,
+) -> None:
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=[
+            "tests/vip_fvs/unit/test_alpha.py",
+            "tests/vip_fvs/integration/test_media.py",
+        ],
+        modules=_base_valid_modules(),
+    )
+    (repo / "tests/vip_fvs/unit/test_alpha.py").write_text(source, encoding="utf-8")
+
+    errors, _ = audit_manifest(repo, manifest_path)
+    assert any(
+        "tests/vip_fvs/unit/test_alpha.py" in err
+        and "linux-synthetic-media" in err
+        and expected_fragment in err
+        for err in errors
+    ), f"Expected AST FFmpeg error containing {expected_fragment!r}, got: {errors}"
+
+
+def test_media_shard_allows_ffmpeg_references_and_allowlisted_mock_tests_pass(
+    tmp_path: Path,
+) -> None:
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=[
+            "tests/vip_fvs/unit/test_personal_motion.py",
+            "tests/vip_fvs/integration/test_media.py",
+        ],
+        modules=[
+            {
+                "test_path": "tests/vip_fvs/integration/test_media.py",
+                "tier": "linux-synthetic-media",
+                "shard": "media-shard",
+            },
+            {
+                "test_path": "tests/vip_fvs/unit/test_personal_motion.py",
+                "tier": "linux-synthetic-fast",
+                "shard": "fast-shard",
+            },
+        ],
+    )
+    (repo / "tests/vip_fvs/integration/test_media.py").write_text(
+        "import shutil\ndef test_media():\n    assert shutil.which('ffmpeg')\n",
+        encoding="utf-8",
+    )
+    (repo / "tests/vip_fvs/unit/test_personal_motion.py").write_text(
+        "import os\ndef test_mocked(monkeypatch):\n    monkeypatch.setenv('VIP_FFMPEG', '/usr/bin/ffmpeg')\n",
+        encoding="utf-8",
+    )
+
+    errors, _ = audit_manifest(repo, manifest_path)
+    assert errors == [], f"Unexpected audit errors: {errors}"
