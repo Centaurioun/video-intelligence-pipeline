@@ -8,6 +8,28 @@ from .personal_visual_comparison import _rank_by_card
 from .personal_visual_variety import _card_limit, _diversify
 
 
+_SIMILAR_COMPARISON_LIMIT = 8
+
+
+def _apply_similar_to(inspect, hits, by_ref, similar_to):
+    if similar_to not in by_ref:
+        return None, {"status": "ERROR", "error_code": "STALE_REVIEW"}
+    comparison = _rank_by_card(
+        inspect, hits, by_ref[similar_to], limit=_SIMILAR_COMPARISON_LIMIT
+    )
+    if comparison is None:
+        return None, {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
+    ranked_hits, compared, unavailable_count = comparison
+    visual = {
+        "compared": compared,
+        "comparison_limit": _SIMILAR_COMPARISON_LIMIT,
+        "visual_unavailable": unavailable_count,
+        "reference": similar_to,
+        "comparison": "RGB_LAYOUT_HUE_V1",
+    }
+    return (ranked_hits, visual), None
+
+
 def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, reviewed_refs=None,
               similar_to=None, inspect=None, diverse=False):
     explicit_order = reviewed_refs is not None or similar_to
@@ -28,14 +50,10 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
         hits = [by_ref[ref] for ref in reviewed_refs]
     visual = {}
     if similar_to:
-        if similar_to not in by_ref:
-            return dict(status="ERROR", error_code="STALE_REVIEW")
-        comparison = _rank_by_card(inspect, hits, by_ref[similar_to])
-        if comparison is None:
-            return dict(status="ERROR", error_code="FRAME_EVIDENCE_UNAVAILABLE")
-        hits, unavailable_count = comparison
-        visual = dict(visual_unavailable=unavailable_count, reference=similar_to,
-                      comparison_limit=8, comparison="RGB_LAYOUT_HUE_V1")
+        similar_result, error = _apply_similar_to(inspect, hits, by_ref, similar_to)
+        if error is not None:
+            return error
+        hits, visual = similar_result
     if diverse:
         hits, compared = _diversify(inspect, hits, alternatives)
         visual = dict(comparison="RGB_LAYOUT_HUE_V1", compared=compared,

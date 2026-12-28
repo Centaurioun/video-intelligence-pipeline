@@ -1,3 +1,5 @@
+import pytest
+
 from vip_fvs import mcp_server
 
 
@@ -121,3 +123,159 @@ def test_variety_reaches_later_groups_without_losing_sources(monkeypatch):
     assert compared == 24
     assert sorted(ranked) == hits and ranked[24:] == hits[24:]
     assert ranked[8] == 8 and ranked[9] > 9
+
+
+def _make_pool_search(count, duration_seconds=8):
+    def search(**kw):
+        return {
+            "status": "OK",
+            "generation": "g",
+            "hits": [
+                {
+                    "source_sha256": f"hit-{i}",
+                    "occurrence_id": f"hit-{i}",
+                    "window_fingerprint": f"hit-{i}",
+                    "rank": i + 1,
+                    "start_pts": 0,
+                    "end_pts_exclusive": duration_seconds,
+                    "timebase_num": 1,
+                    "timebase_den": 1,
+                }
+                for i in range(count)
+            ],
+        }
+
+    return search
+
+
+def _jpeg_card_base64(rgb):
+    import base64
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (16, 16), rgb).save(buf, "JPEG")
+    return base64.b64encode(buf.getvalue())
+
+
+def _make_card_inspector(colors, failed_ids=()):
+    failed = set(failed_ids)
+    calls = []
+
+    def inspect(**kw):
+        source_ref = kw["source_ref"]
+        calls.append(source_ref)
+        if source_ref in failed:
+            return {"status": "ERROR"}
+        color = colors.get(source_ref, (128, 128, 128))
+        return {
+            "status": "OK",
+            "bundle": {
+                "generation": "g",
+                "frames": [
+                    {
+                        "source_ref": source_ref,
+                        "window_fingerprint": source_ref,
+                        "library_id": kw["library_id"],
+                        "pts": 0,
+                        "timebase_num": 1,
+                        "timebase_den": 1,
+                    }
+                ],
+            },
+            "images": [{"data_base64": _jpeg_card_base64(color)}],
+        }
+
+    return inspect, calls
+
+
+def _similar_head_colors():
+    return {
+        "hit-0": (240, 20, 20),
+        "hit-1": (20, 20, 240),
+        "hit-2": (20, 240, 20),
+        "hit-3": (235, 30, 30),
+        "hit-4": (120, 120, 120),
+        "hit-5": (220, 40, 40),
+        "hit-6": (30, 220, 220),
+        "hit-7": (245, 25, 25),
+        "hit-8": (180, 180, 30),
+    }
+
+
+def _assert_compared_and_tail_fields(hits, compared_count):
+    head_hits = hits[:compared_count]
+    tail_hits = hits[compared_count:]
+    assert all(
+        "rgb_layout_distance" in h and "visual_distance" in h for h in head_hits
+    )
+    assert all(
+        "rgb_layout_distance" not in h and "visual_distance" not in h
+        for h in tail_hits
+    )
+    distances = [h["visual_distance"] for h in head_hits]
+    assert distances == sorted(distances)
+
+
+@pytest.mark.parametrize(
+    ("failed_ids", "expected_compared", "expected_unavailable", "seconds"),
+    [
+        ((), 8, 0, 30),
+        (("hit-2", "hit-6"), 6, 2, 30),
+        ((), 8, 0, 45),
+    ],
+)
+def test_similar_to_preserves_uncompared_tail_and_satisfies_multi_alternative_groups(
+    failed_ids,
+    expected_compared,
+    expected_unavailable,
+    seconds,
+):
+    from vip_fvs.personal_shortlist import shortlist
+
+    search = _make_pool_search(count=20, duration_seconds=8)
+    inspect, calls = _make_card_inspector(_similar_head_colors(), failed_ids=failed_ids)
+    ref = shortlist(search, ["lib"], "dance")["hits"][0]["review_ref"]
+
+    result = shortlist(
+        search,
+        ["lib"],
+        "dance",
+        alternatives=3,
+        seconds=seconds,
+        similar_to=ref,
+        inspect=inspect,
+    )
+
+    assert result["status"] == "OK"
+    assert result["comparison"] == "RGB_LAYOUT_HUE_V1"
+    assert result["reference"] == ref
+    assert result["comparison_limit"] == 8
+    assert result["compared"] == expected_compared
+    assert result["visual_unavailable"] == expected_unavailable
+    assert len(calls) == 9
+    assert all(int(source_ref.split("-")[1]) <= 8 for source_ref in calls)
+
+    returned_ids = [h["occurrence_id"] for h in result["hits"]]
+    expected_tail = [f"hit-{i}" for i in range(9, 20)]
+    assert "hit-0" not in returned_ids
+    assert all(bad not in returned_ids for bad in failed_ids)
+    assert returned_ids[expected_compared:] == expected_tail
+    _assert_compared_and_tail_fields(result["hits"], expected_compared)
+
+    assert len(result["selections"]) == 3
+    assert result["shortfall"] == 0
+
+
+def test_similar_to_returns_frame_evidence_unavailable_when_reference_fails():
+    from vip_fvs.personal_shortlist import shortlist
+
+    search = _make_pool_search(count=20, duration_seconds=8)
+    inspect, calls = _make_card_inspector(_similar_head_colors(), failed_ids=("hit-0",))
+    ref = shortlist(search, ["lib"], "dance")["hits"][0]["review_ref"]
+
+    result = shortlist(search, ["lib"], "dance", similar_to=ref, inspect=inspect)
+
+    assert result == {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
+    assert calls == ["hit-0"]

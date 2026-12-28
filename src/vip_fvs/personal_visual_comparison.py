@@ -37,21 +37,41 @@ def _distances(reference, card):
     return distance, combined
 
 
-def _rank_by_card(inspect, hits, target):
+def _non_target_hits(hits, target):
+    target_ref = target["review_ref"]
+    return [hit for hit in hits if hit["review_ref"] != target_ref]
+
+
+def _score_candidate(inspect, reference, hit):
+    card = _visual_card(inspect, hit)
+    if card is None:
+        return None
+    distance, combined = _distances(reference, card)
+    return {
+        **hit,
+        "rgb_layout_distance": round(distance, 6),
+        "visual_distance": round(combined, 6),
+    }
+
+
+def _rank_head(inspect, reference, head):
+    ranked = [
+        scored
+        for hit in head
+        if (scored := _score_candidate(inspect, reference, hit)) is not None
+    ]
+    ranked.sort(key=lambda item: item["visual_distance"])
+    return ranked
+
+
+def _rank_by_card(inspect, hits, target, limit=8):
     reference = _visual_card(inspect, target)
     if reference is None:
         return None
-    ranked = []
-    pool = [h for h in hits if h["review_ref"] != target["review_ref"]][:8]
-    for hit in pool:
-        card = _visual_card(inspect, hit)
-        if card is None:
-            continue
-        distance, combined = _distances(reference, card)
-        ranked.append(dict(hit, rgb_layout_distance=round(distance, 6),
-                           visual_distance=round(combined, 6)))
-    ranked.sort(key=lambda item: item["visual_distance"])
-    return ranked, len(pool) - len(ranked)
+    others = _non_target_hits(hits, target)
+    head, tail = others[:limit], others[limit:]
+    ranked = _rank_head(inspect, reference, head)
+    return ranked + tail, len(ranked), len(head) - len(ranked)
 
 
 def _matches_window(bundle, hit):
