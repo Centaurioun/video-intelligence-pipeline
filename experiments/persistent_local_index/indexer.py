@@ -213,20 +213,8 @@ def _sample_expected_stream(
     thumbnail_dir: Path | None = None,
 ):
     """Use stream-aware sampling, or allow only the legacy default-stream seam."""
-    try:
-        parameters = inspect.signature(sample_one_pass).parameters.values()
-        supports_selection = any(
-            parameter.name == "stream_index"
-            or parameter.kind is inspect.Parameter.VAR_KEYWORD
-            for parameter in parameters
-        )
-    except (TypeError, ValueError):
-        supports_selection = True
-    kwargs: dict[str, object] = {}
-    if stream_info is not None and _accepts_kwarg(sample_one_pass, "stream_info"):
-        kwargs["stream_info"] = stream_info
-    if thumbnail_dir is not None and _accepts_kwarg(sample_one_pass, "thumbnail_dir"):
-        kwargs["thumbnail_dir"] = thumbnail_dir
+    supports_selection = _accepts_kwarg(sample_one_pass, "stream_index", default=True)
+    kwargs = _optional_sample_kwargs(stream_info, thumbnail_dir)
     if supports_selection:
         return sample_one_pass(
             snapshot, interval, staging, stream_index=stream_index, **kwargs
@@ -397,21 +385,34 @@ def _revalidate_complete_reuse_locator(
 
 
 def _validate_embed_options(batch_size: int, sync_per_batch: bool) -> None:
-    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int):
+        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+    if batch_size < 1:
         raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
     if not isinstance(sync_per_batch, bool):
         raise ValueError(f"INVALID_SYNC_PER_BATCH:{sync_per_batch!r}")
 
 
-def _accepts_kwarg(callable_obj: object, name: str) -> bool:
+def _accepts_kwarg(callable_obj: object, name: str, *, default: bool = False) -> bool:
     try:
         parameters = inspect.signature(callable_obj).parameters
     except (TypeError, ValueError):
-        return False
+        return default
     return (
         name in parameters
         or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values())
     )
+
+
+def _optional_sample_kwargs(
+    stream_info: object | None, thumbnail_dir: Path | None
+) -> dict[str, object]:
+    kwargs: dict[str, object] = {}
+    if stream_info is not None and _accepts_kwarg(sample_one_pass, "stream_info"):
+        kwargs["stream_info"] = stream_info
+    if thumbnail_dir is not None and _accepts_kwarg(sample_one_pass, "thumbnail_dir"):
+        kwargs["thumbnail_dir"] = thumbnail_dir
+    return kwargs
 
 
 def _call_sample_one_pass(
@@ -422,11 +423,7 @@ def _call_sample_one_pass(
     stream_info,
     thumbnail_dir: Path,
 ):
-    kwargs: dict[str, object] = {}
-    if _accepts_kwarg(sample_one_pass, "stream_info"):
-        kwargs["stream_info"] = stream_info
-    if _accepts_kwarg(sample_one_pass, "thumbnail_dir"):
-        kwargs["thumbnail_dir"] = thumbnail_dir
+    kwargs = _optional_sample_kwargs(stream_info, thumbnail_dir)
     return sample_one_pass(snapshot, every_seconds, frames_dir, **kwargs)
 
 
@@ -579,6 +576,43 @@ def _try_reuse_complete_source(
         )
 
 
+def _probe_and_sample_source(
+    ctx: _SourceIndexContext,
+    staged: _StagedSnapshot,
+    staging: Path,
+    expected_stream_index: int | None,
+):
+    stream = (
+        _probe_expected_stream(staged.snapshot, expected_stream_index)
+        if expected_stream_index is not None
+        else probe_stream(staged.snapshot)
+    )
+    if expected_stream_index is not None and stream.stream_index != expected_stream_index:
+        raise ValueError("SOURCE_SNAPSHOT_STREAM_MISMATCH")
+    frames_dir = staging / "frames"
+    thumbs_dir = staging / "thumbs"
+    if expected_stream_index is not None:
+        frames = _sample_expected_stream(
+            staged.snapshot,
+            ctx.spec.sampling_interval_seconds,
+            frames_dir,
+            stream.stream_index,
+            stream_info=stream,
+            thumbnail_dir=thumbs_dir,
+        )
+    else:
+        frames = _call_sample_one_pass(
+            staged.snapshot,
+            ctx.spec.sampling_interval_seconds,
+            frames_dir,
+            stream_info=stream,
+            thumbnail_dir=thumbs_dir,
+        )
+    if not frames:
+        raise ValueError("NO_SAMPLES")
+    return stream, frames
+
+
 def _index_new_source(
     ctx: _SourceIndexContext,
     staged: _StagedSnapshot,
@@ -589,33 +623,7 @@ def _index_new_source(
     sync_per_batch: bool = False,
     expected_stream_index: int | None = None,
 ) -> SourceIndexResult:
-    stream = (
-        _probe_expected_stream(staged.snapshot, expected_stream_index)
-        if expected_stream_index is not None
-        else probe_stream(staged.snapshot)
-    )
-    if expected_stream_index is not None and stream.stream_index != expected_stream_index:
-        raise ValueError("SOURCE_SNAPSHOT_STREAM_MISMATCH")
-    frames = (
-        _sample_expected_stream(
-            staged.snapshot,
-            ctx.spec.sampling_interval_seconds,
-            staging / "frames",
-            stream.stream_index,
-            stream_info=stream,
-            thumbnail_dir=staging / "thumbs",
-        )
-        if expected_stream_index is not None
-        else _call_sample_one_pass(
-            staged.snapshot,
-            ctx.spec.sampling_interval_seconds,
-            staging / "frames",
-            stream_info=stream,
-            thumbnail_dir=staging / "thumbs",
-        )
-    )
-    if not frames:
-        raise ValueError("NO_SAMPLES")
+    stream, frames = _probe_and_sample_source(ctx, staged, staging, expected_stream_index)
     thumbnail_paths, samples = _stage_frame_thumbnails(frames, staging / "thumbs")
     vectors = _call_image_embedder(
         resolved_embedder,

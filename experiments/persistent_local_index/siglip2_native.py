@@ -506,6 +506,15 @@ class AuthenticSiglip2Session:
             raise ValueError(f"EMBEDDING_DIM_MISMATCH:{rows.shape[1]}!={self.dimension}")
         return l2_normalize(rows)
 
+    @staticmethod
+    def _validate_batch_options(batch_size: int, sync_per_batch: bool) -> None:
+        if isinstance(batch_size, bool) or not isinstance(batch_size, int):
+            raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+        if batch_size < 1:
+            raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+        if not isinstance(sync_per_batch, bool):
+            raise ValueError(f"INVALID_SYNC_PER_BATCH:{sync_per_batch!r}")
+
     def encode_image_paths(
         self,
         paths: Sequence[Path | str | Any],
@@ -516,10 +525,7 @@ class AuthenticSiglip2Session:
         materialized = list(paths)
         if not materialized:
             raise ValueError("NO_IMAGES")
-        if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
-            raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
-        if not isinstance(sync_per_batch, bool):
-            raise ValueError(f"INVALID_SYNC_PER_BATCH:{sync_per_batch!r}")
+        self._validate_batch_options(batch_size, sync_per_batch)
 
         for item in materialized:
             if isinstance(item, (str, Path)):

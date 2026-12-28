@@ -322,6 +322,15 @@ def _embed_image_batch(session, chunk, *, sync_per_batch: bool = False):
     return _pooled_rows(output)
 
 
+def _validate_embed_batch_options(batch_size: int, sync_per_batch: bool) -> None:
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int):
+        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+    if batch_size < 1:
+        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
+    if not isinstance(sync_per_batch, bool):
+        raise ValueError(f"INVALID_SYNC_PER_BATCH:{sync_per_batch!r}")
+
+
 def embed_images(
     session: Any,
     image_paths: Sequence[Path | str],
@@ -330,10 +339,7 @@ def embed_images(
     sync_per_batch: bool = False,
 ) -> np.ndarray:
     """Embed images in batches, preserving input row order, L2-normalized."""
-    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
-        raise ValueError(f"INVALID_BATCH_SIZE:{batch_size}")
-    if not isinstance(sync_per_batch, bool):
-        raise ValueError(f"INVALID_SYNC_PER_BATCH:{sync_per_batch!r}")
+    _validate_embed_batch_options(batch_size, sync_per_batch)
     if hasattr(session, "encode_image_paths") and getattr(session, "authentic", False):
         return session.encode_image_paths(
             image_paths, batch_size=batch_size, sync_per_batch=sync_per_batch

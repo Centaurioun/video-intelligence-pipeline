@@ -464,6 +464,36 @@ def test_sample_one_pass_reuses_stream_info_without_reprobing(monkeypatch, tmp_p
         )
 
 
+def _synthesize_split_video(tmp_path: Path, size: str, vfr: bool) -> Path:
+    video = tmp_path / f"synth_{size}_{'vfr' if vfr else 'cfr'}.mp4"
+    cmd = [
+        "ffmpeg", "-v", "error", "-y",
+        "-f", "lavfi", "-i", f"testsrc=size={size}:rate=25:duration=1.5",
+    ]
+    if vfr:
+        cmd += ["-vf", "setpts='if(lt(N,5),N,5+(N-5)*2)'", "-fps_mode", "vfr"]
+    cmd += ["-c:v", "mpeg4", str(video)]
+    subprocess.run(cmd, capture_output=True, text=True, check=True)
+    return video
+
+
+def _frame_timing_signature(frames) -> list[tuple]:
+    return [
+        (f.pts, f.pts_time, f.timebase_num, f.timebase_den, f.timestamp_human)
+        for f in frames
+    ]
+
+
+def _assert_split_thumbnails(frames, expected_thumb_size: tuple[int, int]) -> None:
+    for frame in frames:
+        assert frame.image_path.is_file()
+        assert frame.thumbnail_path is not None
+        assert frame.thumbnail_path.is_file()
+        with Image.open(frame.thumbnail_path) as thumb:
+            assert (thumb.format, thumb.mode, thumb.size) == ("JPEG", "RGB", expected_thumb_size)
+            assert max(thumb.size) <= 160
+
+
 @pytest.mark.parametrize(
     ("size", "expected_thumb_size", "vfr"),
     [
@@ -476,44 +506,16 @@ def test_sample_one_pass_reuses_stream_info_without_reprobing(monkeypatch, tmp_p
 def test_sample_one_pass_split_thumbnails_match_pngs_pts_and_dimensions(
     tmp_path: Path, size: str, expected_thumb_size: tuple[int, int], vfr: bool,
 ):
-    video = tmp_path / f"synth_{size}_{'vfr' if vfr else 'cfr'}.mp4"
-    cmd = [
-        "ffmpeg", "-v", "error", "-y",
-        "-f", "lavfi", "-i", f"testsrc=size={size}:rate=25:duration=1.5",
-    ]
-    if vfr:
-        cmd += ["-vf", "setpts='if(lt(N,5),N,5+(N-5)*2)'", "-fps_mode", "vfr"]
-    cmd += ["-c:v", "mpeg4", str(video)]
-    subprocess.run(cmd, capture_output=True, text=True, check=True)
-
+    video = _synthesize_split_video(tmp_path, size, vfr)
     info = probe_stream(video)
     baseline_frames = sample_one_pass(video, 0.4, tmp_path / "baseline_frames", stream_info=info)
     split_frames = sample_one_pass(
-        video,
-        0.4,
-        tmp_path / "split_frames",
-        stream_info=info,
-        thumbnail_dir=tmp_path / "split_thumbs",
+        video, 0.4, tmp_path / "split_frames",
+        stream_info=info, thumbnail_dir=tmp_path / "split_thumbs",
     )
-
     assert len(split_frames) == len(baseline_frames) >= 2
-    assert [f.pts for f in split_frames] == [f.pts for f in baseline_frames]
-    assert [f.pts_time for f in split_frames] == [f.pts_time for f in baseline_frames]
-    assert [(f.timebase_num, f.timebase_den) for f in split_frames] == [
-        (f.timebase_num, f.timebase_den) for f in baseline_frames
-    ]
-    assert [f.timestamp_human for f in split_frames] == [
-        f.timestamp_human for f in baseline_frames
-    ]
-
-    for frame in split_frames:
-        assert frame.image_path.is_file()
-        assert frame.thumbnail_path is not None and frame.thumbnail_path.is_file()
-        with Image.open(frame.thumbnail_path) as thumb:
-            assert thumb.format == "JPEG"
-            assert thumb.mode == "RGB"
-            assert thumb.size == expected_thumb_size
-            assert max(thumb.size) <= 160
+    assert _frame_timing_signature(split_frames) == _frame_timing_signature(baseline_frames)
+    _assert_split_thumbnails(split_frames, expected_thumb_size)
 
 
 def test_sample_one_pass_fails_closed_on_thumbnail_count_mismatch(monkeypatch, tmp_path: Path):

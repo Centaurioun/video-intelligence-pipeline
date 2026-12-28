@@ -404,6 +404,7 @@ def test_embed_images_sync_per_batch_gating_and_fp32_parity(monkeypatch, tmp_pat
             return _PixelTensor(np.stack(rows).astype(np.float32))
 
     sync_calls: list[str] = []
+    _install_fake_torch(monkeypatch)
     monkeypatch.setattr(embedding, "_synchronize", lambda dev: sync_calls.append(dev))
     monkeypatch.setattr(embedding, "_to_device", lambda inputs, _dev: dict(inputs))
 

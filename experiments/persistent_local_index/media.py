@@ -217,6 +217,133 @@ def _sample_timing(match: re.Match[str], info: StreamInfo, legacy_format: bool) 
     return pts, reconstructed
 
 
+def _is_plain_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _validate_sampling_interval(every_seconds: float) -> None:
+    if isinstance(every_seconds, bool) or not isinstance(every_seconds, (int, float)):
+        raise ValueError(f"INVALID_SAMPLING_INTERVAL:{every_seconds!r}")
+    if not math.isfinite(every_seconds) or every_seconds <= 0:
+        raise ValueError(f"INVALID_SAMPLING_INTERVAL:{every_seconds!r}")
+
+
+def _validate_stream_info(stream_info: StreamInfo, stream_index: int | None) -> None:
+    if not isinstance(stream_info, StreamInfo):
+        raise ValueError("INVALID_STREAM_INFO")
+    idx = stream_info.stream_index
+    if not _is_plain_int(idx) or idx < 0:
+        raise ValueError("INVALID_STREAM_INFO")
+    if stream_info.timebase_num <= 0 or stream_info.timebase_den <= 0:
+        raise ValueError("INVALID_STREAM_INFO")
+    if stream_index is not None and idx != stream_index:
+        raise ValueError(f"STREAM_INFO_INDEX_MISMATCH:{idx}!={stream_index}")
+
+
+def _resolve_stream_info(
+    video: Path, stream_index: int | None, stream_info: StreamInfo | None
+) -> StreamInfo:
+    if stream_info is not None:
+        _validate_stream_info(stream_info, stream_index)
+        return stream_info
+    if stream_index is not None:
+        return probe_stream(video, stream_index=stream_index)
+    return probe_stream(video)
+
+
+def _prepare_thumbnail_dir(
+    thumbnail_dir: Path, thumbnail_max_side: int, thumbnail_quality: int
+) -> Path:
+    if not _is_plain_int(thumbnail_max_side) or thumbnail_max_side < 1:
+        raise ValueError(f"INVALID_THUMBNAIL_MAX_SIDE:{thumbnail_max_side!r}")
+    if not _is_plain_int(thumbnail_quality) or not (1 <= thumbnail_quality <= 100):
+        raise ValueError(f"INVALID_THUMBNAIL_QUALITY:{thumbnail_quality!r}")
+    resolved = Path(thumbnail_dir)
+    resolved.mkdir(parents=True, exist_ok=True)
+    for stale in resolved.glob("t_*.jpg"):
+        stale.unlink()
+    return resolved
+
+
+def _build_sample_ffmpeg_cmd(
+    video: Path,
+    info: StreamInfo,
+    every_seconds: float,
+    staging_dir: Path,
+    thumbnail_dir: Path | None,
+    thumbnail_max_side: int,
+    thumbnail_quality: int,
+) -> list[str]:
+    # Select on a relative clock while retaining source-native PTS in showinfo.
+    # Subtract integer-domain origins before scaling to avoid cancellation
+    # when a stream begins far from zero.
+    select_expr = (
+        "select='isnan(prev_selected_pts)+gte((pts-start_pts)*TB-"
+        "(prev_selected_pts-start_pts)*TB\\,%s)'" % every_seconds
+    )
+    if thumbnail_dir is None:
+        return [
+            "ffmpeg", "-v", "info", "-copyts", "-i", str(video),
+            "-map", f"0:{info.stream_index}",
+            "-vf", f"{select_expr},showinfo",
+            "-fps_mode", "passthrough", "-y", str(staging_dir / "s_%06d.png"),
+        ]
+    qscale = _ffmpeg_jpeg_qscale(thumbnail_quality)
+    filter_complex = (
+        f"[0:{info.stream_index}]"
+        f"{select_expr},"
+        f"showinfo,split=2[full][thumb_in];"
+        f"[thumb_in]scale=w='min(iw,{thumbnail_max_side})':h='min(ih,{thumbnail_max_side})':"
+        f"force_original_aspect_ratio=decrease:flags=lanczos[thumb]"
+    )
+    return [
+        "ffmpeg", "-v", "info", "-copyts", "-i", str(video),
+        "-filter_complex", filter_complex,
+        "-map", "[full]", "-fps_mode", "passthrough", "-y", str(staging_dir / "s_%06d.png"),
+        "-map", "[thumb]", "-fps_mode", "passthrough", "-q:v", str(qscale), "-y",
+        str(thumbnail_dir / "t_%06d.jpg"),
+    ]
+
+
+def _collect_sampled_thumbnails(
+    thumbnail_dir: Path | None, expected_count: int
+) -> list[Path | None]:
+    if thumbnail_dir is None:
+        return [None] * expected_count
+    emitted = sorted(thumbnail_dir.glob("t_*.jpg"))
+    if len(emitted) != expected_count:
+        raise ValueError(f"SAMPLE_THUMBNAIL_MISMATCH:{expected_count}!={len(emitted)}")
+    return list(emitted)
+
+
+def _build_sampled_frames(
+    images: list[Path],
+    thumbnails: list[Path | None],
+    matches: list[re.Match[str]],
+    info: StreamInfo,
+    legacy_format: bool,
+) -> list[SampledFrame]:
+    frames: list[SampledFrame] = []
+    for image_path, thumb_path, match in zip(images, thumbnails, matches):
+        pts, reconstructed = _sample_timing(match, info, legacy_format)
+        if frames and pts == frames[-1].pts:
+            raise ValueError(f"DUPLICATE_PTS:{pts}")
+        if frames and pts < frames[-1].pts:
+            raise ValueError(f"NON_MONOTONIC_PTS:{pts}<{frames[-1].pts}")
+        frames.append(
+            SampledFrame(
+                pts=pts,
+                pts_time=float(reconstructed),
+                timebase_num=info.timebase_num,
+                timebase_den=info.timebase_den,
+                timestamp_human=readable_timestamp(pts, info.timebase_num, info.timebase_den),
+                image_path=image_path,
+                thumbnail_path=thumb_path,
+            )
+        )
+    return frames
+
+
 def sample_one_pass(
     video: Path,
     every_seconds: float,
@@ -239,117 +366,34 @@ def sample_one_pass(
     """
     video = Path(video)
     staging_dir = Path(staging_dir)
-    if (isinstance(every_seconds, bool) or not isinstance(every_seconds, (int, float))
-            or not math.isfinite(every_seconds) or every_seconds <= 0):
-        raise ValueError(f"INVALID_SAMPLING_INTERVAL:{every_seconds!r}")
-    if stream_info is not None:
-        if (not isinstance(stream_info, StreamInfo)
-                or isinstance(stream_info.stream_index, bool)
-                or not isinstance(stream_info.stream_index, int)
-                or stream_info.stream_index < 0
-                or stream_info.timebase_num <= 0
-                or stream_info.timebase_den <= 0):
-            raise ValueError("INVALID_STREAM_INFO")
-        if stream_index is not None and stream_info.stream_index != stream_index:
-            raise ValueError(
-                f"STREAM_INFO_INDEX_MISMATCH:{stream_info.stream_index}!={stream_index}"
-            )
-        info = stream_info
-    else:
-        info = (
-            probe_stream(video, stream_index=stream_index)
-            if stream_index is not None else probe_stream(video)
-        )
+    _validate_sampling_interval(every_seconds)
+    info = _resolve_stream_info(video, stream_index, stream_info)
 
     staging_dir.mkdir(parents=True, exist_ok=True)
     for stale in staging_dir.glob("s_*.png"):
         stale.unlink()
 
-    # Select on a relative clock while retaining source-native PTS in showinfo.
-    # Subtract integer-domain origins before scaling to avoid cancellation
-    # when a stream begins far from zero.
-    select_expr = (
-        "select='isnan(prev_selected_pts)+gte((pts-start_pts)*TB-"
-        "(prev_selected_pts-start_pts)*TB\\,%s)'" % every_seconds
+    resolved_thumb_dir = (
+        _prepare_thumbnail_dir(thumbnail_dir, thumbnail_max_side, thumbnail_quality)
+        if thumbnail_dir is not None else None
     )
-
-    if thumbnail_dir is not None:
-        if (isinstance(thumbnail_max_side, bool)
-                or not isinstance(thumbnail_max_side, int)
-                or thumbnail_max_side < 1):
-            raise ValueError(f"INVALID_THUMBNAIL_MAX_SIDE:{thumbnail_max_side!r}")
-        if (isinstance(thumbnail_quality, bool)
-                or not isinstance(thumbnail_quality, int)
-                or not (1 <= thumbnail_quality <= 100)):
-            raise ValueError(f"INVALID_THUMBNAIL_QUALITY:{thumbnail_quality!r}")
-        thumbnail_dir = Path(thumbnail_dir)
-        thumbnail_dir.mkdir(parents=True, exist_ok=True)
-        for stale in thumbnail_dir.glob("t_*.jpg"):
-            stale.unlink()
-
-        qscale = _ffmpeg_jpeg_qscale(thumbnail_quality)
-        filter_complex = (
-            f"[0:{info.stream_index}]"
-            f"{select_expr},"
-            f"showinfo,split=2[full][thumb_in];"
-            f"[thumb_in]scale=w='min(iw,{thumbnail_max_side})':h='min(ih,{thumbnail_max_side})':"
-            f"force_original_aspect_ratio=decrease:flags=lanczos[thumb]"
-        )
-        cmd = [
-            "ffmpeg", "-v", "info", "-copyts", "-i", str(video),
-            "-filter_complex", filter_complex,
-            "-map", "[full]", "-fps_mode", "passthrough", "-y", str(staging_dir / "s_%06d.png"),
-            "-map", "[thumb]", "-fps_mode", "passthrough", "-q:v", str(qscale), "-y",
-            str(thumbnail_dir / "t_%06d.jpg"),
-        ]
-    else:
-        expression = f"{select_expr},showinfo"
-        cmd = [
-            "ffmpeg", "-v", "info", "-copyts", "-i", str(video), "-map", f"0:{info.stream_index}",
-            "-vf", expression, "-fps_mode", "passthrough", "-y", str(staging_dir / "s_%06d.png"),
-        ]
-
+    cmd = _build_sample_ffmpeg_cmd(
+        video, info, every_seconds, staging_dir,
+        resolved_thumb_dir, thumbnail_max_side, thumbnail_quality,
+    )
     completed = subprocess.run(cmd, capture_output=True, text=True, check=True)
     images = sorted(staging_dir.glob("s_*.png"))
     if not images:
         raise ValueError("NO_SAMPLES")
 
-    thumbnails: list[Path | None]
-    if thumbnail_dir is not None:
-        emitted_thumbnails = sorted(thumbnail_dir.glob("t_*.jpg"))
-        if len(emitted_thumbnails) != len(images):
-            raise ValueError(
-                f"SAMPLE_THUMBNAIL_MISMATCH:{len(images)}!={len(emitted_thumbnails)}"
-            )
-        thumbnails = list(emitted_thumbnails)
-    else:
-        thumbnails = [None] * len(images)
-
+    thumbnails = _collect_sampled_thumbnails(resolved_thumb_dir, len(images))
     _validate_filter_timebases(completed.stderr, info)
     matches = list(SHOWINFO_FRAME_TIMING.finditer(completed.stderr))
     if len(matches) != len(images):
         raise ValueError(f"SAMPLE_PTS_MISMATCH:{len(images)}!={len(matches)}")
 
     legacy_format = _uses_legacy_showinfo_format(completed.stderr)
-    frames: list[SampledFrame] = []
-    for image_path, thumb_path, match in zip(images, thumbnails, matches):
-        pts, reconstructed = _sample_timing(match, info, legacy_format)
-        if frames and pts == frames[-1].pts:
-            raise ValueError(f"DUPLICATE_PTS:{pts}")
-        if frames and pts < frames[-1].pts:
-            raise ValueError(f"NON_MONOTONIC_PTS:{pts}<{frames[-1].pts}")
-        frames.append(
-            SampledFrame(
-                pts=pts,
-                pts_time=float(reconstructed),
-                timebase_num=info.timebase_num,
-                timebase_den=info.timebase_den,
-                timestamp_human=readable_timestamp(pts, info.timebase_num, info.timebase_den),
-                image_path=image_path,
-                thumbnail_path=thumb_path,
-            )
-        )
-    return frames
+    return _build_sampled_frames(images, thumbnails, matches, info, legacy_format)
 
 
 def make_thumbnail(
