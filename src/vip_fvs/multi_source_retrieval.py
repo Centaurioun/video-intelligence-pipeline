@@ -35,6 +35,22 @@ from .source_adapter import (
 )
 
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
+_VALID_THUMBNAIL_STATUSES = frozenset({"PRESENT", "MISSING", "NOT_OBSERVED", "NOT_REQUESTED"})
+
+
+def _validate_hit_thumbnail(hit: object) -> tuple[str | None, str]:
+    """Validate hit thumbnail_status vocabulary and consistency with thumbnail_path."""
+    raw_status = getattr(hit, "thumbnail_status", "NOT_OBSERVED")
+    if not isinstance(raw_status, str) or raw_status not in _VALID_THUMBNAIL_STATUSES:
+        raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID")
+    raw_path = getattr(hit, "thumbnail_path", None)
+    if raw_status == "PRESENT":
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED")
+        return raw_path, raw_status
+    if raw_path is not None:
+        raise ValueError("MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT")
+    return None, raw_status
 
 
 @dataclass(frozen=True)
@@ -410,6 +426,7 @@ def retrieve_multi_source(
                     stream_index=sel_stream,
                     stream_state=stream_state,
                 )
+                thumbnail_path, thumbnail_status = _validate_hit_thumbnail(hit)
                 candidates.append(MultiSourceRetrievalCandidate(
                     query=text,
                     rank=rank,
@@ -424,8 +441,8 @@ def retrieve_multi_source(
                     source_timebase_num=tb_num,
                     source_timebase_den=tb_den,
                     timestamp_human=str(getattr(hit, "timestamp_human", "")),
-                    thumbnail_path=getattr(hit, "thumbnail_path", None),
-                    thumbnail_status=str(getattr(hit, "thumbnail_status", "NOT_OBSERVED")),
+                    thumbnail_path=thumbnail_path,
+                    thumbnail_status=thumbnail_status,
                     candidate_type="INTERVAL" if interval else "POINT",
                     occurrence_id=entry.occurrence_id,
                     occurrence_identity_state=occ_state,
@@ -514,6 +531,7 @@ def retrieve_multi_source(
                 if len(occ_ids) != len(matched_entries) or len(set(occ_ids)) != len(matched_entries):
                     raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
 
+            thumbnail_path, thumbnail_status = _validate_hit_thumbnail(hit)
             for entry, (occ_id, occ_state) in zip(matched_entries, resolved_occurrences):
                 interval = _qualified_interval(
                     hit,
@@ -539,8 +557,8 @@ def retrieve_multi_source(
                     source_timebase_num=tb_num,
                     source_timebase_den=tb_den,
                     timestamp_human=str(getattr(hit, "timestamp_human", "")),
-                    thumbnail_path=getattr(hit, "thumbnail_path", None),
-                    thumbnail_status=str(getattr(hit, "thumbnail_status", "NOT_OBSERVED")),
+                    thumbnail_path=thumbnail_path,
+                    thumbnail_status=thumbnail_status,
                     candidate_type="INTERVAL" if interval else "POINT",
                     evidence_class="MATCHED",
                     binding_eligible=False,

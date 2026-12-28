@@ -232,3 +232,91 @@ def test_save_fixture_receipt_refuses_overwrite_of_different_receipt(tmp_path):
     with pytest.raises(ValueError, match="sealed fixture preview receipt differs"):
         receipts.save_fixture_preview_receipt(
             other, path, authorized_output_root=tmp_path)
+
+
+def test_fixture_preview_receipt_preserves_blocked_qc_and_rejects_unknown_status(tmp_path):
+    from types import SimpleNamespace
+
+    d = "a" * 64
+    plan = SimpleNamespace(
+        plan_scope="SYNTHETIC_FIXTURE",
+        pinned_refinements={"ref_1": {"evidence_digest": d}},
+    )
+    decision = SimpleNamespace(
+        decision_id="fixture-decision-1",
+        principal_kind="SYNTHETIC_HUMAN",
+        fixture_scope="SYNTHETIC_FIXTURE",
+        to_record=lambda: {"decision_id": "fixture-decision-1"},
+    )
+    artifacts = SimpleNamespace(
+        plan=plan,
+        projected_decision=decision,
+        mapping=SimpleNamespace(source_refinement_id="ref_1"),
+        plan_digest=d,
+        placement_digest=d,
+        mapping_digest=d,
+    )
+    authorization = SimpleNamespace(
+        authorization_id="fixture-auth-1",
+        record_digest=d,
+        policy_identity="local-fixture-preview",
+        scope="NON_PRODUCTION_PREVIEW",
+        output_root=tmp_path,
+    )
+    preview = SimpleNamespace(
+        source_revision_id="fixture-source-1",
+        source_sha256_before=d,
+        source_sha256_after=d,
+        source_byte_count_before=4096,
+        source_byte_count_after=4096,
+        selected_stream_index=0,
+        source_timebase_num=1,
+        source_timebase_den=1000,
+        output_path=tmp_path / "preview.mp4",
+        output_sha256=d,
+        output_bytes=128,
+        source_start_pts=0,
+        source_end_pts=40,
+        ffprobe_tool={"sha256": d},
+        ffmpeg_tool={"sha256": d},
+        ffprobe_argv=("ffprobe",),
+        ffmpeg_argv=("ffmpeg",),
+    )
+
+    blocked = receipts.build_fixture_preview_receipt(
+        plan_artifacts=artifacts, authorization=authorization, preview=preview,
+        verifier={"status": "PASS", "attempt_id": ATTEMPT},
+        technical_qc={"status": "BLOCKED", "attempt_id": ATTEMPT},
+        run_id="fixture-run-1", attempt_id=ATTEMPT, plan_ref=str(tmp_path / "plan.json"),
+    )
+    assert blocked.record["status"] == "BLOCKED"
+    assert blocked.record["technical_qc"]["status"] == "BLOCKED"
+    saved = receipts.save_fixture_preview_receipt(
+        blocked, tmp_path / "blocked-fixture-receipt.json", authorized_output_root=tmp_path,
+    )
+    loaded = receipts.load_fixture_preview_receipt(saved, authorized_output_root=tmp_path)
+    assert loaded.record_digest == blocked.record_digest
+    assert loaded.record["status"] == "BLOCKED"
+
+    failed = receipts.build_fixture_preview_receipt(
+        plan_artifacts=artifacts, authorization=authorization, preview=preview,
+        verifier={"status": "FAIL", "attempt_id": ATTEMPT},
+        technical_qc={"status": "BLOCKED", "attempt_id": ATTEMPT},
+        run_id="fixture-run-1", attempt_id=ATTEMPT, plan_ref=str(tmp_path / "plan.json"),
+    )
+    assert failed.record["status"] == "FAILED"
+    assert failed.record["technical_qc"]["status"] == "BLOCKED"
+
+    with pytest.raises(ValueError, match="invalid technical_qc status"):
+        receipts.build_fixture_preview_receipt(
+            plan_artifacts=artifacts, authorization=authorization, preview=preview,
+            verifier={"status": "PASS", "attempt_id": ATTEMPT},
+            technical_qc={"status": "UNKNOWN", "attempt_id": ATTEMPT},
+            run_id="fixture-run-1", attempt_id=ATTEMPT, plan_ref=str(tmp_path / "plan.json"),
+        )
+
+    forged = dict(blocked.record)
+    forged["status"] = "SUCCEEDED"
+    with pytest.raises(ValueError, match="SUCCEEDED fixture preview requires PASS attestations"):
+        receipts.FixturePreviewReceipt.create(forged, authorized_output_root=tmp_path)
+

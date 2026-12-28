@@ -42,6 +42,15 @@ def _load_cli_synthetic_preflight(args: Any):
     )
 
 
+def _cli_preview_status(receipt_status: str) -> str:
+    """Map sealed preview receipt status to CLI summary status without coercing BLOCKED."""
+    if receipt_status == "SUCCEEDED":
+        return "PASS"
+    if receipt_status == "BLOCKED":
+        return "BLOCKED"
+    return "FAIL"
+
+
 def _preview_real(
     args: Any, *, synthetic_preflight: SyntheticPreflightContext | None = None,
     admission_bindings: Sequence[AdmissionBinding] | None = None,
@@ -124,7 +133,7 @@ def _preview_real(
     receipt_path = save_real_preview_receipt(receipt, Path(args.receipt_path).resolve()
                                              if args.receipt_path else output_root / "preview-receipt.json",
                                              authorized_output_root=output_root)
-    status = "PASS" if receipt.record["status"] == "SUCCEEDED" else "FAIL"
+    status = _cli_preview_status(receipt.record["status"])
     return {"scope": receipt.record["scope"], "status": status, "receipt_path": str(receipt_path),
             "receipt_digest": receipt.record_digest, "preview_path": str(artifact.output_path),
             "verifier_status": verification.status, "technical_qc_status": qc_report.status}
@@ -513,7 +522,7 @@ def _preview_fixture(args: Any) -> dict[str, Any]:
         receipt, Path(args.receipt_path).resolve() if args.receipt_path
         else output_root / "preview-receipt.json", authorized_output_root=output_root)
     assert_source_unchanged(binding)
-    status = "PASS" if verification.status == "PASS" and qc_report.status == "PASS" else "FAIL"
+    status = _cli_preview_status(receipt.record["status"])
     return {"scope": receipt.record["scope"], "status": status,
             "plan_path": str(plan_path), "authorization_path": str(authorization_path),
             "refinement_path": str(evidence_path), "preview_path": str(preview.output_path),
@@ -2082,6 +2091,17 @@ def _index_local_product(args: Any, runtime: Any, owner_authorization: Any, engi
     )
 
 
+def _align_local_hit_metadata(hit: Mapping[str, Any]) -> dict[str, Any]:
+    aligned = dict(hit)
+    aligned["location_kind"] = "POINT"
+    aligned.setdefault("candidate_type", "POINT")
+    aligned.setdefault("evidence_class", "MATCHED")
+    aligned.setdefault("binding_eligible", False)
+    aligned.setdefault("thumbnail_path", None)
+    aligned.setdefault("thumbnail_status", "NOT_OBSERVED")
+    return aligned
+
+
 def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
     from . import coordinator
 
@@ -2089,7 +2109,7 @@ def _query_local_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
         Path(args.index_root), envelope.text, runtime=runtime,
         semantic_space=runtime.semantic_space, engine=engine, top_k=args.top_k,
     )
-    return {**result, "hits": [{**hit, "location_kind": "POINT"} for hit in result["hits"]]}
+    return {**result, "hits": [_align_local_hit_metadata(hit) for hit in result["hits"]]}
 
 
 from .public_projection import json_safe_value as _json_safe_value
@@ -2262,6 +2282,7 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
             ],
         }
     from dataclasses import asdict
+    query_texts = [envelope.text] if isinstance(envelope.text, str) else list(envelope.text)
     result = asdict(retrieve_multi_source(
         index_root, manifest, envelope.text,
         runtime=runtime, semantic_space=runtime.semantic_space,
@@ -2272,6 +2293,8 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
         source_manifest_paths=source_manifests,
     ))
     result["operation"] = "query-multi"
+    result["query_count"] = len(query_texts)
+    result["runtime"] = {"fake": runtime.fake, "runtime_identity": runtime.runtime_identity}
     return result
 
 
@@ -2844,6 +2867,36 @@ def _handle_inspect_visual_evidence_command(args: Any) -> int:
         return 1
 
 
+_PRODUCT_ERROR_CODE_RE = re.compile(r"^[A-Z][A-Z0-9_-]{0,119}$")
+_SAFE_ERROR_DETAIL_TOKEN_RE = re.compile(r"^(?:--[a-z][a-z0-9-]{0,63}|[A-Z][A-Z0-9_-]{1,119})$")
+
+
+def _sanitize_cli_error_detail(raw_detail: str) -> str | None:
+    """Retain only safe CLI flags or uppercase error tokens, stripping paths and query text."""
+    safe_tokens: list[str] = []
+    for part in raw_detail.split(","):
+        token = part.strip()
+        if ":" in token:
+            token = token.partition(":")[0].strip()
+        if _SAFE_ERROR_DETAIL_TOKEN_RE.fullmatch(token):
+            safe_tokens.append(token)
+    if not safe_tokens:
+        return None
+    joined = ",".join(safe_tokens)
+    return joined if len(joined) <= 256 else joined[:256]
+
+
+def _parse_product_cli_error(exc: Exception) -> tuple[str, str | None]:
+    """Parse structured refusal code and optional sanitized detail from an exception."""
+    message = str(exc).strip()
+    raw_code, sep, raw_detail = message.partition(":")
+    candidate = raw_code.strip()
+    if not _PRODUCT_ERROR_CODE_RE.fullmatch(candidate):
+        return "PRODUCT_COMMAND_FAILED", None
+    detail = _sanitize_cli_error_detail(raw_detail) if sep == ":" and raw_detail.strip() else None
+    return candidate, detail
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse ``argv``, dispatch one command, and emit its JSON summary."""
 
@@ -2946,11 +2999,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         result = _run_vertical_slice_command(args, synthetic_preflight, admission_bindings)
     except (OSError, TypeError, ValueError, RuntimeError) as exc:
         if args.command in {"analyze-local", "index-local", "index-multi", "query-local", "query-multi", "similar-multi", "query-video"}:
-            message = str(exc)
-            safe_code = message if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", message) else "PRODUCT_COMMAND_FAILED"
-            error_code = safe_code if args.command in {"analyze-local", "query-video"} else "PRODUCT_COMMAND_FAILED"
-            print(json.dumps({"command": args.command, "error_code": error_code,
-                              "error_type": type(exc).__name__, "error": safe_code}, sort_keys=True))
+            error_code, error_detail = _parse_product_cli_error(exc)
+            error_payload: dict[str, Any] = {
+                "command": args.command,
+                "error_code": error_code,
+                "error_type": type(exc).__name__,
+                "error": error_code,
+            }
+            if error_detail is not None:
+                error_payload["error_detail"] = error_detail
+            print(json.dumps(error_payload, sort_keys=True))
         else:
             print(json.dumps({"all_checks_passed": False, "error": str(exc)}, sort_keys=True))
         return getattr(exc, "exit_code", 2 if args.command == "analyze-local" else 1)
