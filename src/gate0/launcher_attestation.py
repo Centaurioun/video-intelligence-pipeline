@@ -1,8 +1,15 @@
 """Single-source launcher policy materialisation and sandbox attestation transport."""
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import json
+import os
+import selectors
+import signal
+import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
@@ -182,22 +189,118 @@ def sentinel_ledger_events(*, run_id: str, attempt_id: str, policy_decision_id: 
       "decision": "DENY", "outcome": "BLOCKED", "destination": d, "protocol": p, "attempted_bytes": 1, "transmitted_bytes": 0, "payload": None}
       for p, d in (("DNS", "dns://sentinel.invalid"), ("HTTP_PROXY", "http://proxy.invalid"), ("PROVIDER", "https://provider.invalid"), ("LOOPBACK", "http://127.0.0.1")))
 
+_PROBE_TIMEOUT_SECONDS = 5.0
+_PROBE_KILL_WAIT_SECONDS = 1.0
+_PROBE_MAX_STDOUT_BYTES = 4096
+_HASH_CHUNK_BYTES = 65536
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(_HASH_CHUNK_BYTES), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _terminate_probe_process(proc: subprocess.Popen[bytes]) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except OSError:
+        with contextlib.suppress(OSError):
+            proc.kill()
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        proc.wait(timeout=_PROBE_KILL_WAIT_SECONDS)
+
+
+def _wait_readable(selector: selectors.BaseSelector, deadline: float) -> bool:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return False
+    return bool(selector.select(timeout=remaining))
+
+
+def _read_bounded_stdout(fd: int, deadline: float) -> bytes | None:
+    buf = bytearray()
+    with selectors.DefaultSelector() as selector:
+        selector.register(fd, selectors.EVENT_READ)
+        while len(buf) <= _PROBE_MAX_STDOUT_BYTES:
+            if not _wait_readable(selector, deadline):
+                return None
+            chunk = os.read(fd, (_PROBE_MAX_STDOUT_BYTES - len(buf)) + 1)
+            if not chunk:
+                return bytes(buf)
+            buf.extend(chunk)
+    return None
+
+
+def _read_and_close_stdout(proc: subprocess.Popen[bytes], deadline: float) -> bytes | None:
+    stdout = proc.stdout
+    if stdout is None:
+        return None
+    try:
+        return _read_bounded_stdout(stdout.fileno(), deadline)
+    except OSError:
+        return None
+    finally:
+        stdout.close()
+
+
+def _collect_probe_output(proc: subprocess.Popen[bytes], deadline: float) -> bytes | None:
+    output = _read_and_close_stdout(proc, deadline)
+    if output is None:
+        _terminate_probe_process(proc)
+        return None
+    try:
+        returncode = proc.wait(timeout=max(0.0, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        _terminate_probe_process(proc)
+        return None
+    return output if returncode == 0 else None
+
+
+def _first_nonempty_line(output: bytes) -> str:
+    lines = output.decode("utf-8", errors="replace").splitlines()
+    return lines[0] if lines and lines[0] else "NOT_OBSERVED"
+
+
+def _read_binary_version(path: Path) -> str:
+    if not os.access(path, os.X_OK):
+        return "NOT_OBSERVED"
+    deadline = time.monotonic() + _PROBE_TIMEOUT_SECONDS
+    try:
+        proc = subprocess.Popen(
+            [str(path), "--version"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError:
+        return "NOT_OBSERVED"
+    output = _collect_probe_output(proc, deadline)
+    if output is None:
+        return "NOT_OBSERVED"
+    return _first_nonempty_line(output)
+
+
+def probe_binary(path: Path) -> tuple[str, str]:
+    """Return observed version string and SHA-256 digest for a host binary."""
+    if not path.is_file():
+        raise OSError(str(path))
+    version = _read_binary_version(path)
+    return version.removeprefix("Python "), _sha256_file(path)
+
+
 def main() -> None:
     """Materialise and immediately execute the validated final launcher."""
-    import os
-    import sys
     if len(sys.argv) != 7:
         raise SystemExit(20)
     repo, inp, out, run_id, stage, run_dir = sys.argv[1:]
     config_path = Path(repo) / "config/gate0/default.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
     context = {"repo_root": repo, "input_root": inp, "output_root": out, "run_id": run_id, "stage": stage, "run_dir": run_dir}
-    def probe(path: Path) -> tuple[str, str]:
-        import hashlib
-        if not path.is_file(): raise OSError(str(path))
-        version = os.popen(f"{path} --version 2>/dev/null").read().splitlines()[0] if os.access(path, os.X_OK) else "NOT_OBSERVED"
-        return version.removeprefix("Python "), hashlib.sha256(path.read_bytes()).hexdigest()
-    launch(context, config, binary_probe=probe, execv=os.execv)
+    launch(context, config, binary_probe=probe_binary, execv=os.execv)
 
 if __name__ == "__main__":
     try: main()

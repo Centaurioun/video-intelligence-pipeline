@@ -29,6 +29,7 @@ TEXT_PADDING = "max_length"
 #: SigLIP's trained text token window; explicit truncation prevents >64-token
 #: queries from silently overflowing or raising positional-embedding errors.
 TEXT_MAX_LENGTH = 64
+TEXT_TRUNCATION = True
 
 _SUBCONFIG_DIM_ATTRS = ("projection_size", "projection_dim", "hidden_size")
 _TOPLEVEL_DIM_ATTRS = ("projection_dim", "projection_size", "hidden_size")
@@ -56,7 +57,7 @@ class LocalSiglipProvenance:
     text_preprocessing_contract: str = TEXT_PREPROCESSING_CONTRACT_TRUNCATED_64
     text_padding: str = TEXT_PADDING
     text_max_length: int = TEXT_MAX_LENGTH
-    text_truncation: bool = True
+    text_truncation: bool = TEXT_TRUNCATION
 
 
 @dataclass(frozen=True)

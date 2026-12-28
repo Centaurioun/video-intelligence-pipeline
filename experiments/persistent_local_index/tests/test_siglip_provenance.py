@@ -45,7 +45,13 @@ from persistent_local_index.storage import (
     read_generation_state,
 )
 from conftest import make_model_root
-from test_embedding import _FakeAdapter, _FakeModel, _RecordingProcessor, _session
+from test_embedding import (
+    _FakeAdapter,
+    _FakeModel,
+    _RecordingProcessor,
+    _install_fake_torch,
+    _session,
+)
 
 
 def _v1_config(hidden_size: int = 768) -> SimpleNamespace:
@@ -56,6 +62,7 @@ def _v1_config(hidden_size: int = 768) -> SimpleNamespace:
 
 
 def _patch_adapter(monkeypatch, *, columns: int = 768, config: object | None = None) -> None:
+    _install_fake_torch(monkeypatch)
     monkeypatch.setattr(
         embedding,
         "_load_adapter",

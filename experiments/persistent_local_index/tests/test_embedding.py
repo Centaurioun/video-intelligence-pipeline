@@ -9,8 +9,10 @@ Two contracts are non-negotiable and inherited from the preserved spike:
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -139,6 +141,14 @@ def _session(value: float = 1.0) -> LocalSiglipSession:
     )
 
 
+def _install_fake_torch(monkeypatch) -> None:
+    fake_torch = SimpleNamespace(
+        inference_mode=nullcontext,
+        device=lambda dev: dev,
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+
+
 # --- l2 normalization ------------------------------------------------------
 
 
@@ -177,7 +187,27 @@ def test_l2_normalize_rejects_empty():
 # --- text contract ---------------------------------------------------------
 
 
-def test_text_embedding_requests_max_length_padding():
+class _StrictTruncatingProcessor(_RecordingProcessor):
+    """Rejects text tokenization calls that omit explicit 64-token truncation."""
+
+    def __call__(self, **kwargs):
+        max_length = kwargs.get("max_length")
+        truncation = kwargs.get("truncation")
+        if truncation is not True or max_length != 64:
+            raise ValueError(
+                "UNBOUNDED_TEXT_TOKENIZATION:"
+                f"truncation={truncation!r},max_length={max_length!r}"
+            )
+        forwarded = super().__call__(**kwargs)
+        forwarded["text"] = [
+            " ".join(str(item).split()[:max_length])
+            for item in kwargs.get("text", [])
+        ]
+        return forwarded
+
+
+def test_text_embedding_requests_max_length_padding(monkeypatch):
+    _install_fake_torch(monkeypatch)
     session = _session()
     embed_texts(session, ["a line of ballet students in a studio"])
     calls = session.adapter.processor.calls
@@ -186,9 +216,18 @@ def test_text_embedding_requests_max_length_padding():
         "TEXT_PREPROCESSING_MISSING_MAX_LENGTH_PADDING: got "
         f"padding={calls[0].get('padding')!r}"
     )
+    assert calls[0].get("truncation") is True, (
+        "TEXT_PREPROCESSING_MISSING_TRUNCATION: got "
+        f"truncation={calls[0].get('truncation')!r}"
+    )
+    assert calls[0].get("max_length") == 64, (
+        "TEXT_PREPROCESSING_MISSING_MAX_LENGTH: got "
+        f"max_length={calls[0].get('max_length')!r}"
+    )
 
 
-def test_text_embedding_enforces_explicit_truncation_and_max_length():
+def test_text_embedding_enforces_explicit_truncation_and_max_length(monkeypatch):
+    _install_fake_torch(monkeypatch)
     session = _session()
     long_query = " ".join(f"token{i}" for i in range(100))
     out = embed_texts(session, [long_query])
@@ -201,7 +240,8 @@ def test_text_embedding_enforces_explicit_truncation_and_max_length():
     np.testing.assert_allclose(np.linalg.norm(out, axis=1), [1.0], rtol=1e-6)
 
 
-def test_text_embedding_preserves_row_and_dim_mismatch_guards():
+def test_text_embedding_preserves_row_and_dim_mismatch_guards(monkeypatch):
+    _install_fake_torch(monkeypatch)
     bad_dim_session = LocalSiglipSession(
         adapter=_FakeAdapter(_FakeModel(columns=512), _RecordingProcessor()),
         device="cpu",
@@ -224,7 +264,28 @@ def test_text_embedding_preserves_row_and_dim_mismatch_guards():
         embed_texts(bad_row_session, ["first", "second"])
 
 
-def test_text_embedding_returns_normalized_float32_matrix():
+def test_text_embedding_truncates_prompts_exceeding_64_tokens(monkeypatch):
+    _install_fake_torch(monkeypatch)
+    long_prompt = " ".join(f"token{i}" for i in range(80))
+    processor = _StrictTruncatingProcessor()
+    model = _FakeModel(value=1.0)
+    session = LocalSiglipSession(
+        adapter=_FakeAdapter(model, processor),
+        device="cpu",
+        dimension=768,
+    )
+    out = embed_texts(session, [long_prompt])
+    assert out.dtype == np.float32
+    assert out.shape == (1, 768)
+    np.testing.assert_allclose(np.linalg.norm(out, axis=1), [1.0], rtol=1e-6)
+    assert processor.calls[0].get("padding") == "max_length"
+    assert processor.calls[0].get("truncation") is True
+    assert processor.calls[0].get("max_length") == 64
+    assert len(model.text_calls[0]["text"][0].split()) == 64
+
+
+def test_text_embedding_returns_normalized_float32_matrix(monkeypatch):
+    _install_fake_torch(monkeypatch)
     session = _session(value=2.0)
     out = embed_texts(session, ["one", "two"])
     assert out.dtype == np.float32
@@ -240,9 +301,10 @@ def test_text_embedding_empty_sequence_is_rejected():
 # --- image contract --------------------------------------------------------
 
 
-def test_image_embedding_returns_normalized_matrix(tmp_path: Path):
+def test_image_embedding_returns_normalized_matrix(monkeypatch, tmp_path: Path):
     from PIL import Image
 
+    _install_fake_torch(monkeypatch)
     paths = []
     for i in range(3):
         p = tmp_path / f"i{i}.png"
@@ -255,9 +317,10 @@ def test_image_embedding_returns_normalized_matrix(tmp_path: Path):
     np.testing.assert_allclose(np.linalg.norm(out, axis=1), [1.0, 1.0, 1.0], rtol=1e-6)
 
 
-def test_image_embedding_batches_do_not_change_row_order(tmp_path: Path):
+def test_image_embedding_batches_do_not_change_row_order(monkeypatch, tmp_path: Path):
     from PIL import Image
 
+    _install_fake_torch(monkeypatch)
     paths = []
     for i in range(5):
         p = tmp_path / f"i{i}.png"
@@ -340,6 +403,7 @@ def test_load_session_moves_model_to_requested_device(monkeypatch, tmp_path: Pat
             self.model = _Model()
             self.device = "cpu"
 
+    _install_fake_torch(monkeypatch)
     monkeypatch.setattr(embedding, "_mps_available", lambda: True)
     monkeypatch.setattr(embedding, "_load_adapter", lambda *a, **k: _Adapter())
     session = load_session(tmp_path, digest, device="mps")
@@ -372,6 +436,7 @@ def test_load_session_records_verified_provenance_and_never_not_observed(
     fake_adapter = _FakeAdapter(
         _FakeModel(columns=1152, config=fake_config), _RecordingProcessor()
     )
+    _install_fake_torch(monkeypatch)
     monkeypatch.setattr(embedding, "_load_adapter", lambda *a, **k: fake_adapter)
 
     session = load_session(tmp_path, weights_digest, device="cpu")
@@ -425,8 +490,9 @@ def test_load_session_rejects_relative_model_root():
         load_session(Path("relative/model"), "0" * 64, device="cpu")
 
 
-def test_text_embedding_preserves_short_query_and_bounds_long_query():
+def test_text_embedding_preserves_short_query_and_bounds_long_query(monkeypatch):
     """Short queries retain all tokens padded to 64; long queries are truncated to 64."""
+    _install_fake_torch(monkeypatch)
 
     class _TokenAwareProcessor:
         def __init__(self):
