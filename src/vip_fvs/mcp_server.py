@@ -469,6 +469,12 @@ def _close_optional_sessions(sessions: tuple[object | None, ...]) -> None:
             close()
 
 
+def _run_cleanup_callbacks(callbacks: tuple[Any, ...]) -> None:
+    for callback in callbacks:
+        if callable(callback):
+            callback()
+
+
 def _reset_video_reference_history(video_reference_session_history: object | None) -> None:
     close_video = getattr(video_reference_session_history, "close", None)
     if callable(close_video):
@@ -542,6 +548,7 @@ def _make_server(
     session_history: dict[str, dict[str, object]] | None = None,
     video_reference_session_history: object | None = None,
     max_serialized_response_bytes: int = DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES,
+    cleanup_callbacks: tuple[Any, ...] = (),
 ) -> Server:
     """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
     if not _is_positive_int(max_serialized_response_bytes):
@@ -579,6 +586,7 @@ def _make_server(
                 active_handlers, session_history, video_reference_session_history,
             )
             _close_optional_sessions(closable_sessions)
+            _run_cleanup_callbacks(cleanup_callbacks)
 
     return Server(
         "vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool,

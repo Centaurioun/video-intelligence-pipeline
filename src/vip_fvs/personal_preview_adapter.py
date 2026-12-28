@@ -529,6 +529,21 @@ class PersonalPreviewService:
             raise ValueError("MEDIA_SCOPE_SHAPE_INVALID")
         return parts[1], parts[2], parts[3], parts[4]
 
+    def _load_verified_generation(self, service: object, library_id: str):
+        cache = getattr(service, "generation_cache", None)
+        if cache is not None:
+            return cache.get_or_load(service.index, library_id, service.jobs)
+        from .personal_library_publication import completed_generation_with_inventory
+        from .personal_production import validate_identity
+        from .personal_read_cache import build_generation_entry
+
+        loaded = completed_generation_with_inventory(service.index, library_id, service.jobs)
+        manifest, identity, _snapshot = loaded
+        generation = getattr(identity, "generation", None)
+        if not (isinstance(generation, dict) and generation.get("qualification_mode") == "SYNTHETIC"):
+            validate_identity(identity)
+        return build_generation_entry(library_id, manifest.sha256, loaded, validated=True)
+
     def _resolve_verified_window(
         self,
         library_id: str,
@@ -537,8 +552,6 @@ class PersonalPreviewService:
         window_fingerprint: str,
     ):
         from .personal_library_inventory import InventoryRoot
-        from .personal_library_publication import completed_generation_with_inventory
-        from .personal_production import validate_identity
 
         service = self._service
         if service is None:
@@ -549,32 +562,23 @@ class PersonalPreviewService:
             raise ValueError("LIBRARY_NOT_FOUND") from exc
         if not service.restore(item):
             raise ValueError("LIBRARY_OFFLINE")
-        manifest, identity, snapshot = completed_generation_with_inventory(
-            service.index, library_id, service.jobs
-        )
-        generation = getattr(identity, "generation", None)
-        if not (isinstance(generation, dict) and generation.get("qualification_mode") == "SYNTHETIC"):
-            validate_identity(identity)
+        cached = self._load_verified_generation(service, library_id)
+        manifest, identity = cached.manifest, cached.identity
         if manifest.sha256 != generation_id:
             raise ValueError("STALE_PREVIEW_GENERATION")
         root = InventoryRoot.create(Path(item.root_path), item.library_id)
         if not os.path.samestat(root._selected, service._roots[root.path]):
             raise ValueError("LIBRARY_OFFLINE")
-        entries_by_key = {
-            (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-        }
-        for window in identity.expected_coverage:
-            if window["window_fingerprint"] != window_fingerprint:
-                continue
-            for binding in window["occurrence_bindings"]:
-                if binding["occurrence_id"] == occurrence_id:
-                    entry = entries_by_key.get(
-                        (binding["occurrence_id"], binding["source_revision_id"])
-                    )
-                    if entry is None:
-                        raise ValueError("PREVIEW_SOURCE_UNAVAILABLE")
-                    return root, manifest, identity, window, binding, entry
-        raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
+        matched = cached.window_by_fp_occ.get((window_fingerprint, occurrence_id))
+        if matched is None:
+            raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
+        _row_idx, window, binding = matched
+        entry = cached.entry_by_occ_rev.get(
+            (binding["occurrence_id"], binding["source_revision_id"])
+        )
+        if entry is None:
+            raise ValueError("PREVIEW_SOURCE_UNAVAILABLE")
+        return root, manifest, identity, window, binding, entry
 
     @staticmethod
     def _parse_single_frame_showinfo(
@@ -739,9 +743,7 @@ class PersonalPreviewService:
         raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         return hashlib.sha256(raw).hexdigest()
 
-    def personal_manifest(self, scope, *, limit: int = 8, offset: int = 0) -> dict:
-        if type(limit) is not int or not 1 <= limit <= 8 or type(offset) is not int or offset < 0:
-            raise ValueError("MEDIA_PAGE_INVALID")
+    def _build_personal_manifest_data(self, scope) -> tuple[str, dict, list[dict], str]:
         if getattr(scope, "kind", None) != "RETAINED_WINDOW":
             raise ValueError("MEDIA_SCOPE_SHAPE_INVALID")
         library_id, generation_id, occurrence_id, window_fingerprint = (
@@ -823,6 +825,34 @@ class PersonalPreviewService:
 
         scope_dict = scope.to_dict()
         manifest_commitment = self._commitment_sha256({"scope": scope_dict, "samples": all_samples})
+        return library_id, scope_dict, all_samples, manifest_commitment
+
+    def _read_verified_image_response(
+        self,
+        library_id: str,
+        scope_dict: dict,
+        match: dict,
+        manifest_commitment: str,
+    ) -> dict:
+        raw = self.cache_for(library_id).get_derivative(match["derivative_id"])
+        if (type(raw) is not bytes or not 0 < len(raw) <= PREVIEW_MAX_BYTES
+                or hashlib.sha256(raw).hexdigest() != match["artifact_sha256"]):
+            raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
+        return {
+            "status": "OK",
+            "scope": scope_dict,
+            "sample": match,
+            "manifest_commitment_sha256": manifest_commitment,
+            "image_bytes_base64": base64.b64encode(raw).decode("ascii"),
+            "image_byte_length": len(raw),
+        }
+
+    def personal_manifest(self, scope, *, limit: int = 8, offset: int = 0) -> dict:
+        if type(limit) is not int or not 1 <= limit <= 8 or type(offset) is not int or offset < 0:
+            raise ValueError("MEDIA_PAGE_INVALID")
+        _library_id, scope_dict, all_samples, manifest_commitment = (
+            self._build_personal_manifest_data(scope)
+        )
         page = all_samples[offset : offset + limit]
         next_offset = offset + len(page) if offset + len(page) < len(all_samples) else None
         return {
@@ -837,27 +867,39 @@ class PersonalPreviewService:
             "next_offset": next_offset,
         }
 
+    def personal_ready_image(self, scope, profile: str) -> tuple[dict, dict] | None:
+        """Resolve manifest and load the READY JPEG for profile in a single pass."""
+        library_id, scope_dict, all_samples, manifest_commitment = (
+            self._build_personal_manifest_data(scope)
+        )
+        match = next(
+            (
+                s for s in all_samples
+                if s.get("profile") == profile
+                and s.get("media_state") == "READY"
+                and s.get("mime") == "image/jpeg"
+            ),
+            None,
+        )
+        if match is None:
+            return None
+        img_res = self._read_verified_image_response(
+            library_id, scope_dict, match, manifest_commitment,
+        )
+        return match, img_res
+
     def personal_image(self, scope, derivative_id: str) -> dict:
         if type(derivative_id) is not str or not derivative_id:
             raise ValueError("MEDIA_DERIVATIVE_ID_INVALID")
-        manifest_res = self.personal_manifest(scope, limit=8, offset=0)
+        library_id, scope_dict, all_samples, manifest_commitment = (
+            self._build_personal_manifest_data(scope)
+        )
         matches = [
-            s for s in manifest_res["samples"]
+            s for s in all_samples
             if s["derivative_id"] == derivative_id and s["media_state"] == "READY"
         ]
         if len(matches) != 1:
             raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
-        match = matches[0]
-        library_id, _gen, _occ, _fp = self._parse_personal_selection_id(scope.selection_id)
-        raw = self.cache_for(library_id).get_derivative(derivative_id)
-        if (type(raw) is not bytes or not 0 < len(raw) <= PREVIEW_MAX_BYTES
-                or hashlib.sha256(raw).hexdigest() != match["artifact_sha256"]):
-            raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
-        return {
-            "status": "OK",
-            "scope": scope.to_dict(),
-            "sample": match,
-            "manifest_commitment_sha256": manifest_res["manifest_commitment_sha256"],
-            "image_bytes_base64": base64.b64encode(raw).decode("ascii"),
-            "image_byte_length": len(raw),
-        }
+        return self._read_verified_image_response(
+            library_id, scope_dict, matches[0], manifest_commitment,
+        )

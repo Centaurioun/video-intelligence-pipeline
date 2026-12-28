@@ -719,20 +719,26 @@ class MissingSearchPublication(FileNotFoundError):
     """A publication file was absent while loading the generation."""
 
 
-def _search_generation(index, library_id, jobs):
+def _search_generation(index, library_id, jobs, generation_cache=None):
     try:
+        if generation_cache is not None:
+            entry = generation_cache.get_or_load_for_search(index, library_id, jobs)
+            return entry.manifest, entry.identity, entry.record_token
         return _completed_generation_for_caller(index, library_id, jobs)
     except FileNotFoundError as exc:
         raise MissingSearchPublication from exc
 
 
 def _validate_search_profile(identity, client):
+    from .personal_read_cache import CachingModelClient
+
+    actual_client = client.unwrap_client() if type(client) is CachingModelClient else client
     if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
         from .personal_production import production_release
         from .personal_model_client import PersonalModelExecutionClient
-        if type(client) is not PersonalModelExecutionClient or client._release != production_release():
+        if type(actual_client) is not PersonalModelExecutionClient or actual_client._release != production_release():
             raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-    elif getattr(getattr(client, "_release", None), "production_images", False):
+    elif getattr(getattr(actual_client, "_release", None), "production_images", False):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
 
 
@@ -808,6 +814,7 @@ def search(
     top_k: int,
     mode: str = "MOMENT",
     offset: int = 0,
+    generation_cache=None,
 ):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
 
@@ -816,7 +823,9 @@ def search(
         raise ValueError("LIBRARY_QUERY_INVALID")
     if type(offset) is not int or offset < 0:
         raise ValueError("LIBRARY_QUERY_INVALID")
-    manifest, identity, record_token = _search_generation(index, library_id, jobs)
+    manifest, identity, record_token = _search_generation(
+        index, library_id, jobs, generation_cache=generation_cache,
+    )
     _validate_search_profile(identity, client)
     matrix = _matrix(index, manifest, identity, record_token=record_token)
     scores = _similarities(matrix, client, query)

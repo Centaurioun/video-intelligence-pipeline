@@ -201,18 +201,20 @@ def _authorize_frame_library(
     return bool(view.restore(item))
 
 
-def _load_verified_generation(
+def _load_verified_generation_entry(
     view: Any,
     library_id: str,
-) -> tuple[object, object, object] | dict[str, object]:
+) -> Any | dict[str, object]:
     from .personal_delivery import _is_synthetic_identity
     from .personal_library_publication import completed_generation_with_inventory
     from .personal_production import validate_identity
+    from .personal_read_cache import build_generation_entry
 
+    cache = getattr(view, "generation_cache", None)
     try:
-        manifest, identity, snapshot = completed_generation_with_inventory(
-            view.index, library_id, view.jobs,
-        )
+        if cache is not None:
+            return cache.get_or_load(view.index, library_id, view.jobs)
+        loaded = completed_generation_with_inventory(view.index, library_id, view.jobs)
     except FileNotFoundError:
         pointer = view.index / library_id / "current"
         code = "LIBRARY_GENERATION_INVALID" if os.path.lexists(pointer) else "LIBRARY_NOT_INDEXED"
@@ -220,9 +222,20 @@ def _load_verified_generation(
     except (ValueError, OSError, TypeError, KeyError):
         return {"status": "ERROR", "error_code": "LIBRARY_GENERATION_INVALID"}
 
+    manifest, identity, _snapshot = loaded
     if not _is_synthetic_identity(identity):
         validate_identity(identity)
-    return manifest, identity, snapshot
+    return build_generation_entry(library_id, manifest.sha256, loaded, validated=True)
+
+
+def _load_verified_generation(
+    view: Any,
+    library_id: str,
+) -> tuple[object, object, object] | dict[str, object]:
+    loaded = _load_verified_generation_entry(view, library_id)
+    if isinstance(loaded, dict):
+        return loaded
+    return loaded.manifest, loaded.identity, loaded.snapshot
 
 
 def _window_time_bounds_ms(window: dict[str, Any]) -> tuple[Fraction, Fraction]:
@@ -266,10 +279,29 @@ def _collect_matching_windows(
     identity: Any,
     snapshot: Any,
     selector: _SourceSelector,
+    cached_entry: Any = None,
 ) -> list[_MatchedWindowCandidate]:
-    entries_by_key = {
-        (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-    }
+    entries_by_key = (
+        cached_entry.entry_by_occ_rev
+        if cached_entry is not None
+        else {(e.occurrence_id, e.source_revision_id): e for e in snapshot.entries}
+    )
+    if (
+        cached_entry is not None
+        and selector.window_fingerprint is not None
+        and selector.source_ref is not None
+    ):
+        matched = cached_entry.window_by_fp_occ.get(
+            (selector.window_fingerprint, selector.source_ref),
+        )
+        if matched is None:
+            return []
+        _row_idx, window, binding = matched
+        entry = _binding_entry_if_matched(binding, entries_by_key, selector)
+        if entry is None:
+            return []
+        start_ms, end_ms = _window_time_bounds_ms(window)
+        return [_MatchedWindowCandidate(start_ms, end_ms, window, binding, entry)]
     candidates: list[_MatchedWindowCandidate] = []
     for window in identity.expected_coverage:
         if (
@@ -367,13 +399,23 @@ def _load_window_frame_sample(
             f"{candidate.binding['occurrence_id']}:{candidate.window['window_fingerprint']}"
         ),
     })
-    sample = _select_ready_sample(preview_service, scope_obj, ctx.profile)
-    if sample is None or sample.get("mime") != "image/jpeg":
-        return None
-    try:
-        img_res = preview_service.personal_image(scope_obj, sample["derivative_id"])
-    except ValueError:
-        return None
+    ready_loader = getattr(preview_service, "personal_ready_image", None)
+    if callable(ready_loader):
+        try:
+            loaded_image = ready_loader(scope_obj, ctx.profile)
+        except ValueError:
+            return None
+        if loaded_image is None:
+            return None
+        sample, img_res = loaded_image
+    else:
+        sample = _select_ready_sample(preview_service, scope_obj, ctx.profile)
+        if sample is None or sample.get("mime") != "image/jpeg":
+            return None
+        try:
+            img_res = preview_service.personal_image(scope_obj, sample["derivative_id"])
+        except ValueError:
+            return None
     byte_len = int(img_res["image_byte_length"])
     if not 0 < byte_len <= PREVIEW_MAX_BYTES:
         return None
@@ -496,16 +538,16 @@ def inspect_personal_frame_evidence(
         return prepared
     library_id, validated = prepared
 
-    loaded = _load_verified_generation(view, library_id)
+    loaded = _load_verified_generation_entry(view, library_id)
     if isinstance(loaded, dict):
         return loaded
-    manifest, identity, snapshot = loaded
+    manifest, identity, snapshot = loaded.manifest, loaded.identity, loaded.snapshot
 
     generation = validated["context_generation"]
     if generation and generation != manifest.sha256:
         return {"status": "ERROR", "error_code": "STALE_FRAME_GENERATION"}
     selector = validated["selector"]
-    candidates = _collect_matching_windows(identity, snapshot, selector)
+    candidates = _collect_matching_windows(identity, snapshot, selector, cached_entry=loaded)
     if not candidates:
         return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
 
@@ -524,8 +566,10 @@ def inspect_personal_frame_evidence(
     elif generation:
         if len(candidates) != 1:
             return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
-        peers = _collect_matching_windows(identity, snapshot, _SourceSelector(
-            selector.source_ref, selector.source_sha256, None))
+        peers = _collect_matching_windows(
+            identity, snapshot, _SourceSelector(selector.source_ref, selector.source_sha256, None),
+            cached_entry=loaded,
+        )
         frames, images = _context_samples(preview_service, ctx, candidates[0], peers)
     else:
         frames, images = _collect_frame_samples(preview_service, ctx, selected)

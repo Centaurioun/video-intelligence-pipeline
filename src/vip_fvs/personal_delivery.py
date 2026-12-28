@@ -29,6 +29,11 @@ from .personal_library_indexing import (
 from .personal_library_publication import current_record_token, reopen, publish
 from .personal_model_client import PersonalModelExecutionError
 from .personal_production import prepare_library, production_release
+from .personal_read_cache import (
+    CachingModelClient,
+    SealedGenerationCache,
+    build_generation_entry,
+)
 from ._personal_mcp_session import (
     PersonalMcpSessionPolicy,
     apply_personal_mcp_disclosure,
@@ -63,7 +68,19 @@ def _is_valid_binding_record(expected: object, expected_path: str) -> bool:
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
 
-    def __init__(self, state, registry, jobs, client, *, allowed, desktop=True, session_policy=None):
+    def __init__(
+        self,
+        state,
+        registry,
+        jobs,
+        client,
+        *,
+        allowed,
+        desktop=True,
+        session_policy=None,
+        generation_cache=None,
+        memoize_restore_within_request=False,
+    ):
         self.state = state
         self.allowed = allowed
         self._desktop = desktop
@@ -72,6 +89,12 @@ class DeliveryService(LibraryManagement):
         self._active_live: dict[str, object] = {}
         self._job_errors: dict[str, str] = {}
         self.preview_service = None
+        self.generation_cache = (
+            generation_cache if generation_cache is not None else SealedGenerationCache()
+        )
+        self._restore_memo: dict[tuple[str, str], bool] | None = (
+            {} if memoize_restore_within_request else None
+        )
         super().__init__(registry, jobs, state / "index", (), client=client,
                          enqueue=self.start if desktop else None,
                          reconcile=self.reconcile_interrupted_execution)
@@ -169,7 +192,7 @@ class DeliveryService(LibraryManagement):
         """Return True iff item is in scope and has a valid persisted binding."""
         return self._read_authorization_binding(item) is not None
 
-    def restore(self, item):
+    def _restore_live(self, item):
         path = Path(item.root_path)
         expected = self._read_authorization_binding(item)
         if expected is not None:
@@ -183,6 +206,16 @@ class DeliveryService(LibraryManagement):
                 pass
         self._roots.pop(path, None)
         return False
+
+    def restore(self, item):
+        memo = getattr(self, "_restore_memo", None)
+        memo_key = (item.library_id, str(item.root_path))
+        if memo is not None and memo_key in memo:
+            return memo[memo_key]
+        restored = self._restore_live(item)
+        if memo is not None:
+            memo[memo_key] = restored
+        return restored
 
     def resolve_moment(self, arguments, *, explicit=True):
         item = self.registry.get(arguments["library_id"])
@@ -674,6 +707,20 @@ def _resolve_personal_library_id(service: DeliveryService, hit_key: object) -> s
     return None
 
 
+def _load_cached_generation(service: DeliveryService, library_id: str):
+    cache = getattr(service, "generation_cache", None)
+    if cache is not None:
+        return cache.get_or_load(service.index, library_id, service.jobs)
+    from .personal_library_publication import completed_generation_with_inventory
+    from .personal_production import validate_identity
+
+    loaded = completed_generation_with_inventory(service.index, library_id, service.jobs)
+    manifest, identity, _snapshot = loaded
+    if not _is_synthetic_identity(identity):
+        validate_identity(identity)
+    return build_generation_entry(library_id, manifest.sha256, loaded, validated=True)
+
+
 class DeliveryWindowReferenceVerifier:
     """Verify window references against current sealed generations (UIR-R02)."""
 
@@ -683,8 +730,6 @@ class DeliveryWindowReferenceVerifier:
     def verify(self, candidate) -> object:
         from .collections import VerifiedWindowReference
         from .media_presentation_contracts import HitKey
-        from .personal_library_publication import completed_generation
-        from .personal_production import validate_identity
 
         hit_key = candidate.hit_key
         library_id = _resolve_personal_library_id(self._service, hit_key)
@@ -696,9 +741,7 @@ class DeliveryWindowReferenceVerifier:
             raise ValueError("LIBRARY_NOT_FOUND") from exc
         if not self._service.restore(item):
             raise ValueError("LIBRARY_OFFLINE")
-        manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
-        if not _is_synthetic_identity(identity):
-            validate_identity(identity)
+        cached = _load_cached_generation(self._service, library_id)
         if isinstance(hit_key, HitKey):
             target_fp = hit_key.window_fingerprint
             target_occ = hit_key.occurrence_id
@@ -709,20 +752,19 @@ class DeliveryWindowReferenceVerifier:
             target_rev = hit_key.get("source_revision_id")
         else:
             raise ValueError("INVALID_HIT_KEY")
-        for window in identity.expected_coverage:
-            if window["window_fingerprint"] == target_fp:
-                for binding in window["occurrence_bindings"]:
-                    if binding["occurrence_id"] == target_occ:
-                        if target_rev is not None and binding["source_revision_id"] != target_rev:
-                            raise ValueError("SOURCE_REVISION_DRIFT")
-                        return VerifiedWindowReference(
-                            hit_key=candidate.hit_key,
-                            original_query=candidate.original_query,
-                            original_rank=candidate.original_rank,
-                            score=candidate.score,
-                            evidence_class=candidate.evidence_class,
-                        )
-        raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        matched = cached.window_by_fp_occ.get((target_fp, target_occ))
+        if matched is None:
+            raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        _row_idx, _window, binding = matched
+        if target_rev is not None and binding["source_revision_id"] != target_rev:
+            raise ValueError("SOURCE_REVISION_DRIFT")
+        return VerifiedWindowReference(
+            hit_key=candidate.hit_key,
+            original_query=candidate.original_query,
+            original_rank=candidate.original_rank,
+            score=candidate.score,
+            evidence_class=candidate.evidence_class,
+        )
 
 
 class PersonalCollectionWorkspace:
@@ -881,26 +923,11 @@ class PersonalCollectionWorkspace:
                 raise ValueError("LIBRARY_NOT_FOUND") from exc
             if not self._service.restore(item):
                 raise ValueError("LIBRARY_OFFLINE")
-            manifest, identity, snapshot = completed_generation_with_inventory(
-                self._service.index, library_id, self._service.jobs
-            )
-            if not _is_synthetic_identity(identity):
-                validate_identity(identity)
+            cached = _load_cached_generation(self._service, library_id)
+            manifest, identity = cached.manifest, cached.identity
             if manifest.sha256 != generation:
                 raise ValueError("STALE_GENERATION")
-            entries_by_key = {
-                (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-            }
-            matched = None
-            for row_idx, window in enumerate(identity.expected_coverage):
-                if window["window_fingerprint"] != window_fingerprint:
-                    continue
-                for binding in window["occurrence_bindings"]:
-                    if binding["occurrence_id"] == occurrence_id:
-                        matched = (row_idx, window, binding)
-                        break
-                if matched is not None:
-                    break
+            matched = cached.window_by_fp_occ.get((window_fingerprint, occurrence_id))
             if matched is None:
                 raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
             row_idx, window, binding = matched
@@ -909,7 +936,7 @@ class PersonalCollectionWorkspace:
                     or int(hit["timebase_num"]) != int(window["timebase_num"])
                     or int(hit["timebase_den"]) != int(window["timebase_den"])):
                 raise ValueError("WINDOW_TIMING_MISMATCH")
-            entry = entries_by_key.get(
+            entry = cached.entry_by_occ_rev.get(
                 (binding["occurrence_id"], binding["source_revision_id"])
             )
             if entry is None:
@@ -1227,7 +1254,16 @@ def run_surface(
 
 
 def _invoke_personal_mcp_operation(
-    state, client, allowed, operation, args, *, session_policy=None, frame_policy=None, moment_opener=None,
+    state,
+    client,
+    allowed,
+    operation,
+    args,
+    *,
+    session_policy=None,
+    frame_policy=None,
+    moment_opener=None,
+    generation_cache=None,
 ):
     from .personal_library_registry import PersonalLibraryRegistry
 
@@ -1243,8 +1279,17 @@ def _invoke_personal_mcp_operation(
     db = PersonalLibraryRegistry(state / "registry")
     store = JobStore(state / "jobs")
     try:
-        view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False,
-                               session_policy=session_policy)
+        view = DeliveryService(
+            state,
+            db,
+            store,
+            client,
+            allowed=allowed,
+            desktop=False,
+            session_policy=session_policy,
+            generation_cache=generation_cache,
+            memoize_restore_within_request=True,
+        )
         ids = [item.library_id for item in db.libraries()
                if session_policy.allows_library(item.library_id) and view.is_authorized(item)]
         if operation == "library_open_moment":
@@ -1280,15 +1325,29 @@ def _run_personal_mcp_surface(
         else PersonalMcpSessionPolicy(session_id=f"mcp-{uuid.uuid4().hex}")
     )
 
+    generation_cache = getattr(service, "generation_cache", None)
+    if generation_cache is None:
+        generation_cache = SealedGenerationCache()
+        service.generation_cache = generation_cache
+    raw_client = getattr(service, "client", None)
+    mcp_client = (
+        raw_client
+        if raw_client is None or isinstance(raw_client, CachingModelClient)
+        else CachingModelClient(raw_client)
+    )
+
     def dynamic(operation):
         def invoke(**args):
             return _invoke_personal_mcp_operation(
                 service.state,
-                service.client,
+                mcp_client,
                 service.allowed,
                 operation,
                 args,
-                session_policy=policy, frame_policy=frame_policy, moment_opener=moment_opener,
+                session_policy=policy,
+                frame_policy=frame_policy,
+                moment_opener=moment_opener,
+                generation_cache=generation_cache,
             )
         return invoke
 
@@ -1304,7 +1363,12 @@ def _run_personal_mcp_surface(
             handlers["library_search"], inspect=handlers.get("library_inspect_frame"), **kw)
         from .personal_management import attach_management
         attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
-    asyncio.run(_serve(_make_server(handlers, session_policy=policy)))
+    cleanups = [generation_cache.clear]
+    if isinstance(mcp_client, CachingModelClient):
+        cleanups.append(mcp_client.clear_cache)
+    asyncio.run(_serve(_make_server(
+        handlers, session_policy=policy, cleanup_callbacks=tuple(cleanups),
+    )))
 
 
 _PERSONAL_MCP_ERROR_CODES = frozenset({

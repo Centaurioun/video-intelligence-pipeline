@@ -1373,6 +1373,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_mcp_shortlist.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_mcp_tools.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1571,7 +1576,17 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_management.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_mcp_auth_and_error_envelopes.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_personal_mcp_cli.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },
@@ -1606,9 +1621,19 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_motion.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_production.py",
       "tier": "linux-synthetic-media",
       "shard": "linux-synthetic-media"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_personal_read_cache.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
     },
     {
       "test_path": "tests/vip_fvs/unit/test_pilot_authorization.py",

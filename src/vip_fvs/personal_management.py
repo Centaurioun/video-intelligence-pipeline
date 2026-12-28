@@ -19,8 +19,17 @@ def workspace(service, policy):
 
     state = service.state
     with closing(PersonalLibraryRegistry(state / "registry")) as db, closing(JobStore(state / "jobs")) as jobs:
-        view = DeliveryService(state, db, jobs, service.client, allowed=service.allowed,
-                               desktop=False, session_policy=policy)
+        view = DeliveryService(
+            state,
+            db,
+            jobs,
+            service.client,
+            allowed=service.allowed,
+            desktop=False,
+            session_policy=policy,
+            generation_cache=getattr(service, "generation_cache", None),
+            memoize_restore_within_request=True,
+        )
         verifier = DeliveryWindowReferenceVerifier(view)
         with closing(CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)) as store:
             yield PersonalCollectionWorkspace(store, view, verifier), {

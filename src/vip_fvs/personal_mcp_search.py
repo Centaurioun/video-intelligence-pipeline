@@ -216,9 +216,15 @@ def mcp_search(service, scope, search, arguments):
     options = dict(request.options, offset=offset) if offset > 0 else request.options
     if service.client is None:
         return {"status": "ERROR", "error_code": "LIBRARY_MODEL_UNAVAILABLE", "hits": []}
+    from .personal_library_publication import search as _publication_search
+
+    search_options = dict(options)
+    generation_cache = getattr(service, "generation_cache", None)
+    if generation_cache is not None and search is _publication_search:
+        search_options["generation_cache"] = generation_cache
     try:
         result = search(service.index, request.key, service.jobs, service.client,
-                        request.query, top_k=request.top_k, **options)
+                        request.query, top_k=request.top_k, **search_options)
     except MissingSearchPublication:
         return _missing_publication(service.index / request.key / "current")
     return _format_search_page(
