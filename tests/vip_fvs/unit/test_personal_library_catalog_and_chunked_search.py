@@ -44,13 +44,6 @@ from vip_fvs.personal_library_vectors import (
 )
 
 
-@dataclass(frozen=True, slots=True)
-class _StubBundle:
-    paths: SimpleNamespace
-    identity: SimpleNamespace
-    window_fp: str
-
-
 def _clear_pub_cache() -> None:
     with pub._GENERATION_CACHE_LOCK:
         pub._GENERATION_CACHE.clear()
@@ -407,15 +400,17 @@ def test_chunked_search_parity_and_deterministic_tie_breaking(
         _clear_pub_cache()
 
 
+@dataclass(frozen=True, slots=True)
 class _VirtualCoverage:
-    def __init__(self, num_rows: int, entry: InventoryEntry) -> None:
-        self._num_rows = num_rows
-        self._entry = entry
+    num_rows: int
+    entry: InventoryEntry
 
     def __len__(self) -> int:
-        return self._num_rows
+        return self.num_rows
 
     def __getitem__(self, row: int) -> dict[str, Any]:
+        if row < 0 or row >= self.num_rows:
+            raise IndexError(row)
         fp = f"wf-a-{row:06d}" if row == 262_140 else f"wf-b-{row:06d}"
         return {
             "window_fingerprint": fp,
@@ -427,8 +422,8 @@ class _VirtualCoverage:
             "timebase_den": 30,
             "occurrence_bindings": (
                 {
-                    "occurrence_id": self._entry.occurrence_id,
-                    "source_revision_id": self._entry.source_revision_id,
+                    "occurrence_id": self.entry.occurrence_id,
+                    "source_revision_id": self.entry.source_revision_id,
                 },
             ),
         }

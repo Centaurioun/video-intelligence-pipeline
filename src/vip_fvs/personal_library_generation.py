@@ -142,11 +142,7 @@ def _validate_manifest_size(raw: bytes, max_bytes: int | None) -> None:
         raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
 
 
-def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, inventory: object,
-                                         max_bytes: int | None = None
-                                         ) -> ValidatedLibraryGenerationManifest:
-    """Validate a canonical manifest and distinguish valid partial from corrupt."""
-    _validate_manifest_size(raw, max_bytes)
+def _parse_canonical_manifest_item(raw: bytes, expected_sha256: str) -> tuple[str, dict[str, Any]]:
     expected = _digest(expected_sha256, "LIBRARY_GENERATION_MANIFEST_DIGEST_INVALID")
     actual = hashlib.sha256(raw).hexdigest()
     if actual != expected:
@@ -158,101 +154,189 @@ def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, in
     item = _closed(value, _MANIFEST_FIELDS, "LIBRARY_GENERATION_MANIFEST_FIELDS_INVALID")
     if canonical_bytes(item) != raw or item["schema_id"] != _MANIFEST_SCHEMA:
         raise ValueError("LIBRARY_GENERATION_MANIFEST_CANONICAL_OR_SCHEMA_INVALID")
-    for field in ("generation_id", "library_id", "inventory_id", "inventory_revision_id"):
-        _identifier(item[field], "LIBRARY_GENERATION_" + field.upper() + "_INVALID")
-    actual_inventory_sha = inventory_snapshot_sha256(inventory)
-    if (item["library_id"] != inventory.library_id
-            or item["inventory_id"] != inventory.library_id
-            or item["inventory_revision_id"] != actual_inventory_sha
-            or item["inventory_sha256"] != actual_inventory_sha):
+    return actual, item
+
+
+def _assert_inventory_identity_match(
+    item: dict[str, Any], inventory: Any, actual_sha: str
+) -> None:
+    expected = (inventory.library_id, inventory.library_id, actual_sha, actual_sha)
+    observed = (
+        item["library_id"],
+        item["inventory_id"],
+        item["inventory_revision_id"],
+        item["inventory_sha256"],
+    )
+    if observed != expected:
         raise ValueError("LIBRARY_GENERATION_INVENTORY_CONTENT_MISMATCH")
-    # An unavailable or revoked root cannot support a new coverage claim.
-    if item["inventory_state"] != "VERIFIED":
-        raise ValueError("LIBRARY_GENERATION_INVENTORY_NOT_VERIFIED")
+
+
+def _assert_verified_inventory_snapshot(inventory: object) -> None:
     from .personal_library_inventory import InventorySnapshot
+
     if type(inventory) is not InventorySnapshot:
         raise ValueError("LIBRARY_GENERATION_VERIFIED_INVENTORY_REQUIRED")
     uncertain_codes = {"DIRECTORY_UNAVAILABLE", "SOURCE_UNAVAILABLE", "SOURCE_REVISION_CHANGED"}
     if any(issue.code in uncertain_codes for issue in inventory.issues):
         raise ValueError("LIBRARY_GENERATION_INVENTORY_NOT_VERIFIED")
-    state = item["coverage_state"]
-    if type(state) is not str or state not in {"COMPLETE", "PARTIAL"}:
-        raise ValueError("LIBRARY_GENERATION_COVERAGE_STATE_INVALID")
 
-    included_raw, excluded_raw = item["included_occurrence_ids"], item["excluded_occurrences"]
-    if type(included_raw) is not list or type(excluded_raw) is not list:
-        raise ValueError("LIBRARY_GENERATION_COVERAGE_INVALID")
-    included = tuple(_identifier(value, "LIBRARY_GENERATION_INCLUDED_OCCURRENCE_INVALID")
-                     for value in included_raw)
-    if len(set(included)) != len(included):
-        raise ValueError("LIBRARY_GENERATION_INCLUDED_OCCURRENCE_INVALID")
+
+def _validate_manifest_inventory(item: dict[str, Any], inventory: object) -> None:
+    for field in ("generation_id", "library_id", "inventory_id", "inventory_revision_id"):
+        _identifier(item[field], "LIBRARY_GENERATION_" + field.upper() + "_INVALID")
+    actual_inventory_sha = inventory_snapshot_sha256(inventory)
+    _assert_inventory_identity_match(item, inventory, actual_inventory_sha)
+    # An unavailable or revoked root cannot support a new coverage claim.
+    if item["inventory_state"] != "VERIFIED":
+        raise ValueError("LIBRARY_GENERATION_INVENTORY_NOT_VERIFIED")
+    _assert_verified_inventory_snapshot(inventory)
+
+
+def _parse_exclusions(excluded_raw: list[Any]) -> tuple[tuple[str, str], ...]:
     excluded: list[tuple[str, str]] = []
     for raw_exclusion in excluded_raw:
-        exclusion = _closed(raw_exclusion, _EXCLUSION_FIELDS,
-                            "LIBRARY_GENERATION_EXCLUSION_FIELDS_INVALID")
+        exclusion = _closed(
+            raw_exclusion, _EXCLUSION_FIELDS, "LIBRARY_GENERATION_EXCLUSION_FIELDS_INVALID"
+        )
         occurrence = _identifier(exclusion["occurrence_id"], "LIBRARY_GENERATION_EXCLUSION_ID_INVALID")
         reason = _identifier(exclusion["reason_code"], "LIBRARY_GENERATION_EXCLUSION_REASON_INVALID")
         excluded.append((occurrence, reason))
+    return tuple(excluded)
+
+
+def _assert_coverage_state_consistency(
+    state: str, included: tuple[str, ...], excluded: tuple[tuple[str, str], ...]
+) -> None:
     excluded_ids = tuple(occurrence for occurrence, _ in excluded)
-    if (len(set(excluded_ids)) != len(excluded_ids)
-            or set(included).intersection(excluded_ids)):
+    if len(set(excluded_ids)) != len(excluded_ids) or set(included).intersection(excluded_ids):
         raise ValueError("LIBRARY_GENERATION_OCCURRENCE_COVERAGE_OVERLAP")
     if state == "COMPLETE" and excluded:
         raise ValueError("LIBRARY_GENERATION_COMPLETE_HAS_EXCLUSIONS")
     if state == "PARTIAL" and not excluded:
         raise ValueError("LIBRARY_GENERATION_PARTIAL_EXCLUSIONS_REQUIRED")
 
-    inventory_ids = {entry.occurrence_id for entry in inventory.entries}
-    issue_ids = {inventory_issue_occurrence_id(inventory, issue) for issue in inventory.issues}
-    expected_ids = inventory_ids | issue_ids
-    if set(included) | set(excluded_ids) != expected_ids:
-        raise ValueError("LIBRARY_GENERATION_COVERAGE_INVENTORY_MISMATCH")
-    if set(included) & issue_ids:
+
+def _parse_coverage_claim(
+    item: dict[str, Any],
+) -> tuple[str, tuple[str, ...], tuple[tuple[str, str], ...]]:
+    state = item["coverage_state"]
+    if type(state) is not str or state not in {"COMPLETE", "PARTIAL"}:
+        raise ValueError("LIBRARY_GENERATION_COVERAGE_STATE_INVALID")
+    included_raw, excluded_raw = item["included_occurrence_ids"], item["excluded_occurrences"]
+    if type(included_raw) is not list or type(excluded_raw) is not list:
+        raise ValueError("LIBRARY_GENERATION_COVERAGE_INVALID")
+    included = tuple(
+        _identifier(value, "LIBRARY_GENERATION_INCLUDED_OCCURRENCE_INVALID")
+        for value in included_raw
+    )
+    if len(set(included)) != len(included):
+        raise ValueError("LIBRARY_GENERATION_INCLUDED_OCCURRENCE_INVALID")
+    excluded = _parse_exclusions(excluded_raw)
+    _assert_coverage_state_consistency(state, included, excluded)
+    return state, included, excluded
+
+
+def _assert_inventory_issue_exclusions(
+    included: tuple[str, ...],
+    excluded: tuple[tuple[str, str], ...],
+    issue_reason: dict[str, str],
+) -> None:
+    if set(included) & set(issue_reason):
         raise ValueError("LIBRARY_GENERATION_ISSUE_MUST_BE_EXCLUDED")
+    if any(issue_reason.get(occurrence, reason) != reason for occurrence, reason in excluded):
+        raise ValueError("LIBRARY_GENERATION_ISSUE_REASON_MISMATCH")
+
+
+def _validate_coverage_against_inventory(
+    state: str,
+    included: tuple[str, ...],
+    excluded: tuple[tuple[str, str], ...],
+    inventory: Any,
+) -> None:
+    inventory_ids = {entry.occurrence_id for entry in inventory.entries}
     issue_reason = {
         inventory_issue_occurrence_id(inventory, issue): issue.code for issue in inventory.issues
     }
-    if any(issue_reason.get(occurrence, reason) != reason for occurrence, reason in excluded):
-        raise ValueError("LIBRARY_GENERATION_ISSUE_REASON_MISMATCH")
+    excluded_ids = {occurrence for occurrence, _ in excluded}
+    if set(included) | excluded_ids != inventory_ids | set(issue_reason):
+        raise ValueError("LIBRARY_GENERATION_COVERAGE_INVENTORY_MISMATCH")
+    _assert_inventory_issue_exclusions(included, excluded, issue_reason)
     if state == "COMPLETE" and inventory.issues:
         raise ValueError("LIBRARY_GENERATION_COMPLETE_HAS_INVENTORY_ISSUES")
 
-    artifacts_raw = item["artifacts"]
+
+def _validate_artifact_relative_path(path: object) -> str:
+    if type(path) is not str or not path:
+        raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
+    if "\\" in path or PurePosixPath(path).is_absolute():
+        raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
+    if any(part in {"", ".", ".."} for part in path.split("/")):
+        raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
+    return path
+
+
+def _parse_single_artifact(
+    raw_artifact: object, artifact_ids: set[str], paths: set[str]
+) -> GenerationArtifactReference:
+    artifact = _closed(
+        raw_artifact, _ARTIFACT_FIELDS, "LIBRARY_GENERATION_ARTIFACT_FIELDS_INVALID"
+    )
+    artifact_id = _identifier(artifact["artifact_id"], "LIBRARY_GENERATION_ARTIFACT_ID_INVALID")
+    kind = _identifier(artifact["kind"], "LIBRARY_GENERATION_ARTIFACT_KIND_INVALID")
+    path = _validate_artifact_relative_path(artifact["relative_path"])
+    digest = _digest(artifact["sha256"], "LIBRARY_GENERATION_ARTIFACT_DIGEST_INVALID")
+    size = artifact["byte_count"]
+    if type(size) is not int or size <= 0:
+        raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_INVALID")
+    if artifact_id in artifact_ids or path in paths:
+        raise ValueError("LIBRARY_GENERATION_ARTIFACT_DUPLICATE")
+    artifact_ids.add(artifact_id)
+    paths.add(path)
+    return GenerationArtifactReference(artifact_id, kind, path, digest, size)
+
+
+def _parse_manifest_artifacts(artifacts_raw: object) -> tuple[GenerationArtifactReference, ...]:
     if type(artifacts_raw) is not list or not artifacts_raw:
         raise ValueError("LIBRARY_GENERATION_ARTIFACTS_REQUIRED")
     artifacts: list[GenerationArtifactReference] = []
     artifact_ids: set[str] = set()
     paths: set[str] = set()
     for raw_artifact in artifacts_raw:
-        artifact = _closed(raw_artifact, _ARTIFACT_FIELDS,
-                           "LIBRARY_GENERATION_ARTIFACT_FIELDS_INVALID")
-        artifact_id = _identifier(artifact["artifact_id"], "LIBRARY_GENERATION_ARTIFACT_ID_INVALID")
-        kind = _identifier(artifact["kind"], "LIBRARY_GENERATION_ARTIFACT_KIND_INVALID")
-        path = artifact["relative_path"]
-        if (type(path) is not str or not path or "\\" in path
-                or PurePosixPath(path).is_absolute()
-                or any(part in {"", ".", ".."} for part in path.split("/"))):
-            raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
-        digest = _digest(artifact["sha256"], "LIBRARY_GENERATION_ARTIFACT_DIGEST_INVALID")
-        size = artifact["byte_count"]
-        if type(size) is not int or size <= 0:
-            raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_INVALID")
-        if artifact_id in artifact_ids or path in paths:
-            raise ValueError("LIBRARY_GENERATION_ARTIFACT_DUPLICATE")
-        artifact_ids.add(artifact_id)
-        paths.add(path)
-        artifacts.append(GenerationArtifactReference(artifact_id, kind, path, digest, size))
+        artifacts.append(_parse_single_artifact(raw_artifact, artifact_ids, paths))
+    return tuple(artifacts)
 
+
+def _build_validated_manifest(
+    item: dict[str, Any],
+    coverage: tuple[str, tuple[str, ...], tuple[tuple[str, str], ...]],
+    artifacts: tuple[GenerationArtifactReference, ...],
+    digest_and_raw: tuple[str, bytes],
+) -> ValidatedLibraryGenerationManifest:
+    state, included, excluded = coverage
+    actual, raw = digest_and_raw
     result = object.__new__(ValidatedLibraryGenerationManifest)
     for name, value in (
         ("generation_id", item["generation_id"]), ("library_id", item["library_id"]),
         ("inventory_id", item["inventory_id"]), ("inventory_revision_id", item["inventory_revision_id"]),
         ("inventory_sha256", item["inventory_sha256"]), ("coverage_state", state),
-        ("included_occurrence_ids", included), ("excluded_occurrences", tuple(excluded)),
-        ("artifacts", tuple(artifacts)), ("sha256", actual), ("canonical_bytes", raw),
+        ("included_occurrence_ids", included), ("excluded_occurrences", excluded),
+        ("artifacts", artifacts), ("sha256", actual), ("canonical_bytes", raw),
     ):
         object.__setattr__(result, name, value)
     return result
+
+
+def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, inventory: object,
+                                         max_bytes: int | None = None
+                                         ) -> ValidatedLibraryGenerationManifest:
+    """Validate a canonical manifest and distinguish valid partial from corrupt."""
+    _validate_manifest_size(raw, max_bytes)
+    actual, item = _parse_canonical_manifest_item(raw, expected_sha256)
+    _validate_manifest_inventory(item, inventory)
+    coverage = _parse_coverage_claim(item)
+    _validate_coverage_against_inventory(*coverage, inventory)
+    artifacts = _parse_manifest_artifacts(item["artifacts"])
+    return _build_validated_manifest(item, coverage, artifacts, (actual, raw))
 
 
 def _artifact_chunk_size(total: int, max_artifact_bytes: int | None) -> int:
@@ -301,6 +385,13 @@ def _assert_artifact_metadata(before: os.stat_result, expected_size: int) -> Non
         raise ValueError("LIBRARY_GENERATION_ARTIFACT_METADATA_MISMATCH")
 
 
+def _assert_artifact_digest(
+    artifact: GenerationArtifactReference, digest_hex: str, total: int
+) -> None:
+    if total != artifact.byte_count or digest_hex != artifact.sha256:
+        raise ValueError("LIBRARY_GENERATION_ARTIFACT_DIGEST_MISMATCH")
+
+
 def _verify_single_artifact(
     root_fd: int, artifact: GenerationArtifactReference, max_artifact_bytes: int | None
 ) -> None:
@@ -313,8 +404,7 @@ def _verify_single_artifact(
         digest_hex, total = _hash_artifact_fd(fd, max_artifact_bytes)
         if _artifact_stat_tuple(before) != _artifact_stat_tuple(os.fstat(fd)):
             raise ValueError("LIBRARY_GENERATION_ARTIFACT_CHANGED_DURING_READ")
-        if total != artifact.byte_count or digest_hex != artifact.sha256:
-            raise ValueError("LIBRARY_GENERATION_ARTIFACT_DIGEST_MISMATCH")
+        _assert_artifact_digest(artifact, digest_hex, total)
     finally:
         os.close(fd)
 
