@@ -714,6 +714,57 @@ def test_producer_source_tree_hash_rejects_symlinks_non_regular_and_empty_dirs(
         _finalize_tree_digest(tmp_path, monkeypatch, empty_dir, "empty")
 
 
+def test_producer_source_tree_hash_propagates_nested_scandir_failure_with_readable_sibling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    pkg_dir = tmp_path / "pkg_unreadable_nested"
+    pkg_dir.mkdir()
+    (pkg_dir / "readable_sibling.py").write_text("VALUE = 1\n", encoding="utf-8")
+    nested_pkg = pkg_dir / "nested_pkg"
+    nested_pkg.mkdir()
+    (nested_pkg / "hidden_inside.py").write_text("VALUE = 2\n", encoding="utf-8")
+
+    real_scandir = os.scandir
+
+    def failing_scandir(path: os.PathLike[str] | str = "."):
+        if Path(path) == nested_pkg:
+            raise PermissionError(errno.EACCES, "Permission denied", str(nested_pkg))
+        return real_scandir(path)
+
+    monkeypatch.setattr(provenance_module.os, "scandir", failing_scandir)
+    with pytest.raises(
+        ValueError, match="PRODUCER_SOURCE_TREE_TRAVERSAL_FAILED:nested_pkg"
+    ):
+        _finalize_tree_digest(tmp_path, monkeypatch, pkg_dir, "unreadable_nested")
+
+
+def test_producer_source_tree_hash_rejects_non_excluded_symlink_package_dir_without_following(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    pkg_dir = _copy_package_tree(tmp_path / "pkg_symlink_dir")
+    outside_pkg = tmp_path / "outside_subpkg"
+    outside_pkg.mkdir()
+    (outside_pkg / "__init__.py").write_text("SECRET = 1\n", encoding="utf-8")
+    linked_subpkg = pkg_dir / "linked_subpkg"
+    linked_subpkg.symlink_to(outside_pkg, target_is_directory=True)
+
+    scanned_paths: list[Path] = []
+    real_scandir = os.scandir
+
+    def spy_scandir(path: os.PathLike[str] | str = "."):
+        scanned_paths.append(Path(path))
+        return real_scandir(path)
+
+    monkeypatch.setattr(provenance_module.os, "scandir", spy_scandir)
+    with pytest.raises(
+        ValueError, match="PRODUCER_SOURCE_TREE_SYMLINK_DIR:linked_subpkg"
+    ):
+        _finalize_tree_digest(tmp_path, monkeypatch, pkg_dir, "symlink_dir")
+
+    assert linked_subpkg not in scanned_paths
+    assert outside_pkg not in scanned_paths
+
+
 def test_producer_source_tree_hash_framing_prevents_boundary_ambiguity(tmp_path: Path):
     pkg_a = tmp_path / "pkg_a"
     pkg_b = tmp_path / "pkg_b"
