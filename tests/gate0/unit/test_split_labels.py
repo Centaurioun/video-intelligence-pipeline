@@ -279,3 +279,58 @@ def test_build_adjudicated_gold_events_rejects_inconsistent_pair_metadata_and_bo
     ]
     with pytest.raises(ValueError, match="invalid adjudicated_grade"):
         build_adjudicated_gold_events(bool_grade, queries, "gold-v1")
+
+
+def test_conflicting_adjudications_are_rejected_for_agreed_and_disagreed_pairs():
+    queries = _full_queries()
+    conflicting_grades = [
+        _gold_event("u1", grade=2, adjudicated_grade=0, adjudication_ref="adj_1"),
+        _gold_event("u2", grade=0, adjudicated_grade=2, adjudication_ref="adj_1"),
+    ]
+    with pytest.raises(ValueError, match="consistent adjudication"):
+        build_adjudicated_gold_events(conflicting_grades, queries, "gold-v1")
+
+    partial_adjudication = [
+        _gold_event("u1", grade=2, adjudicated_grade=1, adjudication_ref="adj_2"),
+        _gold_event("u2", grade=2),
+    ]
+    with pytest.raises(ValueError, match="consistent adjudication"):
+        build_adjudicated_gold_events(partial_adjudication, queries, "gold-v1")
+
+    conflicting_refs_disagreed = [
+        _gold_event("u1", grade=2, adjudicated_grade=1, adjudication_ref="adj_a"),
+        _gold_event("u2", grade=0, adjudicated_grade=1, adjudication_ref="adj_b"),
+    ]
+    with pytest.raises(ValueError, match="consistent adjudication"):
+        build_adjudicated_gold_events(conflicting_refs_disagreed, queries, "gold-v1")
+
+    conflicting_refs_agreed = [
+        _gold_event("u1", grade=2, adjudication_ref="adj_a"),
+        _gold_event("u2", grade=2, adjudication_ref="adj_b"),
+    ]
+    with pytest.raises(ValueError, match="consistent adjudication"):
+        build_adjudicated_gold_events(conflicting_refs_agreed, queries, "gold-v1")
+
+
+def test_gold_validation_preserves_rejection_order():
+    queries = _full_queries()
+    # Reviewer-count check precedes per-event field checks.
+    with pytest.raises(ValueError, match="exactly two distinct reviewers"):
+        build_adjudicated_gold_events([{"query_id": "q0", "reviewer_id": "u1"}], queries, "gold-v1")
+
+    # Adjudicated grade validity precedes disagreement/field checks.
+    invalid_adj = [
+        _gold_event("u1", query_id="unknown_query", grade=2, adjudicated_grade=3, adjudication_ref="adj_1"),
+        _gold_event("u2", query_id="unknown_query", grade=0, adjudicated_grade=3, adjudication_ref="adj_1"),
+    ]
+    with pytest.raises(ValueError, match="invalid adjudicated_grade"):
+        build_adjudicated_gold_events(invalid_adj, queries, "gold-v1")
+
+    # Disagreement without consistent adjudication precedes query join check.
+    unadjudicated_disagreement = [
+        _gold_event("u1", query_id="unknown_query", grade=2),
+        _gold_event("u2", query_id="unknown_query", grade=0),
+    ]
+    with pytest.raises(ValueError, match="consistent adjudication"):
+        build_adjudicated_gold_events(unadjudicated_disagreement, queries, "gold-v1")
+

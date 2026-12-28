@@ -397,3 +397,38 @@ def test_adjudicated_gold_unknown_evidence_class_and_invalid_grade_fail():
     candidate["adjudicated_gold_events.jsonl"][0]["grade"] = True
     with pytest.raises(ContractError, match="grade"):
         validate_artifact_set(candidate)
+
+
+def test_adjudicated_gold_missing_projection_data_and_identity_violations_fail():
+    # Missing adjudicated_gold_events.jsonl from candidate set fails artifact closure first.
+    candidate = _fixture_candidate()
+    candidate.pop("adjudicated_gold_events.jsonl")
+    with pytest.raises(ContractError, match="exactly 14 named files"):
+        validate_artifact_set(candidate)
+
+    # Missing source_assertion_ids field fails closed.
+    candidate = _fixture_candidate()
+    candidate["adjudicated_gold_events.jsonl"][0].pop("source_assertion_ids", None)
+    with pytest.raises(ContractError, match="exactly two source_assertion_ids"):
+        validate_artifact_set(candidate)
+
+    # Two distinct source_assertion_ids belonging to the same reviewer fail closed.
+    candidate = _fixture_candidate()
+    candidate["gold_events.jsonl"][1]["reviewer_id"] = candidate["gold_events.jsonl"][0]["reviewer_id"]
+    with pytest.raises(ContractError, match="two distinct reviewers"):
+        validate_artifact_set(candidate)
+
+    # Duplicate adjudicated_event_id fails closed.
+    candidate = _fixture_candidate()
+    duplicate = json.loads(json.dumps(candidate["adjudicated_gold_events.jsonl"][0]))
+    candidate["adjudicated_gold_events.jsonl"].append(duplicate)
+    with pytest.raises(ContractError, match="duplicate adjudicated_gold_event id"):
+        validate_artifact_set(candidate)
+
+    # Duplicate raw gold_event assertion_id fails closed.
+    candidate = _fixture_candidate()
+    duplicate_gold = json.loads(json.dumps(candidate["gold_events.jsonl"][0]))
+    candidate["gold_events.jsonl"].append(duplicate_gold)
+    with pytest.raises(ContractError, match="duplicate gold_event assertion_id"):
+        validate_artifact_set(candidate)
+

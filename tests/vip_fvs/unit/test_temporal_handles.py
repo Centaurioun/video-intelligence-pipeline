@@ -24,7 +24,7 @@ import vip_fvs.temporal_handles as th
 
 
 WORKTREE_ROOT = Path(__file__).resolve().parents[3]
-EXPECTED_GATE0_TREE_SHA256 = "a27786fab31f4c93ce38af4459de7c89aefa9416e7f6876997ce80c30dfbefbd"
+EXPECTED_GATE0_TREE_SHA256 = "192a23649a4bab4e53b0182b18b2e5fb7c8cc5caea8eaa17662d3c6b408f9775"
 EXPECTED_GATE3_TREE_SHA256 = "a25978c99d86ac0d86efd30c38bc832b4f649d6676fa1cd4a0a2b74e4fe17e0d"
 
 _INV_DIGEST = "1" * 64

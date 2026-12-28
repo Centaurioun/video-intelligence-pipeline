@@ -376,3 +376,64 @@ def test_evaluate_handles_empty_absent_queries_without_fabricating_denominator(t
         assert metric.denominator is None
         assert metric.benchmark_status == "NOT_RUN"
         assert metric.validity == "NOT_RUN"
+
+
+def test_evaluate_missing_projection_data_and_rejection_order(tmp_path):
+    judgments = _final_judgments(tmp_path)
+    candidates = [_candidate(query_id="q0", window_id="w0")]
+
+    # Mutual exclusion check runs before query cardinality validation.
+    with pytest.raises(ValueError, match="not both"):
+        evaluate(
+            [], judgments,
+            ranking_digest="r" * 64, baseline_digest="m" * 64,
+            gold_version_digest="g" * 64, query_version_digest="q" * 64,
+            ranked_candidates=candidates, gold_events=[], adjudicated_gold_events=[],
+        )
+
+    # Missing / empty adjudicated projection scores zero hits without falling back to raw judgments.
+    for empty_gold in (None, []):
+        result = evaluate(
+            _rows(), judgments,
+            ranking_digest="r" * 64, baseline_digest="m" * 64,
+            gold_version_digest="g" * 64, query_version_digest="q" * 64,
+            ranked_candidates=candidates, adjudicated_gold_events=empty_gold,
+        )
+        assert result.per_query["q0"]["semantic"] == 0
+        assert result.metrics["hit_at_10.semantic"].numerator == 0
+
+    # Raw adjudicated_grade field is rejected even when reviewer_id is absent.
+    with pytest.raises(ValueError, match="adjudicated gold"):
+        evaluate(
+            _rows(), judgments,
+            ranking_digest="r" * 64, baseline_digest="m" * 64,
+            gold_version_digest="g" * 64, query_version_digest="q" * 64,
+            ranked_candidates=candidates,
+            adjudicated_gold_events=[_gold(adjudicated_grade=2)],
+        )
+
+
+def test_stage_evaluate_missing_adjudicated_gold_and_rejection_order(tmp_path):
+    from gate0.execution import _stage_evaluate
+    from gate0.labels import label_version_digest
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    query_payload = {"query_id": "q0", "text": "a", "family": "APPEARANCE", "presence": "POSITIVE", "split": "EVALUATION"}
+    (run_dir / "queries.jsonl").write_text(json.dumps({"payload": query_payload}) + "\n", encoding="utf-8")
+    (run_dir / "ranked_candidates.jsonl").write_text("", encoding="utf-8")
+
+    # Query digest mismatch is rejected before ADJUDICATED_GOLD_MISSING.
+    bad_manifest = {"query_version_digest": "0" * 64, "evidence_state": "SYNTHETIC_ONLY"}
+    code, payload = _stage_evaluate(run_dir, bad_manifest, {}, tmp_path / "config.json", tmp_path / "review.json")
+    assert code == 30
+    assert payload["status"] == "INVALID_PROTOCOL"
+    assert payload["reason"] == "QUERY_VERSION_DIGEST_MISMATCH"
+
+    # With matching query digest and missing adjudicated_gold_events.jsonl, fails closed with ADJUDICATED_GOLD_MISSING.
+    valid_manifest = {"query_version_digest": label_version_digest([query_payload]), "evidence_state": "SYNTHETIC_ONLY"}
+    code, payload = _stage_evaluate(run_dir, valid_manifest, {}, tmp_path / "config.json", tmp_path / "review.json")
+    assert code == 30
+    assert payload["status"] == "INVALID_PROTOCOL"
+    assert payload["reason"] == "ADJUDICATED_GOLD_MISSING"
+

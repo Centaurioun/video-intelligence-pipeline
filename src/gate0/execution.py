@@ -929,21 +929,24 @@ def _stage_rank(run_dir: Path, manifest: dict[str, Any], corpus: Mapping[str, An
                "run_id": manifest["run_id"]}
 
 
-def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str, Any], config_path: Path,
-                    review_input: Path) -> tuple[int, dict[str, Any]]:
-    queries = [row["payload"] for row in _load_json(run_dir / "queries.jsonl") if False] if False else [
-        json.loads(line)["payload"] for line in (run_dir / "queries.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
-    if queries and label_version_digest(queries) != manifest.get("query_version_digest"):
-        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL",
-                    "reason": "QUERY_VERSION_DIGEST_MISMATCH",
-                    "evidence_state": _manifest_evidence_state(manifest)}
-    adjudicated_gold_path = run_dir / "adjudicated_gold_events.jsonl"
-    if not adjudicated_gold_path.is_file():
-        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL",
-                    "reason": "ADJUDICATED_GOLD_MISSING",
-                    "evidence_state": _manifest_evidence_state(manifest)}
-    adjudicated_gold = [json.loads(line)["payload"] for line in adjudicated_gold_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    candidates = [json.loads(line)["payload"] for line in (run_dir / "ranked_candidates.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+def _read_jsonl_payloads(path: Path) -> list[dict[str, Any]]:
+    return [
+        json.loads(line)["payload"]
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
+def _invalid_evaluate_protocol(manifest: Mapping[str, Any], reason: str) -> tuple[int, dict[str, Any]]:
+    return 30, {
+        "command": "evaluate",
+        "status": "INVALID_PROTOCOL",
+        "reason": reason,
+        "evidence_state": _manifest_evidence_state(manifest),
+    }
+
+
+def _attach_candidate_window_evidence(candidates: Sequence[dict[str, Any]], manifest: Mapping[str, Any]) -> bool:
     # The published ranked record carries no duplicate window coordinates (the
     # typed window record is canonical), so re-join them here for the metric
     # protocol, which evaluates technical coordinates, not the artifact surface.
@@ -951,64 +954,139 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
     for candidate in candidates:
         window = windows_by_id.get(str(candidate.get("window_id")))
         if window is None:
-            return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": "WINDOW_EVIDENCE_MISSING",
-                        "evidence_state": _manifest_evidence_state(manifest)}
+            return False
         candidate["revision_id"] = window["revision_id"]
         candidate["start"] = window["start"]
         candidate["end"] = window["end"]
         candidate["mapping_ref"] = window["mapping_ref"]
         candidate["origin"] = window["origin"]
         candidate["time_base"] = window["time_base"]
-    token_map = _plain(config["blinding"]["token_map"])
+    return True
+
+
+def _resolve_review_authorized_root(config: Mapping[str, Any], config_path: Path) -> Path:
     authorized_root = Path(str(config["policy"]["review_input"]["authorized_root"]))
     if not authorized_root.is_absolute():
         authorized_root = Path(config_path).resolve().parents[2] / authorized_root
+    return authorized_root
+
+
+def _load_expected_window_ids(run_dir: Path, manifest: Mapping[str, Any]) -> tuple[set[str] | None, str | None]:
+    # The sample manifest owns technical window identity; run_manifest.windows
+    # is only a projection of successfully sampled rows and can omit windows
+    # whose sampling failed or was otherwise classified.
+    sample_path = run_dir / "window_sample_manifest.jsonl"
+    if not sample_path.is_file():
+        return None, "WINDOW_IDENTITY_EVIDENCE_MISSING"
+    try:
+        sample_records = [json.loads(line) for line in sample_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        sample_digest = payload_digest(sample_records, "window_sample_manifest.jsonl")
+        sample_ids = {str(record["payload"]["window_id"]) for record in sample_records}
+    except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        return None, f"WINDOW_IDENTITY_EVIDENCE_INVALID:{type(exc).__name__}"
+    if sample_digest != manifest.get("sample_manifest_digest"):
+        return None, "SAMPLE_MANIFEST_DIGEST_MISMATCH"
+    return sample_ids, None
+
+
+def _build_window_judgment_records(envelope: Any, token_map: Sequence[Mapping[str, str]]) -> list[dict[str, Any]]:
+    arm_by_token = {str(row["blind_arm_token"]): str(row["arm_id"]) for row in token_map}
+    judgment_records = []
+    for row in envelope.rows:
+        payload = {
+            "judgment_id": opaque_id("judgment", {"query_id": row.query_id, "window_id": row.window_id,
+                                                  "token": row.blind_arm_token, "reviewer": row.reviewer_id}),
+            "assertion_id": row.assertion_id, "query_id": row.query_id, "window_id": row.window_id,
+            "arm_id": arm_by_token[row.blind_arm_token], "reviewer_id": row.reviewer_id,
+            "grade": row.grade, "ambiguity": row.ambiguity, "review_status": row.review_status,
+        }
+        judgment_records.append(_record("window_judgment", payload, payload["judgment_id"]))
+    return _sorted_records(judgment_records)
+
+
+def _persist_evaluation_outputs(
+    run_dir: Path,
+    manifest: dict[str, Any],
+    envelope: Any,
+    token_map: Sequence[Mapping[str, str]],
+    result: Any,
+    review_input: Path,
+) -> None:
+    _write_jsonl_artifact(run_dir / "window_judgments.jsonl", _build_window_judgment_records(envelope, token_map))
+    metrics = _metrics_payload(result)
+    _write_json_artifact(run_dir / "metrics.json", metrics)
+    manifest["metrics_digest"] = payload_digest(metrics, "metrics.json")
+    manifest["judgments_digest"] = result.judgments_digest
+    manifest["review_input"] = {"path": str(review_input), "digest": envelope.input_digest}
+    manifest["metric_snapshot"] = {
+        key: {"numerator": value.numerator, "denominator": value.denominator}
+        for key, value in result.metrics.items()
+    }
+    _append_stage(manifest, run_id=manifest["run_id"], stage="evaluate", input_digest=manifest["metrics_digest"],
+                  policy_decision_id=manifest["policy_decision_ids"][1])
+    _publish_manifest(run_dir, manifest)
+
+
+def _load_and_validate_review_judgments(
+    run_dir: Path,
+    manifest: Mapping[str, Any],
+    config: Mapping[str, Any],
+    config_path: Path,
+    review_input: Path,
+    queries: Sequence[Mapping[str, Any]],
+) -> tuple[Any, Any, list[dict[str, Any]], tuple[int, dict[str, Any]] | None]:
+    token_map = _plain(config["blinding"]["token_map"])
+    authorized_root = _resolve_review_authorized_root(config, config_path)
     if not config["policy"].get("local_only", False):
-        return 20, {"command": "evaluate", "status": "BLOCKED_PREREQUISITE", "reason": "REVIEW_INPUT_POLICY_DENIED"}
+        return None, None, token_map, (20, {"command": "evaluate", "status": "BLOCKED_PREREQUISITE", "reason": "REVIEW_INPUT_POLICY_DENIED"})
     # The envelope must be blind-bound to this run's canonical configuration.
     # The run manifest carries the digest the frozen loader computed at prepare
     # time; the loaded configuration must agree before that manifest evidence is
     # treated as authority.  Never bind to the placeholder zero digest.
     config_digest = str(manifest.get("config_digest", ""))
     if config_digest != canonical_config_digest(config):
-        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": "CONFIG_DIGEST_MISMATCH",
-                    "evidence_state": _manifest_evidence_state(manifest)}
+        return None, None, token_map, _invalid_evaluate_protocol(manifest, "CONFIG_DIGEST_MISMATCH")
     expected_mapping = _mapping_digest(token_map, mapping_version=str(config["blinding"]["mapping_version"]), config_digest=config_digest)
-    # The sample manifest owns technical window identity; run_manifest.windows
-    # is only a projection of successfully sampled rows and can omit windows
-    # whose sampling failed or was otherwise classified.
     expected_window_ids = None
     if queries:
-        sample_path = run_dir / "window_sample_manifest.jsonl"
-        if not sample_path.is_file():
-            return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL",
-                        "reason": "WINDOW_IDENTITY_EVIDENCE_MISSING",
-                        "evidence_state": _manifest_evidence_state(manifest)}
-        try:
-            sample_records = [json.loads(line) for line in sample_path.read_text(encoding="utf-8").splitlines()
-                              if line.strip()]
-            sample_digest = payload_digest(sample_records, "window_sample_manifest.jsonl")
-            sample_ids = {str(record["payload"]["window_id"]) for record in sample_records}
-        except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
-            return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL",
-                        "reason": f"WINDOW_IDENTITY_EVIDENCE_INVALID:{type(exc).__name__}",
-                        "evidence_state": _manifest_evidence_state(manifest)}
-        if sample_digest != manifest.get("sample_manifest_digest"):
-            return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL",
-                        "reason": "SAMPLE_MANIFEST_DIGEST_MISMATCH",
-                        "evidence_state": _manifest_evidence_state(manifest)}
-        expected_window_ids = sample_ids
+        expected_window_ids, window_error = _load_expected_window_ids(run_dir, manifest)
+        if window_error is not None:
+            return None, None, token_map, _invalid_evaluate_protocol(manifest, window_error)
     try:
-        envelope = load_reviewer_input(review_input, authorized_root=authorized_root, token_map=token_map,
-                                       expected_mapping_digest=expected_mapping,
-                                       expected_reviewer_ids=list(config["policy"]["reviewer_ids"]),
-                                       expected_query_ids=({str(row["query_id"]) for row in queries} if queries else None),
-                                       expected_window_ids=expected_window_ids,
-                                       mapping_version=str(config["blinding"]["mapping_version"]),
-                                       config_digest=config_digest)
+        envelope = load_reviewer_input(
+            review_input,
+            authorized_root=authorized_root,
+            token_map=token_map,
+            expected_mapping_digest=expected_mapping,
+            expected_reviewer_ids=list(config["policy"]["reviewer_ids"]),
+            expected_query_ids=({str(row["query_id"]) for row in queries} if queries else None),
+            expected_window_ids=expected_window_ids,
+            mapping_version=str(config["blinding"]["mapping_version"]),
+            config_digest=config_digest,
+        )
         judgments = reviewer_judgments(envelope, token_map=token_map)
     except ValueError as exc:
-        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": f"REVIEW_INPUT:{exc}", "evidence_state": _manifest_evidence_state(manifest)}
+        return None, None, token_map, _invalid_evaluate_protocol(manifest, f"REVIEW_INPUT:{exc}")
+    return envelope, judgments, token_map, None
+
+
+def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str, Any], config_path: Path,
+                    review_input: Path) -> tuple[int, dict[str, Any]]:
+    queries = _read_jsonl_payloads(run_dir / "queries.jsonl")
+    if queries and label_version_digest(queries) != manifest.get("query_version_digest"):
+        return _invalid_evaluate_protocol(manifest, "QUERY_VERSION_DIGEST_MISMATCH")
+    adjudicated_gold_path = run_dir / "adjudicated_gold_events.jsonl"
+    if not adjudicated_gold_path.is_file():
+        return _invalid_evaluate_protocol(manifest, "ADJUDICATED_GOLD_MISSING")
+    adjudicated_gold = _read_jsonl_payloads(adjudicated_gold_path)
+    candidates = _read_jsonl_payloads(run_dir / "ranked_candidates.jsonl")
+    if not _attach_candidate_window_evidence(candidates, manifest):
+        return _invalid_evaluate_protocol(manifest, "WINDOW_EVIDENCE_MISSING")
+    envelope, judgments, token_map, review_error = _load_and_validate_review_judgments(
+        run_dir, manifest, config, config_path, review_input, queries,
+    )
+    if review_error is not None:
+        return review_error
     try:
         result = evaluate(queries, judgments,
                           ranking_digest=manifest["ranking_digest"], baseline_digest=manifest["baseline_digest"],
@@ -1017,27 +1095,8 @@ def _stage_evaluate(run_dir: Path, manifest: dict[str, Any], config: Mapping[str
                           ranked_candidates=candidates, adjudicated_gold_events=adjudicated_gold,
                           coverage=manifest.get("target_counts"))
     except ValueError as exc:
-        return 30, {"command": "evaluate", "status": "INVALID_PROTOCOL", "reason": f"EVALUATION:{exc}", "evidence_state": _manifest_evidence_state(manifest)}
-    arm_by_token = {str(row["blind_arm_token"]): str(row["arm_id"]) for row in token_map}
-    judgment_records = []
-    for row in envelope.rows:
-        payload = {"judgment_id": opaque_id("judgment", {"query_id": row.query_id, "window_id": row.window_id,
-                                                          "token": row.blind_arm_token, "reviewer": row.reviewer_id}),
-                   "assertion_id": row.assertion_id, "query_id": row.query_id, "window_id": row.window_id,
-                   "arm_id": arm_by_token[row.blind_arm_token], "reviewer_id": row.reviewer_id,
-                   "grade": row.grade, "ambiguity": row.ambiguity, "review_status": row.review_status}
-        judgment_records.append(_record("window_judgment", payload, payload["judgment_id"]))
-    _write_jsonl_artifact(run_dir / "window_judgments.jsonl", _sorted_records(judgment_records))
-    metrics = _metrics_payload(result)
-    _write_json_artifact(run_dir / "metrics.json", metrics)
-    manifest["metrics_digest"] = payload_digest(metrics, "metrics.json")
-    manifest["judgments_digest"] = result.judgments_digest
-    manifest["review_input"] = {"path": str(review_input), "digest": envelope.input_digest}
-    manifest["metric_snapshot"] = {key: {"numerator": value.numerator, "denominator": value.denominator}
-                                   for key, value in result.metrics.items()}
-    _append_stage(manifest, run_id=manifest["run_id"], stage="evaluate", input_digest=manifest["metrics_digest"],
-                  policy_decision_id=manifest["policy_decision_ids"][1])
-    _publish_manifest(run_dir, manifest)
+        return _invalid_evaluate_protocol(manifest, f"EVALUATION:{exc}")
+    _persist_evaluation_outputs(run_dir, manifest, envelope, token_map, result, review_input)
     return 0, {"command": "evaluate", "status": "SUCCEEDED", "evidence_state": _manifest_evidence_state(manifest), "run_id": manifest["run_id"]}
 
 

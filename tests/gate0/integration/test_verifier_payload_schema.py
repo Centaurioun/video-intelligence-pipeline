@@ -208,6 +208,75 @@ def _resolve_pointer(root_schema: dict, ref: str) -> dict:
     return node  # type: ignore[return-value]
 
 
+def _resolve_schema_type(schema: dict) -> str | None:
+    type_name = schema.get("type")
+    if isinstance(type_name, list):
+        return next((name for name in type_name if name != "null"), type_name[0])
+    if type_name is None:
+        if "properties" in schema:
+            return "object"
+        if "pattern" in schema:
+            return "string"
+    return type_name
+
+
+def _minimal_object(root_schema: dict, schema: dict) -> dict[str, object]:
+    result: dict[str, object] = {}
+    properties = schema.get("properties", {})
+    for key in schema.get("required", []):
+        if key not in properties:
+            raise ValueError(f"required property {key!r} is undeclared")
+        result[key] = _minimal_instance(root_schema, properties[key])
+    return result
+
+
+def _minimal_array(root_schema: dict, schema: dict) -> list[object]:
+    items = schema.get("items")
+    if not isinstance(items, dict):
+        return []
+    count = int(schema.get("minItems", 1))
+    values = [_minimal_instance(root_schema, items) for _ in range(count)]
+    if schema.get("uniqueItems") and count > 1 and all(isinstance(v, str) for v in values):
+        return [v if index == 0 else f"{v}_{index}" for index, v in enumerate(values)]
+    return values
+
+
+def _minimal_string(schema: dict) -> str:
+    pattern = schema.get("pattern")
+    if pattern is not None:
+        sample = _PATTERN_SAMPLES.get(pattern)
+        if sample is not None:
+            return sample
+        raise ValueError(f"no sample for pattern {pattern!r}")
+    if schema.get("format") == "date-time":
+        return "2026-01-01T00:00:00Z"
+    return "a" * int(schema.get("minLength", 1))
+
+
+def _minimal_number(schema: dict, *, integer: bool) -> int | float:
+    if "minimum" in schema:
+        return int(schema["minimum"]) if integer else schema["minimum"]
+    if "exclusiveMinimum" in schema:
+        return (int(schema["exclusiveMinimum"]) if integer else schema["exclusiveMinimum"]) + 1
+    return 0
+
+
+def _minimal_for_type(type_name: str | None, root_schema: dict, schema: dict) -> object:
+    builders = {
+        "object": lambda: _minimal_object(root_schema, schema),
+        "array": lambda: _minimal_array(root_schema, schema),
+        "string": lambda: _minimal_string(schema),
+        "integer": lambda: _minimal_number(schema, integer=True),
+        "number": lambda: _minimal_number(schema, integer=False),
+        "boolean": lambda: True,
+        "null": lambda: None,
+    }
+    builder = builders.get(type_name or "")
+    if builder is None:
+        raise ValueError(f"unsupported schema fragment: {schema!r}")
+    return builder()
+
+
 def _minimal_instance(root_schema: dict, schema: dict) -> object:
     """Build the smallest instance satisfying a (local-ref) closed schema."""
     if "$ref" in schema:
@@ -219,53 +288,7 @@ def _minimal_instance(root_schema: dict, schema: dict) -> object:
     for combinator in ("oneOf", "anyOf"):
         if combinator in schema:
             return _minimal_instance(root_schema, schema[combinator][0])
-    type_name = schema.get("type")
-    if isinstance(type_name, list):
-        type_name = next((name for name in type_name if name != "null"), type_name[0])
-    if type_name == "object" or (type_name is None and "properties" in schema):
-        result: dict[str, object] = {}
-        properties = schema.get("properties", {})
-        for key in schema.get("required", []):
-            if key not in properties:
-                raise ValueError(f"required property {key!r} is undeclared")
-            result[key] = _minimal_instance(root_schema, properties[key])
-        return result
-    if type_name == "array":
-        items = schema.get("items")
-        if not isinstance(items, dict):
-            return []
-        count = int(schema.get("minItems", 1))
-        values = [_minimal_instance(root_schema, items) for _ in range(count)]
-        if schema.get("uniqueItems") and count > 1 and all(isinstance(v, str) for v in values):
-            values = [v if index == 0 else f"{v}_{index}" for index, v in enumerate(values)]
-        return values
-    if type_name == "string" or (type_name is None and "pattern" in schema):
-        pattern = schema.get("pattern")
-        if pattern is not None:
-            for known, sample in _PATTERN_SAMPLES.items():
-                if pattern == known:
-                    return sample
-            raise ValueError(f"no sample for pattern {pattern!r}")
-        if schema.get("format") == "date-time":
-            return "2026-01-01T00:00:00Z"
-        return "a" * int(schema.get("minLength", 1))
-    if type_name == "integer":
-        if "minimum" in schema:
-            return int(schema["minimum"])
-        if "exclusiveMinimum" in schema:
-            return int(schema["exclusiveMinimum"]) + 1
-        return 0
-    if type_name == "number":
-        if "minimum" in schema:
-            return schema["minimum"]
-        if "exclusiveMinimum" in schema:
-            return schema["exclusiveMinimum"] + 1
-        return 0
-    if type_name == "boolean":
-        return True
-    if type_name == "null":
-        return None
-    raise ValueError(f"unsupported schema fragment: {schema!r}")
+    return _minimal_for_type(_resolve_schema_type(schema), root_schema, schema)
 
 
 def _envelope_literal(schema: dict, field: str) -> str:
