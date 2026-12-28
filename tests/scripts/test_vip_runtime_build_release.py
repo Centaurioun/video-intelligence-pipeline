@@ -211,6 +211,23 @@ def test_runtime_manifest_and_allowlist_requirement_files_exist() -> None:
         )
 
 
+def _assert_lockfile_has_sha256_hashes(lock_path: Path) -> None:
+    entries = _parse_lockfile_hashes(lock_path)
+    assert entries, f"{lock_path.name} has no pinned packages"
+    missing_hashes = [pkg for pkg, hashes in entries.items() if not hashes]
+    assert not missing_hashes, f"{lock_path.name} has packages without --hash=sha256:: {missing_hashes}"
+
+
+def _assert_parsed_versions_clean(resolved: dict[str, str | None]) -> None:
+    for dist, version in resolved.items():
+        if version is None:
+            continue
+        has_whitespace = any(ch.isspace() for ch in version)
+        assert "\\" not in version and not has_whitespace, (
+            f"Malformed parsed version for {dist}: {version!r}"
+        )
+
+
 def test_non_frozen_lockfiles_have_sha256_hashes_and_parse_in_locked_dependencies() -> None:
     requirements_dir = REPO_ROOT / "requirements"
     non_frozen_locks = sorted(
@@ -220,10 +237,7 @@ def test_non_frozen_lockfiles_have_sha256_hashes_and_parse_in_locked_dependencie
     assert {"ci-synthetic.lock", "vip04-mcp.lock", "vip-eg2-mps-py313-darwin-arm64-v2.lock"} <= lock_names
 
     for lock_path in non_frozen_locks:
-        entries = _parse_lockfile_hashes(lock_path)
-        assert entries, f"{lock_path.name} has no pinned packages"
-        missing_hashes = [pkg for pkg, hashes in entries.items() if not hashes]
-        assert not missing_hashes, f"{lock_path.name} has packages without --hash=sha256:: {missing_hashes}"
+        _assert_lockfile_has_sha256_hashes(lock_path)
 
     mcp_pins = _parse_pinned_versions(requirements_dir / "vip04-mcp.lock")
     assert len(mcp_pins) == 28
@@ -233,8 +247,4 @@ def test_non_frozen_lockfiles_have_sha256_hashes_and_parse_in_locked_dependencie
     assert set(mcp_pins).issubset(resolved)
     assert resolved["mcp"] == mcp_pins["mcp"]
     assert resolved["mcp-types"] == mcp_pins["mcp-types"]
-    for dist, version in resolved.items():
-        if version is not None:
-            assert "\\" not in version and not any(ch.isspace() for ch in version), (
-                f"Malformed parsed version for {dist}: {version!r}"
-            )
+    _assert_parsed_versions_clean(resolved)

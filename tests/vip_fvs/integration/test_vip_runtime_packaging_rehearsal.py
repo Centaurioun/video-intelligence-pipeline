@@ -43,6 +43,57 @@ def _make_executable(path: Path, content: str) -> None:
     os.chmod(path, 0o755)
 
 
+def _rehearsal_entrypoint_body(version: str) -> str:
+    return (
+        "import json, os, pathlib, sys\n"
+        "from vip_fvs import terminology_catalog\n"
+        "if __name__ == '__main__':\n"
+        "    res = terminology_catalog.resolve_terms('arabesk')\n"
+        "    print(json.dumps({\n"
+        f"        'version': '{version}',\n"
+        "        'module': __name__ if '__spec__' not in globals() or __spec__ is None else __spec__.name,\n"
+        "        'file': str(pathlib.Path(__file__).resolve()),\n"
+        "        'cwd': os.getcwd(),\n"
+        "        'safe_path': sys.flags.safe_path,\n"
+        "        'dont_write_bytecode': sys.flags.dont_write_bytecode,\n"
+        "        'sys_path': list(sys.path),\n"
+        "        'env_pythonpath': os.environ.get('PYTHONPATH'),\n"
+        "        'argv': sys.argv[1:],\n"
+        "        'catalog_version': terminology_catalog.CATALOG_VERSION,\n"
+        "        'canonical_terms': list(res.canonical_terms),\n"
+        "    }, sort_keys=True))\n"
+    )
+
+
+def _write_rehearsal_release_commit(repo: Path, version: str) -> tuple[str, str]:
+    entrypoint_body = _rehearsal_entrypoint_body(version)
+    files = {
+        "src/vip_fvs/__init__.py": f"__version__ = '{version}'\n",
+        "src/vip_fvs/bridge.py": entrypoint_body,
+        "src/vip_fvs/mcp_server.py": entrypoint_body,
+        "src/vip_fvs/personal_local_model_worker.py": "WORKER = True\n",
+        "src/vip_fvs/source_adapter.py": "ADAPTER = True\n",
+        "src/vip_fvs/data/unrelated_scratch.json": "{\"ignore\": true}\n",
+        "src/gate0/canonical_json.py": "def canonical(): return True\n",
+        "src/gate3/authority.py": "AUTHORITY = True\n",
+        "experiments/persistent_local_index/__init__.py": "\n",
+        "schemas/gate0/config.json": "{}\n",
+        "config/runtime/eg2-mps-py313-darwin-arm64-v2.json": "{}\n",
+        "requirements/vip04-mcp.in": "# stdlib rehearsal\n",
+        "requirements/vip04-mcp.lock": "# stdlib rehearsal\n",
+        "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in": "# stdlib rehearsal\n",
+        "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock": "# stdlib rehearsal\n",
+        "tests/ignored.py": "DO_NOT_SHIP = True\n",
+    }
+    for rel, content in files.items():
+        target = repo / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", f"release {version}")
+    return _git(repo, "rev-parse", "HEAD"), _git(repo, "rev-parse", "HEAD^{tree}")
+
+
 def _create_rehearsal_repo(repo: Path) -> list[tuple[str, str]]:
     repo.mkdir(parents=True, exist_ok=True)
     _git(repo, "init", "-q")
@@ -73,53 +124,10 @@ def _create_rehearsal_repo(repo: Path) -> list[tuple[str, str]]:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / rel, dst)
 
-    def write_files(version: str) -> tuple[str, str]:
-        entrypoint_body = (
-            "import json, os, pathlib, sys\n"
-            "from vip_fvs import terminology_catalog\n"
-            "if __name__ == '__main__':\n"
-            "    res = terminology_catalog.resolve_terms('arabesk')\n"
-            "    print(json.dumps({\n"
-            f"        'version': '{version}',\n"
-            "        'module': __name__ if '__spec__' not in globals() or __spec__ is None else __spec__.name,\n"
-            "        'file': str(pathlib.Path(__file__).resolve()),\n"
-            "        'cwd': os.getcwd(),\n"
-            "        'safe_path': sys.flags.safe_path,\n"
-            "        'dont_write_bytecode': sys.flags.dont_write_bytecode,\n"
-            "        'sys_path': list(sys.path),\n"
-            "        'env_pythonpath': os.environ.get('PYTHONPATH'),\n"
-            "        'argv': sys.argv[1:],\n"
-            "        'catalog_version': terminology_catalog.CATALOG_VERSION,\n"
-            "        'canonical_terms': list(res.canonical_terms),\n"
-            "    }, sort_keys=True))\n"
-        )
-        files = {
-            "src/vip_fvs/__init__.py": f"__version__ = '{version}'\n",
-            "src/vip_fvs/bridge.py": entrypoint_body,
-            "src/vip_fvs/mcp_server.py": entrypoint_body,
-            "src/vip_fvs/personal_local_model_worker.py": "WORKER = True\n",
-            "src/vip_fvs/source_adapter.py": "ADAPTER = True\n",
-            "src/vip_fvs/data/unrelated_scratch.json": "{\"ignore\": true}\n",
-            "src/gate0/canonical_json.py": "def canonical(): return True\n",
-            "src/gate3/authority.py": "AUTHORITY = True\n",
-            "experiments/persistent_local_index/__init__.py": "\n",
-            "schemas/gate0/config.json": "{}\n",
-            "config/runtime/eg2-mps-py313-darwin-arm64-v2.json": "{}\n",
-            "requirements/vip04-mcp.in": "# stdlib rehearsal\n",
-            "requirements/vip04-mcp.lock": "# stdlib rehearsal\n",
-            "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in": "# stdlib rehearsal\n",
-            "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock": "# stdlib rehearsal\n",
-            "tests/ignored.py": "DO_NOT_SHIP = True\n",
-        }
-        for rel, content in files.items():
-            target = repo / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(content, encoding="utf-8")
-        _git(repo, "add", ".")
-        _git(repo, "commit", "-qm", f"release {version}")
-        return _git(repo, "rev-parse", "HEAD"), _git(repo, "rev-parse", "HEAD^{tree}")
-
-    return [write_files("v1"), write_files("v2")]
+    return [
+        _write_rehearsal_release_commit(repo, "v1"),
+        _write_rehearsal_release_commit(repo, "v2"),
+    ]
 
 
 def _setup_isolated_workspace(tmp_path: Path) -> dict[str, Path]:
