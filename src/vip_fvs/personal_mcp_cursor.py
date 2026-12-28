@@ -20,6 +20,7 @@ CURSOR_ERROR_CODES = frozenset({
 })
 _CURSOR_VERSION = 1
 _CURSOR_KEYS = frozenset({"v", "offset", "ctx", "gen"})
+_FOLDER_LIST_KEYS = frozenset({"limit", "cursor"})
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -103,6 +104,49 @@ def collection_list_generation(collections: list[dict[str, Any]]) -> str:
 def folder_list_generation(folders: list[str]) -> str:
     """Compute a deterministic snapshot generation for a sorted folder alias list."""
     return hashlib.sha256(canonical_bytes({"folders": folders})).hexdigest()
+
+
+def _all_registered_scope(db: object) -> tuple[str, ...]:
+    if not hasattr(db, "libraries"):
+        return ("*",)
+    return ("*", *sorted(item.library_id for item in db.libraries()))
+
+
+def _folder_scope(policy: object, db: object) -> tuple[str, ...]:
+    if policy is None:
+        return ()
+    if getattr(policy, "allow_all_registered", False):
+        return _all_registered_scope(db)
+    return tuple(sorted(getattr(policy, "allowed_library_ids", ())))
+
+
+def folder_list_page(
+    manager: Any,
+    db: object,
+    folders: dict[str, Any],
+    args: dict[str, Any],
+) -> dict[str, Any]:
+    """Paginate configured folder aliases with an opaque generation-bound cursor."""
+    if set(args) - _FOLDER_LIST_KEYS:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    request = parse_page_request(args.get("limit", DEFAULT_LIST_LIMIT), args.get("cursor"))
+    names = sorted(folders)
+    context = CursorContext(
+        operation="library_folders",
+        client_id=resolve_client_id(
+            getattr(manager.service, "client", None),
+            getattr(manager.policy, "session_id", None),
+        ),
+        scope=_folder_scope(manager.policy, db),
+    )
+    page = paginate_items(names, context, folder_list_generation(names), request)
+    return {
+        "status": "OK",
+        "folders": page["items"],
+        "next_cursor": page["next_cursor"],
+        "has_more": page["has_more"],
+        "total": page["total"],
+    }
 
 
 @dataclass(frozen=True)

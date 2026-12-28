@@ -239,6 +239,13 @@ def test_collection_list_and_library_folders_pagination_schema_and_single_item_e
         assert "limit" not in props
 
 
+def _raise_cursor_error(code: str):
+    def _handler(**_kw):
+        raise ValueError(code)
+
+    return _handler
+
+
 def test_collection_list_and_library_folders_transport_errors_and_budget() -> None:
     big = "f" * 400
     handlers = {
@@ -254,38 +261,64 @@ def test_collection_list_and_library_folders_transport_errors_and_budget() -> No
         budget_res = _call_server_tool(server, tool_name, {})
         _assert_refusal_result(budget_res.content, budget_res.is_error, "MCP_RESPONSE_BUDGET_EXCEEDED")
 
-    for code in ("LIBRARY_CURSOR_INVALID", "LIBRARY_CURSOR_MISMATCH", "LIBRARY_CURSOR_STALE"):
-        for tool_name in ("collection_list", "library_folders"):
-            def _raise(expected=code, **_kw):
-                raise ValueError(expected)
+    error_cases = (
+        ("collection_list", "LIBRARY_CURSOR_INVALID"),
+        ("collection_list", "LIBRARY_CURSOR_MISMATCH"),
+        ("collection_list", "LIBRARY_CURSOR_STALE"),
+        ("library_folders", "LIBRARY_CURSOR_INVALID"),
+        ("library_folders", "LIBRARY_CURSOR_MISMATCH"),
+        ("library_folders", "LIBRARY_CURSOR_STALE"),
+    )
+    for tool_name, code in error_cases:
+        content, is_err = mcp_server._invoke_handler(_raise_cursor_error(code), {}, tool_name=tool_name)
+        _assert_refusal_result(content, is_err, code)
 
-            content, is_err = mcp_server._invoke_handler(_raise, {}, tool_name=tool_name)
-            _assert_refusal_result(content, is_err, code)
+
+_INVALID_ALIGNED_SCHEMA_CASES = (
+    ("library_register", {"folder": ""}),
+    ("library_register", {"folder": "../escape"}),
+    ("library_register", {"folder": "a" * 65}),
+    ("collection_save", {"title": "", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": ["a" * 32]}),
+    ("collection_save", {"title": "t" * 101, "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": ["a" * 32]}),
+    ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1", "lib1"], "reviewed_refs": ["a" * 32]}),
+    ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["x" * 257], "reviewed_refs": ["a" * 32]}),
+    ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": ["a" * 32, "a" * 32]}),
+    ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": ["short"]}),
+    ("library_shortlist", {"library_ids": ["lib1", "lib1"], "english_query": "q"}),
+    ("library_shortlist", {"library_ids": ["x" * 257], "english_query": "q"}),
+    ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "reviewed_refs": ["b" * 32, "b" * 32]}),
+    ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "reviewed_refs": ["short"]}),
+)
 
 
-def test_all_27_tool_schemas_strict_and_aligned_with_validators() -> None:
-    import jsonschema
+def _assert_schema_dict_strict(node: dict[str, object]) -> None:
+    assert not ({"anyOf", "oneOf", "allOf"} & set(node))
+    assert not isinstance(node.get("type"), list)
+    if node.get("type") == "object":
+        assert node.get("additionalProperties") is False
+        assert isinstance(node.get("properties"), dict)
 
+
+def _child_schema_nodes(node: object) -> tuple[object, ...]:
+    if isinstance(node, list):
+        return tuple(node)
+    if isinstance(node, dict):
+        return tuple(node.values())
+    return ()
+
+
+def _assert_strict_schema_tree(node: object) -> None:
+    if isinstance(node, dict):
+        _assert_schema_dict_strict(node)
+    for child in _child_schema_nodes(node):
+        _assert_strict_schema_tree(child)
+
+
+def test_all_27_tool_schemas_strict_and_synchronized() -> None:
     tools = {tool.name: tool.inputSchema for tool in mcp_server._TOOLS}
     assert len(tools) == 27
-
-    def _assert_no_combinators(node: object) -> None:
-        if isinstance(node, list):
-            for item in node:
-                _assert_no_combinators(item)
-            return
-        if not isinstance(node, dict):
-            return
-        assert not ({"anyOf", "oneOf", "allOf"} & set(node))
-        assert not isinstance(node.get("type"), list)
-        if node.get("type") == "object":
-            assert node.get("additionalProperties") is False
-            assert isinstance(node.get("properties"), dict)
-        for value in node.values():
-            _assert_no_combinators(value)
-
     for schema in tools.values():
-        _assert_no_combinators(schema)
+        _assert_strict_schema_tree(schema)
 
     assert tools["library_register"]["properties"]["folder"] == {
         "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]{1,64}$",
@@ -311,24 +344,12 @@ def test_all_27_tool_schemas_strict_and_aligned_with_validators() -> None:
         assert tools[name]["properties"]["reviewed_refs"] == expected_refs
         assert tools[name]["properties"]["library_ids"] == expected_ids
 
-    ref_a = "a" * 32
-    ref_b = "b" * 32
-    invalid_cases = (
-        ("library_register", {"folder": ""}),
-        ("library_register", {"folder": "../escape"}),
-        ("library_register", {"folder": "a" * 65}),
-        ("collection_save", {"title": "", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": [ref_a]}),
-        ("collection_save", {"title": "t" * 101, "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": [ref_a]}),
-        ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1", "lib1"], "reviewed_refs": [ref_a]}),
-        ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["x" * 257], "reviewed_refs": [ref_a]}),
-        ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": [ref_a, ref_a]}),
-        ("collection_save", {"title": "ok", "english_query": "q", "library_ids": ["lib1"], "reviewed_refs": ["short"]}),
-        ("library_shortlist", {"library_ids": ["lib1", "lib1"], "english_query": "q"}),
-        ("library_shortlist", {"library_ids": ["x" * 257], "english_query": "q"}),
-        ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "reviewed_refs": [ref_b, ref_b]}),
-        ("library_shortlist", {"library_ids": ["lib1"], "english_query": "q", "reviewed_refs": ["short"]}),
-    )
-    for tool_name, bad_args in invalid_cases:
+
+def test_aligned_tool_schemas_reject_same_invalid_inputs_as_validators() -> None:
+    import jsonschema
+
+    tools = {tool.name: tool.inputSchema for tool in mcp_server._TOOLS}
+    for tool_name, bad_args in _INVALID_ALIGNED_SCHEMA_CASES:
         with pytest.raises(jsonschema.ValidationError):
             jsonschema.validate(instance=bad_args, schema=tools[tool_name])
         assert mcp_server._valid_arguments(tool_name, bad_args) is False
