@@ -36,7 +36,7 @@ from vip_fvs import timeline_interchange as ti
 
 
 WORKTREE_ROOT = Path(__file__).resolve().parents[3]
-EXPECTED_GATE0_TREE_SHA256 = "d498f2204b5d37bbab65fa4946a58abf4aa2c9e7cb198f521a7709cf79b6f96c"
+EXPECTED_GATE0_TREE_SHA256 = "8517486f5c818967836da635fe7aa0f168c4ccd522251fd82d702c99ea88b01b"
 EXPECTED_GATE3_TREE_SHA256 = "a25978c99d86ac0d86efd30c38bc832b4f649d6676fa1cd4a0a2b74e4fe17e0d"
 
 
@@ -520,6 +520,7 @@ def test_multi_source_recovery_v1_1_manifest_schema_forwarding(tmp_path: Path) -
         occurrence_id="occ_v1_1",
         revision_id="rev_v1_1",
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     manifest_v1_1 = sa.build_multi_source_manifest(
         (binding,), schema_version=rc.MULTI_SOURCE_MANIFEST_V1_1_SCHEMA

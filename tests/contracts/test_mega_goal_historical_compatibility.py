@@ -65,7 +65,7 @@ from vip_fvs.semantic_index import PersistentLocalSemanticIndexEngine
 WORKTREE_ROOT = Path(__file__).resolve().parents[2]
 
 EXPECTED_GATE0_FILE_COUNT = 59
-EXPECTED_GATE0_TREE_SHA256 = "d498f2204b5d37bbab65fa4946a58abf4aa2c9e7cb198f521a7709cf79b6f96c"
+EXPECTED_GATE0_TREE_SHA256 = "8517486f5c818967836da635fe7aa0f168c4ccd522251fd82d702c99ea88b01b"
 
 EXPECTED_GATE3_FILE_COUNT = 33
 EXPECTED_GATE3_TREE_SHA256 = "a25978c99d86ac0d86efd30c38bc832b4f649d6676fa1cd4a0a2b74e4fe17e0d"
@@ -275,6 +275,7 @@ def test_manifest_v1_default_exactness_and_no_revision_id_synthesis(tmp_path: Pa
         content_id="cnt_a",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     b_b = source_adapter.inventory_source(
         src_b,
@@ -285,6 +286,7 @@ def test_manifest_v1_default_exactness_and_no_revision_id_synthesis(tmp_path: Pa
         content_id="cnt_b",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
 
     manifest_v1 = source_adapter.build_multi_source_manifest((b_b, b_a))
@@ -359,6 +361,26 @@ def test_manifest_v1_default_exactness_and_no_revision_id_synthesis(tmp_path: Pa
         )
 
 
+def _inventory_compat_source(
+    source_path: Path,
+    run_dir: Path,
+    tag: str,
+    content_id: str,
+) -> source_adapter.SourceBinding:
+    revision_id = f"rev_{tag}"
+    return source_adapter.inventory_source(
+        source_path,
+        run_dir,
+        _policy((revision_id,), decision_id=f"pol_{tag}"),
+        occurrence_id=f"occ_{tag}",
+        revision_id=revision_id,
+        content_id=content_id,
+        selected_stream_index=0,
+        now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
+    )
+
+
 def test_v1_identical_bytes_multi_occurrence_fails_closed_until_verified_recovery_or_v1_1(
     tmp_path: Path,
 ) -> None:
@@ -370,26 +392,8 @@ def test_v1_identical_bytes_multi_occurrence_fails_closed_until_verified_recover
     dup_1.write_bytes(same_bytes)
     dup_2.write_bytes(same_bytes)
 
-    b1 = source_adapter.inventory_source(
-        dup_1,
-        tmp_path / "inv_1",
-        _policy(("rev_dup_1",), decision_id="pol_dup_1"),
-        occurrence_id="occ_dup_1",
-        revision_id="rev_dup_1",
-        content_id="cnt_dup",
-        selected_stream_index=0,
-        now="2026-01-01T00:00:00Z",
-    )
-    b2 = source_adapter.inventory_source(
-        dup_2,
-        tmp_path / "inv_2",
-        _policy(("rev_dup_2",), decision_id="pol_dup_2"),
-        occurrence_id="occ_dup_2",
-        revision_id="rev_dup_2",
-        content_id="cnt_dup",
-        selected_stream_index=0,
-        now="2026-01-01T00:00:00Z",
-    )
+    b1 = _inventory_compat_source(dup_1, tmp_path / "inv_1", "dup_1", "cnt_dup")
+    b2 = _inventory_compat_source(dup_2, tmp_path / "inv_2", "dup_2", "cnt_dup")
 
     manifest_v1 = source_adapter.build_multi_source_manifest((b1, b2))
     manifest_v1_1 = source_adapter.build_multi_source_manifest(
