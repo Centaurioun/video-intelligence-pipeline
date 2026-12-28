@@ -377,7 +377,7 @@ class TestE12McpParityAndRefusalContracts:
         assert json.loads(stale_search.content[0].text) == {
             "status": "ERROR",
             "error_code": "DISCOVERY_FAILED",
-            "candidates": [],
+            "hits": [],
         }
         assert "/private/secret" not in stale_search.content[0].text
 

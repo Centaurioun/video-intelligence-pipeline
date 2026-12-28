@@ -57,12 +57,26 @@ def _assert_refusal_result(content, is_error: bool, expected_code: str) -> None:
     assert "candidates" not in payload
 
 
+def _expected_unexpected_envelope(tool_name: str | None) -> dict[str, object]:
+    if tool_name == "library_search":
+        return {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "hits": []}
+    if tool_name == "library_list":
+        return {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "libraries": []}
+    if tool_name == "library_status":
+        return {"status": "ERROR", "error_code": "DISCOVERY_FAILED"}
+    return _UNEXPECTED_ENVELOPE
+
+
 def _assert_unexpected_error(
-    content, is_error: bool, *, forbidden_tokens: tuple[str, ...] = (),
+    content,
+    is_error: bool,
+    *,
+    tool_name: str | None = None,
+    forbidden_tokens: tuple[str, ...] = (),
 ) -> None:
     assert is_error is True
     raw = content[0].text
-    assert json.loads(raw) == _UNEXPECTED_ENVELOPE
+    assert json.loads(raw) == _expected_unexpected_envelope(tool_name)
     for token in forbidden_tokens:
         assert token not in raw
 
@@ -151,6 +165,7 @@ def test_unexpected_internal_and_wrong_provenance_exceptions_collapse_to_discove
     _assert_unexpected_error(
         content,
         is_error,
+        tool_name=tool_name,
         forbidden_tokens=("/private", "/etc", "/tmp", "secret", "Bearer", "sk-"),
     )
 
@@ -552,3 +567,230 @@ def test_compact_library_search_omits_paths_and_preserves_evidence(tmp_path, mon
     finally:
         registry.close()
         jobs.close()
+
+
+def _create_authorized_delivery_library(state, folder, *, allowed=None) -> str:
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    try:
+        desktop = personal_delivery.DeliveryService(
+            state, registry, jobs, client=None, allowed=allowed, desktop=True,
+        )
+        return desktop.desktop("library_create", {"path": str(folder)})["library_id"]
+    finally:
+        jobs.close()
+        registry.close()
+
+
+def _personal_mcp_server(state, *, client=None, allowed=None):
+    def invoke(op: str):
+        return lambda **args: personal_delivery._invoke_personal_mcp_operation(
+            state, client, allowed, op, args,
+        )
+
+    return mcp_server._make_server(
+        {op: invoke(op) for op in ("library_list", "library_status", "library_search")},
+    )
+
+
+def test_personal_mcp_authorized_offline_library_reports_offline_and_clean_search_refusals(
+    tmp_path,
+) -> None:
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    folder = tmp_path / "authorized_drive"
+    folder.mkdir()
+
+    lib_id = _create_authorized_delivery_library(state, folder, allowed=folder)
+
+    # Online first: AVAILABLE and visible in library_list without leaking root path.
+    online_server = _personal_mcp_server(state, client=None, allowed=folder)
+    list_online = _call_server_tool(online_server, "library_list", {})
+    assert list_online.is_error is False
+    assert str(folder) not in list_online.content[0].text
+    assert json.loads(list_online.content[0].text) == {
+        "status": "OK",
+        "libraries": [{"library_id": lib_id, "name": "authorized_drive"}],
+    }
+    status_online = _call_server_tool(online_server, "library_status", {"library_id": lib_id})
+    assert status_online.is_error is False
+    assert json.loads(status_online.content[0].text)["availability"] == "AVAILABLE"
+
+    # Unmount / move backing root offline while preserving valid authorization binding.
+    folder.rename(tmp_path / "unmounted_drive")
+
+    offline_server = _personal_mcp_server(state, client=None, allowed=folder)
+    list_offline = _call_server_tool(offline_server, "library_list", {})
+    assert list_offline.is_error is False
+    assert json.loads(list_offline.content[0].text) == {
+        "status": "OK",
+        "libraries": [{"library_id": lib_id, "name": "authorized_drive"}],
+    }
+
+    status_offline = _call_server_tool(offline_server, "library_status", {"library_id": lib_id})
+    assert status_offline.is_error is False
+    status_payload = json.loads(status_offline.content[0].text)
+    assert status_payload["status"] == "OK"
+    assert status_payload["library_id"] == lib_id
+    assert status_payload["availability"] == "OFFLINE"
+    assert status_payload["coverage"] == "UNPUBLISHED"
+    assert status_payload["can_index"] is False
+    assert str(folder) not in status_offline.content[0].text
+
+    # Model-unavailable and unpublished search states map cleanly on authorized offline library.
+    no_model = _call_server_tool(
+        offline_server, "library_search", {"library_id": lib_id, "query": "sunset"},
+    )
+    assert no_model.is_error is True
+    assert json.loads(no_model.content[0].text) == {
+        "status": "ERROR",
+        "error_code": "LIBRARY_MODEL_UNAVAILABLE",
+        "hits": [],
+    }
+
+    with_model_server = _personal_mcp_server(state, client=object(), allowed=folder)
+    unpublished = _call_server_tool(
+        with_model_server, "library_search", {"library_id": lib_id, "query": "sunset"},
+    )
+    assert unpublished.is_error is True
+    assert json.loads(unpublished.content[0].text) == {
+        "status": "ERROR",
+        "error_code": "LIBRARY_NOT_INDEXED",
+        "hits": [],
+    }
+
+
+def test_personal_mcp_rejects_registration_only_revoked_and_out_of_scope_without_leakage(
+    tmp_path,
+) -> None:
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    allowed_dir = tmp_path / "allowed_lib"
+    allowed_dir.mkdir()
+    revoked_dir = tmp_path / "secret_revoked_name"
+    revoked_dir.mkdir()
+    foreign_dir = tmp_path / "secret_foreign_name"
+    foreign_dir.mkdir()
+    unbound_dir = tmp_path / "secret_unbound_name"
+    unbound_dir.mkdir()
+    symlink_dir = tmp_path / "secret_symlink_binding"
+    symlink_dir.mkdir()
+
+    allowed_id = _create_authorized_delivery_library(state, allowed_dir)
+    revoked_id = _create_authorized_delivery_library(state, revoked_dir)
+    foreign_id = _create_authorized_delivery_library(state, foreign_dir)
+    symlink_id = _create_authorized_delivery_library(state, symlink_dir)
+
+    # 1) Registration-only record: inserted in SQLite without any persisted binding file.
+    registry = PersonalLibraryRegistry(state / "registry")
+    try:
+        unbound_id = registry.create("secret_unbound_name", str(unbound_dir)).library_id
+    finally:
+        registry.close()
+
+    # 2) Revoked binding: persisted binding file removed while DB record remains.
+    (state / revoked_id).unlink()
+
+    # 3) Tampered symlink binding: binding replaced with a symlink to a valid binding.
+    (state / symlink_id).unlink()
+    (state / symlink_id).symlink_to(state / allowed_id)
+
+    # 4) Even with allowed=None (unrestricted root), registration-only, revoked,
+    #    and symlink bindings must NEVER grant authorization.
+    open_scope_server = _personal_mcp_server(state, client=object(), allowed=None)
+    open_list = _call_server_tool(open_scope_server, "library_list", {})
+    assert open_list.is_error is False
+    assert json.loads(open_list.content[0].text) == {
+        "status": "OK",
+        "libraries": [
+            {"library_id": allowed_id, "name": "allowed_lib"},
+            {"library_id": foreign_id, "name": "secret_foreign_name"},
+        ],
+    }
+    for denied_id in (unbound_id, revoked_id, symlink_id):
+        res = _call_server_tool(open_scope_server, "library_status", {"library_id": denied_id})
+        _assert_refusal_result(res.content, res.is_error, "LIBRARY_SCOPE_DENIED")
+        assert "OFFLINE" not in res.content[0].text
+
+    # 5) Out-of-scope: MCP server restricted to allowed_dir (foreign_dir has valid binding).
+    server = _personal_mcp_server(state, client=object(), allowed=allowed_dir)
+
+    list_res = _call_server_tool(server, "library_list", {})
+    assert list_res.is_error is False
+    raw_list = list_res.content[0].text
+    assert json.loads(raw_list) == {
+        "status": "OK",
+        "libraries": [{"library_id": allowed_id, "name": "allowed_lib"}],
+    }
+    for forbidden in (
+        unbound_id,
+        revoked_id,
+        foreign_id,
+        symlink_id,
+        "secret_unbound_name",
+        "secret_revoked_name",
+        "secret_foreign_name",
+        "secret_symlink_binding",
+        str(unbound_dir),
+        str(revoked_dir),
+        str(foreign_dir),
+        str(symlink_dir),
+    ):
+        assert forbidden not in raw_list
+
+    for denied_id, secret_name, secret_path in (
+        (unbound_id, "secret_unbound_name", str(unbound_dir)),
+        (revoked_id, "secret_revoked_name", str(revoked_dir)),
+        (foreign_id, "secret_foreign_name", str(foreign_dir)),
+        (symlink_id, "secret_symlink_binding", str(symlink_dir)),
+    ):
+        status_res = _call_server_tool(server, "library_status", {"library_id": denied_id})
+        _assert_refusal_result(status_res.content, status_res.is_error, "LIBRARY_SCOPE_DENIED")
+        assert "OFFLINE" not in status_res.content[0].text
+        assert secret_name not in status_res.content[0].text
+        assert secret_path not in status_res.content[0].text
+
+        search_res = _call_server_tool(
+            server, "library_search", {"library_id": denied_id, "query": "sunset"},
+        )
+        assert search_res.is_error is True
+        assert json.loads(search_res.content[0].text) == {
+            "status": "ERROR",
+            "error_code": "LIBRARY_SCOPE_DENIED",
+            "hits": [],
+        }
+        assert secret_name not in search_res.content[0].text
+        assert secret_path not in search_res.content[0].text
+
+
+@pytest.mark.parametrize(
+    "tool_name,expected_payload",
+    [
+        ("library_list", {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "libraries": []}),
+        ("library_status", {"status": "ERROR", "error_code": "DISCOVERY_FAILED"}),
+        ("library_search", {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "hits": []}),
+        ("search", {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []}),
+        (None, {"status": "ERROR", "error_code": "DISCOVERY_FAILED", "candidates": []}),
+    ],
+)
+def test_unexpected_error_result_per_tool_schema_fallback(
+    tool_name: str | None, expected_payload: dict[str, object],
+) -> None:
+    direct_content, direct_err = mcp_server._unexpected_error_result(tool_name)
+    assert direct_err is True
+    assert json.loads(direct_content[0].text) == expected_payload
+
+    exc_content, exc_err = _invoke_raising(RuntimeError("boom /private/path"), tool_name=tool_name)
+    assert exc_err is True
+    assert json.loads(exc_content[0].text) == expected_payload
+    assert "/private" not in exc_content[0].text
+
+    bad_content, bad_err = mcp_server._invoke_handler(
+        lambda **_kwargs: {"status": "OK", "bad": float("nan")},
+        {},
+        tool_name=tool_name,
+    )
+    assert bad_err is True
+    assert json.loads(bad_content[0].text) == expected_payload
+    if tool_name in mcp_server._PERSONAL_LIBRARY_TOOLS:
+        assert "candidates" not in json.loads(bad_content[0].text)
