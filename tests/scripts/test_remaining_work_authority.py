@@ -18,6 +18,7 @@ from remaining_work_authority import (
     H3_A04_V100_CORE_MD_REF,
     H3_A04_V101_CORE_REF,
     H3_A04_V101_CORE_SHA256,
+    _AuthorityContext,
     _owner_adopted_planned_a04_contract_only,
     validate_implementation_authority,
 )
@@ -105,9 +106,7 @@ def _write_prompt_core_files(
 
 def _build_authority_record(
     task_id: str,
-    core_version: str,
-    core_digest: str,
-    core_json_digest: str,
+    frozen_core: dict[str, str],
     authority_inputs: dict[str, dict[str, str]],
     operation_classes: list[str] | None,
 ) -> dict:
@@ -121,13 +120,7 @@ def _build_authority_record(
             "does_not_rewrite_historical_records": True,
         },
         "scope": {
-            "frozen_cores": {
-                task_id: {
-                    "version": core_version,
-                    "core_md_sha256": core_digest,
-                    "core_json_sha256": core_json_digest,
-                }
-            },
+            "frozen_cores": {task_id: frozen_core},
             "operation_classes": (
                 list(operation_classes)
                 if operation_classes is not None
@@ -149,8 +142,13 @@ def _build_valid_fixture(
     prompt_core_ref, core_digest, core_json_digest = _write_prompt_core_files(
         repo, task_id, core_version
     )
+    frozen_core = {
+        "version": core_version,
+        "core_md_sha256": core_digest,
+        "core_json_sha256": core_json_digest,
+    }
     record = _build_authority_record(
-        task_id, core_version, core_digest, core_json_digest, authority_inputs, operation_classes
+        task_id, frozen_core, authority_inputs, operation_classes
     )
     _, record_digest = _write_authority_record(repo, RECORD_REL, record)
     node = {
@@ -448,7 +446,7 @@ def test_owner_adopted_planned_a04_contract_only_passes_direct_and_end_to_end(
     fx["node"].update({"state": "PLANNED", "candidate_generation": None, "overlay_ref": None})
     prompt_core = {"version": "h3-a04-core-v1.0.1"}
     assert _owner_adopted_planned_a04_contract_only(
-        fx["root"], fx["node"], task, prompt_core, H3_A04_V101_CORE_SHA256
+        _AuthorityContext(fx["root"], fx["node"], prompt_core, H3_A04_V101_CORE_SHA256), task
     ) is True
     assert _validate(fx, prompt_core=prompt_core, core_digest=H3_A04_V101_CORE_SHA256) == (
         None,
@@ -475,7 +473,8 @@ def test_owner_adopted_a04_accepts_either_digest_or_core_ref_in_doc(
     }
     task = {"core_md_sha256": v100_md_sha, "core_json_sha256": v100_json_sha}
     assert _owner_adopted_planned_a04_contract_only(
-        tmp_path, node, task, {"version": "h3-a04-core-v1.0.1"}, H3_A04_V101_CORE_SHA256
+        _AuthorityContext(tmp_path, node, {"version": "h3-a04-core-v1.0.1"}, H3_A04_V101_CORE_SHA256),
+        task,
     ) is True
 
 
@@ -503,7 +502,7 @@ def test_owner_adopted_a04_rejects_invalid_inputs(
         node, task, prompt_core, H3_A04_V101_CORE_SHA256
     )
     assert _owner_adopted_planned_a04_contract_only(
-        tmp_path, bad_node, bad_task, bad_prompt, bad_digest
+        _AuthorityContext(tmp_path, bad_node, bad_prompt, bad_digest), bad_task
     ) is False
 
 
@@ -526,7 +525,7 @@ def test_owner_adopted_a04_rejects_invalid_files(
     node, task, prompt_core = _a04_base_inputs(tmp_path)
     corrupt_disk(tmp_path)
     assert _owner_adopted_planned_a04_contract_only(
-        tmp_path, node, task, prompt_core, H3_A04_V101_CORE_SHA256
+        _AuthorityContext(tmp_path, node, prompt_core, H3_A04_V101_CORE_SHA256), task
     ) is False
 
 

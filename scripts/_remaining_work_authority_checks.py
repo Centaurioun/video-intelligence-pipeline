@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -32,8 +33,22 @@ _EXPECTED_CONTRACT_KEYS = (
 )
 
 
+@dataclass(frozen=True)
+class _AuthorityContext:
+    """Bundled invocation context for authority scope validation."""
+
+    root: Path
+    node: dict
+    prompt_core: dict
+    core_digest: str
+
+
 def _is_valid_sha256(value: object) -> bool:
     return isinstance(value, str) and SHA256.fullmatch(value) is not None
+
+
+def _file_sha256_matches(path: Path, expected: object) -> bool:
+    return path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == expected
 
 
 def _resolve_confined_path(root: Path, rel: str) -> Path | None:
@@ -66,45 +81,63 @@ def _extract_valid_ref(node: dict) -> tuple[str | None, str | None, str | None]:
     return rel, declared_digest, None
 
 
-def _a04_adoption_files_match(root: Path, task: dict, core_digest: str) -> bool:
-    """Verify the H3-A04 adoption document and v1.0.0 frozen core digests on disk."""
+def _a04_adoption_doc_matches(root: Path, core_digest: str) -> bool:
     decision_path = root / H3_A04_ADOPTION_DOC
     if not decision_path.is_file():
         return False
     decision_text = decision_path.read_text(encoding="utf-8")
     if H3_A04_ADOPTION_STATUS not in decision_text:
         return False
-    if core_digest not in decision_text and H3_A04_V101_CORE_REF not in decision_text:
+    return core_digest in decision_text or H3_A04_V101_CORE_REF in decision_text
+
+
+def _a04_adoption_files_match(root: Path, task: dict, core_digest: str) -> bool:
+    """Verify the H3-A04 adoption document and v1.0.0 frozen core digests on disk."""
+    if not _a04_adoption_doc_matches(root, core_digest):
         return False
-    v100_core_md = root / H3_A04_V100_CORE_MD_REF
-    v100_core_json = root / H3_A04_V100_CORE_JSON_REF
-    if not v100_core_md.is_file() or not v100_core_json.is_file():
+    if not _file_sha256_matches(root / H3_A04_V100_CORE_MD_REF, task.get("core_md_sha256")):
         return False
-    if hashlib.sha256(v100_core_md.read_bytes()).hexdigest() != task.get("core_md_sha256"):
-        return False
-    return hashlib.sha256(v100_core_json.read_bytes()).hexdigest() == task.get("core_json_sha256")
+    return _file_sha256_matches(root / H3_A04_V100_CORE_JSON_REF, task.get("core_json_sha256"))
+
+
+def _is_planned_a04_node(node: dict) -> bool:
+    return (
+        node.get("id"),
+        node.get("state"),
+        node.get("candidate_generation"),
+        node.get("overlay_ref"),
+    ) == ("H3-A04", "PLANNED", None, None)
 
 
 def _owner_adopted_planned_a04_contract_only(
-    root: Path,
-    node: dict,
+    ctx: _AuthorityContext,
     task: dict,
-    prompt_core: dict,
-    core_digest: str,
 ) -> bool:
     """Allow Owner-adopted contract-only PLANNED state for H3-A04 without Task-6 authorization."""
-    if not all(isinstance(arg, dict) for arg in (node, task, prompt_core)):
+    if not all(isinstance(arg, dict) for arg in (ctx.node, task, ctx.prompt_core)):
         return False
-    if (node.get("id"), node.get("state")) != ("H3-A04", "PLANNED"):
+    if not _is_planned_a04_node(ctx.node):
         return False
-    if node.get("candidate_generation") is not None or node.get("overlay_ref") is not None:
-        return False
-    if (prompt_core.get("version"), core_digest) != (
+    if (ctx.prompt_core.get("version"), ctx.core_digest) != (
         "h3-a04-core-v1.0.1",
         H3_A04_V101_CORE_SHA256,
     ):
         return False
-    return _a04_adoption_files_match(root, task, core_digest)
+    return _a04_adoption_files_match(ctx.root, task, ctx.core_digest)
+
+
+def _read_verified_authority_record(
+    path: Path,
+    declared_digest: str,
+) -> tuple[dict | None, str | None, str | None]:
+    raw = path.read_bytes()
+    actual_digest = hashlib.sha256(raw).hexdigest()
+    if actual_digest != declared_digest:
+        return None, actual_digest, "implementation_authorization_record_hash_mismatch"
+    record = _parse_authority_json(raw)
+    if record is None:
+        return None, actual_digest, "implementation_authorization_record_invalid"
+    return record, actual_digest, None
 
 
 def _load_authority_record(
@@ -120,14 +153,19 @@ def _load_authority_record(
         return None, None, "implementation_authorization_ref_escapes_repository"
     if not path.is_file():
         return None, None, "implementation_authorization_record_missing"
-    raw = path.read_bytes()
-    actual_digest = hashlib.sha256(raw).hexdigest()
-    if actual_digest != declared_digest:
-        return None, actual_digest, "implementation_authorization_record_hash_mismatch"
-    record = _parse_authority_json(raw)
-    if record is None:
-        return None, actual_digest, "implementation_authorization_record_invalid"
-    return record, actual_digest, None
+    return _read_verified_authority_record(path, declared_digest)
+
+
+def _is_current_authority_record(record: dict, supersession: dict) -> bool:
+    if (record.get("schema_version"), record.get("status")) != (
+        "owner-implementation-authorization.v1",
+        "AUTHORIZED_FOR_IMPLEMENTATION_AND_TEST_EXECUTION",
+    ):
+        return False
+    historical = str(record.get("historical_state", ""))
+    if not historical.startswith("Tasks 4–12 were PARKED / NOT AUTHORIZED"):
+        return False
+    return all(supersession.get(flag) is True for flag in _SUPERSESSION_FLAGS)
 
 
 def _validate_supersession_and_schema(record: dict) -> str | None:
@@ -135,14 +173,7 @@ def _validate_supersession_and_schema(record: dict) -> str | None:
     supersession = record.get("supersession")
     if not isinstance(supersession, dict):
         return "implementation_authorization_record_invalid"
-    if record.get("schema_version") != "owner-implementation-authorization.v1":
-        return "implementation_authorization_record_not_current"
-    if record.get("status") != "AUTHORIZED_FOR_IMPLEMENTATION_AND_TEST_EXECUTION":
-        return "implementation_authorization_record_not_current"
-    historical = str(record.get("historical_state", ""))
-    if not historical.startswith("Tasks 4–12 were PARKED / NOT AUTHORIZED"):
-        return "implementation_authorization_record_not_current"
-    if not all(supersession.get(flag) is True for flag in _SUPERSESSION_FLAGS):
+    if not _is_current_authority_record(record, supersession):
         return "implementation_authorization_record_not_current"
     return None
 
@@ -152,37 +183,62 @@ def _core_json_matches(root: Path, node: dict, task: dict) -> bool:
     if not _is_valid_sha256(expected_json_digest):
         return False
     core_meta_path = (root / node["prompt_core_ref"]).with_name("core.json")
-    if not core_meta_path.is_file():
+    return _file_sha256_matches(core_meta_path, expected_json_digest)
+
+
+def _extract_scope_and_frozen_cores(record: dict) -> tuple[dict | None, dict | None]:
+    scope = record.get("scope")
+    if not isinstance(scope, dict):
+        return None, None
+    frozen_cores = scope.get("frozen_cores")
+    if not isinstance(frozen_cores, dict):
+        return None, None
+    return scope, frozen_cores
+
+
+def _frozen_core_matches(ctx: _AuthorityContext, task: dict) -> bool:
+    if (task.get("version"), task.get("core_md_sha256")) != (
+        ctx.prompt_core.get("version"),
+        ctx.core_digest,
+    ):
         return False
-    return hashlib.sha256(core_meta_path.read_bytes()).hexdigest() == expected_json_digest
+    return _core_json_matches(ctx.root, ctx.node, task)
 
 
 def _validate_frozen_core_scope(
-    root: Path,
-    node: dict,
+    ctx: _AuthorityContext,
     record: dict,
-    prompt_core: dict,
-    core_digest: str,
 ) -> tuple[dict | None, str | None]:
     """Validate authorization scope, task coverage, and frozen prompt core digests."""
-    scope = record.get("scope")
-    if not isinstance(scope, dict):
+    scope, frozen_cores = _extract_scope_and_frozen_cores(record)
+    if frozen_cores is None:
         return None, "implementation_authorization_record_invalid"
-    frozen_cores = scope.get("frozen_cores")
-    if not isinstance(frozen_cores, dict):
-        return None, "implementation_authorization_record_invalid"
-    task = frozen_cores.get(node.get("id"))
+    task = frozen_cores.get(ctx.node.get("id"))
     if not isinstance(task, dict):
         return None, "implementation_authorization_task_not_covered"
-    if _owner_adopted_planned_a04_contract_only(root, node, task, prompt_core, core_digest):
+    if _owner_adopted_planned_a04_contract_only(ctx, task):
         return scope, None
-    if task.get("version") != prompt_core.get("version"):
-        return None, "implementation_authorization_core_mismatch"
-    if task.get("core_md_sha256") != core_digest:
-        return None, "implementation_authorization_core_mismatch"
-    if not _core_json_matches(root, node, task):
+    if not _frozen_core_matches(ctx, task):
         return None, "implementation_authorization_core_mismatch"
     return scope, None
+
+
+def _index_consumed_contracts(consumed_contracts: list) -> dict:
+    return {
+        item.get("id"): item.get("fingerprint")
+        for item in consumed_contracts
+        if isinstance(item, dict)
+    }
+
+
+def _contract_fingerprint_matches(
+    consumed: dict,
+    authority_refs: dict,
+    contract_id: str,
+    ref_key: str,
+) -> bool:
+    expected_blob = authority_refs.get(ref_key, {}).get("blob")
+    return isinstance(expected_blob, str) and consumed.get(contract_id) == expected_blob
 
 
 def _validate_consumed_contracts(node: dict, authority_refs: dict) -> str | None:
@@ -190,14 +246,9 @@ def _validate_consumed_contracts(node: dict, authority_refs: dict) -> str | None
     consumed_contracts = node.get("consumed_contracts")
     if not isinstance(consumed_contracts, list):
         return "implementation_authorization_governing_contract_mismatch"
-    consumed = {
-        item.get("id"): item.get("fingerprint")
-        for item in consumed_contracts
-        if isinstance(item, dict)
-    }
+    consumed = _index_consumed_contracts(consumed_contracts)
     for contract_id, ref_key in _EXPECTED_CONTRACT_KEYS:
-        expected_blob = authority_refs.get(ref_key, {}).get("blob")
-        if not isinstance(expected_blob, str) or consumed.get(contract_id) != expected_blob:
+        if not _contract_fingerprint_matches(consumed, authority_refs, contract_id, ref_key):
             return "implementation_authorization_governing_contract_mismatch"
     return None
 

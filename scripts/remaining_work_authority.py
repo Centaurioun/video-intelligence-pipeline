@@ -13,6 +13,7 @@ from _remaining_work_authority_checks import (
     H3_A04_V101_CORE_REF,
     H3_A04_V101_CORE_SHA256,
     SHA256,
+    _AuthorityContext,
     _load_authority_record,
     _owner_adopted_planned_a04_contract_only,
     _validate_consumed_contracts,
@@ -31,6 +32,7 @@ __all__ = [
     "H3_A04_V101_CORE_REF",
     "H3_A04_V101_CORE_SHA256",
     "SHA256",
+    "_AuthorityContext",
     "_owner_adopted_planned_a04_contract_only",
     "validate_implementation_authority",
 ]
@@ -92,9 +94,13 @@ def validate_implementation_authority(
     if problem is not None:
         return problem, actual_digest
 
-    scope, problem = _validate_frozen_core_scope(
-        root, node, record, prompt_core, core_digest
+    ctx = _AuthorityContext(
+        root=root,
+        node=node,
+        prompt_core=prompt_core,
+        core_digest=core_digest,
     )
+    scope, problem = _validate_frozen_core_scope(ctx, record)
     if problem is not None:
         return problem, actual_digest
 
