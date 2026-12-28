@@ -1,6 +1,7 @@
 """Ordinary V2 BUILD composition boundary."""
 from __future__ import annotations
 
+import base64
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from contextlib import ExitStack, contextmanager
@@ -1985,30 +1986,24 @@ def _publish_parent_owned_build_completion(
 
 
 def _parent_reconcile_and_publish_build(
-    *, config: OrdinaryV2BuildStartupConfig, provisional: MappingProxyType,
-    operation_deadline: float,
+    *, config: OrdinaryV2BuildStartupConfig, provisional: MappingProxyType, operation_deadline: float,
 ) -> OrdinaryV2BuildReceipt:
     """Reverify terminal output and authority under helper budget; publish operational success only in the parent."""
-    import base64
     from persistent_local_index.video_persistence import build_video_identity, video_revision_paths
     from . import local_v2_authority
     from .eg2_candidate_identity import OrdinaryV2BuildPrecallBinding
     from .ordinary_v2_build_authority import require_production_ordinary_v2_build_release
-
     with local_v2_authority._ordinary_v2_build_helper_budget(operation_deadline):
         try:
             raw = base64.b64decode(provisional["completion_evidence_b64"], validate=True)
-            value = _parse_canonical_mapping(raw, max_bytes=36 * 1024, label="BUILD_CHILD_EVIDENCE")
-            evidence = OrdinaryV2BuildCompletionEvidence.from_mapping(value)
+            evidence = OrdinaryV2BuildCompletionEvidence.from_mapping(_parse_canonical_mapping(raw, max_bytes=36 * 1024, label="BUILD_CHILD_EVIDENCE"))
         except Exception as exc:
             raise OrdinaryV2BuildDenied("BUILD_CHILD_EVIDENCE_INVALID") from exc
         record = evidence.to_mapping()
-        _require((record["classification"], record["terminal_disposition"], record["attempt_id"], record["generation_id"], record["revision_id"])
-                 == ("OPERATIONAL", "SUCCEEDED", provisional["attempt_id"], provisional["generation_id"], provisional["revision_id"]),
+        _require(itemgetter("classification", "terminal_disposition", "attempt_id", "generation_id", "revision_id")(record)
+                 == ("OPERATIONAL", "SUCCEEDED", *itemgetter("attempt_id", "generation_id", "revision_id")(provisional)),
                  "BUILD_CHILD_RESULT_IDENTITY_MISMATCH")
-        rights, release = _reconstruct_ordinary_v2_build_authority_from_startup(
-            config, now_utc=datetime.now(timezone.utc), operation_deadline=operation_deadline,
-        )
+        rights, release = _reconstruct_ordinary_v2_build_authority_from_startup(config, now_utc=datetime.now(timezone.utc), operation_deadline=operation_deadline)
         require_production_ordinary_v2_build_release(release)
         expiry = _build_authority_expiry(release, rights)
         _require((rights.test_only, release.test_only) == (False, False), "BUILD_PARENT_FINAL_AUTHORITY_OR_DEADLINE_REFUSED")
@@ -2016,15 +2011,9 @@ def _parent_reconcile_and_publish_build(
         scope = release.payload.scope
         _validate_operational_completion_evidence(evidence, scope=scope)
         expected_ceilings = dict(zip(_EVIDENCE_RESOURCE_CEILINGS_TUPLE, attrgetter(*_EVIDENCE_RESOURCE_CEILINGS_TUPLE)(scope)))
-        _require((
-            record["release_sha256"], record["source_rights_sha256"], record["workload_sha256"],
-            record["window_fingerprints"], record["prepared_frame_ids"], record["pts_timebase_evidence_sha256"],
-            record["resource_ceilings"], record["encoded_input_count"], record["constructor_count"],
-        ) == (
-            release.release_sha256, rights.envelope_sha256, scope.workload_sha256,
-            list(scope.window_fingerprints), list(scope.prepared_frame_ids), scope.pts_timebase_evidence_sha256,
-            expected_ceilings, len(scope.window_fingerprints), 1,
-        ), "BUILD_COMPLETION_EXPECTATION_MISMATCH")
+        _require(itemgetter("release_sha256", "source_rights_sha256", "workload_sha256", "window_fingerprints", "prepared_frame_ids", "pts_timebase_evidence_sha256", "resource_ceilings", "encoded_input_count", "constructor_count")(record)
+                 == (release.release_sha256, rights.envelope_sha256, scope.workload_sha256, list(scope.window_fingerprints), list(scope.prepared_frame_ids), scope.pts_timebase_evidence_sha256, expected_ceilings, len(scope.window_fingerprints), 1),
+                 "BUILD_COMPLETION_EXPECTATION_MISMATCH")
         workload_raw = _read_pinned_build_file(Path(config.value["prepared_workload"]["path"]), expected_sha256=config.value["prepared_workload"]["sha256"], max_bytes=8 * 1024 * 1024)
         _require_build_publication_window(operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc))
         workload = load_ordinary_v2_prepared_workload(workload_raw, expected_workload_sha256=scope.workload_sha256, expected_pts_timebase_evidence_sha256=scope.pts_timebase_evidence_sha256)
@@ -2045,28 +2034,18 @@ def _parent_reconcile_and_publish_build(
         expected_claim = {
             "schema_id": "vip07.ordinary_v2_build_constructor_claim.v1", "purpose": "ORDINARY_V2_BUILD",
             "reservation_id": reservation.reservation_id, "release_sha256": release.release_sha256,
-            "attempt_id": scope.attempt_id, "binding_sha256": binding.sha256,
-            "claimed_at": claim.get("claimed_at"), "test_only": False,
+            "attempt_id": scope.attempt_id, "binding_sha256": binding.sha256, "claimed_at": claim.get("claimed_at"), "test_only": False,
         }
-        _require((claim == expected_claim, type(expected_claim["claimed_at"]) is str,
-                  record["constructor_claim_sha256"] == hashlib.sha256(claim_raw).hexdigest()) == (True, True, True),
+        _require((claim == expected_claim, type(expected_claim["claimed_at"]) is str, record["constructor_claim_sha256"] == hashlib.sha256(claim_raw).hexdigest()) == (True, True, True),
                  "BUILD_CONSTRUCTOR_CLAIM_RECONCILIATION_FAILED")
         _require_build_publication_window(operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc))
-        validate_final_authority = partial(
-            _revalidate_build_binding, binding, expected_digest=binding.sha256,
-            expected_scope=scope, release=release, reservation=reservation, test_fixture=False,
-        )
+        validate_final_authority = partial(_revalidate_build_binding, binding, expected_digest=binding.sha256, expected_scope=scope, release=release, reservation=reservation, test_fixture=False)
         validate_final_authority()
         _publish_parent_owned_build_completion(
-            paths=paths, evidence=evidence, scope=scope, workload_identity=identity,
-            source_rights=rights, release=release, reservation=reservation, binding_sha256=binding.sha256,
-            operation_deadline=operation_deadline, authority_expiry=expiry, validate_final_authority=validate_final_authority,
+            paths=paths, evidence=evidence, scope=scope, workload_identity=identity, source_rights=rights, release=release,
+            reservation=reservation, binding_sha256=binding.sha256, operation_deadline=operation_deadline, authority_expiry=expiry, validate_final_authority=validate_final_authority,
         )
-        return OrdinaryV2BuildReceipt(
-            scope.generation_id, scope.revision_id, scope.attempt_id, scope.reservation_id,
-            reservation.record_sha256, scope.workload_sha256, scope.window_fingerprints,
-            seal, evidence.sha256, False,
-        )
+        return OrdinaryV2BuildReceipt(scope.generation_id, scope.revision_id, scope.attempt_id, scope.reservation_id, reservation.record_sha256, scope.workload_sha256, scope.window_fingerprints, seal, evidence.sha256, False)
 
 
 def build_ordinary_v2_video_index(
