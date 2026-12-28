@@ -609,3 +609,179 @@ def test_strict_vs_legacy_multi_revision_inventory_digest_verification(tmp_path)
     verify_inventory_payload_digest(canonical_payload)
     strict_manifest = build_multi_source_manifest((replace(binding, inventory=canonical_payload),))
     assert len(strict_manifest.entries) == 1
+
+
+def test_read_regular_file_bytes_and_stream_sha256_enforce_boundary_guards(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    good = root / "good.json"
+    good.write_bytes(b'{"ok":true}')
+    assert source_adapter._read_regular_file_bytes(good, allowed_root=root, code_prefix="CFG") == b'{"ok":true}'
+    assert source_adapter._read_regular_file_bytes(
+        "good.json", allowed_root=root, code_prefix="CFG"
+    ) == b'{"ok":true}'
+
+    outside = tmp_path / "outside.json"
+    outside.write_bytes(b"{}")
+    with pytest.raises(ValueError, match="CFG_PATH_ESCAPE"):
+        source_adapter._read_regular_file_bytes(outside, allowed_root=root, code_prefix="CFG")
+
+    symlink_file = root / "link.json"
+    symlink_file.symlink_to(good)
+    with pytest.raises(ValueError, match="CFG_SYMLINK_REFUSED"):
+        source_adapter._read_regular_file_bytes(symlink_file, allowed_root=root, code_prefix="CFG")
+    with pytest.raises(ValueError, match="SOURCE_SYMLINK_REFUSED"):
+        source_adapter._stream_source_sha256_nofollow(symlink_file)
+
+    hardlink_file = root / "hard.json"
+    os.link(good, hardlink_file)
+    with pytest.raises(ValueError, match="CFG_HARDLINK_REFUSED"):
+        source_adapter._read_regular_file_bytes(hardlink_file, allowed_root=root, code_prefix="CFG")
+    with pytest.raises(ValueError, match="SOURCE_HARDLINK_REFUSED"):
+        source_adapter._stream_source_sha256_nofollow(hardlink_file)
+    hardlink_file.unlink()
+
+    with pytest.raises(ValueError, match="CFG_QUOTA_EXCEEDED"):
+        source_adapter._read_regular_file_bytes(good, allowed_root=root, max_bytes=4, code_prefix="CFG")
+
+    with pytest.raises(ValueError, match="CFG_MISSING"):
+        source_adapter._read_regular_file_bytes(
+            root / "absent.json", allowed_root=root, missing_error="CFG_MISSING", code_prefix="CFG"
+        )
+
+    with pytest.raises(ValueError, match="CFG_NOT_REGULAR_FILE"):
+        source_adapter._read_regular_file_bytes(root, allowed_root=tmp_path, code_prefix="CFG")
+
+    with pytest.raises(ValueError, match="SOURCE_UNREADABLE"):
+        source_adapter._stream_source_sha256_nofollow(root / "absent.bin")
+
+
+def test_save_and_load_manifest_reject_non_canonical_duplicate_keys_and_unsafe_targets(tmp_path):
+    build_multi_source_manifest = _manifest_api("build_multi_source_manifest")
+    load_multi_source_manifest = _manifest_api("load_multi_source_manifest")
+    save_multi_source_manifest = _manifest_api("save_multi_source_manifest")
+
+    binding = _binding(tmp_path, "clip.mp4", "rev_one", b"bytes")
+    manifest = build_multi_source_manifest((binding,))
+
+    out_root = tmp_path / "out"
+    out_root.mkdir()
+    other_root = tmp_path / "other"
+    other_root.mkdir()
+
+    with pytest.raises(ValueError, match="MANIFEST_OUTPUT_ROOT_MISMATCH"):
+        save_multi_source_manifest(
+            manifest,
+            out_root / "manifest.json",
+            authorized_output_root=out_root,
+            allowed_root=other_root,
+        )
+
+    existing_link = out_root / "link.json"
+    existing_link.symlink_to(other_root)
+    with pytest.raises(ValueError, match="MANIFEST_OUTPUT_SYMLINK_REFUSED"):
+        save_multi_source_manifest(manifest, existing_link, allowed_root=out_root)
+
+    dest = out_root / "manifest.json"
+    save_multi_source_manifest(manifest, dest, allowed_root=out_root)
+    # Overwriting a valid regular destination atomically succeeds.
+    save_multi_source_manifest(manifest, dest, allowed_root=out_root)
+    assert load_multi_source_manifest(dest, allowed_root=out_root) == manifest
+
+    raw_doc = json.loads(dest.read_text(encoding="utf-8"))
+    # Pretty-printed (non-canonical) JSON must be refused even with valid digest.
+    dest.write_text(json.dumps(raw_doc, indent=2, sort_keys=True), encoding="utf-8")
+    with pytest.raises(ValueError, match="manifest JSON is not canonical"):
+        load_multi_source_manifest(dest, allowed_root=out_root)
+
+    # Duplicate keys must be refused.
+    dest.write_text('{"entries":[],"entries":[]}', encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid manifest JSON"):
+        load_multi_source_manifest(dest, allowed_root=out_root)
+
+
+def test_v1_1_manifest_and_v1_occurrence_recovery_round_trip(tmp_path):
+    build_multi_source_manifest = _manifest_api("build_multi_source_manifest")
+    load_multi_source_manifest = _manifest_api("load_multi_source_manifest")
+    save_multi_source_manifest = _manifest_api("save_multi_source_manifest")
+    recover_from_payload = _manifest_api("recover_occurrence_id_from_inventory_payload")
+    recover_from_sm = _manifest_api("recover_occurrence_id_from_source_manifest")
+    resolve_ids = _manifest_api("resolve_manifest_occurrence_ids")
+    v1_1_schema = _manifest_api("MULTI_SOURCE_MANIFEST_V1_1_SCHEMA")
+
+    source = tmp_path / "clip.mp4"
+    source.write_bytes(b"v1-v11 bytes")
+    run_dir = tmp_path / "run"
+    binding = inventory_source(
+        source,
+        run_dir,
+        _policy("rev_occ"),
+        occurrence_id="occ_explicit_1",
+        expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+    )
+
+    manifest_v1 = build_multi_source_manifest((binding,))
+    assert manifest_v1.entries[0].occurrence_id is None
+    assert manifest_v1.entries[0].occurrence_identity_state == "NOT_RECORDED_IN_V1_MANIFEST"
+
+    assert recover_from_payload(manifest_v1.entries[0], binding.inventory) == "occ_explicit_1"
+    sm_path = run_dir / "source_manifest.json"
+    assert recover_from_sm(manifest_v1.entries[0], sm_path, allowed_root=run_dir) == "occ_explicit_1"
+    resolved = resolve_ids(
+        manifest_v1,
+        inventory_payloads=(binding.inventory,),
+        source_manifest_paths=(sm_path,),
+        allowed_root=run_dir,
+    )
+    assert resolved == {("rev_occ", str(source)): "occ_explicit_1"}
+
+    manifest_v1_1 = build_multi_source_manifest((binding,), schema_version=v1_1_schema)
+    assert manifest_v1_1.entries[0].occurrence_id == "occ_explicit_1"
+    assert manifest_v1_1.entries[0].occurrence_identity_state == "VERIFIED"
+    m_path = tmp_path / "manifest_v1_1.json"
+    save_multi_source_manifest(manifest_v1_1, m_path)
+    assert load_multi_source_manifest(m_path) == manifest_v1_1
+    assert resolve_ids(manifest_v1_1) == {("rev_occ", str(source)): "occ_explicit_1"}
+
+
+def test_inventory_source_rejects_multi_scope_without_revision_and_symlink_run_dir(tmp_path):
+    source = tmp_path / "clip.mp4"
+    source.write_bytes(b"bytes")
+    multi_policy = replace(_policy("rev_a"), revision_scope=("rev_a", "rev_b"))
+
+    with pytest.raises(ValueError, match="REVISION_ID_REQUIRED_FOR_MULTI_SCOPE_POLICY"):
+        inventory_source(
+            source,
+            tmp_path / "run",
+            multi_policy,
+            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+        )
+
+    with pytest.raises(ValueError, match="REVISION_OUTSIDE_POLICY_SCOPE"):
+        inventory_source(
+            source,
+            tmp_path / "run",
+            multi_policy,
+            revision_id="rev_c",
+            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+        )
+
+    with pytest.raises(ValueError, match="content digest"):
+        inventory_source(
+            source,
+            tmp_path / "run",
+            _policy("0" * 64),
+            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+        )
+
+    real_dir = tmp_path / "real_run"
+    real_dir.mkdir()
+    link_dir = tmp_path / "link_run"
+    link_dir.symlink_to(real_dir)
+    with pytest.raises(ValueError, match="RUN_DIR_SYMLINK_REFUSED"):
+        inventory_source(
+            source,
+            link_dir,
+            _policy("rev_a"),
+            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+        )
