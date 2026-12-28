@@ -321,6 +321,35 @@ def _scores_for(matrix: np.ndarray, query_vector: np.ndarray) -> np.ndarray:
     return scores.astype(np.float64)
 
 
+def _active_candidates(scores, active, top_k, fetch_metadata):
+    """Backfill missing records and finish the entire cutoff tie before ranking."""
+    remaining = np.asarray(active, dtype=bool).copy()
+    needed = top_k
+    while needed > 0 and np.any(remaining):
+        rows = _select_candidate_rows(scores, remaining, needed)
+        if not rows:
+            return
+        for candidate in _available_rows(rows, remaining, fetch_metadata(rows)):
+            needed -= 1
+            yield candidate
+
+
+def _available_rows(rows, remaining, metadata):
+    for row_id in rows:
+        remaining[row_id] = False
+        meta = metadata.get(row_id)
+        if meta is not None and meta.active:
+            yield row_id, meta
+
+
+def _rank_candidates(candidates, top_k):
+    candidates.sort(key=_sort_key)
+    return tuple(
+        replace(hit, rank=index)
+        for index, hit in enumerate(candidates[:top_k], start=1)
+    )
+
+
 def exact_top_k_indexed(
     vectors: np.ndarray,
     query: np.ndarray,
@@ -360,46 +389,25 @@ def exact_top_k_indexed(
 
     if scores is None:
         scores = _scores_for(matrix, query_vector)
-    candidates: list[SearchHit] = []
-    remaining = np.asarray(active, dtype=bool).copy()
-    while np.any(remaining):
-        needed = top_k - len(candidates)
-        candidate_rows = _select_candidate_rows(scores, remaining, needed)
-        if not candidate_rows:
-            break
-        metadata = fetch_metadata(candidate_rows)
-        for row_id in candidate_rows:
-            remaining[row_id] = False
-            meta = metadata.get(row_id)
-            if meta is None or not meta.active:
-                # Unknown or inactive metadata cannot consume a result slot.
-                continue
-            candidates.append(
-                SearchHit(
-                    query="",
-                    rank=0,
-                    score=float(scores[row_id]),
-                    row_id=row_id,
-                    source_path=meta.source_path,
-                    source_sha256=meta.source_sha256,
-                    pts=meta.pts,
-                    timebase_num=meta.timebase_num,
-                    timebase_den=meta.timebase_den,
-                    timestamp_human=meta.timestamp_human,
-                    thumbnail_path=meta.thumbnail_path,
-                    thumbnail_status=meta.thumbnail_status,
-                    stream_index=meta.stream_index,
-                )
-            )
-        if len(candidates) >= top_k:
-            break
-
-    candidates.sort(key=_sort_key)
-    ordered = candidates[:top_k]
-    return tuple(
-        replace(hit, rank=index)
-        for index, hit in enumerate(ordered, start=1)
-    )
+    candidates = [
+        SearchHit(
+            query="",
+            rank=0,
+            score=float(scores[row_id]),
+            row_id=row_id,
+            source_path=meta.source_path,
+            source_sha256=meta.source_sha256,
+            pts=meta.pts,
+            timebase_num=meta.timebase_num,
+            timebase_den=meta.timebase_den,
+            timestamp_human=meta.timestamp_human,
+            thumbnail_path=meta.thumbnail_path,
+            thumbnail_status=meta.thumbnail_status,
+            stream_index=meta.stream_index,
+        )
+        for row_id, meta in _active_candidates(scores, active, top_k, fetch_metadata)
+    ]
+    return _rank_candidates(candidates, top_k)
 
 
 def _select_candidate_rows(
@@ -451,17 +459,7 @@ _ROW_METADATA_SQL = (
 )
 
 
-def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
-    """Build one SampleMeta, including the on-disk thumbnail presence check."""
-    stream_index = row["stream_index"]
-    source_stream_index = row["source_stream_index"]
-    if (
-        type(stream_index) is not int
-        or stream_index < 0
-        or type(source_stream_index) is not int
-        or source_stream_index != stream_index
-    ):
-        raise ValueError("SAMPLE_SOURCE_STREAM_MISMATCH")
+def _single_source_path(row: sqlite3.Row) -> str:
     source_location_count = row["source_location_count"]
     if type(source_location_count) is not int:
         raise ValueError("SOURCE_LOCATION_COUNT_INVALID")
@@ -472,6 +470,13 @@ def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
     source_path = row["source_path"]
     if not isinstance(source_path, str) or not source_path:
         raise ValueError("SOURCE_LOCATION_MISSING")
+    return source_path
+
+
+def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
+    """Build one SampleMeta, including the on-disk thumbnail presence check."""
+    stream_index = _source_stream_index(row)
+    source_path = _single_source_path(row)
     relpath = row["thumbnail_relpath"]
     thumbnail = generation.root / relpath if relpath else None
     status = (
@@ -1131,6 +1136,10 @@ def _validate_timebase_components(sample, source):
         raise ValueError("SAMPLE_SOURCE_TIMEBASE_MISMATCH")
 
 
+def _valid_location(location: object) -> bool:
+    return isinstance(location, str) and bool(location) and "\x00" not in location
+
+
 def _located_sample_meta_from_row(
     generation: GenerationPaths,
     row: sqlite3.Row,
@@ -1152,10 +1161,7 @@ def _located_sample_meta_from_row(
         raise ValueError("SAMPLE_SOURCE_OBJECT_MISMATCH")
 
     registered_locations = locations_by_sha.get(source_sha256, ())
-    if (
-        not registered_locations
-        or any(not isinstance(loc, str) or not loc or "\x00" in loc for loc in registered_locations)
-    ):
+    if not registered_locations or not all(map(_valid_location, registered_locations)):
         raise ValueError("SOURCE_LOCATION_MISSING")
 
     thumbnail_path, thumbnail_status = _validate_thumbnail_relpath(
@@ -1174,6 +1180,46 @@ def _located_sample_meta_from_row(
         thumbnail_status=thumbnail_status,
         stream_index=stream_index,
     )
+
+
+def _read_located_rows(conn, wanted, committed_rows):
+    rows: list[sqlite3.Row] = []
+    chunk_size = 500
+    for offset in range(0, len(wanted), chunk_size):
+        batch = wanted[offset : offset + chunk_size]
+        placeholders = ",".join("?" * len(batch))
+        rows.extend(
+            conn.execute(
+                _ROW_METADATA_WITH_LOCATIONS_SQL.format(placeholders=placeholders),
+                (committed_rows, *batch),
+            ).fetchall()
+        )
+    return rows
+
+
+def _locations_by_digest(conn, rows):
+    chunk_size = 500
+    shas = sorted({str(row["source_sha256"]) for row in rows if isinstance(row["source_sha256"], str)})
+    grouped: dict[str, list[str]] = {sha: [] for sha in shas}
+    for offset in range(0, len(shas), chunk_size):
+        sha_batch = shas[offset : offset + chunk_size]
+        placeholders = ",".join("?" * len(sha_batch))
+        loc_rows = conn.execute(
+            f"SELECT source_sha256, path FROM source_locations "
+            f"WHERE source_sha256 IN ({placeholders}) "
+            f"ORDER BY source_sha256, path COLLATE BINARY",
+            tuple(sha_batch),
+        ).fetchall()
+        for loc_row in loc_rows:
+            sha = str(loc_row["source_sha256"])
+            path_val = loc_row["path"]
+            if isinstance(path_val, str):
+                grouped.setdefault(sha, []).append(path_val)
+
+    return {
+        sha: tuple(sorted(paths, key=lambda p: p.encode("utf-8")))
+        for sha, paths in grouped.items()
+    }
 
 
 def fetch_located_sample_metadata(
@@ -1203,39 +1249,8 @@ def fetch_located_sample_metadata(
             conn.execute("BEGIN")
             in_tx = True
 
-        rows: list[sqlite3.Row] = []
-        chunk_size = 500
-        for offset in range(0, len(wanted), chunk_size):
-            batch = wanted[offset : offset + chunk_size]
-            placeholders = ",".join("?" * len(batch))
-            rows.extend(
-                conn.execute(
-                    _ROW_METADATA_WITH_LOCATIONS_SQL.format(placeholders=placeholders),
-                    (committed_rows, *batch),
-                ).fetchall()
-            )
-
-        shas = sorted({str(row["source_sha256"]) for row in rows if isinstance(row["source_sha256"], str)})
-        grouped: dict[str, list[str]] = {sha: [] for sha in shas}
-        for offset in range(0, len(shas), chunk_size):
-            sha_batch = shas[offset : offset + chunk_size]
-            placeholders = ",".join("?" * len(sha_batch))
-            loc_rows = conn.execute(
-                f"SELECT source_sha256, path FROM source_locations "
-                f"WHERE source_sha256 IN ({placeholders}) "
-                f"ORDER BY source_sha256, path COLLATE BINARY",
-                tuple(sha_batch),
-            ).fetchall()
-            for loc_row in loc_rows:
-                sha = str(loc_row["source_sha256"])
-                path_val = loc_row["path"]
-                if isinstance(path_val, str):
-                    grouped.setdefault(sha, []).append(path_val)
-
-        locations_by_sha = {
-            sha: tuple(sorted(paths, key=lambda p: p.encode("utf-8")))
-            for sha, paths in grouped.items()
-        }
+        rows = _read_located_rows(conn, wanted, committed_rows)
+        locations_by_sha = _locations_by_digest(conn, rows)
         return {
             int(row["row_id"]): _located_sample_meta_from_row(
                 generation, row, committed_rows, locations_by_sha
@@ -1438,46 +1453,26 @@ def _exact_top_k_located_indexed(
 
     if scores is None:
         scores = _scores_for(matrix, query_vector)
-    candidates: list[LocatedSearchHit] = []
-    remaining = np.asarray(active, dtype=bool).copy()
-    while np.any(remaining):
-        needed = top_k - len(candidates)
-        candidate_rows = _select_candidate_rows(scores, remaining, needed)
-        if not candidate_rows:
-            break
-        metadata = fetch_metadata(candidate_rows)
-        for row_id in candidate_rows:
-            remaining[row_id] = False
-            meta = metadata.get(row_id)
-            if meta is None or not meta.active:
-                continue
-            candidates.append(
-                LocatedSearchHit(
-                    query="",
-                    rank=0,
-                    score=float(scores[row_id]),
-                    row_id=row_id,
-                    source_path=meta.source_path,
-                    registered_locations=meta.registered_locations,
-                    source_sha256=meta.source_sha256,
-                    pts=meta.pts,
-                    timebase_num=meta.timebase_num,
-                    timebase_den=meta.timebase_den,
-                    timestamp_human=meta.timestamp_human,
-                    thumbnail_path=meta.thumbnail_path,
-                    thumbnail_status=meta.thumbnail_status,
-                    stream_index=meta.stream_index,
-                )
-            )
-        if len(candidates) >= top_k:
-            break
-
-    candidates.sort(key=_sort_key)  # type: ignore[arg-type]
-    ordered = candidates[:top_k]
-    return tuple(
-        replace(hit, rank=index)
-        for index, hit in enumerate(ordered, start=1)
-    )
+    candidates = [
+        LocatedSearchHit(
+            query="",
+            rank=0,
+            score=float(scores[row_id]),
+            row_id=row_id,
+            source_path=meta.source_path,
+            registered_locations=meta.registered_locations,
+            source_sha256=meta.source_sha256,
+            pts=meta.pts,
+            timebase_num=meta.timebase_num,
+            timebase_den=meta.timebase_den,
+            timestamp_human=meta.timestamp_human,
+            thumbnail_path=meta.thumbnail_path,
+            thumbnail_status=meta.thumbnail_status,
+            stream_index=meta.stream_index,
+        )
+        for row_id, meta in _active_candidates(scores, active, top_k, fetch_metadata)
+    ]
+    return _rank_candidates(candidates, top_k)
 
 
 def _prepare_located_queries(texts: Sequence[str], direct_query_vectors: np.ndarray | None, live_spec: GenerationSpec):
