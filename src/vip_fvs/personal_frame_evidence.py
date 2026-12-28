@@ -271,13 +271,32 @@ def _matching_window_bindings(
     return matched
 
 
-def _candidates_from_indexed_coverage(
+def _indexed_coverage_key(
     cached_generation: Any,
     selector: _SourceSelector,
+) -> tuple[str, str] | None:
+    if cached_generation is None:
+        return None
+    if selector.window_fingerprint is None or selector.source_ref is None:
+        return None
+    return (selector.window_fingerprint, selector.source_ref)
+
+
+def _entries_by_key_for(
+    snapshot: Any,
+    cached_generation: Any,
+) -> dict[tuple[str, str], Any]:
+    if cached_generation is not None:
+        return cached_generation.entries_by_key
+    return {(e.occurrence_id, e.source_revision_id): e for e in snapshot.entries}
+
+
+def _candidates_from_indexed_coverage(
+    cached_generation: Any,
+    indexed_key: tuple[str, str],
+    selector: _SourceSelector,
 ) -> list[_MatchedWindowCandidate]:
-    matches = cached_generation.coverage_by_key.get(
-        (selector.window_fingerprint, selector.source_ref), ()
-    )
+    matches = cached_generation.coverage_by_key.get(indexed_key, ())
     candidates: list[_MatchedWindowCandidate] = []
     for _row_idx, window, binding in matches:
         entry = _binding_entry_if_matched(binding, cached_generation.entries_by_key, selector)
@@ -293,17 +312,10 @@ def _collect_matching_windows(
     selector: _SourceSelector,
     cached_generation: Any = None,
 ) -> list[_MatchedWindowCandidate]:
-    if (
-        cached_generation is not None
-        and selector.window_fingerprint is not None
-        and selector.source_ref is not None
-    ):
-        return _candidates_from_indexed_coverage(cached_generation, selector)
-    entries_by_key = (
-        cached_generation.entries_by_key
-        if cached_generation is not None
-        else {(e.occurrence_id, e.source_revision_id): e for e in snapshot.entries}
-    )
+    indexed_key = _indexed_coverage_key(cached_generation, selector)
+    if indexed_key is not None:
+        return _candidates_from_indexed_coverage(cached_generation, indexed_key, selector)
+    entries_by_key = _entries_by_key_for(snapshot, cached_generation)
     candidates: list[_MatchedWindowCandidate] = []
     for window in identity.expected_coverage:
         if (

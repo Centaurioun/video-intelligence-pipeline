@@ -31,6 +31,25 @@ def _validate_non_synthetic(identity: object) -> None:
         validate_identity(identity)
 
 
+def _add_window_coverage(
+    buckets: dict[tuple[str, str], list[tuple[int, dict[str, Any], dict[str, Any]]]],
+    row_idx: int,
+    window: dict[str, Any],
+) -> None:
+    wf = window["window_fingerprint"]
+    for binding in window["occurrence_bindings"]:
+        buckets.setdefault((wf, binding["occurrence_id"]), []).append((row_idx, window, binding))
+
+
+def _build_coverage_index(
+    expected_coverage: Any,
+) -> dict[tuple[str, str], tuple[tuple[int, dict[str, Any], dict[str, Any]], ...]]:
+    buckets: dict[tuple[str, str], list[tuple[int, dict[str, Any], dict[str, Any]]]] = {}
+    for row_idx, window in enumerate(expected_coverage):
+        _add_window_coverage(buckets, row_idx, window)
+    return {key: tuple(items) for key, items in buckets.items()}
+
+
 def build_cached_generation(
     manifest: Any,
     identity: Any,
@@ -41,18 +60,12 @@ def build_cached_generation(
     entries_by_key = {
         (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
     }
-    buckets: dict[tuple[str, str], list[tuple[int, dict[str, Any], dict[str, Any]]]] = {}
-    for row_idx, window in enumerate(identity.expected_coverage):
-        wf = window["window_fingerprint"]
-        for binding in window["occurrence_bindings"]:
-            buckets.setdefault((wf, binding["occurrence_id"]), []).append((row_idx, window, binding))
-    coverage_by_key = {key: tuple(items) for key, items in buckets.items()}
     return CachedGeneration(
         manifest=manifest,
         identity=identity,
         snapshot=snapshot,
         entries_by_key=entries_by_key,
-        coverage_by_key=coverage_by_key,
+        coverage_by_key=_build_coverage_index(identity.expected_coverage),
         record_token=record_token,
     )
 
@@ -97,6 +110,19 @@ class PersonalRequestContext:
         return cached
 
 
+def _require_nonempty_str(value: object) -> str:
+    if type(value) is not str or not value:
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    return value
+
+
+def _require_int_field(hit: dict[str, Any], key: str) -> int:
+    value = hit[key]
+    if type(value) is not int:
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    return value
+
+
 def _validate_hit_identity_fields(hit: dict[str, Any]) -> tuple[str, str, str, str]:
     required = {
         "library_id", "generation", "occurrence_id", "window_fingerprint",
@@ -104,23 +130,28 @@ def _validate_hit_identity_fields(hit: dict[str, Any]) -> tuple[str, str, str, s
     }
     if not required.issubset(hit):
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    values = tuple(hit[k] for k in ("library_id", "generation", "occurrence_id", "window_fingerprint"))
-    if any(type(v) is not str or not v for v in values):
+    return (
+        _require_nonempty_str(hit["library_id"]),
+        _require_nonempty_str(hit["generation"]),
+        _require_nonempty_str(hit["occurrence_id"]),
+        _require_nonempty_str(hit["window_fingerprint"]),
+    )
+
+
+def _validate_timebase(num: int, den: int) -> None:
+    if num <= 0 or den <= 0:
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    return values  # type: ignore[return-value]
+    if math.gcd(num, den) != 1:
+        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
 
 
 def _validate_hit_timing(hit: dict[str, Any]) -> None:
-    keys = ("start_pts", "end_pts_exclusive", "timebase_num", "timebase_den")
-    if any(type(hit[k]) is not int for k in keys):
-        raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    tb_ok = (
-        hit["timebase_num"] > 0
-        and hit["timebase_den"] > 0
-        and math.gcd(hit["timebase_num"], hit["timebase_den"]) == 1
-        and hit["end_pts_exclusive"] > hit["start_pts"]
-    )
-    if not tb_ok:
+    start_pts = _require_int_field(hit, "start_pts")
+    end_pts = _require_int_field(hit, "end_pts_exclusive")
+    tb_num = _require_int_field(hit, "timebase_num")
+    tb_den = _require_int_field(hit, "timebase_den")
+    _validate_timebase(tb_num, tb_den)
+    if end_pts <= start_pts:
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
 
 
@@ -133,24 +164,35 @@ def _validate_hit_timing_and_score(hit: dict[str, Any]) -> float:
 
 
 def _validate_query_text(raw_query: object, max_chars: int) -> str:
-    if type(raw_query) is not str or not raw_query.strip() or "\x00" in raw_query:
+    text = _require_nonempty_str(raw_query)
+    if "\x00" in text:
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    original_query = raw_query.strip()
-    if len(original_query) > max_chars:
+    original_query = text.strip()
+    if not 1 <= len(original_query) <= max_chars:
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
     return original_query
 
 
-def _validate_hit_query_metadata(hit: dict[str, Any]) -> tuple[str, int, str]:
-    from .collections import _EVIDENCE_CLASSES, MAX_WINDOW_QUERY_CHARS
-
-    original_query = _validate_query_text(hit.get("query"), MAX_WINDOW_QUERY_CHARS)
-    rank_raw = hit.get("rank")
+def _validate_rank(rank_raw: object) -> int:
     if type(rank_raw) is not int or not 1 <= rank_raw <= (1 << 63) - 1:
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-    evidence_class = hit.get("evidence_class")
+    return rank_raw
+
+
+def _validate_evidence_class(evidence_class: object) -> str:
+    from .collections import _EVIDENCE_CLASSES
+
     if type(evidence_class) is not str or evidence_class not in _EVIDENCE_CLASSES:
         raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
+    return evidence_class
+
+
+def _validate_hit_query_metadata(hit: dict[str, Any]) -> tuple[str, int, str]:
+    from .collections import MAX_WINDOW_QUERY_CHARS
+
+    original_query = _validate_query_text(hit.get("query"), MAX_WINDOW_QUERY_CHARS)
+    rank_raw = _validate_rank(hit.get("rank"))
+    evidence_class = _validate_evidence_class(hit.get("evidence_class"))
     return original_query, rank_raw, evidence_class
 
 
