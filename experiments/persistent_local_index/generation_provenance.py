@@ -538,15 +538,17 @@ def _load_verified_attestation_json(
     return att
 
 
+def _require_nonempty_str(value: object, error_code: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(error_code)
+    return value
+
+
 def _validate_attestation_evidence(att: Mapping[str, object], generation_id: str) -> None:
-    reviewer = att["reviewer_identity"]
-    finding = att["finding"]
-    valid_strings = (
-        isinstance(reviewer, str) and bool(reviewer.strip())
-        and isinstance(finding, str) and bool(finding.strip())
-    )
-    if att["attestation_contract_version"] != 1 or not valid_strings:
+    if att["attestation_contract_version"] != 1:
         raise ValueError("ATTESTATION_REVIEW_EVIDENCE_INVALID")
+    _require_nonempty_str(att["reviewer_identity"], "ATTESTATION_REVIEW_EVIDENCE_INVALID")
+    finding = _require_nonempty_str(att["finding"], "ATTESTATION_REVIEW_EVIDENCE_INVALID")
     if not _is_approved_finding(finding):
         raise ValueError("ATTESTATION_FINDING_NOT_APPROVED")
     if att["generation_id"] != generation_id:
