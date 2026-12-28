@@ -18,6 +18,7 @@ from gate1.artifacts import (
 )
 from gate1.canonical_json import canonical_jsonl
 from gate1.contracts.validator import ContractError, validate_comparison
+from gate1.ranking import NORMALIZATION_TOLERANCE
 
 
 class VerificationError(ValueError):
@@ -309,7 +310,7 @@ def _verify_records(c: Mapping[str, Any]) -> None:
             v = p["vector"]
             _need(isinstance(v, list) and len(v) > 0 and all(type(x) in (int, float) and math.isfinite(x) for x in v),
                   "vector must contain finite numeric values")
-            _need(abs(math.sqrt(sum(x*x for x in v)) - 1.0) <= 1e-9, "vector is not normalized")
+            _need(abs(math.sqrt(sum(x*x for x in v)) - 1.0) <= NORMALIZATION_TOLERANCE, "vector is not normalized")
     _need(set(q_by_arm[contract["arm_ids"][0]]) == set(q_by_arm[contract["arm_ids"][1]]),
           "query identities differ across arms")
     _need(set(c_by_arm[contract["arm_ids"][0]]) == set(c_by_arm[contract["arm_ids"][1]]),

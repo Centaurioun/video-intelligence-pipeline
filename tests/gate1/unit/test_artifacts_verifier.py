@@ -1,3 +1,6 @@
+import math
+import struct
+
 import pytest
 
 from gate1.artifacts import (
@@ -456,4 +459,58 @@ def test_embedding_consumed_coverage_must_match_single_retained_input(coverage):
     candidate = _valid_synthetic_candidate()
     candidate["embedding_results.jsonl"][0]["envelope"]["consumed_coverage"] = coverage
     with pytest.raises(VerificationError, match="consumed coverage"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def _f32(value: float) -> float:
+    return struct.unpack("f", struct.pack("f", value))[0]
+
+
+def _float32_unit_vector(dim: int, offset: float = 0.0) -> list[float]:
+    raw = [_f32(math.sin((i + 1) * 0.37 + offset) + 0.5) for i in range(dim)]
+    sq_sum = 0.0
+    for value in raw:
+        sq_sum = _f32(sq_sum + _f32(value * value))
+    norm = _f32(math.sqrt(sq_sum))
+    return [_f32(value / norm) for value in raw]
+
+
+@pytest.mark.parametrize("dim", [768, 1152])
+def test_verifier_accepts_float32_normalized_high_dim_vectors(dim):
+    from gate1.ranking import NORMALIZATION_TOLERANCE
+    from gate1.verify import _independent_rankings, verify_artifact_set
+
+    vectors = {
+        "query": _float32_unit_vector(dim, offset=0.0),
+        "candidate": _float32_unit_vector(dim, offset=1.0),
+    }
+    norm = math.sqrt(sum(value * value for value in vectors["query"]))
+    assert 1e-9 < abs(norm - 1.0) <= NORMALIZATION_TOLERANCE
+
+    candidate = _valid_synthetic_candidate()
+    for row in candidate["embedding_results.jsonl"]:
+        row["payload"]["vector"] = vectors[row["payload"]["kind"]]
+    candidate["ranked_candidates.jsonl"] = _independent_rankings(candidate)
+
+    verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+@pytest.mark.parametrize(
+    "bad_vector",
+    [
+        [],
+        [0.0, 0.0],
+        [float("nan"), 1.0],
+        [float("inf"), 0.0],
+        [1.0 + 2e-4, 0.0],
+        [1.0 - 2e-4, 0.0],
+    ],
+)
+def test_verifier_rejects_invalid_and_out_of_tolerance_vectors(bad_vector):
+    from gate1.verify import VerificationError, verify_artifact_set
+
+    candidate = _valid_synthetic_candidate()
+    candidate["embedding_results.jsonl"][0]["payload"]["vector"] = bad_vector
+
+    with pytest.raises(VerificationError):
         verify_artifact_set(candidate, mode="SYNTHETIC")

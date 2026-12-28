@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 from gate1.contracts.types import EmbeddingRecord, RankedCandidate
 
-NORMALIZATION_TOLERANCE = 1e-9
+NORMALIZATION_TOLERANCE = 1e-4
 _FAILED_PROVIDER_STATES = frozenset({"FAILED", "PARTIAL"})
 
 
