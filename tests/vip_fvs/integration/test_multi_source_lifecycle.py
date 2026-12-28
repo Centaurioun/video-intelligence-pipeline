@@ -503,3 +503,20 @@ def test_opt_in_reconciliation_rechecks_batch_after_generation_spec_before_remov
 
     assert calls == ["spec"]
     assert not (tmp_path / "index").exists()
+
+
+def test_removal_result_failure_does_not_interrupt_other_locations():
+    class UnreadableResult:
+        @property
+        def removed(self):
+            raise RuntimeError("unavailable")
+
+    old = manifest("a", entry("A", "old"), entry("B", "other"))
+    new = manifest("b", entry("C", "new"))
+    result = reconcile_multi_source_manifests(
+        old, new, index_entry=lambda _: "INDEXED",
+        remove_location=lambda locator: UnreadableResult() if locator == "A" else None,
+        generation_id="g", space_id="s",
+    )
+    removed = {item.locator: item.disposition for item in result.dispositions if item.kind == "REMOVED"}
+    assert removed == {"A": "FAILED:RuntimeError:unavailable", "B": "REMOVED"}

@@ -221,9 +221,9 @@ def _remove_single_location(
 ) -> OperationDisposition:
     try:
         detail = remove_location(op.locator)
+        disposition = "ALREADY_ABSENT" if getattr(detail, "removed", None) is False else "REMOVED"
     except Exception as exc:
         return OperationDisposition(op.locator, op.kind, f"FAILED:{type(exc).__name__}:{exc}")
-    disposition = "ALREADY_ABSENT" if getattr(detail, "removed", None) is False else "REMOVED"
     return OperationDisposition(op.locator, op.kind, disposition)
 
 
@@ -297,6 +297,24 @@ def reconcile_multi_source_manifests(
     )
 
 
+def _single_entry_manifest(entry: Any, current: Any):
+    from .source_adapter import MultiSourceManifest
+
+    # The C02 API consumes a closed manifest snapshot. Preserve the exact
+    # entry, and use a deterministic digest for this one-operation view.
+    body = {
+        "locator": str(entry.source_path),
+        "revision_id": entry.revision_id,
+        "source_sha256": entry.source_sha256,
+    }
+    digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return MultiSourceManifest(
+        (entry,),
+        digest,
+        schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
+    )
+
+
 def reconcile_multi_source_index(
     previous: Any,
     current: Any,
@@ -318,7 +336,6 @@ def reconcile_multi_source_index(
         _ValidatedRecoveryContext,
         index_multi_source_manifest,
     )
-    from .source_adapter import MultiSourceManifest
 
     opted_in = synthetic_attestations is not None or synthetic_authorizations is not None
     if opted_in:
@@ -348,19 +365,7 @@ def reconcile_multi_source_index(
         _preflight_source_bytes(current.entries, authorize_source)
 
     def index_entry(entry: Any) -> Any:
-        # The C02 API consumes a closed manifest snapshot. Preserve the exact
-        # entry, and use a deterministic digest for this one-operation view.
-        body = {
-            "locator": str(entry.source_path),
-            "revision_id": entry.revision_id,
-            "source_sha256": entry.source_sha256,
-        }
-        digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        one = MultiSourceManifest(
-            (entry,),
-            digest,
-            schema_version=getattr(current, "schema_version", "vip_fvs.multi_source_manifest.v1"),
-        )
+        one = _single_entry_manifest(entry, current)
         outcome = index_multi_source_manifest(
             one, index_root=Path(index_root), engine=engine,
             semantic_space=semantic_space, image_embedder=image_embedder,
