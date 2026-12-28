@@ -69,15 +69,26 @@ struct MCPWorkspacePanel: View {
         .task(id: revision) { await refresh() }
     }
 
+    private func permissionRow(_ title: String, value: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(value).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(value))
+    }
+
     @ViewBuilder private var profileDetails: some View {
-        LabeledContent("Local launcher", value: launcherFound ? "Executable found" : "Unavailable")
+        permissionRow("Local launcher", value: launcherFound ? "Executable found" : "Unavailable")
         if let profile {
             GroupBox {
                 VStack(spacing: 12) {
-                    LabeledContent("Listed libraries", value: String(Set(profile.libraries).count))
-                    LabeledContent("Frame previews", value: profile.frames ? "Allowed" : "Off")
-                    LabeledContent("Relative paths", value: profile.paths ? "Allowed" : "Off")
-                    LabeledContent("Playback authorizations", value: String(Set(profile.playback_library_ids).count))
+                    permissionRow("Listed libraries", value: String(Set(profile.libraries).count))
+                    permissionRow("Frame previews", value: profile.frames ? "Allowed" : "Off")
+                    permissionRow("Relative paths", value: profile.paths ? "Allowed" : "Off")
+                    permissionRow("Playback authorizations", value: String(Set(profile.playback_library_ids).count))
                 }.padding(12)
                 .accessibilityElement(children: .contain)
             } label: {
@@ -92,7 +103,7 @@ struct MCPWorkspacePanel: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(libraries) { library in
-                    LabeledContent(library.name, value: profile.summary(for: library.id))
+                    permissionRow(library.name, value: profile.summary(for: library.id))
                 }
                 Text("Managed folders may also be available. A live client request confirms access.")
                     .font(.caption).foregroundStyle(.secondary)
