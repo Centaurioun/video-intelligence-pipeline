@@ -155,19 +155,31 @@ def _require_keys(value: Mapping[str, Any], required: set[str], name: str) -> No
         raise ValueError(f"{name} keys mismatch (missing={missing}, extra={extra})")
 
 
+def _expected_source_keys(version: str, source: Mapping[str, Any]) -> set[str]:
+    base = set(_BASE_SECTION_KEYS["source"])
+    if version == V3_SCHEMA_VERSION:
+        return base | {"source_locator", "snapshot"}
+    if version != V4_SCHEMA_VERSION:
+        return base
+    has_snapshot = "snapshot" in source
+    has_locator = "source_locator" in source
+    if has_snapshot:
+        return base | {"source_locator", "snapshot"}
+    if has_locator:
+        raise ValueError("v4 source snapshot identity must be complete")
+    return base
+
+
 def _expected_section_keys(version: str, source: Mapping[str, Any]) -> dict[str, set[str]]:
     # Keep the schema closed even when jsonschema is not installed in the tiny
     # runtime used for this package.  Nested values are checked by the checked-in
     # schema's exact key sets and the invariants below.
+    if version not in _ALL_SCHEMA_VERSIONS:
+        raise ValueError("unsupported ReviewBundle schema version")
     expected = {name: set(keys) for name, keys in _BASE_SECTION_KEYS.items()}
     if version in _V2_PLUS_VERSIONS:
         expected["refinement"] = expected["refinement"] | {"request_identity"}
-    if version == V3_SCHEMA_VERSION or (version == V4_SCHEMA_VERSION and "snapshot" in source):
-        expected["source"] = expected["source"] | {"source_locator", "snapshot"}
-    elif version == V4_SCHEMA_VERSION and ("snapshot" in source or "source_locator" in source):
-        raise ValueError("v4 source snapshot identity must be complete")
-    elif version not in _ALL_SCHEMA_VERSIONS:
-        raise ValueError("unsupported ReviewBundle schema version")
+    expected["source"] = _expected_source_keys(version, source)
     return expected
 
 
@@ -223,22 +235,14 @@ def _validate_point_location(raw_location: Any) -> Mapping[str, Any]:
     return point_timebase
 
 
-def _validate_v4_point_provenance(payload: Mapping[str, Any]) -> None:
-    candidate = payload["candidate"]
-    if candidate["semantic_interval"] is not None:
-        raise ValueError("v4 POINT candidate semantic_interval must be null")
-    provenance = _object(payload["candidate_provenance"], "candidate_provenance")
-    _require_keys(provenance, _V4_PROVENANCE_KEYS, "candidate_provenance")
-    if provenance["schema_id"] != "vip_fvs.candidate_provenance.point.v1" or provenance["location_kind"] != "POINT":
-        raise ValueError("candidate_provenance must identify the closed POINT schema")
-    point_timebase = _validate_point_location(provenance["location"])
-    for name in ("schema_id", "candidate_assertion_ref", "source_revision_id", "generation_id", "model_id", "index_generation_id"):
-        _id(provenance[name], f"candidate_provenance.{name}")
-    for name in ("candidate_digest", "source_sha256", "query_digest"):
-        _digest(provenance[name], f"candidate_provenance.{name}")
-    _integer(provenance["stream_index"], "candidate_provenance.stream_index")
+def _match_v4_point_provenance(
+    provenance: Mapping[str, Any],
+    point_timebase: Mapping[str, Any],
+    payload: Mapping[str, Any],
+) -> None:
     if provenance["evidence_class"] != "MATCHED" or provenance["binding_eligible"] is not False:
         raise ValueError("candidate provenance must remain non-binding MATCHED evidence")
+    candidate = payload["candidate"]
     source = payload["source"]
     generation = payload["generation"]
     actual = (
@@ -269,25 +273,29 @@ def _validate_v4_point_provenance(payload: Mapping[str, Any]) -> None:
         raise ValueError("candidate POINT provenance identity does not match bundle")
 
 
-def _validate_refinement_and_presentation(payload: Mapping[str, Any], *, version: str) -> None:
-    refinement = payload["refinement"]
-    _id(refinement["refinement_id"], "refinement.refinement_id")
-    _id(refinement["source_revision_id"], "refinement.source_revision_id")
-    _integer(refinement["selected_stream_index"], "refinement.selected_stream_index")
-    _interval(refinement["source_pts_interval"], "refinement.source_pts_interval", pts=True)
-    _timebase(refinement["timebase"], "refinement.timebase")
-    _id(refinement["attempt_id"], "refinement.attempt_id")
-    _id(refinement["evidence_artifact_ref"], "refinement.evidence_artifact_ref")
-    _digest(refinement["evidence_digest"], "refinement.evidence_digest")
-    if version in _V2_PLUS_VERSIONS:
-        _validate_request_identity(refinement["request_identity"], payload)
+def _validate_v4_point_provenance(payload: Mapping[str, Any]) -> None:
+    if payload["candidate"]["semantic_interval"] is not None:
+        raise ValueError("v4 POINT candidate semantic_interval must be null")
+    provenance = _object(payload["candidate_provenance"], "candidate_provenance")
+    _require_keys(provenance, _V4_PROVENANCE_KEYS, "candidate_provenance")
+    if (provenance["schema_id"], provenance["location_kind"]) != ("vip_fvs.candidate_provenance.point.v1", "POINT"):
+        raise ValueError("candidate_provenance must identify the closed POINT schema")
+    point_timebase = _validate_point_location(provenance["location"])
+    for name in ("schema_id", "candidate_assertion_ref", "source_revision_id", "generation_id", "model_id", "index_generation_id"):
+        _id(provenance[name], f"candidate_provenance.{name}")
+    for name in ("candidate_digest", "source_sha256", "query_digest"):
+        _digest(provenance[name], f"candidate_provenance.{name}")
+    _integer(provenance["stream_index"], "candidate_provenance.stream_index")
+    _match_v4_point_provenance(provenance, point_timebase, payload)
 
+
+def _validate_presentation_and_invariants(payload: Mapping[str, Any], refinement: Mapping[str, Any]) -> None:
     presentation = payload["presentation"]
     _number(presentation["start_seconds"], "presentation.start_seconds")
     _number(presentation["end_seconds"], "presentation.end_seconds")
     if payload["candidate"]["evidence_class"] != "MATCHED" or payload["candidate"]["binding_eligible"] is not False:
         raise ValueError("candidate must remain non-binding MATCHED evidence")
-    if refinement["status"] != "MEASURED" or refinement["evidence_class"] != "MEASURED":
+    if (refinement["status"], refinement["evidence_class"]) != ("MEASURED", "MEASURED"):
         raise ValueError("refinement must be MEASURED")
     if presentation["display_only"] is not True:
         raise ValueError("presentation is display-only")
@@ -307,6 +315,21 @@ def _validate_refinement_and_presentation(payload: Mapping[str, Any], *, version
     )
     if actual != expected:
         raise ValueError("refinement source identity must match source and generation")
+
+
+def _validate_refinement_and_presentation(payload: Mapping[str, Any], *, version: str) -> None:
+    refinement = payload["refinement"]
+    _id(refinement["refinement_id"], "refinement.refinement_id")
+    _id(refinement["source_revision_id"], "refinement.source_revision_id")
+    _integer(refinement["selected_stream_index"], "refinement.selected_stream_index")
+    _interval(refinement["source_pts_interval"], "refinement.source_pts_interval", pts=True)
+    _timebase(refinement["timebase"], "refinement.timebase")
+    _id(refinement["attempt_id"], "refinement.attempt_id")
+    _id(refinement["evidence_artifact_ref"], "refinement.evidence_artifact_ref")
+    _digest(refinement["evidence_digest"], "refinement.evidence_digest")
+    if version in _V2_PLUS_VERSIONS:
+        _validate_request_identity(refinement["request_identity"], payload)
+    _validate_presentation_and_invariants(payload, refinement)
 
 
 def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VERSION) -> None:
