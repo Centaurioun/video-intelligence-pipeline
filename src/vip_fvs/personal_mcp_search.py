@@ -213,7 +213,10 @@ def mcp_search(service, scope, search, arguments):
     context = _search_context(service, authorized_ids, client_id, request)
     decoded = decode_and_validate_cursor(request.cursor, context) if request.cursor is not None else None
     offset = decoded.offset if decoded is not None else 0
-    options = dict(request.options, offset=offset) if offset > 0 else request.options
+    options = dict(request.options, offset=offset) if offset > 0 else dict(request.options)
+    req_ctx = getattr(service, "_request_context", None)
+    if req_ctx is not None:
+        options["request_context"] = req_ctx
     if service.client is None:
         return {"status": "ERROR", "error_code": "LIBRARY_MODEL_UNAVAILABLE", "hits": []}
     try:

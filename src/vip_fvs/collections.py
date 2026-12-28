@@ -362,6 +362,29 @@ class CollectionStore:
             if cursor.rowcount != 1:
                 raise ValueError("COLLECTION_SELECTION_NOT_FOUND")
 
+    def _insert_verified_window_reference(
+        self, key: str, reference: VerifiedWindowReference,
+    ) -> SavedWindowReference:
+        _validate_window_reference_fields(reference.hit_key, reference.original_query,
+                                          reference.original_rank, reference.score,
+                                          reference.evidence_class)
+        selection_id, created_at = str(uuid4()), _now()
+        hit_json = json.dumps(reference.hit_key.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        try:
+            self._db.execute(
+                "INSERT INTO window_references VALUES (?,?,?,?,?,?,?,?)",
+                (selection_id, key, hit_json, reference.original_query,
+                 reference.original_rank, reference.score, reference.evidence_class, created_at),
+            )
+            self._db.execute("UPDATE collections SET updated_at=? WHERE collection_id=?", (created_at, key))
+        except sqlite3.IntegrityError as exc:
+            if "FOREIGN KEY" in str(exc):
+                raise ValueError("COLLECTION_NOT_FOUND") from None
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_DUPLICATE") from None
+        return SavedWindowReference(selection_id, key, reference.hit_key, reference.original_query,
+                                    reference.original_rank, reference.score,
+                                    reference.evidence_class, created_at)
+
     def add_window_reference(self, collection_id: str,
                              candidate: WindowReferenceCandidate) -> SavedWindowReference:
         key = _uuid(collection_id, "COLLECTION_NOT_FOUND")
@@ -373,26 +396,22 @@ class CollectionStore:
         reference = verifier.verify(candidate)
         if type(reference) is not VerifiedWindowReference:
             raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
-        _validate_window_reference_fields(reference.hit_key, reference.original_query,
-                                          reference.original_rank, reference.score,
-                                          reference.evidence_class)
-        selection_id, created_at = str(uuid4()), _now()
-        hit_json = json.dumps(reference.hit_key.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        try:
-            with self._transaction():
-                self._db.execute(
-                    "INSERT INTO window_references VALUES (?,?,?,?,?,?,?,?)",
-                    (selection_id, key, hit_json, reference.original_query,
-                     reference.original_rank, reference.score, reference.evidence_class, created_at),
-                )
-                self._db.execute("UPDATE collections SET updated_at=? WHERE collection_id=?", (created_at, key))
-        except sqlite3.IntegrityError as exc:
-            if "FOREIGN KEY" in str(exc):
-                raise ValueError("COLLECTION_NOT_FOUND") from None
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_DUPLICATE") from None
-        return SavedWindowReference(selection_id, key, reference.hit_key, reference.original_query,
-                                    reference.original_rank, reference.score,
-                                    reference.evidence_class, created_at)
+        with self._transaction():
+            return self._insert_verified_window_reference(key, reference)
+
+    def add_verified_window_references(
+        self, collection_id: str, references,
+    ) -> tuple[SavedWindowReference, ...]:
+        """Insert a pre-verified batch of VerifiedWindowReference rows atomically."""
+        key = _uuid(collection_id, "COLLECTION_NOT_FOUND")
+        if self._window_reference_verifier is None:
+            raise ValueError("COLLECTION_WINDOW_VERIFIER_UNAVAILABLE")
+        items = tuple(references)
+        for reference in items:
+            if type(reference) is not VerifiedWindowReference:
+                raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+        with self._transaction():
+            return tuple(self._insert_verified_window_reference(key, ref) for ref in items)
 
     def list_window_references(self, collection_id: str, *, limit: int = 50,
                                offset: int = 0) -> tuple[SavedWindowReference, ...]:

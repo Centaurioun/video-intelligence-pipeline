@@ -11,21 +11,34 @@ from .personal_index_control import FolderManager, folder_operation
 
 
 @contextmanager
-def workspace(service, policy):
+def workspace_for_view(view, allowed):
     from .collections import CollectionStore
-    from .personal_delivery import DeliveryService, DeliveryWindowReferenceVerifier, PersonalCollectionWorkspace
+    from .personal_delivery import DeliveryWindowReferenceVerifier, PersonalCollectionWorkspace
+
+    verifier = DeliveryWindowReferenceVerifier(view)
+    with closing(CollectionStore(view.state / "collections.sqlite3", window_reference_verifier=verifier)) as store:
+        yield PersonalCollectionWorkspace(store, view, verifier), allowed
+
+
+@contextmanager
+def workspace(service, policy):
+    from .personal_delivery import DeliveryService
     from .personal_library_registry import PersonalLibraryRegistry
     from .personal_library_jobs import JobStore
+    from ._personal_request_context import PersonalRequestContext
 
     state = service.state
     with closing(PersonalLibraryRegistry(state / "registry")) as db, closing(JobStore(state / "jobs")) as jobs:
-        view = DeliveryService(state, db, jobs, service.client, allowed=service.allowed,
-                               desktop=False, session_policy=policy)
-        verifier = DeliveryWindowReferenceVerifier(view)
-        with closing(CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)) as store:
-            yield PersonalCollectionWorkspace(store, view, verifier), {
-                item.library_id for item in db.libraries()
-                if policy.allows_library(item.library_id) and view.is_authorized(item)}
+        view = DeliveryService(
+            state, db, jobs, service.client, allowed=service.allowed,
+            desktop=False, session_policy=policy, request_context=PersonalRequestContext(),
+        )
+        allowed = {
+            item.library_id for item in db.libraries()
+            if policy.allows_library(item.library_id) and view.is_authorized(item)
+        }
+        with workspace_for_view(view, allowed) as scope:
+            yield scope
 
 
 def _visible(store, col, allowed):
@@ -69,13 +82,13 @@ def save(workspace_scope, title, query, hits):
     ws, allowed = workspace_scope
     if not hits or any(h["library_id"] not in allowed for h in hits):
         return error("LIBRARY_SCOPE_DENIED")
+    verified = ws.prepare_verified_window_references(hits, query)
     with ws.store.atomic_batch():
         existing = [c for c in _collections(ws.store) if c.title == title.strip()]
         if existing:
             return existing_collection(ws.store, existing, allowed, hits)
         col = ws.store.create(title)
-        for hit in hits:
-            ws.add_window_reference(col.collection_id, dict(hit, query=query))
+        ws.store.add_verified_window_references(col.collection_id, verified)
         return dict(status="OK", collection_id=col.collection_id, count=len(hits), created=True)
 
 
@@ -100,10 +113,32 @@ class Management:
     def permitted(self, grant):
         return settings(self.path).get(grant) is True
 
+    def _write_composite(self, title, **args):
+        from .personal_delivery import _invoke_personal_mcp_on_view, _open_personal_mcp_view
+        from .personal_shortlist import shortlist
+        from ._personal_request_context import PersonalRequestContext
+
+        with _open_personal_mcp_view(
+            self.service.state, self.service.client, self.service.allowed, self.policy,
+            request_context=PersonalRequestContext(),
+        ) as (view, ids):
+            search_fn = lambda **kw: _invoke_personal_mcp_on_view(
+                view, ids, "library_search", kw, session_policy=self.policy,
+            )
+            result = shortlist(search_fn, **args)
+            if result["status"] != "OK":
+                return result
+            if not self.permitted("collection_write"):
+                return error("COLLECTION_ACCESS_DENIED")
+            with workspace_for_view(view, set(ids)) as scope:
+                return save(scope, title, args["english_query"], result["hits"])
+
     def write(self, search, title, **args):
         from .personal_shortlist import shortlist
         if not self.permitted("collection_write"):
             return error("COLLECTION_ACCESS_DENIED")
+        if search is None:
+            return self._write_composite(title, **args)
         result = shortlist(search, **args)
         if result["status"] != "OK":
             return result
@@ -138,4 +173,4 @@ def attach_management(handlers, service, policy, path):
         handlers["collection_list"] = partial(collection_call, manager.read)
         handlers["collection_detail"] = partial(collection_call, manager.read)
     if manager.permitted("collection_write"):
-        handlers["collection_save"] = partial(collection_call, partial(manager.write, handlers["library_search"]))
+        handlers["collection_save"] = partial(collection_call, partial(manager.write, None))

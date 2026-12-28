@@ -571,6 +571,22 @@ def completed_generation(index: Path, library_id: str, jobs):
     return manifest, identity
 
 
+def _completed_generation_with_inventory_and_token(index: Path, library_id: str, jobs):
+    previous = getattr(_LOAD_CONTEXT, "last", None)
+    _LOAD_CONTEXT.last = None
+    try:
+        manifest, identity, snapshot = completed_generation_with_inventory(index, library_id, jobs)
+        loaded = getattr(_LOAD_CONTEXT, "last", None)
+        record_token = (
+            loaded[1]
+            if loaded is not None and loaded[0] == manifest.sha256
+            else None
+        )
+        return manifest, identity, snapshot, record_token
+    finally:
+        _LOAD_CONTEXT.last = previous
+
+
 def _completed_generation_for_caller(index: Path, library_id: str, jobs):
     previous = getattr(_LOAD_CONTEXT, "last", None)
     _LOAD_CONTEXT.last = None
@@ -719,8 +735,11 @@ class MissingSearchPublication(FileNotFoundError):
     """A publication file was absent while loading the generation."""
 
 
-def _search_generation(index, library_id, jobs):
+def _search_generation(index, library_id, jobs, request_context=None):
     try:
+        if request_context is not None:
+            cached = request_context.load_generation(index, library_id, jobs)
+            return cached.manifest, cached.identity, cached.record_token
         return _completed_generation_for_caller(index, library_id, jobs)
     except FileNotFoundError as exc:
         raise MissingSearchPublication from exc
@@ -736,13 +755,45 @@ def _validate_search_profile(identity, client):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
 
 
-def _similarities(matrix, client, query):
+def _search_profile_key(identity, client, query):
+    return (
+        query,
+        identity.generation["qualification_mode"],
+        identity.video_space_id,
+        identity.video_policy_id,
+        id(client),
+    )
+
+
+def _embed_normalized_query(client, query):
     import numpy as np
 
-    text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
-    if (text.shape != (1, matrix.shape[1]) or not np.isfinite(text).all()
-            or not np.isclose(np.linalg.norm(text), 1.0, atol=1e-6)):
+    raw = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
+    if raw.ndim != 2 or raw.shape[0] != 1 or not np.isfinite(raw).all():
         raise ValueError("QUERY_VECTOR_INVALID")
+    norm = float(np.linalg.norm(raw))
+    if not np.isclose(norm, 1.0, atol=1e-6):
+        raise ValueError("QUERY_VECTOR_INVALID")
+    return raw / norm
+
+
+def _validated_query_vector(client, query, expected_dim, *, cache=None, cache_key=None):
+    text = cache.get(cache_key) if (cache is not None and cache_key is not None) else None
+    if text is None:
+        text = _embed_normalized_query(client, query)
+        if cache is not None and cache_key is not None:
+            cache[cache_key] = text
+    if text.shape != (1, expected_dim):
+        raise ValueError("QUERY_VECTOR_INVALID")
+    return text
+
+
+def _similarities(matrix, client, query, *, query_cache=None, profile_key=None):
+    import numpy as np
+
+    text = _validated_query_vector(
+        client, query, matrix.shape[1], cache=query_cache, cache_key=profile_key,
+    )
     lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
     if not np.isfinite(lengths).all() or np.any(lengths == 0):
         raise ValueError("LIBRARY_VECTOR_INVALID")
@@ -808,6 +859,7 @@ def search(
     top_k: int,
     mode: str = "MOMENT",
     offset: int = 0,
+    request_context=None,
 ):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
 
@@ -816,10 +868,12 @@ def search(
         raise ValueError("LIBRARY_QUERY_INVALID")
     if type(offset) is not int or offset < 0:
         raise ValueError("LIBRARY_QUERY_INVALID")
-    manifest, identity, record_token = _search_generation(index, library_id, jobs)
+    manifest, identity, record_token = _search_generation(index, library_id, jobs, request_context)
     _validate_search_profile(identity, client)
     matrix = _matrix(index, manifest, identity, record_token=record_token)
-    scores = _similarities(matrix, client, query)
+    query_cache = request_context.query_vectors if request_context is not None else None
+    profile_key = _search_profile_key(identity, client, query) if query_cache is not None else None
+    scores = _similarities(matrix, client, query, query_cache=query_cache, profile_key=profile_key)
     hits, total = _select_hits(_ranked_windows(identity, scores), top_k, mode, offset=offset)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"

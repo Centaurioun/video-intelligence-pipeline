@@ -529,6 +529,28 @@ class PersonalPreviewService:
             raise ValueError("MEDIA_SCOPE_SHAPE_INVALID")
         return parts[1], parts[2], parts[3], parts[4]
 
+    def _load_service_generation(self, service, item):
+        from .personal_library_publication import completed_generation_with_inventory
+        from .personal_production import validate_identity
+        from ._personal_request_context import build_cached_generation
+
+        req_ctx = getattr(service, "_request_context", None)
+        if req_ctx is not None:
+            if not req_ctx.restore(service, item):
+                raise ValueError("LIBRARY_OFFLINE")
+            return req_ctx.load_generation(
+                service.index, item.library_id, service.jobs, validate_non_synthetic=True,
+            )
+        if not service.restore(item):
+            raise ValueError("LIBRARY_OFFLINE")
+        manifest, identity, snapshot = completed_generation_with_inventory(
+            service.index, item.library_id, service.jobs,
+        )
+        generation = getattr(identity, "generation", None)
+        if not (isinstance(generation, dict) and generation.get("qualification_mode") == "SYNTHETIC"):
+            validate_identity(identity)
+        return build_cached_generation(manifest, identity, snapshot)
+
     def _resolve_verified_window(
         self,
         library_id: str,
@@ -537,8 +559,6 @@ class PersonalPreviewService:
         window_fingerprint: str,
     ):
         from .personal_library_inventory import InventoryRoot
-        from .personal_library_publication import completed_generation_with_inventory
-        from .personal_production import validate_identity
 
         service = self._service
         if service is None:
@@ -547,34 +567,22 @@ class PersonalPreviewService:
             item = service.registry.get(library_id)
         except KeyError as exc:
             raise ValueError("LIBRARY_NOT_FOUND") from exc
-        if not service.restore(item):
-            raise ValueError("LIBRARY_OFFLINE")
-        manifest, identity, snapshot = completed_generation_with_inventory(
-            service.index, library_id, service.jobs
-        )
-        generation = getattr(identity, "generation", None)
-        if not (isinstance(generation, dict) and generation.get("qualification_mode") == "SYNTHETIC"):
-            validate_identity(identity)
-        if manifest.sha256 != generation_id:
+        cached = self._load_service_generation(service, item)
+        if cached.manifest.sha256 != generation_id:
             raise ValueError("STALE_PREVIEW_GENERATION")
         root = InventoryRoot.create(Path(item.root_path), item.library_id)
         if not os.path.samestat(root._selected, service._roots[root.path]):
             raise ValueError("LIBRARY_OFFLINE")
-        entries_by_key = {
-            (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-        }
-        for window in identity.expected_coverage:
-            if window["window_fingerprint"] != window_fingerprint:
-                continue
-            for binding in window["occurrence_bindings"]:
-                if binding["occurrence_id"] == occurrence_id:
-                    entry = entries_by_key.get(
-                        (binding["occurrence_id"], binding["source_revision_id"])
-                    )
-                    if entry is None:
-                        raise ValueError("PREVIEW_SOURCE_UNAVAILABLE")
-                    return root, manifest, identity, window, binding, entry
-        raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
+        matches = cached.coverage_by_key.get((window_fingerprint, occurrence_id))
+        if not matches:
+            raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
+        _row_idx, window, binding = matches[0]
+        entry = cached.entries_by_key.get(
+            (binding["occurrence_id"], binding["source_revision_id"])
+        )
+        if entry is None:
+            raise ValueError("PREVIEW_SOURCE_UNAVAILABLE")
+        return root, cached.manifest, cached.identity, window, binding, entry
 
     @staticmethod
     def _parse_single_frame_showinfo(
@@ -739,9 +747,7 @@ class PersonalPreviewService:
         raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         return hashlib.sha256(raw).hexdigest()
 
-    def personal_manifest(self, scope, *, limit: int = 8, offset: int = 0) -> dict:
-        if type(limit) is not int or not 1 <= limit <= 8 or type(offset) is not int or offset < 0:
-            raise ValueError("MEDIA_PAGE_INVALID")
+    def _build_window_samples(self, scope) -> tuple[PersonalPreviewCache, list[dict]]:
         if getattr(scope, "kind", None) != "RETAINED_WINDOW":
             raise ValueError("MEDIA_SCOPE_SHAPE_INVALID")
         library_id, generation_id, occurrence_id, window_fingerprint = (
@@ -820,7 +826,12 @@ class PersonalPreviewService:
                     "height": None,
                     "parent_commitment_sha256": parent_commitment,
                 })
+        return cache, all_samples
 
+    def personal_manifest(self, scope, *, limit: int = 8, offset: int = 0) -> dict:
+        if type(limit) is not int or not 1 <= limit <= 8 or type(offset) is not int or offset < 0:
+            raise ValueError("MEDIA_PAGE_INVALID")
+        _cache, all_samples = self._build_window_samples(scope)
         scope_dict = scope.to_dict()
         manifest_commitment = self._commitment_sha256({"scope": scope_dict, "samples": all_samples})
         page = all_samples[offset : offset + limit]
@@ -836,6 +847,31 @@ class PersonalPreviewService:
             "offset": offset,
             "next_offset": next_offset,
         }
+
+    def personal_ready_sample_with_image(self, scope, profile: str) -> tuple[dict, dict] | None:
+        """Single-pass verified sample metadata and JPEG bytes without re-entering personal_manifest."""
+        cache, all_samples = self._build_window_samples(scope)
+        match = next(
+            (s for s in all_samples
+             if s.get("profile") == profile and s.get("media_state") == "READY"
+             and s.get("mime") == "image/jpeg"),
+            None,
+        )
+        if match is None:
+            return None
+        raw = cache.get_derivative(match["derivative_id"])
+        valid = (
+            type(raw) is bytes
+            and 0 < len(raw) <= PREVIEW_MAX_BYTES
+            and hashlib.sha256(raw).hexdigest() == match["artifact_sha256"]
+        )
+        if not valid:
+            return None
+        image = {
+            "image_bytes_base64": base64.b64encode(raw).decode("ascii"),
+            "image_byte_length": len(raw),
+        }
+        return match, image
 
     def personal_image(self, scope, derivative_id: str) -> dict:
         if type(derivative_id) is not str or not derivative_id:
