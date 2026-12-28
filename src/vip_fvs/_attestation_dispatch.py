@@ -38,6 +38,7 @@ class EngineIndexRequest:
     spec: object
     image_embedder: object
     expected_source_sha256: str | None = None
+    expected_stream_index: int | None = None
 
 
 def _validate_optional_sha256(digest: object, error_code: str) -> None:
@@ -140,12 +141,18 @@ def invoke_engine_index_source(
     validate_expected_source_sha256(digest)
     if not supports_expected_source_kwarg(index_fn):
         raise ValueError("ENGINE_SOURCE_DIGEST_UNSUPPORTED")
+    kwargs: dict[str, object] = {"expected_source_sha256": digest}
+    if (
+        request.expected_stream_index is not None
+        and _supports_keyword_arg(index_fn, "expected_stream_index")
+    ):
+        kwargs["expected_stream_index"] = request.expected_stream_index
     return index_fn(  # type: ignore[operator]
         request.input_path,
         request.index_root,
         request.spec,
         request.image_embedder,
-        expected_source_sha256=digest,
+        **kwargs,
     )
 
 

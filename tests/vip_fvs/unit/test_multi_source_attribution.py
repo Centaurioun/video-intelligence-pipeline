@@ -218,6 +218,26 @@ def test_semantic_index_protocol_compatibility_and_query_multi_locations(tmp_pat
     assert LocatedSearchHit is search.LocatedSearchHit
 
 
+def _inventory_test_source(
+    source_path: Path,
+    run_dir: Path,
+    tag: str,
+    content_id: str | None = None,
+) -> source_adapter.SourceBinding:
+    revision_id = f"rev_{tag}"
+    return source_adapter.inventory_source(
+        source_path,
+        run_dir,
+        _policy((revision_id,), decision_id=f"pol_{tag}"),
+        occurrence_id=f"occ_{tag}",
+        revision_id=revision_id,
+        content_id=content_id,
+        selected_stream_index=0,
+        now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
+    )
+
+
 def test_manifest_v1_exactness_and_v1_1_additive_and_inventory_recovery(tmp_path: Path) -> None:
     media_dir = tmp_path / "media"
     media_dir.mkdir()
@@ -227,26 +247,8 @@ def test_manifest_v1_exactness_and_v1_1_additive_and_inventory_recovery(tmp_path
     p1.write_bytes(payload_bytes)
     p2.write_bytes(payload_bytes)
 
-    b1 = source_adapter.inventory_source(
-        p1,
-        tmp_path / "inv1",
-        _policy(("rev_1",), decision_id="pol_1"),
-        occurrence_id="occ_1",
-        revision_id="rev_1",
-        content_id="cnt_1",
-        selected_stream_index=0,
-        now="2026-01-01T00:00:00Z",
-    )
-    b2 = source_adapter.inventory_source(
-        p2,
-        tmp_path / "inv2",
-        _policy(("rev_2",), decision_id="pol_2"),
-        occurrence_id="occ_2",
-        revision_id="rev_2",
-        content_id="cnt_1",
-        selected_stream_index=0,
-        now="2026-01-01T00:00:00Z",
-    )
+    b1 = _inventory_test_source(p1, tmp_path / "inv1", "1", "cnt_1")
+    b2 = _inventory_test_source(p2, tmp_path / "inv2", "2", "cnt_1")
 
     # Default build_multi_source_manifest emits exact 11-field v1 manifest.
     m_v1 = source_adapter.build_multi_source_manifest((b1, b2))
@@ -335,22 +337,16 @@ def test_source_adapter_and_index_link_hardlink_and_containment_guards(tmp_path:
     hl = media_dir / "clip_hl.mp4"
     os.link(src, hl)
     with pytest.raises(ValueError, match="HARDLINK|LINK"):
-        source_adapter.inventory_source(
-            src, tmp_path / "inv_hl", _policy(("rev_hl",)), occurrence_id="occ_hl", revision_id="rev_hl"
-        )
+        _inventory_test_source(src, tmp_path / "inv_hl", "hl")
     hl.unlink()
 
     # Symlinked source refused by inventory_source.
     sym = media_dir / "clip_sym.mp4"
     sym.symlink_to(src)
     with pytest.raises(ValueError, match="SYMLINK|LINK"):
-        source_adapter.inventory_source(
-            sym, tmp_path / "inv_sym", _policy(("rev_sym",)), occurrence_id="occ_sym", revision_id="rev_sym"
-        )
+        _inventory_test_source(sym, tmp_path / "inv_sym", "sym")
 
-    binding = source_adapter.inventory_source(
-        src, tmp_path / "inv", _policy(("rev_1",)), occurrence_id="occ_1", revision_id="rev_1"
-    )
+    binding = _inventory_test_source(src, tmp_path / "inv", "1")
     manifest = source_adapter.build_multi_source_manifest((binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA)
 
     # Path escape outside authorized_output_root refused.
@@ -391,21 +387,9 @@ def test_retrieve_multi_source_6way_attribution_and_fake_engine_seams(tmp_path: 
     p_b.write_bytes(b"same-bytes")
     p_c.write_bytes(b"different-bytes")
 
-    b_a = source_adapter.inventory_source(
-        p_a, tmp_path / "inv_a", _policy(("rev_a",), decision_id="pol_a"),
-        occurrence_id="occ_a", revision_id="rev_a", content_id="cnt_ab",
-        selected_stream_index=0, now="2026-01-01T00:00:00Z",
-    )
-    b_b = source_adapter.inventory_source(
-        p_b, tmp_path / "inv_b", _policy(("rev_b",), decision_id="pol_b"),
-        occurrence_id="occ_b", revision_id="rev_b", content_id="cnt_ab",
-        selected_stream_index=0, now="2026-01-01T00:00:00Z",
-    )
-    b_c = source_adapter.inventory_source(
-        p_c, tmp_path / "inv_c", _policy(("rev_c",), decision_id="pol_c"),
-        occurrence_id="occ_c", revision_id="rev_c", content_id="cnt_c",
-        selected_stream_index=0, now="2026-01-01T00:00:00Z",
-    )
+    b_a = _inventory_test_source(p_a, tmp_path / "inv_a", "a", "cnt_ab")
+    b_b = _inventory_test_source(p_b, tmp_path / "inv_b", "b", "cnt_ab")
+    b_c = _inventory_test_source(p_c, tmp_path / "inv_c", "c", "cnt_c")
 
     m_v1 = source_adapter.build_multi_source_manifest((b_a, b_b, b_c))
     m_v1_1 = source_adapter.build_multi_source_manifest(
@@ -514,11 +498,7 @@ def test_retrieve_multi_source_6way_attribution_and_fake_engine_seams(tmp_path: 
         )
 
     # Stream selection conflict across identical-byte manifest entries fails closed.
-    b_b_stream1 = source_adapter.inventory_source(
-        p_b, tmp_path / "inv_b_s1", _policy(("rev_b",), decision_id="pol_bs1"),
-        occurrence_id="occ_b", revision_id="rev_b", content_id="cnt_ab",
-        selected_stream_index=0, now="2026-01-01T00:00:00Z",
-    )
+    _inventory_test_source(p_b, tmp_path / "inv_b_s1", "b", "cnt_ab")
     entry_a = m_v1_1.entries[0]
     entry_b_conflict = replace(m_v1_1.entries[1], selected_stream_index=1)
     ordered_conflict = tuple(sorted((entry_a, entry_b_conflict), key=lambda e: (e.revision_id.encode(), str(e.source_path).encode())))
@@ -580,14 +560,7 @@ def test_index_multi_source_manifest_refuses_symlinked_index_root_before_any_wri
     media_dir.mkdir()
     src = media_dir / "clip.mp4"
     src.write_bytes(b"clip-bytes")
-    binding = source_adapter.inventory_source(
-        src,
-        tmp_path / "inv",
-        _policy(("rev_1",)),
-        occurrence_id="occ_1",
-        revision_id="rev_1",
-        now="2026-01-01T00:00:00Z",
-    )
+    binding = _inventory_test_source(src, tmp_path / "inv", "1")
     manifest = source_adapter.build_multi_source_manifest(
         (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
     )
@@ -682,14 +655,7 @@ def test_source_adapter_refuses_symlinked_ancestors_and_supports_relative_allowe
     media_dir.mkdir()
     src = media_dir / "clip.mp4"
     src.write_bytes(b"clip-bytes")
-    binding = source_adapter.inventory_source(
-        src,
-        tmp_path / "inv",
-        _policy(("rev_1",)),
-        occurrence_id="occ_1",
-        revision_id="rev_1",
-        now="2026-01-01T00:00:00Z",
-    )
+    binding = _inventory_test_source(src, tmp_path / "inv", "1")
     manifest = source_adapter.build_multi_source_manifest(
         (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
     )
@@ -759,15 +725,7 @@ def test_source_manifest_recovery_propagates_link_hardlink_and_escape_errors(
     media_dir.mkdir()
     p1 = media_dir / "one.mp4"
     p1.write_bytes(b"one-bytes")
-    b1 = source_adapter.inventory_source(
-        p1,
-        tmp_path / "inv1",
-        _policy(("rev_1",)),
-        occurrence_id="occ_1",
-        revision_id="rev_1",
-        selected_stream_index=0,
-        now="2026-01-01T00:00:00Z",
-    )
+    b1 = _inventory_test_source(p1, tmp_path / "inv1", "1")
     m_v1 = source_adapter.build_multi_source_manifest((b1,))
     real_sm = tmp_path / "inv1" / "source_manifest.json"
 
@@ -849,6 +807,7 @@ def _make_single_source_attestation_fixture(tmp_path: Path):
         revision_id="rev_1",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     m_v1_1 = source_adapter.build_multi_source_manifest(
         (b1,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
@@ -856,6 +815,75 @@ def _make_single_source_attestation_fixture(tmp_path: Path):
     rt = _runtime()
     spec = model_space.build_generation_spec(rt.semantic_space)
     return p1, b1, m_v1_1, rt, spec
+
+
+def test_saved_reference_playback_uses_actual_v1_occurrence_evidence(tmp_path: Path) -> None:
+    from vip_fvs.discovery_service import (
+        DiscoveryExecutionContext,
+        resolve_source_identity_cached_preview,
+        resolve_source_identity_playback,
+    )
+    from vip_fvs.bridge import _identity_playback_response, _identity_preview_response
+    from vip_fvs.source_playback_policy import SourcePlaybackAuthorization
+
+    source_path, binding, _manifest_v1_1, runtime, _spec = _make_single_source_attestation_fixture(tmp_path)
+    manifest_v1 = source_adapter.build_multi_source_manifest((binding,))
+    manifest_path = tmp_path / "saved-reference-manifest-v1.json"
+    source_adapter.save_multi_source_manifest(
+        manifest_v1, manifest_path, authorized_output_root=tmp_path,
+    )
+    loaded_manifest = source_adapter.load_multi_source_manifest(
+        manifest_path, allowed_root=tmp_path,
+    )
+    assert loaded_manifest.entries[0].occurrence_id is None
+
+    egress = "e" * 64
+    playback_policy = SourcePlaybackAuthorization(
+        policy_decision_id="synthetic-playback-policy",
+        revision_scope=(binding.revision_id,), purpose="SOURCE_PLAYBACK",
+        sensitivity_consent="SYNTHETIC", allowed_artifact_types=("source_media",),
+        provider_model_boundary="LOCAL_ONLY", retention_class="SOURCE_REFERENCE",
+        expires_at="2099-01-01T00:00:00Z", revocation_ref=None,
+        egress_manifest_digest=egress, decision="ALLOW", effective_at_use=True,
+    )
+    preview_root = tmp_path / "preview-cache"
+    fake_ffmpeg = tmp_path / "fake-ffmpeg"
+    fake_ffmpeg.write_text(
+        "#!/usr/bin/env python3\nfrom pathlib import Path\nimport sys\nPath(sys.argv[-1]).write_bytes(b'generated preview')\n",
+        encoding="utf-8",
+    )
+    fake_ffmpeg.chmod(0o700)
+    from vip_fvs.preview_catalog import render_synthetic_preview
+    render_synthetic_preview(
+        source_path, preview_root, source_revision_id=binding.revision_id,
+        stream_index=0, synthetic_opt_in=True, ffmpeg=str(fake_ffmpeg),
+    )
+    context = DiscoveryExecutionContext(
+        index_root=tmp_path / "index", manifest=loaded_manifest, runtime=runtime,
+        semantic_space=runtime.semantic_space, engine=object(),
+        source_manifest_paths=(tmp_path / "inv1" / "source_manifest.json" ,),
+        allowed_inventory_root=tmp_path,
+        preview_cache_root=preview_root,
+        source_playback_policy_resolver=lambda _revision: playback_policy,
+        source_playback_egress_manifest_digest=egress,
+    )
+
+    assert resolve_source_identity_playback(context, "occ_1") == source_path.resolve()
+    bridge_response = _identity_playback_response(
+        context, "occ_1", expected_source_revision_id=binding.revision_id,
+    )
+    assert bridge_response["status"] == "OK"
+    assert bridge_response["source_revision_id"] == binding.revision_id
+    mismatch_response = _identity_playback_response(
+        context, "occ_1", expected_source_revision_id="different-revision",
+    )
+    assert mismatch_response["status"] == "UNAVAILABLE"
+    metadata, artifact = resolve_source_identity_cached_preview(context, "occ_1", "CONTACT_SHEET")
+    assert metadata["preview_kind"] == "CONTACT_SHEET"
+    assert artifact == b"generated preview"
+    preview_response = _identity_preview_response(context, "occ_1", "CONTACT_SHEET")
+    assert preview_response["status"] == "OK"
+    assert preview_response["preview_bytes_base64"]
 
 
 class _ThreeMethodAttestationSpyEngine:
@@ -980,4 +1008,143 @@ def test_retrieve_multi_source_opt_in_attestation_forwards_digest_to_multi_locat
     assert verified_spy.received_attestations == [expected_digest]
     assert len(res.candidates) == 1
     assert res.candidates[0].occurrence_id == "occ_1"
+
+
+def test_retrieve_multi_source_native_temporal_evidence_qualification(tmp_path: Path) -> None:
+    p1, b1, m_v1_1, rt, spec = _make_single_source_attestation_fixture(tmp_path)
+    entry = m_v1_1.entries[0]
+    assert entry.occurrence_id is not None
+    valid_evidence = multi_source_retrieval.NativeTemporalEvidence(
+        start_pts=10,
+        end_pts_exclusive=40,
+        timebase_num=1,
+        timebase_den=25,
+        source_revision_id=b1.revision_id,
+        source_sha256=b1.source_sha256,
+        occurrence_id=entry.occurrence_id,
+        stream_index=0,
+        generation_id=spec.generation_id,
+        space_id=spec.space_id,
+        provenance="RETRIEVAL_WINDOW",
+    )
+    bad_evidence = multi_source_retrieval.NativeTemporalEvidence(
+        start_pts=40,
+        end_pts_exclusive=40,
+        timebase_num=1,
+        timebase_den=25,
+        source_revision_id=b1.revision_id,
+        source_sha256=b1.source_sha256,
+        occurrence_id=entry.occurrence_id,
+        stream_index=0,
+        generation_id=spec.generation_id,
+        space_id=spec.space_id,
+        provenance="RETRIEVAL_WINDOW",
+    )
+
+    class _IntervalEngine:
+        def __init__(self, evidence: object) -> None:
+            self._evidence = evidence
+
+        def build_generation_spec(self, _space):
+            return spec
+
+        def query(self, *args, **kwargs):
+            hit = SimpleNamespace(
+                query="red", rank=1, score=0.9, row_id=0,
+                source_path=str(p1), source_sha256=b1.source_sha256,
+                pts=10, timebase_num=1, timebase_den=25,
+                timestamp_human="00:00:00.400", thumbnail_path=None,
+                thumbnail_status="MISSING", stream_index=0,
+                temporal_interval_evidence=self._evidence,
+            )
+            return {"red": (hit,)}
+
+    ok = multi_source_retrieval.retrieve_multi_source(
+        tmp_path / "no_idx", m_v1_1, "red",
+        runtime=rt, semantic_space=rt.semantic_space,
+        engine=_IntervalEngine(valid_evidence), top_k=1,
+    )
+    cand = ok.candidates[0]
+    assert cand.candidate_type == "INTERVAL"
+    assert cand.interval_availability == "AVAILABLE"
+    assert cand.interval_start_pts == 10
+    assert cand.interval_end_pts_exclusive == 40
+    assert cand.interval_timebase_num == 1
+    assert cand.interval_timebase_den == 25
+    assert cand.interval_provenance == "RETRIEVAL_WINDOW"
+
+    rejected = multi_source_retrieval.retrieve_multi_source(
+        tmp_path / "no_idx", m_v1_1, "red",
+        runtime=rt, semantic_space=rt.semantic_space,
+        engine=_IntervalEngine(bad_evidence), top_k=1,
+    )
+    bad_cand = rejected.candidates[0]
+    assert bad_cand.candidate_type == "POINT"
+    assert bad_cand.interval_availability == "UNAVAILABLE"
+    assert bad_cand.interval_start_pts is None
+
+
+def test_retrieve_multi_source_metadata_filter_and_coverage(tmp_path: Path) -> None:
+    p1, b1, m_v1_1, rt, spec = _make_single_source_attestation_fixture(tmp_path)
+
+    class _NoFilterEngine:
+        def build_generation_spec(self, _space):
+            return spec
+
+        def query(self, *args, **kwargs):
+            return {"red": ()}
+
+    with pytest.raises(ValueError, match="FILTERED_QUERY_PATH_REQUIRED"):
+        multi_source_retrieval.retrieve_multi_source(
+            tmp_path / "no_idx", m_v1_1, "red",
+            runtime=rt, semantic_space=rt.semantic_space,
+            engine=_NoFilterEngine(), top_k=1, metadata_filter=object(),
+        )
+
+    class _FilteredEngine:
+        def __init__(self) -> None:
+            self.seen_filters: list[object] = []
+
+        def build_generation_spec(self, _space):
+            return spec
+
+        def query_multi_locations(
+            self, _root, _spec, texts, _embedder, *, top_k,
+            metadata_filter=None, coverage_out=None, expected_attestation_sha256=None,
+        ):
+            self.seen_filters.append((metadata_filter, expected_attestation_sha256))
+            if coverage_out is not None:
+                coverage_out.append(SimpleNamespace(state="PARTIAL", unknown_rows=3))
+            hit = SimpleNamespace(
+                query="red", rank=1, score=0.9, row_id=0,
+                registered_locations=(str(p1),), source_sha256=b1.source_sha256,
+                pts=10, timebase_num=1, timebase_den=25,
+                timestamp_human="00:00:00.400", thumbnail_path=None,
+                thumbnail_status="MISSING", stream_index=0,
+            )
+            return {t: (hit,) for t in texts}
+
+    filt = {"codec": "h264"}
+    eng = _FilteredEngine()
+    res = multi_source_retrieval.retrieve_multi_source(
+        tmp_path / "no_idx", m_v1_1, "red",
+        runtime=rt, semantic_space=rt.semantic_space, engine=eng,
+        top_k=1, metadata_filter=filt, expected_attestation_sha256="a" * 64,
+    )
+    assert eng.seen_filters == [(filt, "a" * 64)]
+    assert res.metadata_filter_state == "PARTIAL"
+    assert res.metadata_unknown_rows == 3
+    assert len(res.candidates) == 1
+
+
+def test_observe_source_availability_nofollow(tmp_path: Path) -> None:
+    regular = tmp_path / "clip.mp4"
+    regular.write_bytes(b"ok")
+    missing = tmp_path / "missing.mp4"
+    link = tmp_path / "link.mp4"
+    link.symlink_to(regular)
+
+    assert source_adapter._observe_source_availability_nofollow(regular) == "AVAILABLE"
+    assert source_adapter._observe_source_availability_nofollow(missing) == "UNAVAILABLE"
+    assert source_adapter._observe_source_availability_nofollow(link) == "NOT_OBSERVED"
 
