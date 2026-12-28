@@ -195,6 +195,7 @@ struct PersonalFocusSheetView: View {
     let onPreviewVisible: (ManagedLibraryReply.Hit) -> Void
     let onPlay: (ManagedLibraryReply.Hit) -> Void
     let onClose: () -> Void
+    @FocusState private var focusedSampleID: String?
 
     private var selectedHit: ManagedLibraryReply.Hit? {
         guard let selectedHitID else { return nil }
@@ -358,12 +359,17 @@ struct PersonalFocusSheetView: View {
                                     .lineLimit(2)
                             }
                             .padding(4)
-                            .background(
-                                sample.id == selectedHit.id ? Color.accentColor.opacity(0.16) : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 7)
-                            )
                         }
                         .buttonStyle(.plain)
+                        .personalSelectableSurface(
+                            isSelected: sample.id == selectedHit.id,
+                            focusValue: sample.id,
+                            focused: $focusedSampleID,
+                            cornerRadius: 7,
+                            badgeStyle: .inlineTrailing,
+                            unselectedFill: .clear,
+                            selectedFill: Color.accentColor.opacity(0.16)
+                        )
                         .accessibilityLabel("Select \(label) at PTS \(sample.start_pts)")
                         .accessibilityAddTraits(sample.id == selectedHit.id ? .isSelected : [])
                         .onAppear { onPreviewVisible(sample) }

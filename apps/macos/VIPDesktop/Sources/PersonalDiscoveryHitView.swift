@@ -133,6 +133,9 @@ struct PersonalDiscoveryHitView: View {
     let onPlay: () -> Void
     let onSaveToCollection: (() -> Void)?
 
+    private enum FocusTarget: Hashable { case select }
+    @FocusState private var focusedTarget: FocusTarget?
+
     init(
         hit: ManagedLibraryReply.Hit,
         compact: Bool,
@@ -178,7 +181,10 @@ struct PersonalDiscoveryHitView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 3 : 9) {
-            Button(action: onSelect) {
+            Button {
+                focusedTarget = .select
+                onSelect()
+            } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     if compact && (layout == .gallery || layout == .discovery || layout == .research) {
                         HStack(spacing: 8) {
@@ -214,8 +220,22 @@ struct PersonalDiscoveryHitView: View {
                         Text(verbatim: hit.windowTiming)
                             .font(.caption.monospaced())
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+                }
+                .padding(compact ? 4 : 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .personalSelectableSurface(
+                isSelected: selected,
+                focusValue: FocusTarget.select,
+                focused: $focusedTarget,
+                cornerRadius: 8,
+                badgeStyle: .topTrailing,
+                selectionBadgeText: compact ? nil : "Selected",
+                unselectedFill: .clear,
+                selectedFill: Color.accentColor.opacity(0.12)
+            )
             HStack(spacing: 8) {
                 Button("Play original", systemImage: "play.fill", action: onPlay)
                 if let onTogglePin {
@@ -232,8 +252,13 @@ struct PersonalDiscoveryHitView: View {
             }
         }
         .padding(compact ? 5 : 12)
-        .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06),
+        .background(selected ? Color.accentColor.opacity(0.08) : Color.secondary.opacity(0.06),
                     in: RoundedRectangle(cornerRadius: 8))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.24),
+                              lineWidth: selected ? 2 : 1)
+        )
         .accessibilityElement(children: .contain)
         .onAppear(perform: onPreviewVisible)
         .onDisappear(perform: onPreviewHidden)
@@ -320,6 +345,8 @@ struct PersonalResearchResults: View {
     @State private var sourceCatalogStatus = "Loading source catalog…"
     @State private var hoveredSampleID: String?
     @State private var sampleSelection = PersonalSourceSampleSelection()
+    @FocusState private var focusedRowID: String?
+    @FocusState private var focusedLocalHitID: String?
 
     private var selectedHit: ManagedLibraryReply.Hit? {
         hits.first { $0.id == selected } ?? hits.first
@@ -341,15 +368,27 @@ struct PersonalResearchResults: View {
                         ForEach(hits) { hit in
                             let sourceName = hit.relative_path.flatMap { $0.isEmpty ? nil : $0 } ?? "Source occurrence"
                             let timing = hit.windowTiming
-                            Button { onSelect(hit.id) } label: {
+                            Button {
+                                focusedRowID = hit.id
+                                onSelect(hit.id)
+                            } label: {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(sourceName).font(.caption.weight(.medium)).lineLimit(1)
                                     Text(timing).font(.caption2.monospaced()).lineLimit(2)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(8)
-                                .background(selected == hit.id ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.06),
-                                            in: RoundedRectangle(cornerRadius: 8))
-                            }.buttonStyle(.plain)
+                            }
+                            .buttonStyle(.plain)
+                            .personalSelectableSurface(
+                                isSelected: selected == hit.id,
+                                focusValue: hit.id,
+                                focused: $focusedRowID,
+                                cornerRadius: 8,
+                                badgeStyle: .inlineTrailing,
+                                unselectedFill: Color.secondary.opacity(0.06),
+                                selectedFill: Color.accentColor.opacity(0.14)
+                            )
+                            .accessibilityLabel("\(sourceName), \(timing)")
                         }
                     }
                 }
@@ -384,31 +423,7 @@ struct PersonalResearchResults: View {
                             selectedStreamIndex: selectedHit.stream_index)
                         Text("Candidate-local matches · this query · \(local.count)")
                             .font(.subheadline.weight(.semibold))
-                        ScrollView(.horizontal) {
-                            LazyHStack(alignment: .top, spacing: 8) {
-                                ForEach(local) { hit in
-                                    let stripImage = previewImages[hit.id]
-                                    let stripState = PersonalPreviewCardState.resolved(
-                                        hasCachedImage: stripImage != nil,
-                                        recordedState: previewStates[hit.id]
-                                    )
-                                    Button { onSelect(hit.id) } label: {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            if let image = stripImage {
-                                                Image(nsImage: image).resizable().scaledToFit().frame(width: 112, height: 68)
-                                            } else {
-                                                Text(stripState.accessibilityDescription)
-                                                    .font(.caption2).frame(width: 112, height: 68)
-                                            }
-                                            Text(verbatim: SourceTimingFormatting.sampleTiming(pts: hit.start_pts, timebaseNumerator: hit.timebase_num, timebaseDenominator: hit.timebase_den))
-                                                .font(.caption2.monospaced())
-                                        }
-                                    }.buttonStyle(.plain)
-                                    .onAppear { onPreviewVisible(hit) }
-                                    .onDisappear { onPreviewHidden(hit.id) }
-                                }
-                            }
-                        }
+                        candidateLocalStrip(local: local, selectedHit: selectedHit)
 
                         Text("Whole-source indexed samples").font(.subheadline.weight(.semibold))
                         Text("Indexed/cached windows only; this does not represent every native video frame.")
@@ -440,6 +455,70 @@ struct PersonalResearchResults: View {
             sourceCatalogStatus = "Loading source catalog…"
             sampleSelection.reset()
             await loadSourceCatalog()
+        }
+    }
+
+    private func candidateLocalStrip(local: [ManagedLibraryReply.Hit], selectedHit: ManagedLibraryReply.Hit) -> some View {
+        let activeIndex = PersonalKeyboardSampleScrubberLogic.activeSampleIndex(
+            sampleIDs: local.map(\.id),
+            focusedID: focusedLocalHitID,
+            selectedID: selectedHit.id,
+            hoveredID: nil
+        ) ?? 0
+        return PersonalKeyboardSampleScrubber(
+            sampleCount: local.count,
+            activeIndex: activeIndex,
+            accessibilityLabel: "Candidate-local matches strip",
+            onStepIndex: { nextIndex in
+                guard local.indices.contains(nextIndex) else { return }
+                let target = local[nextIndex]
+                focusedLocalHitID = target.id
+                onSelect(target.id)
+            },
+            onFocusActivate: {
+                guard local.indices.contains(activeIndex) else { return }
+                onSelect(local[activeIndex].id)
+            }
+        ) {
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 8) {
+                    ForEach(local) { hit in
+                        let timing = SourceTimingFormatting.sampleTiming(
+                            pts: hit.start_pts,
+                            timebaseNumerator: hit.timebase_num,
+                            timebaseDenominator: hit.timebase_den
+                        )
+                        Button {
+                            focusedLocalHitID = hit.id
+                            onSelect(hit.id)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                if let image = previewImages[hit.id] {
+                                    Image(nsImage: image).resizable().scaledToFit().frame(width: 112, height: 68)
+                                } else {
+                                    Text(PersonalPreviewCardState.resolved(hasCachedImage: false, recordedState: previewStates[hit.id]).accessibilityDescription)
+                                        .font(.caption2).frame(width: 112, height: 68)
+                                }
+                                Text(verbatim: timing)
+                                    .font(.caption2.monospaced())
+                            }
+                            .padding(4)
+                        }
+                        .buttonStyle(.plain)
+                        .personalSelectableSurface(
+                            isSelected: selectedHit.id == hit.id,
+                            focusValue: hit.id,
+                            focused: $focusedLocalHitID,
+                            cornerRadius: 7,
+                            badgeStyle: .topTrailing,
+                            unselectedFill: Color.secondary.opacity(0.06),
+                            selectedFill: Color.accentColor.opacity(0.14)
+                        )
+                        .accessibilityLabel("Candidate-local match at \(timing)")
+                    }
+                }
+                .padding(.vertical, 2)
+            }
         }
     }
 

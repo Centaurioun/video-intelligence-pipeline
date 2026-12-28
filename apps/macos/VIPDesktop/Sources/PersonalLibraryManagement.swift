@@ -519,6 +519,7 @@ struct PersonalLibraryManagementView: View {
     @State private var destination: Destination = .discover
     @State private var showsFocus = false
     @State private var focusScope: ResearchFocusScope = .sameOccurrence
+    @FocusState private var focusedDestination: Destination?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -535,18 +536,7 @@ struct PersonalLibraryManagementView: View {
                 .pickerStyle(.menu)
                 .fixedSize()
                 ForEach(Destination.allCases) { target in
-                    Button {
-                        destination = target
-                    } label: {
-                        Text(target.rawValue)
-                            .font(.subheadline.weight(destination == target ? .semibold : .regular))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(destination == target ? Color.accentColor.opacity(0.16) : Color.clear,
-                                        in: RoundedRectangle(cornerRadius: 7))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(destination == target ? .isSelected : [])
+                    destinationTabButton(for: target)
                 }
                 Spacer(minLength: 8)
                 Text("LOCAL · PERSONAL")
@@ -885,6 +875,28 @@ struct PersonalLibraryManagementView: View {
                     model.dismissCurrentReauthorizationPrompt()
                 }
             }
+        )
+    }
+
+    private func destinationTabButton(for target: Destination) -> some View {
+        Button {
+            focusedDestination = target
+            destination = target
+        } label: {
+            Text(target.rawValue)
+                .font(.subheadline.weight(destination == target ? .semibold : .regular))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+        }
+        .buttonStyle(.plain)
+        .personalSelectableSurface(
+            isSelected: destination == target,
+            focusValue: target,
+            focused: $focusedDestination,
+            cornerRadius: 7,
+            badgeStyle: .inlineTrailing,
+            unselectedFill: .clear,
+            selectedFill: Color.accentColor.opacity(0.16)
         )
     }
 
