@@ -625,33 +625,40 @@ final class DiscoveryModel: ObservableObject {
         workspacePresentation = presentation
     }
 
+    private func applyStartupPaths(_ settings: DesktopSettingsDocument) {
+        func preferred<Value: Collection>(_ override: Value?, fallback: Value) -> Value {
+            guard let override, !override.isEmpty else { return fallback }
+            return override
+        }
+        let overrides = coreStartupOverrides
+        manifestPath = preferred(overrides?.manifestPath, fallback: settings.manifestPath)
+        indexRoot = preferred(overrides?.indexRoot, fallback: settings.indexRoot)
+        modelProfilePath = preferred(overrides?.modelProfilePath, fallback: settings.modelProfilePath)
+        sourceManifestPaths = preferred(overrides?.sourceManifestPaths, fallback: settings.sourceManifestPaths)
+        expectedAttestationSHA256 = preferred(overrides?.expectedAttestationSHA256, fallback: settings.expectedAttestationSHA256)
+        allowedInventoryRoot = preferred(overrides?.allowedInventoryRoot, fallback: settings.allowedInventoryRoot)
+        attributeVerifiedOccurrences = overrides?.attributeVerifiedOccurrences ?? settings.attributeVerifiedOccurrences
+        hybridConfigPath = preferred(overrides?.hybridConfigPath, fallback: settings.hybridConfigPath)
+        videoConfigPath = preferred(overrides?.videoConfigPath, fallback: settings.videoConfigPath)
+    }
+
     private func loadDesktopSettings(showStatus: Bool) {
+        func reportAbsence(_ message: String) {
+            if showStatus { settingsFileStatus = message }
+        }
         guard let desktopSettingsStore else {
-            if showStatus { settingsFileStatus = "Application settings are disabled for isolated or ephemeral preference runs." }
+            reportAbsence("Application settings are disabled for isolated or ephemeral preference runs.")
             return
         }
         do {
             guard let settings = try desktopSettingsStore.load() else {
                 savedDesktopPresentation = nil
-                if showStatus { settingsFileStatus = "No saved settings file exists yet." }
+                reportAbsence("No saved settings file exists yet.")
                 return
             }
-            if let record = settings.presentation {
-                savedDesktopPresentation = record.presentation
-                applySavedPresentation(record.presentation)
-            } else {
-                savedDesktopPresentation = nil
-            }
-            let overrides = coreStartupOverrides
-            manifestPath = overrides.flatMap { $0.manifestPath.isEmpty ? nil : $0.manifestPath } ?? settings.manifestPath
-            indexRoot = overrides.flatMap { $0.indexRoot.isEmpty ? nil : $0.indexRoot } ?? settings.indexRoot
-            modelProfilePath = overrides.flatMap { $0.modelProfilePath.isEmpty ? nil : $0.modelProfilePath } ?? settings.modelProfilePath
-            sourceManifestPaths = overrides.flatMap { $0.sourceManifestPaths.isEmpty ? nil : $0.sourceManifestPaths } ?? settings.sourceManifestPaths
-            expectedAttestationSHA256 = overrides.flatMap { $0.expectedAttestationSHA256.isEmpty ? nil : $0.expectedAttestationSHA256 } ?? settings.expectedAttestationSHA256
-            allowedInventoryRoot = overrides.flatMap { $0.allowedInventoryRoot.isEmpty ? nil : $0.allowedInventoryRoot } ?? settings.allowedInventoryRoot
-            attributeVerifiedOccurrences = overrides?.attributeVerifiedOccurrences ?? settings.attributeVerifiedOccurrences
-            hybridConfigPath = overrides.flatMap { $0.hybridConfigPath.isEmpty ? nil : $0.hybridConfigPath } ?? settings.hybridConfigPath
-            videoConfigPath = overrides.flatMap { $0.videoConfigPath.isEmpty ? nil : $0.videoConfigPath } ?? settings.videoConfigPath
+            savedDesktopPresentation = settings.presentation?.presentation
+            if let savedDesktopPresentation { applySavedPresentation(savedDesktopPresentation) }
+            applyStartupPaths(settings)
             settingsFileStatus = "Loaded editable settings from the application support file. File paths do not grant access or activate model serving."
         } catch {
             settingsFileStatus = "Saved settings could not be loaded: \(error.localizedDescription)"
@@ -1566,6 +1573,22 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    private func applyPersonalSave(
+        _ result: BridgeResult?, to collectionID: String, refreshed: [BridgeSavedWindowReference]?
+    ) -> BridgeCollection {
+        let item = result?.collection ?? collections.first(where: { $0.collection_id == collectionID })
+            ?? BridgeCollection(collection_id: collectionID, title: collectionID, created_at: "", updated_at: "")
+        guard selectedCollection == nil || selectedCollection?.collection_id == collectionID else { return item }
+        if let returned = result?.collection { selectedCollection = returned }
+        if let refreshed {
+            savedWindowReferences = refreshed
+        } else if let added = result?.reference, added.collection_id == collectionID,
+                  !savedWindowReferences.contains(where: { $0.selection_id == added.selection_id }) {
+            savedWindowReferences.append(added)
+        }
+        return item
+    }
+
     func savePersonalHitToCollection(collectionID: String, libraryID: String,
                                      generationID: String, hit: ManagedLibraryReply.Hit,
                                      query: String = "", rank: Int = 1,
@@ -1611,28 +1634,15 @@ final class DiscoveryModel: ObservableObject {
             guard envelope.status == "OK" else {
                 throw BridgeError.operationFailure(envelope.error_code ?? envelope.result?.error_code ?? envelope.status)
             }
+            if let returned = envelope.result?.collection, returned.collection_id != collectionID {
+                throw BridgeError.invalidPayload
+            }
+            let refreshed = try? await fetchWindowReferences(collectionID: collectionID, settings: settings)
+            guard contextID == startupContextID, settings == startupSettings else {
+                throw BridgeError.staleOperation
+            }
             personalCollectionError = nil
-            if let refreshedReferences = try? await fetchWindowReferences(collectionID: collectionID, settings: settings) {
-                guard contextID == startupContextID, settings == startupSettings else {
-                    throw BridgeError.staleOperation
-                }
-                savedWindowReferences = refreshedReferences
-            } else if let addedReference = envelope.result?.reference,
-                      addedReference.collection_id == collectionID,
-                      !savedWindowReferences.contains(where: { $0.selection_id == addedReference.selection_id }) {
-                savedWindowReferences.append(addedReference)
-            }
-            if let item = envelope.result?.collection {
-                if selectedCollection == nil || selectedCollection?.collection_id == item.collection_id {
-                    selectedCollection = item
-                }
-                return item
-            }
-            if let existing = collections.first(where: { $0.collection_id == collectionID }) {
-                return existing
-            }
-            return BridgeCollection(collection_id: collectionID, title: collectionID,
-                                    created_at: "", updated_at: "")
+            return applyPersonalSave(envelope.result, to: collectionID, refreshed: refreshed)
         } catch {
             if contextID == startupContextID, settings == startupSettings {
                 personalCollectionError = personalLibraryErrorMessage(error)
@@ -1969,6 +1979,11 @@ final class DiscoveryModel: ObservableObject {
             : "Playback authorized · source seek failed."
     }
 
+    private func retirePlayer(_ retired: AVPlayer) {
+        retired.pause()
+        if player === retired { clearPlayer() }
+    }
+
     private func finalizePlaybackSeek(
         _ outcome: PlaybackSeekOutcome,
         player: AVPlayer,
@@ -1977,19 +1992,16 @@ final class DiscoveryModel: ObservableObject {
         publishStatus: (String) -> Void
     ) {
         guard isCurrent else {
-            player.pause()
-            if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
+            retirePlayer(player)
             return
         }
         switch outcome {
         case .completed:
             publishStatus(completedStatus)
         case .cancelled:
-            player.pause()
-            if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
+            retirePlayer(player)
         case .failed(let itemFailed):
-            player.pause()
-            if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
+            retirePlayer(player)
             publishStatus(Self.seekFailureDiagnostic(itemFailed: itemFailed))
         }
     }
@@ -2577,6 +2589,29 @@ final class DiscoveryModel: ObservableObject {
         return submission
     }
 
+    nonisolated private static func runSearch(
+        _ submission: DiscoverySubmission, settings: BridgeStartupSettings, bridge: PythonBridge
+    ) throws -> Data {
+        let operation: String
+        var arguments: [String: Any] = ["query": submission.query, "top_k": 20]
+        switch submission.mode {
+        case .dense: operation = "search"
+        case .hybrid:
+            operation = "search_hybrid"
+            arguments["per_query_top_k"] = 10
+        case .video:
+            operation = videoSearchOperation(settings)
+        }
+        return try bridge.run(settings: settings, operation: operation, arguments: arguments)
+    }
+
+    nonisolated private static func videoSearchOperation(_ settings: BridgeStartupSettings) -> String {
+        if settings.actualPilotRetrievalConfiguration != nil || settings.personalLocalRetrievalConfiguration != nil {
+            return "search_actual_pilot_video"
+        }
+        return settings.localV2Selected ? "search_video_v2" : "search_video"
+    }
+
     func search() {
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !manifestPath.isEmpty, !indexRoot.isEmpty, !isWorking else { return }
@@ -2593,23 +2628,7 @@ final class DiscoveryModel: ObservableObject {
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [bridge] in
                     return try await bridge.performOnIOWorker {
-                        switch submission.mode {
-                        case .dense:
-                            return try bridge.run(settings: settings, operation: "search", arguments: ["query": submission.query, "top_k": 20])
-                        case .hybrid:
-                            return try bridge.run(settings: settings, operation: "search_hybrid", arguments: [
-                                "query": submission.query, "top_k": 20, "per_query_top_k": 10,
-                            ])
-                        case .video:
-                            if settings.actualPilotRetrievalConfiguration != nil
-                                || settings.personalLocalRetrievalConfiguration != nil {
-                                return try bridge.run(settings: settings, operation: "search_actual_pilot_video", arguments: ["query": submission.query, "top_k": 20])
-                            }
-                            if settings.localV2Selected {
-                                return try bridge.run(settings: settings, operation: "search_video_v2", arguments: ["query": submission.query, "top_k": 20])
-                            }
-                            return try bridge.run(settings: settings, operation: "search_video", arguments: ["query": submission.query, "top_k": 20])
-                        }
+                        try Self.runSearch(submission, settings: settings, bridge: bridge)
                     }
                 }.value
                 let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
@@ -2681,25 +2700,8 @@ final class DiscoveryModel: ObservableObject {
         settings: BridgeStartupSettings, requestContextID: UUID
     ) async throws -> String? {
         if let ref {
-            let data = try await Task.detached(priority: .userInitiated) { [bridge] in
-                return try await bridge.performOnIOWorker {
-                    try bridge.run(settings: settings, operation: "source_playback", arguments: ["candidate_ref": ref])
-                }
-            }.value
-            let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
-            guard startupContextID == requestContextID,
-                  selectedCandidate?.id == candidate.id,
-                  selectedCandidate?.candidate_ref == ref else {
-                return nil
-            }
-            guard let resolvedLocator = response.result?.source_locator,
-                  response.result?.availability == "AVAILABLE",
-                  response.result?.source_verification_state == "VERIFIED_AT_ADMISSION",
-                  response.result?.playback_identity_continuity == "NOT_ESTABLISHED" else {
-                setPlaybackFailure(response.result?.error_code ?? "Original source playback unavailable.", for: owner)
-                return nil
-            }
-            return resolvedLocator
+            return try await resolveCandidateReference(ref, candidate: candidate, owner: owner,
+                                                       settings: settings, requestContextID: requestContextID)
         } else if let occurrenceID = candidate.occurrence_id,
                   let sourceRevisionID = candidate.source_revision_id,
                   candidate.hasVerifiedSourceIdentity {
@@ -2731,6 +2733,45 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    private func resolveCandidateReference(
+        _ ref: String, candidate: BridgeCandidate, owner: PlaybackPresentationOwner,
+        settings: BridgeStartupSettings, requestContextID: UUID
+    ) async throws -> String? {
+        let data = try await Task.detached(priority: .userInitiated) { [bridge] in
+            return try await bridge.performOnIOWorker {
+                try bridge.run(settings: settings, operation: "source_playback", arguments: ["candidate_ref": ref])
+            }
+        }.value
+        let response = try JSONDecoder().decode(BridgeEnvelope.self, from: data)
+        guard startupContextID == requestContextID,
+              selectedCandidate?.id == candidate.id,
+              selectedCandidate?.candidate_ref == ref else {
+            return nil
+        }
+        guard let resolvedLocator = response.result?.source_locator,
+              response.result?.availability == "AVAILABLE",
+              response.result?.source_verification_state == "VERIFIED_AT_ADMISSION",
+              response.result?.playback_identity_continuity == "NOT_ESTABLISHED" else {
+            setPlaybackFailure(response.result?.error_code ?? "Original source playback unavailable.", for: owner)
+            return nil
+        }
+        return resolvedLocator
+    }
+
+    private func previewTarget(
+        _ presentationTime: CMTime, url: URL, owner: PlaybackPresentationOwner
+    ) async throws -> CMTime? {
+        do {
+            return try await mappedTarget(presentationTime, url: url, requirePlayable: true)
+        } catch SourcePlaybackMapper.Failure.unsupported {
+            setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
+            return nil
+        } catch SourcePlaybackMapper.Failure.unmapped {
+            setPlaybackFailure("Original source timing unavailable for verified seek.", for: owner)
+            return nil
+        }
+    }
+
     func playPreview() {
         guard let candidate = selectedCandidate, !isWorking else { return }
         let ref = candidate.candidate_ref.flatMap { $0.isEmpty ? nil : $0 }
@@ -2750,67 +2791,65 @@ final class DiscoveryModel: ObservableObject {
                 guard let locator = try await resolvePreviewLocator(
                     for: candidate, ref: ref, owner: owner, settings: settings, requestContextID: requestContextID
                 ) else { return }
-                let url = URL(fileURLWithPath: locator)
-                let playbackLease = acquirePlaybackLease(for: url)
-                if candidate.hasVerifiedNativeSeekTiming,
-                   let pts = candidate.source_sample_pts,
-                   let num = candidate.source_timebase_num,
-                   let den = candidate.source_timebase_den,
-                   let presentationTime = sourcePTSAsCMTime(pts: pts, timebaseNumerator: num, timebaseDenominator: den) {
-                    let target: CMTime
-                    do {
-                        target = try await mappedTarget(presentationTime, url: url, requirePlayable: true)
-                    } catch SourcePlaybackMapper.Failure.unsupported {
-                        setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
-                        return
-                    } catch SourcePlaybackMapper.Failure.unmapped {
-                        setPlaybackFailure("Original source timing unavailable for verified seek.", for: owner)
-                        return
-                    }
-                    guard startupContextID == requestContextID,
-                          selectedCandidate?.id == candidate.id else {
-                        setPlaybackFailure("Original source playback unavailable.", for: owner)
-                        return
-                    }
-                    let player = makePlaybackPlayer(url)
-                    bindPlayer(player, to: owner, accessLease: playbackLease)
-                    previewStatus = SourceTimingFormatting.seekInProgress(
-                        pts: pts, timebaseNumerator: num, timebaseDenominator: den
-                    )
-                    let outcome = await performSeekWhenReady(player: player, to: target)
-                    let isCurrent = startupContextID == requestContextID
-                        && startupSettings == settings
-                        && selectedCandidate?.id == candidate.id
-                        && playerPresentationOwner == owner
-                        && self.player === player
-                    finalizePlaybackSeek(
-                        outcome,
-                        player: player,
-                        isCurrent: isCurrent,
-                        completedStatus: SourceTimingFormatting.seekCompleted(
-                            pts: pts, timebaseNumerator: num, timebaseDenominator: den
-                        ),
-                        publishStatus: { self.previewStatus = $0 }
-                    )
-                } else {
-                    let asset = AVURLAsset(url: url)
-                    guard try await asset.load(.isPlayable) else {
-                        setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
-                        return
-                    }
-                    guard startupContextID == requestContextID,
-                          selectedCandidate?.id == candidate.id else {
-                        return
-                    }
-                    bindPlayer(makePlaybackPlayer(url), to: owner, accessLease: playbackLease)
-                    previewStatus = "Original source playback requested. Verified at admission only; player byte identity is not established. Playback time is inspection-only, with no PTS mapping."
-                }
+                try await playResolvedPreview(URL(fileURLWithPath: locator), candidate: candidate,
+                                              settings: settings, requestContextID: requestContextID)
             } catch {
                 if startupContextID == requestContextID, selectedCandidate?.id == candidate.id {
                     setPlaybackFailure("Original source playback unavailable.", for: owner)
                 }
             }
         }
+    }
+
+    private func playResolvedPreview(
+        _ url: URL, candidate: BridgeCandidate, settings: BridgeStartupSettings, requestContextID: UUID
+    ) async throws {
+        let owner = PlaybackPresentationOwner.candidate(candidate.playbackOwnerID)
+        let playbackLease = acquirePlaybackLease(for: url)
+        guard candidate.hasVerifiedNativeSeekTiming,
+           let pts = candidate.source_sample_pts,
+           let num = candidate.source_timebase_num,
+           let den = candidate.source_timebase_den,
+           let presentationTime = sourcePTSAsCMTime(pts: pts, timebaseNumerator: num, timebaseDenominator: den) else {
+            let asset = AVURLAsset(url: url)
+            guard try await asset.load(.isPlayable) else {
+                setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
+                return
+            }
+            guard startupContextID == requestContextID,
+                  selectedCandidate?.id == candidate.id else {
+                return
+            }
+            bindPlayer(makePlaybackPlayer(url), to: owner, accessLease: playbackLease)
+            previewStatus = "Original source playback requested. Verified at admission only; player byte identity is not established. Playback time is inspection-only, with no PTS mapping."
+            return
+        }
+        guard let target = try await previewTarget(presentationTime, url: url, owner: owner) else { return }
+        guard startupContextID == requestContextID,
+              selectedCandidate?.id == candidate.id else {
+            setPlaybackFailure("Original source playback unavailable.", for: owner)
+            return
+        }
+        let player = makePlaybackPlayer(url)
+        bindPlayer(player, to: owner, accessLease: playbackLease)
+        previewStatus = SourceTimingFormatting.seekInProgress(
+            pts: pts, timebaseNumerator: num, timebaseDenominator: den
+        )
+        let outcome = await performSeekWhenReady(player: player, to: target)
+        let isCurrent = startupContextID == requestContextID
+            && startupSettings == settings
+            && selectedCandidate?.id == candidate.id
+            && playerPresentationOwner == owner
+            && self.player === player
+        finalizePlaybackSeek(
+            outcome,
+            player: player,
+            isCurrent: isCurrent,
+            completedStatus: SourceTimingFormatting.seekCompleted(
+                pts: pts, timebaseNumerator: num, timebaseDenominator: den
+            ),
+            publishStatus: { self.previewStatus = $0 }
+        )
     }
 
     func loadCachedPreview(kind: String) {
@@ -3565,23 +3604,25 @@ final class DiscoveryModel: ObservableObject {
     }
 
     static func collectionSeekResolutionError(from envelope: BridgeEnvelope) -> String? {
-        if envelope.status == "UNAVAILABLE" || envelope.result?.status == "UNAVAILABLE" {
-            let code = envelope.result?.error_code ?? envelope.error_code ?? "SOURCE_SEEK_UNAVAILABLE"
-            if code == "SOURCE_SEEK_UNAVAILABLE" || code == "SOURCE_UNAVAILABLE" {
-                return "Source is unavailable or could not be verified (\(code))."
-            }
-            return "Source seek unavailable (\(code))."
+        let statuses = [envelope.status, envelope.result?.status]
+        let detail = envelope.result?.error_code ?? envelope.error_code
+        if statuses.contains("UNAVAILABLE") {
+            let code = detail ?? "SOURCE_SEEK_UNAVAILABLE"
+            return unavailableSeekMessage(code)
         }
-        if envelope.status == "ERROR" || envelope.result?.status == "ERROR" {
-            if let code = envelope.result?.error_code ?? envelope.error_code, !code.isEmpty {
-                return "Bridge error (\(code))."
-            }
-            return "Bridge error (ERROR)."
-        }
-        if let code = envelope.error_code, !code.isEmpty {
+        if statuses.contains("ERROR") {
+            let code = detail.flatMap { $0.isEmpty ? nil : $0 } ?? "ERROR"
             return "Bridge error (\(code))."
         }
-        return nil
+        guard let code = envelope.error_code, !code.isEmpty else { return nil }
+        return "Bridge error (\(code))."
+    }
+
+    private static func unavailableSeekMessage(_ code: String) -> String {
+        if ["SOURCE_SEEK_UNAVAILABLE", "SOURCE_UNAVAILABLE"].contains(code) {
+            return "Source is unavailable or could not be verified (\(code))."
+        }
+        return "Source seek unavailable (\(code))."
     }
 
     func resolveSavedSeekAction(_ selection: BridgeSavedSelection) -> () -> Void {
@@ -4223,21 +4264,28 @@ final class DiscoveryModel: ObservableObject {
                 }
                 return
             }
-            sourceMediaSampleImageIdentities[source.presentationIdentity, default: [:]][sample.sampleID] = identity
-            if sourceMediaPendingSelectionIndex[source.presentationIdentity] == sampleIndex {
-                mediaImageCache.select(identity)
-                sourceMediaImageIdentities[source.presentationIdentity] = identity
-                sourceMediaSelectionIndex[source.presentationIdentity] = sampleIndex
-                sourceMediaPendingSelectionIndex[source.presentationIdentity] = nil
-                if publishStatus {
-                    sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen)"
-                }
-            }
+            publishSourceImage(identity, source: source, sample: sample, sampleIndex: sampleIndex, publishStatus: publishStatus)
         } catch {
             guard generation == sourceMediaRequestGeneration, contextID == startupContextID,
                   settings == startupSettings, selectedSource?.presentationIdentity == source.presentationIdentity else { return }
             if publishStatus, sourceMediaPendingSelectionIndex[source.presentationIdentity] == sampleIndex {
                 sourceMediaStatus = "Admitted SOURCE image unavailable at PTS \(sample.pts): \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func publishSourceImage(
+        _ identity: MediaImageRequestIdentity, source: BridgeSource, sample: MediaSample,
+        sampleIndex: Int, publishStatus: Bool
+    ) {
+        sourceMediaSampleImageIdentities[source.presentationIdentity, default: [:]][sample.sampleID] = identity
+        if sourceMediaPendingSelectionIndex[source.presentationIdentity] == sampleIndex {
+            mediaImageCache.select(identity)
+            sourceMediaImageIdentities[source.presentationIdentity] = identity
+            sourceMediaSelectionIndex[source.presentationIdentity] = sampleIndex
+            sourceMediaPendingSelectionIndex[source.presentationIdentity] = nil
+            if publishStatus {
+                sourceMediaStatus = "Admitted source visual · SOURCE_NATIVE_PTS · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen)"
             }
         }
     }

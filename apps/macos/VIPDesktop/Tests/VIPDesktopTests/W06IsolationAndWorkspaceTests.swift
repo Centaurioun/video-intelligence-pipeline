@@ -507,6 +507,19 @@ final class W06IsolationAndWorkspaceTests: XCTestCase {
         XCTAssertEqual(model.savedWindowReferences.first?.evidence_class, "MATCHED")
         XCTAssertEqual(model.savedWindowReferences.first?.original_query, "grand jete")
         XCTAssertEqual(model.savedWindowReferences.first?.original_rank, 2)
+
+        // Saving to another collection must not replace the visible collection's references.
+        var other = refDict
+        other["collection_id"] = "col-2"
+        other["selection_id"] = "sel-2"
+        child.enqueueResponse(["status": "OK", "reference": other])
+        child.enqueueResponse(["status": "OK", "references": [other]])
+        _ = try await model.savePersonalHitToCollection(
+            collectionID: "col-2", libraryID: "lib-1", generationID: "gen-1",
+            hit: hit, query: queryText, rank: 2, evidenceClass: "MATCHED"
+        )
+        XCTAssertEqual(model.selectedCollection?.collection_id, "col-1")
+        XCTAssertEqual(model.savedWindowReferences.map(\.selection_id), ["sel-1"])
     }
 
     @MainActor
