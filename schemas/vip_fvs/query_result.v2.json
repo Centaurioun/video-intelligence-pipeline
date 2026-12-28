@@ -29,7 +29,7 @@
         "runtime_identity": {"type": ["string", "null"]}
       }
     },
-    "runtime_mode": {"enum": ["fake", "real"]},
+    "runtime_mode": {"enum": ["fake", "real", "synthetic-eg2", "real-eg2", "synthetic-eg2-test-double"]},
     "manifest_digest": {"$ref": "#/$defs/digest"},
     "candidates": {
       "type": "array",
@@ -74,7 +74,7 @@
         "source_timebase_den": {"type": "integer", "minimum": 1},
         "timestamp_human": {"type": "string"},
         "selected_stream_index": {"type": ["integer", "null"], "minimum": 0},
-        "candidate_type": {"const": "POINT"},
+        "candidate_type": {"enum": ["POINT", "INTERVAL"]},
         "evidence_class": {"const": "MATCHED"},
         "binding_eligible": {"const": false},
         "thumbnail_path": {"type": ["string", "null"]},
@@ -82,7 +82,13 @@
         "occurrence_id": {"type": ["string", "null"]},
         "occurrence_identity_state": {"enum": ["VERIFIED", "NOT_RECORDED_IN_V1_MANIFEST"]},
         "stream_attribution_state": {"enum": ["VERIFIED", "UNESTABLISHED"]},
-        "inventory_digest": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"}
+        "inventory_digest": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "interval_availability": {"enum": ["AVAILABLE", "UNAVAILABLE"]},
+        "interval_start_pts": {"type": ["integer", "null"]},
+        "interval_end_pts_exclusive": {"type": ["integer", "null"]},
+        "interval_timebase_num": {"type": ["integer", "null"], "minimum": 1},
+        "interval_timebase_den": {"type": ["integer", "null"], "minimum": 1},
+        "interval_provenance": {"type": ["string", "null"], "enum": ["RETRIEVAL_WINDOW", "EDITORIAL_BOUNDARY", null]}
       },
       "if": {
         "properties": {"thumbnail_status": {"const": "PRESENT"}}

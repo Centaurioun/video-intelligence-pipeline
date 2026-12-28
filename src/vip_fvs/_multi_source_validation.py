@@ -25,11 +25,24 @@ class ValidatedHitTiming:
     row_id: int | None
 
 
+_THUMBNAIL_ERROR_MAP = {
+    "THUMBNAIL_STATUS_INVALID": "MULTI_SOURCE_HIT_THUMBNAIL_STATUS_INVALID",
+    "THUMBNAIL_PATH_REQUIRED_FOR_PRESENT": "MULTI_SOURCE_HIT_THUMBNAIL_PATH_REQUIRED",
+    "THUMBNAIL_PATH_MUST_BE_NONE": "MULTI_SOURCE_HIT_THUMBNAIL_STATE_CONFLICT",
+}
+
+
 def hit_thumbnail(hit: Any) -> tuple[str, str | None]:
-    return validate_thumbnail_status(
-        getattr(hit, "thumbnail_status", "NOT_OBSERVED"),
-        getattr(hit, "thumbnail_path", None),
-    )
+    try:
+        return validate_thumbnail_status(
+            getattr(hit, "thumbnail_status", "NOT_OBSERVED"),
+            getattr(hit, "thumbnail_path", None),
+        )
+    except ValueError as exc:
+        mapped = _THUMBNAIL_ERROR_MAP.get(str(exc))
+        if mapped is not None:
+            raise ValueError(mapped) from exc
+        raise
 
 
 def is_valid_int(value: Any, *, exact_type: bool) -> bool:
@@ -91,8 +104,6 @@ def normalize_query_texts(query: str | Sequence[str]) -> list[str]:
 def require_query_engine(engine: Any) -> None:
     if not callable(getattr(engine, "build_generation_spec", None)):
         raise ValueError("ENGINE_QUERY_REQUIRED")
-    if not callable(getattr(engine, "query", None)):
-        raise ValueError("ENGINE_QUERY_REQUIRED")
 
 
 def validate_index_root(index_root: str | Path) -> Path:
@@ -111,8 +122,11 @@ def validate_index_root(index_root: str | Path) -> Path:
 def resolve_generation_spec(
     engine: SemanticIndexEngine,
     semantic_space: SemanticSpace,
+    *,
+    generation_spec: object | None = None,
+    expected_attestation_sha256: str | None = None,
 ) -> tuple[Any, str, str]:
-    spec = engine.build_generation_spec(semantic_space)
+    spec = generation_spec or engine.build_generation_spec(semantic_space)
     if getattr(spec, "space", None) != semantic_space:
         raise ValueError("GENERATION_SEMANTIC_SPACE_MISMATCH")
     generation_id = require_non_empty_str(
@@ -121,6 +135,11 @@ def resolve_generation_spec(
     space_id = require_non_empty_str(
         getattr(spec, "space_id", None), "ENGINE_SPACE_ID_MISSING"
     )
+    schema_version = getattr(spec, "schema_version", 1)
+    if schema_version not in (1, 2):
+        raise ValueError("GENERATION_SCHEMA_UNSUPPORTED")
+    if schema_version == 2 and expected_attestation_sha256 is None:
+        raise ValueError("GENERATION_ATTESTATION_REQUIRED")
     return spec, generation_id, space_id
 
 

@@ -36,6 +36,18 @@ def bind_hit(
     return matches[0]
 
 
+def bind_hit_at_location(
+    hit: object,
+    entries_by_locator_and_sha256: Mapping[tuple[str, str], tuple[SourceManifestEntry, ...]],
+    locator: str,
+) -> SourceManifestEntry:
+    digest = require_hit_sha256(hit)
+    matches = entries_by_locator_and_sha256.get((locator, digest), ())
+    if len(matches) != 1:
+        raise ValueError("MULTI_SOURCE_HIT_MANIFEST_BINDING_FAILED")
+    return matches[0]
+
+
 def resolve_hit_stream_attribution(
     hit: object, manifest_stream: int
 ) -> tuple[int | None, Literal["VERIFIED", "UNESTABLISHED"]]:

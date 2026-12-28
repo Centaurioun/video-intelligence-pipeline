@@ -138,9 +138,11 @@ def _allowed_statuses_for_schema(schema: str, *, v2_schema: str) -> tuple[frozen
     return _V1_RECEIPT_STATUSES, _V1_ATTESTATION_STATUSES
 
 
-def _v2_attestation_status(evidence: Mapping[str, Any]) -> str:
-    raw = evidence.get("status", "FAIL")
-    return raw if raw in _V2_ATTESTATION_STATUSES else "FAIL"
+def _validated_attestation_status(evidence: Mapping[str, Any], name: str) -> str:
+    status = evidence.get("status")
+    if not isinstance(status, str) or status not in _V2_ATTESTATION_STATUSES:
+        raise ValueError(f"invalid {name} status: {status!r}")
+    return status
 
 
 def _v2_receipt_status(verifier_status: str, qc_status: str) -> str:
@@ -318,8 +320,8 @@ def build_real_preview_receipt(*, plan_artifacts: Any, authorization: Any, previ
         "selected_stream_index": preview.selected_stream_index,
         "timebase": {"num": preview.source_timebase_num, "den": preview.source_timebase_den},
     }
-    verifier_status = _v2_attestation_status(verifier)
-    qc_status = _v2_attestation_status(technical_qc)
+    verifier_status = _validated_attestation_status(verifier, "verifier")
+    qc_status = _validated_attestation_status(technical_qc, "technical_qc")
     record = {
         "schema": SCHEMA_V2, "receipt_id": f"preview-receipt:{attempt_id}", "run_id": run_id,
         "attempt_id": attempt_id, "status": _v2_receipt_status(verifier_status, qc_status),
@@ -632,8 +634,8 @@ def build_fixture_preview_receipt(*, plan_artifacts: Any, authorization: Any, pr
             return _file_sha256(path)
         return _digest(dict(evidence))
 
-    verifier_status = _v2_attestation_status(verifier)
-    qc_status = _v2_attestation_status(technical_qc)
+    verifier_status = _validated_attestation_status(verifier, "verifier")
+    qc_status = _validated_attestation_status(technical_qc, "technical_qc")
     record = {
         "schema": FIXTURE_SCHEMA_V2,
         "receipt_id": f"fixture-preview-receipt:{attempt_id}",
