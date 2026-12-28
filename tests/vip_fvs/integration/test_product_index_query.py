@@ -418,7 +418,7 @@ def test_supported_cli_indexes_then_queries_persisted_fixture_in_fresh_processes
     ], cwd=repo, env=env, capture_output=True, text=True, check=False)
     assert refused.returncode != 0
     refused_payload = json.loads(refused.stdout)
-    assert refused_payload["error_code"] == "MANIFEST_MISSING"
+    assert refused_payload["error_code"] == "SEMANTIC_SPACE_MISMATCH"
     assert "error_detail" not in refused_payload
     assert str(index_root) not in refused.stdout
 

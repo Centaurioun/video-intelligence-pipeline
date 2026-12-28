@@ -2460,8 +2460,8 @@ final class BridgeEnvelopeTests: XCTestCase {
         XCTAssertNotNil(model.player, "Navigating to the active section must not clear playback.")
         XCTAssertEqual(model.playerPresentationOwner, owner)
 
-        model.navigate(to: .discover)
-        XCTAssertEqual(model.section, .discover)
+        model.navigate(to: .search)
+        XCTAssertEqual(model.section, .search)
         XCTAssertNil(model.player, "Navigating to a different section must clear model.player.")
         XCTAssertNil(model.playerPresentationOwner, "Navigating to a different section must clear playerPresentationOwner.")
         XCTAssertFalse(model.ownsPlayer(for: owner))

@@ -722,3 +722,14 @@ def test_delivery_process_binds_previews_and_discards_on_failure(
             controller.close()
             jobs.close()
             registry.close()
+
+
+def test_preview_manifest_ignores_mismatched_cache_file_identity(tmp_path):
+    from vip_fvs.personal_preview_adapter import PersonalPreviewCache
+
+    cache = PersonalPreviewCache(tmp_path, "lib_" + "a" * 32)
+    key = "b" * 64
+    entry = dict(derivative_id=key, library_id=cache.library_id,
+                 generation_id="pending:job", rel_path="unrelated.jpg")
+    cache._save_manifest({key: entry})
+    assert cache._load_manifest() == {}

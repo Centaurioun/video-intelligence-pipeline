@@ -8,6 +8,7 @@ from fractions import Fraction
 import hashlib
 import io
 import json
+import re
 import os
 from pathlib import Path
 import shutil
@@ -187,7 +188,16 @@ class PersonalPreviewCache:
         try:
             raw = json.loads(self._manifest_path.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
-                return raw
+                # Only operate on the derivative file owned by this cache key.
+                return {
+                    key: entry for key, entry in raw.items()
+                    if re.fullmatch(r"[0-9a-f]{64}", key)
+                    and isinstance(entry, dict)
+                    and entry.get("library_id") == self.library_id
+                    and entry.get("derivative_id") == key
+                    and entry.get("rel_path") == f"{key}.jpg"
+                    and not (self.root / f"{key}.jpg").is_symlink()
+                }
         except (OSError, ValueError):
             pass
         return {}

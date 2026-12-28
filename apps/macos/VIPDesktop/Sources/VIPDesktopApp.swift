@@ -4353,7 +4353,7 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func playVideoHitOriginalSource(_ hit: BridgeVideoHit) {
-        guard selectedVideoHit?.id == hit.id,
+        guard selectedVideoHit == hit,
               hit.canRequestOriginalPlayback,
               let occurrenceID = hit.occurrence_id,
               let sourceRevisionID = hit.source_revision_id,
@@ -4396,7 +4396,7 @@ final class DiscoveryModel: ObservableObject {
                 )
                 guard startupContextID == requestContextID,
                       startupSettings == settings,
-                      selectedVideoHit?.id == hit.id,
+                      selectedVideoHit == hit,
                       let locator = playback.source_locator else {
                     setPlaybackFailure("Original source playback unavailable.", for: owner)
                     return
@@ -4427,7 +4427,7 @@ final class DiscoveryModel: ObservableObject {
                 }
                 guard startupContextID == requestContextID,
                       startupSettings == settings,
-                      selectedVideoHit?.id == hit.id else {
+                      selectedVideoHit == hit else {
                     setPlaybackFailure("Original source playback unavailable.", for: owner)
                     return
                 }
@@ -4441,7 +4441,7 @@ final class DiscoveryModel: ObservableObject {
                 let outcome = await performSeekWhenReady(player: player, to: target)
                 let isCurrent = startupContextID == requestContextID
                     && startupSettings == settings
-                    && selectedVideoHit?.id == hit.id
+                    && selectedVideoHit == hit
                     && playerPresentationOwner == owner
                     && self.player === player
                 finalizePlaybackSeek(
@@ -4457,7 +4457,7 @@ final class DiscoveryModel: ObservableObject {
                 )
             } catch {
                 guard startupContextID == requestContextID,
-                      selectedVideoHit?.id == hit.id else { return }
+                      selectedVideoHit == hit else { return }
                 setPlaybackFailure("Original source playback unavailable: \(error.localizedDescription)", for: owner)
             }
         }
