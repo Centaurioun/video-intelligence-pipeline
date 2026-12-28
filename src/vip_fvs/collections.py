@@ -362,15 +362,25 @@ class CollectionStore:
             if cursor.rowcount != 1:
                 raise ValueError("COLLECTION_SELECTION_NOT_FOUND")
 
-    def add_window_reference(self, collection_id: str,
-                             candidate: WindowReferenceCandidate) -> SavedWindowReference:
-        key = _uuid(collection_id, "COLLECTION_NOT_FOUND")
+    def verify_window_reference(self, candidate: WindowReferenceCandidate) -> VerifiedWindowReference:
         if type(candidate) is not WindowReferenceCandidate:
             raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
         verifier = self._window_reference_verifier
         if verifier is None:
             raise ValueError("COLLECTION_WINDOW_VERIFIER_UNAVAILABLE")
         reference = verifier.verify(candidate)
+        if type(reference) is not VerifiedWindowReference:
+            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
+        _validate_window_reference_fields(reference.hit_key, reference.original_query,
+                                          reference.original_rank, reference.score,
+                                          reference.evidence_class)
+        return reference
+
+    def add_verified_window_reference(self, collection_id: str,
+                                      reference: VerifiedWindowReference) -> SavedWindowReference:
+        key = _uuid(collection_id, "COLLECTION_NOT_FOUND")
+        if self._window_reference_verifier is None:
+            raise ValueError("COLLECTION_WINDOW_VERIFIER_UNAVAILABLE")
         if type(reference) is not VerifiedWindowReference:
             raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
         _validate_window_reference_fields(reference.hit_key, reference.original_query,
@@ -393,6 +403,12 @@ class CollectionStore:
         return SavedWindowReference(selection_id, key, reference.hit_key, reference.original_query,
                                     reference.original_rank, reference.score,
                                     reference.evidence_class, created_at)
+
+    def add_window_reference(self, collection_id: str,
+                             candidate: WindowReferenceCandidate) -> SavedWindowReference:
+        _uuid(collection_id, "COLLECTION_NOT_FOUND")
+        reference = self.verify_window_reference(candidate)
+        return self.add_verified_window_reference(collection_id, reference)
 
     def list_window_references(self, collection_id: str, *, limit: int = 50,
                                offset: int = 0) -> tuple[SavedWindowReference, ...]:

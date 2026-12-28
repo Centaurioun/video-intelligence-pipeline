@@ -529,6 +529,24 @@ class PersonalPreviewService:
             raise ValueError("MEDIA_SCOPE_SHAPE_INVALID")
         return parts[1], parts[2], parts[3], parts[4]
 
+    @staticmethod
+    def _find_window_binding(identity, snapshot, occurrence_id: str, window_fingerprint: str):
+        entries_by_key = {
+            (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
+        }
+        for window in identity.expected_coverage:
+            if window["window_fingerprint"] != window_fingerprint:
+                continue
+            for binding in window["occurrence_bindings"]:
+                if binding["occurrence_id"] == occurrence_id:
+                    entry = entries_by_key.get(
+                        (binding["occurrence_id"], binding["source_revision_id"])
+                    )
+                    if entry is None:
+                        raise ValueError("PREVIEW_SOURCE_UNAVAILABLE")
+                    return window, binding, entry
+        raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
+
     def _resolve_verified_window(
         self,
         library_id: str,
@@ -543,6 +561,13 @@ class PersonalPreviewService:
         service = self._service
         if service is None:
             raise ValueError("MEDIA_PRESENTATION_UNCONFIGURED")
+        request_scope = getattr(service, "_request_scope", None)
+        if request_scope is not None:
+            from ._personal_request_scope import WindowLookupKey
+
+            return request_scope.resolve_preview_window(
+                WindowLookupKey(library_id, generation_id, occurrence_id, window_fingerprint)
+            )
         try:
             item = service.registry.get(library_id)
         except KeyError as exc:
@@ -560,21 +585,10 @@ class PersonalPreviewService:
         root = InventoryRoot.create(Path(item.root_path), item.library_id)
         if not os.path.samestat(root._selected, service._roots[root.path]):
             raise ValueError("LIBRARY_OFFLINE")
-        entries_by_key = {
-            (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-        }
-        for window in identity.expected_coverage:
-            if window["window_fingerprint"] != window_fingerprint:
-                continue
-            for binding in window["occurrence_bindings"]:
-                if binding["occurrence_id"] == occurrence_id:
-                    entry = entries_by_key.get(
-                        (binding["occurrence_id"], binding["source_revision_id"])
-                    )
-                    if entry is None:
-                        raise ValueError("PREVIEW_SOURCE_UNAVAILABLE")
-                    return root, manifest, identity, window, binding, entry
-        raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
+        window, binding, entry = self._find_window_binding(
+            identity, snapshot, occurrence_id, window_fingerprint,
+        )
+        return root, manifest, identity, window, binding, entry
 
     @staticmethod
     def _parse_single_frame_showinfo(
@@ -739,17 +753,17 @@ class PersonalPreviewService:
         raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         return hashlib.sha256(raw).hexdigest()
 
-    def personal_manifest(self, scope, *, limit: int = 8, offset: int = 0) -> dict:
-        if type(limit) is not int or not 1 <= limit <= 8 or type(offset) is not int or offset < 0:
-            raise ValueError("MEDIA_PAGE_INVALID")
-        if getattr(scope, "kind", None) != "RETAINED_WINDOW":
-            raise ValueError("MEDIA_SCOPE_SHAPE_INVALID")
-        library_id, generation_id, occurrence_id, window_fingerprint = (
-            self._parse_personal_selection_id(scope.selection_id)
-        )
-        root, manifest, _identity, window, _binding, entry = self._resolve_verified_window(
-            library_id, generation_id, occurrence_id, window_fingerprint
-        )
+    def _build_manifest_payload(
+        self,
+        scope,
+        parsed: tuple[str, str, str, str],
+        resolved: tuple,
+        *,
+        limit: int = 8,
+        offset: int = 0,
+    ) -> dict:
+        library_id, generation_id, occurrence_id, window_fingerprint = parsed
+        root, manifest, _identity, window, _binding, entry = resolved
         parent_commitment = self._commitment_sha256(
             [library_id, generation_id, occurrence_id, window_fingerprint]
         )
@@ -837,19 +851,17 @@ class PersonalPreviewService:
             "next_offset": next_offset,
         }
 
-    def personal_image(self, scope, derivative_id: str) -> dict:
-        if type(derivative_id) is not str or not derivative_id:
-            raise ValueError("MEDIA_DERIVATIVE_ID_INVALID")
-        manifest_res = self.personal_manifest(scope, limit=8, offset=0)
-        matches = [
-            s for s in manifest_res["samples"]
-            if s["derivative_id"] == derivative_id and s["media_state"] == "READY"
-        ]
-        if len(matches) != 1:
-            raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
-        match = matches[0]
-        library_id, _gen, _occ, _fp = self._parse_personal_selection_id(scope.selection_id)
-        raw = self.cache_for(library_id).get_derivative(derivative_id)
+    def personal_manifest(self, scope, *, limit: int = 8, offset: int = 0) -> dict:
+        if type(limit) is not int or not 1 <= limit <= 8 or type(offset) is not int or offset < 0:
+            raise ValueError("MEDIA_PAGE_INVALID")
+        if getattr(scope, "kind", None) != "RETAINED_WINDOW":
+            raise ValueError("MEDIA_SCOPE_SHAPE_INVALID")
+        parsed = self._parse_personal_selection_id(scope.selection_id)
+        resolved = self._resolve_verified_window(*parsed)
+        return self._build_manifest_payload(scope, parsed, resolved, limit=limit, offset=offset)
+
+    def _read_verified_image(self, library_id: str, scope, manifest_res: dict, match: dict) -> dict:
+        raw = self.cache_for(library_id).get_derivative(match["derivative_id"])
         if (type(raw) is not bytes or not 0 < len(raw) <= PREVIEW_MAX_BYTES
                 or hashlib.sha256(raw).hexdigest() != match["artifact_sha256"]):
             raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
@@ -861,3 +873,36 @@ class PersonalPreviewService:
             "image_bytes_base64": base64.b64encode(raw).decode("ascii"),
             "image_byte_length": len(raw),
         }
+
+    def personal_frame_image(self, scope, *, profile: str) -> tuple[dict, dict] | None:
+        """Resolve manifest and image bytes in a single verified pass."""
+        if getattr(scope, "kind", None) != "RETAINED_WINDOW":
+            raise ValueError("MEDIA_SCOPE_SHAPE_INVALID")
+        parsed = self._parse_personal_selection_id(scope.selection_id)
+        resolved = self._resolve_verified_window(*parsed)
+        manifest_res = self._build_manifest_payload(scope, parsed, resolved, limit=8, offset=0)
+        sample = next(
+            (
+                s for s in manifest_res["samples"]
+                if s.get("profile") == profile
+                and s.get("media_state") == "READY"
+                and s.get("mime") == "image/jpeg"
+            ),
+            None,
+        )
+        if sample is None:
+            return None
+        return sample, self._read_verified_image(parsed[0], scope, manifest_res, sample)
+
+    def personal_image(self, scope, derivative_id: str) -> dict:
+        if type(derivative_id) is not str or not derivative_id:
+            raise ValueError("MEDIA_DERIVATIVE_ID_INVALID")
+        manifest_res = self.personal_manifest(scope, limit=8, offset=0)
+        matches = [
+            s for s in manifest_res["samples"]
+            if s["derivative_id"] == derivative_id and s["media_state"] == "READY"
+        ]
+        if len(matches) != 1:
+            raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
+        library_id, _gen, _occ, _fp = self._parse_personal_selection_id(scope.selection_id)
+        return self._read_verified_image(library_id, scope, manifest_res, matches[0])

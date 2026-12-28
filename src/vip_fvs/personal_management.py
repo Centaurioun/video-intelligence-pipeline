@@ -11,7 +11,8 @@ from .personal_index_control import FolderManager, folder_operation
 
 
 @contextmanager
-def workspace(service, policy):
+def workspace(service, policy, *, restore_on_init=True):
+    from ._personal_request_scope import RequestGenerationScope
     from .collections import CollectionStore
     from .personal_delivery import DeliveryService, DeliveryWindowReferenceVerifier, PersonalCollectionWorkspace
     from .personal_library_registry import PersonalLibraryRegistry
@@ -20,7 +21,8 @@ def workspace(service, policy):
     state = service.state
     with closing(PersonalLibraryRegistry(state / "registry")) as db, closing(JobStore(state / "jobs")) as jobs:
         view = DeliveryService(state, db, jobs, service.client, allowed=service.allowed,
-                               desktop=False, session_policy=policy)
+                               desktop=False, session_policy=policy, restore_on_init=restore_on_init)
+        view._request_scope = RequestGenerationScope(view)
         verifier = DeliveryWindowReferenceVerifier(view)
         with closing(CollectionStore(state / "collections.sqlite3", window_reference_verifier=verifier)) as store:
             yield PersonalCollectionWorkspace(store, view, verifier), {
@@ -69,14 +71,18 @@ def save(workspace_scope, title, query, hits):
     ws, allowed = workspace_scope
     if not hits or any(h["library_id"] not in allowed for h in hits):
         return error("LIBRARY_SCOPE_DENIED")
+    verified_refs = [
+        ws.prepare_verified_window_reference(dict(hit, query=query))
+        for hit in hits
+    ]
     with ws.store.atomic_batch():
         existing = [c for c in _collections(ws.store) if c.title == title.strip()]
         if existing:
             return existing_collection(ws.store, existing, allowed, hits)
         col = ws.store.create(title)
-        for hit in hits:
-            ws.add_window_reference(col.collection_id, dict(hit, query=query))
-        return dict(status="OK", collection_id=col.collection_id, count=len(hits), created=True)
+        for reference in verified_refs:
+            ws.store.add_verified_window_reference(col.collection_id, reference)
+        return dict(status="OK", collection_id=col.collection_id, count=len(verified_refs), created=True)
 
 
 def collection_page(store, allowed, offset):
@@ -96,20 +102,35 @@ class Management:
     service: object
     policy: object
     path: Path
+    review_registry: object | None = None
 
     def permitted(self, grant):
         return settings(self.path).get(grant) is True
 
     def write(self, search, title, **args):
+        from ._personal_collection_save import DirectReviewRequest, _scoped_search_handler, verify_reviewed_refs_direct
         from .personal_shortlist import shortlist
+
         if not self.permitted("collection_write"):
             return error("COLLECTION_ACCESS_DENIED")
-        result = shortlist(search, **args)
-        if result["status"] != "OK":
-            return result
-        if not self.permitted("collection_write"):
-            return error("COLLECTION_ACCESS_DENIED")
-        with workspace(self.service, self.policy) as scope:
+        with workspace(self.service, self.policy, restore_on_init=False) as scope:
+            ws, allowed = scope
+            direct_request = DirectReviewRequest(
+                session_id=self.policy.session_id,
+                english_query=args["english_query"],
+                library_ids=tuple(args["library_ids"]),
+                reviewed_refs=tuple(args["reviewed_refs"]),
+            )
+            result = verify_reviewed_refs_direct(ws, allowed, self.review_registry, direct_request)
+            if result is None:
+                fallback_search = search if search is not None else _scoped_search_handler(
+                    ws._service, sorted(allowed), self.policy,
+                )
+                result = shortlist(fallback_search, **args)
+            if result["status"] != "OK":
+                return result
+            if not self.permitted("collection_write"):
+                return error("COLLECTION_ACCESS_DENIED")
             return save(scope, title, args["english_query"], result["hits"])
 
     def read(self, collection_id=None, offset=0):
@@ -128,8 +149,8 @@ def collection_call(handler, **args):
         return error("COLLECTION_NOT_FOUND" if "collection_id" in args else "COLLECTION_UNAVAILABLE")
 
 
-def attach_management(handlers, service, policy, path):
-    manager = Management(service, policy, path)
+def attach_management(handlers, service, policy, path, *, review_registry=None):
+    manager = Management(service, policy, path, review_registry=review_registry)
     if folder_rules(path):
         folders = FolderManager(service, policy, path)
         for name in ("library_folders", "library_register", "library_index", "library_cancel", "library_retry"):
@@ -138,4 +159,4 @@ def attach_management(handlers, service, policy, path):
         handlers["collection_list"] = partial(collection_call, manager.read)
         handlers["collection_detail"] = partial(collection_call, manager.read)
     if manager.permitted("collection_write"):
-        handlers["collection_save"] = partial(collection_call, partial(manager.write, handlers["library_search"]))
+        handlers["collection_save"] = partial(collection_call, partial(manager.write, None))

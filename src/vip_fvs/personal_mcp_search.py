@@ -206,6 +206,20 @@ def _format_search_page(
     }
 
 
+def _search_extra_options(service, library_id: str) -> dict[str, object]:
+    scope = getattr(service, "_request_scope", None)
+    if scope is None:
+        return {}
+    try:
+        gen = scope.load_generation(library_id, require_online=False)
+    except FileNotFoundError as exc:
+        raise MissingSearchPublication from exc
+    return {
+        "query_vector_cache": scope.query_vector_cache,
+        "preloaded_generation": (gen.manifest, gen.identity, gen.record_token),
+    }
+
+
 def mcp_search(service, scope, search, arguments):
     """Check the authorized library before revealing model or publication state."""
     authorized_ids, client_id = _unpack_session_scope(scope)
@@ -213,10 +227,11 @@ def mcp_search(service, scope, search, arguments):
     context = _search_context(service, authorized_ids, client_id, request)
     decoded = decode_and_validate_cursor(request.cursor, context) if request.cursor is not None else None
     offset = decoded.offset if decoded is not None else 0
-    options = dict(request.options, offset=offset) if offset > 0 else request.options
+    options = dict(request.options, offset=offset) if offset > 0 else dict(request.options)
     if service.client is None:
         return {"status": "ERROR", "error_code": "LIBRARY_MODEL_UNAVAILABLE", "hits": []}
     try:
+        options.update(_search_extra_options(service, request.key))
         result = search(service.index, request.key, service.jobs, service.client,
                         request.query, top_k=request.top_k, **options)
     except MissingSearchPublication:

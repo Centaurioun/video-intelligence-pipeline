@@ -736,17 +736,32 @@ def _validate_search_profile(identity, client):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
 
 
-def _similarities(matrix, client, query):
+def _query_embedding(client, query, dim, cache_ctx=None):
     import numpy as np
 
+    cache_key = (cache_ctx[1], query) if cache_ctx is not None else None
+    if cache_key is not None and cache_key in cache_ctx[0]:
+        return cache_ctx[0][cache_key]
     text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
-    if (text.shape != (1, matrix.shape[1]) or not np.isfinite(text).all()
-            or not np.isclose(np.linalg.norm(text), 1.0, atol=1e-6)):
+    norm = float(np.linalg.norm(text))
+    if (text.shape != (1, dim) or not np.isfinite(text).all()
+            or not np.isclose(norm, 1.0, atol=1e-6)):
         raise ValueError("QUERY_VECTOR_INVALID")
+    text.setflags(write=False)
+    entry = (text, norm)
+    if cache_key is not None:
+        cache_ctx[0][cache_key] = entry
+    return entry
+
+
+def _similarities(matrix, client, query, cache_ctx=None):
+    import numpy as np
+
+    text, norm = _query_embedding(client, query, matrix.shape[1], cache_ctx)
     lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
     if not np.isfinite(lengths).all() or np.any(lengths == 0):
         raise ValueError("LIBRARY_VECTOR_INVALID")
-    return np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
+    return np.clip((matrix @ text[0]) / (lengths * norm), -1.0, 1.0)
 
 
 def _ranked_windows(identity, scores):
@@ -808,6 +823,8 @@ def search(
     top_k: int,
     mode: str = "MOMENT",
     offset: int = 0,
+    query_vector_cache: dict | None = None,
+    preloaded_generation: tuple | None = None,
 ):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
 
@@ -816,10 +833,24 @@ def search(
         raise ValueError("LIBRARY_QUERY_INVALID")
     if type(offset) is not int or offset < 0:
         raise ValueError("LIBRARY_QUERY_INVALID")
-    manifest, identity, record_token = _search_generation(index, library_id, jobs)
+    if preloaded_generation is not None:
+        manifest, identity, record_token = preloaded_generation
+    else:
+        manifest, identity, record_token = _search_generation(index, library_id, jobs)
     _validate_search_profile(identity, client)
     matrix = _matrix(index, manifest, identity, record_token=record_token)
-    scores = _similarities(matrix, client, query)
+    cache_ctx = None
+    if query_vector_cache is not None:
+        profile_key = (
+            id(client),
+            identity.generation["qualification_mode"],
+            identity.video_space_id,
+            identity.video_policy_id,
+            identity.runtime_identity,
+            int(matrix.shape[1]),
+        )
+        cache_ctx = (query_vector_cache, profile_key)
+    scores = _similarities(matrix, client, query, cache_ctx)
     hits, total = _select_hits(_ranked_windows(identity, scores), top_k, mode, offset=offset)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"

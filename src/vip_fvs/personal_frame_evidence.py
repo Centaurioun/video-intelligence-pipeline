@@ -192,6 +192,15 @@ def _authorize_frame_library(
         return False
     if library_id not in frozenset(authorized_ids):
         return False
+    request_scope = getattr(view, "_request_scope", None)
+    if request_scope is not None:
+        try:
+            item, restored = request_scope.ensure_restored(library_id)
+        except ValueError:
+            return False
+        if view.allowed is not None and Path(item.root_path) != view.allowed:
+            return False
+        return restored
     try:
         item = view.registry.get(library_id)
     except KeyError:
@@ -205,6 +214,17 @@ def _load_verified_generation(
     view: Any,
     library_id: str,
 ) -> tuple[object, object, object] | dict[str, object]:
+    request_scope = getattr(view, "_request_scope", None)
+    if request_scope is not None:
+        try:
+            gen = request_scope.load_generation(library_id, require_online=True)
+            return gen.manifest, gen.identity, gen.snapshot
+        except FileNotFoundError:
+            pointer = view.index / library_id / "current"
+            code = "LIBRARY_GENERATION_INVALID" if os.path.lexists(pointer) else "LIBRARY_NOT_INDEXED"
+            return {"status": "ERROR", "error_code": code}
+        except (ValueError, OSError, TypeError, KeyError):
+            return {"status": "ERROR", "error_code": "LIBRARY_GENERATION_INVALID"}
     from .personal_delivery import _is_synthetic_identity
     from .personal_library_publication import completed_generation_with_inventory
     from .personal_production import validate_identity
@@ -260,6 +280,26 @@ def _matching_window_bindings(
         if entry is not None:
             matched.append(_MatchedWindowCandidate(start_ms, end_ms, window, binding, entry))
     return matched
+
+
+def _lookup_scoped_candidates(
+    request_scope: Any,
+    library_id: str,
+    selector: _SourceSelector,
+) -> list[_MatchedWindowCandidate] | None:
+    if request_scope is None or selector.window_fingerprint is None or selector.source_ref is None:
+        return None
+    gen = request_scope.load_generation(library_id, require_online=True)
+    found = gen.window_map.get((selector.window_fingerprint, selector.source_ref))
+    if found is None:
+        return []
+    _row_idx, window, binding, entry = found
+    if entry is None:
+        return []
+    if selector.source_sha256 is not None and entry.sha256 != selector.source_sha256:
+        return []
+    start_ms, end_ms = _window_time_bounds_ms(window)
+    return [_MatchedWindowCandidate(start_ms, end_ms, window, binding, entry)]
 
 
 def _collect_matching_windows(
@@ -367,13 +407,23 @@ def _load_window_frame_sample(
             f"{candidate.binding['occurrence_id']}:{candidate.window['window_fingerprint']}"
         ),
     })
-    sample = _select_ready_sample(preview_service, scope_obj, ctx.profile)
-    if sample is None or sample.get("mime") != "image/jpeg":
-        return None
-    try:
-        img_res = preview_service.personal_image(scope_obj, sample["derivative_id"])
-    except ValueError:
-        return None
+    single_pass = getattr(preview_service, "personal_frame_image", None)
+    if callable(single_pass):
+        try:
+            resolved = single_pass(scope_obj, profile=ctx.profile)
+        except ValueError:
+            return None
+        if resolved is None:
+            return None
+        sample, img_res = resolved
+    else:
+        sample = _select_ready_sample(preview_service, scope_obj, ctx.profile)
+        if sample is None or sample.get("mime") != "image/jpeg":
+            return None
+        try:
+            img_res = preview_service.personal_image(scope_obj, sample["derivative_id"])
+        except ValueError:
+            return None
     byte_len = int(img_res["image_byte_length"])
     if not 0 < byte_len <= PREVIEW_MAX_BYTES:
         return None
@@ -505,7 +555,9 @@ def inspect_personal_frame_evidence(
     if generation and generation != manifest.sha256:
         return {"status": "ERROR", "error_code": "STALE_FRAME_GENERATION"}
     selector = validated["selector"]
-    candidates = _collect_matching_windows(identity, snapshot, selector)
+    candidates = _lookup_scoped_candidates(
+        getattr(view, "_request_scope", None), library_id, selector,
+    ) or _collect_matching_windows(identity, snapshot, selector)
     if not candidates:
         return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
 

@@ -17,6 +17,7 @@ from mcp.server.stdio import stdio_server
 import mcp.types as types
 
 from .mcp_tools import build_product_handlers
+from ._mcp_concurrency import AsyncRWCoordinator, can_run_concurrently
 from ._personal_mcp_session import (
     PersonalMcpSessionPolicy,
     policy_error_payload,
@@ -549,7 +550,7 @@ def _make_server(
     _validate_server_session_policy(session_policy)
     active_handlers = _prepare_active_handlers(handlers, session_transport)
     enabled_tools = list(_enabled_tool_specs(active_handlers))
-    discovery_lock = asyncio.Lock()
+    coordinator = AsyncRWCoordinator()
     closable_sessions = (
         personal_local_search_session,
         personal_local_library_search_session,
@@ -565,9 +566,15 @@ def _make_server(
         error_result = _validate_tool_call_request(active_handlers, session_policy, name, args_dict)
         if error_result is not None:
             return error_result
-        async with discovery_lock:
+        handler = active_handlers[name]
+        if can_run_concurrently(name, handler):
+            async with coordinator.read_lock():
+                return await asyncio.to_thread(
+                    _execute_tool_call, handler, args_dict, name, max_serialized_response_bytes,
+                )
+        async with coordinator.write_lock():
             return _execute_tool_call(
-                active_handlers[name], args_dict, name, max_serialized_response_bytes,
+                handler, args_dict, name, max_serialized_response_bytes,
             )
 
     @asynccontextmanager
