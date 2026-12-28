@@ -235,12 +235,32 @@ def _validate_point_location(raw_location: Any) -> Mapping[str, Any]:
     return point_timebase
 
 
+def _extract_v4_point_provenance(payload: Mapping[str, Any]) -> Mapping[str, Any]:
+    if payload["candidate"]["semantic_interval"] is not None:
+        raise ValueError("v4 POINT candidate semantic_interval must be null")
+    provenance = _object(payload["candidate_provenance"], "candidate_provenance")
+    _require_keys(provenance, _V4_PROVENANCE_KEYS, "candidate_provenance")
+    if (provenance["schema_id"], provenance["location_kind"]) != ("vip_fvs.candidate_provenance.point.v1", "POINT"):
+        raise ValueError("candidate_provenance must identify the closed POINT schema")
+    return provenance
+
+
+def _validate_v4_point_provenance_fields(provenance: Mapping[str, Any]) -> None:
+    for name in ("schema_id", "candidate_assertion_ref", "source_revision_id", "generation_id", "model_id", "index_generation_id"):
+        _id(provenance[name], f"candidate_provenance.{name}")
+    for name in ("candidate_digest", "source_sha256", "query_digest"):
+        _digest(provenance[name], f"candidate_provenance.{name}")
+    _integer(provenance["stream_index"], "candidate_provenance.stream_index")
+
+
 def _match_v4_point_provenance(
     provenance: Mapping[str, Any],
     point_timebase: Mapping[str, Any],
     payload: Mapping[str, Any],
 ) -> None:
-    if provenance["evidence_class"] != "MATCHED" or provenance["binding_eligible"] is not False:
+    if provenance["evidence_class"] != "MATCHED":
+        raise ValueError("candidate provenance must remain non-binding MATCHED evidence")
+    if provenance["binding_eligible"] is not False:
         raise ValueError("candidate provenance must remain non-binding MATCHED evidence")
     candidate = payload["candidate"]
     source = payload["source"]
@@ -274,18 +294,9 @@ def _match_v4_point_provenance(
 
 
 def _validate_v4_point_provenance(payload: Mapping[str, Any]) -> None:
-    if payload["candidate"]["semantic_interval"] is not None:
-        raise ValueError("v4 POINT candidate semantic_interval must be null")
-    provenance = _object(payload["candidate_provenance"], "candidate_provenance")
-    _require_keys(provenance, _V4_PROVENANCE_KEYS, "candidate_provenance")
-    if (provenance["schema_id"], provenance["location_kind"]) != ("vip_fvs.candidate_provenance.point.v1", "POINT"):
-        raise ValueError("candidate_provenance must identify the closed POINT schema")
+    provenance = _extract_v4_point_provenance(payload)
     point_timebase = _validate_point_location(provenance["location"])
-    for name in ("schema_id", "candidate_assertion_ref", "source_revision_id", "generation_id", "model_id", "index_generation_id"):
-        _id(provenance[name], f"candidate_provenance.{name}")
-    for name in ("candidate_digest", "source_sha256", "query_digest"):
-        _digest(provenance[name], f"candidate_provenance.{name}")
-    _integer(provenance["stream_index"], "candidate_provenance.stream_index")
+    _validate_v4_point_provenance_fields(provenance)
     _match_v4_point_provenance(provenance, point_timebase, payload)
 
 
