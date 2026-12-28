@@ -1298,6 +1298,9 @@ def _run_personal_mcp_surface(
     if moment_opener and any(policy.allows_library(k) for k in moment_opener.permitted()):
         ops += ("library_open_moment",)
     handlers = {op: dynamic(op) for op in ops}
+    if "library_search" in handlers and policy.has_any_library_access():
+        from .personal_shortlist import shortlist
+        handlers["library_shortlist"] = lambda **kw: shortlist(handlers["library_search"], **kw)
     asyncio.run(_serve(_make_server(handlers, session_policy=policy)))
 
 

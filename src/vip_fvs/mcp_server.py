@@ -52,7 +52,7 @@ _ID_ARGUMENT_KEYS = frozenset({
     "source_ref", "source_sha256", "window_fingerprint", "generation", "occurrence_id", "context_generation",
 })
 _PERSONAL_LIBRARY_TOOLS = frozenset({
-    "library_list", "library_status", "library_search", "library_inspect_frame", "library_open_moment",
+    "library_list", "library_status", "library_search", "library_inspect_frame", "library_open_moment", "library_shortlist",
 })
 _VISUAL_EVIDENCE_CANDIDATE_PROPERTIES = {
     "candidate_type": {"type": "string", "enum": ["POINT", "VIDEO_WINDOW"]},
@@ -118,6 +118,17 @@ _TOOLS = (
         "mode": {"type": "string", "enum": ["MOMENT", "VIDEO"], "default": "MOMENT"}},
         "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
+    types.Tool(name="library_shortlist", description=(
+        "Translate any brief into concise visual English. Search 1-8 authorized library IDs by local "
+        "rank for distinct source pools. Selections contain zero-based hits indices, not edits. "
+        "Up to 100 candidates. Inspect context_generation for each candidate before recommending. "
+        "Available seconds are indexed coverage, not verified action duration."
+    ), inputSchema={"type": "object", "properties": {
+        "library_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
+        "english_query": {"type": "string"},
+        "alternatives": {"type": "integer", "minimum": 1, "maximum": 15, "default": 1},
+        "seconds": {"type": "integer", "enum": [30, 45], "default": 30}},
+        "required": ["library_ids", "english_query"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="library_open_moment", description=(
         "Open a paused, muted local player ONLY on an explicit request to show a specific hit. "
         "Never invoke for search, visual analysis, recommendations or Reels preparation. "
@@ -302,6 +313,11 @@ _ARGUMENT_VALIDATORS: dict[str, Any] = {
     "max_frames": _valid_int_range(1, 4),
     "profile": _valid_enum_str(frozenset({"CARD", "SELECTED"})),
     "query": _valid_query_argument,
+    "english_query": lambda v: _valid_query_argument(v) and bool(v.strip()),
+    "alternatives": _valid_int_range(1, 15),
+    "seconds": lambda v: type(v) is int and v in (30, 45),
+    "library_ids": lambda v: (type(v) is list and 1 <= len(v) <= 8
+                              and all(_valid_id_argument(x) for x in v) and len(set(v)) == len(v)),
     "limit": _valid_int_range(1, 100),
     "cursor": lambda value: (
         type(value) is str and bool(value) and len(value.encode("utf-8")) <= _MAX_CURSOR_BYTES
