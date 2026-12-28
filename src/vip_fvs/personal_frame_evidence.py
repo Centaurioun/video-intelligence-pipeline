@@ -124,12 +124,16 @@ def _motion_options(args):
         if peak:
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
         return None, False
+    return _motion_offset(args), peak
+
+
+def _motion_offset(args):
     offset = args["motion_offset_ms"]
     if type(offset) is not int or not 0 <= offset <= 86400000:
         raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     if "context_generation" not in args:
         raise ValueError("BRIDGE_ARGUMENTS_INVALID")
-    return offset, peak
+    return offset
 
 
 def _validate_personal_frame_args(args: object) -> dict[str, object]:

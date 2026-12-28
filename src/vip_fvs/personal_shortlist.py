@@ -13,35 +13,11 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
     needs_cards = similar_to or diverse
     if needs_cards and inspect is None:
         return dict(status="ERROR", error_code="VISUAL_DISCLOSURE_UNAUTHORIZED")
-    pages, unavailable = [], []
-    for key in library_ids:
-        result = search(library_id=key, query=english_query, mode="VIDEO",
-                        top_k=100 if reviewed_refs or similar_to else min(100, max(10, alternatives * 8)))
-        if result.get("status") != "OK":
-            unavailable.append(dict(library_id=key, error_code=result.get("error_code", "DISCOVERY_FAILED")))
-            continue
-        pages.append([(key, result["generation"], h) for h in result["hits"]])
-
+    top_k = 100 if reviewed_refs or similar_to else min(100, max(10, alternatives * 8))
+    pages, unavailable = _fetch_pages(search, library_ids, english_query, top_k)
     if not pages:
         return dict(status="ERROR", error_code="DISCOVERY_FAILED", unavailable=unavailable)
-    # Scores from different models need not be calibrated. Alternate by local rank.
-    seen, hits, groups, indices = set(), [], [], []
-    duration = Fraction()
-    for row in zip_longest(*pages):
-        for item in row:
-            if item is None or len(hits) >= 100:
-                continue
-            key, generation, hit = item
-            digest = hit["source_sha256"]
-            if not digest or digest in seen:
-                continue
-            seen.add(digest)
-            fields = ("score", "evidence_class", "rank", "occurrence_id", "window_fingerprint", "stream_index",
-                      "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den")
-            identity = [key, generation, hit["occurrence_id"], hit["window_fingerprint"], english_query]
-            ref = hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:32]
-            hits.append(dict(library_id=key, generation=generation, review_ref=ref,
-                             **{k: hit[k] for k in fields if k in hit}))
+    hits = _distinct_hits(pages, english_query)
     by_ref = {h["review_ref"]: h for h in hits}
     if reviewed_refs is not None:
         if any(ref not in by_ref for ref in reviewed_refs):
@@ -61,6 +37,47 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
         hits, compared = _diversify(inspect, hits)
         visual = dict(comparison="RGB_LAYOUT_HUE_V1", compared=compared,
                       visual_unavailable=min(8, len(hits)) - compared)
+    groups = _group_hits(hits, seconds, alternatives)
+    return dict(status="OK", hits=hits, unavailable=unavailable, selections=groups,
+                shortfall=alternatives - len(groups), requested_seconds=seconds,
+                evidence="UNVERIFIED_CANDIDATES", **visual)
+
+
+def _fetch_pages(search, library_ids, english_query, top_k):
+    pages, unavailable = [], []
+    for key in library_ids:
+        result = search(library_id=key, query=english_query, mode="VIDEO",
+                        top_k=top_k)
+        if result.get("status") != "OK":
+            unavailable.append(dict(library_id=key, error_code=result.get("error_code", "DISCOVERY_FAILED")))
+            continue
+        pages.append([(key, result["generation"], h) for h in result["hits"]])
+    return pages, unavailable
+
+
+def _distinct_hits(pages, english_query):
+    # Scores from different models need not be calibrated. Alternate by local rank.
+    seen, hits = set(), []
+    for row in zip_longest(*pages):
+        for item in row:
+            if item is None or len(hits) >= 100:
+                continue
+            key, generation, hit = item
+            digest = hit["source_sha256"]
+            if not digest or digest in seen:
+                continue
+            seen.add(digest)
+            fields = ("score", "evidence_class", "rank", "occurrence_id", "window_fingerprint", "stream_index",
+                      "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den")
+            identity = [key, generation, hit["occurrence_id"], hit["window_fingerprint"], english_query]
+            ref = hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:32]
+            hits.append(dict(library_id=key, generation=generation, review_ref=ref,
+                             **{k: hit[k] for k in fields if k in hit}))
+    return hits
+
+
+def _group_hits(hits, seconds, alternatives):
+    groups, indices, duration = [], [], Fraction()
     for index, hit in enumerate(hits):
         indices.append(index)
         duration += Fraction((hit["end_pts_exclusive"] - hit["start_pts"]) * hit["timebase_num"],
@@ -70,9 +87,7 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
             indices, duration = [], Fraction()
             if len(groups) == alternatives:
                 break
-    return dict(status="OK", hits=hits, unavailable=unavailable, selections=groups,
-                shortfall=alternatives - len(groups), requested_seconds=seconds,
-                evidence="UNVERIFIED_CANDIDATES", **visual)
+    return groups
 
 
 def _visual_card(inspect, hit):
