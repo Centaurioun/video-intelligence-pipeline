@@ -1,7 +1,7 @@
 """Per-session authorization and disclosure policy for Personal MCP stdio."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Iterable, Mapping
 
 _PERSONAL_LIBRARY_TARGET_OPS = frozenset({
@@ -250,3 +250,40 @@ def apply_personal_mcp_disclosure(
     if operation != "library_search" or payload.get("status") != "OK":
         return payload
     return _apply_search_disclosure(policy, payload)
+
+
+_TRUSTED_LOCAL_COMPAT_TIERS = frozenset({
+    "RESTRICTED",
+    "LOCAL",
+    "LOCAL_CODEX",
+    "TRUSTED_LOCAL",
+})
+
+
+def _can_apply_trusted_local_config(policy: object) -> bool:
+    if not isinstance(policy, PersonalMcpSessionPolicy):
+        return False
+    checks = (
+        policy.has_any_library_access(),
+        not policy.has_any_management_capability(),
+        policy.client_tier in _TRUSTED_LOCAL_COMPAT_TIERS,
+    )
+    return all(checks)
+
+
+def apply_trusted_local_capabilities(
+    policy: PersonalMcpSessionPolicy,
+    capabilities: tuple[bool, bool, bool],
+) -> PersonalMcpSessionPolicy:
+    """Apply explicit trusted local capability flags without widening explicit or non-local policies."""
+    if not _can_apply_trusted_local_config(policy):
+        return policy
+    allow_mgmt, allow_read, allow_write = (flag is True for flag in capabilities)
+    if not any((allow_mgmt, allow_read, allow_write)):
+        return policy
+    return replace(
+        policy,
+        allow_library_management=allow_mgmt,
+        allow_collection_read=allow_read,
+        allow_collection_write=allow_write,
+    )

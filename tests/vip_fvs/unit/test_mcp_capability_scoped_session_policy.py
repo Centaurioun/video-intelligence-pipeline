@@ -134,7 +134,11 @@ def _assert_tool_error(
     assert json.loads(res.content[0].text) == {"status": "ERROR", "error_code": code}
 
 
-def _write_management_config(path: Path, folders: dict[str, Path]) -> None:
+def _write_management_config(
+    path: Path,
+    folders: dict[str, Path],
+    extra: dict[str, Any] | None = None,
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     folder_entries = {
         alias: {
@@ -146,13 +150,30 @@ def _write_management_config(path: Path, folders: dict[str, Path]) -> None:
         }
         for alias, folder in folders.items()
     }
-    payload = {
+    payload: dict[str, Any] = {
         "folders": folder_entries,
         "collection_read": True,
         "collection_write": True,
     }
+    if extra:
+        payload.update(extra)
     path.write_text(json.dumps(payload), encoding="utf-8")
     path.chmod(0o600)
+
+
+def _capture_surface_server(
+    service: DeliveryService,
+    policy: PersonalMcpSessionPolicy,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Any:
+    captured: list[Any] = []
+
+    async def _fake_serve(server: Any) -> None:
+        captured.append(server)
+
+    monkeypatch.setattr(mcp_server, "_serve", _fake_serve)
+    personal_delivery._run_personal_mcp_surface(service, session_policy=policy)
+    return captured[0]
 
 
 def _setup_workspace(tmp_path: Path) -> dict[str, Any]:
@@ -315,14 +336,108 @@ def test_granular_collection_read_isolation_in_attach_and_surface(
         assert {"collection_list", "collection_detail"}.issubset(attached)
         assert not (set(attached) & forbidden)
 
-        captured: list[Any] = []
+        server = _capture_surface_server(service, policy, monkeypatch)
+        tool_names = set(_list_tool_names(server))
+        assert {"collection_list", "collection_detail"}.issubset(tool_names)
+        assert not (tool_names & forbidden)
 
-        async def _fake_serve(server: Any) -> None:
-            captured.append(server)
 
-        monkeypatch.setattr(mcp_server, "_serve", _fake_serve)
-        personal_delivery._run_personal_mcp_surface(service, session_policy=policy)
-        tool_names = set(_list_tool_names(captured[0]))
+def test_trusted_local_config_compatibility_exposes_configured_tools_in_tools_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fixture = _setup_workspace(tmp_path)
+    _write_management_config(
+        fixture["config"],
+        fixture["dirs"],
+        extra={
+            "session_capabilities": {
+                "allow_library_management": True,
+                "allow_collection_read": True,
+                "allow_collection_write": True,
+            },
+        },
+    )
+    launcher_policy = PersonalMcpSessionPolicy(
+        session_id="codex-local-1",
+        allowed_library_ids=frozenset({fixture["ids"]["a"]}),
+        allow_frame_bytes=True,
+        allow_relative_path=False,
+    )
+    with _delivery_service(fixture["state"]) as service:
+        server = _capture_surface_server(service, launcher_policy, monkeypatch)
+        tool_names = set(_list_tool_names(server))
+        assert set(_PR597_TOOLS).issubset(tool_names)
+        folders_res = _call_tool(server, "library_folders", {})
+        assert folders_res.is_error is False
+        assert json.loads(folders_res.content[0].text) == {"status": "OK", "folders": ["a"]}
+        _assert_tool_error(
+            server, "library_index", {"library_id": fixture["ids"]["b"]}, "LIBRARY_UNAUTHORIZED",
+        )
+
+
+def test_restricted_sessions_remain_fail_closed_in_tools_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fixture = _setup_workspace(tmp_path)
+    lib_a = fixture["ids"]["a"]
+    pr597_set = frozenset(_PR597_TOOLS)
+    base_policy = PersonalMcpSessionPolicy(
+        session_id="sess-restricted",
+        allowed_library_ids=frozenset({lib_a}),
+    )
+    with _delivery_service(fixture["state"]) as service:
+        assert not (set(_list_tool_names(_capture_surface_server(service, base_policy, monkeypatch))) & pr597_set)
+
+        _write_management_config(
+            fixture["config"],
+            fixture["dirs"],
+            extra={
+                "session_capabilities": {
+                    "allow_library_management": True,
+                    "allow_collection_read": True,
+                    "allow_collection_write": True,
+                },
+            },
+        )
+        cloud_policy = PersonalMcpSessionPolicy(
+            session_id="sess-cloud",
+            client_tier="CLOUD",
+            allowed_library_ids=frozenset({lib_a}),
+        )
+        empty_policy = PersonalMcpSessionPolicy(session_id="sess-empty")
+        for denied_policy in (cloud_policy, empty_policy):
+            names = set(_list_tool_names(_capture_surface_server(service, denied_policy, monkeypatch)))
+            assert not (names & pr597_set)
+
+        fixture["config"].chmod(0o644)
+        insecure_names = set(_list_tool_names(_capture_surface_server(service, base_policy, monkeypatch)))
+        assert not (insecure_names & pr597_set)
+
+
+def test_trusted_local_config_never_creates_implicit_grants(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fixture = _setup_workspace(tmp_path)
+    _write_management_config(
+        fixture["config"],
+        fixture["dirs"],
+        extra={
+            "collection_read": True,
+            "collection_write": False,
+            "session_capabilities": {
+                "allow_library_management": "true",
+                "allow_collection_read": True,
+                "allow_collection_write": True,
+            },
+        },
+    )
+    launcher_policy = PersonalMcpSessionPolicy(
+        session_id="codex-partial",
+        allowed_library_ids=frozenset({fixture["ids"]["a"]}),
+    )
+    forbidden = frozenset(_PR597_TOOLS) - {"collection_list", "collection_detail"}
+    with _delivery_service(fixture["state"]) as service:
+        tool_names = set(_list_tool_names(_capture_surface_server(service, launcher_policy, monkeypatch)))
         assert {"collection_list", "collection_detail"}.issubset(tool_names)
         assert not (tool_names & forbidden)
 
