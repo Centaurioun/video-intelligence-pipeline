@@ -1,0 +1,165 @@
+{
+  "command": [
+    "<python>",
+    "scripts/vip_benchmarks/op05_f22_resource_monitor.py",
+    "--iterations",
+    "5",
+    "--interval-ms",
+    "10",
+    "--timeout-seconds",
+    "60",
+    "--json-out",
+    "<output.json>"
+  ],
+  "harness_result": {
+    "baseline_reference": "docs/agent-runs/vip-codex-product-completion-02/R09-C-BOUNDED-MEASUREMENT.json",
+    "cold_index_open_vs_retrieval_split": {
+      "combined_summary": {
+        "max_ms": 13.6186,
+        "min_ms": 5.1889,
+        "n": 5,
+        "p50_ms": 6.7265,
+        "p95_ms": 12.3
+      },
+      "index_open_summary": {
+        "max_ms": 6.8143,
+        "min_ms": 4.5486,
+        "n": 5,
+        "p50_ms": 6.1323,
+        "p95_ms": 6.7256
+      },
+      "iterations": [
+        {
+          "combined_ms": 13.6186,
+          "index_open_ms": 6.8143,
+          "iteration": 1,
+          "result_count": 3,
+          "retrieval_ms": 6.8043
+        },
+        {
+          "combined_ms": 7.0258,
+          "index_open_ms": 6.371,
+          "iteration": 2,
+          "result_count": 3,
+          "retrieval_ms": 0.6548
+        },
+        {
+          "combined_ms": 5.1889,
+          "index_open_ms": 4.5486,
+          "iteration": 3,
+          "result_count": 3,
+          "retrieval_ms": 0.6402
+        },
+        {
+          "combined_ms": 6.2644,
+          "index_open_ms": 5.5595,
+          "iteration": 4,
+          "result_count": 3,
+          "retrieval_ms": 0.7049
+        },
+        {
+          "combined_ms": 6.7265,
+          "index_open_ms": 6.1323,
+          "iteration": 5,
+          "result_count": 3,
+          "retrieval_ms": 0.5942
+        }
+      ],
+      "previously_in_r09_c": "NOT_OBSERVED",
+      "retrieval_summary": {
+        "max_ms": 6.8043,
+        "min_ms": 0.5942,
+        "n": 5,
+        "p50_ms": 0.6548,
+        "p95_ms": 5.5844
+      }
+    },
+    "disclaimers": [
+      "Generated 1.5s-2.0s synthetic 64x48 clips with deterministic fake embedder only.",
+      "Fake-embedder timings measure local SQLite/memmap/ffmpeg/journal overhead only and DO NOT extrapolate to real EmbeddingGemma-2 MPS models, real media decoding, or ~400h archives.",
+      "No real media, no real model weights, no MPS execution, and no stress or concurrency workloads were run."
+    ],
+    "generated_workload": {
+      "build_wall_ms": 229.4867,
+      "clip_count": 3,
+      "clip_durations_seconds": [
+        1.5,
+        1.5,
+        2.0
+      ],
+      "generation_id": "15e303867e3c820eecacc0c4b74f531abc80a24f19173389c2a6e0bf3a25f8be",
+      "indexed_rows_total": 3,
+      "resolution": "64x48@2fps",
+      "total_generated_seconds": 5.0
+    },
+    "interrupted_build_recovery_timing": {
+      "committed_rows_after_resume": 4,
+      "committed_rows_at_interrupt": 3,
+      "interrupted_run_wall_ms": 69.3858,
+      "operation_states": {
+        "changed.mp4": {
+          "error": null,
+          "state": "COMPLETE"
+        },
+        "disconnected.mp4": {
+          "error": "FileNotFoundError",
+          "state": "FAILED"
+        },
+        "green.mp4": {
+          "error": null,
+          "state": "COMPLETE"
+        },
+        "red.mp4": {
+          "error": null,
+          "state": "COMPLETE"
+        }
+      },
+      "pre_interrupt_actions": [
+        "changed.mp4",
+        "disconnected.mp4",
+        "green.mp4"
+      ],
+      "previously_in_r09_c": "NOT_OBSERVED",
+      "recovery_counters": {
+        "reindexed_on_resume": 1,
+        "reused_unchanged_or_prior_complete": 2,
+        "skipped_or_failed_disconnected": 1
+      },
+      "resume_actions": [
+        "disconnected.mp4",
+        "green.mp4"
+      ],
+      "resume_wall_ms": 66.8792
+    },
+    "runtime": {
+      "embedder": "explicit_deterministic_fake_runtime",
+      "fake_embedder_used": true,
+      "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+      "python_version": "3.13.18",
+      "sampled_rss_bytes": 49987584
+    },
+    "schema_id": "vip07.m6_prep.f22_generated_measurement.v1",
+    "status": "GENERATED_INSTRUMENTATION_PREP_ONLY"
+  },
+  "limitations": [
+    "Generated clips and explicit deterministic fake embedder only.",
+    "RSS is sampled for the harness process and is not a guaranteed OS peak or descendant-process total.",
+    "Temporary-tree bytes are a sampled high-water mark and may miss brief disk peaks.",
+    "No real media/model/MPS/provider/archive/production workload; no scale extrapolation."
+  ],
+  "monitor": {
+    "disk_method": "sum of regular-file logical lengths in isolated TMPDIR tree; sampled high-water, not allocated blocks",
+    "peak_temporary_tree_bytes": 197330,
+    "rss_method": "ps -o rss= -p PID; sampled child process only; may miss short peaks; excludes child-process RSS",
+    "sampled_child_peak_rss_bytes": 50364416,
+    "samples_observed": 58,
+    "sampling_interval_ms": 10,
+    "wall_duration_ms": 952.5165
+  },
+  "runtime": {
+    "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+    "python_version": "3.13.18"
+  },
+  "schema_id": "vip.op05.f22_resource_monitor.v1",
+  "status": "GENERATED_WORKLOAD_RESOURCE_SAMPLE"
+}
