@@ -422,31 +422,37 @@ def test_manifest_rejects_mutated_inventory_record_digest(tmp_path):
         build_multi_source_manifest((binding,))
 
 
-@pytest.mark.parametrize("omitted_digest", [None, "", "   "])
-def test_omitted_or_blank_egress_digest_is_refused_before_source_io(tmp_path, monkeypatch, omitted_digest):
-    kwargs = {"policy": _policy(), "expected_egress_manifest_digest": omitted_digest}
-    _assert_refused_before_io(tmp_path, monkeypatch, kwargs, "expected_egress_manifest_digest is required")
-
-
 @pytest.mark.parametrize(
-    ("field", "value", "expected_match"),
+    "case",
     [
-        ("provider_model_boundary", "cloud_exfil_untrusted", "provider boundary mismatch"),
-        ("retention_class", "UNBOUNDED_EXPORT", "retention class mismatch"),
+        pytest.param(({}, None, False, "expected_egress_manifest_digest is required"), id="omitted-egress"),
+        pytest.param(({}, "", False, "expected_egress_manifest_digest is required"), id="empty-egress"),
+        pytest.param(({}, "   ", False, "expected_egress_manifest_digest is required"), id="blank-egress"),
+        pytest.param(
+            ({"provider_model_boundary": "cloud_exfil_untrusted"}, _EXPECTED_EGRESS_DIGEST, False, "provider boundary mismatch"),
+            id="hostile-provider-boundary",
+        ),
+        pytest.param(
+            ({"retention_class": "UNBOUNDED_EXPORT"}, _EXPECTED_EGRESS_DIGEST, False, "retention class mismatch"),
+            id="hostile-retention-class",
+        ),
+        pytest.param(
+            ({"provider_model_boundary": "cloud_exfil_untrusted"}, _EXPECTED_EGRESS_DIGEST, True, "provider boundary mismatch"),
+            id="precheck-with-bypassed-gate0-validator",
+        ),
     ],
 )
-def test_hostile_policy_boundary_and_retention_are_refused_before_source_io(
-    tmp_path, monkeypatch, field, value, expected_match
+def test_discovery_boundary_precheck_refuses_hostile_or_omitted_egress_before_source_io(
+    tmp_path, monkeypatch, case
 ):
-    kwargs = {"policy": replace(_policy(), **{field: value}), "expected_egress_manifest_digest": _EXPECTED_EGRESS_DIGEST}
-    _assert_refused_before_io(tmp_path, monkeypatch, kwargs, expected_match)
-
-
-def test_precheck_refuses_hostile_policy_even_if_gate0_validator_is_bypassed(tmp_path, monkeypatch):
-    monkeypatch.setattr(source_adapter, "validate_inventory_authorization", lambda *a, **kw: None)
-    policy = replace(_policy(), provider_model_boundary="cloud_exfil_untrusted")
-    kwargs = {"policy": policy, "expected_egress_manifest_digest": _EXPECTED_EGRESS_DIGEST}
-    _assert_refused_before_io(tmp_path, monkeypatch, kwargs, "provider boundary mismatch")
+    policy_overrides, expected_digest, bypass_validator, expected_match = case
+    if bypass_validator:
+        monkeypatch.setattr(source_adapter, "validate_inventory_authorization", lambda *a, **kw: None)
+    call_kwargs = {
+        "policy": replace(_policy(), **policy_overrides),
+        "expected_egress_manifest_digest": expected_digest,
+    }
+    _assert_refused_before_io(tmp_path, monkeypatch, call_kwargs, expected_match)
 
 
 def _build_unsorted_multi_revision_payload(tmp_path):
