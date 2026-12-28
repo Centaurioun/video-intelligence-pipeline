@@ -189,8 +189,10 @@ _TOOLS = (
         "Up to 100 candidates. Inspect context_generation for each candidate before recommending. "
         "Available seconds are indexed coverage, not verified action duration. "
         "For variety set diverse=true to space out lookalikes in batches of eight (up to 24 sources across alternatives). "
-        "Do not combine with reviewed_refs or similar_to. Use similar_to with one review_ref to rank up to eight other hits by thumbnail color and "
-        "layout distance (lower is closer). This does not identify people or actions. To curate, "
+        "Do not combine with reviewed_refs or similar_to. Use similar_to with one review_ref to "
+        "compare up to 24 other hits across alternatives by thumbnail color and layout distance "
+        "(lower is closer) while keeping remaining semantic hits for grouping. "
+        "This does not identify people or actions. To curate, "
         "repeat the same query with reviewed_refs in preferred order to keep only reviewed candidates."
     ), inputSchema={"type": "object", "properties": {
         "library_ids": _LIBRARY_IDS_SCHEMA,

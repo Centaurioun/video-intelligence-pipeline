@@ -54,24 +54,21 @@ def _score_candidate(inspect, reference, hit):
     }
 
 
-def _rank_head(inspect, reference, head):
-    ranked = [
-        scored
-        for hit in head
-        if (scored := _score_candidate(inspect, reference, hit)) is not None
-    ]
-    ranked.sort(key=lambda item: item["visual_distance"])
-    return ranked
-
-
 def _rank_by_card(inspect, hits, target, limit=8):
     reference = _visual_card(inspect, target)
     if reference is None:
         return None
     others = _non_target_hits(hits, target)
-    head, tail = others[:limit], others[limit:]
-    ranked = _rank_head(inspect, reference, head)
-    return ranked + tail, len(ranked), len(head) - len(ranked)
+    limit = max(0, min(limit, 24))
+    ranked, cursor = [], 0
+    attempts = min(len(others), limit * 2, 32)
+    while cursor < attempts and len(ranked) < limit:
+        scored = _score_candidate(inspect, reference, others[cursor])
+        if scored is not None:
+            ranked.append(scored)
+        cursor += 1
+    ranked.sort(key=lambda item: item["visual_distance"])
+    return ranked + others[cursor:], len(ranked), cursor - len(ranked)
 
 
 def _matches_window(bundle, hit):

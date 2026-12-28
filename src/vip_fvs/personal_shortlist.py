@@ -8,21 +8,18 @@ from .personal_visual_comparison import _rank_by_card
 from .personal_visual_variety import _card_limit, _diversify
 
 
-_SIMILAR_COMPARISON_LIMIT = 8
-
-
-def _apply_similar_to(inspect, hits, by_ref, similar_to):
+def _apply_similar_to(inspect, hits, by_ref, similar_to, limit):
     if similar_to not in by_ref:
         return None, {"status": "ERROR", "error_code": "STALE_REVIEW"}
     comparison = _rank_by_card(
-        inspect, hits, by_ref[similar_to], limit=_SIMILAR_COMPARISON_LIMIT
+        inspect, hits, by_ref[similar_to], limit=limit
     )
     if comparison is None:
         return None, {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
     ranked_hits, compared, unavailable_count = comparison
     visual = {
         "compared": compared,
-        "comparison_limit": _SIMILAR_COMPARISON_LIMIT,
+        "comparison_limit": limit,
         "visual_unavailable": unavailable_count,
         "reference": similar_to,
         "comparison": "RGB_LAYOUT_HUE_V1",
@@ -50,7 +47,7 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
         hits = [by_ref[ref] for ref in reviewed_refs]
     visual = {}
     if similar_to:
-        similar_result, error = _apply_similar_to(inspect, hits, by_ref, similar_to)
+        similar_result, error = _apply_similar_to(inspect, hits, by_ref, similar_to, _card_limit(alternatives))
         if error is not None:
             return error
         hits, visual = similar_result
