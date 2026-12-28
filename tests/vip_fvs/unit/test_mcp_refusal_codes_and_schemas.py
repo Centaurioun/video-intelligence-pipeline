@@ -539,14 +539,17 @@ def _assert_strict_schema_node(node: object, path: str) -> None:
 
 
 def test_all_mcp_tool_schemas_have_zero_union_types_and_zero_untyped_object_items() -> None:
-    assert len(mcp_server._TOOLS) == 19
+    assert len(mcp_server._TOOLS) == 22
     for tool in mcp_server._TOOLS:
         _assert_strict_schema_node(tool.inputSchema, tool.name)
 
 
 def test_all_registered_tools_preserve_readonly_annotations_and_schema_parity() -> None:
-    assert len(mcp_server._TOOLS) == 19
+    assert len(mcp_server._TOOLS) == 22
     minimal_valid_args = {
+        "collection_list": {},
+        "collection_detail": dict(collection_id="test"),
+        "collection_save": dict(title="Practice", english_query="barre", library_ids=["a"], reviewed_refs=["a"*32]),
         "library_shortlist": dict(library_ids=["lib_a"], english_query="dance"),
         "library_open_moment": dict(library_id="lib_"+"a"*32, generation="b"*64,
                                     occurrence_id="occ-1", window_fingerprint="c"*64),
@@ -574,7 +577,7 @@ def test_all_registered_tools_preserve_readonly_annotations_and_schema_parity() 
 
     for tool in mcp_server._TOOLS:
         annotations = tool.annotations.model_dump(by_alias=True)
-        assert annotations["readOnlyHint"] is (tool.name != "library_open_moment")
+        assert annotations["readOnlyHint"] is (tool.name not in {"library_open_moment", "collection_save"})
         assert annotations["destructiveHint"] is False
         assert annotations["openWorldHint"] is False
         assert tool.inputSchema["additionalProperties"] is False

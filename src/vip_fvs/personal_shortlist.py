@@ -32,7 +32,7 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
             if not digest or digest in seen:
                 continue
             seen.add(digest)
-            fields = ("rank", "occurrence_id", "window_fingerprint", "stream_index",
+            fields = ("score", "evidence_class", "rank", "occurrence_id", "window_fingerprint", "stream_index",
                       "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den")
             identity = [key, generation, hit["occurrence_id"], hit["window_fingerprint"], english_query]
             ref = hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:32]

@@ -241,7 +241,23 @@ class CollectionStore:
         self._db.close()
 
     @contextmanager
+    def atomic_batch(self):
+        """Commit a verified set of store operations together or roll it all back."""
+        with self._transaction():
+            yield
+
+    @contextmanager
     def _transaction(self):
+        if self._db.in_transaction:
+            self._db.execute("SAVEPOINT collection_item")
+            try:
+                yield
+            except Exception:
+                self._db.execute("ROLLBACK TO collection_item")
+                raise
+            finally:
+                self._db.execute("RELEASE collection_item")
+            return
         self._db.execute("BEGIN IMMEDIATE")
         try:
             yield

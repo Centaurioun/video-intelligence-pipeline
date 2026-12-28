@@ -118,6 +118,20 @@ _TOOLS = (
         "mode": {"type": "string", "enum": ["MOMENT", "VIDEO"], "default": "MOMENT"}},
         "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
+    types.Tool(name="collection_list", description="List shared desktop collections with 1-100 authorized windows, 50 per page.",
+        inputSchema={"type": "object", "properties": {"offset": {"type": "integer", "minimum": 0}},
+                     "required": [], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="collection_detail", description="Read ordered authorized desktop collection hits.",
+        inputSchema={"type": "object", "properties": {"collection_id": {"type": "string"}},
+                     "required": ["collection_id"], "additionalProperties": False}, annotations=_READ_ONLY),
+    types.Tool(name="collection_save", description="Create a desktop collection from reviewed shortlist refs in order. Repeat the original English query and library IDs. Never overwrite.",
+        inputSchema={"type": "object", "properties": {
+            "title": {"type": "string"},
+            "english_query": {"type": "string"},
+            "library_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
+            "reviewed_refs": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 100}},
+            "required": ["title","english_query","library_ids","reviewed_refs"], "additionalProperties": False},
+        annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)),
     types.Tool(name="library_shortlist", description=(
         "Translate any brief into concise visual English. Search 1-8 authorized library IDs by local "
         "rank for distinct source pools. Selections contain zero-based hits indices, not edits. "
@@ -321,6 +335,9 @@ _ARGUMENT_VALIDATORS: dict[str, Any] = {
     "max_frames": _valid_int_range(1, 4),
     "profile": _valid_enum_str(frozenset({"CARD", "SELECTED"})),
     "query": _valid_query_argument,
+    "offset": _valid_int_range(0, 1000000),
+    "title": lambda v: type(v) is str and bool(v.strip()) and len(v) <= 100 and v.isprintable(),
+    "collection_id": _valid_id_argument,
     "english_query": lambda v: _valid_query_argument(v) and bool(v.strip()),
     "alternatives": _valid_int_range(1, 15),
     "similar_to": lambda v: type(v) is str and len(v) == 32 and v.isalnum(),

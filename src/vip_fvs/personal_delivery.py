@@ -1302,6 +1302,9 @@ def _run_personal_mcp_surface(
         from .personal_shortlist import shortlist
         handlers["library_shortlist"] = lambda **kw: shortlist(
             handlers["library_search"], inspect=handlers.get("library_inspect_frame"), **kw)
+    if "library_search" in handlers and policy.has_any_library_access():
+        from .personal_management import attach_management
+        attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
     asyncio.run(_serve(_make_server(handlers, session_policy=policy)))
 
 
