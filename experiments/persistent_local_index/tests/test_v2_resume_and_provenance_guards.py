@@ -36,39 +36,17 @@ def _write_json_artifact(directory: Path, payload: dict) -> str:
     return digest
 
 
-def _seed_v2_generation(tmp_path: Path, *, finding: str = "approved-for-resume-test"):
-    base = make_spec()
-    spec = build_generation_spec(
-        base.space,
-        sampling_interval_seconds=base.sampling_interval_seconds,
-        schema_version=2,
-        provenance_contract_version=1,
-    )
-    index_root = tmp_path / "index_v2"
-    generation = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
-    (index_root / "generations" / ".creation.lock").touch()
-
+def _append_synthetic_sample(generation, spec) -> None:
     dim = spec.space.embedding_dim
     vector = np.ones((1, dim), dtype=np.float32)
     vector /= np.linalg.norm(vector)
     sample = PersistedSample(
-        pts=0,
-        timebase_num=1,
-        timebase_den=90000,
-        pts_time=0.0,
-        timestamp_human="00:00:00.000",
-        thumbnail_stage_path=generation.staging / "thumb.jpg",
+        pts=0, timebase_num=1, timebase_den=90000, pts_time=0.0,
+        timestamp_human="00:00:00.000", thumbnail_stage_path=generation.staging / "thumb.jpg",
     )
     meta = {
-        "size_bytes": 1,
-        "stream_index": 0,
-        "codec": "h264",
-        "width": 64,
-        "height": 64,
-        "timebase_num": 1,
-        "timebase_den": 90000,
-        "duration_seconds": 1.0,
-        "source_revision": None,
+        "size_bytes": 1, "stream_index": 0, "codec": "h264", "width": 64, "height": 64,
+        "timebase_num": 1, "timebase_den": 90000, "duration_seconds": 1.0, "source_revision": None,
     }
     conn = connect_db(generation, _v2_write_permit=_V2_WRITE_PERMIT)
     try:
@@ -85,15 +63,16 @@ def _seed_v2_generation(tmp_path: Path, *, finding: str = "approved-for-resume-t
             )
     finally:
         conn.close()
-
     conn = sqlite3.connect(generation.database)
     try:
         conn.execute("PRAGMA journal_mode=DELETE")
     finally:
         conn.close()
 
+
+def _build_synthetic_receipt(generation, spec) -> dict:
     artifacts, rows, vector_bytes = generation_provenance.artifact_set(generation, spec)
-    receipt = {
+    return {
         "schema_version": spec.schema_version,
         "provenance_contract_version": 1,
         "artifact_revision": 1,
@@ -120,6 +99,21 @@ def _seed_v2_generation(tmp_path: Path, *, finding: str = "approved-for-resume-t
         "committed_vector_bytes": vector_bytes,
         "artifacts": artifacts,
     }
+
+
+def _seed_v2_generation(tmp_path: Path, *, finding: str = "approved-for-resume-test"):
+    base = make_spec()
+    spec = build_generation_spec(
+        base.space,
+        sampling_interval_seconds=base.sampling_interval_seconds,
+        schema_version=2,
+        provenance_contract_version=1,
+    )
+    index_root = tmp_path / "index_v2"
+    generation = open_or_create_generation(index_root, spec, _v2_write_permit=_V2_WRITE_PERMIT)
+    (index_root / "generations" / ".creation.lock").touch()
+    _append_synthetic_sample(generation, spec)
+    receipt = _build_synthetic_receipt(generation, spec)
     receipt_sha = _write_json_artifact(generation.root / "provenance" / "receipts", receipt)
     attestation_sha = generation_provenance.write_generation_review_attestation(
         generation,
@@ -153,6 +147,41 @@ def _replace_with_symlink(target: Path, backup_dir: Path) -> None:
 
 def _add_hardlink_alias(target: Path, alias_dir: Path) -> None:
     os.link(target, alias_dir / f"alias_{target.name}")
+
+
+def _link_target_paths(
+    index_root: Path, generation, receipt_sha: str, att_sha: str
+) -> dict[str, Path]:
+    return {
+        "generations": index_root / "generations",
+        "generation_root": generation.root,
+        "creation_lock": index_root / "generations" / ".creation.lock",
+        "writer_lock": generation.lock,
+        "manifest": generation.manifest,
+        "database": generation.database,
+        "vectors": generation.vectors,
+        "provenance": generation.root / "provenance",
+        "receipts_dir": generation.root / "provenance" / "receipts",
+        "attestations_dir": generation.root / "provenance" / "attestations",
+        "receipt_file": generation.root / "provenance" / "receipts" / f"{receipt_sha}.json",
+        "attestation_file": generation.root / "provenance" / "attestations" / f"{att_sha}.json",
+    }
+
+
+def _apply_link_mutation(
+    index_root: Path, targets: dict[str, Path], target_kind: str, external: Path
+) -> Path:
+    if target_kind == "index_root_symlink":
+        symlink_root = external.parent / "index_v2_symlink"
+        symlink_root.symlink_to(index_root, target_is_directory=True)
+        return symlink_root
+    base_key, mode = target_kind.rsplit("_", 1)
+    target = targets[base_key]
+    if mode == "hardlink":
+        _add_hardlink_alias(target, external)
+    else:
+        _replace_with_symlink(target, external)
+    return index_root
 
 
 @pytest.mark.parametrize(
@@ -189,57 +218,8 @@ def test_v2_resume_paths_refuse_symlinks_and_hardlinks_without_mutating_tree(
     media = tmp_path / "media"
     media.mkdir()
 
-    query_root = index_root
-    if target_kind == "index_root_symlink":
-        query_root = tmp_path / "index_v2_symlink"
-        query_root.symlink_to(index_root, target_is_directory=True)
-    elif target_kind == "generations_symlink":
-        _replace_with_symlink(index_root / "generations", external)
-    elif target_kind == "generation_root_symlink":
-        _replace_with_symlink(generation.root, external)
-    elif target_kind == "creation_lock_symlink":
-        _replace_with_symlink(index_root / "generations" / ".creation.lock", external)
-    elif target_kind == "creation_lock_hardlink":
-        _add_hardlink_alias(index_root / "generations" / ".creation.lock", external)
-    elif target_kind == "writer_lock_symlink":
-        _replace_with_symlink(generation.lock, external)
-    elif target_kind == "writer_lock_hardlink":
-        _add_hardlink_alias(generation.lock, external)
-    elif target_kind == "manifest_symlink":
-        _replace_with_symlink(generation.manifest, external)
-    elif target_kind == "manifest_hardlink":
-        _add_hardlink_alias(generation.manifest, external)
-    elif target_kind == "database_symlink":
-        _replace_with_symlink(generation.database, external)
-    elif target_kind == "database_hardlink":
-        _add_hardlink_alias(generation.database, external)
-    elif target_kind == "vectors_symlink":
-        _replace_with_symlink(generation.vectors, external)
-    elif target_kind == "vectors_hardlink":
-        _add_hardlink_alias(generation.vectors, external)
-    elif target_kind == "provenance_symlink":
-        _replace_with_symlink(generation.root / "provenance", external)
-    elif target_kind == "receipts_dir_symlink":
-        _replace_with_symlink(generation.root / "provenance" / "receipts", external)
-    elif target_kind == "attestations_dir_symlink":
-        _replace_with_symlink(generation.root / "provenance" / "attestations", external)
-    elif target_kind == "receipt_file_symlink":
-        _replace_with_symlink(
-            generation.root / "provenance" / "receipts" / f"{receipt_sha}.json", external
-        )
-    elif target_kind == "receipt_file_hardlink":
-        _add_hardlink_alias(
-            generation.root / "provenance" / "receipts" / f"{receipt_sha}.json", external
-        )
-    elif target_kind == "attestation_file_symlink":
-        _replace_with_symlink(
-            generation.root / "provenance" / "attestations" / f"{att_sha}.json", external
-        )
-    elif target_kind == "attestation_file_hardlink":
-        _add_hardlink_alias(
-            generation.root / "provenance" / "attestations" / f"{att_sha}.json", external
-        )
-
+    targets = _link_target_paths(index_root, generation, receipt_sha, att_sha)
+    query_root = _apply_link_mutation(index_root, targets, target_kind, external)
     before = _tree_snapshot(index_root)
     expected_code = "INDEX_HARDLINK_REFUSED" if "hardlink" in target_kind else "INDEX_SYMLINK_REFUSED"
 

@@ -32,7 +32,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from contextlib import nullcontext
-import errno
 from fractions import Fraction
 import json
 import os
@@ -44,8 +43,7 @@ from typing import Callable, Literal, Mapping, Sequence
 
 import numpy as np
 
-from persistent_local_index.embedding import is_deferred_encoder
-from persistent_local_index.generation_provenance import (
+from persistent_local_index._link_guards import (
     _assert_no_symlink_dir,
     _assert_optional_no_symlink_dir,
     _assert_optional_regular_single_link,
@@ -55,10 +53,9 @@ from persistent_local_index.generation_provenance import (
     _open_readonly_binary_nofollow,
     _validate_generation_tree_links,
 )
-
+from persistent_local_index.embedding import is_deferred_encoder
 from persistent_local_index.model_space import (
     GenerationSpec,
-    load_manifest,
     read_manifest_committed_rows,
     validate_manifest_compatibility,
 )
@@ -509,6 +506,25 @@ def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
     )
 
 
+def _open_metadata_db_guarded(
+    generation: GenerationPaths, *, immutable: bool
+) -> sqlite3.Connection:
+    _assert_no_symlink_dir(generation.root, "GENERATION_ROOT")
+    _assert_optional_regular_single_link(Path(f"{generation.database}-wal"), "DATABASE_WAL")
+    _assert_optional_regular_single_link(Path(f"{generation.database}-shm"), "DATABASE_SHM")
+    with _open_readonly_binary_nofollow(generation.database, "DATABASE") as probe:
+        probe_stat = os.fstat(probe.fileno())
+        conn = connect_db(generation, readonly=True, immutable=immutable)
+        try:
+            after_lstat = _assert_regular_single_link(generation.database, "DATABASE")
+            if (after_lstat.st_dev, after_lstat.st_ino) != (probe_stat.st_dev, probe_stat.st_ino):
+                raise ValueError(f"INDEX_FILE_IDENTITY_CHANGED:DATABASE:{generation.database}")
+            return conn
+        except BaseException:
+            conn.close()
+            raise
+
+
 def fetch_sample_metadata(
     generation: GenerationPaths, committed_rows: int, row_ids: Sequence[int], *, immutable: bool = False
 ) -> dict[int, SampleMeta]:
@@ -524,19 +540,7 @@ def fetch_sample_metadata(
     )
     if not wanted:
         return {}
-    _assert_no_symlink_dir(generation.root, "GENERATION_ROOT")
-    _assert_optional_regular_single_link(Path(f"{generation.database}-wal"), "DATABASE_WAL")
-    _assert_optional_regular_single_link(Path(f"{generation.database}-shm"), "DATABASE_SHM")
-    with _open_readonly_binary_nofollow(generation.database, "DATABASE") as probe:
-        probe_stat = os.fstat(probe.fileno())
-        conn = connect_db(generation, readonly=True, immutable=immutable)
-        try:
-            after_lstat = _assert_regular_single_link(generation.database, "DATABASE")
-            if (after_lstat.st_dev, after_lstat.st_ino) != (probe_stat.st_dev, probe_stat.st_ino):
-                raise ValueError(f"INDEX_FILE_IDENTITY_CHANGED:DATABASE:{generation.database}")
-        except BaseException:
-            conn.close()
-            raise
+    conn = _open_metadata_db_guarded(generation, immutable=immutable)
     in_tx = False
     try:
         if not immutable:
@@ -575,7 +579,7 @@ def load_active_row_mask(
     mask = np.zeros(committed_rows, dtype=bool)
     if committed_rows == 0:
         return mask
-    conn = connect_db(generation, readonly=True, immutable=immutable)
+    conn = _connect_db_ro_guarded(generation, immutable=immutable)
     try:
         rows = conn.execute(
             "SELECT row_id FROM samples WHERE row_id < ? AND active=1",
@@ -588,41 +592,26 @@ def load_active_row_mask(
     return mask
 
 
-def open_generation_for_query(
-    index_root: Path, live_spec: GenerationSpec
-) -> tuple[GenerationPaths, np.ndarray, np.ndarray, Callable[[], None]]:
-    """Validate and open a generation read-only, returning the committed prefix.
-
-    Returns ``(paths, matrix, active_mask, close)``.  The third element is the
-    compact activity mask rather than a full metadata map, so opening an index
-    does not materialize one object per committed row.
-
-    Fails closed on semantic-space mismatch, committed rows/bytes that disagree
-    with one row width, a vector file shorter than the committed length, and a
-    manifest mirror *ahead* of SQLite.  A stale-lower manifest mirror is
-    tolerated read-only (SQLite is the authority) and is never repaired here.
-    """
-    index_root = Path(index_root)
-    generation = _validate_generation_tree_links(
-        index_root, live_spec, allow_missing_root=True
-    )
+def _load_query_manifest(
+    index_root: Path, generation: GenerationPaths, live_spec: GenerationSpec
+) -> dict[str, object]:
     try:
-        manifest_lstat = generation.manifest.lstat()
+        generation.manifest.lstat()
     except FileNotFoundError as exc:
-        # A query for a semantic space with no generation here is a space
-        # mismatch, not merely a missing file: name the conflicting space.
         _raise_if_sibling_space_conflicts_guarded(index_root, live_spec)
         raise ValueError(f"MANIFEST_MISSING:{generation.manifest}") from exc
-    if stat.S_ISLNK(manifest_lstat.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:MANIFEST:{generation.manifest}")
-    if not stat.S_ISREG(manifest_lstat.st_mode):
-        raise ValueError(f"INDEX_NOT_REGULAR:MANIFEST:{generation.manifest}")
-    if manifest_lstat.st_nlink != 1:
-        raise ValueError(f"INDEX_HARDLINK_REFUSED:MANIFEST:{generation.manifest}")
     manifest = _load_manifest_nofollow(generation.manifest)
     validate_manifest_compatibility(manifest, live_spec)
+    return manifest
 
-    immutable = live_spec.schema_version == 2
+
+def _validate_query_geometry(
+    generation: GenerationPaths,
+    manifest: Mapping[str, object],
+    live_spec: GenerationSpec,
+    *,
+    immutable: bool,
+) -> int:
     conn = _connect_db_ro_guarded(generation, immutable=immutable)
     try:
         committed_rows, committed_bytes = read_committed_counts(conn)
@@ -643,9 +632,52 @@ def open_generation_for_query(
             raise ValueError(
                 f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}"
             )
+        return committed_rows
     finally:
         conn.close()
 
+
+def _open_query_vectors(
+    generation: GenerationPaths, committed_rows: int, columns: int
+) -> tuple[np.ndarray, Callable[[], None]]:
+    handle = _open_readonly_binary_nofollow(generation.vectors, "VECTORS")
+    try:
+        matrix = np.memmap(handle, dtype="<f4", mode="r", shape=(committed_rows, columns))
+    except BaseException:
+        handle.close()
+        raise
+    holder = [matrix]
+
+    def _close() -> None:
+        holder.clear()
+        handle.close()
+
+    return matrix, _close
+
+
+def open_generation_for_query(
+    index_root: Path, live_spec: GenerationSpec
+) -> tuple[GenerationPaths, np.ndarray, np.ndarray, Callable[[], None]]:
+    """Validate and open a generation read-only, returning the committed prefix.
+
+    Returns ``(paths, matrix, active_mask, close)``.  The third element is the
+    compact activity mask rather than a full metadata map, so opening an index
+    does not materialize one object per committed row.
+
+    Fails closed on semantic-space mismatch, committed rows/bytes that disagree
+    with one row width, a vector file shorter than the committed length, and a
+    manifest mirror *ahead* of SQLite.  A stale-lower manifest mirror is
+    tolerated read-only (SQLite is the authority) and is never repaired here.
+    """
+    index_root = Path(index_root)
+    generation = _validate_generation_tree_links(
+        index_root, live_spec, allow_missing_root=True
+    )
+    manifest = _load_query_manifest(index_root, generation, live_spec)
+    immutable = live_spec.schema_version == 2
+    committed_rows = _validate_query_geometry(
+        generation, manifest, live_spec, immutable=immutable
+    )
     columns = live_spec.space.embedding_dim
     if committed_rows == 0:
         return (
@@ -654,24 +686,9 @@ def open_generation_for_query(
             np.zeros(0, dtype=bool),
             lambda: None,
         )
-
-    handle = _open_readonly_binary_nofollow(generation.vectors, "VECTORS")
-    try:
-        matrix = np.memmap(handle, dtype="<f4", mode="r", shape=(committed_rows, columns))
-    except BaseException:
-        handle.close()
-        raise
-
-    holder = [matrix]
-
-    def _close() -> None:
-        holder.clear()
-        handle.close()
-
-    active_mask = _load_active_row_mask_guarded(
-        generation, committed_rows, immutable=immutable
-    )
-    return generation, matrix, active_mask, _close
+    matrix, close = _open_query_vectors(generation, committed_rows, columns)
+    active_mask = load_active_row_mask(generation, committed_rows, immutable=immutable)
+    return generation, matrix, active_mask, close
 
 
 # --------------------------------------------------------------------------
@@ -715,21 +732,6 @@ def _check_sibling_space(existing: Mapping, live_spec: GenerationSpec) -> None:
         f"GENERATION_MISMATCH:generation_id:expected={live_spec.generation_id!r}:"
         f"existing={existing.get('generation_id')!r}"
     )
-
-
-def _raise_if_sibling_space_conflicts(
-    index_root: Path, live_spec: GenerationSpec
-) -> None:
-    """If another generation in this index root pins a different space, say so."""
-    generations = index_root / "generations"
-    if not generations.is_dir():
-        return
-    for candidate in sorted(generations.iterdir()):
-        manifest_path = candidate / "manifest.json"
-        if not manifest_path.is_file():
-            continue
-        existing = load_manifest(manifest_path)
-        _check_sibling_space(existing, live_spec)
 
 
 def _score_and_select_candidates(matrix, query_matrix, active_mask, top_k):
@@ -895,19 +897,6 @@ _ROW_METADATA_WITH_LOCATIONS_SQL = (
     " FROM samples s LEFT JOIN source_objects o ON o.source_sha256=s.source_sha256"
     " WHERE s.row_id < ? AND s.row_id IN ({placeholders})"
 )
-
-
-def _generation_paths(index_root: Path, live_spec: GenerationSpec) -> GenerationPaths:
-    generation_root = index_root / "generations" / live_spec.generation_id
-    return GenerationPaths(
-        root=generation_root,
-        manifest=generation_root / "manifest.json",
-        database=generation_root / "index.sqlite",
-        vectors=generation_root / "vectors.f32",
-        thumbs=generation_root / "thumbs",
-        staging=generation_root / "staging",
-        lock=generation_root / "writer.lock",
-    )
 
 
 def _thumbnail_relative_path(relpath: object) -> Path:
@@ -1141,25 +1130,6 @@ def fetch_located_sample_metadata(
         conn.close()
 
 
-def _load_active_row_mask_guarded(
-    generation: GenerationPaths, committed_rows: int, *, immutable: bool = False
-) -> np.ndarray:
-    mask = np.zeros(committed_rows, dtype=bool)
-    if committed_rows == 0:
-        return mask
-    conn = _connect_db_ro_guarded(generation, immutable=immutable)
-    try:
-        rows = conn.execute(
-            "SELECT row_id FROM samples WHERE row_id < ? AND active=1",
-            (committed_rows,),
-        ).fetchall()
-    finally:
-        conn.close()
-    if rows:
-        mask[np.fromiter((int(row[0]) for row in rows), dtype=np.int64, count=len(rows))] = True
-    return mask
-
-
 def _metadata_filter_mask(
     generation: GenerationPaths, committed_rows: int, active: np.ndarray,
     metadata_filter: MetadataFilter, *, immutable: bool = False,
@@ -1303,7 +1273,7 @@ def _open_generation_for_located_query(
         holder.clear()
         handle.close()
 
-    active_mask = _load_active_row_mask_guarded(
+    active_mask = load_active_row_mask(
         generation, committed_rows, immutable=immutable
     )
     return generation, matrix, active_mask, _close

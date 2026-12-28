@@ -42,10 +42,10 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
-from persistent_local_index.generation_provenance import (
+from persistent_local_index._link_guards import (
     _assert_optional_regular_single_link,
-    _assert_regular_single_link,
     _connect_db_ro_guarded,
+    _guarded_vector_size,
     _load_manifest_nofollow,
     _validate_generation_tree_links,
 )
@@ -839,6 +839,28 @@ def _match_unchanged_sources(conn, input_path: Path) -> tuple[SourceIndexResult,
     return tuple(results)
 
 
+def _verify_unchanged_db_and_sources(
+    paths: GenerationPaths, manifest: dict[str, object], spec: GenerationSpec, input_path: Path,
+) -> tuple[SourceIndexResult, ...] | None:
+    if any(Path(f"{paths.database}{suffix}").exists() for suffix in ("-wal", "-shm")):
+        return None
+    conn = _connect_db_ro_guarded(paths, immutable=True)
+    try:
+        rows, committed_bytes = read_committed_counts(conn)
+        require_committed_geometry(rows, committed_bytes, _row_width_bytes(spec))
+        mirror = read_manifest_committed_rows(manifest)
+        if mirror > rows:
+            raise ValueError(f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{rows}")
+        physical = _guarded_vector_size(paths.vectors)
+        if physical < committed_bytes:
+            raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
+        if mirror != rows or physical != committed_bytes or not paths.vectors.is_file():
+            return None
+        return _match_unchanged_sources(conn, input_path)
+    finally:
+        conn.close()
+
+
 def _unchanged_inputs(
     input_path: Path, index_root: Path, spec: GenerationSpec, base_attestation_sha256: str | None,
 ) -> tuple[SourceIndexResult, ...] | None:
@@ -861,31 +883,7 @@ def _unchanged_inputs(
         if spec.schema_version == 2:
             from persistent_local_index.generation_provenance import verify_generation_attestation
             verify_generation_attestation(paths, base_attestation_sha256)
-        # Immutable SQLite ignores WAL. If sidecars exist, leave recovery to
-        # the existing writer path instead of treating the main file as current.
-        if any(Path(str(paths.database) + suffix).exists() for suffix in ("-wal", "-shm")):
-            return None
-        conn = _connect_db_ro_guarded(paths, immutable=True)
-        try:
-            rows, committed_bytes = read_committed_counts(conn)
-            require_committed_geometry(rows, committed_bytes, _row_width_bytes(spec))
-            mirror = read_manifest_committed_rows(manifest)
-            if mirror > rows:
-                raise ValueError(f"MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:{mirror}>{rows}")
-            try:
-                paths.vectors.lstat()
-            except FileNotFoundError:
-                physical = 0
-            else:
-                physical = _assert_regular_single_link(paths.vectors, "VECTORS").st_size
-            if physical < committed_bytes:
-                raise ValueError(f"VECTOR_FILE_SHORTER_THAN_COMMITTED:{physical}<{committed_bytes}")
-            # A stale mirror or excess tail needs the existing repair path.
-            if mirror != rows or physical != committed_bytes or not paths.vectors.is_file():
-                return None
-            return _match_unchanged_sources(conn, input_path)
-        finally:
-            conn.close()
+        return _verify_unchanged_db_and_sources(paths, manifest, spec, input_path)
 
 
 def _checkpoint_for_receipt(generation: GenerationPaths, spec: GenerationSpec) -> None:
@@ -1054,47 +1052,69 @@ def _resume_verified_generation(index_root, spec, target, base_attestation_sha25
             yield _open_generation_after_checks(index_root, spec), verified
 
 
+def _is_trusted_v2(spec: GenerationSpec) -> bool:
+    return spec.schema_version == 2 and spec.provenance_contract_version == 1
+
+
+@contextmanager
+def _lock_existing_generation(
+    index_root: Path, spec: GenerationSpec, target: Path, base_attestation_sha256: str | None,
+):
+    if _is_trusted_v2(spec):
+        with _resume_verified_generation(index_root, spec, target, base_attestation_sha256) as opened:
+            yield opened
+        return
+    generation = _open_generation_after_checks(index_root, spec)
+    with WriterLock(generation.lock):
+        yield generation, None
+
+
+def _prepare_creation_lock(index_root: Path, spec: GenerationSpec) -> Path:
+    from persistent_local_index.storage import _reject_sibling_generation_with_other_space
+
+    generations = index_root / "generations"
+    _reject_sibling_generation_with_other_space(generations, spec)
+    generations.mkdir(parents=True, exist_ok=True)
+    creation_lock = generations / ".creation.lock"
+    if _is_trusted_v2(spec):
+        _assert_optional_regular_single_link(creation_lock, "CREATION_LOCK")
+    return creation_lock
+
+
+def _verify_post_creation_v2(
+    index_root: Path, spec: GenerationSpec, generation: GenerationPaths, base_attestation_sha256: str | None,
+):
+    if not (_is_trusted_v2(spec) and generation.root.exists() and base_attestation_sha256):
+        return generation, None
+    _validate_generation_tree_links(index_root, spec)
+    from persistent_local_index.generation_provenance import verify_generation_attestation
+
+    verified = verify_generation_attestation(generation, base_attestation_sha256)
+    return _open_generation_after_checks(index_root, spec), verified
+
+
 @contextmanager
 def _index_generation_lock(
     index_root: Path, spec: GenerationSpec, *, session: object | None,
     base_attestation_sha256: str | None,
 ):
     """Acquire v2 trust and writer locks before write-open; v1 keeps its old path."""
-    trusted_v2 = spec.schema_version == 2 and spec.provenance_contract_version == 1
+    trusted_v2 = _is_trusted_v2(spec)
     if trusted_v2:
         _validate_generation_tree_links(index_root, spec, allow_missing_root=True)
     target = index_root / "generations" / spec.generation_id
     if target.exists():
-        if trusted_v2:
-            with _resume_verified_generation(index_root, spec, target, base_attestation_sha256) as opened:
-                yield opened
-        else:
-            generation = _open_generation_after_checks(index_root, spec)
-            with WriterLock(generation.lock):
-                yield generation, None
+        with _lock_existing_generation(index_root, spec, target, base_attestation_sha256) as opened:
+            yield opened
         return
-
-    from persistent_local_index.storage import _reject_sibling_generation_with_other_space
-    generations = index_root / "generations"
-    _reject_sibling_generation_with_other_space(generations, spec)
-    generations.mkdir(parents=True, exist_ok=True)
-    creation_lock = generations / ".creation.lock"
-    if trusted_v2:
-        _assert_optional_regular_single_link(creation_lock, "CREATION_LOCK")
+    creation_lock = _prepare_creation_lock(index_root, spec)
     with ExitStack() as locks:
         with WriterLock.blocking_exclusive(creation_lock):
             if trusted_v2:
                 _validate_generation_tree_links(index_root, spec, allow_missing_root=True)
             generation, writer = _creation_writer(index_root, spec, target, base_attestation_sha256)
             locks.enter_context(writer)
-        # Keep the generation locked after releasing the creation lock.
-        verified = None
-        if trusted_v2 and target.exists() and base_attestation_sha256:
-            _validate_generation_tree_links(index_root, spec)
-            from persistent_local_index.generation_provenance import verify_generation_attestation
-            verified = verify_generation_attestation(generation, base_attestation_sha256)
-            generation = _open_generation_after_checks(index_root, spec)
-        yield generation, verified
+        yield _verify_post_creation_v2(index_root, spec, generation, base_attestation_sha256)
 
 
 def _creation_writer(index_root, spec, target, base_attestation_sha256):

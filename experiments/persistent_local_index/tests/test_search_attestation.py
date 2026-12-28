@@ -253,6 +253,41 @@ def _add_hardlink_alias(target: Path, alias_dir: Path) -> None:
     os.link(target, alias_dir / f"alias_{target.name}")
 
 
+def _link_target_paths(
+    index_root: Path, generation, receipt_sha: str, att_sha: str
+) -> dict[str, Path]:
+    return {
+        "generations": index_root / "generations",
+        "generation_root": generation.root,
+        "creation_lock": index_root / "generations" / ".creation.lock",
+        "writer_lock": generation.lock,
+        "manifest": generation.manifest,
+        "database": generation.database,
+        "vectors": generation.vectors,
+        "provenance": generation.root / "provenance",
+        "receipts_dir": generation.root / "provenance" / "receipts",
+        "attestations_dir": generation.root / "provenance" / "attestations",
+        "receipt_file": generation.root / "provenance" / "receipts" / f"{receipt_sha}.json",
+        "attestation_file": generation.root / "provenance" / "attestations" / f"{att_sha}.json",
+    }
+
+
+def _apply_link_mutation(
+    index_root: Path, targets: dict[str, Path], target_kind: str, external: Path
+) -> Path:
+    if target_kind == "index_root_symlink":
+        symlink_root = external.parent / "index_v2_symlink"
+        symlink_root.symlink_to(index_root, target_is_directory=True)
+        return symlink_root
+    base_key, mode = target_kind.rsplit("_", 1)
+    target = targets[base_key]
+    if mode == "hardlink":
+        _add_hardlink_alias(target, external)
+    else:
+        _replace_with_symlink(target, external)
+    return index_root
+
+
 @pytest.mark.parametrize(
     "target_kind",
     [
@@ -285,56 +320,8 @@ def test_query_generation_refuses_symlinks_and_hardlinks_before_embedder(
     external = tmp_path / "external"
     external.mkdir()
 
-    query_root = index_root
-    if target_kind == "index_root_symlink":
-        query_root = tmp_path / "index_v2_symlink"
-        query_root.symlink_to(index_root, target_is_directory=True)
-    elif target_kind == "generations_symlink":
-        _replace_with_symlink(index_root / "generations", external)
-    elif target_kind == "generation_root_symlink":
-        _replace_with_symlink(generation.root, external)
-    elif target_kind == "creation_lock_symlink":
-        _replace_with_symlink(index_root / "generations" / ".creation.lock", external)
-    elif target_kind == "creation_lock_hardlink":
-        _add_hardlink_alias(index_root / "generations" / ".creation.lock", external)
-    elif target_kind == "writer_lock_symlink":
-        _replace_with_symlink(generation.lock, external)
-    elif target_kind == "writer_lock_hardlink":
-        _add_hardlink_alias(generation.lock, external)
-    elif target_kind == "manifest_symlink":
-        _replace_with_symlink(generation.manifest, external)
-    elif target_kind == "manifest_hardlink":
-        _add_hardlink_alias(generation.manifest, external)
-    elif target_kind == "database_symlink":
-        _replace_with_symlink(generation.database, external)
-    elif target_kind == "database_hardlink":
-        _add_hardlink_alias(generation.database, external)
-    elif target_kind == "vectors_symlink":
-        _replace_with_symlink(generation.vectors, external)
-    elif target_kind == "vectors_hardlink":
-        _add_hardlink_alias(generation.vectors, external)
-    elif target_kind == "provenance_symlink":
-        _replace_with_symlink(generation.root / "provenance", external)
-    elif target_kind == "receipts_dir_symlink":
-        _replace_with_symlink(generation.root / "provenance" / "receipts", external)
-    elif target_kind == "attestations_dir_symlink":
-        _replace_with_symlink(generation.root / "provenance" / "attestations", external)
-    elif target_kind == "receipt_file_symlink":
-        _replace_with_symlink(
-            generation.root / "provenance" / "receipts" / f"{receipt_sha}.json", external
-        )
-    elif target_kind == "receipt_file_hardlink":
-        _add_hardlink_alias(
-            generation.root / "provenance" / "receipts" / f"{receipt_sha}.json", external
-        )
-    elif target_kind == "attestation_file_symlink":
-        _replace_with_symlink(
-            generation.root / "provenance" / "attestations" / f"{att_sha}.json", external
-        )
-    elif target_kind == "attestation_file_hardlink":
-        _add_hardlink_alias(
-            generation.root / "provenance" / "attestations" / f"{att_sha}.json", external
-        )
+    targets = _link_target_paths(index_root, generation, receipt_sha, att_sha)
+    query_root = _apply_link_mutation(index_root, targets, target_kind, external)
 
     invocations: list[str] = []
 
@@ -464,26 +451,14 @@ def test_write_persists_adverse_finding_but_verify_and_query_reject_before_embed
 def test_write_generation_review_attestation_validates_lock_and_provenance_links(
     tmp_path: Path, target_kind: str
 ):
-    index_root, generation, _spec, receipt_sha, _att_sha = _setup_v2_generation_with_finding(
+    index_root, generation, _spec, receipt_sha, att_sha = _setup_v2_generation_with_finding(
         tmp_path
     )
     external = tmp_path / "external"
     external.mkdir()
 
-    if target_kind == "creation_lock_symlink":
-        _replace_with_symlink(index_root / "generations" / ".creation.lock", external)
-    elif target_kind == "creation_lock_hardlink":
-        _add_hardlink_alias(index_root / "generations" / ".creation.lock", external)
-    elif target_kind == "writer_lock_symlink":
-        _replace_with_symlink(generation.lock, external)
-    elif target_kind == "writer_lock_hardlink":
-        _add_hardlink_alias(generation.lock, external)
-    elif target_kind == "provenance_symlink":
-        _replace_with_symlink(generation.root / "provenance", external)
-    elif target_kind == "receipts_dir_symlink":
-        _replace_with_symlink(generation.root / "provenance" / "receipts", external)
-    elif target_kind == "attestations_dir_symlink":
-        _replace_with_symlink(generation.root / "provenance" / "attestations", external)
+    targets = _link_target_paths(index_root, generation, receipt_sha, att_sha)
+    _apply_link_mutation(index_root, targets, target_kind, external)
 
     expected_code = "INDEX_HARDLINK_REFUSED" if "hardlink" in target_kind else "INDEX_SYMLINK_REFUSED"
     with pytest.raises(ValueError, match=expected_code):

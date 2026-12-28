@@ -1,12 +1,9 @@
 """Versioned, content-addressed operational provenance for generation v2."""
 from __future__ import annotations
 
-import errno
 import hashlib
-import json
 import os
 import re
-import sqlite3
 import stat
 import subprocess
 import tempfile
@@ -15,6 +12,21 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import NoReturn
 
+from persistent_local_index._link_guards import (
+    _assert_no_symlink_dir,
+    _assert_no_wal_sidecars,
+    _assert_optional_no_symlink_dir,
+    _assert_optional_regular_single_link,
+    _assert_regular_single_link,
+    _connect_db_ro_guarded,
+    _guarded_vector_size,
+    _load_manifest_nofollow,
+    _open_readonly_binary_nofollow,
+    _read_provenance_record,
+    _validate_generation_tree_links,
+    _validate_provenance_dir_links,
+    _validate_review_write_links,
+)
 from persistent_local_index.model_space import (
     GenerationSpec,
     canonical_json,
@@ -34,218 +46,12 @@ _HEX_DIGITS = frozenset("0123456789abcdef")
 _EXCLUDED_SOURCE_DIRS = frozenset({"tests", "__pycache__"})
 
 
-_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
-_O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
-_O_CLOEXEC = getattr(os, "O_CLOEXEC", 0)
 _APPROVED_FINDING_RE = re.compile(r"^approved(?:$|[\s\-:])", re.IGNORECASE)
 
 
 def _is_approved_finding(finding: str) -> bool:
     """Return True only when a review finding begins with a canonical approved prefix."""
     return _APPROVED_FINDING_RE.match(finding.strip()) is not None
-
-
-def _assert_no_symlink_dir(path: Path, code: str) -> None:
-    text = os.fspath(path)
-    if "\x00" in text:
-        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
-    try:
-        info = path.lstat()
-    except FileNotFoundError as exc:
-        raise ValueError(f"INDEX_DIR_MISSING:{code}:{path}") from exc
-    except OSError as exc:
-        raise ValueError(f"INDEX_DIR_UNREADABLE:{code}:{path}") from exc
-    if stat.S_ISLNK(info.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
-    if not stat.S_ISDIR(info.st_mode):
-        raise ValueError(f"INDEX_NOT_DIRECTORY:{code}:{path}")
-
-
-def _assert_optional_no_symlink_dir(path: Path, code: str) -> None:
-    text = os.fspath(path)
-    if "\x00" in text:
-        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return
-    except OSError as exc:
-        raise ValueError(f"INDEX_DIR_UNREADABLE:{code}:{path}") from exc
-    if stat.S_ISLNK(info.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
-    if not stat.S_ISDIR(info.st_mode):
-        raise ValueError(f"INDEX_NOT_DIRECTORY:{code}:{path}")
-
-
-def _assert_regular_single_link(path: Path, code: str) -> os.stat_result:
-    text = os.fspath(path)
-    if "\x00" in text:
-        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
-    try:
-        info = path.lstat()
-    except FileNotFoundError as exc:
-        raise ValueError(f"INDEX_FILE_MISSING:{code}:{path}") from exc
-    except OSError as exc:
-        raise ValueError(f"INDEX_FILE_UNREADABLE:{code}:{path}") from exc
-    if stat.S_ISLNK(info.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
-    if not stat.S_ISREG(info.st_mode):
-        raise ValueError(f"INDEX_NOT_REGULAR:{code}:{path}")
-    if info.st_nlink != 1:
-        raise ValueError(f"INDEX_HARDLINK_REFUSED:{code}:{path}")
-    return info
-
-
-def _assert_optional_regular_single_link(path: Path, code: str) -> None:
-    text = os.fspath(path)
-    if "\x00" in text:
-        raise ValueError(f"INDEX_PATH_NUL_REFUSED:{code}")
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return
-    except OSError as exc:
-        raise ValueError(f"INDEX_FILE_UNREADABLE:{code}:{path}") from exc
-    if stat.S_ISLNK(info.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}")
-    if not stat.S_ISREG(info.st_mode):
-        raise ValueError(f"INDEX_NOT_REGULAR:{code}:{path}")
-    if info.st_nlink != 1:
-        raise ValueError(f"INDEX_HARDLINK_REFUSED:{code}:{path}")
-
-
-def _open_readonly_binary_nofollow(path: Path, code: str):
-    expected_lstat = _assert_regular_single_link(path, code)
-    _assert_no_symlink_dir(path.parent, f"{code}_PARENT")
-    try:
-        resolved_parent = path.parent.resolve(strict=True)
-    except OSError as exc:
-        raise ValueError(f"INDEX_PARENT_UNREADABLE:{code}:{path}") from exc
-    parent_fd = os.open(
-        os.fspath(resolved_parent),
-        os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC,
-    )
-    try:
-        try:
-            fd = os.open(
-                path.name,
-                os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC,
-                dir_fd=parent_fd,
-            )
-        except OSError as exc:
-            if exc.errno in {errno.ELOOP, getattr(errno, "EMLINK", errno.ELOOP)}:
-                raise ValueError(f"INDEX_SYMLINK_REFUSED:{code}:{path}") from exc
-            raise ValueError(f"INDEX_FILE_UNREADABLE:{code}:{path}") from exc
-    finally:
-        os.close(parent_fd)
-    try:
-        finfo = os.fstat(fd)
-        if not stat.S_ISREG(finfo.st_mode):
-            raise ValueError(f"INDEX_NOT_REGULAR:{code}:{path}")
-        if finfo.st_nlink != 1:
-            raise ValueError(f"INDEX_HARDLINK_REFUSED:{code}:{path}")
-        if (finfo.st_dev, finfo.st_ino) != (expected_lstat.st_dev, expected_lstat.st_ino):
-            raise ValueError(f"INDEX_FILE_IDENTITY_CHANGED:{code}:{path}")
-        return os.fdopen(fd, "rb")
-    except BaseException:
-        os.close(fd)
-        raise
-
-
-def _load_manifest_nofollow(path: Path) -> dict[str, object]:
-    """Load and structurally validate a generation manifest without following links."""
-    path = Path(path)
-    try:
-        path.lstat()
-    except FileNotFoundError as exc:
-        raise ValueError(f"MANIFEST_MISSING:{path}") from exc
-    with _open_readonly_binary_nofollow(path, "MANIFEST") as fh:
-        raw = fh.read()
-    try:
-        payload = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError) as exc:
-        raise ValueError(f"MANIFEST_UNREADABLE:{path.name}") from exc
-    if not isinstance(payload, dict):
-        raise ValueError(f"MANIFEST_NOT_OBJECT:{path.name}")
-    if not isinstance(payload.get("space"), dict):
-        raise ValueError("MANIFEST_SPACE_NOT_OBJECT")
-    return payload
-
-
-def _connect_db_ro_guarded(
-    generation: GenerationPaths, *, immutable: bool = False
-) -> sqlite3.Connection:
-    _assert_no_symlink_dir(generation.root, "GENERATION_ROOT")
-    _assert_optional_regular_single_link(Path(f"{generation.database}-wal"), "DATABASE_WAL")
-    _assert_optional_regular_single_link(Path(f"{generation.database}-shm"), "DATABASE_SHM")
-    with _open_readonly_binary_nofollow(generation.database, "DATABASE") as probe:
-        probe_stat = os.fstat(probe.fileno())
-        resolved_db = generation.database.resolve(strict=True)
-        resolved_stat = resolved_db.stat()
-        if (resolved_stat.st_dev, resolved_stat.st_ino) != (probe_stat.st_dev, probe_stat.st_ino):
-            raise ValueError(f"INDEX_FILE_IDENTITY_CHANGED:DATABASE:{generation.database}")
-        uri = f"{resolved_db.as_uri()}?mode=ro" + ("&immutable=1" if immutable else "")
-        conn = sqlite3.connect(uri, uri=True, isolation_level=None)
-        try:
-            after_lstat = _assert_regular_single_link(generation.database, "DATABASE")
-            if (after_lstat.st_dev, after_lstat.st_ino) != (probe_stat.st_dev, probe_stat.st_ino):
-                raise ValueError(f"INDEX_FILE_IDENTITY_CHANGED:DATABASE:{generation.database}")
-            conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA foreign_keys=ON")
-            conn.execute("PRAGMA query_only=ON")
-            return conn
-        except BaseException:
-            conn.close()
-            raise
-
-
-def _validate_provenance_dir_links(generation_root: Path) -> None:
-    provenance_dir = generation_root / "provenance"
-    _assert_optional_no_symlink_dir(provenance_dir, "PROVENANCE_DIR")
-    _assert_optional_no_symlink_dir(provenance_dir / "receipts", "PROVENANCE_RECEIPTS_DIR")
-    _assert_optional_no_symlink_dir(provenance_dir / "attestations", "PROVENANCE_ATTESTATIONS_DIR")
-
-
-def _validate_generation_tree_links(
-    index_root: Path, live_spec: GenerationSpec, *, allow_missing_root: bool = False
-) -> GenerationPaths:
-    index_root = Path(index_root)
-    if allow_missing_root:
-        _assert_optional_no_symlink_dir(index_root, "INDEX_ROOT")
-    else:
-        _assert_no_symlink_dir(index_root, "INDEX_ROOT")
-    generations_dir = index_root / "generations"
-    _assert_optional_no_symlink_dir(generations_dir, "GENERATIONS_DIR")
-    _assert_optional_regular_single_link(generations_dir / ".creation.lock", "CREATION_LOCK")
-    generation_root = generations_dir / live_spec.generation_id
-    generation = GenerationPaths(
-        root=generation_root,
-        manifest=generation_root / "manifest.json",
-        database=generation_root / "index.sqlite",
-        vectors=generation_root / "vectors.f32",
-        thumbs=generation_root / "thumbs",
-        staging=generation_root / "staging",
-        lock=generation_root / "writer.lock",
-    )
-    try:
-        gen_info = generation.root.lstat()
-    except FileNotFoundError:
-        return generation
-    except OSError as exc:
-        raise ValueError(f"INDEX_DIR_UNREADABLE:GENERATION_ROOT:{generation.root}") from exc
-    if stat.S_ISLNK(gen_info.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:GENERATION_ROOT:{generation.root}")
-    if not stat.S_ISDIR(gen_info.st_mode):
-        raise ValueError(f"INDEX_NOT_DIRECTORY:GENERATION_ROOT:{generation.root}")
-    _assert_optional_regular_single_link(generation.manifest, "MANIFEST")
-    _assert_optional_regular_single_link(generation.database, "DATABASE")
-    _assert_optional_regular_single_link(Path(f"{generation.database}-wal"), "DATABASE_WAL")
-    _assert_optional_regular_single_link(Path(f"{generation.database}-shm"), "DATABASE_SHM")
-    _assert_optional_regular_single_link(generation.vectors, "VECTORS")
-    _assert_optional_regular_single_link(generation.lock, "WRITER_LOCK")
-    _assert_optional_no_symlink_dir(generation.thumbs, "THUMBS_DIR")
-    _validate_provenance_dir_links(generation.root)
-    return generation
 
 
 @dataclass(frozen=True)
@@ -372,42 +178,32 @@ def _artifact(path: Path) -> dict[str, object]:
     return {"sha256": digest.hexdigest(), "size_bytes": size}
 
 
-def artifact_set(paths: GenerationPaths, spec: GenerationSpec) -> tuple[dict[str, object], int, int]:
-    _assert_no_symlink_dir(paths.root, "GENERATION_ROOT")
-    validate_manifest_compatibility(_load_manifest_nofollow(paths.manifest), spec)
-    for suffix, code in (("-wal", "DATABASE_WAL"), ("-shm", "DATABASE_SHM")):
-        sidecar = Path(str(paths.database) + suffix)
-        _assert_optional_regular_single_link(sidecar, code)
-        try:
-            sidecar.lstat()
-        except FileNotFoundError:
-            pass
-        else:
-            raise ValueError("PROVENANCE_SQLITE_WAL_AMBIGUOUS")
+def _verified_db_geometry(paths: GenerationPaths, spec: GenerationSpec) -> tuple[int, int]:
     conn = _connect_db_ro_guarded(paths, immutable=True)
     try:
         rows, vector_bytes = read_committed_counts(conn)
         state = read_generation_state(conn)
         require_committed_geometry(rows, vector_bytes, spec.space.embedding_dim * 4)
-        expected_state = {
-            "generation_id": spec.generation_id,
-            "schema_version": spec.schema_version,
-            "space_id": spec.space_id,
-            "sampling_policy_id": spec.sampling_policy_id,
+        expected = {
+            "generation_id": spec.generation_id, "schema_version": spec.schema_version,
+            "space_id": spec.space_id, "sampling_policy_id": spec.sampling_policy_id,
             "sampling_policy_version": spec.sampling_policy_version,
             "sampling_interval_seconds": spec.sampling_interval_seconds,
             "provenance_contract_version": spec.provenance_contract_version,
         }
-        if any(state.get(key) != value for key, value in expected_state.items()):
+        if any(state.get(key) != value for key, value in expected.items()):
             raise ValueError("PROVENANCE_DATABASE_IDENTITY_MISMATCH")
+        return rows, vector_bytes
     finally:
         conn.close()
-    try:
-        paths.vectors.lstat()
-    except FileNotFoundError:
-        vector_size = 0
-    else:
-        vector_size = _assert_regular_single_link(paths.vectors, "VECTORS").st_size
+
+
+def artifact_set(paths: GenerationPaths, spec: GenerationSpec) -> tuple[dict[str, object], int, int]:
+    _assert_no_symlink_dir(paths.root, "GENERATION_ROOT")
+    validate_manifest_compatibility(_load_manifest_nofollow(paths.manifest), spec)
+    _assert_no_wal_sidecars(paths.database)
+    rows, vector_bytes = _verified_db_geometry(paths, spec)
+    vector_size = _guarded_vector_size(paths.vectors)
     if vector_size != vector_bytes:
         raise ValueError(f"PROVENANCE_VECTOR_PREFIX_MISMATCH:{vector_size}!={vector_bytes}")
     return ({"manifest": _artifact(paths.manifest), "database": _artifact(paths.database),
@@ -599,19 +395,8 @@ def _read_receipt_bytes(
 ) -> tuple[bytes, object]:
     if not _is_lowercase_hex(receipt_sha256, 64):
         raise ValueError("RECEIPT_DIGEST_INVALID")
-    _assert_no_symlink_dir(paths.root, "GENERATION_ROOT")
-    _validate_provenance_dir_links(paths.root)
     receipt_path = paths.root / "provenance" / "receipts" / f"{receipt_sha256}.json"
-    try:
-        receipt_path.lstat()
-    except FileNotFoundError as exc:
-        raise ValueError("RECEIPT_NOT_FOUND_OR_INVALID") from exc
-    with _open_readonly_binary_nofollow(receipt_path, "RECEIPT") as stream:
-        raw = stream.read()
-    try:
-        return raw, json.loads(raw)
-    except (UnicodeDecodeError, ValueError) as exc:
-        raise ValueError("RECEIPT_NOT_FOUND_OR_INVALID") from exc
+    return _read_provenance_record(paths, receipt_path, "RECEIPT", "RECEIPT_NOT_FOUND_OR_INVALID")
 
 
 def _load_verified_receipt_json(
@@ -713,12 +498,7 @@ def write_generation_review_attestation(
     review_finding = finding.strip()
     if not identity or not review_finding:
         raise ValueError("ATTESTATION_REVIEW_EVIDENCE_INVALID")
-    root_lock_path = paths.root.parent / ".creation.lock"
-    _assert_no_symlink_dir(paths.root.parent, "GENERATIONS_DIR")
-    _assert_no_symlink_dir(paths.root, "GENERATION_ROOT")
-    _assert_optional_regular_single_link(root_lock_path, "CREATION_LOCK")
-    _assert_optional_regular_single_link(paths.lock, "WRITER_LOCK")
-    _validate_provenance_dir_links(paths.root)
+    root_lock_path = _validate_review_write_links(paths)
     with WriterLock.existing_shared(root_lock_path):
         with WriterLock.existing_shared(paths.lock):
             verified = _verify_generation_receipt(paths, receipt_sha256)
@@ -735,49 +515,55 @@ def write_generation_review_attestation(
     return digest
 
 
-def verify_generation_attestation(
-    paths: GenerationPaths, expected_attestation_sha256: str,
-) -> VerifiedGenerationAttestation:
-    if len(expected_attestation_sha256) != 64 or any(c not in "0123456789abcdef" for c in expected_attestation_sha256):
+_REQUIRED_ATTESTATION_FIELDS = frozenset({
+    "attestation_contract_version", "generation_id", "artifact_revision",
+    "receipt_sha256", "artifacts", "reviewer_identity", "finding",
+})
+
+
+def _load_verified_attestation_json(
+    paths: GenerationPaths, expected_attestation_sha256: str
+) -> dict[str, object]:
+    if not _is_lowercase_hex(expected_attestation_sha256, 64):
         raise ValueError("ATTESTATION_DIGEST_INVALID")
-    _assert_no_symlink_dir(paths.root, "GENERATION_ROOT")
-    _validate_provenance_dir_links(paths.root)
     att_path = paths.root / "provenance" / "attestations" / f"{expected_attestation_sha256}.json"
-    try:
-        att_path.lstat()
-    except FileNotFoundError as exc:
-        raise ValueError("ATTESTATION_NOT_FOUND_OR_INVALID") from exc
-    with _open_readonly_binary_nofollow(att_path, "ATTESTATION") as stream:
-        att_raw = stream.read()
-    try:
-        att = json.loads(att_raw)
-    except (UnicodeDecodeError, ValueError) as exc:
-        raise ValueError("ATTESTATION_NOT_FOUND_OR_INVALID") from exc
+    att_raw, att = _read_provenance_record(
+        paths, att_path, "ATTESTATION", "ATTESTATION_NOT_FOUND_OR_INVALID"
+    )
     canonical_att = canonical_json(att).encode("utf-8")
     if att_raw != canonical_att or hashlib.sha256(canonical_att).hexdigest() != expected_attestation_sha256:
         raise ValueError("ATTESTATION_DIGEST_MISMATCH")
-    required_fields = {
-        "attestation_contract_version", "generation_id", "artifact_revision",
-        "receipt_sha256", "artifacts", "reviewer_identity", "finding",
-    }
-    if not isinstance(att, dict) or not required_fields <= set(att):
+    if not isinstance(att, dict) or not _REQUIRED_ATTESTATION_FIELDS <= set(att):
         raise ValueError("ATTESTATION_SHAPE_INVALID")
-    if (att["attestation_contract_version"] != 1
-            or not isinstance(att["reviewer_identity"], str)
-            or not att["reviewer_identity"].strip()
-            or not isinstance(att["finding"], str)
-            or not att["finding"].strip()):
+    return att
+
+
+def _validate_attestation_evidence(att: Mapping[str, object], generation_id: str) -> None:
+    reviewer = att["reviewer_identity"]
+    finding = att["finding"]
+    valid_strings = (
+        isinstance(reviewer, str) and bool(reviewer.strip())
+        and isinstance(finding, str) and bool(finding.strip())
+    )
+    if att["attestation_contract_version"] != 1 or not valid_strings:
         raise ValueError("ATTESTATION_REVIEW_EVIDENCE_INVALID")
-    if not _is_approved_finding(att["finding"]):
+    if not _is_approved_finding(finding):
         raise ValueError("ATTESTATION_FINDING_NOT_APPROVED")
-    if att["generation_id"] != paths.root.name:
+    if att["generation_id"] != generation_id:
         raise ValueError("ATTESTATION_GENERATION_MISMATCH")
+
+
+def verify_generation_attestation(
+    paths: GenerationPaths, expected_attestation_sha256: str,
+) -> VerifiedGenerationAttestation:
+    att = _load_verified_attestation_json(paths, expected_attestation_sha256)
+    _validate_attestation_evidence(att, paths.root.name)
     receipt_sha = str(att["receipt_sha256"])
-    verified_receipt = _verify_generation_receipt(paths, receipt_sha)
-    receipt = verified_receipt.receipt
+    receipt = _verify_generation_receipt(paths, receipt_sha).receipt
     if (att.get("artifact_revision") != receipt.get("artifact_revision")
             or receipt.get("artifacts") != att.get("artifacts")):
         raise ValueError("PROVENANCE_ARTIFACT_DIGEST_MISMATCH")
     return VerifiedGenerationAttestation(
         expected_attestation_sha256, paths.root.name, receipt_sha, receipt,
-        att["reviewer_identity"])
+        att["reviewer_identity"],
+    )
