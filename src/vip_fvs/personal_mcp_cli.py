@@ -5,7 +5,10 @@ import json
 import os
 from pathlib import Path
 
+from ._personal_mcp_cli_paging import fetch_offset, fetch_page, fetch_request
 from .personal_saved_selection import load_selection, save_selection
+
+__all__ = ["fetch_offset", "fetch_page", "fetch_request", "load_selection", "parse", "request", "save_selection"]
 
 
 def _add_management_commands(sub):
@@ -126,90 +129,6 @@ async def request(name, args):
         save_selection(root, save, args)
         result["saved"] = save
     return result
-
-
-_DEFAULT_COLLECTIONS_PAGE_SIZE = 50
-_MAX_CLI_OFFSET = 5000
-_MAX_CURSOR_STEP = 100
-
-
-async def _call_tool_payload(session, name, args):
-    result = await session.call_tool(name, args)
-    return result, json.loads(result.content[0].text)
-
-
-def _offset_step_args(args, remaining, cursor):
-    step_args = dict(args, limit=min(_MAX_CURSOR_STEP, remaining))
-    if cursor is not None:
-        step_args["cursor"] = cursor
-    return step_args
-
-
-async def _advance_to_offset(session, name, args, offset):
-    cursor = None
-    remaining = offset
-    while remaining > 0:
-        _, payload = await _call_tool_payload(session, name, _offset_step_args(args, remaining, cursor))
-        if payload.get("status") != "OK":
-            return None, payload
-        count = len(payload.get("collections", ()))
-        remaining -= count
-        cursor = payload.get("next_cursor") if count > 0 else None
-        if not cursor:
-            return None, dict(status="OK", collections=[], has_more=False, total=payload.get("total", 0))
-    return cursor, None
-
-
-def _strip_next_cursor(payload):
-    if payload.get("status") == "OK":
-        payload.pop("next_cursor", None)
-    return payload
-
-
-def _valid_offset(offset):
-    return type(offset) is int and 0 <= offset <= _MAX_CLI_OFFSET
-
-
-async def fetch_offset(session, name, args, offset):
-    if not _valid_offset(offset):
-        return dict(status="ERROR", error_code="PAGE_OUT_OF_RANGE")
-    if offset == 0:
-        return await fetch_page(session, name, args, 1)
-    cursor, done = await _advance_to_offset(session, name, args, offset)
-    if done is not None:
-        return done
-    _, payload = await _call_tool_payload(
-        session, name, dict(args, limit=_DEFAULT_COLLECTIONS_PAGE_SIZE, cursor=cursor)
-    )
-    return _strip_next_cursor(payload)
-
-
-async def fetch_request(session, name, args):
-    if "offset" in args and "page" in args:
-        return dict(status="ERROR", error_code="BRIDGE_ARGUMENTS_INVALID")
-    if "offset" in args:
-        offset = args.pop("offset")
-        return await fetch_offset(session, name, args, offset)
-    page = args.pop("page", 1)
-    return await fetch_page(session, name, args, page)
-
-
-async def fetch_page(session, name, args, page):
-    if not 1 <= page <= 100:
-        return dict(status="ERROR", error_code="PAGE_OUT_OF_RANGE")
-    for index in range(page):
-        result = await session.call_tool(name, args)
-        payload = json.loads(result.content[0].text)
-        if payload.get("status") != "OK":
-            return payload
-        if index + 1 == page:
-            if name == "library_inspect_frame":
-                payload["images"] = [image.data for image in result.content[1:]]
-            payload.pop("next_cursor", None)
-            return payload
-        if not payload.get("next_cursor"):
-            return dict(status="ERROR", error_code="PAGE_NOT_FOUND")
-        args = dict(args, cursor=payload["next_cursor"])
 
 
 if __name__ == "__main__":
