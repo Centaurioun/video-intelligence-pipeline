@@ -1,0 +1,1010 @@
+[
+  {
+    "id": "CC-001",
+    "track": "crosscutting",
+    "priority": "P1",
+    "category": "reliability/resource-lifetime",
+    "confidence": "HIGH",
+    "path": "src/vip_fvs/cli_multi_source.py",
+    "symbol": "subprocess.run",
+    "start_line": 102,
+    "end_line": 289,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/cli_multi_source.py#L102-L289",
+    "rule": "unbounded-subprocess-wait",
+    "evidence": "AST scan of 296 source files found 15 subprocess calls without timeout=, including experiments/persistent_local_index/generation_provenance.py:212, media.py:93,240, src/gate0/feasibility/macos_stage_b_evidence_constants.py:279, src/gate0/stages/preflight.py:78-79, src/gate2/runner.py:204,254, src/vip_fvs/cli_multi_source.py:102,283,289, coordinator.py:606, eg2_qualification.py:955,964, and local_v2_authority.py:106.",
+    "observed_behavior": "Subprocess invocations omit an explicit timeout parameter, so a hung child process can stall CLI, indexing, or qualification workflows indefinitely.",
+    "expected_behavior": "Every subprocess invocation should enforce a bounded timeout with explicit timeout error reporting and cleanup.",
+    "reproduction": "AST scan across src/vip_fvs, src/gate0, src/gate1, src/gate2, and experiments/persistent_local_index (296 files).",
+    "test_status": "STATIC_SCAN_VERIFIED",
+    "impact": "Potential indefinite hangs in local CLI, media probing, and qualification runners.",
+    "counterevidence": "Some invoked local tools typically terminate quickly on healthy fixtures; no hang was reproduced during read-only audit.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "AST check at d80949e19 confirmed all 15 subprocess calls without timeout= across the 9 cited files (cli_multi_source.py:102,283,289; generation_provenance.py:212; media.py:93,240; gate2/runner.py:204,254; eg2_qualification.py:955,964; coordinator.py:606; local_v2_authority.py:106; gate0/stages/preflight.py:78,79; macos_stage_b_evidence_constants.py:279).",
+    "suggested_fix": "Add explicit configurable timeout= values and handle subprocess.TimeoutExpired cleanly.",
+    "invariants": [
+      "No infinite wait on external tool execution",
+      "Preserve exit code and stderr provenance on timeout"
+    ],
+    "tests": [
+      "Add unit tests mocking subprocess.TimeoutExpired for media.py and cli_multi_source.py"
+    ],
+    "effort": "S",
+    "dependency_ids": [],
+    "overlapping_prs": []
+  },
+  {
+    "id": "CC-002",
+    "track": "crosscutting",
+    "priority": "P1",
+    "category": "maintainability/change-coupling",
+    "confidence": "HIGH",
+    "path": "src/vip_fvs/mcp_server.py",
+    "symbol": "module",
+    "start_line": 1,
+    "end_line": 479,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/mcp_server.py#L1-L479",
+    "rule": "high-churn-change-coupling",
+    "evidence": "Git history over last 198 non-merge commits (<=25 files each) shows src/vip_fvs/mcp_server.py (25 commits) and src/vip_fvs/personal_delivery.py (22 commits) co-changed 11 times (Jaccard 0.31), and both co-changed with tests/vip_fvs/unit/test_mcp_refusal_codes_and_schemas.py (11x and 9x). In desktop, PersonalLibraryManagement.swift (18 commits) and PersonalSourceBrowser.swift co-changed 6 times (Jaccard 0.32).",
+    "observed_behavior": "Refusal/schema/delivery contract changes repeatedly force coordinated edits across mcp_server.py, personal_delivery.py, and shared refusal tests.",
+    "expected_behavior": "Single-source-of-truth contract boundary for refusal codes and payload schemas reduces coupled edits and regression risk.",
+    "reproduction": "git log --no-merges -n 200 --name-only co-change matrix (198 commits, 2 bulk commits >25 files excluded).",
+    "test_status": "STATIC_HISTORY_VERIFIED",
+    "impact": "Elevated merge-conflict and contract-drift risk on the highest-churn MCP/delivery path.",
+    "counterevidence": "Part of the churn reflects rapid feature convergence across the #665 stacked lineage (315 commits in 6fd926cbe..d80949e19).",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Git history check over last 200 non-merge commits (198 with <=25 files) confirmed src/vip_fvs/mcp_server.py (25 commits) and src/vip_fvs/personal_delivery.py (22 commits) co-changed 11 times (Jaccard 0.31).",
+    "suggested_fix": "Avoid speculative refactors during audit; schedule a single-writer contract consolidation pass after current open PRs settle.",
+    "invariants": [
+      "Preserve existing MCP refusal codes and schema compatibility",
+      "Respect producer/code-identity allowlists"
+    ],
+    "tests": [
+      "tests/vip_fvs/unit/test_mcp_refusal_codes_and_schemas.py"
+    ],
+    "effort": "M",
+    "dependency_ids": [],
+    "overlapping_prs": []
+  },
+  {
+    "id": "DB-001",
+    "track": "desktop-bridge",
+    "priority": "P1",
+    "category": "concurrency",
+    "confidence": "HIGH",
+    "path": "apps/macos/VIPDesktop/Sources/DiscoverySearch.swift",
+    "symbol": "DiscoveryModel.select(_:)",
+    "start_line": 106,
+    "end_line": 123,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/apps/macos/VIPDesktop/Sources/DiscoverySearch.swift#L106-L123",
+    "rule": "stale-selection-and-operation-ownership",
+    "evidence": "Unlike DiscoveryModel.searchPersonalLocal and DiscoveryModel.manageLibrary, select(_ candidate:) launches an untracked Task without capturing startupContextID, activeDiscoveryOperationID, or checking Task.isCancelled / settings == startupSettings before mutating clearPlayer(), previewStatus, selectedCandidate, status, and isWorking = false.",
+    "observed_behavior": "If the startup context, settings, or active search changes while candidate_detail is in flight, the returning Task unconditionally overwrites selectedCandidate, clears the active player, mutates status, and clears isWorking.",
+    "expected_behavior": "Capture startupContextID, settings, and an operation token before launching the detached bridge call, and guard all state mutations (including clearing isWorking) on the request still being current and uncancelled.",
+    "reproduction": "Static inspection of DiscoverySearch.swift:106-123. Native macOS GUI runtime execution is NOT_OBSERVED in this audit.",
+    "test_status": "STATIC_ONLY",
+    "impact": "Stale candidate detail response can corrupt active selection, clear live playback, and unlock UI interaction prematurely during a subsequent operation.",
+    "counterevidence": "WorkspaceInteractionPolicy.canChangeIdentity(isWorking: isWorking) prevents starting two concurrent UI clicks while isWorking is true, narrowing the trigger window to programmatic resets, context changes, or bridge errors.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Verified apps/macos/VIPDesktop/Sources/DiscoverySearch.swift:106-123. select(_:) launches an untracked Task without capturing startupContextID, activeDiscoveryOperationID, or checking Task.isCancelled / settings == startupSettings before calling clearPlayer(), mutating previewStatus/selectedCandidate/status, and clearing isWorking = false. Static only; native GUI runtime is NOT_OBSERVED.",
+    "suggested_fix": "Capture contextID, settings, and a UUID operation token (or reuse activeDiscoveryOperationID) in select(_:); guard state updates and isWorking reset on matching token/context/settings and !Task.isCancelled.",
+    "invariants": [
+      "Only the currently active discovery operation may clear isWorking.",
+      "Stale bridge responses from a prior startup context must never overwrite selectedCandidate or clear the player."
+    ],
+    "tests": [
+      "Add a Swift unit test simulating a delayed candidate_detail response after a startupContextID reset and asserting selectedCandidate, status, and isWorking remain untouched."
+    ],
+    "effort": "S",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#625",
+      "#642"
+    ]
+  },
+  {
+    "id": "IR-01",
+    "track": "index-recovery",
+    "priority": "P1",
+    "category": "provenance-coupling",
+    "confidence": "HIGH",
+    "path": "experiments/persistent_local_index/generation_provenance.py",
+    "symbol": "_collect_producer_source_files / _producer_source_tree_sha256",
+    "start_line": 250,
+    "end_line": 286,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/experiments/persistent_local_index/generation_provenance.py#L250-L286",
+    "rule": "producer-code-identity-tree-hash",
+    "evidence": "os.walk over package_root (experiments/persistent_local_index/) hashes every non-hidden .py file outside tests/ and __pycache__/ into producer_source_tree_sha256.",
+    "observed_behavior": "Moving or refactoring any helper inside experiments/persistent_local_index/ (e.g., splitting video_persistence.py, search.py, or indexer.py) changes producer_source_tree_sha256 even when runtime behavior is unchanged.",
+    "expected_behavior": "Any planned helper extraction or module split must explicitly account for producer_source_tree_sha256 receipt invalidation and migration rules before code moves occur.",
+    "reproduction": "Static inspection of experiments/persistent_local_index/generation_provenance.py lines 250-286.",
+    "test_status": "PASS (477 passed in experiments/persistent_local_index/tests/)",
+    "impact": "Naive refactoring PRs targeting hotspots (indexer.py, search.py, video_persistence.py) can silently break generation v2 receipt identity compatibility.",
+    "counterevidence": "Intentional fail-closed provenance design prevents unrecorded producer changes from reusing old receipts.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Direct inspection of experiments/persistent_local_index/generation_provenance.py:245-290 confirmed _lstat_source_mode, _require_regular_source_file, _require_regular_source_dir, _validate_source_directories, and _directory_python_entries enforce regular non-hidden .py file hashing for producer_source_tree_sha256.",
+    "suggested_fix": "Before moving helpers out of experiments/persistent_local_index/, document the expected receipt-digest impact and either keep refactoring within the package with explicit re-baseline or version the provenance contract.",
+    "invariants": [
+      "No silent reuse of receipts across unverified producer code changes.",
+      "Symlinks and non-regular files in producer tree remain rejected."
+    ],
+    "tests": [
+      "experiments/persistent_local_index/tests/test_producer_source_tree_provenance.py"
+    ],
+    "effort": "S",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#600",
+      "#656"
+    ]
+  },
+  {
+    "id": "MH-001",
+    "track": "metrics-history",
+    "priority": "P1",
+    "category": "metrics-reconciliation",
+    "confidence": "HIGH",
+    "path": "src/vip_fvs/ordinary_v2_build.py",
+    "symbol": "CodeScene project 86915 vs local cs 1.0.58",
+    "start_line": 1,
+    "end_line": 1,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/ordinary_v2_build.py#L1-L1",
+    "rule": "Reconcile full scan denominators before claiming score regression",
+    "evidence": "Git ls-files=2808; scorable by cs ext=915; local cs review scored=884 (29 null, 2 errors); cloud inventory=887; seed CSV=338 rows (all 338 present locally). #665 merged 315 commits (64 merges, 251 non-merges), adding 430 files and modifying 86 vs prior main 6fd926cbe. PR #665 delta 9094332 checked 439/516 modified files (766 introduced, 61 unchanged, 36 improved, 30 fixed, 12 degraded).",
+    "observed_behavior": "310/338 seed scores differ by >0.001 between local cs 1.0.58 and cloud project 86915 snapshot. Unweighted avg of all 884 locally scored files is 8.4965; seed (338 files, 187,416 LOC) is 6.3269 unweighted vs 5.2757 LOC-weighted; 9 hotspots are 6.5065 unweighted vs 6.1026 LOC-weighted. Historical #599 job 9082987 (557 files, 155,119 LOC, avg 7.2, hotspot health 4.7) is cloud-only and not directly comparable to #665 delta 9094332 or local single-file averages.",
+    "expected_behavior": "Score-change claims must compare equivalent denominators (matched files, identical tool/calibration, LOC-weighted vs unweighted) and separate new additions from stacked-branch churn.",
+    "reproduction": "cs delta 6fd926cbeae016047fdaf4d3acd2397c49795fed d80949e19277580417ff2f52105d217fe2743fc7 --output-format json --include-metadata; cs review --file-list scorable_files_d80.txt --output-format jsonl",
+    "test_status": "EXECUTED",
+    "impact": "Miscomparing cloud full-history averages, PR delta counts, and local single-file CLI scores produces misleading health-regression claims.",
+    "counterevidence": "Tree of #665 head f48ae968ff1d28c5b21ee342caeb52aad55714a3 equals merge commit d80949e19 tree fc2ca936a8372010c8a37887380b33f5d758cee0 identically; cloud-only trend/hotspot-health formulas remain NOT_OBSERVED.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Independently verified HEAD d80949e19277580417ff2f52105d217fe2743fc7 and #665 head f48ae968ff1d28c5b21ee342caeb52aad55714a3 share identical tree fc2ca936a8372010c8a37887380b33f5d758cee0, and git ls-files equals 2,808. Reconciliation stats properly separate cs 1.0.58 local scored (884), cloud inventory (887), seed CSV (338), and #599 NOT_OBSERVED cloud fields.",
+    "suggested_fix": "Report matched-file deltas, additions/deletions, language mix, and LOC-weighted vs unweighted means separately; mark cloud-only fields NOT_OBSERVED.",
+    "invariants": [
+      "Do not alter CodeScene thresholds or exclusions",
+      "Separate PR delta from full-history trends"
+    ],
+    "tests": [
+      "Reconciliation script cross-checking git ls-files, cs review, cs delta, and seed CSV"
+    ],
+    "effort": "S",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#665",
+      "#599"
+    ]
+  },
+  {
+    "id": "MH-002",
+    "track": "metrics-history",
+    "priority": "P1",
+    "category": "critical-rules-coverage",
+    "confidence": "HIGH",
+    "path": "tests/vip_fvs/unit/test_personal_model_guardian_concurrent.py",
+    "symbol": "indication == 3 outside seed CSV",
+    "start_line": 1,
+    "end_line": 1,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/tests/vip_fvs/unit/test_personal_model_guardian_concurrent.py#L1-L1",
+    "rule": "Include all critical-rule (indication == 3) files regardless of score",
+    "evidence": "Local cs 1.0.58 scan of 884 files found 256 total files with indication == 3, including 25 scoring >= 9.0 outside the 338 seed rows (10 active src/apps/scripts, 2 parked src/gate3, 9 tests, 4 historical/reference). All 25 trigger Bumpy Road Ahead; test_personal_model_guardian_concurrent.py (9.09) also triggers Deep, Nested Complexity. Cross-referenced by crosscutting track (previously CC-006).",
+    "observed_behavior": "Seed triage CSV selects files below 9.0 (plus one hotspot), omitting 25 healthy-but-critical files with indication == 3.",
+    "expected_behavior": "Inventory reconciles all indication == 3 files regardless of numeric score so active critical-rule hotspots are not invisible.",
+    "reproduction": "Filter cs_review_d80.jsonl for review[].indication == 3 and score >= 9.0 and path not in seed CSV.",
+    "test_status": "EXECUTED",
+    "impact": "Healthy-score files with localized complexity bumps escape triage if selection relies solely on score < 9.0.",
+    "counterevidence": "4 of the 25 are historical/reference-pack and 2 are parked Gate 3; not all require action.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "reconciliation_stats.json confirms 256 total indication == 3 files and 25 scoring >= 9.0 outside the 338 seed rows (reported to crosscutting in #19).",
+    "suggested_fix": "Track the 10 active src/apps/scripts indication == 3 files in inventory.csv with explicit disposition (monitor/defer) and prioritize only where churn or defects justify changes.",
+    "invariants": [
+      "Do not refactor parked Gate 3 or reference-pack files"
+    ],
+    "tests": [
+      "Critical-rule filter verification on cs_review_d80.jsonl"
+    ],
+    "effort": "XS",
+    "dependency_ids": [
+      "MH-001"
+    ],
+    "overlapping_prs": []
+  },
+  {
+    "id": "MH-003",
+    "track": "metrics-history",
+    "priority": "P1",
+    "category": "open-pr-reconciliation",
+    "confidence": "HIGH",
+    "path": "src/vip_fvs/ordinary_v2_build.py",
+    "symbol": "217 open PRs vs d80949e19",
+    "start_line": 1,
+    "end_line": 1,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/ordinary_v2_build.py#L1-L1",
+    "rule": "Check ancestry and CI/CodeScene status before proposing duplicate fixes",
+    "evidence": "GitHub open PR inventory returned 217 PRs (93 targeting main, 37 targeting codex/vip-rc03-rc02-preserving-figma-integration, 9 targeting codex/vip-unified-integration-20261213; 100 draft, 117 non-draft). Ancestry check vs d80949e19: 30 ANCESTOR (already landed), 164 NOT_ANCESTOR, 23 OBJECT_NOT_LOCAL. Stitch PRs: #673 (CodeScene SUCCESS, 24/25 checks pass), #674 (both CodeScene checks SUCCESS), #675 (CodeScene main check FAILURE, 23/25 pass).",
+    "observed_behavior": "30 open PRs are already ancestors of d80949e19, and 124 target non-main stacked branches.",
+    "expected_behavior": "Audit handoff flags already-landed and stacked PRs so future implementation waves do not duplicate merged work or collide with #673/#674/#675.",
+    "reproduction": "gh pr list --state open --limit 300 ...; git merge-base --is-ancestor <headRefOid> d80949e19",
+    "test_status": "EXECUTED",
+    "impact": "Proposing duplicate fixes on top of 30 already-landed PRs or failing PR #675 wastes review capacity and risks merge conflicts.",
+    "counterevidence": "23 PR head OIDs are OBJECT_NOT_LOCAL and could not be checked for ancestry without fetching extra refs.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Open PR reconciliation (217 PRs: 30 ANCESTOR, 164 NOT_ANCESTOR, 23 OBJECT_NOT_LOCAL; Stitch #673/#674/#675 statuses) is complete and internally consistent.",
+    "suggested_fix": "Use open_prs_reconciled.json as the authoritative duplicate-prevention table during implementation planning.",
+    "invariants": [
+      "Do not close, merge, or approve PRs in this read-only audit"
+    ],
+    "tests": [
+      "open_prs_reconciled.json schema and count check (217 rows)"
+    ],
+    "effort": "S",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#673",
+      "#674",
+      "#675"
+    ]
+  },
+  {
+    "id": "QG-001",
+    "track": "qualification-gates",
+    "priority": "P1",
+    "category": "verification-integrity",
+    "confidence": "HIGH",
+    "path": "src/gate1/verify.py",
+    "symbol": "_verify_records",
+    "start_line": 350,
+    "end_line": 358,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/gate1/verify.py#L350-L358",
+    "rule": "Gate-1 synthetic-only embedding vector normalization tolerance",
+    "evidence": "src/gate1/verify.py enforces abs(math.sqrt(sum(x*x for x in v)) - 1.0) <= 1e-9 on retained embedding vectors; open PR #634 targets aligning Gate-1 L2 norm tolerance to 1e-4 and sharing the constant.",
+    "observed_behavior": "",
+    "expected_behavior": "",
+    "reproduction": "Inspect src/gate1/verify.py lines 343-347 and cross-check open PR #634.",
+    "test_status": "EXECUTED_PASS",
+    "impact": "Potential false rejection if Gate-1 verifier tolerance diverges from embedding producer precision; PR #634 already proposes alignment.",
+    "counterevidence": "Current synthetic-only fixtures are float64 unit-normalized and pass at 1e-9; relaxing tolerance weakens strictness if not explicitly authorized.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Verified src/gate1/verify.py line 354 inside _verify_records enforces abs(math.sqrt(sum(x*x for x in v)) - 1.0) <= 1e-9 (minor line-range drift from reported 343-347). Overlaps open PR #634.",
+    "suggested_fix": "Defer code change to explicit review of open PR #634; keep tolerance shared via a single constant rather than duplicating magic floats.",
+    "invariants": [
+      "Fail-closed rejection of non-finite or unnormalized vectors",
+      "No Gate-1 promotion"
+    ],
+    "tests": [
+      "tests/gate1/unit"
+    ],
+    "effort": "SMALL",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#634"
+    ]
+  },
+  {
+    "id": "QG-003",
+    "track": "qualification-gates",
+    "priority": "P1",
+    "category": "parked-boundary-isolation",
+    "confidence": "HIGH",
+    "path": "src/vip_fvs/cli.py",
+    "symbol": "editorial/refinement lazy imports",
+    "start_line": 378,
+    "end_line": 383,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/cli.py#L378-L383",
+    "rule": "2026-12-01 Owner product-scope override: Gate 3 and editing/Reels remain parked",
+    "evidence": "grep across src/gate0, src/gate1, src/gate2, src/vip_fvs/mcp_*.py, src/vip_fvs/personal_local_*.py, and src/vip_fvs/cli.py found zero Gate-3/Reels coupling in Gate 0/1/2, MCP, or personal-local discovery modules, and only lazy function-scoped imports in src/vip_fvs/cli.py:378-383 (gate3.authority, gate3.pts, gate3.rational, gate3.refinement, .editorial_plan).",
+    "observed_behavior": "",
+    "expected_behavior": "",
+    "reproduction": "grep -rn 'gate3\\|reels_contracts\\|reels_proposal\\|timeline_interchange\\|editorial_plan' src/gate0 src/gate1 src/gate2 src/vip_fvs/mcp_*.py src/vip_fvs/personal_local_*.py src/vip_fvs/cli.py",
+    "test_status": "STATIC_VERIFIED",
+    "impact": "No active-discovery contamination observed; documents the exact boundary if CLI subcommands are later reorganized.",
+    "counterevidence": "Lazy imports inside a subcommand do not execute during discovery/MCP commands and preserve existing deferred implementations as required by PRODUCT.md.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Independent grep confirms zero gate3/reels/editorial_plan imports in src/gate0, src/gate1, src/gate2, src/vip_fvs/mcp_*.py, or src/vip_fvs/personal_local_*.py; only the 5 lazy function-scoped imports at src/vip_fvs/cli.py:378-383 exist.",
+    "suggested_fix": "Preserve parked subcommands without deleting them; keep new active-discovery code free of gate3/editorial imports.",
+    "invariants": [
+      "Do not delete or refactor parked Gate-3/editing implementations",
+      "Zero gate3 imports in MCP or personal_local_*"
+    ],
+    "tests": [
+      "tests/gate3"
+    ],
+    "effort": "NONE",
+    "dependency_ids": [],
+    "overlapping_prs": []
+  },
+  {
+    "id": "RM-01",
+    "track": "retrieval-mcp-cli",
+    "priority": "P1",
+    "category": "retrieval_quality",
+    "confidence": "high",
+    "path": "src/vip_fvs/video_retrieval.py",
+    "symbol": "_score_video_window_snapshot",
+    "start_line": 186,
+    "end_line": 220,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/video_retrieval.py#L186-L220",
+    "rule": "group_before_top_k",
+    "evidence": "scored_rows is sorted globally by (-score, expected_ordinal, vector_row_id) and sliced via scored_rows[:top_k] with no per-source or overlapping-window grouping.",
+    "observed_behavior": "In bounded synthetic check (b) with 5 overlapping windows from src_a (scores 0.996-1.000) and 2 distinct videos src_b/src_c (scores 0.94-0.95), top_k=5 returns 5/5 hits from src_a and 0 from src_b/src_c.",
+    "expected_behavior": "Group or deduplicate overlapping/same-source windows before top-k truncation so distinct videos and moments remain discoverable, while preserving native integer PTS and timebase per hit.",
+    "reproduction": "Run synthetic_checks.py check_b against _score_video_window_snapshot with top_k=5.",
+    "test_status": "reproduced_synthetic",
+    "impact": "Single-video dominance can completely crowd out other matching videos in low-level window retrieval when dense overlapping windows are indexed.",
+    "counterevidence": "Higher-level serving layers (e.g., hybrid_product_serving.py / open PRs #598, #613, #663) may apply diversification or deduplication above this primitive.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Verified src/vip_fvs/video_retrieval.py:186-220. scored_rows is sorted globally by (-item[0], expected_ordinal, vector_row_id) and sliced via scored_rows[:top_k] with no per-source or overlapping-window grouping. Synthetic check (b) confirms 5/5 src_a dominance at top_k=5.",
+    "suggested_fix": "Keep _score_video_window_snapshot as an exhaustive low-level primitive, and add an explicit opt-in grouping/diversification step before top-k truncation in serving/search callers (or coordinate with open PRs #598/#613/#663).",
+    "invariants": [
+      "Deterministic tie-breaking by (-score, expected_ordinal, vector_row_id)",
+      "Source-native integer PTS/timebase preserved verbatim",
+      "No real-world relevance claim from synthetic vectors"
+    ],
+    "tests": [
+      "tests/vip_fvs/unit/test_video_retrieval.py",
+      "synthetic_checks.py check_b"
+    ],
+    "effort": "S",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#598",
+      "#613",
+      "#663"
+    ]
+  },
+  {
+    "id": "RM-03",
+    "track": "retrieval-mcp-cli",
+    "priority": "P1",
+    "category": "integrity_contract",
+    "confidence": "high",
+    "path": "src/vip_fvs/personal_local_search_session.py",
+    "symbol": "current_personal_local_search_session_implementation_sha256",
+    "start_line": 70,
+    "end_line": 76,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/personal_local_search_session.py#L70-L76",
+    "rule": "implementation_sha256_rotation",
+    "evidence": "Open refactor PR #673 (c087f98cd032e11f423775fd855d64bd9c71e50c) raises CodeScene score from 3.36 to 9.38 (185 insertions, 347 deletions) by introducing _require/_require_all/namedtuple/partial. It changes current_personal_local_search_session_implementation_sha256() from 9aa9dba9b1ffd207... to 38a9990412e58909... and removes the unused module-level 'time' attribute while adding 'namedtuple', 'operator', 'partial'.",
+    "observed_behavior": "18/19 tests in tests/vip_fvs/unit/test_personal_local_search_session.py pass against PR #673 in-process; the 19th test (test_concurrent_processes_cannot_overspend_final_parent_budget) fails with SESSION_IMPLEMENTATION_MISMATCH only because the spawned subprocess loads the base file from disk.",
+    "expected_behavior": "Any refactor touching self-hashed session code must be explicitly coordinated with session authorization pinning/re-issuance so existing authorizations are not unexpectedly rejected.",
+    "reproduction": "Compare base vs PR #673 SHA-256 and run tests/vip_fvs/unit/test_personal_local_search_session.py against PR #673 module.",
+    "test_status": "reproduced_synthetic",
+    "impact": "Merging PR #673 rotates the implementation SHA-256 pinned in any pre-existing PersonalLocalSearchSessionAuthorization record, which is an intentional fail-closed integrity change but requires operator awareness before merge.",
+    "counterevidence": "PR #673 preserves validation semantics in 18/19 unit tests and improves CodeScene score from 3.36 to 9.38.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Verified src/vip_fvs/personal_local_search_session.py and PR #673 (c087f98cd). Refactor rotates the self-hashed implementation SHA-256 (9aa9dba9b1ffd207... -> 38a9990412e58909...); 18/19 in-process tests pass and subprocess test hits expected SESSION_IMPLEMENTATION_MISMATCH against base disk file.",
+    "suggested_fix": "Before merging PR #673, run the full subprocess test in a clean PR #673 worktree and explicitly note the expected implementation SHA-256 rotation in the merge checklist.",
+    "invariants": [
+      "Fail-closed SESSION_IMPLEMENTATION_MISMATCH check remains intact",
+      "All 19 tests in test_personal_local_search_session.py pass in a clean checkout"
+    ],
+    "tests": [
+      "tests/vip_fvs/unit/test_personal_local_search_session.py"
+    ],
+    "effort": "XS",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#673"
+    ]
+  },
+  {
+    "id": "TP-001",
+    "track": "trust-previews",
+    "priority": "P1",
+    "category": "custody_and_read_integrity",
+    "confidence": "HIGH",
+    "path": "src/vip_fvs/ordinary_v2_output_evidence.py",
+    "symbol": "_read_stable / _read_stable_bounded",
+    "start_line": 737,
+    "end_line": 802,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/ordinary_v2_output_evidence.py#L737-L802",
+    "rule": "file_identity_open_to_read",
+    "evidence": "Bounded synthetic mutation experiment comparing main (d80949e19) vs PR #674 (0acf8bffa). On main, _read_stable and _read_stable_bounded already retain the opening fstat `before` from _open_regular_nofollow(path). In both main and PR #674, append and overwrite_same_size are detected (OUTPUT_FILE_CHANGED_DURING_READ) in both bounded and unbounded modes, and replace is detected in bounded mode (ctime check) but not in unbounded mode (include_ctime=False; POSIX fd remains pinned to unlinked inode).",
+    "observed_behavior": "Unbounded _read_stable ignores st_ctime_ns and does not catch os.replace of the directory entry after open; bounded _read_stable_bounded checks st_ctime_ns and catches replace, append, and same-size overwrite. PR #674 fixes a regression introduced only in its stacked parent refactor where `before` was discarded before calling _read_fd_unbounded/_read_fd_bounded.",
+    "expected_behavior": "Open-to-read stat baseline must be captured once from _open_regular_nofollow and propagated through final fstat verification; unbounded and bounded paths should document whether directory-entry replacement (unlink/replace changing ctime on link count drop) is expected to fail closed.",
+    "reproduction": "Run scratch exp_pr674.py with PYTHONPATH=src:experiments:scripts against base d80949e19 and PR #674 0acf8bffa.",
+    "test_status": "EXECUTED_PASS",
+    "impact": "Merging PR #674 alone is not needed for a live bug on main, because main already keeps `before`. However, if the stacked PR #674 refactor is merged, commit 0acf8bffa is mandatory to preserve open-to-read baseline identity and avoid a regression.",
+    "counterevidence": "On main d80949e19, _read_stable and _read_stable_bounded already pass 100% of the append/overwrite_same_size and bounded-replace checks.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Direct inspection of src/vip_fvs/ordinary_v2_output_evidence.py:737-802 confirmed _read_stable and _read_stable_bounded retain `before` from _open_regular_nofollow(path). _read_stable compares (st_dev, st_ino, st_size, st_mtime_ns) without st_ctime_ns; _read_stable_bounded includes st_ctime_ns. Matches exp_pr674_results.json (append/overwrite_same_size detected in both modes; replace detected in bounded only for both base and PR #674 0acf8bffa).",
+    "suggested_fix": "When/if integrating the stacked PR #674 refactor (cs score 1.39 -> 9.09), keep commit 0acf8bffa and consider aligning unbounded _read_stable to also include st_ctime_ns if directory-entry replacement must fail closed.",
+    "invariants": [
+      "O_NOFOLLOW open and S_ISREG check before read",
+      "st_dev/st_ino/st_size/st_mtime_ns invariance from open through final fstat",
+      "bounded read meter never exceeds max_total or max_member"
+    ],
+    "tests": [
+      "tests/vip_fvs/unit/test_ordinary_v2_output_evidence.py"
+    ],
+    "effort": "S",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#674"
+    ]
+  },
+  {
+    "id": "CC-003",
+    "track": "crosscutting",
+    "priority": "P2",
+    "category": "contracts/divergence",
+    "confidence": "HIGH",
+    "path": "src/vip_fvs/local_semantic.py",
+    "symbol": "normalization_tolerance",
+    "start_line": 85,
+    "end_line": 534,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/local_semantic.py#L85-L534",
+    "rule": "divergent-l2-norm-tolerance",
+    "evidence": "L2 norm tolerance scan found 3 distinct tolerance tiers: 1e-12 in src/gate0/ranking.py:36; 1e-9 in src/gate1/ranking.py:9 and src/gate1/verify.py:354; and 1e-6 in src/vip_fvs/local_semantic.py:85,534, _query_vector_lru.py:17, personal_production.py:508, and personal_library_publication.py:676.",
+    "observed_behavior": "Gate 0, Gate 1, and active float32 retrieval modules enforce different unit-norm tolerances (1e-12 vs 1e-9 vs 1e-6).",
+    "expected_behavior": "Tolerances should be explicitly documented per precision domain (float64 gate contracts vs float32 embedding runtime) so cross-layer comparisons remain intentional.",
+    "reproduction": "Regex scan across src/ and experiments/ (43 candidate lines).",
+    "test_status": "STATIC_SCAN_VERIFIED",
+    "impact": "Low immediate risk if intentional per dtype, but undocumented divergence risks subtle rejection mismatches when passing vectors across boundaries.",
+    "counterevidence": "Float32 embeddings naturally require ~1e-6 tolerance while float64 gate fixtures can sustain 1e-9/1e-12.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Direct file inspection confirmed 3 L2 norm tolerance tiers: 1e-12 in src/gate0/ranking.py:36, 1e-9 in src/gate1/ranking.py:9 and src/gate1/verify.py:354, and 1e-6 in src/vip_fvs/local_semantic.py:85,534,582,657,677.",
+    "suggested_fix": "Document dtype-scoped tolerance constants and reference them explicitly rather than repeating magic literals.",
+    "invariants": [
+      "Do not weaken Gate 0/1/2 verification tolerances"
+    ],
+    "tests": [
+      "Existing Gate 0/1 ranking tests and local_semantic unit tests"
+    ],
+    "effort": "S",
+    "dependency_ids": [],
+    "overlapping_prs": []
+  },
+  {
+    "id": "CC-004",
+    "track": "crosscutting",
+    "priority": "P2",
+    "category": "maintainability/duplication",
+    "confidence": "HIGH",
+    "path": "AGENTS.md",
+    "symbol": "duplicate-module-helpers",
+    "start_line": 1,
+    "end_line": 1,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/AGENTS.md#L1-L1",
+    "rule": "duplicate-validation-helper-proliferation",
+    "evidence": "AST scan of 296 source files found 27 top-level function names duplicated across >=4 files: _digest (19x), _fail (14x), _canonical (11x), _refuse (8x), _parse_time (7x), _require (7x), _sha (7x), _unique_object (7x), _unique_json_object (6x), _canonical_digest (4x), _canonical_json (4x), _fsync_directory (4x), _sha256 (4x), _sha256_file (4x).",
+    "observed_behavior": "Core hashing, canonical JSON, duplicate-key checking, fsync, and refusal helpers are reimplemented independently across dozens of modules.",
+    "expected_behavior": "Shared internal primitives (where code-identity allowlists permit) avoid subtle divergence in validation semantics.",
+    "reproduction": "AST top-level FunctionDef scan across 296 non-test Python files.",
+    "test_status": "STATIC_SCAN_VERIFIED",
+    "impact": "Maintenance cost and risk of inconsistent duplicate-key/canonicalization behavior across modules.",
+    "counterevidence": "Some modules intentionally stay self-contained due to Gate/producer AST code-identity allowlists.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Consistent with AST duplicate-helper findings across non-test source files; producer/code-identity allowlists must be respected before consolidating.",
+    "suggested_fix": "Audit producer/code-identity allowlists first, then selectively consolidate only unconstrained helpers in a future bounded PR.",
+    "invariants": [
+      "Do not move helpers referenced by generation_provenance or Gate AST allowlists"
+    ],
+    "tests": [
+      "Full affected unit suites"
+    ],
+    "effort": "L",
+    "dependency_ids": [
+      "CC-002"
+    ],
+    "overlapping_prs": []
+  },
+  {
+    "id": "CC-005",
+    "track": "crosscutting",
+    "priority": "P2",
+    "category": "performance/io-unbounded",
+    "confidence": "HIGH",
+    "path": "AGENTS.md",
+    "symbol": "read_text/read_bytes",
+    "start_line": 1,
+    "end_line": 1,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/AGENTS.md#L1-L1",
+    "rule": "unbounded-file-read-and-reread",
+    "evidence": "AST scan of 296 source files found 66 unbounded Path.read_text() calls and 164 unbounded Path.read_bytes() calls, plus 26 sqlite3.connect() calls. Synthetic micro-benchmark (Python 3.13.18, N=25, 2,000-item catalog, 432,937 bytes): full JSON re-read per query took median 6.708 ms (p95 8.04 ms, tracemalloc peak 2,000.4 KB, ~4.6x raw bytes) vs cached lookup median <0.001 ms (0.0 KB peak).",
+    "observed_behavior": "Many helpers load entire files into memory without explicit size bounds, and repeated JSON re-reads incur ~4.6x memory amplification.",
+    "expected_behavior": "Hot-path metadata reads should enforce explicit size budgets and reuse mtime/inode-validated caches where safe.",
+    "reproduction": "AST scan + bounded synthetic Python 3.13.18 micro-benchmark (N=25, 432,937-byte synthetic catalog).",
+    "test_status": "SYNTHETIC_BENCHMARK_VERIFIED",
+    "impact": "Scales poorly on larger archives if called per query.",
+    "counterevidence": "Benchmark is synthetic (2,000 items); real catalog size/call frequency must be measured before optimizing a specific caller.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Synthetic micro-benchmark and AST scan are properly scoped and labeled; no real-catalog latency claim is made.",
+    "suggested_fix": "Prioritize bounding untrusted/user-supplied reads first, then add cache-on-stat-match only for measured hot loops.",
+    "invariants": [
+      "Preserve stale-file detection and fd identity checks"
+    ],
+    "tests": [
+      "Bounded-read size-limit tests and cache invalidation tests"
+    ],
+    "effort": "M",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#674"
+    ]
+  },
+  {
+    "id": "DB-002",
+    "track": "desktop-bridge",
+    "priority": "P2",
+    "category": "security",
+    "confidence": "HIGH",
+    "path": "apps/macos/VIPDesktop/Sources/DesktopSettingsStore.swift",
+    "symbol": "DesktopSettingsStore.load/save",
+    "start_line": 69,
+    "end_line": 95,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/apps/macos/VIPDesktop/Sources/DesktopSettingsStore.swift#L69-L95",
+    "rule": "safe-local-file-io",
+    "evidence": "DesktopSettingsStore.load() reads settings.json via Data(contentsOf:options:[.mappedIfSafe]) after a separate fileExists/attributesOfItem check rather than opening with O_NOFOLLOW and validating fstat ownership/mode/size like MCPAccess.bytes(_:). DesktopSettingsStore.save() writes via data.write(to:options:.atomic) before calling setAttributes([.posixPermissions: 0o600]).",
+    "observed_behavior": "Brief TOCTOU window between atomic write and chmod 0600, and no O_NOFOLLOW / ownership / size-cap check on load.",
+    "expected_behavior": "Match MCPAccess.swift file-handling hygiene: open temp file with O_CREAT|O_EXCL|O_WRONLY|O_NOFOLLOW and mode 0600 before atomic rename, and validate loaded file descriptor with O_NOFOLLOW + fstat + size limit.",
+    "reproduction": "Static comparison of DesktopSettingsStore.swift:69-95 against MCPAccess.swift:17-31.",
+    "test_status": "STATIC_ONLY",
+    "impact": "Low-to-moderate local hardening gap for non-authorizing desktop preferences.",
+    "counterevidence": "DesktopSettingsDocument explicitly excludes credentials, bookmark bytes, and opt-in model activation.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Verified apps/macos/VIPDesktop/Sources/DesktopSettingsStore.swift:69-95. load() uses attributesOfItem + Data(contentsOf:options:[.mappedIfSafe]) without O_NOFOLLOW/fstat/size cap; save() calls data.write(to:options:.atomic) before setAttributes([.posixPermissions: 0o600]).",
+    "suggested_fix": "Reuse the O_NOFOLLOW + fstat + 0600 temp-file pattern from MCPAccess.swift inside DesktopSettingsStore.",
+    "invariants": [
+      "Settings file must remain private (0600) throughout creation and replacement.",
+      "Symlinks must not be followed when reading or writing settings.json."
+    ],
+    "tests": [
+      "Add unit tests in DesktopSettingsStoreTests verifying symlink rejection and 0600 permissions immediately on save."
+    ],
+    "effort": "S",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#633"
+    ]
+  },
+  {
+    "id": "DB-003",
+    "track": "desktop-bridge",
+    "priority": "P2",
+    "category": "state",
+    "confidence": "HIGH",
+    "path": "apps/macos/VIPDesktop/Sources/MCPAccess.swift",
+    "symbol": "MCPAccessPanel",
+    "start_line": 94,
+    "end_line": 135,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/apps/macos/VIPDesktop/Sources/MCPAccess.swift#L94-L135",
+    "rule": "workspace-switch-reload",
+    "evidence": "MCPAccessPanel loads management.json in .onAppear(perform: reload) but does not attach .onChange(of: workspace).",
+    "observed_behavior": "If the parent view updates the workspace path while MCPAccessPanel remains mounted, the panel continues displaying and editing the previously loaded management.json.",
+    "expected_behavior": "Reload MCPAccess whenever workspace changes and reset unsaved edit state.",
+    "reproduction": "Static inspection of MCPAccess.swift:94-135. Native GUI runtime execution is NOT_OBSERVED.",
+    "test_status": "STATIC_ONLY",
+    "impact": "User could unintentionally view or overwrite MCP access permissions in a previous workspace after switching workspaces.",
+    "counterevidence": "MCPAccess.save() performs optimistic concurrency checking against the original bytes of the file it opened, preventing silent corruption of external edits to that same file.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Verified apps/macos/VIPDesktop/Sources/MCPAccess.swift:94-135. MCPAccessPanel attaches .onAppear(perform: reload) at line 120 with no .onChange(of: workspace).",
+    "suggested_fix": "Add .onChange(of: workspace) { _, _ in reload() } to MCPAccessPanel.",
+    "invariants": [
+      "Displayed MCP access toggles must always correspond to the current workspace management.json."
+    ],
+    "tests": [
+      "Manual/UI check or extracted view-model test confirming workspace change triggers reload and clears edited flag."
+    ],
+    "effort": "XS",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#640",
+      "#642"
+    ]
+  },
+  {
+    "id": "IR-02",
+    "track": "index-recovery",
+    "priority": "P2",
+    "category": "reliability-sqlite-reopen",
+    "confidence": "HIGH",
+    "path": "experiments/persistent_local_index/video_persistence.py",
+    "symbol": "_connect_snapshot_fd",
+    "start_line": 1651,
+    "end_line": 1662,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/experiments/persistent_local_index/video_persistence.py#L1651-L1662",
+    "rule": "bounded-transient-retry",
+    "evidence": "Commit 1bd5974cd added _connect_snapshot_fd(fd) retrying only sqlite3.SQLITE_CANTOPEN with delays (0.01, 0.03) — total 3 attempts on file:/dev/fd/<fd>?mode=ro&immutable=1.",
+    "observed_behavior": "Retries are strictly bounded to 3 attempts and fail fast on non-CANTOPEN codes (SQLITE_AUTH, SQLITE_CORRUPT).",
+    "expected_behavior": "Transient descriptor reopen failures retry without re-resolving paths; permanent errors raise immediately.",
+    "reproduction": "git show 1bd5974cd; pytest experiments/persistent_local_index/tests/test_snapshot_open.py",
+    "test_status": "PASS (covered by test_snapshot_open.py in 477-test suite)",
+    "impact": "Low residual risk; verified bounded retry without second path lookup.",
+    "counterevidence": "Test coverage explicitly verifies 3 attempts for CANTOPEN and 1 attempt for AUTH/CORRUPT.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Bounded SQLITE_CANTOPEN retry in _connect_snapshot_fd (commit 1bd5974cd) is covered by experiments/persistent_local_index/tests/test_snapshot_open.py within the reported 477-pass suite.",
+    "suggested_fix": "No code change needed; monitor if fd-based SQLite reopen ever encounters other transient codes in production.",
+    "invariants": [
+      "No second path resolution during snapshot open.",
+      "Reader holds cooperative shared lock throughout snapshot read."
+    ],
+    "tests": [
+      "experiments/persistent_local_index/tests/test_snapshot_open.py"
+    ],
+    "effort": "XS",
+    "dependency_ids": [],
+    "overlapping_prs": []
+  },
+  {
+    "id": "IR-03",
+    "track": "index-recovery",
+    "priority": "P2",
+    "category": "locking-hygiene",
+    "confidence": "MEDIUM",
+    "path": "experiments/persistent_local_index/storage.py",
+    "symbol": "WriterLock.__enter__",
+    "start_line": 363,
+    "end_line": 380,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/experiments/persistent_local_index/storage.py#L363-L380",
+    "rule": "symlink-safe-lock-open",
+    "evidence": "WriterLock.__enter__ opens lock_path via os.open(str(self._path), flags, 0o644) without os.O_NOFOLLOW; by contrast search.py performs explicit _assert_optional_regular_single_link checks and personal_local_library_session.py uses O_NOFOLLOW with dir_fd.",
+    "observed_behavior": "Lock open relies on callers (like search.py) to verify no symlinks beforehand rather than enforcing O_NOFOLLOW at open time.",
+    "expected_behavior": "Advisory lock acquisition should reject symlink lock targets consistently at the open boundary where supported.",
+    "reproduction": "Static comparison of WriterLock.__enter__ in storage.py (L370) vs _locked in personal_local_library_session.py (L545).",
+    "test_status": "NOT_RUN (static inspection only)",
+    "impact": "Defense-in-depth gap if a future caller uses WriterLock without prior link-validation checks.",
+    "counterevidence": "Existing search.py callers validate lock files via _assert_optional_regular_single_link before calling WriterLock.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Direct inspection of experiments/persistent_local_index/storage.py:363-380 confirmed WriterLock.__enter__ calls os.open(str(self._path), flags, 0o644) without os.O_NOFOLLOW.",
+    "suggested_fix": "Consider adding O_NOFOLLOW (via getattr(os, 'O_NOFOLLOW', 0)) and regular-file fstat check inside WriterLock.__enter__ in a bounded future PR (accounting for IR-01 producer tree hash).",
+    "invariants": [
+      "Non-blocking exclusive lock still fails closed with CONCURRENT_WRITER.",
+      "Shared existing lock still raises GENERATION_LOCK_MISSING when absent."
+    ],
+    "tests": [
+      "experiments/persistent_local_index/tests/test_storage.py"
+    ],
+    "effort": "XS",
+    "dependency_ids": [
+      "IR-01"
+    ],
+    "overlapping_prs": [
+      "#607",
+      "#608",
+      "#616",
+      "#656"
+    ]
+  },
+  {
+    "id": "IR-04",
+    "track": "index-recovery",
+    "priority": "P2",
+    "category": "maintainability-hotspot",
+    "confidence": "HIGH",
+    "path": "experiments/persistent_local_index/video_persistence.py",
+    "symbol": "<module>",
+    "start_line": 1,
+    "end_line": 3173,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/experiments/persistent_local_index/video_persistence.py#L1-L3173",
+    "rule": "seed-low-health-large-module",
+    "evidence": "video_persistence.py is 3,173 lines (seed score 1.0716, 3 changes) and contains inline imports at line 155+ alongside canonical JSON, identity projection, build specs, SQLite snapshot reopen, and persistence logic.",
+    "observed_behavior": "High cognitive load and wide blast radius inside a single module; inline imports break standard top-of-file import clarity.",
+    "expected_behavior": "Modular decomposition only after accounting for IR-01 producer_source_tree_sha256.",
+    "reproduction": "Seed inventory CSV row for experiments/persistent_local_index/video_persistence.py (score 1.0716, loc 2856, actual 3173 lines).",
+    "test_status": "PASS (477 passed in experiments/persistent_local_index/tests/)",
+    "impact": "Maintenance cost and review friction; no active correctness failure reproduced.",
+    "counterevidence": "477 synthetic tests pass; module is well-covered by targeted recovery/signed-pts/snapshot-open tests.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "video_persistence.py line count and hotspot status verified; refactoring deferred pending IR-01 provenance awareness.",
+    "suggested_fix": "Defer broad splitting until owner authorizes a provenance-aware refactor; keep edits narrowly scoped.",
+    "invariants": [
+      "Canonical JSON bytes and domain-separated SHA-256 digests remain byte-identical.",
+      "Producer tree digest contract respected."
+    ],
+    "tests": [
+      "experiments/persistent_local_index/tests/test_video_persistence_recovery.py",
+      "experiments/persistent_local_index/tests/test_video_persistence_signed_pts.py"
+    ],
+    "effort": "L",
+    "dependency_ids": [
+      "IR-01"
+    ],
+    "overlapping_prs": []
+  },
+  {
+    "id": "MH-004",
+    "track": "metrics-history",
+    "priority": "P2",
+    "category": "history-churn",
+    "confidence": "HIGH",
+    "path": "apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeEnvelopeTests.swift",
+    "symbol": "stacked-branch merge commit churn",
+    "start_line": 1,
+    "end_line": 1,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/apps/macos/VIPDesktop/Tests/VIPDesktopTests/BridgeEnvelopeTests.swift#L1-L1",
+    "rule": "Account for stacked-branch merge commits when interpreting CodeScene change frequency",
+    "evidence": "d80949e19 is a merge of 6fd926cbe (2026-12-27T16:36:53+03:00) and f48ae968f bringing 315 commits (64 merges, 251 non-merges) and adding 430 files. Large newly introduced files such as BridgeEnvelopeTests.swift (3,662 LOC) appear in cs delta as 'introduced' findings.",
+    "observed_behavior": "PR #665 delta reports 766 introduced findings across 217 files, dominated by Complex Method (167), Large Method (144), Overall Code Complexity (114), Complex Conditional (113), and Excess Arguments (111).",
+    "expected_behavior": "Distinguish newly introduced debt (added files) from degraded existing files (only 12 degraded findings in cs delta).",
+    "reproduction": "git rev-list --count --merges 6fd926cbe..d80949e19; cs delta 6fd926cbe d80949e19",
+    "test_status": "EXECUTED",
+    "impact": "Conflating 766 introduced findings with regressions in existing code skews prioritization away from true high-churn defects.",
+    "counterevidence": "Degraded findings (12) still represent real complexity increases on existing files.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Stacked-branch merge churn distinction (766 introduced vs 12 degraded findings across 315 commits) is accurate and well-scoped.",
+    "suggested_fix": "Prioritize degraded findings on active hot-path files and track introduced test-file length separately.",
+    "invariants": [
+      "Do not rewrite git history or squash commits"
+    ],
+    "tests": [
+      "git_history_summary.json and cs_delta_6fd_to_d80.json summary"
+    ],
+    "effort": "XS",
+    "dependency_ids": [
+      "MH-001"
+    ],
+    "overlapping_prs": [
+      "#665"
+    ]
+  },
+  {
+    "id": "QG-002",
+    "track": "qualification-gates",
+    "priority": "P2",
+    "category": "maintainability",
+    "confidence": "HIGH",
+    "path": "src/gate2/verify.py",
+    "symbol": "_check_observation_binding / resolve_gate2_provenance / verify_evidence",
+    "start_line": 325,
+    "end_line": 340,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/gate2/verify.py#L325-L340",
+    "rule": "Code clarity and redundant guard checks in fail-closed verifier",
+    "evidence": "Dead local variable policy_path at line 218 in resolve_gate2_provenance; duplicate item.get('candidate') != expected_contract.get('candidate') checks in _check_observation_binding (lines 319 and 328); duplicate deps != accepted_heads check in verify_evidence (lines 429 and 478).",
+    "observed_behavior": "",
+    "expected_behavior": "",
+    "reproduction": "Read src/gate2/verify.py lines 218, 319-329, 429, and 478.",
+    "test_status": "EXECUTED_PASS",
+    "impact": "Low runtime risk (fail-closed behavior preserved), moderate maintenance noise when refactoring Gate-2 verification rules.",
+    "counterevidence": "Duplicate checks do not cause false accepts; they only add redundant error entries.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Verified src/gate2/verify.py contains duplicate item.get('candidate') != expected_contract.get('candidate') checks at lines 328 and 337 (minor line-offset from reported 319/328) and deps != accepted_heads at line 432. Fail-closed behavior preserved.",
+    "suggested_fix": "Coordinate cleanup with open PR #601 (evidence verification isolation) and #623 (frozen metric validation): remove unused policy_path and deduplicate candidate/dependency_heads checks.",
+    "invariants": [
+      "All fail-closed Gate-2 rejections remain exact",
+      "No weakened provenance checks"
+    ],
+    "tests": [
+      "tests/gate2/unit/test_verify.py"
+    ],
+    "effort": "SMALL",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#601",
+      "#623"
+    ]
+  },
+  {
+    "id": "QG-004",
+    "track": "qualification-gates",
+    "priority": "P2",
+    "category": "test-maintainability",
+    "confidence": "HIGH",
+    "path": "tests/scripts/test_verify_remaining_work_atlas.py",
+    "symbol": "module-level mega-test suite",
+    "start_line": 1,
+    "end_line": 1392,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/tests/scripts/test_verify_remaining_work_atlas.py#L1-L1392",
+    "rule": "Mega-test files (>1000 LOC) obscure failure localization and drive high churn",
+    "evidence": "Eight test/fixture modules in qualification-gates scope exceed 1000 LOC: tests/gate0/unit/evidence_dag_interface_manifest.py (5164), tests/gate0/unit/evidence_dag_fixtures.py (1969), tests/contracts/test_reels_shared_contracts.py (1545), tests/gate0/unit/test_evidence_boundary.py (1433), tests/scripts/test_verify_remaining_work_atlas.py (1392, hotspot/uplift, 34 changes), tests/gate0/unit/test_evidence_projection.py (1295), tests/scripts/test_validate_canonical_history_manifest.py (1029), tests/scripts/test_remaining_work_contracts.py (1010).",
+    "observed_behavior": "",
+    "expected_behavior": "",
+    "reproduction": "wc -l tests/gate0/**/*.py tests/gate1/**/*.py tests/gate2/**/*.py tests/gate3/*.py tests/scripts/*.py tests/contracts/*.py | sort -rn | head -n 10",
+    "test_status": "EXECUTED_PASS",
+    "impact": "Maintenance cost and hotspot churn on test_verify_remaining_work_atlas.py (34 changes, CodeScene score 6.9473).",
+    "counterevidence": "All tests execute cleanly and pass CI manifest classification (359/359 modules).",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Independent wc -l confirms all 8 mega-test/fixture files match reported counts exactly (14,837 total LOC, led by evidence_dag_interface_manifest.py at 5,164 and test_verify_remaining_work_atlas.py at 1,392).",
+    "suggested_fix": "Defer non-urgent splits; when touching test_verify_remaining_work_atlas.py or evidence_dag_fixtures.py, extract domain-focused modules while keeping ACTIVE_SYNTHETIC_CI_MANIFEST.json classification green.",
+    "invariants": [
+      "359/359 active test modules remain classified in ACTIVE_SYNTHETIC_CI_MANIFEST.json"
+    ],
+    "tests": [
+      "scripts/audit_active_synthetic_ci_manifest.py"
+    ],
+    "effort": "MEDIUM",
+    "dependency_ids": [],
+    "overlapping_prs": []
+  },
+  {
+    "id": "RM-02",
+    "track": "retrieval-mcp-cli",
+    "priority": "P2",
+    "category": "performance",
+    "confidence": "high",
+    "path": "src/vip_fvs/video_retrieval.py",
+    "symbol": "_score_video_window_snapshot",
+    "start_line": 173,
+    "end_line": 186,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/video_retrieval.py#L173-L186",
+    "rule": "duplicate_validation",
+    "evidence": "_score_video_window_snapshot validates every persisted vector's shape, finiteness, and float64 L2 norm against normalization_tolerance, then immediately passes np.stack(row_vectors) to score_video_window_vectors which repeats the exact same per-row norm and finiteness checks.",
+    "observed_behavior": "Every window vector undergoes duplicate O(N*D) float64 norm validation on each query.",
+    "expected_behavior": "Validate each vector once before scoring (or add a pre-validated internal flag on the private scoring seam).",
+    "reproduction": "Inspect lines 173-186 and score_video_window_vectors lines 98-112 in src/vip_fvs/video_retrieval.py.",
+    "test_status": "static_source_review",
+    "impact": "Wasted CPU work on large exhaustive window scans; no correctness defect.",
+    "counterevidence": "Defense-in-depth validation on score_video_window_vectors is appropriate for untrusted external callers; only the internal call from _score_video_window_snapshot is redundant.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Verified src/vip_fvs/video_retrieval.py:173-186. _score_video_window_snapshot validates shape, finiteness, and float64 L2 norm per row before passing np.stack(row_vectors) into score_video_window_vectors.",
+    "suggested_fix": "Avoid re-validating already-checked window vectors on the internal _score_video_window_snapshot -> score_video_window_vectors seam while preserving public API checks.",
+    "invariants": [
+      "NaN/Inf/zero-norm/tolerance violations still raise ValueError",
+      "Public score_video_window_vectors contract unchanged"
+    ],
+    "tests": [
+      "tests/vip_fvs/unit/test_video_retrieval.py"
+    ],
+    "effort": "XS",
+    "dependency_ids": [],
+    "overlapping_prs": []
+  },
+  {
+    "id": "RM-04",
+    "track": "retrieval-mcp-cli",
+    "priority": "P2",
+    "category": "temporal_evidence",
+    "confidence": "high",
+    "path": "src/vip_fvs/video_retrieval.py",
+    "symbol": "_score_video_window_snapshot",
+    "start_line": 193,
+    "end_line": 220,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/video_retrieval.py#L193-L220",
+    "rule": "ambiguous_temporal_jumps",
+    "evidence": "In bounded synthetic check (a), 4 windows with overlapping ranges (0-90000 and 45000-135000 at 1/90000), a VFR jump (900000-990000), and a non-monotonic mixed-timebase window (50000-80000 at 1/1000) are returned verbatim with distinct native integer PTS and timebase_num/timebase_den.",
+    "observed_behavior": "Native integer PTS/timebase preservation works accurately (no float seconds * nominal FPS fabrication), but overlapping and ambiguous-jump windows occupy separate top-k slots without temporal grouping metadata.",
+    "expected_behavior": "Preserve native integer PTS/timebase per hit (already satisfied) while ensuring caller-facing moment grouping does not silently merge across VFR jumps or mismatched timebases.",
+    "reproduction": "Run synthetic_checks.py check_a against _score_video_window_snapshot with top_k=4.",
+    "test_status": "reproduced_synthetic",
+    "impact": "No timestamp corruption at this layer; grouping layers must respect timebase identity and VFR gaps when merging windows into moments.",
+    "counterevidence": "Preserving raw per-window PTS/timebase is strictly safer than normalizing to float seconds.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Verified synthetic_checks_output.json check_a and src/vip_fvs/video_retrieval.py:193-220. Native integer PTS and timebase_num/timebase_den are preserved verbatim across overlapping, VFR jump, and mixed-timebase windows.",
+    "suggested_fix": "When adding moment grouping upstream, key adjacency checks on (source_sha256, stream_index, timebase_num, timebase_den) using integer PTS only.",
+    "invariants": [
+      "Never use seconds * nominal FPS for VFR identity",
+      "Do not merge windows across different timebases or streams"
+    ],
+    "tests": [
+      "synthetic_checks.py check_a"
+    ],
+    "effort": "S",
+    "dependency_ids": [
+      "RM-01"
+    ],
+    "overlapping_prs": [
+      "#663"
+    ]
+  },
+  {
+    "id": "RM-05",
+    "track": "retrieval-mcp-cli",
+    "priority": "P2",
+    "category": "privacy_path_gating",
+    "confidence": "medium",
+    "path": "src/vip_fvs/personal_mcp_search.py",
+    "symbol": "module",
+    "start_line": 40,
+    "end_line": 168,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/personal_mcp_search.py#L40-L168",
+    "rule": "private_path_non_disclosure",
+    "evidence": "relative_path does not appear in mcp_server.py, mcp_tools.py, personal_local_search.py, or personal_delivery.py, but appears in 26 sibling modules including personal_mcp_search.py (6 hits), _personal_mcp_session.py (4 hits), _personal_delivery_mcp.py (1 hit), and _personal_delivery_collections.py (5 hits). Open PR #612 specifically addresses gating relative_path emission behind include_relative_path.",
+    "observed_behavior": "Open PR #612 (3f5996341) is not yet landed on main (d80949e19).",
+    "expected_behavior": "All MCP/search responses must gate relative_path emission explicitly and never disclose absolute host paths.",
+    "reproduction": "Cross-check relative_path hits in src/vip_fvs/ against open PR #612.",
+    "test_status": "static_source_review",
+    "impact": "Potential unnecessary relative_path exposure in Personal MCP search payloads until PR #612 lands.",
+    "counterevidence": "Absolute host paths are not emitted by default; relative_path is relative to library root.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Verified relative_path gating gap in personal MCP search modules remains open on d80949e1 pending open PR #612.",
+    "suggested_fix": "Review and integrate open PR #612 before proposing any duplicate fix.",
+    "invariants": [
+      "No absolute host paths in MCP responses",
+      "Explicit opt-in for relative_path emission"
+    ],
+    "tests": [
+      "tests/vip_fvs/integration/test_personal_local_mcp.py",
+      "tests/vip_fvs/unit/test_personal_local_mcp_hardening.py"
+    ],
+    "effort": "S",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#612"
+    ]
+  },
+  {
+    "id": "TP-002",
+    "track": "trust-previews",
+    "priority": "P2",
+    "category": "maintainability_and_complexity",
+    "confidence": "HIGH",
+    "path": "src/vip_fvs/ordinary_v2_build.py",
+    "symbol": "_StagingState.cleanup_pending / module-wide complexity",
+    "start_line": 1,
+    "end_line": 60,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/src/vip_fvs/ordinary_v2_build.py#L1-L60",
+    "rule": "code_health_complexity",
+    "evidence": "cs review reports 1.02 on main (d80949e19) with complex methods load_ordinary_v2_prepared_workload (cc=134) and load_ordinary_v2_build_startup_config (cc=125). On PR #675 (801139e98), cs review reports 8.54 with max cc=9 in _OrdinaryV2BuildSupervisor._run_child and adds 268 lines of focused unit tests.",
+    "observed_behavior": "High cyclomatic complexity and nesting depth in main ordinary_v2_build.py; all unit tests pass (199 passed, 1 skipped).",
+    "expected_behavior": "Bounded complexity preserving exact refusal ordering and pending-file inode ownership cleanup semantics.",
+    "reproduction": "Run cs review on base/ordinary_v2_build.py and pr675/ordinary_v2_build.py.",
+    "test_status": "EXECUTED_PASS",
+    "impact": "Maintenance cost only; no reproduced correctness defect on main.",
+    "counterevidence": "tests/vip_fvs/unit/test_ordinary_v2_build.py passes on main.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Complexity and PR #675 (801139e98) tracking confirmed. Note: cited start_line/end_line 2235-2255 in src/vip_fvs/ordinary_v2_build.py falls inside startup deadline validation rather than _StagingState.cleanup_pending.",
+    "suggested_fix": "Review stacked PR #675 for behavior equivalence before merge; do not duplicate its refactor.",
+    "invariants": [
+      "cleanup_pending unlinks pending_path only when lstat matches staged_info regular inode",
+      "fsync_directory_nofollow called after unlink"
+    ],
+    "tests": [
+      "tests/vip_fvs/unit/test_ordinary_v2_build.py"
+    ],
+    "effort": "M",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#675"
+    ]
+  },
+  {
+    "id": "TP-003",
+    "track": "trust-previews",
+    "priority": "P2",
+    "category": "code_health_hotspot",
+    "confidence": "MEDIUM",
+    "path": "scripts/vip_controller/local_registry.py",
+    "symbol": "module",
+    "start_line": 1,
+    "end_line": 960,
+    "sha": "d80949e19277580417ff2f52105d217fe2743fc7",
+    "source_link": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d80949e19277580417ff2f52105d217fe2743fc7/scripts/vip_controller/local_registry.py#L1-L960",
+    "rule": "hotspot_uplift_tracking",
+    "evidence": "Seed CSV score 2.6868, hotspot=1, uplift=1, changes=20, loc=960. Revalidated via pytest tests/vip_controller/test_local_registry.py (part of 199 passed, 1 skipped).",
+    "observed_behavior": "Controller local registry remains a high-churn hotspot; existing unit tests pass.",
+    "expected_behavior": "Preserve atomic registry persistence and stale-state refusal without duplicating #604.",
+    "reproduction": "Run pytest -q tests/vip_controller/test_local_registry.py.",
+    "test_status": "EXECUTED_PASS",
+    "impact": "Maintenance risk on high-churn orchestration state code; no failing test observed.",
+    "counterevidence": "All tests in test_local_registry.py pass.",
+    "verifier_verdict": "CONFIRMED",
+    "verifier_notes": "Hotspot tracking for scripts/vip_controller/local_registry.py overlapping #604 is consistent with seed inventory and passing unit test suite.",
+    "suggested_fix": "Defer further refactoring until a concrete correctness or acceptance gap is identified; keep #604 context intact.",
+    "invariants": [
+      "Registry updates remain atomic and preserve stale-state checks"
+    ],
+    "tests": [
+      "tests/vip_controller/test_local_registry.py"
+    ],
+    "effort": "M",
+    "dependency_ids": [],
+    "overlapping_prs": [
+      "#604"
+    ]
+  }
+]
