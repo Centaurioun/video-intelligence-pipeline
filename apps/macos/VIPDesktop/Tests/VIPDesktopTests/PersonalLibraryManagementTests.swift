@@ -629,4 +629,32 @@ extension PersonalLibraryManagementTests {
         XCTAssertEqual(timing(nil), "PTS -10..<50 · timebase 1/600")
         XCTAssertEqual(timing("MEASURED"), "PTS -10..<50 · timebase 1/600 · MEASURED")
     }
+
+    func testValidateStatusAcceptsPreUnitZeroTotalAndFormatsErrorCode() throws {
+        let cases: [(state: String, errorCode: String?, expectedSummaryFragment: String?)] = [
+            ("FAILED", "STAGING_EXHAUSTED", "Staging Exhausted"),
+            ("CANCELLED", nil, nil),
+            ("INTERRUPTED_UNCERTAIN", "LIVE_OWNERSHIP_UNCONFIRMED", "Live Ownership Unconfirmed"),
+        ]
+        for entry in cases {
+            let errorField = entry.errorCode.map { #","error_code":"\#($0)""# } ?? ""
+            let json = #"{"status":"OK","library_id":"a","state":"\#(entry.state)","job_id":"j","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true\#(errorField)}"#
+            let reply = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(json.utf8))
+            try reply.validateStatus(for: "a")
+            XCTAssertEqual(reply.total, 0)
+            XCTAssertEqual(reply.completed, 0)
+            XCTAssertEqual(reply.error_code, entry.errorCode)
+            if let fragment = entry.expectedSummaryFragment {
+                XCTAssertTrue(reply.summary.contains(fragment), "Expected summary '\(reply.summary)' to contain '\(fragment)'")
+            }
+        }
+    }
+
+    func testValidateStatusRejectsZeroTotalForActiveAndCompleteStates() throws {
+        for state in ["QUEUED", "RUNNING", "CANCELLING", "COMPLETE"] {
+            let json = #"{"status":"OK","library_id":"a","state":"\#(state)","job_id":"j","completed":0,"total":0,"coverage":"UNPUBLISHED","availability":"AVAILABLE","can_index":true}"#
+            let reply = try JSONDecoder().decode(ManagedLibraryReply.self, from: Data(json.utf8))
+            XCTAssertThrowsError(try reply.validateStatus(for: "a"), "Expected \(state) with total == 0 to fail validation")
+        }
+    }
 }

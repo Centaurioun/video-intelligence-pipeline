@@ -976,3 +976,73 @@ def test_synthetic_identity_allowed_where_guarded(tmp_path: Path, monkeypatch: p
     finally:
         jobs.close()
         registry.close()
+
+
+def test_delivery_service_library_status_reads_latest_job_once_and_preserves_error_codes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vip_fvs.personal_delivery import DeliveryService
+    from vip_fvs.personal_library_jobs import JobStore
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+    media = tmp_path / "media"
+    media.mkdir()
+
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    try:
+        service = DeliveryService(state, registry, jobs, None, allowed=media, desktop=True)
+        lib_id = service.desktop("library_create", {"path": str(media)})["library_id"]
+        mcp_status = service.mcp_handlers(frozenset({lib_id}))["library_status"]
+
+        calls = 0
+        real_latest = jobs.latest
+
+        def counting_latest(library_id: str):
+            nonlocal calls
+            calls += 1
+            return real_latest(library_id)
+
+        monkeypatch.setattr(jobs, "latest", counting_latest)
+
+        # Pre-unit FAILED surfaces error_code and total == 0 with a single jobs.latest read.
+        prep_job = jobs.begin_preparation(lib_id)
+        jobs.transition(prep_job.job_id, "FAILED", error_code="STAGING_EXHAUSTED")
+        calls = 0
+        desktop_res = service.desktop("library_status", {"library_id": lib_id})
+        assert calls == 1
+        assert desktop_res["state"] == "FAILED"
+        assert desktop_res["total"] == 0
+        assert desktop_res["error_code"] == "STAGING_EXHAUSTED"
+
+        calls = 0
+        mcp_res = mcp_status(library_id=lib_id)
+        assert calls == 1
+        assert mcp_res["state"] == "FAILED"
+        assert mcp_res["total"] == 0
+        assert mcp_res["error_code"] == "STAGING_EXHAUSTED"
+
+        # Sidecar publication failure on a COMPLETE job still surfaces FAILED with a single jobs.latest read.
+        done_job = jobs.create_job(lib_id, unit_ids=("u-1",))
+        jobs.transition(done_job.job_id, "RUNNING", execution_id="exec-pub")
+        jobs.checkpoint(done_job.job_id, "u-1", artifact_ref="art-1")
+        jobs.transition(done_job.job_id, "COMPLETE")
+        service._record_job_error(done_job.job_id, "PUBLICATION_STALE")
+
+        calls = 0
+        pub_res = service.desktop("library_status", {"library_id": lib_id})
+        assert calls == 1
+        assert pub_res["state"] == "FAILED"
+        assert pub_res["total"] == 1
+        assert pub_res["completed"] == 1
+        assert pub_res["error_code"] == "PUBLICATION_STALE"
+
+        calls = 0
+        assert mcp_status(library_id=lib_id) == pub_res
+        assert calls == 1
+    finally:
+        jobs.close()
+        registry.close()

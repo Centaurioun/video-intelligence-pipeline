@@ -293,16 +293,15 @@ class DeliveryService(LibraryManagement):
                     except PersonalModelExecutionError as exc:
                         if exc.code != "CLIENT_CLOSED":
                             raise
-        if operation == "library_status":
-            job = self.jobs.latest(arguments["library_id"])
-            if job:
-                if job.error_code:
-                    result["error_code"] = job.error_code
-                else:
-                    recorded_error = self._read_job_error(job.job_id)
-                    if recorded_error is not None:
-                        result["state"] = "FAILED"
-                        result["error_code"] = recorded_error
+        return result
+
+    def _dispatch(self, op, args, scope):
+        result = super()._dispatch(op, args, scope)
+        if op == "library_status" and result.get("job_id") and not result.get("error_code"):
+            recorded_error = self._read_job_error(result["job_id"])
+            if recorded_error is not None:
+                result["state"] = "FAILED"
+                result["error_code"] = recorded_error
         return result
 
     def start(self, item):

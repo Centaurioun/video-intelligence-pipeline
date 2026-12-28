@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from fractions import Fraction
 from pathlib import Path
 
@@ -27,6 +28,7 @@ _OPTIONAL_FIELDS = {
     "library_samples": {"limit", "offset"},
     "library_reconcile": {"execution_id"},
 }
+_PRE_UNIT_MASKED_STATES = frozenset({"FAILED", "CANCELLED", "INTERRUPTED_UNCERTAIN"})
 
 
 class LibraryManagement:
@@ -81,6 +83,13 @@ class LibraryManagement:
                     and os.access(path, os.R_OK | os.X_OK))
         except OSError:
             return False
+
+    def _status_total(self, job) -> int:
+        if not job or job.state == "PREPARING":
+            return 0
+        if job.state in _PRE_UNIT_MASKED_STATES and not self.jobs.declared_unit_ids(job.job_id):
+            return 0
+        return job.total_units
 
     def desktop(self, operation, arguments):
         return self._dispatch(operation, arguments, None)
@@ -137,8 +146,15 @@ class LibraryManagement:
             result = dict(status="OK", library_id=key,
                           availability="AVAILABLE" if available else "OFFLINE",
                           state=job.state if job else "IDLE", job_id=job.job_id if job else None,
-                          completed=job.completed_units if job else 0, total=job.total_units if job and job.state != "PREPARING" else 0,
+                          completed=job.completed_units if job else 0,
+                          total=self._status_total(job),
                           can_index=available and self.enqueue is not None)
+            if job and job.error_code:
+                code = job.error_code
+                result["error_code"] = (
+                    code if isinstance(code, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{1,63}", code)
+                    else "INDEXING_FAILED"
+                )
             try:
                 manifest, _ = completed_generation(self.index, key, self.jobs)
             except FileNotFoundError:
@@ -230,7 +246,6 @@ class LibraryManagement:
                 except ValueError:
                     raise
                 except Exception as exc:
-                    import re
                     code = str(exc).partition(":")[0].strip()
                     if re.fullmatch(r"[A-Z][A-Z0-9_]{1,63}", code) is None:
                         code = "LIBRARY_RECONCILE_DENIED"
