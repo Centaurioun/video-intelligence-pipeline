@@ -1262,6 +1262,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_refinement_adapter_stages.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_retrieval_adapter.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
