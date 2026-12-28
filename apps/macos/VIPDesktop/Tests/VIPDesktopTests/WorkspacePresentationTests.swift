@@ -573,14 +573,9 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertTrue(model.applySearchResponse(success, submission: seedSubmission, settings: model.startupSettings))
         model.selectedCandidate = try XCTUnwrap(model.candidates.first)
         let similarityRequest = try XCTUnwrap(model.beginSimilarityOperation())
-        let similarityContext = model.discoveryOperationContextID
-        let similaritySettings = model.startupSettings
-        let similarityMode = model.retrievalMode
         XCTAssertEqual(model.resultOriginLabel, "Submitted query: similarity seed")
         XCTAssertTrue(model.applySimilarityResponse(
-            success, mode: "moment", requestID: similarityRequest,
-            contextID: similarityContext, settings: similaritySettings,
-            retrievalMode: similarityMode
+            success, mode: "moment", request: similarityRequest
         ))
         XCTAssertNil(model.discoveryQueryPresentation.accepted)
         XCTAssertEqual(model.resultOrigin, .similarity(mode: "moment"))
@@ -595,9 +590,6 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertTrue(model.applySearchResponse(response, submission: search, settings: model.startupSettings))
         model.selectedCandidate = try XCTUnwrap(model.candidates.first)
         let oldRequest = try XCTUnwrap(model.beginSimilarityOperation())
-        let oldContext = model.discoveryOperationContextID
-        let oldSettings = model.startupSettings
-        let oldMode = model.retrievalMode
         XCTAssertEqual(model.resultOriginLabel, "Submitted query: \(search.query)")
 
         model.manifestPath = "/tmp/changed-context.json"
@@ -605,8 +597,7 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertNil(model.beginSearchSubmission())
         let invalidatedStatus = model.status
         XCTAssertFalse(model.applySimilarityResponse(
-            response, mode: "moment", requestID: oldRequest, contextID: oldContext,
-            settings: oldSettings, retrievalMode: oldMode
+            response, mode: "moment", request: oldRequest
         ))
         XCTAssertFalse(model.isWorking)
         XCTAssertTrue(model.candidates.isEmpty)
@@ -619,9 +610,6 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertTrue(model.applySearchResponse(response, submission: currentSearch, settings: model.startupSettings))
         model.selectedCandidate = try XCTUnwrap(model.candidates.first)
         let currentRequest = try XCTUnwrap(model.beginSimilarityOperation())
-        let currentContext = model.discoveryOperationContextID
-        let currentSettings = model.startupSettings
-        let currentMode = model.retrievalMode
         let originWhilePending = model.resultOrigin
         let candidatesWhilePending = model.candidates.map(\.candidate_ref)
         let selectedCandidateWhilePending = try XCTUnwrap(model.selectedCandidate?.candidate_ref)
@@ -638,12 +626,10 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertEqual(model.status, statusWhilePending)
 
         XCTAssertFalse(model.applySimilarityResponse(
-            response, mode: "stale", requestID: oldRequest, contextID: oldContext,
-            settings: oldSettings, retrievalMode: oldMode
+            response, mode: "stale", request: oldRequest
         ))
         XCTAssertFalse(model.applySimilarityFailure(
-            message: "stale similarity failure", requestID: oldRequest, contextID: oldContext,
-            settings: oldSettings, retrievalMode: oldMode
+            message: "stale similarity failure", request: oldRequest
         ))
         XCTAssertTrue(model.isWorking)
         XCTAssertEqual(model.candidates.map(\.candidate_ref), candidatesWhilePending)
@@ -651,8 +637,7 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertEqual(model.status, statusWhilePending)
 
         XCTAssertTrue(model.applySimilarityResponse(
-            response, mode: "moment", requestID: currentRequest, contextID: currentContext,
-            settings: currentSettings, retrievalMode: currentMode
+            response, mode: "moment", request: currentRequest
         ))
         XCTAssertEqual(model.resultOrigin, .similarity(mode: "moment"))
         XCTAssertFalse(model.isWorking)
@@ -662,12 +647,8 @@ final class WorkspacePresentationTests: XCTestCase {
         XCTAssertTrue(model.applySearchResponse(response, submission: failureSearch, settings: model.startupSettings))
         model.selectedCandidate = try XCTUnwrap(model.candidates.first)
         let failureRequest = try XCTUnwrap(model.beginSimilarityOperation())
-        let failureContext = model.discoveryOperationContextID
-        let failureSettings = model.startupSettings
-        let failureMode = model.retrievalMode
         XCTAssertTrue(model.applySimilarityFailure(
-            message: "similarity unavailable", requestID: failureRequest,
-            contextID: failureContext, settings: failureSettings, retrievalMode: failureMode
+            message: "similarity unavailable", request: failureRequest
         ))
         XCTAssertFalse(model.isWorking)
         XCTAssertTrue(model.candidates.isEmpty)
