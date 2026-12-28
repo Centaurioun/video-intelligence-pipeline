@@ -130,14 +130,30 @@ def resolve_artifact(root: Path, relative_path: str, *, protected_roots: tuple[P
 
 def _open_absolute_directory_no_symlinks(path: Path) -> tuple[int, Path]:
     """Bind a configured directory to a descriptor while rejecting symlink components."""
+    import errno
+    import sys
+    from ._sandbox_fs import open_directory_sandbox_fallback_darwin
+
     absolute = Path(os.path.abspath(path))
     directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-    current_fd = os.open(os.sep, directory_flags)
+    current_fd = -1
     try:
-        for part in absolute.parts[1:]:
-            next_fd = os.open(part, directory_flags, dir_fd=current_fd)
-            os.close(current_fd)
-            current_fd = next_fd
+        try:
+            current_fd = os.open(os.sep, directory_flags)
+            for part in absolute.parts[1:]:
+                next_fd = os.open(part, directory_flags, dir_fd=current_fd)
+                os.close(current_fd)
+                current_fd = next_fd
+        except OSError as exc:
+            if current_fd >= 0:
+                os.close(current_fd)
+                current_fd = -1
+            if sys.platform == "darwin" and exc.errno in (errno.EPERM, errno.EACCES):
+                current_fd, _ = open_directory_sandbox_fallback_darwin(
+                    absolute.parts, flags=directory_flags
+                )
+            else:
+                raise
         info = os.stat(absolute, follow_symlinks=False)
         opened = os.fstat(current_fd)
         if not stat.S_ISDIR(info.st_mode) or (info.st_dev, info.st_ino) != (opened.st_dev, opened.st_ino):
