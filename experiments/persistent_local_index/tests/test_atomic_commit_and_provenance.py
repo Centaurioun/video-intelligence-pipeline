@@ -5,9 +5,11 @@ vip:persistent-local-index:non-atomic-commit-and-provenance-writes:indexer.index
 """
 from __future__ import annotations
 
+import ast
 import errno
 import hashlib
 import os
+import shutil
 import stat
 from dataclasses import asdict
 from pathlib import Path
@@ -15,7 +17,6 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-
 from persistent_local_index import cli as cli_module
 from persistent_local_index import generation_provenance as provenance_module
 from persistent_local_index import indexer as indexer_module
@@ -27,17 +28,25 @@ from persistent_local_index.model_space import (
     load_manifest,
     read_manifest_committed_rows,
 )
-from persistent_local_index.search import query_generation, query_generation_with_locations
+from persistent_local_index.search import (
+    query_generation,
+    query_generation_with_locations,
+)
 from persistent_local_index.storage import (
-    PersistedSample,
     _V2_WRITE_PERMIT,
+    PersistedSample,
     append_source_segment,
     connect_db,
     open_or_create_generation,
     read_committed_counts,
 )
 
-from conftest import deterministic_vector, make_image_embedder, make_spec, make_text_embedder
+from conftest import (
+    deterministic_vector,
+    make_image_embedder,
+    make_spec,
+    make_text_embedder,
+)
 
 
 def _install_synthetic_media_stubs(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -62,7 +71,7 @@ def _install_synthetic_media_stubs(monkeypatch: pytest.MonkeyPatch) -> None:
         frames: list[SampledFrame] = []
         for idx, pts_ms in enumerate((0, 4500)):
             frame_path = output_dir / f"frame-{idx:04d}.jpg"
-            frame_path.write_bytes(f"frame:{source_digest}:{idx}".encode("utf-8"))
+            frame_path.write_bytes(f"frame:{source_digest}:{idx}".encode())
             frames.append(
                 SampledFrame(
                     pts=pts_ms,
@@ -102,7 +111,7 @@ def _persisted_samples(tmp_path: Path, count: int = 2) -> list[PersistedSample]:
     samples: list[PersistedSample] = []
     for i in range(count):
         thumb = tmp_path / f"thumb-{i}.jpg"
-        thumb.write_bytes(f"thumb-{i}".encode("utf-8"))
+        thumb.write_bytes(f"thumb-{i}".encode())
         samples.append(
             PersistedSample(
                 pts=i * 4500,
@@ -611,3 +620,233 @@ def test_cli_query_rejects_malformed_attestation_digest_before_filesystem_probe(
     assert exit_code == 4
     assert "ATTESTATION_DIGEST_INVALID" in capsys.readouterr().err
     assert probed_paths == [], f"Unexpected filesystem probes before digest validation: {probed_paths}"
+
+
+# ---------------------------------------------------------------------------
+# Finding OT-2026-012: Producer allowlist, AST import contract, and hex check
+# ---------------------------------------------------------------------------
+
+_PACKAGE_ROOT = Path(provenance_module.__file__).resolve().parent
+
+
+def _sibling_modules_from_import(node: ast.Import) -> set[str]:
+    prefix = "persistent_local_index."
+    return {
+        f"{alias.name.removeprefix(prefix).split('.')[0]}.py"
+        for alias in node.names
+        if alias.name.startswith(prefix)
+    }
+
+
+def _absolute_sibling_modules(module: str, names: list[ast.alias]) -> set[str]:
+    if module == "persistent_local_index":
+        return {f"{alias.name}.py" for alias in names}
+    if module.startswith("persistent_local_index."):
+        return {f"{module.removeprefix('persistent_local_index.').split('.')[0]}.py"}
+    return set()
+
+
+def _sibling_modules_from_import_from(node: ast.ImportFrom) -> set[str]:
+    module = node.module or ""
+    if node.level == 1:
+        return {f"{module.split('.')[0]}.py"} if module else {f"{alias.name}.py" for alias in node.names}
+    if node.level == 0:
+        return _absolute_sibling_modules(module, node.names)
+    return set()
+
+
+def _sibling_modules_from_node(node: ast.AST) -> set[str]:
+    if isinstance(node, ast.Import):
+        return _sibling_modules_from_import(node)
+    if isinstance(node, ast.ImportFrom):
+        return _sibling_modules_from_import_from(node)
+    return set()
+
+
+def _imported_sibling_modules(source_path: Path) -> set[str]:
+    tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+    imported: set[str] = set()
+    for node in ast.walk(tree):
+        imported.update(_sibling_modules_from_node(node))
+    return imported
+
+
+def _copy_producer_sources(tmp_path: Path) -> Path:
+    staged_dir = tmp_path / "producer_sources"
+    staged_dir.mkdir()
+    for name in provenance_module.PRODUCER_SOURCE_FILES:
+        shutil.copy2(_PACKAGE_ROOT / name, staged_dir / name)
+    return staged_dir
+
+
+def _write_receipt_with_tree_sha(
+    paths, spec, session, tree_sha: str,
+) -> str:
+    receipt = provenance_module.finalize_generation_receipt(
+        paths, spec, session, revision=1, execution_authorization_ref="hex-test-ref",
+    )
+    payload = asdict(receipt)
+    payload["producer_source_tree_sha256"] = tree_sha
+    raw = canonical_json(payload).encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    (paths.root / "provenance" / "receipts" / f"{digest}.json").write_bytes(raw)
+    return digest
+
+
+def test_producer_source_files_lists_all_twelve_modules_sorted():
+    expected = (
+        "__init__.py",
+        "cli.py",
+        "embedding.py",
+        "generation_provenance.py",
+        "indexer.py",
+        "local_model.py",
+        "media.py",
+        "model_profile.py",
+        "model_space.py",
+        "search.py",
+        "siglip2_native.py",
+        "storage.py",
+    )
+    assert provenance_module.PRODUCER_SOURCE_FILES == expected
+    assert provenance_module.PRODUCER_SOURCE_FILES == tuple(
+        sorted(provenance_module.PRODUCER_SOURCE_FILES)
+    )
+    disk_modules = tuple(sorted(path.name for path in _PACKAGE_ROOT.glob("*.py")))
+    assert provenance_module.PRODUCER_SOURCE_FILES == disk_modules
+
+
+def test_producer_source_files_ast_import_completeness():
+    allowlist = set(provenance_module.PRODUCER_SOURCE_FILES)
+    missing: list[tuple[str, str]] = []
+    for filename in provenance_module.PRODUCER_SOURCE_FILES:
+        imported = _imported_sibling_modules(_PACKAGE_ROOT / filename)
+        missing.extend((filename, dep) for dep in sorted(imported - allowlist))
+    assert missing == [], f"Imported sibling modules missing from PRODUCER_SOURCE_FILES: {missing}"
+
+
+def test_ast_import_collector_detects_absolute_relative_and_lazy_imports(tmp_path: Path):
+    sample = tmp_path / "sample_module.py"
+    sample.write_text(
+        "import persistent_local_index.media\n"
+        "from persistent_local_index import storage\n"
+        "from persistent_local_index.embedding import embed_images\n"
+        "from . import model_space\n"
+        "def lazy() -> None:\n"
+        "    from .local_model import open_local_model\n",
+        encoding="utf-8",
+    )
+    assert _imported_sibling_modules(sample) == {
+        "media.py",
+        "storage.py",
+        "embedding.py",
+        "model_space.py",
+        "local_model.py",
+    }
+
+
+@pytest.mark.parametrize(
+    "module_name",
+    ["media.py", "local_model.py", "model_profile.py", "embedding.py"],
+)
+def test_finalize_receipt_detects_edits_to_previously_omitted_modules(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, module_name: str,
+):
+    staged_dir = _copy_producer_sources(tmp_path)
+    monkeypatch.setattr(provenance_module, "_PRODUCER_SOURCE_DIR", staged_dir)
+    paths, spec, session = _make_v2_generation_and_session(tmp_path, monkeypatch)
+
+    before = provenance_module.finalize_generation_receipt(
+        paths, spec, session, revision=1, execution_authorization_ref="edit-before",
+    )
+    target = staged_dir / module_name
+    target.write_bytes(target.read_bytes() + b"\n# provenance edit test\n")
+    after = provenance_module.finalize_generation_receipt(
+        paths, spec, session, revision=2, execution_authorization_ref="edit-after",
+    )
+
+    assert before.producer_source_tree_sha256 != after.producer_source_tree_sha256
+    assert provenance_module._is_lowercase_hex(after.producer_source_tree_sha256)
+
+
+def test_finalize_receipt_fails_closed_on_missing_producer_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    staged_dir = _copy_producer_sources(tmp_path)
+    (staged_dir / "media.py").unlink()
+    monkeypatch.setattr(provenance_module, "_PRODUCER_SOURCE_DIR", staged_dir)
+    paths, spec, session = _make_v2_generation_and_session(tmp_path, monkeypatch)
+
+    with pytest.raises(ValueError, match="PRODUCER_SOURCE_FILE_INVALID:media.py"):
+        provenance_module.finalize_generation_receipt(
+            paths, spec, session, revision=1, execution_authorization_ref="missing-file",
+        )
+
+
+def test_finalize_receipt_fails_closed_on_symlink_producer_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    staged_dir = _copy_producer_sources(tmp_path)
+    external = tmp_path / "external_local_model.py"
+    external.write_text("# external target\n", encoding="utf-8")
+    symlink_path = staged_dir / "local_model.py"
+    symlink_path.unlink()
+    symlink_path.symlink_to(external)
+    monkeypatch.setattr(provenance_module, "_PRODUCER_SOURCE_DIR", staged_dir)
+    paths, spec, session = _make_v2_generation_and_session(tmp_path, monkeypatch)
+
+    with pytest.raises(ValueError, match="PRODUCER_SOURCE_FILE_INVALID:local_model.py"):
+        provenance_module.finalize_generation_receipt(
+            paths, spec, session, revision=1, execution_authorization_ref="symlink-file",
+        )
+
+
+def test_finalize_receipt_fails_closed_on_non_regular_producer_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    staged_dir = _copy_producer_sources(tmp_path)
+    dir_path = staged_dir / "embedding.py"
+    dir_path.unlink()
+    dir_path.mkdir()
+    monkeypatch.setattr(provenance_module, "_PRODUCER_SOURCE_DIR", staged_dir)
+    paths, spec, session = _make_v2_generation_and_session(tmp_path, monkeypatch)
+
+    with pytest.raises(ValueError, match="PRODUCER_SOURCE_FILE_INVALID:embedding.py"):
+        provenance_module.finalize_generation_receipt(
+            paths, spec, session, revision=1, execution_authorization_ref="non-regular-file",
+        )
+
+
+@pytest.mark.parametrize(
+    "bad_tree_sha",
+    ["Z" * 64, "A" * 64, "a" * 63, "a" * 65, "g" * 64, ""],
+)
+def test_verify_and_attest_reject_invalid_producer_source_tree_sha256(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad_tree_sha: str,
+):
+    paths, spec, session = _make_v2_generation_and_session(tmp_path, monkeypatch)
+    forged_digest = _write_receipt_with_tree_sha(paths, spec, session, bad_tree_sha)
+
+    with pytest.raises(ValueError, match="PROVENANCE_ARTIFACT_DIGEST_MISMATCH"):
+        provenance_module._verify_generation_receipt(paths, forged_digest)
+
+    with pytest.raises(ValueError, match="PROVENANCE_ARTIFACT_DIGEST_MISMATCH"):
+        provenance_module.write_generation_review_attestation(
+            paths, forged_digest, reviewer_identity="reviewer-hex", finding="should fail",
+        )
+
+
+def test_verify_accepts_existing_valid_lowercase_hex_producer_source_tree_sha256(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    paths, spec, session = _make_v2_generation_and_session(tmp_path, monkeypatch)
+    legacy_tree_sha = "0123456789abcdef" * 4
+    receipt_digest = _write_receipt_with_tree_sha(paths, spec, session, legacy_tree_sha)
+
+    verified = provenance_module._verify_generation_receipt(paths, receipt_digest)
+    assert verified.receipt["producer_source_tree_sha256"] == legacy_tree_sha
+
+    att_sha = provenance_module.write_generation_review_attestation(
+        paths, receipt_digest, reviewer_identity="reviewer-hex", finding="legacy valid hex",
+    )
+    assert provenance_module._is_lowercase_hex(att_sha)
