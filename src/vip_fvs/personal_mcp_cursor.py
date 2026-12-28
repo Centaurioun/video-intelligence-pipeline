@@ -6,13 +6,21 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
+from typing import Any
 
 from gate0.canonical_json import canonical_bytes
 
 MAX_CURSOR_BYTES = 512
 DEFAULT_LIST_LIMIT = 50
+CURSOR_ERROR_CODES = frozenset({
+    "LIBRARY_CURSOR_INVALID",
+    "LIBRARY_CURSOR_MISMATCH",
+    "LIBRARY_CURSOR_STALE",
+    "BRIDGE_ARGUMENTS_INVALID",
+})
 _CURSOR_VERSION = 1
 _CURSOR_KEYS = frozenset({"v", "offset", "ctx", "gen"})
+_FOLDER_LIST_KEYS = frozenset({"limit", "cursor"})
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -69,6 +77,127 @@ def library_list_generation(libraries: list[dict[str, str]]) -> str:
     """Compute a deterministic snapshot generation for an authorized library list."""
     rows = [[item["library_id"], item["name"]] for item in libraries]
     return hashlib.sha256(canonical_bytes({"libraries": rows})).hexdigest()
+
+
+def _hit_signature(hit: dict[str, Any]) -> list[Any]:
+    return [
+        hit["library_id"],
+        hit["generation"],
+        hit["occurrence_id"],
+        hit["window_fingerprint"],
+    ]
+
+
+def collection_list_generation(collections: list[dict[str, Any]]) -> str:
+    """Compute a deterministic snapshot generation for authorized visible collections."""
+    rows = [
+        [
+            item["collection_id"],
+            item["title"],
+            [_hit_signature(hit) for hit in item.get("hits", ())],
+        ]
+        for item in collections
+    ]
+    return hashlib.sha256(canonical_bytes({"collections": rows})).hexdigest()
+
+
+def folder_list_generation(folders: list[str]) -> str:
+    """Compute a deterministic snapshot generation for a sorted folder alias list."""
+    return hashlib.sha256(canonical_bytes({"folders": folders})).hexdigest()
+
+
+def _all_registered_scope(db: object) -> tuple[str, ...]:
+    if not hasattr(db, "libraries"):
+        return ("*",)
+    return ("*", *sorted(item.library_id for item in db.libraries()))
+
+
+def _folder_scope(policy: object, db: object) -> tuple[str, ...]:
+    if policy is None:
+        return ()
+    if getattr(policy, "allow_all_registered", False):
+        return _all_registered_scope(db)
+    return tuple(sorted(getattr(policy, "allowed_library_ids", ())))
+
+
+def folder_list_page(
+    manager: Any,
+    db: object,
+    folders: dict[str, Any],
+    args: dict[str, Any],
+) -> dict[str, Any]:
+    """Paginate configured folder aliases with an opaque generation-bound cursor."""
+    if set(args) - _FOLDER_LIST_KEYS:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    request = parse_page_request(args.get("limit", DEFAULT_LIST_LIMIT), args.get("cursor"))
+    names = sorted(folders)
+    context = CursorContext(
+        operation="library_folders",
+        client_id=resolve_client_id(
+            getattr(manager.service, "client", None),
+            getattr(manager.policy, "session_id", None),
+        ),
+        scope=_folder_scope(manager.policy, db),
+    )
+    page = paginate_items(names, context, folder_list_generation(names), request)
+    return {
+        "status": "OK",
+        "folders": page["items"],
+        "next_cursor": page["next_cursor"],
+        "has_more": page["has_more"],
+        "total": page["total"],
+    }
+
+
+@dataclass(frozen=True)
+class PageRequest:
+    """Validated pagination parameters for cursor-based list operations."""
+
+    limit: int = DEFAULT_LIST_LIMIT
+    cursor: object = None
+
+
+def parse_page_request(
+    limit: object = DEFAULT_LIST_LIMIT,
+    cursor: object = None,
+) -> PageRequest:
+    """Validate optional limit (1..100) and cursor parameters."""
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    return PageRequest(limit=limit, cursor=cursor)
+
+
+def cursor_error_code(exc: BaseException) -> str | None:
+    """Extract an exact governed cursor/pagination error code from a ValueError."""
+    if type(exc) is not ValueError or len(exc.args) != 1:
+        return None
+    code = exc.args[0]
+    return code if type(code) is str and code in CURSOR_ERROR_CODES else None
+
+
+def paginate_items(
+    items: list[Any],
+    context: CursorContext,
+    generation: str,
+    request: PageRequest,
+) -> dict[str, Any]:
+    """Slice items using a validated generation-bound opaque cursor."""
+    total = len(items)
+    offset = 0
+    if request.cursor is not None:
+        decoded = decode_and_validate_cursor(request.cursor, context)
+        validate_cursor_generation(decoded, generation, total)
+        offset = decoded.offset
+    page = items[offset:offset + request.limit]
+    next_offset = offset + len(page)
+    has_more = bool(page) and next_offset < total
+    next_cursor = encode_cursor(context, generation, next_offset) if has_more else None
+    return {
+        "items": page,
+        "next_cursor": next_cursor,
+        "has_more": has_more,
+        "total": total,
+    }
 
 
 def encode_cursor(context: CursorContext, generation: str, offset: int) -> str:

@@ -48,12 +48,33 @@ _MAX_ID_BYTES = 256
 _MAX_CURSOR_BYTES = 512
 DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES = 256 * 1024
 _CURSOR_SCHEMA = {"type": "string", "minLength": 1, "maxLength": _MAX_CURSOR_BYTES}
+_FOLDER_SCHEMA = {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 64,
+    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+}
+_LIBRARY_IDS_SCHEMA = {
+    "type": "array",
+    "items": {"type": "string", "minLength": 1, "maxLength": _MAX_ID_BYTES},
+    "minItems": 1,
+    "maxItems": 8,
+    "uniqueItems": True,
+}
+_REVIEWED_REFS_SCHEMA = {
+    "type": "array",
+    "items": {"type": "string", "minLength": 32, "maxLength": 32},
+    "minItems": 1,
+    "maxItems": 100,
+    "uniqueItems": True,
+}
 _ID_ARGUMENT_KEYS = frozenset({
     "library_id", "candidate_ref", "reference_id",
     "source_ref", "source_sha256", "window_fingerprint", "generation", "occurrence_id", "context_generation",
 })
 _PERSONAL_LIBRARY_TOOLS = frozenset({
-    "library_list", "library_status", "library_search", "library_inspect_frame", "library_open_moment", "library_shortlist",
+    "library_list", "library_status", "library_search", "library_folders",
+    "library_inspect_frame", "library_open_moment", "library_shortlist", "collection_list",
 })
 _VISUAL_EVIDENCE_CANDIDATE_PROPERTIES = {
     "candidate_type": {"type": "string", "enum": ["POINT", "VIDEO_WINDOW"]},
@@ -120,30 +141,34 @@ _TOOLS = (
         "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
     types.Tool(name="library_folders", description="List pre-approved local folder aliases only.",
-        inputSchema={"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+        inputSchema={"type": "object", "properties": {"limit": _TOP_K, "cursor": _CURSOR_SCHEMA},
+                     "required": [], "additionalProperties": False},
         annotations=_READ_ONLY),
+    types.Tool(name="library_register", description="Register one approved folder alias without starting indexing.",
+        inputSchema={"type": "object", "properties": {"folder": _FOLDER_SCHEMA},
+                     "required": ["folder"], "additionalProperties": False},
+        annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)),
     *(types.Tool(name=name, description=description, inputSchema={
         "type": "object", "properties": {k: {"type": "string"} for k in keys},
         "required": list(keys), "additionalProperties": False},
         annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=name=="library_cancel",
                                           openWorldHint=False))
       for name, keys, description in (
-        ("library_register", ("folder",), "Register one approved folder alias without starting indexing."),
         ("library_index", ("library_id",), "Start or reuse an authorized local index. Poll library_status."),
         ("library_cancel", ("library_id","job_id"), "Request cancellation of the matching current index job."),
         ("library_retry", ("library_id","job_id"), "Retry the latest failed or cancelled local job."))),
-    types.Tool(name="collection_list", description="List shared desktop collections with 1-100 authorized windows, 50 per page.",
-        inputSchema={"type": "object", "properties": {"offset": {"type": "integer", "minimum": 0}},
+    types.Tool(name="collection_list", description="List shared desktop collections with 1-100 authorized windows.",
+        inputSchema={"type": "object", "properties": {"limit": _TOP_K, "cursor": _CURSOR_SCHEMA},
                      "required": [], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="collection_detail", description="Read ordered authorized desktop collection hits.",
         inputSchema={"type": "object", "properties": {"collection_id": {"type": "string"}},
                      "required": ["collection_id"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="collection_save", description="Create a desktop collection from reviewed shortlist refs in order. Repeat the original English query and library IDs. Never overwrite.",
         inputSchema={"type": "object", "properties": {
-            "title": {"type": "string"},
+            "title": {"type": "string", "minLength": 1, "maxLength": 100},
             "english_query": {"type": "string"},
-            "library_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
-            "reviewed_refs": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 100}},
+            "library_ids": _LIBRARY_IDS_SCHEMA,
+            "reviewed_refs": _REVIEWED_REFS_SCHEMA},
             "required": ["title","english_query","library_ids","reviewed_refs"], "additionalProperties": False},
         annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)),
     types.Tool(name="library_shortlist", description=(
@@ -156,11 +181,11 @@ _TOOLS = (
         "layout distance (lower is closer). This does not identify people or actions. To curate, "
         "repeat the same query with reviewed_refs in preferred order to keep only reviewed candidates."
     ), inputSchema={"type": "object", "properties": {
-        "library_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
+        "library_ids": _LIBRARY_IDS_SCHEMA,
         "english_query": {"type": "string"},
         "diverse": {"type": "boolean", "default": False},
         "similar_to": {"type": "string", "minLength": 32, "maxLength": 32},
-        "reviewed_refs": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 100},
+        "reviewed_refs": _REVIEWED_REFS_SCHEMA,
         "alternatives": {"type": "integer", "minimum": 1, "maximum": 15, "default": 1},
         "seconds": {"type": "integer", "enum": [30, 45], "default": 30}},
         "required": ["library_ids", "english_query"], "additionalProperties": False}, annotations=_READ_ONLY),
@@ -354,7 +379,6 @@ _ARGUMENT_VALIDATORS: dict[str, Any] = {
     "max_frames": _valid_int_range(1, 4),
     "profile": _valid_enum_str(frozenset({"CARD", "SELECTED"})),
     "query": _valid_query_argument,
-    "offset": _valid_int_range(0, 1000000),
     "title": lambda v: type(v) is str and bool(v.strip()) and len(v) <= 100 and v.isprintable(),
     "collection_id": _valid_id_argument,
     "folder": lambda v: type(v) is str and bool(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", v)),
