@@ -1067,12 +1067,6 @@ func sourcePTSAsCMTime(pts: Int, timebaseNumerator: Int, timebaseDenominator: In
     return CMTIME_IS_NUMERIC(time) ? time : nil
 }
 
-private final class PlaybackSeekCompletionBox: @unchecked Sendable {
-    private let completion: (Bool) -> Void
-    init(_ completion: @escaping (Bool) -> Void) { self.completion = completion }
-    func finish(_ completed: Bool) { completion(completed) }
-}
-
 @MainActor
 final class PythonBridgePersonalLocalDiscoveryClient: PersonalLocalDiscoveryClient {
     private let bridge: PythonBridge
@@ -2417,8 +2411,9 @@ final class DiscoveryModel: ObservableObject {
     private var discoverModeContextID = UUID()
     private var personalLocalInputGeneration: UInt64 = 0
     private let makePlaybackPlayer: (URL) -> AVPlayer
-    private let seekPlaybackPlayer: (AVPlayer, CMTime, @escaping (Bool) -> Void) -> Void
+    private let seekPlaybackPlayer: @MainActor (AVPlayer, CMTime) async -> Bool
     private let loadPlaybackTrackSegments: ((URL) async throws -> [PlaybackSegmentMapping])?
+    private var activePlaybackSeekTask: Task<Bool, Never>?
     private let mediaImageCache = MediaImageCache()
     private var mediaRequestGeneration: UInt64 = 0
     private var livePersonalLocalMediaAcceptance: PersonalLocalSearchAcceptance?
@@ -2594,12 +2589,9 @@ final class DiscoveryModel: ObservableObject {
     init(
         launcherArguments: [String] = [], bridge: PythonBridge = PythonBridge(),
         makePlaybackPlayer: @escaping (URL) -> AVPlayer = { AVPlayer(url: $0) },
-        seekPlaybackPlayer: @escaping (AVPlayer, CMTime, @escaping (Bool) -> Void) -> Void = {
-            player, time, completion in
-            let completionBox = PlaybackSeekCompletionBox(completion)
-            player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { completed in
-                completionBox.finish(completed)
-            }
+        seekPlaybackPlayer: @escaping @MainActor (AVPlayer, CMTime) async -> Bool = {
+            player, target in
+            await PlaybackController.seekWhenReady(player: player, to: target)
         },
         loadPlaybackTrackSegments: ((URL) async throws -> [PlaybackSegmentMapping])? = nil,
         workspacePreferenceDefaults: UserDefaults? = nil,
@@ -4080,7 +4072,73 @@ final class DiscoveryModel: ObservableObject {
         status = "Startup configuration changed. Current library presentation cleared."
     }
 
+    private enum PlaybackSeekOutcome {
+        case completed
+        case failed(itemFailed: Bool)
+        case cancelled
+    }
+
+    private func cancelActivePlaybackSeek() {
+        activePlaybackSeekTask?.cancel()
+        activePlaybackSeekTask = nil
+    }
+
+    private func performSeekWhenReady(player: AVPlayer, to target: CMTime) async -> PlaybackSeekOutcome {
+        cancelActivePlaybackSeek()
+        let seekTask = Task { @MainActor in
+            await self.seekPlaybackPlayer(player, target)
+        }
+        activePlaybackSeekTask = seekTask
+        let completed = await withTaskCancellationHandler {
+            await seekTask.value
+        } onCancel: {
+            seekTask.cancel()
+        }
+        if activePlaybackSeekTask == seekTask {
+            activePlaybackSeekTask = nil
+        }
+        if Task.isCancelled || seekTask.isCancelled {
+            return .cancelled
+        }
+        if !completed || player.currentItem?.status == .failed {
+            return .failed(itemFailed: player.currentItem?.status == .failed)
+        }
+        return .completed
+    }
+
+    private static func seekFailureDiagnostic(itemFailed: Bool) -> String {
+        itemFailed
+            ? "Playback authorized · media item failed to load before seek."
+            : "Playback authorized · source seek failed."
+    }
+
+    private func finalizePlaybackSeek(
+        _ outcome: PlaybackSeekOutcome,
+        player: AVPlayer,
+        isCurrent: Bool,
+        completedStatus: String,
+        publishStatus: (String) -> Void
+    ) {
+        guard isCurrent else {
+            player.pause()
+            if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
+            return
+        }
+        switch outcome {
+        case .completed:
+            publishStatus(completedStatus)
+        case .cancelled:
+            player.pause()
+            if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
+        case .failed(let itemFailed):
+            player.pause()
+            if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
+            publishStatus(Self.seekFailureDiagnostic(itemFailed: itemFailed))
+        }
+    }
+
     private func clearPlayer() {
+        cancelActivePlaybackSeek()
         player?.pause()
         player = nil
         playerPresentationOwner = nil
@@ -4092,6 +4150,7 @@ final class DiscoveryModel: ObservableObject {
         to owner: PlaybackPresentationOwner,
         accessLease: SecurityScopedAccessLease? = nil
     ) {
+        cancelActivePlaybackSeek()
         self.player?.pause()
         self.player = player
         playerPresentationOwner = owner
@@ -4371,23 +4430,23 @@ final class DiscoveryModel: ObservableObject {
                     timebaseNumerator: hit.timebase_num,
                     timebaseDenominator: hit.timebase_den
                 )
-                let completed = await withCheckedContinuation { continuation in
-                    seekPlaybackPlayer(player, target) { finished in continuation.resume(returning: finished) }
-                }
-                guard startupContextID == requestContextID,
-                      selectedVideoHit?.id == hit.id,
-                      playerPresentationOwner == owner else { return }
-                if completed {
-                    previewStatus = SourceTimingFormatting.seekCompleted(
+                let outcome = await performSeekWhenReady(player: player, to: target)
+                let isCurrent = startupContextID == requestContextID
+                    && startupSettings == settings
+                    && selectedVideoHit?.id == hit.id
+                    && playerPresentationOwner == owner
+                    && self.player === player
+                finalizePlaybackSeek(
+                    outcome,
+                    player: player,
+                    isCurrent: isCurrent,
+                    completedStatus: SourceTimingFormatting.seekCompleted(
                         pts: hit.start_pts,
                         timebaseNumerator: hit.timebase_num,
                         timebaseDenominator: hit.timebase_den
-                    )
-                } else {
-                    player.pause()
-                    if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
-                    previewStatus = "Playback authorized · source seek failed."
-                }
+                    ),
+                    publishStatus: { self.previewStatus = $0 }
+                )
             } catch {
                 guard startupContextID == requestContextID,
                       selectedVideoHit?.id == hit.id else { return }
@@ -4877,21 +4936,21 @@ final class DiscoveryModel: ObservableObject {
                     previewStatus = SourceTimingFormatting.seekInProgress(
                         pts: pts, timebaseNumerator: num, timebaseDenominator: den
                     )
-                    let completed = await withCheckedContinuation { continuation in
-                        seekPlaybackPlayer(player, target) { finished in continuation.resume(returning: finished) }
-                    }
-                    guard startupContextID == requestContextID,
-                          selectedCandidate?.id == candidate.id,
-                          playerPresentationOwner == owner else { return }
-                    if completed {
-                        previewStatus = SourceTimingFormatting.seekCompleted(
+                    let outcome = await performSeekWhenReady(player: player, to: target)
+                    let isCurrent = startupContextID == requestContextID
+                        && startupSettings == settings
+                        && selectedCandidate?.id == candidate.id
+                        && playerPresentationOwner == owner
+                        && self.player === player
+                    finalizePlaybackSeek(
+                        outcome,
+                        player: player,
+                        isCurrent: isCurrent,
+                        completedStatus: SourceTimingFormatting.seekCompleted(
                             pts: pts, timebaseNumerator: num, timebaseDenominator: den
-                        )
-                    } else {
-                        player.pause()
-                        if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
-                        previewStatus = "Playback authorized · source seek failed."
-                    }
+                        ),
+                        publishStatus: { self.previewStatus = $0 }
+                    )
                 } else {
                     let asset = AVURLAsset(url: url)
                     guard try await asset.load(.isPlayable) else {
@@ -5881,21 +5940,20 @@ final class DiscoveryModel: ObservableObject {
         collectionSeekStatus[selectionID] = SourceTimingFormatting.seekInProgress(
             pts: pts, timebaseNumerator: timebaseNumerator, timebaseDenominator: timebaseDenominator
         )
-        let completed = await withCheckedContinuation { continuation in
-            seekPlaybackPlayer(player, target) { finished in continuation.resume(returning: finished) }
-        }
-        guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
-              selectedCollection?.collection_id == collectionID,
-              playerPresentationOwner == owner else { return }
-        if completed {
-            collectionSeekStatus[selectionID] = SourceTimingFormatting.seekCompleted(
+        let outcome = await performSeekWhenReady(player: player, to: target)
+        let isCurrent = ownsCollectionOperation(operationID, contextID: contextID, settings: settings)
+            && selectedCollection?.collection_id == collectionID
+            && playerPresentationOwner == owner
+            && self.player === player
+        finalizePlaybackSeek(
+            outcome,
+            player: player,
+            isCurrent: isCurrent,
+            completedStatus: SourceTimingFormatting.seekCompleted(
                 pts: pts, timebaseNumerator: timebaseNumerator, timebaseDenominator: timebaseDenominator
-            )
-        } else {
-            player.pause()
-            if let currentPlayer = self.player, currentPlayer === player { clearPlayer() }
-            collectionSeekStatus[selectionID] = "Playback authorized · source seek failed."
-        }
+            ),
+            publishStatus: { self.collectionSeekStatus[selectionID] = $0 }
+        )
     }
 
     func removeSelection(_ selection: BridgeSavedSelection) {
