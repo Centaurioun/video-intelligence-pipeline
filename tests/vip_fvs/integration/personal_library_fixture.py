@@ -382,7 +382,8 @@ def synthetic_milestone1_surface(
     synth_release = production_release()
     registry = PersonalLibraryRegistry(state / "registry")
     jobs = JobStore(state / "jobs")
-    with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
+    sock_parent = "/private/tmp" if Path("/private/tmp").is_dir() else None
+    with tempfile.TemporaryDirectory(dir=sock_parent) as sock_dir:
         socket_path = Path(sock_dir) / "owner.sock"
         controller = PersonalModelController(socket_path, _Fake768Stub(), synth_release)
         client = PersonalModelExecutionClient(socket_path, synth_release, client_id="m1-synth")
@@ -398,15 +399,22 @@ def synthetic_milestone1_surface(
         def synthetic_process(source, job):
             job_store = JobStore(state / "jobs")
             key = job.job_id
+            staging_generation_id = f"pending:{key}"
+            preview_staged = False
+            preview_bound = False
             try:
                 with tempfile.TemporaryDirectory(dir=state) as tmp:
                     inventory = scan_inventory(source)
                     if reuse_current(service.index, source, inventory, job_store, job):
                         return
+                    preview_staged = True
                     spec, units = prepare_library(
                         source, inventory, Path(tmp),
                         lambda: job_store.get(key).state != "PREPARING",
-                        preview_sink=preview_service.make_sink(job.library_id),
+                        preview_sink=preview_service.make_sink(
+                            job.library_id,
+                            generation_id=staging_generation_id,
+                        ),
                     )
                     identity = build_video_identity(spec)
                     paths = video_revision_paths(
@@ -432,16 +440,24 @@ def synthetic_milestone1_surface(
                                 cancellation_requested=lambda: job_store.get(key).state == "CANCELLING",
                             )
                         finish_video_index_job(paths, identity, source, inventory, job_store, key, live)
-                    publish(
+                    manifest = publish(
                         service.index, source, inventory, job_store, key, identity,
                         expected_current=expected_current,
                     )
+                    preview_service.bind_generation(
+                        job.library_id,
+                        staging_generation_id,
+                        manifest.sha256,
+                    )
+                    preview_bound = True
             except Exception as exc:
                 cur = job_store.get(key)
                 if cur.state in {"PREPARING", "RUNNING", "CANCELLING"}:
                     job_store.transition(key, "FAILED", error_code="SYNTHETIC_INDEX_FAILED")
                 raise
             finally:
+                if preview_staged and not preview_bound:
+                    preview_service.discard_generation(job.library_id, staging_generation_id)
                 job_store.close()
 
         def synthetic_start(item):

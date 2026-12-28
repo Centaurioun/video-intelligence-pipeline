@@ -1,6 +1,7 @@
 """Private Personal Local Desktop library operations."""
 from __future__ import annotations
 
+import contextlib
 import errno
 import fcntl
 import hashlib
@@ -318,6 +319,9 @@ class DeliveryService(LibraryManagement):
     def process(self, source, job):
         jobs = JobStore(self.state / "jobs")
         key = job.job_id
+        staging_generation_id = f"pending:{key}"
+        preview_staged = False
+        preview_bound = False
         try:
             with WriterLock(self.state / "preparation.lock"), tempfile.TemporaryDirectory(dir=self.state) as tmp:
                 def cancelled():
@@ -326,10 +330,16 @@ class DeliveryService(LibraryManagement):
                 from .personal_library_publication import reuse_current
                 if reuse_current(self.index, source, inventory, jobs, job):
                     return
+                preview_sink = None
+                if self.preview_service is not None:
+                    preview_staged = True
+                    preview_sink = self.preview_service.make_sink(
+                        job.library_id,
+                        generation_id=staging_generation_id,
+                    )
                 spec, units = prepare_library(
                     source, inventory, Path(tmp), cancelled,
-                    preview_sink=(self.preview_service.make_sink(job.library_id)
-                                  if self.preview_service is not None else None),
+                    preview_sink=preview_sink,
                 )
                 if scan_inventory(source, previous=inventory) != inventory:
                     raise ValueError("SOURCE_REVISION_CHANGED")
@@ -388,7 +398,10 @@ class DeliveryService(LibraryManagement):
                         with self._active_lock:
                             self._active_live.pop(key, None)
                 try:
-                    publish(self.index, source, inventory, jobs, key, identity, expected_current=expected_current)
+                    manifest = publish(
+                        self.index, source, inventory, jobs, key, identity,
+                        expected_current=expected_current,
+                    )
                 except Exception as exc:
                     code = _bounded_job_error_code(exc, "PUBLICATION_FAILED")
                     current_job = jobs.get(key)
@@ -397,6 +410,21 @@ class DeliveryService(LibraryManagement):
                     elif current_job.state in {"PREPARING", "RUNNING", "CANCELLING"}:
                         jobs.transition(key, "FAILED", error_code=code)
                     raise
+                if self.preview_service is not None and preview_staged:
+                    try:
+                        self.preview_service.bind_generation(
+                            job.library_id,
+                            staging_generation_id,
+                            manifest.sha256,
+                        )
+                        preview_bound = True
+                    except OSError:
+                        import logging
+                        logging.warning(
+                            "Preview generation binding failed for %s -> %s",
+                            staging_generation_id,
+                            manifest.sha256,
+                        )
         except Exception as exc:
             current_job = jobs.get(key)
             if current_job.state == "PREPARING":
@@ -421,6 +449,9 @@ class DeliveryService(LibraryManagement):
                 import logging
                 logging.error("Library operation ended in %s (%s)", current_job.state, type(exc).__name__)
         finally:
+            if self.preview_service is not None and preview_staged and not preview_bound:
+                with contextlib.suppress(OSError):
+                    self.preview_service.discard_generation(job.library_id, staging_generation_id)
             jobs.close()
 
 
