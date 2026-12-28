@@ -359,18 +359,21 @@ class DisclosureScope(str, Enum):
 
     METADATA_ONLY = "METADATA_ONLY"
     SYNTHETIC_LOCAL_TEST_CLIENT = "SYNTHETIC_LOCAL_TEST_CLIENT"
+    PERSONAL_AUTHORIZED_MCP = "PERSONAL_AUTHORIZED_MCP"
     PROTECTED_ARCHIVE = "PROTECTED_ARCHIVE"
     EXTERNAL_CLOUD_AI = "EXTERNAL_CLOUD_AI"
 
 
 @dataclass(frozen=True)
 class ServerDisclosureContext:
-    """Trusted server-side disclosure context bound to authorized synthetic fixture scope (F62-03)."""
+    """Trusted server-side disclosure context bound to authorized scope (F62-03)."""
 
     scope: DisclosureScope = DisclosureScope.METADATA_ONLY
     authorized_synthetic_only: bool = False
     authorized_generation_ids: frozenset[str] = field(default_factory=frozenset)
     authorized_artifact_root: Path | None = None
+    authorized_personal_mcp: bool = False
+    authorized_library_ids: frozenset[str] = field(default_factory=frozenset)
 
     @property
     def allows_image_bytes(self) -> bool:
@@ -379,6 +382,15 @@ class ServerDisclosureContext:
             and self.authorized_synthetic_only is True
             and bool(self.authorized_generation_ids)
             and self.authorized_artifact_root is not None
+        )
+
+    @property
+    def allows_personal_image_bytes(self) -> bool:
+        return (
+            self.scope == DisclosureScope.PERSONAL_AUTHORIZED_MCP
+            and self.authorized_personal_mcp is True
+            and self.authorized_synthetic_only is False
+            and bool(self.authorized_library_ids)
         )
 
     def require_metadata_allowed(self) -> None:
@@ -403,6 +415,12 @@ class ServerDisclosureContext:
         if Path(artifact_root).resolve(strict=False) != Path(self.authorized_artifact_root).resolve(strict=False):
             raise PermissionError("DISCLOSURE_NOT_AUTHORIZED")
 
+    def require_personal_image_disclosure(self, *, library_id: str) -> None:
+        if not self.allows_personal_image_bytes:
+            raise PermissionError("DISCLOSURE_NOT_AUTHORIZED")
+        if type(library_id) is not str or library_id not in self.authorized_library_ids:
+            raise PermissionError("DISCLOSURE_NOT_AUTHORIZED")
+
 
 def base64_encoded_size(raw_bytes: int) -> int:
     """Exact base64 byte length for raw_bytes."""
@@ -418,6 +436,15 @@ _HARD_MAX_TOTAL_RAW_BYTES = 2 * 1024 * 1024
 _HARD_MAX_TOTAL_BASE64_BYTES = 3 * 1024 * 1024
 _HARD_MAX_METADATA_BYTES = 128 * 1024
 _HARD_MAX_SERIALIZED_RESPONSE_BYTES = 4 * 1024 * 1024
+
+PERSONAL_MCP_MAX_CANDIDATES = 4
+PERSONAL_MCP_MAX_FRAMES_PER_CANDIDATE = 2
+PERSONAL_MCP_MAX_TOTAL_FRAMES = 4
+PERSONAL_MCP_MAX_FRAME_RAW_BYTES = 40_960
+PERSONAL_MCP_MAX_TOTAL_RAW_BYTES = 4 * PERSONAL_MCP_MAX_FRAME_RAW_BYTES
+PERSONAL_MCP_MAX_TOTAL_BASE64_BYTES = 220_000
+PERSONAL_MCP_MAX_METADATA_BYTES = 64 * 1024
+PERSONAL_MCP_MAX_SERIALIZED_RESPONSE_BYTES = 288 * 1024
 
 
 @dataclass(frozen=True)
@@ -445,6 +472,35 @@ class VisualRagBudget:
         for val, limit in checks:
             if type(val) is not int or val <= 0 or val > limit:
                 raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+
+
+def personal_mcp_visual_budget(budget: VisualRagBudget | None = None) -> VisualRagBudget:
+    """Return a Personal MCP VisualRagBudget enforcing strict personal caps."""
+    default = VisualRagBudget(
+        max_candidates=PERSONAL_MCP_MAX_CANDIDATES,
+        max_frames_per_candidate=PERSONAL_MCP_MAX_FRAMES_PER_CANDIDATE,
+        max_total_frames=PERSONAL_MCP_MAX_TOTAL_FRAMES,
+        max_total_raw_bytes=PERSONAL_MCP_MAX_TOTAL_RAW_BYTES,
+        max_total_base64_bytes=PERSONAL_MCP_MAX_TOTAL_BASE64_BYTES,
+        max_metadata_bytes=PERSONAL_MCP_MAX_METADATA_BYTES,
+        max_serialized_response_bytes=PERSONAL_MCP_MAX_SERIALIZED_RESPONSE_BYTES,
+    )
+    if budget is None:
+        return default
+    if not isinstance(budget, VisualRagBudget):
+        raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+    caps = (
+        (budget.max_candidates, PERSONAL_MCP_MAX_CANDIDATES),
+        (budget.max_frames_per_candidate, PERSONAL_MCP_MAX_FRAMES_PER_CANDIDATE),
+        (budget.max_total_frames, PERSONAL_MCP_MAX_TOTAL_FRAMES),
+        (budget.max_total_raw_bytes, PERSONAL_MCP_MAX_TOTAL_RAW_BYTES),
+        (budget.max_total_base64_bytes, PERSONAL_MCP_MAX_TOTAL_BASE64_BYTES),
+        (budget.max_metadata_bytes, PERSONAL_MCP_MAX_METADATA_BYTES),
+        (budget.max_serialized_response_bytes, PERSONAL_MCP_MAX_SERIALIZED_RESPONSE_BYTES),
+    )
+    if any(val > limit for val, limit in caps):
+        raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+    return budget
 
 
 @dataclass

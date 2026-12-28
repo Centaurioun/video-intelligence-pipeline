@@ -1070,6 +1070,9 @@ def run_surface(mode, state, config, allowed):
         try:
             ensure_owner(state, launch, lambda: client._exchange(Operation.HEALTH, (), timeout=5))
             service = DeliveryService(state, registry, jobs, client, allowed=allowed, desktop=mode=="desktop")
+            service.allow_personal_mcp_visual_evidence = bool(
+                getattr(config, "allow_personal_mcp_visual_evidence", False)
+            )
             if mode == "desktop":
                 from .bridge import BridgeServer, run_stdio
                 from .collections import CollectionStore
@@ -1137,9 +1140,8 @@ def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
         db.close()
 
 
-def _run_personal_mcp_surface(state, client, allowed, service) -> None:
-    import asyncio
-    from .mcp_server import _make_server, _serve
+def _build_personal_mcp_handlers(state, client, allowed, service) -> dict[str, object]:
+    from .personal_visual_evidence import build_personal_visual_evidence_handler
 
     def dynamic(operation):
         def invoke(**args):
@@ -1147,7 +1149,20 @@ def _run_personal_mcp_surface(state, client, allowed, service) -> None:
         return invoke
 
     handlers = {op: dynamic(op) for op in service.mcp_handlers([])}
-    asyncio.run(_serve(_make_server(handlers)))
+    handlers["inspect_visual_evidence"] = build_personal_visual_evidence_handler(
+        state,
+        client,
+        allowed,
+        allow_visual_evidence=bool(getattr(service, "allow_personal_mcp_visual_evidence", False)),
+    )
+    return handlers
+
+
+def _run_personal_mcp_surface(state, client, allowed, service) -> None:
+    import asyncio
+    from .mcp_server import _make_server, _serve
+
+    asyncio.run(_serve(_make_server(_build_personal_mcp_handlers(state, client, allowed, service))))
 
 
 _PERSONAL_MCP_ERROR_CODES = frozenset({

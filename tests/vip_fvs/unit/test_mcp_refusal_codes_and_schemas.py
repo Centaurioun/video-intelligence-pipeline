@@ -407,24 +407,41 @@ def test_library_search_missing_unknown_and_limit_bounds() -> None:
     ) is False
 
 
-def test_inspect_visual_evidence_nullable_preview_and_non_nullable_fields() -> None:
+def test_inspect_visual_evidence_strict_schema_and_non_nullable_fields() -> None:
     tool = next(t for t in mcp_server._TOOLS if t.name == "inspect_visual_evidence")
     schema = tool.inputSchema
-    assert schema["properties"]["request_source_context_preview"] == {"type": ["string", "null"]}
+    assert schema["properties"]["request_source_context_preview"] == {
+        "type": "string",
+        "minLength": 1,
+    }
+    item_schema = schema["properties"]["candidates"]["items"]
+    assert item_schema["type"] == "object"
+    assert item_schema["additionalProperties"] is False
+    assert item_schema["required"] == ["candidate_type", "generation_id", "occurrence_id"]
 
+    valid_cand = {
+        "candidate_type": "PERSONAL_WINDOW",
+        "library_id": "lib_" + "a" * 32,
+        "generation_id": "b" * 64,
+        "occurrence_id": "occ-1",
+        "window_fingerprint": "c" * 64,
+    }
     for args in (
-        {"candidates": [{"id": "c1"}], "request_source_context_preview": None},
-        {"candidates": [{"id": "c1"}], "request_source_context_preview": "source-preview"},
-        {"candidates": [{"id": "c1"}], "include_images": False},
+        {"candidates": [valid_cand]},
+        {"candidates": [valid_cand], "request_source_context_preview": "source-preview"},
+        {"candidates": [valid_cand], "include_images": False},
     ):
         jsonschema.validate(instance=args, schema=schema)
         assert mcp_server._valid_arguments("inspect_visual_evidence", args) is True
 
     for bad_args in (
-        {"candidates": [{"id": "c1"}], "request_source_context_preview": 123},
-        {"candidates": [{"id": "c1"}], "request_source_context_preview": True},
+        {"candidates": [valid_cand], "request_source_context_preview": None},
+        {"candidates": [valid_cand], "request_source_context_preview": ""},
+        {"candidates": [valid_cand], "request_source_context_preview": 123},
+        {"candidates": [valid_cand], "request_source_context_preview": True},
+        {"candidates": [{"id": "c1"}]},
         {"candidates": None},
-        {"candidates": [{"id": "c1"}], "include_images": None},
+        {"candidates": [valid_cand], "include_images": None},
     ):
         with pytest.raises(jsonschema.ValidationError):
             jsonschema.validate(instance=bad_args, schema=schema)
@@ -450,8 +467,13 @@ def test_all_registered_tools_preserve_readonly_annotations_and_schema_parity() 
         "search_by_image": {"reference_id": "ref-1"},
         "search_by_video": {"reference_id": "ref-1"},
         "inspect_visual_evidence": {
-            "candidates": [{"candidate_ref": "cand-1"}],
-            "request_source_context_preview": None,
+            "candidates": [
+                {
+                    "candidate_type": "PERSONAL_WINDOW",
+                    "generation_id": "a" * 64,
+                    "occurrence_id": "occ-1",
+                }
+            ],
         },
     }
     assert set(minimal_valid_args) == {tool.name for tool in mcp_server._TOOLS}

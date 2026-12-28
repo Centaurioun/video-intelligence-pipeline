@@ -1557,6 +1557,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_mcp_visual_evidence.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_model_client.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

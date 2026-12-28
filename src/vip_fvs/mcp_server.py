@@ -15,6 +15,10 @@ from mcp.server import Server
 from mcp.server.stdio import stdio_server
 import mcp.types as types
 
+from ._visual_evidence_schema import (
+    INSPECT_VISUAL_EVIDENCE_INPUT_SCHEMA,
+    is_valid_visual_evidence_candidates,
+)
 from .mcp_tools import build_product_handlers
 
 # The pinned MCP SDK serializes the aliased JSON field as ``inputSchema`` but
@@ -105,16 +109,12 @@ _TOOLS = (
     types.Tool(name="search_by_video", description="Find VIDEO_WINDOW candidates for a registered video reference.", inputSchema={
         "type": "object", "properties": {"reference_id": {"type": "string"}, "top_k": _TOP_K},
         "required": ["reference_id"], "additionalProperties": False}, annotations=_READ_ONLY),
-    types.Tool(name="inspect_visual_evidence", description="Inspect bounded candidate-bound native-PTS visual evidence.", inputSchema={
-        "type": "object",
-        "properties": {
-            "candidates": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 4},
-            "include_images": {"type": "boolean"},
-            "request_source_context_preview": {"type": ["string", "null"]},
-        },
-        "required": ["candidates"],
-        "additionalProperties": False,
-    }, annotations=_READ_ONLY),
+    types.Tool(
+        name="inspect_visual_evidence",
+        description="Inspect bounded candidate-bound native-PTS visual evidence.",
+        inputSchema=INSPECT_VISUAL_EVIDENCE_INPUT_SCHEMA,
+        annotations=_READ_ONLY,
+    ),
 )
 
 
@@ -144,13 +144,13 @@ def _valid_arguments(name: str, args: object) -> bool:
             if type(value) is not str or value not in {"MOMENT", "VIDEO"}:
                 return False
         elif key == "candidates":
-            if type(value) is not list or not (1 <= len(value) <= 4) or any(type(item) is not dict for item in value):
+            if not is_valid_visual_evidence_candidates(value):
                 return False
         elif key in {"include_images", "compact"}:
             if type(value) is not bool:
                 return False
         elif key == "request_source_context_preview":
-            if value is not None and type(value) is not str:
+            if type(value) is not str or not value:
                 return False
         elif key == "query":
             if type(value) is not str or len(value.encode("utf-8")) > _MAX_QUERY_BYTES:
