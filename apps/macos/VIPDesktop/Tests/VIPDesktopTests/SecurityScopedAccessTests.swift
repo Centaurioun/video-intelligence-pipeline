@@ -261,7 +261,7 @@ final class SecurityScopedAccessTests: XCTestCase {
         let model = DiscoveryModel(
             launcherArguments: ["--ephemeral-preferences"],
             makePlaybackPlayer: { _ in AVPlayer() },
-            seekPlaybackPlayer: { _, _, completion in completion(true) },
+            seekPlaybackPlayer: { _, _ in true },
             loadPlaybackTrackSegments: { _ in
                 [
                     PlaybackSegmentMapping(
@@ -310,7 +310,7 @@ final class SecurityScopedAccessTests: XCTestCase {
             launcherArguments: ["--ephemeral-preferences", "--workspace-root", "/private/tmp/f12-ws"],
             bridge: PythonBridge(controller: child),
             makePlaybackPlayer: { _ in AVPlayer() },
-            seekPlaybackPlayer: { _, _, completion in completion(true) },
+            seekPlaybackPlayer: { _, _ in true },
             loadPlaybackTrackSegments: { _ in
                 [
                     PlaybackSegmentMapping(

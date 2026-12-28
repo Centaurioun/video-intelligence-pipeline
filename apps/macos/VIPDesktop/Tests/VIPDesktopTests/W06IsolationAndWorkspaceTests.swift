@@ -526,9 +526,9 @@ final class W06IsolationAndWorkspaceTests: XCTestCase {
             ],
             bridge: PythonBridge(controller: child),
             makePlaybackPlayer: { _ in AVPlayer() },
-            seekPlaybackPlayer: { _, target, completion in
+            seekPlaybackPlayer: { _, target in
                 soughtTimes.append(target)
-                completion(true)
+                return true
             },
             loadPlaybackTrackSegments: { _ in [segment] }
         )
@@ -608,9 +608,9 @@ final class W06IsolationAndWorkspaceTests: XCTestCase {
             ],
             bridge: PythonBridge(controller: child),
             makePlaybackPlayer: { _ in AVPlayer() },
-            seekPlaybackPlayer: { _, target, completion in
+            seekPlaybackPlayer: { _, target in
                 soughtTimes.append(target)
-                completion(true)
+                return true
             },
             loadPlaybackTrackSegments: { _ in [segment] }
         )
