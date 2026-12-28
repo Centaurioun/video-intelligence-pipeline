@@ -6,8 +6,9 @@ from fractions import Fraction
 import json
 import os
 import subprocess
-from pathlib import Path
 from typing import Any
+
+from .personal_access_errors import PersonalDomainError, require_authorized_online
 
 
 _PERSONAL_FRAME_MAX_FRAMES = 4
@@ -183,22 +184,20 @@ def _authorize_frame_library(
     view: Any,
     authorized_ids: frozenset[str] | list[str] | tuple[str, ...],
     library_id: str,
-) -> bool:
+) -> None:
     from .personal_library_registry import LibraryId
 
     try:
         LibraryId(library_id)
-    except ValueError:
-        return False
-    if library_id not in frozenset(authorized_ids):
-        return False
-    try:
         item = view.registry.get(library_id)
-    except KeyError:
-        return False
-    if view.allowed is not None and Path(item.root_path) != view.allowed:
-        return False
-    return bool(view.restore(item))
+    except (ValueError, KeyError) as exc:
+        raise PersonalDomainError("LIBRARY_UNAUTHORIZED") from exc
+    require_authorized_online(
+        view,
+        frozenset(authorized_ids),
+        item,
+        denial_code="LIBRARY_UNAUTHORIZED",
+    )
 
 
 def _load_verified_generation(
@@ -468,8 +467,10 @@ def _authorize_and_validate_frame_request(
     if type(budget) is not int or budget <= 0:
         return {"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"}
     library_id = str(validated["library_id"])
-    if not _authorize_frame_library(view, authorized_ids, library_id):
-        return {"status": "ERROR", "error_code": "LIBRARY_UNAUTHORIZED"}
+    try:
+        _authorize_frame_library(view, authorized_ids, library_id)
+    except PersonalDomainError as exc:
+        return {"status": "ERROR", "error_code": exc.error_code}
     return library_id, validated
 
 

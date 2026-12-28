@@ -19,6 +19,11 @@ import uuid
 
 from persistent_local_index.storage import WriterLock
 from persistent_local_index.video_persistence import build_video_identity, open_video_revision, video_revision_paths
+from .personal_access_errors import (
+    LibraryOfflineError,
+    StaleGenerationError,
+    WindowTimingMismatchError,
+)
 from .personal_frame_evidence import FrameDisclosurePolicy, inspect_personal_frame_evidence
 from .personal_library_inventory import InventoryRoot, scan_inventory
 from .personal_library_jobs import JobStore, ExecutionObservation
@@ -880,14 +885,14 @@ class PersonalCollectionWorkspace:
             except KeyError as exc:
                 raise ValueError("LIBRARY_NOT_FOUND") from exc
             if not self._service.restore(item):
-                raise ValueError("LIBRARY_OFFLINE")
+                raise LibraryOfflineError()
             manifest, identity, snapshot = completed_generation_with_inventory(
                 self._service.index, library_id, self._service.jobs
             )
             if not _is_synthetic_identity(identity):
                 validate_identity(identity)
             if manifest.sha256 != generation:
-                raise ValueError("STALE_GENERATION")
+                raise StaleGenerationError()
             entries_by_key = {
                 (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
             }
@@ -908,7 +913,7 @@ class PersonalCollectionWorkspace:
                     or int(hit["end_pts_exclusive"]) != int(window["end_pts_exclusive"])
                     or int(hit["timebase_num"]) != int(window["timebase_num"])
                     or int(hit["timebase_den"]) != int(window["timebase_den"])):
-                raise ValueError("WINDOW_TIMING_MISMATCH")
+                raise WindowTimingMismatchError()
             entry = entries_by_key.get(
                 (binding["occurrence_id"], binding["source_revision_id"])
             )

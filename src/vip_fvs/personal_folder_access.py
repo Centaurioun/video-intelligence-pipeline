@@ -2,6 +2,7 @@
 from contextlib import closing
 from pathlib import Path
 
+from .personal_access_errors import LibraryOfflineError
 from .personal_management_settings import folder_rules, settings as settings
 
 
@@ -22,10 +23,10 @@ def pinned_folder(rule, state, allowed):
     if not path.is_absolute() or path.resolve(strict=True) != path:
         raise ValueError("LIBRARY_SCOPE_DENIED")
     if not path.is_dir():
-        raise ValueError("LIBRARY_OFFLINE")
+        raise LibraryOfflineError()
     info = path.lstat()
     if (info.st_dev, info.st_ino) != (rule["device"], rule["inode"]):
-        raise ValueError("LIBRARY_OFFLINE")
+        raise LibraryOfflineError()
     return path
 
 

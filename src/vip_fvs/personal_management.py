@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
 
+from .personal_access_errors import PersonalDomainError
 from .personal_folder_access import discover_registered as discover_registered
 from .personal_folder_access import error, folder_rules, settings
 from .personal_index_control import FolderManager, folder_operation
@@ -124,6 +125,8 @@ class Management:
 def collection_call(handler, **args):
     try:
         return handler(**args)
+    except PersonalDomainError as exc:
+        return error(exc.error_code)
     except (ValueError, KeyError, OSError, sqlite3.Error):
         return error("COLLECTION_NOT_FOUND" if "collection_id" in args else "COLLECTION_UNAVAILABLE")
 

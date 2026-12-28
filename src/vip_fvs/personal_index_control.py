@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
 
+from .personal_access_errors import PersonalDomainError, require_authorized_online
 from .personal_job_admission import check_job, writer_busy
 from .personal_desktop_request import desktop_call
 from .personal_folder_access import error, folder_rules, pinned_folder
@@ -15,15 +16,22 @@ class FolderManager:
     policy: object
     path: Path
 
+    def _pin_unregistered(self, rule):
+        try:
+            return pinned_folder(rule, self.service.state, self.service.allowed)
+        except PersonalDomainError as exc:
+            raise ValueError("LIBRARY_SCOPE_DENIED") from exc
+
     def register(self, db, rule):
         if rule.get("register") is not True:
             return error("LIBRARY_SCOPE_DENIED")
-        root = pinned_folder(rule, self.service.state, self.service.allowed)
-        item = next((i for i in db.libraries() if Path(i.root_path) == root), None)
+        target_path = Path(rule["path"])
+        item = next((i for i in db.libraries() if Path(i.root_path) == target_path), None)
         if item is not None:
-            if not self.policy.allows_library(item.library_id) or not self.service.restore(item):
-                return error("LIBRARY_SCOPE_DENIED")
+            require_authorized_online(self.service, self.policy, item, denial_code="LIBRARY_SCOPE_DENIED")
+            pinned_folder(rule, self.service.state, self.service.allowed)
             return dict(status="OK", library_id=item.library_id, created=False)
+        root = self._pin_unregistered(rule)
         result = desktop_call(self.service.state, "library_create", {"path": str(root)})
         if result["status"] == "OK":
             result.update(created=True, requires_session_refresh=True)
@@ -46,9 +54,8 @@ class FolderManager:
         if rule.get("index") is not True or not self.service.is_authorized(item):
             return error("LIBRARY_SCOPE_DENIED")
         if operation != "library_cancel":
+            require_authorized_online(self.service, self.policy, item, denial_code="LIBRARY_SCOPE_DENIED")
             pinned_folder(rule, self.service.state, self.service.allowed)
-            if not self.service.restore(item):
-                return error("LIBRARY_OFFLINE")
         return dispatch_job(self.service.state, operation, args)
 
 
@@ -75,5 +82,7 @@ def folder_operation(manager, operation, **args):
             return manager.manage(db, operation, args)
     except BlockingIOError:
         return error("LIBRARY_BUSY")
+    except PersonalDomainError as exc:
+        return error(exc.error_code)
     except (KeyError, ValueError, TypeError, OSError, sqlite3.Error):
         return error("LIBRARY_SCOPE_DENIED")
