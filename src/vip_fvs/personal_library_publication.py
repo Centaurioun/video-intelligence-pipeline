@@ -733,12 +733,15 @@ def _search_generation(index, library_id, jobs):
 
 
 def _validate_search_profile(identity, client):
+    from ._query_vector_lru import unwrap_query_vector_client
+
+    raw_client = unwrap_query_vector_client(client)
     if identity.generation["qualification_mode"] == "PERSONAL_LOCAL":
         from .personal_production import production_release
         from .personal_model_client import PersonalModelExecutionClient
-        if type(client) is not PersonalModelExecutionClient or client._release != production_release():
+        if type(raw_client) is not PersonalModelExecutionClient or raw_client._release != production_release():
             raise ValueError("LIBRARY_CLIENT_PROFILE_MISMATCH")
-    elif getattr(getattr(client, "_release", None), "production_images", False):
+    elif getattr(getattr(raw_client, "_release", None), "production_images", False):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
 
 

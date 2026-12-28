@@ -1773,6 +1773,11 @@
       "shard": "linux-synthetic-media"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_query_vector_lru.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_pilot_authorization.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

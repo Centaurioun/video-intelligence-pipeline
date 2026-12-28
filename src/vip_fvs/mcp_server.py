@@ -517,15 +517,22 @@ def _reset_video_reference_history(video_reference_session_history: object | Non
         clear_video()
 
 
+def _clear_handler_session_state(handler: Any) -> None:
+    discard = getattr(handler, "discard_session_history", None)
+    if callable(discard):
+        discard()
+    clear_cache = getattr(handler, "clear_session_cache", None)
+    if callable(clear_cache):
+        clear_cache()
+
+
 def _clear_server_session_state(
     active_handlers: dict[str, Any],
     session_history: dict[str, dict[str, object]] | None,
     video_reference_session_history: object | None,
 ) -> None:
     for handler in active_handlers.values():
-        discard = getattr(handler, "discard_session_history", None)
-        if callable(discard):
-            discard()
+        _clear_handler_session_state(handler)
     if isinstance(session_history, dict):
         session_history.clear()
     _reset_video_reference_history(video_reference_session_history)

@@ -1226,6 +1226,7 @@ def _invoke_personal_mcp_operation(
     state, client, allowed, operation, args, *, session_policy=None, frame_policy=None, moment_opener=None,
 ):
     from .personal_library_registry import PersonalLibraryRegistry
+    from ._query_vector_lru import resolve_session_query_client
 
     denied = validate_personal_mcp_policy(session_policy, operation, args)
     if denied is not None:
@@ -1236,10 +1237,11 @@ def _invoke_personal_mcp_operation(
     if operation == "library_inspect_frame" and (not session_policy.allow_frame_bytes or effective_policy.allow_frame_disclosure is not True):
         return {"status": "ERROR", "error_code": "VISUAL_DISCLOSURE_UNAUTHORIZED"}
 
+    effective_client = resolve_session_query_client(client, session_policy)
     db = PersonalLibraryRegistry(state / "registry")
     store = JobStore(state / "jobs")
     try:
-        view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False,
+        view = DeliveryService(state, db, store, effective_client, allowed=allowed, desktop=False,
                                session_policy=session_policy)
         ids = [item.library_id for item in db.libraries()
                if session_policy.allows_library(item.library_id) and view.is_authorized(item)]
@@ -1271,23 +1273,24 @@ def _effective_personal_mcp_policy(service, session_policy):
     return apply_trusted_local_capabilities(session_policy, caps)
 
 
-def _run_personal_mcp_surface(
+def _build_personal_mcp_server(
     service,
     *,
     session_policy=None,
     frame_policy: FrameDisclosurePolicy | None = None,
     moment_opener=None,
-) -> None:
-    import asyncio
-    from .mcp_server import _make_server, _serve
+):
+    from .mcp_server import _make_server
+    from ._query_vector_lru import wrap_session_query_client
 
     policy = _effective_personal_mcp_policy(service, session_policy)
+    session_client = wrap_session_query_client(service.client, policy.session_id)
 
     def dynamic(operation):
         def invoke(**args):
             return _invoke_personal_mcp_operation(
                 service.state,
-                service.client,
+                session_client,
                 service.allowed,
                 operation,
                 args,
@@ -1301,6 +1304,8 @@ def _run_personal_mcp_surface(
     if moment_opener and any(policy.allows_library(k) for k in moment_opener.permitted()):
         ops += ("library_open_moment",)
     handlers = {op: dynamic(op) for op in ops}
+    if session_client is not None and "library_search" in handlers:
+        handlers["library_search"].clear_session_cache = session_client.clear_cache
     if "library_search" in handlers and policy.has_any_library_access():
         from .personal_shortlist import shortlist
         handlers["library_shortlist"] = lambda **kw: shortlist(
@@ -1308,7 +1313,30 @@ def _run_personal_mcp_surface(
         if policy.has_any_management_capability():
             from .personal_management import attach_management
             attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
-    asyncio.run(_serve(_make_server(handlers, session_policy=policy)))
+    return _make_server(handlers, session_policy=policy), session_client
+
+
+def _run_personal_mcp_surface(
+    service,
+    *,
+    session_policy=None,
+    frame_policy: FrameDisclosurePolicy | None = None,
+    moment_opener=None,
+) -> None:
+    import asyncio
+    from .mcp_server import _serve
+
+    server, session_client = _build_personal_mcp_server(
+        service,
+        session_policy=session_policy,
+        frame_policy=frame_policy,
+        moment_opener=moment_opener,
+    )
+    try:
+        asyncio.run(_serve(server))
+    finally:
+        if session_client is not None:
+            session_client.clear_cache()
 
 
 _PERSONAL_MCP_ERROR_CODES = frozenset({
