@@ -770,3 +770,26 @@ def test_writable_database_open_refuses_unverified_generation_directory(tmp_path
     with pytest.raises(ValueError, match="UNVERIFIED_GENERATION_DATABASE_WRITE_REFUSED"):
         connect_db(paths)
     assert not paths.root.exists()
+
+
+@pytest.mark.parametrize("acquire", [WriterLock, WriterLock.existing_shared, WriterLock.existing_exclusive])
+def test_writer_lock_refuses_symlinks_and_recovers(tmp_path, acquire):
+    target = tmp_path / "sentinel"
+    target.write_bytes(b"keep")
+    lock = tmp_path / "lock"
+    lock.symlink_to(target)
+    with pytest.raises(ValueError, match="GENERATION_LOCK_UNSAFE"):
+        with acquire(lock):
+            pass
+    assert target.read_bytes() == b"keep"
+    lock.unlink()
+    with WriterLock(lock):
+        with pytest.raises(RuntimeError, match="CONCURRENT_WRITER"):
+            with WriterLock(lock):
+                pass
+
+
+def test_shared_lock_refuses_directory(tmp_path):
+    with pytest.raises(ValueError, match="GENERATION_LOCK_UNSAFE"):
+        with WriterLock.existing_shared(tmp_path):
+            pass

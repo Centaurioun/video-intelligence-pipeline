@@ -12,6 +12,8 @@ human inspection but is not the authority.
 from __future__ import annotations
 
 import fcntl
+import errno
+import stat
 import os
 import sqlite3
 from dataclasses import dataclass
@@ -363,13 +365,26 @@ class WriterLock:
     def __enter__(self) -> "WriterLock":
         if self._create:
             self._path.parent.mkdir(parents=True, exist_ok=True)
+        if not getattr(os, "O_NOFOLLOW", 0):
+            raise ValueError("GENERATION_LOCK_UNSAFE")
         flags = os.O_RDONLY if self._shared else os.O_RDWR
+        flags |= os.O_NOFOLLOW | os.O_NONBLOCK
         if self._create:
             flags |= os.O_CREAT
         try:
             fd = os.open(str(self._path), flags, 0o644)
         except FileNotFoundError as exc:
             raise ValueError("GENERATION_LOCK_MISSING") from exc
+        except OSError as exc:
+            if exc.errno in (errno.ELOOP, errno.EISDIR):
+                raise ValueError("GENERATION_LOCK_UNSAFE") from exc
+            raise
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError("GENERATION_LOCK_UNSAFE")
+        except BaseException:
+            os.close(fd)
+            raise
         try:
             operation = fcntl.LOCK_SH if self._shared else fcntl.LOCK_EX
             fcntl.flock(fd, operation | (0 if self._shared or self._blocking else fcntl.LOCK_NB))
