@@ -597,7 +597,10 @@ def test_test_only_operational_scope_without_harness_token_fails_before_construc
 
 
 def _fixed_fake_runtime_inputs(tmp_path, *, record=None):
-    import torch
+    try:
+        from ._fake_torch_seam import build_dummy_frame_payloads
+    except ImportError:
+        from _fake_torch_seam import build_dummy_frame_payloads
     from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
     from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
     from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
@@ -637,12 +640,13 @@ def _fixed_fake_runtime_inputs(tmp_path, *, record=None):
     record["operational_execution"]["release"]["operational_scope_sha256"] = __import__(
         "vip_fvs.eg2_candidate_identity", fromlist=["operational_scope_sha256"]
     ).operational_scope_sha256(record)
+    frame_0_payload, frame_1_payload = build_dummy_frame_payloads()
     ordered_window = OrderedVideoWindow(
         "9" * 64, 0, 90, 120, 1, 30,
         profiles[1].window_construction_id, profiles[1].sampling_policy_id,
         profiles[1].sampling_policy_version,
-        (OrderedVideoFrame("frame-0", 91, "a" * 64, torch.zeros((3, 2, 2))),
-         OrderedVideoFrame("frame-1", 92, "b" * 64, torch.ones((3, 2, 2)))),
+        (OrderedVideoFrame("frame-0", 91, "a" * 64, frame_0_payload),
+         OrderedVideoFrame("frame-1", 92, "b" * 64, frame_1_payload)),
     )
     _point_spec, _video_spec, video_identity = prepare_direct_modality_index_identities(
         point_profile=profiles[0], video_profile=profiles[1], window=ordered_window,
@@ -664,7 +668,11 @@ def _run_fixed_fake_runtime(record, proof, reservation_dir, model_root, identity
     return result
 
 
-def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path):
+def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path, monkeypatch):
+    try:
+        from ._fake_torch_seam import ensure_torch_or_fake_seam
+    except ImportError:
+        from _fake_torch_seam import ensure_torch_or_fake_seam
     from gate0.canonical_json import canonical_bytes
     from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
     from vip_fvs.video_retrieval import rank_provisional_real_eg2_video_windows
@@ -675,6 +683,7 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path)
         resume_video_finalization, video_revision_paths,
     )
 
+    ensure_torch_or_fake_seam(monkeypatch)
     record, model_root, identity, profiles, ordered_window, video_identity = _fixed_fake_runtime_inputs(tmp_path)
     record["operational_execution"]["source_workload"]["evidence_namespace"] = str(tmp_path / "r234-evidence")
     record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(record=record)

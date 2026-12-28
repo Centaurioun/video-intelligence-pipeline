@@ -91,7 +91,9 @@ jobs:
         run: |
           set -euo pipefail
           shard_list_file="$(mktemp)"
-          trap 'rm -f "$shard_list_file"' EXIT
+          pytest_tmp_parent="$(mktemp -d "${RUNNER_TEMP:-$HOME}/vip-pytest-XXXXXX")"
+          chmod 0700 "$pytest_tmp_parent"
+          trap 'rm -rf "$shard_list_file" "$pytest_tmp_parent"' EXIT
           python scripts/audit_active_synthetic_ci_manifest.py list-shard \
             --repo-root . \
             --manifest docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json \
@@ -103,7 +105,7 @@ jobs:
           for test_path in "${shard_tests[@]}"; do
             test -f "$test_path"
           done
-          python -m pytest -q -rs "${shard_tests[@]}"
+          python -m pytest -q -rs "${shard_tests[@]}" --basetemp="$pytest_tmp_parent/basetemp"
 
   linux-synthetic-media:
     name: Linux media (runner FFmpeg) / Python ${{ matrix.python-version }}
