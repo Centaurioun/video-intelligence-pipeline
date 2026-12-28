@@ -119,29 +119,32 @@ struct MediaPresentationState: Equatable {
         case .failure(let message): status = message
         case .invalid(let message): status = message
         case .success(let hits):
-            if hits.isEmpty {
+            guard let first = hits.first else {
                 snapshot = nil
                 selectedKey = nil
                 hoveredKey = nil
                 status = "No matching moments."
                 return true
             }
-            guard let first = hits.first,
-                  hits.allSatisfy({ $0.rank > 0 && $0.score.isFinite
-                      && $0.key.queryID == first.key.queryID
-                      && $0.key.querySHA256 == first.key.querySHA256
-                      && $0.key.snapshotSHA256 == first.key.snapshotSHA256
-                      && $0.key.compatibilitySHA256 == first.key.compatibilitySHA256
-                      && $0.key.generationID == first.key.generationID }) else {
+            guard hits.allSatisfy({ Self.isValid($0, matching: first.key) }) else {
                 status = "Search response identity mismatch."
                 return false
             }
             snapshot = MediaAcceptedSnapshot(query: request.query, queryID: first.key.queryID, querySHA256: first.key.querySHA256, snapshotSHA256: first.key.snapshotSHA256, compatibilitySHA256: first.key.compatibilitySHA256, generationID: first.key.generationID, contextID: request.contextID, generation: request.generation, hits: hits)
             if !hits.contains(where: { $0.key == selectedKey }) { selectedKey = nil }
             if !hits.contains(where: { $0.key == hoveredKey }) { hoveredKey = nil }
-            status = hits.isEmpty ? "No matching moments." : "\(hits.count) moments found."
+            status = "\(hits.count) moments found."
         }
         return true
+    }
+
+    private static func isValid(_ hit: PresentedMediaHit, matching key: HitKey) -> Bool {
+        guard hit.rank > 0, hit.score.isFinite else { return false }
+        return hit.key.queryID == key.queryID
+            && hit.key.querySHA256 == key.querySHA256
+            && hit.key.snapshotSHA256 == key.snapshotSHA256
+            && hit.key.compatibilitySHA256 == key.compatibilitySHA256
+            && hit.key.generationID == key.generationID
     }
 
     mutating func select(_ key: HitKey?) { selectedKey = key.flatMap { candidate in hits.contains(where: { $0.key == candidate }) ? candidate : nil } }

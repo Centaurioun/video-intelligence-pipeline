@@ -1328,7 +1328,7 @@ def _build_personal_mcp_server(
     from ._query_vector_lru import wrap_session_query_client
 
     policy = _effective_personal_mcp_policy(service, session_policy)
-    session_client = wrap_session_query_client(service.client, policy.session_id)
+    session_client = wrap_session_query_client(getattr(service, "client", None), policy.session_id)
 
     def dynamic(operation):
         def invoke(**args):

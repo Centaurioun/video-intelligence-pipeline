@@ -200,23 +200,7 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
 
         do {
             let resolved = try codec.resolveBookmarkData(data)
-            if resolved.wasStale {
-                guard let refreshed = resolved.refreshedData else {
-                    clearBookmarkOnFailure(
-                        for: slot,
-                        reason: "\(slot.displayName) bookmark could not be refreshed; reauthorization required."
-                    )
-                    throw CocoaError(.fileReadNoPermission)
-                }
-                lock.lock()
-                writeDataLocked(refreshed, for: slot)
-                states[slot] = .authorized(path: resolved.url.standardizedFileURL.path)
-                lock.unlock()
-            } else {
-                lock.lock()
-                states[slot] = .authorized(path: resolved.url.standardizedFileURL.path)
-                lock.unlock()
-            }
+            try recordResolution(resolved, for: slot)
             return resolved.url
         } catch {
             clearBookmarkOnFailure(
@@ -225,6 +209,20 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
             )
             throw error
         }
+    }
+
+    private func recordResolution(
+        _ resolved: SecurityScopedResolvedBookmark, for slot: SecurityScopedBookmarkSlot
+    ) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        if resolved.wasStale {
+            guard let refreshed = resolved.refreshedData else {
+                throw CocoaError(.fileReadNoPermission)
+            }
+            writeDataLocked(refreshed, for: slot)
+        }
+        states[slot] = .authorized(path: resolved.url.standardizedFileURL.path)
     }
 
     func removeBookmark(for slot: SecurityScopedBookmarkSlot) {

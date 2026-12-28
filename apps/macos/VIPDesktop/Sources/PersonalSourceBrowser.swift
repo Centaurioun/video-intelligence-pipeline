@@ -214,17 +214,10 @@ struct PersonalSourceBrowser: View {
         samples(for: source, display: display)
     }
 
-    private func samples(for source: ManagedLibraryReply.CatalogSource, display: WorkspaceDisplay) -> some View {
-        PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
-            display: display, images: images, states: states, onVisible: onVisible,
-            onHidden: onHidden, source: source, hoveredSampleID: $hoveredSampleID,
-            sampleSelection: $sampleSelection, onSelect: { sample in select(source, sample: sample) })
-    }
-
     private func samples(
         for source: ManagedLibraryReply.CatalogSource,
         display: WorkspaceDisplay,
-        showsHoverPreview: Bool
+        showsHoverPreview: Bool = false
     ) -> some View {
         PersonalSourceSamples(model: model, libraryID: libraryID, generation: generation,
             display: display, images: images, states: states, onVisible: onVisible,

@@ -46,6 +46,7 @@ class _SearchRequest:
     query: str
     top_k: int
     compact: bool
+    allow_relative_path: bool
     mode: str
     cursor: object
     options: dict[str, object]
@@ -151,7 +152,8 @@ def mcp_list_libraries(service, scope, arguments):
     }
 
 
-def _parse_search_request(service, authorized_ids, arguments) -> _SearchRequest:
+def _parse_search_request(service, scope, arguments) -> _SearchRequest:
+    authorized_ids, _ = _unpack_session_scope(scope)
     args = arguments.copy()
     compact, mode, cursor, options = _search_options(args)
     service.validate_arguments("library_search", args)
@@ -163,6 +165,7 @@ def _parse_search_request(service, authorized_ids, arguments) -> _SearchRequest:
         query=args["query"],
         top_k=top_k,
         compact=compact,
+        allow_relative_path=isinstance(scope, McpSessionScope) and scope.allow_relative_path,
         mode=mode,
         cursor=cursor,
         options=options,
@@ -185,7 +188,6 @@ def _format_search_page(
     request: _SearchRequest,
     context: CursorContext,
     decoded,
-    allow_relative_path: bool,
 ) -> dict[str, object]:
     offset = decoded.offset if decoded is not None else 0
     hits = result["hits"]
@@ -196,7 +198,7 @@ def _format_search_page(
     next_offset = offset + len(hits)
     has_more = bool(hits) and next_offset < total
     body = project_search_result(
-        result, compact=request.compact, allow_relative_path_disclosure=allow_relative_path,
+        result, compact=request.compact, allow_relative_path_disclosure=request.allow_relative_path,
     )
     return {
         "status": "OK",
@@ -210,7 +212,7 @@ def _format_search_page(
 def mcp_search(service, scope, search, arguments):
     """Check the authorized library before revealing model or publication state."""
     authorized_ids, client_id = _unpack_session_scope(scope)
-    request = _parse_search_request(service, authorized_ids, arguments)
+    request = _parse_search_request(service, scope, arguments)
     context = _search_context(service, authorized_ids, client_id, request)
     decoded = decode_and_validate_cursor(request.cursor, context) if request.cursor is not None else None
     offset = decoded.offset if decoded is not None else 0
@@ -224,6 +226,4 @@ def mcp_search(service, scope, search, arguments):
         return {"status": "ERROR", "error_code": "LIBRARY_INDEX_VERIFICATION_FAILED", "hits": []}
     except MissingSearchPublication:
         return _missing_publication(service.index / request.key / "current")
-    return _format_search_page(
-        result, request, context, decoded, isinstance(scope, McpSessionScope) and scope.allow_relative_path,
-    )
+    return _format_search_page(result, request, context, decoded)
