@@ -399,17 +399,26 @@ def _read_receipt_bytes(
     return _read_provenance_record(paths, receipt_path, "RECEIPT", "RECEIPT_NOT_FOUND_OR_INVALID")
 
 
+def _assert_canonical_record_digest(
+    raw: bytes, record: object, expected_sha256: str, mismatch_error: str
+) -> None:
+    canonical_bytes = canonical_json(record).encode("utf-8")
+    if raw != canonical_bytes:
+        raise ValueError(mismatch_error)
+    if hashlib.sha256(canonical_bytes).hexdigest() != expected_sha256:
+        raise ValueError(mismatch_error)
+
+
 def _load_verified_receipt_json(
     paths: GenerationPaths, receipt_sha256: str
 ) -> dict[str, object]:
     raw, receipt = _read_receipt_bytes(paths, receipt_sha256)
-    canonical_receipt = canonical_json(receipt).encode()
-    if (
-        raw != canonical_receipt
-        or hashlib.sha256(canonical_receipt).hexdigest() != receipt_sha256
-    ):
-        raise ValueError("RECEIPT_DIGEST_MISMATCH")
-    if not isinstance(receipt, dict) or receipt.get("generation_id") != paths.root.name:
+    _assert_canonical_record_digest(
+        raw, receipt, receipt_sha256, "RECEIPT_DIGEST_MISMATCH"
+    )
+    if not isinstance(receipt, dict):
+        raise ValueError("RECEIPT_GENERATION_MISMATCH")
+    if receipt.get("generation_id") != paths.root.name:
         raise ValueError("RECEIPT_GENERATION_MISMATCH")
     return receipt
 
@@ -521,6 +530,14 @@ _REQUIRED_ATTESTATION_FIELDS = frozenset({
 })
 
 
+def _assert_attestation_shape(att: object) -> dict[str, object]:
+    if not isinstance(att, dict):
+        raise ValueError("ATTESTATION_SHAPE_INVALID")
+    if not _REQUIRED_ATTESTATION_FIELDS <= set(att):
+        raise ValueError("ATTESTATION_SHAPE_INVALID")
+    return att
+
+
 def _load_verified_attestation_json(
     paths: GenerationPaths, expected_attestation_sha256: str
 ) -> dict[str, object]:
@@ -530,12 +547,10 @@ def _load_verified_attestation_json(
     att_raw, att = _read_provenance_record(
         paths, att_path, "ATTESTATION", "ATTESTATION_NOT_FOUND_OR_INVALID"
     )
-    canonical_att = canonical_json(att).encode("utf-8")
-    if att_raw != canonical_att or hashlib.sha256(canonical_att).hexdigest() != expected_attestation_sha256:
-        raise ValueError("ATTESTATION_DIGEST_MISMATCH")
-    if not isinstance(att, dict) or not _REQUIRED_ATTESTATION_FIELDS <= set(att):
-        raise ValueError("ATTESTATION_SHAPE_INVALID")
-    return att
+    _assert_canonical_record_digest(
+        att_raw, att, expected_attestation_sha256, "ATTESTATION_DIGEST_MISMATCH"
+    )
+    return _assert_attestation_shape(att)
 
 
 def _require_nonempty_str(value: object, error_code: str) -> str:

@@ -133,13 +133,17 @@ def _parse_manifest_bytes(raw: bytes, name: str) -> dict[str, object]:
     return payload
 
 
-def _load_manifest_nofollow(path: Path) -> dict[str, object]:
-    """Load and structurally validate a generation manifest without following links."""
-    path = Path(path)
+def _require_existing_lstat(path: Path, missing_error: str) -> None:
     try:
         path.lstat()
     except FileNotFoundError as exc:
-        raise ValueError(f"MANIFEST_MISSING:{path}") from exc
+        raise ValueError(missing_error) from exc
+
+
+def _load_manifest_nofollow(path: Path) -> dict[str, object]:
+    """Load and structurally validate a generation manifest without following links."""
+    path = Path(path)
+    _require_existing_lstat(path, f"MANIFEST_MISSING:{path}")
     with _open_readonly_binary_nofollow(path, "MANIFEST") as fh:
         raw = fh.read()
     return _parse_manifest_bytes(raw, path.name)
@@ -237,11 +241,11 @@ def _assert_no_wal_sidecars(database: Path) -> None:
 
 
 def _guarded_vector_size(vectors_path: Path) -> int:
-    try:
-        vectors_path.lstat()
-    except FileNotFoundError:
+    info = _lstat_optional(vectors_path, "VECTORS", "FILE")
+    if info is None:
         return 0
-    return _assert_regular_single_link(vectors_path, "VECTORS").st_size
+    _assert_regular_mode(info, vectors_path, "VECTORS")
+    return info.st_size
 
 
 def _read_provenance_record(
@@ -249,10 +253,7 @@ def _read_provenance_record(
 ) -> tuple[bytes, object]:
     _assert_no_symlink_dir(paths.root, "GENERATION_ROOT")
     _validate_provenance_dir_links(paths.root)
-    try:
-        record_path.lstat()
-    except FileNotFoundError as exc:
-        raise ValueError(missing_error) from exc
+    _require_existing_lstat(record_path, missing_error)
     with _open_readonly_binary_nofollow(record_path, code) as stream:
         raw = stream.read()
     try:
