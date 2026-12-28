@@ -72,7 +72,17 @@ def test_shared_generated_library_lifecycle(short_root):
                             denied = await client.call_tool("library_status", {"library_id": other})
                             assert denied.is_error
                             response = await client.call_tool("library_search", args)
-                            assert json.loads(response.content[0].text) == desktop
+                            mcp_result = json.loads(response.content[0].text)
+                            assert all("relative_path" in hit for hit in desktop["hits"])
+                            assert all("relative_path" not in hit for hit in mcp_result["hits"])
+                            expected_mcp = dict(
+                                desktop,
+                                hits=[
+                                    {k: v for k, v in hit.items() if k != "relative_path"}
+                                    for hit in desktop["hits"]
+                                ],
+                            )
+                            assert mcp_result == expected_mcp
                 asyncio.run(independent())
                 count = lambda: len((root / "video-calls").read_text().splitlines())
                 original_count = count()

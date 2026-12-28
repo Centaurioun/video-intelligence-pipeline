@@ -1485,6 +1485,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_library_search_path_gate.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_local_library_artifacts.py",
       "tier": "manual-qualification",
       "shard": null,

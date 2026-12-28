@@ -172,9 +172,15 @@ def test_search_norm_tolerance_atol_1e6(tmp_path):
         assert res["hits"][0]["window_fingerprint"] == "wf-1"
         assert res["hits"][1]["window_fingerprint"] == "wf-2"
         hit = res["hits"][0]
-        assert hit["relative_path"] == "b.mp4"
+        assert "relative_path" not in hit
         assert hit["source_sha256"] == "2" * 64
         assert hit["evidence_class"] == "MATCHED"
         assert hit["binding_eligible"] is True
         assert isinstance(hit["score"], float)
         assert hit["rank"] == 1
+
+        res_with_paths = pub.search(
+            tmp_path, "lib-1", None, TieClient(), "hello", top_k=2, include_relative_path=True
+        )
+        assert res_with_paths["hits"][0]["relative_path"] == "b.mp4"
+        assert res_with_paths["hits"][1]["relative_path"] == "a.mp4"

@@ -749,7 +749,20 @@ def _similarities(matrix, client, query):
     return np.clip((matrix @ text[0]) / (lengths * np.linalg.norm(text)), -1.0, 1.0)
 
 
-def _ranked_windows(identity, scores):
+def _validate_search_options(mode, include_relative_path):
+    if type(mode) is not str or mode not in ("MOMENT", "VIDEO"):
+        raise ValueError("LIBRARY_QUERY_INVALID")
+    if type(include_relative_path) is not bool:
+        raise ValueError("LIBRARY_QUERY_INVALID")
+
+
+def _hit_with_optional_path(hit, inv, include_relative_path):
+    if include_relative_path:
+        hit["relative_path"] = inv.get("relative_path", "")
+    return hit
+
+
+def _ranked_windows(identity, scores, *, include_relative_path: bool = False):
     inventory_by_occ = {m["occurrence_id"]: m for m in identity.declared_inventory}
     raw_hits = []
     for row in range(len(scores)):
@@ -761,7 +774,7 @@ def _ranked_windows(identity, scores):
             occ_id = binding["occurrence_id"]
             src_rev_id = binding["source_revision_id"]
             inv = inventory_by_occ.get(occ_id, {})
-            raw_hits.append({
+            hit = {
                 "score": score_val,
                 "generation_id": identity.video_generation_id,
                 "revision_id": identity.video_revision_id,
@@ -776,11 +789,11 @@ def _ranked_windows(identity, scores):
                 "timebase_den": window["timebase_den"],
                 "occurrence_id": occ_id,
                 "source_revision_id": src_rev_id,
-                "relative_path": inv.get("relative_path", ""),
                 "source_sha256": inv.get("source_sha256", ""),
                 "evidence_class": "MATCHED",
                 "binding_eligible": binding_eligible,
-            })
+            }
+            raw_hits.append(_hit_with_optional_path(hit, inv, include_relative_path))
     raw_hits.sort(key=lambda h: (
         -h["score"],
         h["window_fingerprint"],
@@ -797,17 +810,29 @@ def _select_hits(raw_hits, top_k, mode):
     return hits
 
 
-def search(index: Path, library_id: str, jobs, client, query: str, *, top_k: int, mode: str = "MOMENT"):
+def search(
+    index: Path,
+    library_id: str,
+    jobs,
+    client,
+    query: str,
+    *,
+    top_k: int,
+    mode: str = "MOMENT",
+    include_relative_path: bool = False,
+):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
 
     validate_library_query(query, top_k)
-    if type(mode) is not str or mode not in ("MOMENT", "VIDEO"):
-        raise ValueError("LIBRARY_QUERY_INVALID")
+    _validate_search_options(mode, include_relative_path)
     manifest, identity, record_token = _search_generation(index, library_id, jobs)
     _validate_search_profile(identity, client)
     matrix = _matrix(index, manifest, identity, record_token=record_token)
     scores = _similarities(matrix, client, query)
-    hits = _select_hits(_ranked_windows(identity, scores), top_k, mode)
+    raw_hits = _ranked_windows(
+        identity, scores, include_relative_path=include_relative_path
+    )
+    hits = _select_hits(raw_hits, top_k, mode)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"
     compatibility_sha256 = hashlib.sha256(

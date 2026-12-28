@@ -29,6 +29,10 @@ _OPTIONAL_FIELDS = {
 }
 
 
+def _allow_relative_path(scope) -> bool:
+    return scope is None or getattr(scope, "allow_relative_path", False) is True
+
+
 class LibraryManagement:
     operations = frozenset(_FIELDS) - {"library_playback"}
 
@@ -121,8 +125,15 @@ class LibraryManagement:
         if op == "library_search":
             if self.client is None:
                 return dict(status="UNAVAILABLE")
-            return dict(status="OK", **search(self.index, key, self.jobs, self.client,
-                                              args["query"], top_k=args.get("top_k", 10)))
+            return dict(status="OK", **search(
+                self.index,
+                key,
+                self.jobs,
+                self.client,
+                args["query"],
+                top_k=args.get("top_k", 10),
+                include_relative_path=_allow_relative_path(scope),
+            ))
         if op == "library_relink":
             with self.jobs.publication_guard(key):
                 latest = self.jobs.latest(key)
