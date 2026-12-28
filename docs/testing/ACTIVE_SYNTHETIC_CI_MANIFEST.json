@@ -155,6 +155,11 @@
       "shard": "persistent-local-index"
     },
     {
+      "test_path": "experiments/persistent_local_index/tests/test_search_session.py",
+      "tier": "linux-synthetic-media",
+      "shard": "persistent-local-index"
+    },
+    {
       "test_path": "experiments/persistent_local_index/tests/test_showinfo_time_text.py",
       "tier": "linux-synthetic-media",
       "shard": "persistent-local-index"
