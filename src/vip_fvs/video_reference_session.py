@@ -9,6 +9,8 @@ import secrets
 import time
 from typing import Callable, Mapping
 
+from ._retrieval_history import canonical_identity_matches
+
 
 MAX_CANDIDATE_RECORDS = 1024
 MAX_HISTORY_BYTES = 4 * 1024 * 1024
@@ -18,10 +20,11 @@ _IDENTITY_FIELDS = (
     "generation_id", "index_revision_id", "video_space_id",
     "profile_fingerprint", "window_fingerprint", "source_revision_id",
 )
+_OPTIONAL_VERIFY_IDENTITY_FIELDS = ("source_sha256", "occurrence_id")
 _SCALAR_FIELDS = frozenset({
     *_IDENTITY_FIELDS, "revision_id", "occurrence_id", "original_query", "rank",
     "score", "dense_score", "rrf_score", "query_modality", "reference_id",
-    "query_media_sha256", "source_sha256", "video_manifest_sha256",
+    "query_id", "query_media_sha256", "source_sha256", "video_manifest_sha256",
     "artifact_sha256", "receipt_sha256", "processor_receipt_sha256",
 })
 _SEQUENCE_FIELDS = frozenset({"occurrence_bindings", "ordered_frame_digests", "ordered_frame_pts"})
@@ -113,6 +116,8 @@ class VideoReferenceSessionHistory:
         # Canonical JSON list framing: opening and closing brackets.
         self._serialized_bytes = 2
         self._poisoned = False
+        self._closed = False
+        self._query_seq = 0
         self._ambiguous_fingerprints: set[str] = set()
 
     @property
@@ -120,22 +125,41 @@ class VideoReferenceSessionHistory:
         """Opaque server-generated instance key; adapters never expose it to requests."""
         return self._session_key
 
+    def clear(self) -> None:
+        """Deterministically clear all session-scoped retrieval records."""
+        self._records.clear()
+        self._ambiguous_fingerprints.clear()
+        self._serialized_bytes = 2
+
+    def close(self) -> None:
+        """Close the session and clear all retained history."""
+        self.clear()
+        self._closed = True
+
     def _active(self, session_key: str) -> bool:
+        if self._closed:
+            return False
         if self._clock() - self._created >= RETENTION_SECONDS:
-            self._records.clear()
-            self._ambiguous_fingerprints.clear()
-            self._serialized_bytes = 2
+            self.clear()
             self._poisoned = True
         return (type(session_key) is str and secrets.compare_digest(session_key, self._session_key)
                 and not self._poisoned)
 
+    def _next_query_id(self, result: Mapping[str, object]) -> str:
+        raw = result.get("query_id")
+        if isinstance(raw, str) and raw:
+            return raw
+        qp = result.get("query_provenance")
+        if isinstance(qp, Mapping) and isinstance(qp.get("query_id"), str) and qp["query_id"]:
+            return qp["query_id"]
+        self._query_seq += 1
+        return f"q-{self._query_seq}"
+
     def record_search(self, session_key: str, modality: str, result: Mapping[str, object]) -> None:
-        if not secrets.compare_digest(session_key if type(session_key) is str else "", self._session_key):
+        if self._closed or not secrets.compare_digest(session_key if type(session_key) is str else "", self._session_key):
             return
         if self._clock() - self._created >= RETENTION_SECONDS:
-            self._records.clear()
-            self._ambiguous_fingerprints.clear()
-            self._serialized_bytes = 2
+            self.clear()
             self._poisoned = True
             return
         if self._poisoned:
@@ -143,14 +167,15 @@ class VideoReferenceSessionHistory:
         if modality not in {"VIDEO_REFERENCE", "POINT", "TEXT_VIDEO"} or not isinstance(result, Mapping):
             return
         rows = _candidate_records(result, modality)
+        query_id = self._next_query_id(result)
+        for row in rows:
+            row["query_id"] = query_id
         encoded = [json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8") for row in rows]
         separators = len(rows) if self._records else max(0, len(rows) - 1)
         if (len(self._records) + len(rows) > MAX_CANDIDATE_RECORDS
                 or self._serialized_bytes + sum(map(len, encoded)) + separators > MAX_HISTORY_BYTES):
             self._poisoned = True
-            self._records.clear()
-            self._ambiguous_fingerprints.clear()
-            self._serialized_bytes = 2
+            self.clear()
             return
         for row, raw in zip(rows, encoded):
             self._serialized_bytes += len(raw) + (1 if self._records else 0)
@@ -158,27 +183,36 @@ class VideoReferenceSessionHistory:
             fingerprint = row.get("window_fingerprint")
             if isinstance(fingerprint, str):
                 prior = [r for r in self._records[:-1] if r.get("window_fingerprint") == fingerprint]
-                if prior:
-                    if any(any(r.get(k) != row.get(k) for k in _IDENTITY_FIELDS) or r.get("query_modality") != modality for r in prior):
-                        self._ambiguous_fingerprints.add(fingerprint)
-                    else:
-                        # Repeat retrieval itself is ambiguous: rank/query history cannot identify one event.
-                        self._ambiguous_fingerprints.add(fingerprint)
+                if prior and any(not canonical_identity_matches(r, row) for r in prior):
+                    self._ambiguous_fingerprints.add(fingerprint)
 
-    def resolve(self, session_key: str, candidate_identity: Mapping[str, object]) -> VideoReferenceLookup:
-        if not self._active(session_key):
-            return VideoReferenceLookup("NOT_OBSERVED")
-        if not isinstance(candidate_identity, Mapping):
+    def resolve(
+        self,
+        session_key: str,
+        candidate_identity: Mapping[str, object],
+        *,
+        query_id: str | None = None,
+    ) -> VideoReferenceLookup:
+        if not self._active(session_key) or not isinstance(candidate_identity, Mapping):
             return VideoReferenceLookup("NOT_OBSERVED")
         fp = candidate_identity.get("window_fingerprint")
         matches = [r for r in self._records if r.get("window_fingerprint") == fp and isinstance(fp, str)]
         if not matches:
             return VideoReferenceLookup("NOT_OBSERVED")
-        if fp in self._ambiguous_fingerprints or len(matches) != 1:
+        if fp in self._ambiguous_fingerprints:
             return VideoReferenceLookup("AMBIGUOUS")
-        record = matches[0]
+        if query_id is not None:
+            matches = [r for r in matches if r.get("query_id") == query_id]
+            if not matches:
+                return VideoReferenceLookup("NOT_OBSERVED")
+            if len(matches) != 1:
+                return VideoReferenceLookup("AMBIGUOUS")
+        record = matches[-1]
         if any(candidate_identity.get(k) != record.get(k) for k in _IDENTITY_FIELDS):
             return VideoReferenceLookup("NOT_OBSERVED")
+        for field in _OPTIONAL_VERIFY_IDENTITY_FIELDS:
+            if field in candidate_identity and field in record and candidate_identity.get(field) != record.get(field):
+                return VideoReferenceLookup("NOT_OBSERVED")
         return VideoReferenceLookup("MATCHED", copy.deepcopy(record))
 
     def resolver_projection(self, session_key: str) -> dict[str, dict[str, object]]:
@@ -192,10 +226,10 @@ class VideoReferenceSessionHistory:
             if isinstance(fp, str):
                 grouped.setdefault(fp, []).append(record)
         for fp, rows in grouped.items():
-            if fp in self._ambiguous_fingerprints or len(rows) != 1:
+            if fp in self._ambiguous_fingerprints:
                 projection[fp] = {"retrieval_history_status": "AMBIGUOUS"}
                 continue
-            row = rows[0]
+            row = rows[-1]
             bindings = row.get("occurrence_bindings")
             has_occurrence = (
                 isinstance(row.get("source_revision_id"), str)
@@ -217,6 +251,7 @@ class VideoReferenceSessionHistory:
                 "original_query": row.get("original_query"), "rank": row.get("rank"),
                 "score": row.get("score"), "dense_score": row.get("dense_score"),
                 "rrf_score": row.get("rrf_score"), "query_modality": row.get("query_modality"),
+                "query_id": row.get("query_id"),
                 "retrieval_history_status": "MATCHED",
             }
             projection[fp] = copy.deepcopy(projection[fp])
@@ -226,3 +261,6 @@ class VideoReferenceSessionHistory:
             if "processor_receipt" in row:
                 projection[fp]["processor_receipt"] = copy.deepcopy(row["processor_receipt"])
         return projection
+
+
+VideoReferenceSessionLedger = VideoReferenceSessionHistory

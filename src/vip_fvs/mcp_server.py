@@ -16,6 +16,11 @@ from mcp.server.stdio import stdio_server
 import mcp.types as types
 
 from .mcp_tools import build_product_handlers
+from ._personal_mcp_session import (
+    PersonalMcpSessionPolicy,
+    policy_error_payload,
+    validate_personal_mcp_policy,
+)
 
 # The pinned MCP SDK serializes the aliased JSON field as ``inputSchema`` but
 # exposes it as ``input_schema`` in Python. Keep the existing adapter's public
@@ -171,6 +176,40 @@ def _enabled_tool_specs(handlers: dict[str, Any]) -> tuple[types.Tool, ...]:
 _SUPPORTED_HISTORY_TRANSPORT = "single_peer_stdio"
 
 
+def _enforce_server_session_policy(
+    policy: PersonalMcpSessionPolicy | None,
+    name: str,
+    args_dict: dict[str, Any],
+) -> dict[str, object] | None:
+    if policy is None:
+        return None
+    if name in _PERSONAL_LIBRARY_TOOLS:
+        return validate_personal_mcp_policy(policy, name, args_dict)
+    if name == "inspect_visual_evidence" and args_dict.get("include_images") is True and not policy.allow_frame_bytes:
+        return policy_error_payload(name, "LIBRARY_UNAUTHORIZED")
+    return None
+
+
+def _clear_server_session_state(
+    active_handlers: dict[str, Any],
+    session_history: dict[str, dict[str, object]] | None,
+    video_reference_session_history: object | None,
+) -> None:
+    for handler in active_handlers.values():
+        discard = getattr(handler, "discard_session_history", None)
+        if callable(discard):
+            discard()
+    if isinstance(session_history, dict):
+        session_history.clear()
+    close_video = getattr(video_reference_session_history, "close", None)
+    if callable(close_video):
+        close_video()
+        return
+    clear_video = getattr(video_reference_session_history, "clear", None)
+    if callable(clear_video):
+        clear_video()
+
+
 def _make_server(
     handlers: dict[str, Any],
     *,
@@ -178,8 +217,13 @@ def _make_server(
     personal_local_search_session: object | None = None,
     personal_local_library_search_session: object | None = None,
     actual_pilot_retrieval_session: object | None = None,
+    session_policy: PersonalMcpSessionPolicy | None = None,
+    session_history: dict[str, dict[str, object]] | None = None,
+    video_reference_session_history: object | None = None,
 ) -> Server:
     """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
+    if session_policy is not None and not isinstance(session_policy, PersonalMcpSessionPolicy):
+        raise TypeError("PERSONAL_MCP_SESSION_POLICY_INVALID")
     active_handlers = dict(handlers)
     if session_transport != _SUPPORTED_HISTORY_TRANSPORT:
         active_handlers.pop("search_by_video", None)
@@ -206,6 +250,9 @@ def _make_server(
                 content=_json_result({"status": "ERROR", "error_code": "MCP_ARGUMENTS_INVALID"}),
                 isError=True,
             )
+        denied = _enforce_server_session_policy(session_policy, name, args_dict)
+        if denied is not None:
+            return types.CallToolResult(content=_json_result(denied), isError=True)
         async with discovery_lock:
             handler = active_handlers[name]
             discard = getattr(handler, "discard_session_history", None)
@@ -225,6 +272,9 @@ def _make_server(
         try:
             yield None
         finally:
+            _clear_server_session_state(
+                active_handlers, session_history, video_reference_session_history,
+            )
             close = getattr(personal_local_search_session, "close", None)
             if callable(close):
                 close()
@@ -259,6 +309,7 @@ def _unexpected_error_result() -> tuple[list[types.TextContent], bool]:
 
 _PERSONAL_MCP_ERROR_CODES_FALLBACK = frozenset({
     "LIBRARY_SCOPE_DENIED",
+    "LIBRARY_UNAUTHORIZED",
     "LIBRARY_NOT_FOUND",
     "LIBRARY_QUERY_INVALID",
     "LIBRARY_QUERY_TOO_LONG",
@@ -497,6 +548,7 @@ def _build_server(
     from .video_reference_session import VideoReferenceSessionHistory
 
     video_session_history = VideoReferenceSessionHistory()
+    session_history: dict[str, dict[str, object]] = {}
     handlers = build_product_handlers(
         video_config=video_config,
         hybrid_runtime=hybrid_runtime,
@@ -514,7 +566,7 @@ def _build_server(
         visual_rag_config=getattr(args, "visual_rag_config_json", None),
         image_reference_config=getattr(args, "image_reference_config_json", None),
         active_generation_spec=active_generation_spec,
-        session_history={},
+        session_history=session_history,
         video_reference_context=resolved_video_reference_context,
         video_reference_session_history=video_session_history,
         local_v2_session=local_v2_session,
@@ -531,6 +583,8 @@ def _build_server(
         personal_local_search_session=personal_local_search_session,
         personal_local_library_search_session=personal_local_library_search_session,
         actual_pilot_retrieval_session=actual_pilot_retrieval_session,
+        session_history=session_history,
+        video_reference_session_history=video_session_history,
     )
 
 

@@ -27,6 +27,11 @@ from .personal_library_indexing import (
 from .personal_library_publication import current_record_token, reopen, publish
 from .personal_model_client import PersonalModelExecutionError
 from .personal_production import prepare_library, production_release
+from ._personal_mcp_session import (
+    PersonalMcpSessionPolicy,
+    apply_personal_mcp_disclosure,
+    validate_personal_mcp_policy,
+)
 
 
 def _is_synthetic_identity(identity: object) -> bool:
@@ -1038,7 +1043,7 @@ def reconcile_interrupted_execution(
                 store.close()
 
 
-def run_surface(mode, state, config, allowed):
+def run_surface(mode, state, config, allowed, *, session_policy=None):
     import asyncio
     import subprocess
     import sys
@@ -1114,22 +1119,33 @@ def run_surface(mode, state, config, allowed):
                     if first_error is not None:
                         raise first_error
             elif mode == "mcp":
-                _run_personal_mcp_surface(state, client, allowed, service)
+                _run_personal_mcp_surface(
+                    state, client, allowed, service, session_policy=session_policy,
+                )
         finally:
             client.close()
             jobs.close()
             registry.close()
 
 
-def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
+def _invoke_personal_mcp_operation(
+    state, client, allowed, operation, args, *, session_policy=None,
+):
     from .personal_library_registry import PersonalLibraryRegistry
 
+    denied = validate_personal_mcp_policy(session_policy, operation, args)
+    if denied is not None:
+        return denied
+    if operation == "library_list" and not session_policy.has_any_library_access():
+        return {"status": "OK", "libraries": []}
     db = PersonalLibraryRegistry(state / "registry")
     store = JobStore(state / "jobs")
     try:
         view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
-        ids = [item.library_id for item in db.libraries() if view.restore(item)]
-        return view.mcp_handlers(ids)[operation](**args)
+        restored = [item.library_id for item in db.libraries() if view.restore(item)]
+        ids = list(session_policy.filter_library_ids(restored))
+        result = view.mcp_handlers(ids)[operation](**args)
+        return apply_personal_mcp_disclosure(session_policy, operation, result)
     except (ValueError, KeyError) as exc:
         return _personal_mcp_error_response(operation, exc)
     finally:
@@ -1137,21 +1153,32 @@ def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
         db.close()
 
 
-def _run_personal_mcp_surface(state, client, allowed, service) -> None:
+def _run_personal_mcp_surface(
+    state, client, allowed, service, *, session_policy=None,
+) -> None:
     import asyncio
     from .mcp_server import _make_server, _serve
 
+    policy = (
+        session_policy
+        if session_policy is not None
+        else PersonalMcpSessionPolicy(session_id=f"mcp-{uuid.uuid4().hex}")
+    )
+
     def dynamic(operation):
         def invoke(**args):
-            return _invoke_personal_mcp_operation(state, client, allowed, operation, args)
+            return _invoke_personal_mcp_operation(
+                state, client, allowed, operation, args, session_policy=policy,
+            )
         return invoke
 
     handlers = {op: dynamic(op) for op in service.mcp_handlers([])}
-    asyncio.run(_serve(_make_server(handlers)))
+    asyncio.run(_serve(_make_server(handlers, session_policy=policy)))
 
 
 _PERSONAL_MCP_ERROR_CODES = frozenset({
     "LIBRARY_SCOPE_DENIED",
+    "LIBRARY_UNAUTHORIZED",
     "LIBRARY_NOT_FOUND",
     "LIBRARY_QUERY_INVALID",
     "LIBRARY_QUERY_TOO_LONG",

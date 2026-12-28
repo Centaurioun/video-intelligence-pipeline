@@ -1054,9 +1054,13 @@ def _record_session_retrieval_hits(
     point_generation_id: str | None = None,
     point_semantic_space_id: str | None = None,
 ) -> None:
+    import uuid
+
     status = response.get("status")
     if status in {"ERROR", "UNAVAILABLE", "NO_MATCH", "ABSTAIN"}:
         return
+    raw_query_id = response.get("query_id")
+    query_id = raw_query_id if isinstance(raw_query_id, str) and raw_query_id else f"q-{uuid.uuid4().hex[:16]}"
     for idx, cand in enumerate(response.get("candidates", ()), start=1):
         if not isinstance(cand, Mapping):
             continue
@@ -1073,6 +1077,7 @@ def _record_session_retrieval_hits(
         if rrf_score is None:
             rrf_score = cand.get("score")
         _store_session_retrieval_history(session_history, key, {
+            "query_id": query_id,
             "generation_id": cand.get("generation_id") or point_generation_id,
             "semantic_space_id": cand.get("semantic_space_id") or point_semantic_space_id,
             "point_key": key,
@@ -1099,11 +1104,13 @@ def _record_session_retrieval_hits(
         occ_bindings = hit.get("occurrence_bindings", ())
         first_occ = occ_bindings[0] if isinstance(occ_bindings, (list, tuple)) and occ_bindings and isinstance(occ_bindings[0], Mapping) else {}
         _store_session_retrieval_history(session_history, key, {
+            "query_id": query_id,
             "generation_id": hit.get("generation_id"),
             "index_revision_id": hit.get("revision_id"),
             "video_space_id": hit.get("video_space_id"),
             "profile_fingerprint": hit.get("profile_fingerprint"),
             "window_fingerprint": key,
+            "source_sha256": hit.get("source_sha256"),
             "source_revision_id": hit.get("source_revision_id") or first_occ.get("source_revision_id"),
             "occurrence_id": hit.get("occurrence_id") or first_occ.get("occurrence_id"),
             "occurrence_bindings": occ_bindings,
@@ -1122,15 +1129,10 @@ def _store_session_retrieval_history(
     key: str,
     record: dict[str, object],
 ) -> None:
-    """Keep one unambiguous provenance row per identity; conflicts permanently abstain."""
-    current = session_history.get(key)
-    if current is None:
-        session_history[key] = record
-        return
-    if current.get("retrieval_history_status") == "AMBIGUOUS":
-        return
-    if current != record:
-        session_history[key] = {"retrieval_history_status": "AMBIGUOUS"}
+    """Preserve benign repeat retrievals; abstain permanently on canonical identity conflict."""
+    from ._retrieval_history import merge_session_history_record
+
+    session_history[key] = merge_session_history_record(session_history.get(key), record)
 
 
 __all__ = [
