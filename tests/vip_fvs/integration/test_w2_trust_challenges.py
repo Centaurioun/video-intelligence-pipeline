@@ -584,11 +584,13 @@ def test_w2_r11_to_r13_cli_hybrid_and_dense_compat_and_startup_trust(monkeypatch
     bound_manifest_digest = hashlib.sha256(_canonical_manifest_bytes(bound_manifest_body)).hexdigest()
     bound_manifest_body["manifest_digest"] = bound_manifest_digest
     bound_manifest = MultiSourceManifest(bound_entries, bound_manifest_digest)
-    from vip_fvs.multi_source_index import _manifest_binding, _persist_manifest_binding
+    from vip_fvs.multi_source_index import _bind_completed_manifest
 
-    _persist_manifest_binding(
+    _bind_completed_manifest(
+        bound_manifest,
         context.index_root,
-        _manifest_binding(bound_manifest, scope.generation_id, scope.semantic_space_id),
+        scope.generation_id,
+        scope.semantic_space_id,
     )
     context = replace(context, manifest=bound_manifest)
 
