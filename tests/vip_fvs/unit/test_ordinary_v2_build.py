@@ -1897,58 +1897,34 @@ def test_startup_config_validator_preserves_fail_closed_precedence():
 
     def load_mutated(payload):
         raw = canonical_bytes(payload)
-        return load_ordinary_v2_build_startup_config(
-            raw, expected_config_sha256=hashlib.sha256(raw).hexdigest(),
-        )
+        return load_ordinary_v2_build_startup_config(raw, expected_config_sha256=hashlib.sha256(raw).hexdigest())
 
-    # 1. Digest mismatch fails before JSON decoding or schema validation.
     with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_STARTUP_CONFIG_DIGEST_MISMATCH"):
         load_ordinary_v2_build_startup_config(b"not-json", expected_config_sha256="0" * 64)
-
-    # 2. Noncanonical JSON fails before field-closure validation.
     noncanonical = json.dumps({"extra": 1}, indent=2).encode("utf-8")
     with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_STARTUP_CONFIG_NONCANONICAL"):
-        load_ordinary_v2_build_startup_config(
-            noncanonical, expected_config_sha256=hashlib.sha256(noncanonical).hexdigest(),
-        )
+        load_ordinary_v2_build_startup_config(noncanonical, expected_config_sha256=hashlib.sha256(noncanonical).hexdigest())
 
-    # 3. Section closure fails before unsafe path and cross-binding checks.
-    bad = copy.deepcopy(base)
-    bad["build_release"]["unexpected"] = True
-    bad["build_release"]["path"] = "relative/path"
-    bad["output"]["reservation_root"] = "/tmp/wrong-root"
-    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_STARTUP_CONFIG_FIELDS_ARE_NOT_CLOSED"):
-        load_mutated(bad)
-
-    # 4. Unsafe path in build_release fails before digest/text in later sections and cross-binding checks.
-    bad = copy.deepcopy(base)
-    bad["build_release"]["path"] = "/tmp/../escape"
-    bad["build_trust"]["config_sha256"] = "not-hex"
-    bad["output"]["reservation_root"] = "/tmp/wrong-root"
-    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_STARTUP_CONFIG_PATH_IS_UNSAFE"):
-        load_mutated(bad)
-
-    # 5. Invalid digest fails before invalid text and cross-binding checks.
-    bad = copy.deepcopy(base)
-    bad["build_release"]["sha256"] = "not-hex"
-    bad["build_trust"]["issuer_id"] = ""
-    bad["output"]["reservation_root"] = "/tmp/wrong-root"
-    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_STARTUP_CONFIG_DIGEST_INVALID"):
-        load_mutated(bad)
-
-    # 6. Cross-binding mismatch fails before reservation root and implementation identity checks.
-    bad = copy.deepcopy(base)
-    bad["output"]["index_root"] = "/tmp/other-index"
-    bad["output"]["reservation_root"] = "/tmp/wrong-root"
-    bad["application"]["implementation_digests"]["../escape.py"] = "bad"
-    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_STARTUP_CONFIG_EXPECTATION_CROSS_BINDING_MISMATCH"):
-        load_mutated(bad)
-
-    # 7. Reservation root mismatch fails closed once cross-bindings match.
-    bad = copy.deepcopy(base)
-    bad["output"]["reservation_root"] = "/tmp/wrong-root"
-    with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_STARTUP_CONFIG_RESERVATION_ROOT_MISMATCH"):
-        load_mutated(bad)
+    cases = [
+        ([("build_release", "unexpected", True), ("build_release", "path", "relative/path"), ("output", "reservation_root", "/tmp/wrong-root")],
+         "BUILD_STARTUP_CONFIG_FIELDS_ARE_NOT_CLOSED"),
+        ([("build_release", "path", "/tmp/../escape"), ("build_trust", "config_sha256", "not-hex"), ("output", "reservation_root", "/tmp/wrong-root")],
+         "BUILD_STARTUP_CONFIG_PATH_IS_UNSAFE"),
+        ([("build_release", "sha256", "not-hex"), ("build_trust", "issuer_id", ""), ("output", "reservation_root", "/tmp/wrong-root")],
+         "BUILD_STARTUP_CONFIG_DIGEST_INVALID"),
+        ([("output", "index_root", "/tmp/other-index"), ("output", "reservation_root", "/tmp/wrong-root")],
+         "BUILD_STARTUP_CONFIG_EXPECTATION_CROSS_BINDING_MISMATCH"),
+        ([("output", "reservation_root", "/tmp/wrong-root")],
+         "BUILD_STARTUP_CONFIG_RESERVATION_ROOT_MISMATCH"),
+    ]
+    for mutations, expected_error in cases:
+        bad = copy.deepcopy(base)
+        for section, key, val in mutations:
+            bad[section][key] = val
+        if expected_error == "BUILD_STARTUP_CONFIG_EXPECTATION_CROSS_BINDING_MISMATCH":
+            bad["application"]["implementation_digests"]["../escape.py"] = "bad"
+        with pytest.raises(OrdinaryV2BuildDenied, match=expected_error):
+            load_mutated(bad)
 
 
 def test_current_runtime_identity_preserves_unavailable_and_record_before_identity_ordering(tmp_path):
@@ -1965,67 +1941,37 @@ def test_current_runtime_identity_preserves_unavailable_and_record_before_identi
         def __getattr__(self, name):
             raise AssertionError(f"identity attribute {name!r} accessed before record validation")
 
-    # Missing runtime config fails closed as UNAVAILABLE.
     with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_CURRENT_RUNTIME_IDENTITY_UNAVAILABLE"):
         _verify_current_build_runtime_identity({}, _ExplodingIdentity(), tmp_path)
 
-    # Create a valid synthetic runtime config and lock file under tmp_path.
     lock_file = tmp_path / "runtime.lock"
     lock_file.write_bytes(b"pinned-lock-bytes\n")
     lock_sha = hashlib.sha256(lock_file.read_bytes()).hexdigest()
     runtime_cfg = tmp_path / "config/runtime/eg2-mps-py313-darwin-arm64-v2.json"
     runtime_cfg.parent.mkdir(parents=True)
-    runtime_cfg.write_text(json.dumps({
-        "runtime": {"id": "eg2-test-runtime", "lock_path": "runtime.lock", "lock_sha256": lock_sha},
-    }))
+    runtime_cfg.write_text(json.dumps({"runtime": {"id": "eg2-test-runtime", "lock_path": "runtime.lock", "lock_sha256": lock_sha}}))
 
     executable = Path(sys.executable).absolute()
     observed_record = {
-        "lexical_interpreter": str(executable),
-        "environment_prefix": str(Path(sys.prefix).resolve()),
-        "python_version": sys.version.split()[0],
-        "platform": f"{platform.system().lower()}-{platform.machine().lower()}",
+        "lexical_interpreter": str(executable), "environment_prefix": str(Path(sys.prefix).resolve()),
+        "python_version": sys.version.split()[0], "platform": f"{platform.system().lower()}-{platform.machine().lower()}",
     }
-
-    # Record mismatch must fail before accessing any identity attributes.
     with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_CURRENT_RUNTIME_IDENTITY_MISMATCH"):
-        _verify_current_build_runtime_identity(
-            {**observed_record, "platform": "wrong-platform"}, _ExplodingIdentity(), tmp_path,
-        )
+        _verify_current_build_runtime_identity({**observed_record, "platform": "wrong-platform"}, _ExplodingIdentity(), tmp_path)
 
-    interpreter_sha = hashlib.sha256(executable.read_bytes()).hexdigest()
-    packages = {
-        dist.metadata.get("Name").lower().replace("_", "-"): dist.version
-        for dist in importlib.metadata.distributions()
-        if dist.metadata.get("Name")
-    }
-    package_sha = hashlib.sha256(json.dumps(
-        packages, sort_keys=True, separators=(",", ":"), ensure_ascii=True,
-    ).encode()).hexdigest()
-    matching_identity = SimpleNamespace(
-        lexical_interpreter_sha256=interpreter_sha,
-        runtime_identity="eg2-test-runtime",
-        runtime_lock_sha256=lock_sha,
-        package_set_sha256=package_sha,
+    packages = {d.metadata.get("Name").lower().replace("_", "-"): d.version for d in importlib.metadata.distributions() if d.metadata.get("Name")}
+    package_sha = hashlib.sha256(json.dumps(packages, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
+    matching = SimpleNamespace(
+        lexical_interpreter_sha256=hashlib.sha256(executable.read_bytes()).hexdigest(),
+        runtime_identity="eg2-test-runtime", runtime_lock_sha256=lock_sha, package_set_sha256=package_sha,
     )
-    _verify_current_build_runtime_identity(observed_record, matching_identity, tmp_path)
-
-    # Identity digest mismatch fails closed once record checks pass.
+    _verify_current_build_runtime_identity(observed_record, matching, tmp_path)
     with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_CURRENT_RUNTIME_IDENTITY_MISMATCH"):
-        _verify_current_build_runtime_identity(
-            observed_record,
-            SimpleNamespace(**{**matching_identity.__dict__, "package_set_sha256": "0" * 64}),
-            tmp_path,
-        )
+        _verify_current_build_runtime_identity(observed_record, SimpleNamespace(**{**matching.__dict__, "package_set_sha256": "0" * 64}), tmp_path)
 
 
-def test_operational_completion_validation_preserves_accounting_before_resource_ceiling_order():
-    from types import SimpleNamespace
-    from vip_fvs.ordinary_v2_build import (
-        OrdinaryV2BuildCompletionEvidence, OrdinaryV2BuildDenied, _validate_operational_completion_evidence,
-    )
-
-    record = {
+def _sample_operational_evidence_record():
+    return {
         "schema_id": "vip07.ordinary-v2-build-evidence.v1", "classification": "OPERATIONAL",
         "release_sha256": "a" * 64, "source_rights_sha256": "b" * 64,
         "source_rights_trust_config_sha256": "c" * 64, "source_rights_trust_status_sha256": "d" * 64,
@@ -2049,13 +1995,20 @@ def test_operational_completion_validation_preserves_accounting_before_resource_
         "terminal_disposition": "SUCCEEDED", "output_root": "/tmp/index", "generation_id": "generation-1",
         "revision_id": "revision-1", "output_inventory_sha256": "3" * 64, "seal_raw_sha256": "4" * 64,
     }
+
+
+def test_operational_completion_validation_preserves_accounting_before_resource_ceiling_order():
+    from types import SimpleNamespace
+    from vip_fvs.ordinary_v2_build import (
+        OrdinaryV2BuildCompletionEvidence, OrdinaryV2BuildDenied, _validate_operational_completion_evidence,
+    )
+
+    record = _sample_operational_evidence_record()
     scope = SimpleNamespace(
         window_fingerprints=("6" * 64,), prepared_frame_ids=("frame-1",), max_model_loads=1,
         max_encoded_inputs=1, max_wall_clock_seconds=60, max_rss_bytes=1000,
         max_mps_driver_bytes=2000, max_temp_bytes=4000,
     )
-
-    # from_mapping: digest errors fail before text errors, resource observation before ceiling errors.
     with pytest.raises(ValueError, match="digest is invalid: release_sha256"):
         OrdinaryV2BuildCompletionEvidence.from_mapping({**record, "release_sha256": "bad", "source_id": ""})
     with pytest.raises(ValueError, match="resource observation is invalid"):
@@ -2064,21 +2017,15 @@ def test_operational_completion_validation_preserves_accounting_before_resource_
             "resource_observations": {"rss_bytes": -1, "mps_driver_bytes": 0, "temp_bytes": 0},
             "resource_ceilings": {"max_model_loads": 0},
         })
-
-    # Accounting mismatch must fail before resource ceiling checks.
     both_bad = OrdinaryV2BuildCompletionEvidence.from_mapping({
-        **record,
-        "encoded_input_count": 2,
+        **record, "encoded_input_count": 2,
         "resource_observations": {"rss_bytes": 9999, "mps_driver_bytes": 200, "temp_bytes": 300},
     })
     with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_COMPLETION_ACCOUNTING_MISMATCH"):
         _validate_operational_completion_evidence(both_bad, scope=scope)
-
-    # Over-ceiling observations fail closed for each tracked resource dimension.
     for key, value in (("rss_bytes", 1001), ("mps_driver_bytes", 2001), ("temp_bytes", 4001)):
         over_budget = OrdinaryV2BuildCompletionEvidence.from_mapping({
-            **record,
-            "resource_observations": {**record["resource_observations"], key: value},
+            **record, "resource_observations": {**record["resource_observations"], key: value},
         })
         with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_COMPLETION_RESOURCE_OBSERVATION_INVALID"):
             _validate_operational_completion_evidence(over_budget, scope=scope)
@@ -2121,18 +2068,15 @@ def test_build_helper_and_operation_budget_deadlines_clip_and_fail_closed():
         expired_tracker.sample()
 
 
-def test_staging_state_rollback_and_pending_cleanup_enforce_inode_ownership(tmp_path):
+def test_staging_state_pending_cleanup_enforces_inode_ownership(tmp_path):
     import os
-    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _StagingState
+    from vip_fvs.ordinary_v2_build import _StagingState
 
     output_root = tmp_path / "revision"
     output_root.mkdir()
+    evidence = output_root / "ordinary-build-evidence.json"
 
-    # 1. Uncommitted staging file is unlinked and fd closed on cleanup.
-    state = _StagingState(
-        evidence_path=output_root / "ordinary-build-evidence.json",
-        pending_path=tmp_path / ".pending-1",
-    )
+    state = _StagingState(evidence_path=evidence, pending_path=tmp_path / ".pending-1")
     state.stage(b'{"ok":true}')
     staged_fd = state.fd
     assert state.pending_path.exists()
@@ -2141,35 +2085,31 @@ def test_staging_state_rollback_and_pending_cleanup_enforce_inode_ownership(tmp_
     with pytest.raises(OSError):
         os.fstat(staged_fd)
 
-    # 2. Committed staging state preserves pending path and still closes fd.
-    committed = _StagingState(
-        evidence_path=output_root / "ordinary-build-evidence.json",
-        pending_path=tmp_path / ".pending-2",
-    )
+    committed = _StagingState(evidence_path=evidence, pending_path=tmp_path / ".pending-2")
     committed.stage(b'{"committed":true}')
-    committed_fd = committed.fd
-    committed.committed = True
+    committed_fd, committed.committed = committed.fd, True
     committed.cleanup_pending(tmp_path)
     assert committed.pending_path.exists()
     with pytest.raises(OSError):
         os.fstat(committed_fd)
 
-    # 3. Swapped-inode pending file is NOT unlinked by cleanup, while fd is closed.
-    swapped = _StagingState(
-        evidence_path=output_root / "ordinary-build-evidence.json",
-        pending_path=tmp_path / ".pending-3",
-    )
+    swapped = _StagingState(evidence_path=evidence, pending_path=tmp_path / ".pending-3")
     swapped.stage(b'{"original":true}')
     swapped.pending_path.unlink()
     swapped.pending_path.write_bytes(b'{"replacement":true}')
     swapped.cleanup_pending(tmp_path)
     assert swapped.pending_path.read_bytes() == b'{"replacement":true}'
 
-    # 4. Rollback unlinks only when evidence_path matches staged inode; swapped inode is terminal uncertain.
-    rb_ok = _StagingState(
-        evidence_path=output_root / "ordinary-build-evidence.json",
-        pending_path=tmp_path / ".pending-4",
-    )
+
+def test_staging_state_rollback_enforces_inode_ownership(tmp_path):
+    import os
+    from vip_fvs.ordinary_v2_build import OrdinaryV2BuildDenied, _StagingState
+
+    output_root = tmp_path / "revision"
+    output_root.mkdir()
+    evidence = output_root / "ordinary-build-evidence.json"
+
+    rb_ok = _StagingState(evidence_path=evidence, pending_path=tmp_path / ".pending-4")
     rb_ok.stage(b'{"rollback":true}')
     os.link(rb_ok.pending_path, rb_ok.evidence_path)
     rb_ok.publication_link_attempted = True
@@ -2177,10 +2117,7 @@ def test_staging_state_rollback_and_pending_cleanup_enforce_inode_ownership(tmp_
     assert not rb_ok.evidence_path.exists()
     rb_ok.cleanup_pending(tmp_path)
 
-    rb_swapped = _StagingState(
-        evidence_path=output_root / "ordinary-build-evidence.json",
-        pending_path=tmp_path / ".pending-5",
-    )
+    rb_swapped = _StagingState(evidence_path=evidence, pending_path=tmp_path / ".pending-5")
     rb_swapped.stage(b'{"mine":true}')
     rb_swapped.evidence_path.write_bytes(b'{"other":true}')
     rb_swapped.publication_link_attempted = True
