@@ -294,13 +294,7 @@ def build_fake_profile_runtime(profile):
     )
 
 
-def embed_images(
-    session: Any, image_paths: Sequence[Path | str], *, batch_size: int = 8
-) -> np.ndarray:
-    """Embed images in batches, preserving input row order, L2-normalized."""
-    if hasattr(session, "encode_image_paths") and getattr(session, "authentic", False):
-        return session.encode_image_paths(image_paths, batch_size=batch_size)
-
+def _validated_image_paths(image_paths, batch_size: int) -> list[Path]:
     paths = [Path(p) for p in image_paths]
     if not paths:
         raise ValueError("NO_IMAGES")
@@ -309,24 +303,39 @@ def embed_images(
     for path in paths:
         if not path.is_file():
             raise ValueError(f"IMAGE_MISSING:{path}")
+    return paths
 
-    import torch
+
+def _embed_image_batch(session, chunk):
     from PIL import Image
+
+    images = []
+    for path in chunk:
+        with Image.open(path) as handle:
+            images.append(handle.convert("RGB"))
+    inputs = session.adapter.processor(images=images, return_tensors="pt")
+    output = session.adapter.model.get_image_features(
+        **_to_device(inputs, session.device)
+    )
+    _synchronize(session.device)
+    return _pooled_rows(output)
+
+
+def embed_images(
+    session: Any, image_paths: Sequence[Path | str], *, batch_size: int = 8
+) -> np.ndarray:
+    """Embed images in batches, preserving input row order, L2-normalized."""
+    if hasattr(session, "encode_image_paths") and getattr(session, "authentic", False):
+        return session.encode_image_paths(image_paths, batch_size=batch_size)
+
+    paths = _validated_image_paths(image_paths, batch_size)
+    import torch
 
     rows: list[np.ndarray] = []
     with torch.inference_mode():
         for start in range(0, len(paths), batch_size):
             chunk = paths[start:start + batch_size]
-            images = []
-            for path in chunk:
-                with Image.open(path) as handle:
-                    images.append(handle.convert("RGB"))
-            inputs = session.adapter.processor(images=images, return_tensors="pt")
-            output = session.adapter.model.get_image_features(
-                **_to_device(inputs, session.device)
-            )
-            _synchronize(session.device)
-            rows.append(_pooled_rows(output))
+            rows.append(_embed_image_batch(session, chunk))
     stacked = np.concatenate(rows, axis=0) if rows else np.zeros((0, session.dimension), np.float32)
     if stacked.shape[0] != len(paths):
         raise ValueError(f"IMAGE_EMBED_ROW_MISMATCH:{stacked.shape[0]}!={len(paths)}")
