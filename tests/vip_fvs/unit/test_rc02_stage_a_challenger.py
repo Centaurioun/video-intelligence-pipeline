@@ -52,6 +52,7 @@ from vip_fvs.personal_model_client import (
 )
 from vip_fvs.personal_model_controller import PersonalModelController
 from vip_fvs.personal_preview_adapter import PersonalPreviewService
+from tests.vip_fvs.tool_paths import require_ffmpeg_tools
 from vip_fvs.personal_production import prepare_library, production_release
 
 _VALID_ERROR_CODE_RE = re.compile(r"^[A-Z0-9_]{1,64}$")
@@ -70,10 +71,7 @@ def _bridge_call(server: BridgeServer, operation: str, arguments: dict) -> dict:
 
 
 def _build_sealed_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
-    ffmpeg = shutil.which("ffmpeg")
-    ffprobe = shutil.which("ffprobe")
-    if ffmpeg is None or ffprobe is None:
-        pytest.skip("ffmpeg/ffprobe not available")
+    ffmpeg, ffprobe = require_ffmpeg_tools("ffmpeg/ffprobe not available")
     monkeypatch.setenv("VIP_FFMPEG", ffmpeg)
     monkeypatch.setenv("VIP_FFPROBE", ffprobe)
 
@@ -302,10 +300,7 @@ def test_a5_prepare_library_with_preview_sink_populates_preview_cache(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A5: prepare_library(..., preview_sink=service.make_sink(...)) must succeed and cache PreviewRecords."""
-    ffmpeg = shutil.which("ffmpeg")
-    ffprobe = shutil.which("ffprobe")
-    if ffmpeg is None or ffprobe is None:
-        pytest.skip("ffmpeg/ffprobe not available")
+    ffmpeg, ffprobe = require_ffmpeg_tools("ffmpeg/ffprobe not available")
     monkeypatch.setenv("VIP_FFMPEG", ffmpeg)
     monkeypatch.setenv("VIP_FFPROBE", ffprobe)
 
@@ -597,10 +592,7 @@ def test_delivery_process_binds_previews_and_discards_on_failure(
     from vip_fvs.media_presentation_contracts import MediaSample, MediaScope
     import vip_fvs.personal_delivery as delivery_mod
 
-    ffmpeg = shutil.which("ffmpeg")
-    ffprobe = shutil.which("ffprobe")
-    if ffmpeg is None or ffprobe is None:
-        pytest.skip("ffmpeg/ffprobe not available")
+    ffmpeg, ffprobe = require_ffmpeg_tools("ffmpeg/ffprobe not available")
     monkeypatch.setenv("VIP_FFMPEG", ffmpeg)
     monkeypatch.setenv("VIP_FFPROBE", ffprobe)
 

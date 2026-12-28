@@ -7,13 +7,71 @@ description: >-
 runs:
   using: composite
   steps:
+    - name: Probe FFmpeg availability and runner OS metadata
+      id: probe
+      shell: bash
+      run: |
+        set -euo pipefail
+        if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
+          present="true"
+        else
+          present="false"
+        fi
+        echo "present=${present}" >> "$GITHUB_OUTPUT"
+        os_id="unknown"
+        os_version="unknown"
+        if test -r /etc/os-release; then
+          # shellcheck disable=SC1091
+          source /etc/os-release
+          os_id="${ID:-unknown}"
+          os_version="${VERSION_ID:-unknown}"
+        fi
+        arch="$(dpkg --print-architecture)"
+        echo "cache_key=ensure-ffmpeg-apt-${os_id}-${os_version}-${arch}-v1" >> "$GITHUB_OUTPUT"
+        if test "${present}" != "true"; then
+          sudo mkdir -p /var/cache/apt/archives
+          sudo rm -rf /var/cache/apt/archives/lock /var/cache/apt/archives/partial
+          sudo chown -R "$(id -u):$(id -g)" /var/cache/apt/archives
+        fi
+
+    - name: Cache apt archives for FFmpeg
+      if: steps.probe.outputs.present != 'true'
+      uses: actions/cache@v4
+      with:
+        path: /var/cache/apt/archives
+        key: ${{ steps.probe.outputs.cache_key }}
+
     - name: Verify or install FFmpeg and FFprobe
       shell: bash
       run: |
         set -euo pipefail
+        apt_opts=(
+          -o Acquire::Retries=3
+          -o Acquire::http::Timeout=30
+          -o Acquire::https::Timeout=30
+          -o Acquire::ForceIPv4=true
+          -o APT::Keep-Downloaded-Packages=true
+        )
+        install_ffmpeg() {
+          timeout 120 sudo apt-get update "${apt_opts[@]}"
+          timeout 300 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ffmpeg --no-install-recommends "${apt_opts[@]}"
+        }
+        switch_to_primary_ubuntu_mirror() {
+          echo "Default apt mirror stalled or failed; switching to primary archive.ubuntu.com mirror." >&2
+          local src
+          for src in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if test -r "$src"; then
+              sudo sed -E -i 's|https?://[^/[:space:]]+\.archive\.ubuntu\.com/ubuntu|http://archive.ubuntu.com/ubuntu|g' "$src"
+            fi
+          done
+        }
         if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ffmpeg
+          if ! install_ffmpeg; then
+            switch_to_primary_ubuntu_mirror
+            install_ffmpeg
+          fi
+          sudo rm -rf /var/cache/apt/archives/lock /var/cache/apt/archives/partial
+          sudo chown -R "$(id -u):$(id -g)" /var/cache/apt/archives
         fi
         if ! command -v ffmpeg >/dev/null 2>&1; then
           echo "ERROR: ffmpeg is unavailable after provisioning." >&2

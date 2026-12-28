@@ -14,6 +14,8 @@ ACTION_PATH = ROOT / ".github/actions/ensure-ffmpeg/action.yml"
 VIP_WORKFLOW_PATH = ROOT / ".github/workflows/vip-mega-goal-synthetic.yml"
 GATE0_WORKFLOW_PATH = ROOT / ".github/workflows/gate0-broad-synthetic-regressions.yml"
 ACTIVE_SYNTHETIC_WORKFLOW_PATH = ROOT / ".github/workflows/active-synthetic-regressions.yml"
+SMOKE_WORKFLOW_PATH = ROOT / ".github/workflows/python-synthetic-smoke.yml"
+MANIFEST_PATH = ROOT / "docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json"
 FORBIDDEN_TOKENS = ("continue-on-error", "xfail", "if [ -f", "|| true", "--ignore=")
 FFPROBE_REAL_TEST = (
     "tests/gate0/media/test_bounded_process.py"
@@ -99,10 +101,17 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
         "using: composite",
         "shell: bash",
         "set -euo pipefail",
+        "actions/cache@v4",
+        "/var/cache/apt/archives",
         "command -v ffmpeg",
         "command -v ffprobe",
         "apt-get update",
         "apt-get install -y ffmpeg",
+        "--no-install-recommends",
+        "timeout ",
+        "Acquire::Retries=",
+        "Acquire::http::Timeout=",
+        "archive.ubuntu.com/ubuntu",
         "ffmpeg -version",
         "ffprobe -version",
     )
@@ -128,8 +137,13 @@ def test_ensure_ffmpeg_composite_action_contract() -> None:
             "  linux-synthetic-media:\n",
             ('python -m pytest -q -rs "${shard_tests[@]}"',),
         ),
+        (
+            SMOKE_WORKFLOW_PATH,
+            "  synthetic-smoke:\n",
+            ("python -m pytest -q",),
+        ),
     ],
-    ids=("vip-mega-goal", "gate0-broad", "active-synthetic-media"),
+    ids=("vip-mega-goal", "gate0-broad", "active-synthetic-media", "python-synthetic-smoke"),
 )
 def test_workflow_provisions_ffmpeg_and_enforces_skip_guard(
     workflow_path: Path,
@@ -350,3 +364,60 @@ def test_ci_skip_guard_behavioral_matrix(tmp_path: Path, case: _GuardCase) -> No
     _assert_contains_all(combined, case.expected_tokens, "pytest output")
     for token in case.forbidden_tokens:
         assert token not in combined, f"Unexpected token {token!r} in pytest output:\n{combined}"
+
+
+def test_python_synthetic_smoke_uses_ensure_ffmpeg_without_inline_apt() -> None:
+    text = _read_text(SMOKE_WORKFLOW_PATH)
+    _assert_no_forbidden_tokens(text, str(SMOKE_WORKFLOW_PATH))
+    assert "apt-get" not in text, (
+        "python-synthetic-smoke.yml must provision FFmpeg via ensure-ffmpeg instead of inline apt-get"
+    )
+    assert "  synthetic-smoke:\n" in text
+    job_section = text.split("  synthetic-smoke:\n", 1)[1]
+    assert job_section.index("VIP_REQUIRE_FFMPEG: '1'") < job_section.index("    steps:\n")
+
+
+def test_reassigned_ffmpeg_modules_live_in_linux_synthetic_media_shard() -> None:
+    import json
+
+    payload = json.loads(_read_text(MANIFEST_PATH))
+    by_path = {entry["test_path"]: entry for entry in payload["modules"]}
+    expected_media_modules = (
+        "tests/vip_fvs/unit/test_personal_delivery_recovery.py",
+        "tests/vip_fvs/unit/test_rc02_stage_a_challenger.py",
+        "tests/vip_fvs/integration/test_mcp_shared_parity.py",
+        "tests/vip_fvs/test_d24_actual_pilot_collections_and_previews.py",
+    )
+    for test_path in expected_media_modules:
+        entry = by_path[test_path]
+        assert entry["tier"] == "linux-synthetic-media", f"{test_path}: {entry}"
+        assert entry["shard"] == "linux-synthetic-media", f"{test_path}: {entry}"
+
+
+@pytest.mark.parametrize("truthy_value", ("1", "true", "TRUE", "yes", " Yes "))
+def test_require_ffmpeg_tools_fails_closed_when_vip_require_ffmpeg_truthy(
+    monkeypatch: pytest.MonkeyPatch,
+    truthy_value: str,
+) -> None:
+    from tests.vip_fvs import tool_paths
+
+    monkeypatch.setenv("VIP_REQUIRE_FFMPEG", truthy_value)
+    monkeypatch.setattr(tool_paths.shutil, "which", lambda _name: None)
+    with pytest.raises(pytest.fail.Exception) as exc_info:
+        tool_paths.require_ffmpeg_tools("missing test tools")
+    assert "VIP_REQUIRE_FFMPEG=1" in str(exc_info.value)
+    assert "ffmpeg" in str(exc_info.value)
+    assert "ffprobe" in str(exc_info.value)
+
+
+def test_require_ffmpeg_tools_skips_when_vip_require_ffmpeg_unset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.vip_fvs import tool_paths
+
+    monkeypatch.delenv("VIP_REQUIRE_FFMPEG", raising=False)
+    monkeypatch.setattr(tool_paths.shutil, "which", lambda _name: None)
+    with pytest.raises(pytest.skip.Exception) as exc_info:
+        tool_paths.require_ffmpeg_tools("local skip reason")
+    assert "local skip reason" in str(exc_info.value)
+

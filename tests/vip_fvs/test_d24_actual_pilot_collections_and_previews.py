@@ -474,9 +474,9 @@ def test_actual_pilot_multi_occurrence_bindings_stages_each_verified_binding(
 
 
 def _generate_test_mp4(path: Path, *, size: str = "640x360", duration: int = 6) -> None:
-    ffmpeg = shutil.which("ffmpeg")
-    if ffmpeg is None:
-        pytest.skip("ffmpeg not installed")
+    from tests.vip_fvs.tool_paths import require_ffmpeg_tools
+
+    ffmpeg, _ = require_ffmpeg_tools("ffmpeg not installed")
     subprocess.run(
         [
             ffmpeg,
