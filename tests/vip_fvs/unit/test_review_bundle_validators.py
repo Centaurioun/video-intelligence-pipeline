@@ -4,8 +4,9 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import pytest
 
@@ -15,6 +16,7 @@ from tests.vip_fvs.unit.test_review_bundle import (
     payload_with_e01_artifact,
 )
 from vip_fvs.review_bundle import (
+    RECORD_TYPE,
     V1_SCHEMA_VERSION,
     V2_SCHEMA_VERSION,
     V3_SCHEMA_VERSION,
@@ -25,6 +27,8 @@ from vip_fvs.review_bundle import (
     _validate_payload,
     _validate_request_identity,
     dependency_digest,
+    load_review_bundle,
+    record_digest,
     save_review_bundle,
 )
 from vip_fvs.source_snapshot import SourceSnapshotStore
@@ -436,3 +440,179 @@ def test_rejection_order_and_type_errors(tmp_path: Path, monkeypatch: pytest.Mon
     valid_v1 = payload()
     _validate_payload(valid_v1, version=V1_SCHEMA_VERSION)
     assert finite_calls and finite_calls[0] is valid_v1
+
+
+@pytest.mark.parametrize(
+    ("mutate", "expected_message"),
+    [
+        (
+            lambda p: p.update(decision={"verdict": "approve"}, bundle_id="", created_at=""),
+            "^ReviewBundle must await an editorial decision and have null decision$",
+        ),
+        (
+            lambda p: p.update(bundle_id="", run_id="", created_at=""),
+            "^bundle_id must be a non-empty string of at most 256 characters$",
+        ),
+        (
+            lambda p: p.update(run_id="", created_at=""),
+            "^run_id must be a non-empty string of at most 256 characters$",
+        ),
+        (
+            lambda p: p.update(created_at="", dependency_digest="not-a-digest"),
+            "^created_at must be a non-empty string$",
+        ),
+        (
+            lambda p: p.update(created_at=123, dependency_digest="not-a-digest"),
+            "^created_at must be a non-empty string$",
+        ),
+        (
+            lambda p: p.update(dependency_digest="not-a-digest", source="not-an-object"),
+            "^dependency_digest must be a SHA-256 hex digest$",
+        ),
+        (
+            lambda p: p.update(source="not-an-object", authorization={}),
+            "^source must be an object$",
+        ),
+    ],
+)
+def test_validate_payload_envelope_first_error_order(
+    mutate: Any,
+    expected_message: str,
+) -> None:
+    candidate_payload = payload()
+    mutate(candidate_payload)
+    with pytest.raises(ValueError, match=expected_message):
+        _validate_payload(candidate_payload, version=V1_SCHEMA_VERSION)
+
+
+def _make_v1_bundle() -> ReviewBundle:
+    v1_payload = payload()
+    v1_payload["dependency_digest"] = dependency_digest(v1_payload)
+    record = {
+        "record_id": v1_payload["bundle_id"],
+        "record_type": RECORD_TYPE,
+        "record_schema_version": V1_SCHEMA_VERSION,
+        "payload": v1_payload,
+    }
+    record["record_digest"] = record_digest({**record, "record_digest": ""})
+    return ReviewBundle.from_record(record)
+
+
+def test_save_review_bundle_rejects_v1_and_changed_request_identity(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    v1_bundle = _make_v1_bundle()
+    target = tmp_path / "v1-bundle.json"
+    with pytest.raises(
+        ValueError,
+        match="^historical v1 ReviewBundle is immutable and cannot be republished$",
+    ):
+        save_review_bundle(v1_bundle, target)
+    assert not target.exists()
+
+    v2_bundle = _make_v2_bundle(tmp_path / "v2")
+    import vip_fvs.review_bundle as rb
+
+    drifted_identity = copy.deepcopy(v2_bundle.payload["refinement"]["request_identity"])
+    drifted_identity["request_id"] = "drifted-request-id"
+    monkeypatch.setattr(rb, "_resolve_artifact_identity", lambda _payload: drifted_identity)
+    with pytest.raises(
+        ValueError,
+        match="^persisted refinement request identity changed before publication$",
+    ):
+        save_review_bundle(v2_bundle, tmp_path / "drifted.json")
+    assert not (tmp_path / "drifted.json").exists()
+
+
+def test_save_review_bundle_cleans_up_on_interrupted_write(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bundle = _make_v2_bundle(tmp_path / "src")
+    out_dir = tmp_path / "out"
+    target = out_dir / "review-bundle.json"
+    real_fdopen = os.fdopen
+
+    class _InterruptingHandle:
+        def __init__(self, inner: Any) -> None:
+            self._inner = inner
+
+        def __enter__(self) -> Self:
+            self._inner.__enter__()
+            return self
+
+        def __exit__(
+            self,
+            exc_type: type[BaseException] | None,
+            exc: BaseException | None,
+            tb: object,
+        ) -> Any:
+            return self._inner.__exit__(exc_type, exc, tb)
+
+        def write(self, data: bytes) -> int:
+            self._inner.write(data[:16])
+            raise OSError("simulated interrupted write")
+
+    monkeypatch.setattr(os, "fdopen", lambda fd, mode: _InterruptingHandle(real_fdopen(fd, mode)))
+    with pytest.raises(OSError, match="^simulated interrupted write$"):
+        save_review_bundle(bundle, target)
+
+    assert not target.exists()
+    assert list(out_dir.iterdir()) == []
+
+
+def test_save_review_bundle_cleans_up_on_interrupted_fsync_and_link(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bundle = _make_v2_bundle(tmp_path / "src")
+    fsync_dir = tmp_path / "fsync-fail"
+    fsync_target = fsync_dir / "review-bundle.json"
+
+    monkeypatch.setattr(os, "fsync", lambda _fd: (_ for _ in ()).throw(OSError("simulated fsync failure")))
+    with pytest.raises(OSError, match="^simulated fsync failure$"):
+        save_review_bundle(bundle, fsync_target)
+    assert not fsync_target.exists()
+    assert list(fsync_dir.iterdir()) == []
+
+    monkeypatch.undo()
+    link_dir = tmp_path / "link-fail"
+    link_target = link_dir / "review-bundle.json"
+    monkeypatch.setattr(os, "link", lambda _src, _dst: (_ for _ in ()).throw(OSError("simulated link failure")))
+    with pytest.raises(OSError, match="^simulated link failure$"):
+        save_review_bundle(bundle, link_target)
+    assert not link_target.exists()
+    assert list(link_dir.iterdir()) == []
+
+
+def test_save_review_bundle_idempotent_and_conflict_preserve_atomic_state(tmp_path: Path) -> None:
+    bundle_a = _make_v2_bundle(tmp_path / "a")
+    bundle_b = ReviewBundle.create(
+        payload_with_e01_artifact(tmp_path / "b"),
+        run_id="run-1",
+        bundle_id="bundle-2",
+        created_at="2026-09-21T12:00:00Z",
+    )
+    out_dir = tmp_path / "pub"
+    target = out_dir / "review-bundle.json"
+
+    saved_first = save_review_bundle(bundle_a, target)
+    assert saved_first == target
+    sealed_bytes = target.read_bytes()
+
+    # Idempotent republish succeeds and leaves no temp files.
+    saved_again = save_review_bundle(bundle_a, target)
+    assert saved_again == target
+    assert target.read_bytes() == sealed_bytes
+    assert [p.name for p in out_dir.iterdir()] == ["review-bundle.json"]
+
+    # Conflicting bundle fails closed without clobbering or leaking temp files.
+    with pytest.raises(
+        ValueError,
+        match="^sealed ReviewBundle already exists with a different digest$",
+    ):
+        save_review_bundle(bundle_b, target)
+    assert target.read_bytes() == sealed_bytes
+    assert load_review_bundle(target).record_digest == bundle_a.record_digest
+    assert [p.name for p in out_dir.iterdir()] == ["review-bundle.json"]

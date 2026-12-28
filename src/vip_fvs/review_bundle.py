@@ -84,6 +84,11 @@ def _id(value: Any, name: str) -> None:
         raise ValueError(f"{name} must be a non-empty string of at most 256 characters")
 
 
+def _non_empty_str(value: Any, name: str) -> None:
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{name} must be a non-empty string")
+
+
 def _digest(value: Any, name: str) -> None:
     if not isinstance(value, str) or _HEX_DIGEST.fullmatch(value) is None:
         raise ValueError(f"{name} must be a SHA-256 hex digest")
@@ -211,8 +216,7 @@ def _validate_discovery_sections(payload: Mapping[str, Any]) -> None:
 
     query = payload["query"]
     _id(query["query_id"], "query.query_id")
-    if not isinstance(query["text"], str) or not query["text"]:
-        raise ValueError("query.text must be a non-empty string")
+    _non_empty_str(query["text"], "query.text")
     _digest(query["digest"], "query.digest")
 
     generation = payload["generation"]
@@ -343,7 +347,7 @@ def _validate_refinement_and_presentation(payload: Mapping[str, Any], *, version
     _validate_presentation_and_invariants(payload, refinement)
 
 
-def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VERSION) -> None:
+def _validate_payload_envelope(payload: Mapping[str, Any], *, version: str) -> None:
     keys = set(_BASE_PAYLOAD_KEYS)
     if version == V4_SCHEMA_VERSION:
         keys.add("candidate_provenance")
@@ -352,18 +356,19 @@ def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VE
         raise ValueError("ReviewBundle must await an editorial decision and have null decision")
     _id(payload["bundle_id"], "bundle_id")
     _id(payload["run_id"], "run_id")
-    if not isinstance(payload["created_at"], str) or not payload["created_at"]:
-        raise ValueError("created_at must be a non-empty string")
+    _non_empty_str(payload["created_at"], "created_at")
     _digest(payload["dependency_digest"], "dependency_digest")
+
+
+def _validate_payload_sections(payload: Mapping[str, Any], *, version: str) -> None:
     for key in _PAYLOAD_SECTIONS:
         _object(payload[key], key)
     expected = _expected_section_keys(version, payload["source"])
     for name, required in expected.items():
         _require_keys(payload[name], required, name)
 
-    _validate_source(payload["source"], version=version)
-    _validate_discovery_sections(payload)
 
+def _validate_candidate(payload: Mapping[str, Any], *, version: str) -> None:
     candidate = payload["candidate"]
     _id(candidate["candidate_id"], "candidate.candidate_id")
     _integer(candidate["rank"], "candidate.rank", minimum=1)
@@ -374,6 +379,13 @@ def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VE
     else:
         _interval(candidate["semantic_interval"], "candidate.semantic_interval", pts=False)
 
+
+def _validate_payload(payload: Mapping[str, Any], *, version: str = V1_SCHEMA_VERSION) -> None:
+    _validate_payload_envelope(payload, version=version)
+    _validate_payload_sections(payload, version=version)
+    _validate_source(payload["source"], version=version)
+    _validate_discovery_sections(payload)
+    _validate_candidate(payload, version=version)
     _validate_refinement_and_presentation(payload, version=version)
     _validate_finite(payload)
 
@@ -670,43 +682,69 @@ class ReviewBundle:
                 "payload": self.payload}
 
 
-def save_review_bundle(bundle: ReviewBundle, path: str | os.PathLike[str]) -> Path:
+def _validate_publishable_bundle(bundle: Any) -> None:
     if not isinstance(bundle, ReviewBundle):
         raise TypeError("bundle must be a ReviewBundle")
-    if bundle._version not in {V2_SCHEMA_VERSION, V3_SCHEMA_VERSION, V4_SCHEMA_VERSION}:
+    if bundle._version not in _V2_PLUS_VERSIONS:
         raise ValueError("historical v1 ReviewBundle is immutable and cannot be republished")
     identity = _resolve_artifact_identity(bundle.payload)
     if identity != bundle.payload["refinement"].get("request_identity"):
         raise ValueError("persisted refinement request identity changed before publication")
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    data = _canonical(bundle.to_record()) + b"\n"
+
+
+def _unlink_if_exists(path: str) -> None:
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+
+
+def _fsync_directory(directory: Path) -> None:
+    directory_fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)
+
+
+def _write_staged_temp_file(target: Path, data: bytes) -> str:
     fd, temp_name = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
     try:
         with os.fdopen(fd, "wb") as handle:
-            handle.write(data); handle.flush(); os.fsync(handle.fileno())
-        try:
-            # A hard link is an atomic, OS-level exclusive publication of the
-            # already-fsynced temporary inode.  Unlike check-then-replace, a
-            # concurrent publisher cannot clobber the first sealed bundle.
-            os.link(temp_name, target)
-        except FileExistsError:
-            existing = load_review_bundle(target)
-            if existing.record_digest == bundle.record_digest:
-                return target
-            raise ValueError("sealed ReviewBundle already exists with a different digest")
-        finally:
-            try:
-                os.unlink(temp_name)
-            except FileNotFoundError:
-                pass
-        directory_fd = os.open(target.parent, os.O_RDONLY)
-        try: os.fsync(directory_fd)
-        finally: os.close(directory_fd)
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
     except BaseException:
-        try: os.unlink(temp_name)
-        except FileNotFoundError: pass
+        _unlink_if_exists(temp_name)
         raise
+    return temp_name
+
+
+def _publish_staged_bundle(temp_name: str, target: Path, expected_digest: str) -> bool:
+    """Atomically link ``temp_name`` to ``target``; return True if newly linked."""
+    try:
+        # A hard link is an atomic, OS-level exclusive publication of the
+        # already-fsynced temporary inode.  Unlike check-then-replace, a
+        # concurrent publisher cannot clobber the first sealed bundle.
+        os.link(temp_name, target)
+        return True
+    except FileExistsError:
+        existing = load_review_bundle(target)
+        if existing.record_digest == expected_digest:
+            return False
+        raise ValueError("sealed ReviewBundle already exists with a different digest")
+    finally:
+        _unlink_if_exists(temp_name)
+
+
+def save_review_bundle(bundle: ReviewBundle, path: str | os.PathLike[str]) -> Path:
+    _validate_publishable_bundle(bundle)
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    data = _canonical(bundle.to_record()) + b"\n"
+    temp_name = _write_staged_temp_file(target, data)
+    if _publish_staged_bundle(temp_name, target, bundle.record_digest):
+        _fsync_directory(target.parent)
     return target
 
 
