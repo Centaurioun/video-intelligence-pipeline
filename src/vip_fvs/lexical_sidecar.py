@@ -196,16 +196,27 @@ def _safe_fts_query(query: str) -> str:
     return " OR ".join('"' + token.replace('"', '""') + '"' for token in tokens)
 
 
+def _normalized_tokens(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", normalize_lookup_text(text), flags=re.UNICODE)
+
+
+def _contains_token_sequence(haystack: list[str], needles: list[str]) -> bool:
+    if not needles:
+        return False
+    span = len(needles)
+    return any(
+        haystack[index:index + span] == needles
+        for index in range(len(haystack) - span + 1)
+    )
+
+
 def _exact_term_matches(text: str, terms: Sequence[str]) -> tuple[str, ...]:
-    haystack = normalize_lookup_text(text).split()
-    matches: list[str] = []
-    for term in terms:
-        needles = normalize_lookup_text(term).split()
-        if not needles:
-            continue
-        if any(haystack[index:index + len(needles)] == needles
-               for index in range(len(haystack) - len(needles) + 1)):
-            matches.append(term)
+    haystack = _normalized_tokens(text)
+    matches = [
+        term
+        for term in terms
+        if _contains_token_sequence(haystack, _normalized_tokens(term))
+    ]
     return tuple(dict.fromkeys(matches))
 
 
