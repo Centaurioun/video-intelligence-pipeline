@@ -25,7 +25,6 @@ def _copy_minimal_repo(
     test_files: list[str],
     modules: list[dict],
     dedicated_workflows: dict | None = None,
-    shards: dict | None = None,
 ) -> tuple[Path, Path]:
     for rel in test_files:
         target = tmp_path / rel
@@ -41,9 +40,7 @@ def _copy_minimal_repo(
         "python_versions": ["3.11", "3.14"],
         "excluded_prefixes": ["tests/gate3/"],
         "tiers": {tier: {"description": tier} for tier in VALID_TIERS},
-        "shards": shards
-        if shards is not None
-        else {
+        "shards": {
             "fast-shard": {"tier": "linux-synthetic-fast"},
             "media-shard": {"tier": "linux-synthetic-media"},
         },
@@ -52,6 +49,12 @@ def _copy_minimal_repo(
     }
     manifest_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return tmp_path, manifest_path
+
+
+def _set_manifest_shards(manifest_path: Path, shards: dict) -> None:
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    payload["shards"] = shards
+    manifest_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
 def _base_valid_modules() -> list[dict]:
@@ -457,7 +460,8 @@ def test_shard_description_valid_paths_and_omitted_description_pass(tmp_path: Pa
             "description": "experiments/persistent_local_index/tests modules (isolated from tests/vip_fvs/).",
         },
     }
-    repo, manifest_path = _copy_minimal_repo(tmp_path, test_files=test_files, modules=modules, shards=shards)
+    repo, manifest_path = _copy_minimal_repo(tmp_path, test_files=test_files, modules=modules)
+    _set_manifest_shards(manifest_path, shards)
     errors, _ = audit_manifest(repo, manifest_path)
     assert errors == []
 
@@ -502,8 +506,8 @@ def test_shard_description_missing_paths_fail_closed(
         tmp_path,
         test_files=test_files,
         modules=_base_valid_modules(),
-        shards=shards,
     )
+    _set_manifest_shards(manifest_path, shards)
     errors, _ = audit_manifest(repo, manifest_path)
     assert any("fast-shard" in err and expected_missing_path in err for err in errors), (
         f"Expected missing path error for {expected_missing_path!r} in {errors}"
