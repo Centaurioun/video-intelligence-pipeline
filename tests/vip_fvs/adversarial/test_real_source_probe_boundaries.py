@@ -401,6 +401,34 @@ def _make_symlink_source(tmp_path: Path, real_file: Path, symlink_kind: str) -> 
     return dir_link / real_file.name
 
 
+def _run_probe(
+    source: Path,
+    run_dir: Path | str | None,
+    tag: str,
+) -> RealSourceProbeBinding:
+    return probe_real_source(
+        source,
+        executable=source.parent / "ffprobe",
+        source_revision_id=f"rev-{tag}",
+        policy_identity=f"policy-{tag}",
+        run_dir=run_dir,
+    )
+
+
+def _prepare_stubbed_probe(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[Path, Path, str, bytes, str]:
+    source = _source(tmp_path)
+    payload_str = _probe_json(_video())
+    canonical_bytes, probe_digest = _canonical_probe_bytes(payload_str)
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda *a, **kw: _completed(payload_str),
+    )
+    return source, tmp_path / "run", payload_str, canonical_bytes, probe_digest
+
+
 def _assert_probe_refused_before_ffprobe(
     monkeypatch: pytest.MonkeyPatch,
     source: Path,
@@ -410,13 +438,7 @@ def _assert_probe_refused_before_ffprobe(
     calls: list[object] = []
     monkeypatch.setattr("vip_fvs.real_source_probe.subprocess.run", lambda *a, **kw: calls.append(a))
     with pytest.raises(MeasuredProbeRefusal, match=expected_reason):
-        probe_real_source(
-            source,
-            executable=source.parent / "ffprobe",
-            source_revision_id="rev-refused-pre-ffprobe",
-            policy_identity="policy-refused-pre-ffprobe",
-            run_dir=run_dir,
-        )
+        _run_probe(source, run_dir, "refused-pre-ffprobe")
     assert calls == []
 
 
@@ -510,40 +532,20 @@ def _prepare_sealing_obstacle(
 def test_probe_rejects_preplaced_output_symlinks_and_conflicting_artifacts(
     tmp_path, monkeypatch, obstacle,
 ):
-    source = _source(tmp_path)
-    payload_str = _probe_json(_video())
-    _, probe_digest = _canonical_probe_bytes(payload_str)
-    monkeypatch.setattr(
-        "vip_fvs.real_source_probe.subprocess.run",
-        lambda *a, **kw: _completed(payload_str),
-    )
-
-    run_dir = tmp_path / "run"
+    source, run_dir, _, _, probe_digest = _prepare_stubbed_probe(tmp_path, monkeypatch)
     sentinel_path, expected_bytes = _prepare_sealing_obstacle(tmp_path, run_dir, probe_digest, obstacle)
 
     with pytest.raises(MeasuredProbeRefusal, match="PROBE_ARTIFACT_SEALING_FAILED"):
-        probe_real_source(
-            source,
-            executable=tmp_path / "ffprobe",
-            source_revision_id="rev-sealing-obstacle",
-            policy_identity="policy-sealing-obstacle",
-            run_dir=run_dir,
-        )
+        _run_probe(source, run_dir, "sealing-obstacle")
     assert sentinel_path.read_bytes() == expected_bytes
 
 
 def test_probe_accepts_identical_sealed_artifacts_idempotently_and_fsyncs_directory(
     tmp_path, monkeypatch,
 ):
-    source = _source(tmp_path)
-    payload_str = _probe_json(_video())
-    canonical_bytes, probe_digest = _canonical_probe_bytes(payload_str)
-    monkeypatch.setattr(
-        "vip_fvs.real_source_probe.subprocess.run",
-        lambda *a, **kw: _completed(payload_str),
+    source, run_dir, payload_str, canonical_bytes, probe_digest = _prepare_stubbed_probe(
+        tmp_path, monkeypatch,
     )
-
-    run_dir = tmp_path / "run"
     artifact_dir = run_dir / "probe" / probe_digest
     artifact_dir.mkdir(parents=True)
     (artifact_dir / "probe-raw.json").write_bytes(payload_str.encode("utf-8"))
@@ -558,13 +560,7 @@ def test_probe_accepts_identical_sealed_artifacts_idempotently_and_fsyncs_direct
 
     monkeypatch.setattr(_preview_auth_io, "fsync_directory", record_fsync)
 
-    binding = probe_real_source(
-        source,
-        executable=tmp_path / "ffprobe",
-        source_revision_id="rev-idempotent",
-        policy_identity="policy-idempotent",
-        run_dir=run_dir,
-    )
+    binding = _run_probe(source, run_dir, "idempotent")
     assert binding.probe_digest == probe_digest
     assert Path(binding.raw_probe_artifact_ref).read_bytes() == payload_str.encode("utf-8")
     assert Path(binding.canonical_probe_artifact_ref).read_bytes() == canonical_bytes
