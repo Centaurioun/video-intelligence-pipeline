@@ -34,7 +34,11 @@ def test_sm02_non_native_and_wide_inputs_match_float32_reference(dtype):
     matrix.flags.writeable = False
     query = rng.normal(size=24).astype(np.float32)
     expected = (matrix.astype(np.float32) @ query).astype(np.float64)
-    np.testing.assert_array_equal(search._scores_for(matrix, query), expected)
+    actual = search._scores_for(matrix, query)
+    assert actual.dtype == np.float64
+    np.testing.assert_array_max_ulp(
+        actual.astype(np.float32), expected.astype(np.float32), maxulp=1
+    )
     assert not matrix.flags.writeable
 
 

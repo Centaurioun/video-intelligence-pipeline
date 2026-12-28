@@ -741,6 +741,39 @@ def _mark_stage_completed(
     return _persist_journal(journal_path, journal, root=root)
 
 
+def _inventory_journey_occurrence(
+    mp4_path: Path,
+    inv_root: Path,
+    spec: _SyntheticOccurrenceSpec,
+) -> Any:
+    expected_egress = "a" * 64
+    policy = PolicyDecision(
+        policy_decision_id=f"pol_{spec.revision_id}",
+        revision_scope=(spec.revision_id,),
+        purpose="DISCOVER",
+        sensitivity_consent="SYNTHETIC",
+        allowed_artifact_types=("source_manifest", "discovery_authorization"),
+        provider_model_boundary="local_only",
+        retention_class="SOURCE_REFERENCE",
+        expires_at="2099-01-01T00:00:00Z",
+        revocation_ref=None,
+        egress_manifest_digest=expected_egress,
+        decision="ALLOW",
+        effective_at_use=True,
+    )
+    return inventory_source(
+        mp4_path,
+        inv_root / spec.revision_id,
+        policy,
+        occurrence_id=spec.occurrence_id,
+        revision_id=spec.revision_id,
+        content_id=spec.content_id,
+        selected_stream_index=0,
+        now=_POLICY_TIMESTAMP,
+        expected_egress_manifest_digest=expected_egress,
+    )
+
+
 def run_generated_reels_journey(
     output_root: str | Path,
     *,
@@ -830,30 +863,7 @@ def run_generated_reels_journey(
                 scenario=spec.fixture_id,
             )
 
-            policy = PolicyDecision(
-                policy_decision_id=f"pol_{spec.revision_id}",
-                revision_scope=(spec.revision_id,),
-                purpose="DISCOVER",
-                sensitivity_consent="SYNTHETIC",
-                allowed_artifact_types=("source_manifest", "discovery_authorization"),
-                provider_model_boundary="local_only",
-                retention_class="SOURCE_REFERENCE",
-                expires_at="2099-01-01T00:00:00Z",
-                revocation_ref=None,
-                egress_manifest_digest="a" * 64,
-                decision="ALLOW",
-                effective_at_use=True,
-            )
-            binding = inventory_source(
-                mp4_path,
-                inv_root / spec.revision_id,
-                policy,
-                occurrence_id=spec.occurrence_id,
-                revision_id=spec.revision_id,
-                content_id=spec.content_id,
-                selected_stream_index=0,
-                now=_POLICY_TIMESTAMP,
-            )
+            binding = _inventory_journey_occurrence(mp4_path, inv_root, spec)
             bindings.append(binding)
             occ_provenance_rows.append(
                 {

@@ -95,7 +95,7 @@ def _load_cli_preview_plan_authorization(
     artifacts = load_real_plan(Path(args.plan).resolve())
     output_root = Path(args.output_root).resolve()
     authorization = load_preview_authorization(
-        Path(args.authorization).resolve(), output_root=output_root
+        Path(args.authorization), output_root=output_root
     )
     if artifacts.plan.plan_scope != "REAL":
         raise CorpusAdmissionError("CORPUS_SEPARATION_REAL_ADMISSION_FORBIDDEN")
