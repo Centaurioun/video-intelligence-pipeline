@@ -227,19 +227,20 @@ extension PersonalDiscoveryStateTests {
         let token = state.beginSearch()
         let hitA = makeHit(occurrenceID: "clip-a", fingerprint: "win-1", startPTS: 0)
         let hitB = makeHit(occurrenceID: "clip-b", fingerprint: "win-2", startPTS: 60)
+        let unknownHit = makeHit(occurrenceID: "clip-unknown", fingerprint: "win-unknown", startPTS: 120)
         XCTAssertTrue(state.accept(token, generation: "g1", hits: [hitA, hitB]))
 
-        state.assignComparison("unknown-id", to: .primary)
+        state.assignComparison(unknownHit, to: .primary)
         XCTAssertNil(state.comparison.primaryHitID)
 
-        state.assignComparison(hitA.id, to: .primary)
-        XCTAssertEqual(state.comparison.primaryHitID, hitA.id)
+        state.assignComparison(hitA, to: .primary)
+        XCTAssertEqual(state.comparison.primaryHitID, DiscoveryHitID(hitA))
         XCTAssertEqual(state.comparison.activeSlot, .primary)
         XCTAssertEqual(state.selectedHit, hitA.id)
 
         let playbackBeforeB = state.playbackContext
-        state.assignComparison(hitB.id, to: .secondary)
-        XCTAssertEqual(state.comparison.secondaryHitID, hitB.id)
+        state.assignComparison(hitB, to: .secondary)
+        XCTAssertEqual(state.comparison.secondaryHitID, DiscoveryHitID(hitB))
         XCTAssertEqual(state.comparison.activeSlot, .secondary)
         XCTAssertEqual(state.selectedHit, hitB.id)
         XCTAssertTrue(state.comparison.isComplete)
@@ -252,14 +253,14 @@ extension PersonalDiscoveryStateTests {
         XCTAssertNotEqual(state.playbackContext, playbackBeforeToggle)
 
         state.swapComparisonSlots()
-        XCTAssertEqual(state.comparison.primaryHitID, hitB.id)
-        XCTAssertEqual(state.comparison.secondaryHitID, hitA.id)
+        XCTAssertEqual(state.comparison.primaryHitID, DiscoveryHitID(hitB))
+        XCTAssertEqual(state.comparison.secondaryHitID, DiscoveryHitID(hitA))
         XCTAssertEqual(state.comparison.activeSlot, .primary)
         XCTAssertEqual(state.selectedHit, hitB.id)
 
         state.clearComparisonSlot(.secondary)
         XCTAssertNil(state.comparison.secondaryHitID)
-        XCTAssertEqual(state.comparison.primaryHitID, hitB.id)
+        XCTAssertEqual(state.comparison.primaryHitID, DiscoveryHitID(hitB))
     }
 
     func testComparisonAutoAssignPopulatesPrimaryThenSecondaryThenActiveSlot() {
@@ -272,14 +273,14 @@ extension PersonalDiscoveryStateTests {
         let hitC = makeHit(occurrenceID: "clip-c", fingerprint: "win-3", startPTS: 60)
         XCTAssertTrue(state.accept(token, generation: "g1", hits: [hitA, hitB, hitC]))
 
-        state.assignComparisonAuto(hitA.id)
-        XCTAssertEqual(state.comparison.primaryHitID, hitA.id)
-        state.assignComparisonAuto(hitB.id)
-        XCTAssertEqual(state.comparison.secondaryHitID, hitB.id)
+        state.assignComparisonAuto(hitA)
+        XCTAssertEqual(state.comparison.primaryHitID, DiscoveryHitID(hitA))
+        state.assignComparisonAuto(hitB)
+        XCTAssertEqual(state.comparison.secondaryHitID, DiscoveryHitID(hitB))
         XCTAssertEqual(state.comparison.activeSlot, .secondary)
-        state.assignComparisonAuto(hitC.id)
-        XCTAssertEqual(state.comparison.primaryHitID, hitA.id)
-        XCTAssertEqual(state.comparison.secondaryHitID, hitC.id)
+        state.assignComparisonAuto(hitC)
+        XCTAssertEqual(state.comparison.primaryHitID, DiscoveryHitID(hitA))
+        XCTAssertEqual(state.comparison.secondaryHitID, DiscoveryHitID(hitC))
     }
 
     func testComparisonClearsDeterministicallyOnLibraryQueryAndGenerationInvalidation() {
@@ -291,8 +292,8 @@ extension PersonalDiscoveryStateTests {
         state.setQuery("cars")
         var token = state.beginSearch()
         XCTAssertTrue(state.accept(token, generation: "g1", hits: [hitA, hitB]))
-        state.assignComparison(hitA.id, to: .primary)
-        state.assignComparison(hitB.id, to: .secondary)
+        state.assignComparison(hitA, to: .primary)
+        state.assignComparison(hitB, to: .secondary)
         XCTAssertTrue(state.comparison.isComplete)
 
         // Query change clears comparison
@@ -303,8 +304,8 @@ extension PersonalDiscoveryStateTests {
         // Generation change clears comparison
         token = state.beginSearch()
         XCTAssertTrue(state.accept(token, generation: "g1", hits: [hitA, hitB]))
-        state.assignComparison(hitA.id, to: .primary)
-        state.assignComparison(hitB.id, to: .secondary)
+        state.assignComparison(hitA, to: .primary)
+        state.assignComparison(hitB, to: .secondary)
         XCTAssertTrue(state.discardObsoleteResults(library: "lib-1", generation: "g2"))
         XCTAssertFalse(state.comparison.hasAnyHit)
         XCTAssertEqual(state.comparison.activeSlot, .primary)
@@ -312,8 +313,8 @@ extension PersonalDiscoveryStateTests {
         // Library change clears comparison
         token = state.beginSearch()
         XCTAssertTrue(state.accept(token, generation: "g2", hits: [hitA, hitB]))
-        state.assignComparison(hitA.id, to: .primary)
-        state.assignComparison(hitB.id, to: .secondary)
+        state.assignComparison(hitA, to: .primary)
+        state.assignComparison(hitB, to: .secondary)
         state.selectLibrary("lib-2")
         XCTAssertFalse(state.comparison.hasAnyHit)
         XCTAssertEqual(state.comparison.activeSlot, .primary)

@@ -170,7 +170,7 @@ struct ResultsComparisonConfig {
 
     func control(for hit: ManagedLibraryReply.Hit) -> HitComparisonControl {
         HitComparisonControl(
-            assignedSlot: pair.slot(for: hit.id),
+            assignedSlot: pair.slot(for: DiscoveryHitID(hit)),
             onAssign: { slot in onAssign(hit, slot) }
         )
     }
@@ -185,7 +185,7 @@ struct MomentComparisonContext {
 
     func hit(for slot: ComparisonSlot) -> ManagedLibraryReply.Hit? {
         guard let id = pair.hitID(for: slot) else { return nil }
-        return hits.first(where: { $0.id == id })
+        return hits.first(where: { $0.id == id.rawValue })
     }
 
     var diff: MomentComparisonDiff? {

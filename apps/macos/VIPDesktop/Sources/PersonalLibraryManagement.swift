@@ -1094,13 +1094,13 @@ struct PersonalLibraryManagementView: View {
 
     private func assignComparisonHit(_ hit: ManagedLibraryReply.Hit, to slot: ComparisonSlot) {
         if hit.id != presentationState.selectedHit { stopActivePlayback() }
-        presentationState.assignComparison(hit.id, to: slot)
+        presentationState.assignComparison(hit, to: slot)
         showsComparison = true
     }
 
     private func selectComparisonSlot(_ slot: ComparisonSlot) {
         let nextID = presentationState.comparison.hitID(for: slot)
-        if let nextID, nextID != presentationState.selectedHit { stopActivePlayback() }
+        if let nextID, nextID.rawValue != presentationState.selectedHit { stopActivePlayback() }
         presentationState.setActiveComparisonSlot(slot)
     }
 
