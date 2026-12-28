@@ -1038,14 +1038,23 @@ def reconcile_interrupted_execution(
                 store.close()
 
 
-def run_surface(mode, state, config, allowed):
-    import asyncio
+def run_surface(mode, state, config, allowed, *, client_profile=None):
     import subprocess
     import sys
     import time
+
+    from .personal_library_registry import PersonalLibraryRegistry
+    from .personal_mcp_profile import (
+        normalize_client_profile,
+        require_startup_authorization,
+    )
     from .personal_model_client import PersonalModelExecutionClient
     from .personal_model_ipc import Operation
-    from .personal_library_registry import PersonalLibraryRegistry
+
+    mcp_profile = None
+    if mode == "mcp":
+        mcp_profile = normalize_client_profile(client_profile)
+        require_startup_authorization(mcp_profile)
 
     def launch():
         with _open_owner_log(state / "owner.log") as log:
@@ -1114,22 +1123,33 @@ def run_surface(mode, state, config, allowed):
                     if first_error is not None:
                         raise first_error
             elif mode == "mcp":
-                _run_personal_mcp_surface(state, client, allowed, service)
+                _run_personal_mcp_surface(
+                    state, client, allowed, service, client_profile=mcp_profile,
+                )
         finally:
             client.close()
             jobs.close()
             registry.close()
 
 
-def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
+def _invoke_personal_mcp_operation(
+    state, client, allowed, operation, args, *, client_profile=None,
+):
     from .personal_library_registry import PersonalLibraryRegistry
+    from .personal_mcp_profile import (
+        apply_disclosure_policy,
+        normalize_client_profile,
+        resolve_authorized_library_ids,
+    )
 
     db = PersonalLibraryRegistry(state / "registry")
     store = JobStore(state / "jobs")
     try:
+        profile = normalize_client_profile(client_profile)
         view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
-        ids = [item.library_id for item in db.libraries() if view.restore(item)]
-        return view.mcp_handlers(ids)[operation](**args)
+        ids = resolve_authorized_library_ids(db.libraries(), view.restore, profile)
+        result = view.mcp_handlers(ids)[operation](**args)
+        return apply_disclosure_policy(operation, result, profile)
     except (ValueError, KeyError) as exc:
         return _personal_mcp_error_response(operation, exc)
     finally:
@@ -1137,13 +1157,25 @@ def _invoke_personal_mcp_operation(state, client, allowed, operation, args):
         db.close()
 
 
-def _run_personal_mcp_surface(state, client, allowed, service) -> None:
+def _run_personal_mcp_surface(
+    state, client, allowed, service, *, client_profile=None,
+) -> None:
     import asyncio
+
     from .mcp_server import _make_server, _serve
+    from .personal_mcp_profile import (
+        normalize_client_profile,
+        require_startup_authorization,
+    )
+
+    profile = normalize_client_profile(client_profile)
+    require_startup_authorization(profile)
 
     def dynamic(operation):
         def invoke(**args):
-            return _invoke_personal_mcp_operation(state, client, allowed, operation, args)
+            return _invoke_personal_mcp_operation(
+                state, client, allowed, operation, args, client_profile=profile,
+            )
         return invoke
 
     handlers = {op: dynamic(op) for op in service.mcp_handlers([])}
@@ -1152,11 +1184,13 @@ def _run_personal_mcp_surface(state, client, allowed, service) -> None:
 
 _PERSONAL_MCP_ERROR_CODES = frozenset({
     "LIBRARY_SCOPE_DENIED",
+    "LIBRARY_UNAUTHORIZED",
     "LIBRARY_NOT_FOUND",
     "LIBRARY_QUERY_INVALID",
     "LIBRARY_QUERY_TOO_LONG",
     "LIBRARY_CLIENT_PROFILE_MISMATCH",
     "LIBRARY_INDEX_PROFILE_MISMATCH",
+    "MCP_CLIENT_PROFILE_INVALID",
     "BRIDGE_ARGUMENTS_INVALID",
 })
 
@@ -1182,12 +1216,14 @@ def _personal_mcp_error_response(operation: str, exc: Exception) -> dict[str, ob
 
 def main():
     import sys
-    from .personal_production import ProductionConfig
+
     from .eg2_candidate_identity import _PINNED_MODEL
+    from .personal_mcp_profile import parse_personal_delivery_argv
+    from .personal_production import ProductionConfig
     os.umask(0o077)
-    mode, = sys.argv[1:]
-    if mode not in {"desktop", "mcp", "owner"} or "VIP_CP05_FIXTURE" in os.environ:
+    if "VIP_CP05_FIXTURE" in os.environ:
         raise ValueError("INVALID_PRODUCTION_SURFACE")
+    mode, client_profile = parse_personal_delivery_argv(sys.argv[1:])
     workspace = Path(os.environ["VIP_WORKSPACE"])
     release = Path(os.environ["VIP_RUNTIME_RELEASE_PATH"])
     if (not workspace.is_absolute() or workspace.resolve() != workspace
@@ -1210,7 +1246,7 @@ def main():
     if mode == "owner":
         run_owner(state, config)
     else:
-        run_surface(mode, state, config, allowed)
+        run_surface(mode, state, config, allowed, client_profile=client_profile)
 
 
 if __name__ == "__main__":

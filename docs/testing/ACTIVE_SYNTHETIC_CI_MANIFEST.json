@@ -1557,6 +1557,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_personal_mcp_stdio_profiles.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_personal_model_client.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
@@ -1710,6 +1715,11 @@
     },
     {
       "test_path": "tests/vip_fvs/unit/test_semantic_index.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
+      "test_path": "tests/vip_fvs/unit/test_session_retrieval_dedup.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
     },

@@ -1117,6 +1117,42 @@ def _record_session_retrieval_hits(
         })
 
 
+_CANONICAL_HISTORY_IDENTITY_FIELDS = (
+    "generation_id",
+    "semantic_space_id",
+    "point_key",
+    "index_revision_id",
+    "video_space_id",
+    "profile_fingerprint",
+    "window_fingerprint",
+    "source_revision_id",
+    "occurrence_id",
+    "occurrence_bindings",
+    "selected_stream_index",
+    "source_sample_pts",
+    "timebase_num",
+    "timebase_den",
+)
+
+
+def _canonical_identity_token(value: object) -> object:
+    if isinstance(value, Mapping):
+        return tuple(sorted((str(k), _canonical_identity_token(v)) for k, v in value.items()))
+    if isinstance(value, (list, tuple)):
+        return tuple(_canonical_identity_token(item) for item in value)
+    return (type(value), value)
+
+
+def _same_canonical_history_identity(
+    current: Mapping[str, object],
+    incoming: Mapping[str, object],
+) -> bool:
+    return all(
+        _canonical_identity_token(current.get(field)) == _canonical_identity_token(incoming.get(field))
+        for field in _CANONICAL_HISTORY_IDENTITY_FIELDS
+    )
+
+
 def _store_session_retrieval_history(
     session_history: dict[str, dict[str, object]],
     key: str,
@@ -1129,8 +1165,10 @@ def _store_session_retrieval_history(
         return
     if current.get("retrieval_history_status") == "AMBIGUOUS":
         return
-    if current != record:
-        session_history[key] = {"retrieval_history_status": "AMBIGUOUS"}
+    if _same_canonical_history_identity(current, record):
+        session_history[key] = record
+        return
+    session_history[key] = {"retrieval_history_status": "AMBIGUOUS"}
 
 
 __all__ = [

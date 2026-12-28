@@ -102,6 +102,20 @@ def _candidate_records(result: Mapping[str, object], modality: str) -> list[dict
     return records
 
 
+_CANONICAL_RECORD_IDENTITY_FIELDS = (
+    *_IDENTITY_FIELDS,
+    "occurrence_id",
+    "occurrence_bindings",
+)
+
+
+def _canonical_identity_matches(
+    existing: Mapping[str, object],
+    incoming: Mapping[str, object],
+) -> bool:
+    return all(existing.get(field) == incoming.get(field) for field in _CANONICAL_RECORD_IDENTITY_FIELDS)
+
+
 class VideoReferenceSessionHistory:
     """One isolated server-instance history. Overflow/loss poisons matches until expiry."""
 
@@ -110,6 +124,7 @@ class VideoReferenceSessionHistory:
         self._created = clock()
         self._session_key = secrets.token_urlsafe(32)
         self._records: list[dict[str, object]] = []
+        self._record_bytes: list[int] = []
         # Canonical JSON list framing: opening and closing brackets.
         self._serialized_bytes = 2
         self._poisoned = False
@@ -120,23 +135,46 @@ class VideoReferenceSessionHistory:
         """Opaque server-generated instance key; adapters never expose it to requests."""
         return self._session_key
 
+    def _clear_and_poison(self) -> None:
+        self._records.clear()
+        self._record_bytes.clear()
+        self._ambiguous_fingerprints.clear()
+        self._serialized_bytes = 2
+        self._poisoned = True
+
     def _active(self, session_key: str) -> bool:
         if self._clock() - self._created >= RETENTION_SECONDS:
-            self._records.clear()
-            self._ambiguous_fingerprints.clear()
-            self._serialized_bytes = 2
-            self._poisoned = True
+            self._clear_and_poison()
         return (type(session_key) is str and secrets.compare_digest(session_key, self._session_key)
                 and not self._poisoned)
+
+    def _upsert_record(self, row: dict[str, object], raw_len: int) -> None:
+        fingerprint = row.get("window_fingerprint")
+        if isinstance(fingerprint, str):
+            if fingerprint in self._ambiguous_fingerprints:
+                return
+            prior_indices = [
+                idx for idx, existing in enumerate(self._records)
+                if existing.get("window_fingerprint") == fingerprint
+            ]
+            if prior_indices:
+                if len(prior_indices) == 1 and _canonical_identity_matches(self._records[prior_indices[0]], row):
+                    idx = prior_indices[0]
+                    self._serialized_bytes += raw_len - self._record_bytes[idx]
+                    self._records[idx] = row
+                    self._record_bytes[idx] = raw_len
+                else:
+                    self._ambiguous_fingerprints.add(fingerprint)
+                return
+        self._serialized_bytes += raw_len + (1 if self._records else 0)
+        self._records.append(row)
+        self._record_bytes.append(raw_len)
 
     def record_search(self, session_key: str, modality: str, result: Mapping[str, object]) -> None:
         if not secrets.compare_digest(session_key if type(session_key) is str else "", self._session_key):
             return
         if self._clock() - self._created >= RETENTION_SECONDS:
-            self._records.clear()
-            self._ambiguous_fingerprints.clear()
-            self._serialized_bytes = 2
-            self._poisoned = True
+            self._clear_and_poison()
             return
         if self._poisoned:
             return
@@ -147,23 +185,10 @@ class VideoReferenceSessionHistory:
         separators = len(rows) if self._records else max(0, len(rows) - 1)
         if (len(self._records) + len(rows) > MAX_CANDIDATE_RECORDS
                 or self._serialized_bytes + sum(map(len, encoded)) + separators > MAX_HISTORY_BYTES):
-            self._poisoned = True
-            self._records.clear()
-            self._ambiguous_fingerprints.clear()
-            self._serialized_bytes = 2
+            self._clear_and_poison()
             return
         for row, raw in zip(rows, encoded):
-            self._serialized_bytes += len(raw) + (1 if self._records else 0)
-            self._records.append(row)
-            fingerprint = row.get("window_fingerprint")
-            if isinstance(fingerprint, str):
-                prior = [r for r in self._records[:-1] if r.get("window_fingerprint") == fingerprint]
-                if prior:
-                    if any(any(r.get(k) != row.get(k) for k in _IDENTITY_FIELDS) or r.get("query_modality") != modality for r in prior):
-                        self._ambiguous_fingerprints.add(fingerprint)
-                    else:
-                        # Repeat retrieval itself is ambiguous: rank/query history cannot identify one event.
-                        self._ambiguous_fingerprints.add(fingerprint)
+            self._upsert_record(row, len(raw))
 
     def resolve(self, session_key: str, candidate_identity: Mapping[str, object]) -> VideoReferenceLookup:
         if not self._active(session_key):
