@@ -7,7 +7,8 @@ struct MCPAccess {
     private let file: URL
     private let original: Data
     private let document: Object
-    let hasFolders: Bool
+    let folderCount: Int
+    var hasFolders: Bool { folderCount > 0 }
     var folders: Bool
     var read: Bool
     var write: Bool
@@ -55,8 +56,8 @@ struct MCPAccess {
         let data = try Self.decode(original)
         document = data
         let rules = (data["folders"] ?? data["paused_folders"]) as? Object
-        hasFolders = rules?.isEmpty == false
-        folders = hasFolders && data["folders"] != nil && Self.enabled(data, "allow_library_management")
+        folderCount = rules?.count ?? 0
+        folders = folderCount > 0 && data["folders"] != nil && Self.enabled(data, "allow_library_management")
         read = Self.granted(data["collection_read"]) && Self.enabled(data, "allow_collection_read")
         write = Self.granted(data["collection_write"]) && Self.enabled(data, "allow_collection_write")
     }
@@ -94,18 +95,23 @@ struct MCPAccessPanel: View {
     let workspace: String
     @State private var access: MCPAccess?
     @State private var message = ""
+    @State private var edited = false
 
     var body: some View {
         GroupBox("MCP access on this Mac") {
             VStack(alignment: .leading, spacing: 8) {
                 if let current = access {
-                    control("Manage approved folders and indexes", key: \.folders).disabled(!current.hasFolders)
+                    control("Manage folders and indexes", key: \.folders).disabled(!current.hasFolders)
+                    Text(current.hasFolders ? "Approved folders: \(current.folderCount). Only approved locations can be managed." :
+                         "No approved folders. Add a library and configure folder access first.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Divider()
                     control("Read collections", key: \.read)
                     control("Save to collections", key: \.write)
                 }
                 HStack {
-                    Button("Apply access", action: apply).disabled(access == nil)
-                    Button("Reload", action: reload)
+                    Button("Apply access", action: apply).disabled(!edited)
+                    Button(edited ? "Discard changes" : "Reload", action: reload)
                     Text(message).font(.caption).foregroundStyle(.secondary)
                 }
                 Text("Reconnect MCP after applying changes. Video and frame sharing are configured separately.")
@@ -117,11 +123,13 @@ struct MCPAccessPanel: View {
     private func control(_ title: String, key: WritableKeyPath<MCPAccess, Bool>) -> some View {
         Toggle(title, isOn: Binding(get: { access?[keyPath: key] ?? false }, set: {
             access?[keyPath: key] = $0
+            edited = true
             message = "Unsaved changes"
-        }))
+        })).toggleStyle(.switch)
     }
 
     private func reload() {
+        edited = false
         let url = URL(fileURLWithPath: workspace).appendingPathComponent("config/management.json")
         access = try? MCPAccess(file: url)
         message = access == nil ? "A private, valid management.json is required." : ""

@@ -584,7 +584,7 @@ struct PersonalLibraryManagementView: View {
                             coverage: libraryModel.detail?.coverage, completedWindows: libraryModel.detail?.completed,
                             totalWindows: libraryModel.detail?.total)
                         if let workspace = discoveryWorkspace { MCPAccessPanel(workspace: workspace) }
-                        GroupBox("Settings file") {
+                        DisclosureGroup("Advanced settings file") {
                             DesktopSettingsFileControls(model: model)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .disabled(libraryModel.busy)
@@ -1138,8 +1138,7 @@ struct PersonalLibraryManagementView: View {
             return
         }
         guard !selectedCollectionID.isEmpty else {
-            let ref = formatSavedCollectionReference(library: libraryModel.selection, generation: generation, hit: hit)
-            collectionMessage = "Select or create a collection first. Reference: \(ref)"
+            collectionMessage = "Choose a collection or create one, then click Save Selected Hit."
             return
         }
         let targetCollectionID = selectedCollectionID
