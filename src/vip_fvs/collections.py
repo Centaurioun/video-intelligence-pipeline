@@ -82,6 +82,42 @@ class SavedWindowReference:
     created_at: str
 
 
+@dataclass(frozen=True)
+class CollectionSummaryRow:
+    collection: Collection
+    window_count: int
+    query_ids: tuple[str, ...]
+
+
+def _extract_window_query_id(hit_json: str) -> str:
+    try:
+        record = json.loads(hit_json)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        raise ValueError("COLLECTION_DATABASE_CORRUPT") from None
+    query_id = record.get("query_id") if type(record) is dict else None
+    if type(query_id) is not str or not query_id:
+        raise ValueError("COLLECTION_DATABASE_CORRUPT")
+    return query_id
+
+
+def _group_collection_summaries(rows: list[tuple[object, ...]]) -> tuple[CollectionSummaryRow, ...]:
+    ordered: list[Collection] = []
+    counts: dict[str, int] = {}
+    query_ids: dict[str, list[str]] = {}
+    for collection_id, title, created_at, updated_at, hit_json in rows:
+        if collection_id not in counts:
+            ordered.append(Collection(collection_id, title, created_at, updated_at))
+            counts[collection_id] = 0
+            query_ids[collection_id] = []
+        if hit_json is not None:
+            counts[collection_id] += 1
+            query_ids[collection_id].append(_extract_window_query_id(hit_json))
+    return tuple(
+        CollectionSummaryRow(col, counts[col.collection_id], tuple(query_ids[col.collection_id]))
+        for col in ordered
+    )
+
+
 def _validate_window_reference_fields(hit_key: object, original_query: object, original_rank: object,
                                       score: object, evidence_class: object) -> None:
     if type(hit_key) is not HitKey:
@@ -294,6 +330,16 @@ class CollectionStore:
             "ORDER BY updated_at DESC,collection_id LIMIT ? OFFSET ?", (limit, offset)
         ).fetchall()
         return tuple(Collection(*row) for row in rows)
+
+    def list_collection_window_summaries(self) -> tuple[CollectionSummaryRow, ...]:
+        """Read all collections with their window counts and query IDs in one read transaction."""
+        rows = self._db.execute(
+            "SELECT c.collection_id,c.title,c.created_at,c.updated_at,w.hit_key_json "
+            "FROM collections c "
+            "LEFT JOIN window_references w ON w.collection_id=c.collection_id "
+            "ORDER BY c.updated_at DESC,c.collection_id,w.rowid"
+        ).fetchall()
+        return _group_collection_summaries(rows)
 
     def rename(self, collection_id: str, title: str) -> Collection:
         key, name, now = _uuid(collection_id, "COLLECTION_NOT_FOUND"), _title(title), _now()

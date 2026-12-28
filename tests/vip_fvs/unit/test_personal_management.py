@@ -43,9 +43,9 @@ def test_index_tools_reject_client_paths_and_missing_job():
 
 def test_management_cli_routes():
     from vip_fvs.personal_mcp_cli import parse
-    assert parse(["folders"]) == ("library_folders", {})
+    assert parse(["folders"]) == ("library_folders", {"page": 1})
     assert parse(["register", "studio"]) == ("library_register", {"folder": "studio"})
-    assert parse(["collections"]) == ("collection_list", {"offset": 0})
+    assert parse(["collections"]) == ("collection_list", {"page": 1})
     assert parse(["collection", "id"]) == ("collection_detail", {"collection_id": "id"})
     assert parse(["cancel", "lib", "job"]) == ("library_cancel", {"library_id":"lib","job_id":"job"})
 

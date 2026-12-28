@@ -6,7 +6,6 @@ import asyncio
 from contextlib import asynccontextmanager
 import json
 import logging
-import re
 import os
 import sys
 from pathlib import Path
@@ -16,6 +15,7 @@ from mcp.server import Server
 from mcp.server.stdio import stdio_server
 import mcp.types as types
 
+from ._mcp_schema_validator import validate_schema_value
 from .mcp_tools import build_product_handlers
 from ._personal_mcp_session import (
     PersonalMcpSessionPolicy,
@@ -48,8 +48,22 @@ _MAX_ID_BYTES = 256
 _MAX_CURSOR_BYTES = 512
 DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES = 256 * 1024
 _CURSOR_SCHEMA = {"type": "string", "minLength": 1, "maxLength": _MAX_CURSOR_BYTES}
+_LIBRARY_IDS_SCHEMA = {
+    "type": "array",
+    "items": {"type": "string", "minLength": 1},
+    "minItems": 1,
+    "maxItems": 8,
+    "uniqueItems": True,
+}
+_REVIEWED_REFS_SCHEMA = {
+    "type": "array",
+    "items": {"type": "string", "minLength": 32, "maxLength": 32},
+    "minItems": 1,
+    "maxItems": 100,
+    "uniqueItems": True,
+}
 _ID_ARGUMENT_KEYS = frozenset({
-    "library_id", "candidate_ref", "reference_id",
+    "library_id", "candidate_ref", "reference_id", "collection_id", "job_id",
     "source_ref", "source_sha256", "window_fingerprint", "generation", "occurrence_id", "context_generation",
 })
 _PERSONAL_LIBRARY_TOOLS = frozenset({
@@ -120,30 +134,35 @@ _TOOLS = (
         "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
     types.Tool(name="library_folders", description="List pre-approved local folder aliases only.",
-        inputSchema={"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+        inputSchema={"type": "object", "properties": {"limit": _TOP_K, "cursor": _CURSOR_SCHEMA},
+                     "required": [], "additionalProperties": False},
         annotations=_READ_ONLY),
+    types.Tool(name="library_register", description="Register one approved folder alias without starting indexing.",
+        inputSchema={"type": "object",
+                     "properties": {"folder": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"}},
+                     "required": ["folder"], "additionalProperties": False},
+        annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)),
     *(types.Tool(name=name, description=description, inputSchema={
         "type": "object", "properties": {k: {"type": "string"} for k in keys},
         "required": list(keys), "additionalProperties": False},
         annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=name=="library_cancel",
                                           openWorldHint=False))
       for name, keys, description in (
-        ("library_register", ("folder",), "Register one approved folder alias without starting indexing."),
         ("library_index", ("library_id",), "Start or reuse an authorized local index. Poll library_status."),
         ("library_cancel", ("library_id","job_id"), "Request cancellation of the matching current index job."),
         ("library_retry", ("library_id","job_id"), "Retry the latest failed or cancelled local job."))),
-    types.Tool(name="collection_list", description="List shared desktop collections with 1-100 authorized windows, 50 per page.",
-        inputSchema={"type": "object", "properties": {"offset": {"type": "integer", "minimum": 0}},
+    types.Tool(name="collection_list", description="List shared desktop collections with 1-100 authorized windows.",
+        inputSchema={"type": "object", "properties": {"limit": _TOP_K, "cursor": _CURSOR_SCHEMA},
                      "required": [], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="collection_detail", description="Read ordered authorized desktop collection hits.",
         inputSchema={"type": "object", "properties": {"collection_id": {"type": "string"}},
                      "required": ["collection_id"], "additionalProperties": False}, annotations=_READ_ONLY),
     types.Tool(name="collection_save", description="Create a desktop collection from reviewed shortlist refs in order. Repeat the original English query and library IDs. Never overwrite.",
         inputSchema={"type": "object", "properties": {
-            "title": {"type": "string"},
+            "title": {"type": "string", "minLength": 1, "maxLength": 100},
             "english_query": {"type": "string"},
-            "library_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
-            "reviewed_refs": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 100}},
+            "library_ids": _LIBRARY_IDS_SCHEMA,
+            "reviewed_refs": _REVIEWED_REFS_SCHEMA},
             "required": ["title","english_query","library_ids","reviewed_refs"], "additionalProperties": False},
         annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)),
     types.Tool(name="library_shortlist", description=(
@@ -156,11 +175,11 @@ _TOOLS = (
         "layout distance (lower is closer). This does not identify people or actions. To curate, "
         "repeat the same query with reviewed_refs in preferred order to keep only reviewed candidates."
     ), inputSchema={"type": "object", "properties": {
-        "library_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8},
+        "library_ids": _LIBRARY_IDS_SCHEMA,
         "english_query": {"type": "string"},
         "diverse": {"type": "boolean", "default": False},
         "similar_to": {"type": "string", "minLength": 32, "maxLength": 32},
-        "reviewed_refs": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 100},
+        "reviewed_refs": _REVIEWED_REFS_SCHEMA,
         "alternatives": {"type": "integer", "minimum": 1, "maximum": 15, "default": 1},
         "seconds": {"type": "integer", "enum": [30, 45], "default": 30}},
         "required": ["library_ids", "english_query"], "additionalProperties": False}, annotations=_READ_ONLY),
@@ -261,64 +280,6 @@ def _is_positive_int(value: object) -> bool:
     return type(value) is int and value > 0
 
 
-def _valid_str_field(spec: dict[str, Any], value: object) -> bool:
-    if type(value) is not str:
-        return False
-    enum_values = spec.get("enum")
-    return enum_values is None or value in enum_values
-
-
-def _valid_int_field(spec: dict[str, Any], value: object) -> bool:
-    if type(value) is not int:
-        return False
-    minimum = spec.get("minimum")
-    return minimum is None or value >= minimum
-
-
-def _valid_visual_candidate_field(spec: dict[str, Any], value: object) -> bool:
-    field_type = spec["type"]
-    if field_type == "string":
-        return _valid_str_field(spec, value)
-    if field_type == "integer":
-        return _valid_int_field(spec, value)
-    return False
-
-
-def _valid_visual_candidate(item: object) -> bool:
-    if type(item) is not dict:
-        return False
-    if set(item) - set(_VISUAL_EVIDENCE_CANDIDATE_PROPERTIES):
-        return False
-    if not set(_VISUAL_EVIDENCE_CANDIDATE_REQUIRED).issubset(item):
-        return False
-    return all(
-        _valid_visual_candidate_field(_VISUAL_EVIDENCE_CANDIDATE_PROPERTIES[field], value)
-        for field, value in item.items()
-    )
-
-
-def _valid_metadata_filter_item(field: str, item: object) -> bool:
-    if field == "codec":
-        return type(item) is str
-    return type(item) is int and item >= _FILTER_PROPERTIES[field].get("minimum", 0)
-
-
-def _valid_metadata_filter(value: object) -> bool:
-    if type(value) is not dict:
-        return False
-    if set(value) - set(_FILTER_PROPERTIES):
-        return False
-    return all(_valid_metadata_filter_item(field, item) for field, item in value.items())
-
-
-def _valid_candidates_list(value: object) -> bool:
-    if type(value) is not list:
-        return False
-    if not 1 <= len(value) <= 4:
-        return False
-    return all(_valid_visual_candidate(item) for item in value)
-
-
 def _valid_id_argument(value: object) -> bool:
     if type(value) is not str:
         return False
@@ -331,58 +292,23 @@ def _valid_query_argument(value: object) -> bool:
     return type(value) is str and len(value.encode("utf-8")) <= _MAX_QUERY_BYTES
 
 
-def _valid_int_range(low: int, high: int):
-    return lambda value: type(value) is int and low <= value <= high
-
-
-def _valid_enum_str(allowed: frozenset[str]):
-    return lambda value: type(value) is str and value in allowed
-
-
 _ARGUMENT_VALIDATORS: dict[str, Any] = {
-    "metadata_filter": _valid_metadata_filter,
-    "top_k": _valid_int_range(1, 100),
-    "per_query_top_k": _valid_int_range(1, 100),
-    "mode": _valid_enum_str(frozenset({"MOMENT", "VIDEO"})),
-    "candidates": _valid_candidates_list,
-    "include_images": lambda value: type(value) is bool,
-    "compact": lambda value: type(value) is bool,
-    "request_source_context_preview": lambda value: type(value) is str,
-    "timestamp_ms": lambda value: type(value) is int and value >= 0,
-    "motion_peak": lambda v: type(v) is bool,
-    "motion_offset_ms": _valid_int_range(0, 86400000),
-    "max_frames": _valid_int_range(1, 4),
-    "profile": _valid_enum_str(frozenset({"CARD", "SELECTED"})),
     "query": _valid_query_argument,
-    "offset": _valid_int_range(0, 1000000),
-    "title": lambda v: type(v) is str and bool(v.strip()) and len(v) <= 100 and v.isprintable(),
-    "collection_id": _valid_id_argument,
-    "folder": lambda v: type(v) is str and bool(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", v)),
-    "job_id": _valid_id_argument,
-    "english_query": lambda v: _valid_query_argument(v) and bool(v.strip()),
-    "alternatives": _valid_int_range(1, 15),
-    "diverse": lambda v: type(v) is bool,
-    "similar_to": lambda v: type(v) is str and len(v) == 32 and v.isalnum(),
-    "reviewed_refs": lambda v: (type(v) is list and 1 <= len(v) <= 100
-                                and all(type(x) is str and len(x) == 32 for x in v)
-                                and len(set(v)) == len(v)),
-    "seconds": lambda v: type(v) is int and v in (30, 45),
-    "library_ids": lambda v: (type(v) is list and 1 <= len(v) <= 8
-                              and all(_valid_id_argument(x) for x in v) and len(set(v)) == len(v)),
-    "limit": _valid_int_range(1, 100),
-    "cursor": lambda value: (
-        type(value) is str and bool(value) and len(value.encode("utf-8")) <= _MAX_CURSOR_BYTES
-    ),
+    "title": lambda value: bool(value.strip()) and value.isprintable(),
+    "english_query": lambda value: _valid_query_argument(value) and bool(value.strip()),
+    "similar_to": lambda value: value.isalnum(),
+    "library_ids": lambda value: all(_valid_id_argument(item) for item in value),
+    "cursor": lambda value: len(value.encode("utf-8")) <= _MAX_CURSOR_BYTES,
 }
 
 
-def _valid_argument_value(key: str, value: object) -> bool:
+def _valid_semantic_argument(key: str, value: object) -> bool:
     validator = _ARGUMENT_VALIDATORS.get(key)
     if validator is not None:
         return bool(validator(value))
     if key in _ID_ARGUMENT_KEYS:
         return _valid_id_argument(value)
-    return type(value) is str
+    return True
 
 
 _TOOL_SCHEMAS: dict[str, dict[str, Any]] = {tool.name: tool.inputSchema for tool in _TOOLS}
@@ -395,18 +321,12 @@ def _has_required_tool_locator(name: str, args: dict[str, Any]) -> bool:
 
 
 def _valid_arguments(name: str, args: object) -> bool:
-    if type(args) is not dict:
-        return False
     schema = _TOOL_SCHEMAS.get(name)
-    if schema is None:
-        return False
-    if set(args) - set(schema["properties"]):
-        return False
-    if not set(schema["required"]).issubset(args):
+    if schema is None or not validate_schema_value(schema, args):
         return False
     if not _has_required_tool_locator(name, args):
         return False
-    return all(_valid_argument_value(key, value) for key, value in args.items())
+    return all(_valid_semantic_argument(key, value) for key, value in args.items())
 
 
 def _enabled_tool_specs(handlers: dict[str, Any]) -> tuple[types.Tool, ...]:

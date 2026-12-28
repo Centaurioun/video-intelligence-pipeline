@@ -7,6 +7,25 @@ import sqlite3
 from .personal_job_admission import check_job, writer_busy
 from .personal_desktop_request import desktop_call
 from .personal_folder_access import error, folder_rules, pinned_folder
+from .personal_mcp_cursor import (
+    DEFAULT_LIST_LIMIT,
+    CursorContext,
+    CursorPageRequest,
+    folder_list_generation,
+    paginate_cursor_items,
+    resolve_client_id,
+)
+
+_FOLDER_LIST_KEYS = frozenset({"limit", "cursor"})
+
+
+def _folder_cursor_scope(service, policy):
+    if policy is not None:
+        if getattr(policy, "allow_all_registered", False):
+            return ("__all__",)
+        return tuple(sorted(getattr(policy, "allowed_library_ids", ())))
+    allowed = getattr(service, "allowed", None)
+    return (str(allowed),) if allowed is not None else ()
 
 
 @dataclass(frozen=True)
@@ -29,10 +48,34 @@ class FolderManager:
             result.update(created=True, requires_session_refresh=True)
         return result
 
+    def _list_folders(self, folders, args):
+        if set(args) - _FOLDER_LIST_KEYS:
+            return error("BRIDGE_ARGUMENTS_INVALID")
+        names = sorted(folders)
+        context = CursorContext(
+            operation="library_folders",
+            client_id=resolve_client_id(
+                getattr(self.service, "client", None),
+                getattr(self.policy, "session_id", None),
+            ),
+            scope=_folder_cursor_scope(self.service, self.policy),
+        )
+        request = CursorPageRequest(
+            limit=args.get("limit", DEFAULT_LIST_LIMIT),
+            cursor=args.get("cursor"),
+            context=context,
+            generation=folder_list_generation(names),
+        )
+        try:
+            page, next_cursor, has_more, total = paginate_cursor_items(names, request)
+        except ValueError as exc:
+            return error(str(exc))
+        return dict(status="OK", folders=page, next_cursor=next_cursor, has_more=has_more, total=total)
+
     def manage(self, db, operation, args):
         folders = folder_rules(self.path)
         if operation == "library_folders":
-            return dict(status="OK", folders=sorted(folders))
+            return self._list_folders(folders, args)
         if operation == "library_register":
             return self.register(db, folders[args["folder"]])
         return self._index(db, operation, args, folders)

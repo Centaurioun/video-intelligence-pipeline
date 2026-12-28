@@ -1358,6 +1358,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_mcp_batched_collection_and_folder_pagination.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_mcp_cursor_pagination_and_response_budget.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"

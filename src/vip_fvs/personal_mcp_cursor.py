@@ -11,6 +11,11 @@ from gate0.canonical_json import canonical_bytes
 
 MAX_CURSOR_BYTES = 512
 DEFAULT_LIST_LIMIT = 50
+CURSOR_ERROR_CODES = frozenset({
+    "LIBRARY_CURSOR_INVALID",
+    "LIBRARY_CURSOR_MISMATCH",
+    "LIBRARY_CURSOR_STALE",
+})
 _CURSOR_VERSION = 1
 _CURSOR_KEYS = frozenset({"v", "offset", "ctx", "gen"})
 _DIGEST_RE = re.compile(r"[0-9a-f]{64}\Z")
@@ -69,6 +74,51 @@ def library_list_generation(libraries: list[dict[str, str]]) -> str:
     """Compute a deterministic snapshot generation for an authorized library list."""
     rows = [[item["library_id"], item["name"]] for item in libraries]
     return hashlib.sha256(canonical_bytes({"libraries": rows})).hexdigest()
+
+
+def collection_list_generation(rows: list[tuple[str, str, str, int]]) -> str:
+    """Compute a deterministic snapshot generation for authorized collection summaries."""
+    payload = [[col_id, title, updated_at, count] for col_id, title, updated_at, count in rows]
+    return hashlib.sha256(canonical_bytes({"collections": payload})).hexdigest()
+
+
+def folder_list_generation(folders: list[str]) -> str:
+    """Compute a deterministic snapshot generation for configured folder aliases."""
+    return hashlib.sha256(canonical_bytes({"folders": folders})).hexdigest()
+
+
+@dataclass(frozen=True)
+class CursorPageRequest:
+    """Validated pagination parameters for cursor-backed in-memory slicing."""
+
+    limit: int
+    cursor: object
+    context: CursorContext
+    generation: str
+
+
+def _resolve_cursor_offset(request: CursorPageRequest, total: int) -> int:
+    if request.cursor is None:
+        return 0
+    decoded = decode_and_validate_cursor(request.cursor, request.context)
+    validate_cursor_generation(decoded, request.generation, total)
+    return decoded.offset
+
+
+def paginate_cursor_items(
+    items: list[object],
+    request: CursorPageRequest,
+) -> tuple[list[object], str | None, bool, int]:
+    """Slice a snapshot list using opaque cursor validation and generation checks."""
+    if type(request.limit) is not int or not 1 <= request.limit <= 100:
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
+    total = len(items)
+    offset = _resolve_cursor_offset(request, total)
+    page = items[offset:offset + request.limit]
+    next_offset = offset + len(page)
+    has_more = bool(page) and next_offset < total
+    next_cursor = encode_cursor(request.context, request.generation, next_offset) if has_more else None
+    return page, next_cursor, has_more, total
 
 
 def encode_cursor(context: CursorContext, generation: str, offset: int) -> str:
