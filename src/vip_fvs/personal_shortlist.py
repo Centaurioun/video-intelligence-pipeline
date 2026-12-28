@@ -1,9 +1,9 @@
 """Bounded, read-only candidate pools across independently authorized searches."""
 import hashlib
 import json
-from fractions import Fraction
 from itertools import zip_longest
 
+from .personal_selection_groups import selection_groups
 from .personal_visual_comparison import _rank_by_card
 from .personal_visual_variety import _card_limit, _diversify
 
@@ -55,9 +55,7 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
         hits, compared = _diversify(inspect, hits, alternatives)
         visual = dict(comparison="RGB_LAYOUT_HUE_V1", compared=compared,
                       visual_unavailable=min(_card_limit(alternatives), len(hits)) - compared)
-    groups = _group_hits(hits, seconds, alternatives)
-    if diverse and len(groups) > 1:
-        groups = _balanced_groups(hits, seconds, groups)
+    groups = selection_groups(hits, seconds, alternatives, diverse)
     return dict(status="OK", hits=hits, unavailable=unavailable, selections=groups,
                 shortfall=alternatives - len(groups), requested_seconds=seconds,
                 evidence="UNVERIFIED_CANDIDATES", **visual)
@@ -100,35 +98,3 @@ def _distinct_hits(pages, english_query):
             hits.append(dict(library_id=key, generation=generation, review_ref=ref,
                              **{k: hit[k] for k in fields if k in hit}))
     return hits
-
-
-def _group_hits(hits, seconds, alternatives):
-    groups, indices, duration = [], [], Fraction()
-    for index, hit in enumerate(hits):
-        indices.append(index)
-        duration += _duration(hit)
-        if duration >= seconds:
-            groups.append(dict(indices=indices, available_seconds=float(duration)))
-            indices, duration = [], Fraction()
-            if len(groups) == alternatives:
-                break
-    return groups
-
-
-def _duration(hit):
-    return Fraction((hit["end_pts_exclusive"] - hit["start_pts"]) * hit["timebase_num"],
-                    hit["timebase_den"])
-
-
-def _balanced_groups(hits, seconds, baseline):
-    """Distribute strong seeds across alternatives without losing complete groups."""
-    totals = [Fraction() for _ in baseline]
-    groups = [[] for _ in baseline]
-    for index, hit in enumerate(hits):
-        slot = min(range(len(groups)), key=totals.__getitem__)
-        groups[slot].append(index)
-        totals[slot] += _duration(hit)
-        if min(totals) >= seconds:
-            return [dict(indices=group, available_seconds=float(total))
-                    for group, total in zip(groups, totals, strict=True)]
-    return baseline
