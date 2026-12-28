@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 import hashlib
 import json
 import re
@@ -125,16 +126,20 @@ def test_credential_like_source_is_rejected(tmp_path: Path) -> None:
         build_release(repo, commit, tree, tmp_path / "release")
 
 
-def _iter_requirement_paths(value: object) -> list[str]:
-    paths: list[str] = []
+def _child_values(value: object) -> Iterable[object]:
     if isinstance(value, dict):
-        for item in value.values():
-            paths.extend(_iter_requirement_paths(item))
-    elif isinstance(value, list):
-        for item in value:
-            paths.extend(_iter_requirement_paths(item))
-    elif isinstance(value, str) and value.endswith((".in", ".lock")):
-        paths.append(value)
+        return value.values()
+    if isinstance(value, list):
+        return value
+    return ()
+
+
+def _iter_requirement_paths(value: object) -> list[str]:
+    if isinstance(value, str) and value.endswith((".in", ".lock")):
+        return [value]
+    paths: list[str] = []
+    for item in _child_values(value):
+        paths.extend(_iter_requirement_paths(item))
     return paths
 
 
