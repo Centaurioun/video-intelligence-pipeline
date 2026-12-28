@@ -15,7 +15,8 @@ from vip_fvs.source_adapter import ProbeFailure, probe_real_source
 
 
 def _synthetic_source(tmp_path: Path) -> Path:
-    path = tmp_path / "generated-source.mp4"
+    path = tmp_path / "inputs" / "generated-source.mp4"
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"test-owned synthetic container bytes")
     return path
 
@@ -55,7 +56,8 @@ def test_real_probe_captures_pinned_ffprobe_evidence_without_mutating_source(tmp
         return _completed_probe(observed)(argv, **kwargs)
 
     result = probe_real_source(
-        source, executable=tmp_path / "ffprobe", source_revision_id="rev-unit", policy_identity="policy-unit", runner=runner
+        source, executable=tmp_path / "ffprobe", source_revision_id="rev-unit", policy_identity="policy-unit",
+        run_dir=tmp_path / "run", runner=runner,
     )
 
     assert result.ffprobe_json == observed
@@ -79,7 +81,8 @@ def test_real_probe_binds_snapshot_path_separately_from_original_locator(tmp_pat
 
     result = probe_real_source(
         snapshot, executable=tmp_path / "ffprobe", source_revision_id="rev-snapshot",
-        policy_identity="policy-snapshot", runner=lambda argv, **kwargs: (calls.append(list(argv)) or _completed_probe(observed)(argv, **kwargs)),
+        policy_identity="policy-snapshot", run_dir=tmp_path / "run",
+        runner=lambda argv, **kwargs: (calls.append(list(argv)) or _completed_probe(observed)(argv, **kwargs)),
         source_locator=str(source), snapshot_evidence=evidence,
     )
 
@@ -100,7 +103,7 @@ def test_real_probe_rejects_probe_process_failure(tmp_path):
     with pytest.raises(ProbeFailure, match="SOURCE_PROBE_FAILED"):
         probe_real_source(
             source, executable=tmp_path / "ffprobe", source_revision_id="rev-failure", policy_identity="policy-failure",
-            runner=lambda *args, **kwargs: Failed(),
+            run_dir=tmp_path / "run", runner=lambda *args, **kwargs: Failed(),
         )
 
 
@@ -114,7 +117,7 @@ def test_real_probe_requires_an_explicit_executable_path(tmp_path):
     with pytest.raises(ProbeFailure, match="EXPLICIT_EXECUTABLE_REQUIRED"):
         probe_real_source(
             source, executable="ffprobe", source_revision_id="rev-explicit", policy_identity="policy-explicit",
-            runner=_completed_probe(observed),
+            run_dir=tmp_path / "run", runner=_completed_probe(observed),
         )
 
 
@@ -124,9 +127,15 @@ def test_real_probe_requires_nonempty_revision_and_policy_identity(tmp_path):
     runner = _completed_probe(observed)
 
     with pytest.raises(ProbeFailure, match="SOURCE_REVISION_REQUIRED"):
-        probe_real_source(source, executable=tmp_path / "ffprobe", source_revision_id="", policy_identity="policy", runner=runner)
+        probe_real_source(
+            source, executable=tmp_path / "ffprobe", source_revision_id="", policy_identity="policy",
+            run_dir=tmp_path / "run", runner=runner,
+        )
     with pytest.raises(ProbeFailure, match="POLICY_IDENTITY_REQUIRED"):
-        probe_real_source(source, executable=tmp_path / "ffprobe", source_revision_id="rev", policy_identity=" ", runner=runner)
+        probe_real_source(
+            source, executable=tmp_path / "ffprobe", source_revision_id="rev", policy_identity=" ",
+            run_dir=tmp_path / "run", runner=runner,
+        )
 
 
 def test_real_probe_rejects_malformed_probe_json(tmp_path):
@@ -140,7 +149,7 @@ def test_real_probe_rejects_malformed_probe_json(tmp_path):
     with pytest.raises(ProbeFailure, match="SOURCE_PROBE_MALFORMED"):
         probe_real_source(
             source, executable=tmp_path / "ffprobe", source_revision_id="rev-malformed", policy_identity="policy-malformed",
-            runner=lambda *args, **kwargs: Malformed(),
+            run_dir=tmp_path / "run", runner=lambda *args, **kwargs: Malformed(),
         )
 
 
@@ -151,5 +160,5 @@ def test_real_probe_fails_closed_when_no_video_stream_is_eligible(tmp_path):
     with pytest.raises(ProbeFailure, match="NO_ELIGIBLE_VIDEO_STREAM"):
         probe_real_source(
             source, executable=tmp_path / "ffprobe", source_revision_id="rev-no-video", policy_identity="policy-no-video",
-            runner=_completed_probe(payload),
+            run_dir=tmp_path / "run", runner=_completed_probe(payload),
         )

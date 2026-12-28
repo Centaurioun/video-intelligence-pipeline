@@ -7,14 +7,17 @@ and refuses ambiguous or malformed timing evidence.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import json
 import math
-from pathlib import Path
 import re
 import subprocess
-from typing import Any, Callable, Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from ._preview_auth_io import seal_regular_file_bytes, sha256_regular_nofollow
 
 DEFAULT_PROBE_TIMEOUT_SECONDS = 600.0
 
@@ -72,12 +75,153 @@ def _refusal(reason: str, detail: str = "") -> MeasuredProbeRefusal:
     return MeasuredProbeRefusal(f"{label}{(': ' + detail) if detail else ''}")
 
 
-def _read_source(path: Path) -> tuple[bytes, str]:
+def _read_source(path: Path) -> tuple[int, str]:
     try:
-        data = path.read_bytes()
+        return sha256_regular_nofollow(path, label="probe source")
     except (OSError, ValueError) as exc:
         raise _refusal("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
-    return data, _sha256(data)
+
+
+def _assert_digest_matches(path: Path, expected_size: int, expected_digest: str) -> int:
+    try:
+        byte_count, digest = sha256_regular_nofollow(path, label="probe source")
+    except (OSError, ValueError) as exc:
+        raise _refusal("SOURCE_DIGEST_MISMATCH", str(exc)) from exc
+    if (byte_count, digest) != (expected_size, expected_digest):
+        raise _refusal("SOURCE_DIGEST_MISMATCH")
+    return byte_count
+
+
+def _validate_source_locator(source_path: str | Path) -> Path:
+    raw_locator = str(source_path)
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw_locator) or "://" in raw_locator:
+        raise _refusal("LOCAL_SOURCE_REQUIRED")
+    return Path(source_path)
+
+
+def _validate_executable(executable: str | Path) -> Path:
+    raw = str(executable).strip()
+    executable_path = Path(executable)
+    # A bare executable name delegates resolution to the ambient PATH.  The
+    # measured boundary accepts only a caller-provided path (absolute or
+    # explicitly relative with at least one path component).
+    if not raw or executable_path.name == raw:
+        raise _refusal("EXPLICIT_EXECUTABLE_REQUIRED")
+    return executable_path
+
+
+def _validate_nonempty_token(value: Any, reason: str) -> None:
+    if not isinstance(value, str) or not value.strip():
+        raise _refusal(reason)
+
+
+def _is_valid_timeout(timeout_seconds: Any) -> bool:
+    if type(timeout_seconds) is int:
+        return timeout_seconds > 0
+    if type(timeout_seconds) is float:
+        return math.isfinite(timeout_seconds) and timeout_seconds > 0
+    return False
+
+
+def _validate_probe_timeout(timeout_seconds: float | None) -> None:
+    if timeout_seconds is not None and not _is_valid_timeout(timeout_seconds):
+        raise _refusal("INVALID_PROBE_TIMEOUT")
+
+
+def _require_run_dir(run_dir: str | Path | None) -> Path:
+    if run_dir is None:
+        raise _refusal("PROBE_RUN_DIR_REQUIRED")
+    if not str(run_dir).strip():
+        raise _refusal("PROBE_RUN_DIR_REQUIRED")
+    return Path(run_dir)
+
+
+def _reject_run_dir_in_source_parent(run_root: Path, source_path: Path) -> None:
+    try:
+        resolved_run = run_root.resolve()
+        resolved_source_parent = source_path.parent.resolve()
+    except OSError as exc:
+        raise _refusal("PROBE_RUN_DIR_INVALID", str(exc)) from exc
+    if resolved_run.is_relative_to(resolved_source_parent):
+        raise _refusal("PROBE_RUN_DIR_IN_SOURCE_PARENT")
+
+
+def _run_probe_command(
+    argv: list[str],
+    *,
+    timeout_seconds: float | None,
+    runner: Callable[..., Any] | None,
+) -> Any:
+    if runner is not None:
+        return runner(argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds)
+    if timeout_seconds is None:
+        return _run_probe_process(argv, timeout_seconds=timeout_seconds)
+    return subprocess.run(
+        argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds,
+    )
+
+
+def _stderr_detail(completed: Any) -> str:
+    stderr = getattr(completed, "stderr", b"")
+    if isinstance(stderr, bytes):
+        return stderr.decode("utf-8", errors="replace")
+    return str(stderr)
+
+
+def _invoke_probe(
+    argv: list[str],
+    *,
+    timeout_seconds: float | None,
+    runner: Callable[..., Any] | None,
+) -> Any:
+    try:
+        completed = _run_probe_command(argv, timeout_seconds=timeout_seconds, runner=runner)
+    except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
+        raise _refusal("PROBE_NONZERO_EXIT", str(exc)) from exc
+    if getattr(completed, "returncode", 1) != 0:
+        raise _refusal("PROBE_NONZERO_EXIT", _stderr_detail(completed))
+    return completed
+
+
+def _extract_stdout_bytes(completed: Any) -> bytes:
+    stdout = getattr(completed, "stdout", b"")
+    if isinstance(stdout, bytes):
+        return stdout
+    if isinstance(stdout, str):
+        return stdout.encode("utf-8")
+    raise _refusal("PROBE_INVALID_JSON")
+
+
+def _decode_probe_payload(completed: Any) -> tuple[bytes, Mapping[str, Any]]:
+    raw_probe = _extract_stdout_bytes(completed)
+    try:
+        payload = json.loads(raw_probe.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise _refusal("PROBE_INVALID_JSON") from exc
+    if not isinstance(payload, Mapping):
+        raise _refusal("PROBE_INVALID_JSON")
+    return raw_probe, payload
+
+
+def _seal_probe_artifacts(
+    run_root: Path,
+    probe_digest: str,
+    raw_probe: bytes,
+    canonical: bytes,
+) -> tuple[Path, Path]:
+    artifact_root = run_root / "probe" / probe_digest
+    raw_ref = artifact_root / "probe-raw.json"
+    canonical_ref = artifact_root / "probe-canonical.json"
+    try:
+        seal_regular_file_bytes(
+            raw_probe, raw_ref, authorized_output_root=run_root, label="probe artifact",
+        )
+        seal_regular_file_bytes(
+            canonical, canonical_ref, authorized_output_root=run_root, label="probe artifact",
+        )
+    except (OSError, ValueError) as exc:
+        raise _refusal("PROBE_ARTIFACT_SEALING_FAILED", str(exc)) from exc
+    return raw_ref, canonical_ref
 
 
 def _run_probe_process(argv: list[str], *, timeout_seconds: float | None) -> subprocess.CompletedProcess:
@@ -155,32 +299,14 @@ def probe_real_source(
     :func:`subprocess.run` with shell execution disabled and captured output.
     No URL/protocol locator is ever passed to the subprocess.
     """
-    raw_locator = str(source_path)
-    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw_locator) or "://" in raw_locator:
-        raise _refusal("LOCAL_SOURCE_REQUIRED")
-    path = Path(source_path)
-    if not path.is_file():
-        raise _refusal("LOCAL_SOURCE_REQUIRED")
-    executable_path = Path(executable)
-    # A bare executable name delegates resolution to the ambient PATH.  The
-    # measured boundary accepts only a caller-provided path (absolute or
-    # explicitly relative with at least one path component).
-    if not str(executable).strip() or executable_path.name == str(executable).strip():
-        raise _refusal("EXPLICIT_EXECUTABLE_REQUIRED")
-    if not isinstance(source_revision_id, str) or not source_revision_id.strip():
-        raise _refusal("SOURCE_REVISION_REQUIRED")
-    if not isinstance(policy_identity, str) or not policy_identity.strip():
-        raise _refusal("POLICY_IDENTITY_REQUIRED")
-    if timeout_seconds is not None:
-        valid_timeout = False
-        if type(timeout_seconds) is int:
-            valid_timeout = timeout_seconds > 0
-        elif type(timeout_seconds) is float:
-            valid_timeout = math.isfinite(timeout_seconds) and timeout_seconds > 0
-        if not valid_timeout:
-            raise _refusal("INVALID_PROBE_TIMEOUT")
-
-    before, source_digest = _read_source(path)
+    path = _validate_source_locator(source_path)
+    executable_path = _validate_executable(executable)
+    _validate_nonempty_token(source_revision_id, "SOURCE_REVISION_REQUIRED")
+    _validate_nonempty_token(policy_identity, "POLICY_IDENTITY_REQUIRED")
+    _validate_probe_timeout(timeout_seconds)
+    run_root = _require_run_dir(run_dir)
+    before_size, source_digest = _read_source(path)
+    _reject_run_dir_in_source_parent(run_root, path)
     # Stream metadata alone cannot support a source-native interval.  Request
     # the presentation records in the same measured payload so downstream
     # preparation can bind its endpoints to observed frame/packet PTS rather
@@ -190,61 +316,24 @@ def probe_real_source(
         "-show_streams", "-show_format", "-show_frames", "-show_packets",
         str(path),
     ]
-    try:
-        if runner is not None:
-            completed = runner(argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds)
-        elif timeout_seconds is None:
-            completed = _run_probe_process(argv, timeout_seconds=timeout_seconds)
-        else:
-            completed = subprocess.run(
-                argv, shell=False, capture_output=True, check=False, timeout=timeout_seconds
-            )
-    except (OSError, subprocess.SubprocessError, TimeoutError) as exc:
-        raise _refusal("PROBE_NONZERO_EXIT", str(exc)) from exc
-    if getattr(completed, "returncode", 1) != 0:
-        stderr = getattr(completed, "stderr", b"")
-        detail = stderr.decode("utf-8", errors="replace") if isinstance(stderr, bytes) else str(stderr)
-        raise _refusal("PROBE_NONZERO_EXIT", detail)
-
-    stdout = getattr(completed, "stdout", b"")
-    if isinstance(stdout, bytes):
-        raw_probe = stdout
-    elif isinstance(stdout, str):
-        raw_probe = stdout.encode("utf-8")
-    else:
-        raise _refusal("PROBE_INVALID_JSON")
-    try:
-        payload = json.loads(raw_probe.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise _refusal("PROBE_INVALID_JSON") from exc
-    if not isinstance(payload, Mapping):
-        raise _refusal("PROBE_INVALID_JSON")
+    completed = _invoke_probe(argv, timeout_seconds=timeout_seconds, runner=runner)
+    raw_probe, payload = _decode_probe_payload(completed)
     stream, stream_index = _select_stream(payload, selected_stream_index)
     num, den = _timebase(stream.get("time_base"))
 
-    after, after_digest = _read_source(path)
-    if after != before or after_digest != source_digest:
-        raise _refusal("SOURCE_DIGEST_MISMATCH")
+    after_size = _assert_digest_matches(path, before_size, source_digest)
 
     canonical = (json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
     probe_digest = _sha256(canonical)
-    root = Path(run_dir) if run_dir is not None else path.parent / ".vip-fvs-probes"
-    artifact_root = root / "probe" / probe_digest
-    artifact_root.mkdir(parents=True, exist_ok=True)
-    raw_ref = artifact_root / "probe-raw.json"
-    canonical_ref = artifact_root / "probe-canonical.json"
-    raw_ref.write_bytes(raw_probe)
-    canonical_ref.write_bytes(canonical)
+    raw_ref, canonical_ref = _seal_probe_artifacts(run_root, probe_digest, raw_probe, canonical)
     # Publication is part of the measured boundary: a source mutation during
     # artifact creation invalidates the entire observation and fails closed.
-    published, published_digest = _read_source(path)
-    if published != before or published_digest != source_digest:
-        raise _refusal("SOURCE_DIGEST_MISMATCH")
+    _assert_digest_matches(path, before_size, source_digest)
     return RealSourceProbeBinding(
         source_path=path,
         source_revision_id=source_revision_id,
         source_sha256=source_digest,
-        source_byte_count=len(after),
+        source_byte_count=after_size,
         selected_stream_index=stream_index,
         timebase_num=num,
         timebase_den=den,
@@ -260,10 +349,5 @@ def probe_real_source(
 
 
 def assert_source_unchanged(binding: RealSourceProbeBinding) -> None:
-    """Re-hash a measured source and refuse if its bytes changed."""
-    try:
-        current = binding.source_path.read_bytes()
-    except OSError as exc:
-        raise _refusal("SOURCE_DIGEST_MISMATCH", str(exc)) from exc
-    if len(current) != binding.source_byte_count or _sha256(current) != binding.source_sha256:
-        raise _refusal("SOURCE_DIGEST_MISMATCH")
+    """Re-hash a measured source without following symlinks and refuse if changed."""
+    _assert_digest_matches(binding.source_path, binding.source_byte_count, binding.source_sha256)

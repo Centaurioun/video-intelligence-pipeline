@@ -340,6 +340,24 @@ def _check_optional_output_root(
         ensure_within_output_root(target, authorized_output_root)
 
 
+def seal_regular_file_bytes(
+    data: bytes,
+    path: str | os.PathLike[str],
+    *,
+    authorized_output_root: str | os.PathLike[str] | None = None,
+    label: str = "preview evidence",
+) -> Path:
+    """Publish raw bytes atomically without following symlinks and fsync parent dir."""
+    target = Path(path)
+    reject_symlink_ancestors(target, label=label, allow_missing=True)
+    _check_optional_output_root(target, authorized_output_root)
+    prepare_sealed_parent(target)
+    if not _verify_existing_evidence_target(target, data):
+        _write_temp_and_link(target, data)
+    fsync_directory(target.parent)
+    return target
+
+
 def seal_preview_evidence_file(
     record: Mapping[str, Any],
     path: str | os.PathLike[str],
@@ -348,14 +366,12 @@ def seal_preview_evidence_file(
 ) -> Path:
     """Publish one canonical JSON preview evidence file atomically without following symlinks."""
     data = _serialize_evidence_record(record)
-    target = Path(path)
-    reject_symlink_ancestors(target, label="preview evidence", allow_missing=True)
-    _check_optional_output_root(target, authorized_output_root)
-    prepare_sealed_parent(target)
-    if not _verify_existing_evidence_target(target, data):
-        _write_temp_and_link(target, data)
-    fsync_directory(target.parent)
-    return target
+    return seal_regular_file_bytes(
+        data,
+        path,
+        authorized_output_root=authorized_output_root,
+        label="preview evidence",
+    )
 
 
 def _extract_optional_attempt_id(record: Mapping[str, Any], label: str) -> str | None:
