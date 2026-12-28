@@ -54,12 +54,6 @@ from ._personal_mcp_session import (
     validate_personal_mcp_policy,
 )
 
-# The pinned MCP SDK serializes the aliased JSON field as ``inputSchema`` but
-# exposes it as ``input_schema`` in Python. Keep the existing adapter's public
-# camelCase access compatible with the SDK model without changing wire output.
-if not hasattr(types.Tool, "inputSchema"):
-    types.Tool.inputSchema = property(lambda self: self.input_schema)
-
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -145,39 +139,94 @@ def _valid_enum_str(allowed: frozenset[str]):
     return lambda value: type(value) is str and value in allowed
 
 
+def _valid_bool(value: object) -> bool:
+    return type(value) is bool
+
+
+def _valid_str(value: object) -> bool:
+    return type(value) is str
+
+
+def _valid_non_negative_int(value: object) -> bool:
+    return type(value) is int and value >= 0
+
+
+def _valid_title(value: object) -> bool:
+    if type(value) is not str:
+        return False
+    if not value.strip():
+        return False
+    return len(value) <= 100 and value.isprintable()
+
+
+def _valid_folder(value: object) -> bool:
+    return type(value) is str and bool(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value))
+
+
+def _valid_english_query(value: object) -> bool:
+    return _valid_query_argument(value) and bool(value.strip())
+
+
+def _valid_similar_to(value: object) -> bool:
+    if type(value) is not str:
+        return False
+    return len(value) == 32 and value.isalnum()
+
+
+def _valid_reviewed_ref(item: object) -> bool:
+    return type(item) is str and len(item) == 32
+
+
+def _valid_reviewed_refs(value: object) -> bool:
+    if type(value) is not list or not 1 <= len(value) <= 100:
+        return False
+    return all(map(_valid_reviewed_ref, value)) and len(set(value)) == len(value)
+
+
+def _valid_seconds(value: object) -> bool:
+    return type(value) is int and value in (30, 45)
+
+
+def _valid_library_ids(value: object) -> bool:
+    if type(value) is not list or not 1 <= len(value) <= 8:
+        return False
+    return all(map(_valid_id_argument, value)) and len(set(value)) == len(value)
+
+
+def _valid_cursor(value: object) -> bool:
+    if type(value) is not str or not value:
+        return False
+    return len(value.encode("utf-8")) <= _MAX_CURSOR_BYTES
+
+
 _ARGUMENT_VALIDATORS: dict[str, Any] = {
     "metadata_filter": _valid_metadata_filter,
     "top_k": _valid_int_range(1, 100),
     "per_query_top_k": _valid_int_range(1, 100),
     "mode": _valid_enum_str(frozenset({"MOMENT", "VIDEO"})),
     "candidates": _valid_candidates_list,
-    "include_images": lambda value: type(value) is bool,
-    "compact": lambda value: type(value) is bool,
-    "request_source_context_preview": lambda value: type(value) is str,
-    "timestamp_ms": lambda value: type(value) is int and value >= 0,
-    "motion_peak": lambda v: type(v) is bool,
+    "include_images": _valid_bool,
+    "compact": _valid_bool,
+    "request_source_context_preview": _valid_str,
+    "timestamp_ms": _valid_non_negative_int,
+    "motion_peak": _valid_bool,
     "motion_offset_ms": _valid_int_range(0, 86400000),
     "max_frames": _valid_int_range(1, 4),
     "profile": _valid_enum_str(frozenset({"CARD", "SELECTED"})),
     "query": _valid_query_argument,
-    "title": lambda v: type(v) is str and bool(v.strip()) and len(v) <= 100 and v.isprintable(),
+    "title": _valid_title,
     "collection_id": _valid_id_argument,
-    "folder": lambda v: type(v) is str and bool(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", v)),
+    "folder": _valid_folder,
     "job_id": _valid_id_argument,
-    "english_query": lambda v: _valid_query_argument(v) and bool(v.strip()),
+    "english_query": _valid_english_query,
     "alternatives": _valid_int_range(1, 15),
-    "diverse": lambda v: type(v) is bool,
-    "similar_to": lambda v: type(v) is str and len(v) == 32 and v.isalnum(),
-    "reviewed_refs": lambda v: (type(v) is list and 1 <= len(v) <= 100
-                                and all(type(x) is str and len(x) == 32 for x in v)
-                                and len(set(v)) == len(v)),
-    "seconds": lambda v: type(v) is int and v in (30, 45),
-    "library_ids": lambda v: (type(v) is list and 1 <= len(v) <= 8
-                              and all(_valid_id_argument(x) for x in v) and len(set(v)) == len(v)),
+    "diverse": _valid_bool,
+    "similar_to": _valid_similar_to,
+    "reviewed_refs": _valid_reviewed_refs,
+    "seconds": _valid_seconds,
+    "library_ids": _valid_library_ids,
     "limit": _valid_int_range(1, 100),
-    "cursor": lambda value: (
-        type(value) is str and bool(value) and len(value.encode("utf-8")) <= _MAX_CURSOR_BYTES
-    ),
+    "cursor": _valid_cursor,
 }
 
 
