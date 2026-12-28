@@ -1,6 +1,7 @@
 """Validation rules for docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -70,7 +71,36 @@ def _extract_shard_tier(shard_id: str, shard_def: Any, errors: list[str]) -> str
     return None
 
 
-def parse_shards(payload: dict[str, Any], errors: list[str]) -> dict[str, str]:
+_SHARD_DESC_PATH_RE = re.compile(r"(?<![A-Za-z0-9_./-])(?:tests|experiments)/[^\s,;:!?)\]}'\"`]+")
+_TRAILING_PATH_PUNCTUATION = ".,;:!?)]}'\"`/"
+
+
+def _extract_description_path_tokens(description: str) -> list[str]:
+    tokens: list[str] = []
+    for match in _SHARD_DESC_PATH_RE.finditer(description):
+        cleaned = match.group(0).rstrip(_TRAILING_PATH_PUNCTUATION)
+        if cleaned:
+            tokens.append(cleaned)
+    return tokens
+
+
+def _validate_shard_description_paths(
+    repo_root: Path,
+    shard_id: str,
+    shard_def: Any,
+    errors: list[str],
+) -> None:
+    if not isinstance(shard_def, dict):
+        return
+    description = shard_def.get("description")
+    if not isinstance(description, str) or not description.strip():
+        return
+    for token in _extract_description_path_tokens(description):
+        if not (repo_root / token).exists():
+            errors.append(f"shard {shard_id!r} description references non-existent path: {token}")
+
+
+def parse_shards(repo_root: Path, payload: dict[str, Any], errors: list[str]) -> dict[str, str]:
     shards_raw = payload.get("shards")
     if not isinstance(shards_raw, dict) or not shards_raw:
         errors.append("shards must be a non-empty JSON object mapping shard_id -> definition")
@@ -78,6 +108,7 @@ def parse_shards(payload: dict[str, Any], errors: list[str]) -> dict[str, str]:
     valid_shards: dict[str, str] = {}
     for shard_id, shard_def in shards_raw.items():
         tier = _extract_shard_tier(shard_id, shard_def, errors)
+        _validate_shard_description_paths(repo_root, shard_id, shard_def, errors)
         if tier is not None:
             valid_shards[shard_id] = tier
     return valid_shards

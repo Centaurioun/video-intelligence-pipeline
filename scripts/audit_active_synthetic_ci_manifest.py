@@ -101,7 +101,7 @@ def _audit_loaded_manifest(
 
     check_header(payload, errors)
     excluded_prefixes = parse_excluded_prefixes(payload, errors)
-    valid_shards = parse_shards(payload, errors)
+    valid_shards = parse_shards(repo_root, payload, errors)
     summary["shard_counts"] = {shard_id: 0 for shard_id in valid_shards}
     valid_workflows = parse_dedicated_workflows(repo_root, payload, errors)
 

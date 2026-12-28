@@ -25,6 +25,7 @@ def _copy_minimal_repo(
     test_files: list[str],
     modules: list[dict],
     dedicated_workflows: dict | None = None,
+    shards: dict | None = None,
 ) -> tuple[Path, Path]:
     for rel in test_files:
         target = tmp_path / rel
@@ -40,7 +41,9 @@ def _copy_minimal_repo(
         "python_versions": ["3.11", "3.14"],
         "excluded_prefixes": ["tests/gate3/"],
         "tiers": {tier: {"description": tier} for tier in VALID_TIERS},
-        "shards": {
+        "shards": shards
+        if shards is not None
+        else {
             "fast-shard": {"tier": "linux-synthetic-fast"},
             "media-shard": {"tier": "linux-synthetic-media"},
         },
@@ -422,3 +425,86 @@ def test_tiered_workflow_enforces_guardrails_and_references_all_shards() -> None
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
     for shard_id in payload["shards"]:
         assert shard_id in text, f"Manifest shard {shard_id!r} is not wired into active-synthetic-regressions.yml"
+
+
+def test_shard_description_valid_paths_and_omitted_description_pass(tmp_path: Path) -> None:
+    test_files = [
+        "tests/vip_fvs/unit/test_alpha.py",
+        "tests/vip_fvs/integration/test_media.py",
+        "experiments/persistent_local_index/tests/test_pli.py",
+    ]
+    modules = sorted(
+        _base_valid_modules()
+        + [
+            {
+                "test_path": "experiments/persistent_local_index/tests/test_pli.py",
+                "tier": "linux-synthetic-media",
+                "shard": "pli-shard",
+            }
+        ],
+        key=lambda item: item["test_path"],
+    )
+    shards = {
+        "fast-shard": {
+            "tier": "linux-synthetic-fast",
+            "description": "Fast tests under (tests/vip_fvs/unit/) and tests/vip_fvs/unit/test_alpha.py.",
+        },
+        "media-shard": {
+            "tier": "linux-synthetic-media",
+        },
+        "pli-shard": {
+            "tier": "linux-synthetic-media",
+            "description": "experiments/persistent_local_index/tests modules (isolated from tests/vip_fvs/).",
+        },
+    }
+    repo, manifest_path = _copy_minimal_repo(tmp_path, test_files=test_files, modules=modules, shards=shards)
+    errors, _ = audit_manifest(repo, manifest_path)
+    assert errors == []
+
+
+@pytest.mark.parametrize(
+    ("shard_description", "expected_missing_path"),
+    [
+        (
+            "tests/adversarial, tests/vip_fvs/unit (fast synthetic).",
+            "tests/adversarial",
+        ),
+        (
+            "Runs experiments/missing_root/tests/ alongside tests/vip_fvs/unit/.",
+            "experiments/missing_root/tests",
+        ),
+        (
+            "Isolated from (tests/nonexistent_dir/).",
+            "tests/nonexistent_dir",
+        ),
+    ],
+    ids=["missing_tests_path", "missing_experiments_path", "missing_parenthesized_trailing_slash"],
+)
+def test_shard_description_missing_paths_fail_closed(
+    tmp_path: Path,
+    shard_description: str,
+    expected_missing_path: str,
+) -> None:
+    test_files = [
+        "tests/vip_fvs/unit/test_alpha.py",
+        "tests/vip_fvs/integration/test_media.py",
+    ]
+    shards = {
+        "fast-shard": {
+            "tier": "linux-synthetic-fast",
+            "description": shard_description,
+        },
+        "media-shard": {
+            "tier": "linux-synthetic-media",
+        },
+    }
+    repo, manifest_path = _copy_minimal_repo(
+        tmp_path,
+        test_files=test_files,
+        modules=_base_valid_modules(),
+        shards=shards,
+    )
+    errors, _ = audit_manifest(repo, manifest_path)
+    assert any("fast-shard" in err and expected_missing_path in err for err in errors), (
+        f"Expected missing path error for {expected_missing_path!r} in {errors}"
+    )
