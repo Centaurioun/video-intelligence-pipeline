@@ -591,3 +591,141 @@ def test_failed_partial_observations_survive_restart_without_refund(monkeypatch,
     assert _session_outcome(state_root, auth.session_id) == outcome_before
     with pytest.raises(PersonalLocalSearchSessionDenied, match="QUERY_BUDGET_EXHAUSTED"):
         reopened.search("query after failed debit", top_k=1)
+
+
+@pytest.mark.parametrize("changes, reason", [
+    ({"query_budget": 10001}, "SESSION_BUDGET_OR_TOP_K_UNBOUNDED"),
+    ({"constructor_budget": 10001}, "SESSION_BUDGET_OR_TOP_K_UNBOUNDED"),
+    ({"max_top_k": 1001}, "SESSION_BUDGET_OR_TOP_K_UNBOUNDED"),
+    ({"max_wall_clock_seconds": True}, "SESSION_WALL_CLOCK_INVALID"),
+    ({"max_wall_clock_seconds": 0}, "SESSION_WALL_CLOCK_INVALID"),
+    ({"state_root_path": "relative/path"}, "SESSION_STATE_ROOT_PATH_INVALID"),
+    ({"state_root_path": "/tmp/../escape"}, "SESSION_STATE_ROOT_PATH_INVALID"),
+    ({"query_budget": True}, "SESSION_QUERY_BUDGET_INVALID"),
+])
+def test_session_authorization_rejects_unbounded_bool_and_unsafe_paths(changes, reason, tmp_path):
+    from vip_fvs.personal_local_search_session import (
+        PersonalLocalSearchSessionAuthorization, PersonalLocalSearchSessionDenied,
+    )
+
+    value = _parent_value(tmp_path, **changes)
+    raw = _canonical(value)
+    with pytest.raises(PersonalLocalSearchSessionDenied, match=reason):
+        PersonalLocalSearchSessionAuthorization.from_canonical_bytes(
+            raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+        )
+
+
+def _signed_ledger_record(record):
+    from gate0.canonical_json import canonical_bytes
+
+    raw = canonical_bytes(record)
+    return canonical_bytes({**record, "record_sha256": hashlib.sha256(raw).hexdigest()})
+
+
+def _make_debit_record(auth, *, sequence=1, debit_id="00000001-aaaaaaaaaaaaaaaaaaaaaaaa", **overrides):
+    record = {
+        "schema_id": "vip.personal-local.search-session-debit.v1",
+        "parent_sha256": auth.sha256,
+        "session_id": auth.session_id,
+        "sequence": sequence,
+        "debit_id": debit_id,
+        "query_sha256": "1" * 64,
+        "top_k": 1,
+        "reserved_query_budget": 1,
+        "reserved_constructor_budget": 1,
+        "reserved_at": "2026-12-13T10:01:00Z",
+    }
+    record.update(overrides)
+    return record
+
+
+def _make_outcome_record(auth, *, debit_id="00000001-aaaaaaaaaaaaaaaaaaaaaaaa", disposition="SUCCEEDED",
+                         constructor_entries=0, query_encoding_attempts=1, query_encoding_successes=1, **overrides):
+    record = {
+        "schema_id": "vip.personal-local.search-session-outcome.v1",
+        "parent_sha256": auth.sha256,
+        "session_id": auth.session_id,
+        "debit_id": debit_id,
+        "disposition": disposition,
+        "constructor_entries": constructor_entries,
+        "query_encoding_attempts": query_encoding_attempts,
+        "query_encoding_successes": query_encoding_successes,
+        "recorded_at": "2026-12-13T10:01:05Z",
+    }
+    record.update(overrides)
+    return record
+
+
+@pytest.mark.parametrize("case, expected_code", [
+    ("unexpected_entry", "SESSION_STATE_UNEXPECTED_ENTRY"),
+    ("debit_filename_mismatch", "SESSION_DEBIT_LEDGER_INVALID"),
+    ("debit_reserved_budget_invalid", "SESSION_DEBIT_LEDGER_INVALID"),
+    ("debit_sequence_gap", "SESSION_DEBIT_SEQUENCE_INVALID"),
+    ("debit_budget_exceeded", "SESSION_BUDGET_LEDGER_EXCEEDED"),
+    ("outcome_without_debit", "SESSION_OUTCOME_WITHOUT_DEBIT"),
+    ("outcome_unobserved_with_counter", "SESSION_OUTCOME_LEDGER_INVALID"),
+    ("outcome_observed_all_none", "SESSION_OUTCOME_LEDGER_INVALID"),
+    ("outcome_succeeded_missing_counter", "SESSION_OUTCOME_LEDGER_INVALID"),
+    ("outcome_successes_exceed_attempts", "SESSION_OUTCOME_LEDGER_INVALID"),
+])
+def test_ledger_validation_preserves_exact_denial_codes(monkeypatch, tmp_path, case, expected_code):
+    from vip_fvs.personal_local_search_session import (
+        PersonalLocalSearchSessionDenied, open_existing_authorized_session,
+    )
+
+    auth, startup, completion_raw, state_root, identity_path, _, _, _, _, session = _initialize_session_fixture(
+        monkeypatch, tmp_path, query_budget=1, constructor_budget=1,
+    )
+    session.close()
+    session_dir = state_root / "personal-local-search-attempts" / "sessions" / auth.session_id
+
+    if case == "unexpected_entry":
+        (session_dir / "stray.txt").write_bytes(b"x")
+    elif case == "debit_filename_mismatch":
+        debit = _make_debit_record(auth, debit_id="00000001-aaaaaaaaaaaaaaaaaaaaaaaa")
+        (session_dir / "debit-00000001-bbbbbbbbbbbbbbbbbbbbbbbb.json").write_bytes(_signed_ledger_record(debit))
+    elif case == "debit_reserved_budget_invalid":
+        debit = _make_debit_record(auth, reserved_query_budget=2)
+        (session_dir / f"debit-{debit['debit_id']}.json").write_bytes(_signed_ledger_record(debit))
+    elif case == "debit_sequence_gap":
+        debit = _make_debit_record(auth, sequence=2, debit_id="00000002-aaaaaaaaaaaaaaaaaaaaaaaa")
+        (session_dir / f"debit-{debit['debit_id']}.json").write_bytes(_signed_ledger_record(debit))
+    elif case == "debit_budget_exceeded":
+        for seq, suffix in ((1, "a" * 24), (2, "b" * 24)):
+            debit = _make_debit_record(auth, sequence=seq, debit_id=f"{seq:08d}-{suffix}")
+            (session_dir / f"debit-{debit['debit_id']}.json").write_bytes(_signed_ledger_record(debit))
+    elif case == "outcome_without_debit":
+        outcome = _make_outcome_record(auth)
+        (session_dir / f"outcome-{outcome['debit_id']}.json").write_bytes(_signed_ledger_record(outcome))
+    else:
+        debit = _make_debit_record(auth)
+        (session_dir / f"debit-{debit['debit_id']}.json").write_bytes(_signed_ledger_record(debit))
+        outcome_overrides = {
+            "outcome_unobserved_with_counter": {
+                "disposition": "FAILED_UNOBSERVED", "constructor_entries": 0,
+                "query_encoding_attempts": None, "query_encoding_successes": None,
+            },
+            "outcome_observed_all_none": {
+                "disposition": "FAILED_OBSERVED", "constructor_entries": None,
+                "query_encoding_attempts": None, "query_encoding_successes": None,
+            },
+            "outcome_succeeded_missing_counter": {
+                "disposition": "SUCCEEDED", "constructor_entries": 0,
+                "query_encoding_attempts": 1, "query_encoding_successes": None,
+            },
+            "outcome_successes_exceed_attempts": {
+                "disposition": "FAILED_OBSERVED", "constructor_entries": 0,
+                "query_encoding_attempts": 0, "query_encoding_successes": 1,
+            },
+        }[case]
+        outcome = _make_outcome_record(auth, **outcome_overrides)
+        (session_dir / f"outcome-{outcome['debit_id']}.json").write_bytes(_signed_ledger_record(outcome))
+
+    with pytest.raises(PersonalLocalSearchSessionDenied, match=expected_code):
+        open_existing_authorized_session(
+            authorization=auth, startup=startup, startup_raw=startup.to_canonical_bytes(),
+            completion_raw=completion_raw, state_root=state_root,
+            direct_modality_identity_path=identity_path,
+        )
+
