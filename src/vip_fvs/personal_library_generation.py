@@ -204,33 +204,51 @@ def _parse_exclusions(excluded_raw: list[Any]) -> tuple[tuple[str, str], ...]:
     return tuple(excluded)
 
 
+def _assert_no_coverage_overlap(
+    included: tuple[str, ...], excluded: tuple[tuple[str, str], ...]
+) -> None:
+    excluded_ids = tuple(occurrence for occurrence, _ in excluded)
+    if len(set(excluded_ids)) != len(excluded_ids):
+        raise ValueError("LIBRARY_GENERATION_OCCURRENCE_COVERAGE_OVERLAP")
+    if set(included).intersection(excluded_ids):
+        raise ValueError("LIBRARY_GENERATION_OCCURRENCE_COVERAGE_OVERLAP")
+
+
 def _assert_coverage_state_consistency(
     state: str, included: tuple[str, ...], excluded: tuple[tuple[str, str], ...]
 ) -> None:
-    excluded_ids = tuple(occurrence for occurrence, _ in excluded)
-    if len(set(excluded_ids)) != len(excluded_ids) or set(included).intersection(excluded_ids):
-        raise ValueError("LIBRARY_GENERATION_OCCURRENCE_COVERAGE_OVERLAP")
-    if state == "COMPLETE" and excluded:
-        raise ValueError("LIBRARY_GENERATION_COMPLETE_HAS_EXCLUSIONS")
-    if state == "PARTIAL" and not excluded:
+    _assert_no_coverage_overlap(included, excluded)
+    if state == "COMPLETE":
+        if excluded:
+            raise ValueError("LIBRARY_GENERATION_COMPLETE_HAS_EXCLUSIONS")
+    elif not excluded:
         raise ValueError("LIBRARY_GENERATION_PARTIAL_EXCLUSIONS_REQUIRED")
 
 
-def _parse_coverage_claim(
-    item: dict[str, Any],
-) -> tuple[str, tuple[str, ...], tuple[tuple[str, str], ...]]:
-    state = item["coverage_state"]
+def _validate_coverage_state(state: object) -> str:
     if type(state) is not str or state not in {"COMPLETE", "PARTIAL"}:
         raise ValueError("LIBRARY_GENERATION_COVERAGE_STATE_INVALID")
-    included_raw, excluded_raw = item["included_occurrence_ids"], item["excluded_occurrences"]
-    if type(included_raw) is not list or type(excluded_raw) is not list:
-        raise ValueError("LIBRARY_GENERATION_COVERAGE_INVALID")
+    return state
+
+
+def _parse_included_occurrences(included_raw: list[Any]) -> tuple[str, ...]:
     included = tuple(
         _identifier(value, "LIBRARY_GENERATION_INCLUDED_OCCURRENCE_INVALID")
         for value in included_raw
     )
     if len(set(included)) != len(included):
         raise ValueError("LIBRARY_GENERATION_INCLUDED_OCCURRENCE_INVALID")
+    return included
+
+
+def _parse_coverage_claim(
+    item: dict[str, Any],
+) -> tuple[str, tuple[str, ...], tuple[tuple[str, str], ...]]:
+    state = _validate_coverage_state(item["coverage_state"])
+    included_raw, excluded_raw = item["included_occurrence_ids"], item["excluded_occurrences"]
+    if type(included_raw) is not list or type(excluded_raw) is not list:
+        raise ValueError("LIBRARY_GENERATION_COVERAGE_INVALID")
+    included = _parse_included_occurrences(included_raw)
     excluded = _parse_exclusions(excluded_raw)
     _assert_coverage_state_consistency(state, included, excluded)
     return state, included, excluded
@@ -247,30 +265,43 @@ def _assert_inventory_issue_exclusions(
         raise ValueError("LIBRARY_GENERATION_ISSUE_REASON_MISMATCH")
 
 
+def _inventory_occurrence_maps(inventory: Any) -> tuple[set[str], dict[str, str]]:
+    inventory_ids = {entry.occurrence_id for entry in inventory.entries}
+    issue_reason = {
+        inventory_issue_occurrence_id(inventory, issue): issue.code for issue in inventory.issues
+    }
+    return inventory_ids, issue_reason
+
+
+def _assert_complete_without_issues(state: str, issues: tuple[Any, ...]) -> None:
+    if state == "COMPLETE" and issues:
+        raise ValueError("LIBRARY_GENERATION_COMPLETE_HAS_INVENTORY_ISSUES")
+
+
 def _validate_coverage_against_inventory(
     state: str,
     included: tuple[str, ...],
     excluded: tuple[tuple[str, str], ...],
     inventory: Any,
 ) -> None:
-    inventory_ids = {entry.occurrence_id for entry in inventory.entries}
-    issue_reason = {
-        inventory_issue_occurrence_id(inventory, issue): issue.code for issue in inventory.issues
-    }
+    inventory_ids, issue_reason = _inventory_occurrence_maps(inventory)
     excluded_ids = {occurrence for occurrence, _ in excluded}
     if set(included) | excluded_ids != inventory_ids | set(issue_reason):
         raise ValueError("LIBRARY_GENERATION_COVERAGE_INVENTORY_MISMATCH")
     _assert_inventory_issue_exclusions(included, excluded, issue_reason)
-    if state == "COMPLETE" and inventory.issues:
-        raise ValueError("LIBRARY_GENERATION_COMPLETE_HAS_INVENTORY_ISSUES")
+    _assert_complete_without_issues(state, inventory.issues)
+
+
+def _has_invalid_artifact_path(path: str) -> bool:
+    if not path or "\\" in path:
+        return True
+    if PurePosixPath(path).is_absolute():
+        return True
+    return bool({"", ".", ".."} & set(path.split("/")))
 
 
 def _validate_artifact_relative_path(path: object) -> str:
-    if type(path) is not str or not path:
-        raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
-    if "\\" in path or PurePosixPath(path).is_absolute():
-        raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
-    if any(part in {"", ".", ".."} for part in path.split("/")):
+    if type(path) is not str or _has_invalid_artifact_path(path):
         raise ValueError("LIBRARY_GENERATION_ARTIFACT_PATH_INVALID")
     return path
 
