@@ -76,7 +76,25 @@ class _Engine:
         )
 
 
-def _setup_hybrid_fixture(tmp_path: Path, *, active: bool = True, create_sidecar: bool = True, hits=None):
+def _default_search_hit(query: str = "plie") -> SearchHit:
+    return SearchHit(
+        query=query,
+        rank=1,
+        score=0.91,
+        row_id=0,
+        source_path="/fixture/a.mp4",
+        source_sha256="a" * 64,
+        pts=1001,
+        timebase_num=1001,
+        timebase_den=30000,
+        timestamp_human="00:00:00.033",
+        thumbnail_path=None,
+        thumbnail_status="MISSING",
+        stream_index=0,
+    )
+
+
+def _build_hybrid_context(tmp_path: Path, note_text: str, hits, *, active: bool = True):
     index_root = tmp_path / "index"
     index_root.mkdir(parents=True, exist_ok=True)
     derived_root = tmp_path / "derived"
@@ -103,21 +121,7 @@ def _setup_hybrid_fixture(tmp_path: Path, *, active: bool = True, create_sidecar
         occurrence_identity_state="VERIFIED",
     )
     manifest = MultiSourceManifest((entry,), "c" * 64)
-    default_hit = SearchHit(
-        query="plie",
-        rank=1,
-        score=0.91,
-        row_id=0,
-        source_path="/fixture/a.mp4",
-        source_sha256="a" * 64,
-        pts=1001,
-        timebase_num=1001,
-        timebase_den=30000,
-        timestamp_human="00:00:00.033",
-        thumbnail_path=None,
-        thumbnail_status="MISSING",
-        stream_index=0,
-    )
+    default_hit = _default_search_hit()
     hits_by_query = hits if hits is not None else {"plie": (default_hit,), "plié": (default_hit,)}
     engine = _Engine(hits_by_query, active=active)
     scope = LexicalScope(
@@ -136,7 +140,7 @@ def _setup_hybrid_fixture(tmp_path: Path, *, active: bool = True, create_sidecar
         selected_stream_index=0,
         occurrence_identity_state="VERIFIED",
         stream_attribution_state="VERIFIED",
-        text="plié ballet warm-up at the barre",
+        text=note_text,
         provenance_ref="prov-a",
         source_digest=entry.source_sha256,
     )
@@ -150,17 +154,40 @@ def _setup_hybrid_fixture(tmp_path: Path, *, active: bool = True, create_sidecar
         point_metadata_snapshot=snapshot,
         expected_point_snapshot_sha256=snapshot.snapshot_digest,
         derived_storage_root=derived_root,
-        point_sidecar_path=sidecar_path if create_sidecar else None,
+        point_sidecar_path=sidecar_path,
     )
-    if create_sidecar:
-        materialize_point_lexical_sidecar(
-            ctx,
-            snapshot,
-            expected_snapshot_sha256=snapshot.snapshot_digest,
-            sidecar_path=sidecar_path,
-            storage_root=derived_root,
-        )
     return ctx, snapshot, sidecar_path, derived_root
+
+
+def _setup_hybrid_fixture(tmp_path: Path, *, active: bool = True, create_sidecar: bool = True, hits=None):
+    ctx, snapshot, sidecar_path, derived_root = _build_hybrid_context(
+        tmp_path,
+        "plié ballet warm-up at the barre",
+        hits,
+        active=active,
+    )
+    if not create_sidecar:
+        return dataclasses.replace(ctx, point_sidecar_path=None), snapshot, sidecar_path, derived_root
+    materialize_point_lexical_sidecar(
+        ctx,
+        snapshot,
+        expected_snapshot_sha256=snapshot.snapshot_digest,
+        sidecar_path=sidecar_path,
+        storage_root=derived_root,
+    )
+    return ctx, snapshot, sidecar_path, derived_root
+
+
+def _setup_note_fixture(tmp_path: Path, note_text: str, *, hits=None):
+    ctx, snapshot, sidecar_path, derived_root = _build_hybrid_context(tmp_path, note_text, hits)
+    materialize_point_lexical_sidecar(
+        ctx,
+        snapshot,
+        expected_snapshot_sha256=snapshot.snapshot_digest,
+        sidecar_path=sidecar_path,
+        storage_root=derived_root,
+    )
+    return ctx
 
 
 def test_search_admitted_points_hybrid_fuses_dense_and_fts5_with_b22_fields(tmp_path: Path) -> None:
@@ -264,3 +291,60 @@ def test_search_admitted_points_hybrid_binds_candidate_ref_for_hybrid_and_lexica
     assert lex_binding.source_revision_id == "rev-a"
     assert lex_binding.source_occurrence_id == "occ-a"
     assert lex_binding.candidate.source_sample_pts == 1001
+
+
+@pytest.mark.parametrize(
+    ("alias_case", "with_dense"),
+    [
+        (("pliye", "plié", "plié ballet warm-up at the barre"), True),
+        (("pliye", "plié", "plié ballet warm-up at the barre"), False),
+        (("degaje", "dégagé", "dégagé tendu exercise at the barre"), True),
+        (("degaje", "dégagé", "dégagé tendu exercise at the barre"), False),
+    ],
+)
+def test_search_admitted_points_hybrid_recovers_multilingual_ballet_aliases(
+    tmp_path: Path,
+    alias_case: tuple[str, str, str],
+    with_dense: bool,
+) -> None:
+    alias, canonical, note_text = alias_case
+    dense_hits = {canonical: (_default_search_hit(canonical),)} if with_dense else {}
+    ctx = _setup_note_fixture(tmp_path, note_text, hits=dense_hits)
+
+    response = search_admitted_points_hybrid(query=alias, context=ctx, top_k=5, per_query_top_k=5)
+
+    assert response["status"] == ("HYBRID" if with_dense else "SPARSE_ONLY")
+    assert response["lexical_state"] == SidecarState.AVAILABLE.value
+    assert len(response["candidates"]) == 1
+    cand = response["candidates"][0]
+    assert cand["has_dense_evidence"] is with_dense
+    assert cand["has_lexical_evidence"] is True
+    assert cand["exact_term_matches"] == [canonical]
+    assert cand["exact_term_provenance"] == [[canonical, f"terminology:ALIAS:{alias}"]]
+
+
+@pytest.mark.parametrize(
+    ("query", "note_text", "expected_term"),
+    [
+        ("plié", "Act I rehearsal: plié, tendu, and arabesque.", "plié"),
+        ("arabesque", "Act I rehearsal: plié, tendu, and arabesque.", "arabesque"),
+        ("attitude derrière", "Act II rehearsal: attitude derrière, then plié!", "attitude derrière"),
+    ],
+)
+def test_search_admitted_points_hybrid_preserves_provenance_on_punctuated_notes(
+    tmp_path: Path,
+    query: str,
+    note_text: str,
+    expected_term: str,
+) -> None:
+    ctx = _setup_note_fixture(tmp_path, note_text, hits={})
+
+    response = search_admitted_points_hybrid(query=query, context=ctx, top_k=5, per_query_top_k=5)
+
+    assert response["status"] == "SPARSE_ONLY"
+    assert response["lexical_state"] == SidecarState.AVAILABLE.value
+    cand = response["candidates"][0]
+    assert cand["has_lexical_evidence"] is True
+    assert cand["exact_term_matches"] == [expected_term]
+    assert cand["exact_term_provenance"][0][0] == expected_term
+    assert cand["exact_term_provenance"][0][1].startswith("terminology:")
