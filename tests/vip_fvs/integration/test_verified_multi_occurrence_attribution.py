@@ -277,31 +277,7 @@ def test_cli_index_multi_refuses_symlinked_index_root_and_pre_read_profile_links
 ) -> None:
     amber, _, _, _ = _generate_synthetic_fixture(tmp_path)
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    pol = PolicyDecision(
-        policy_decision_id="pol_amber_only",
-        revision_scope=("synthetic_amber",),
-        purpose="DISCOVER",
-        sensitivity_consent="SYNTHETIC",
-        allowed_artifact_types=("source_manifest", "discovery_authorization"),
-        provider_model_boundary="local_only",
-        retention_class="SOURCE_REFERENCE",
-        expires_at="2099-01-01T00:00:00Z",
-        revocation_ref=None,
-        egress_manifest_digest="a" * 64,
-        decision="ALLOW",
-        effective_at_use=True,
-    )
-    binding = source_adapter.inventory_source(
-        amber,
-        tmp_path / "inventory" / "synthetic_amber",
-        pol,
-        occurrence_id="occ_amber",
-        revision_id="synthetic_amber",
-        content_id="cnt_amber",
-        selected_stream_index=0,
-        now=now,
-        expected_egress_manifest_digest="a" * 64,
-    )
+    (binding,) = _inventory_synthetic_bindings((("amber", amber),), tmp_path / "inventory", now)
     manifest = source_adapter.build_multi_source_manifest(
         (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
     )

@@ -218,6 +218,26 @@ def test_semantic_index_protocol_compatibility_and_query_multi_locations(tmp_pat
     assert LocatedSearchHit is search.LocatedSearchHit
 
 
+def _inventory_test_source(
+    source_path: Path,
+    run_dir: Path,
+    tag: str,
+    content_id: str | None = None,
+) -> source_adapter.SourceBinding:
+    revision_id = f"rev_{tag}"
+    return source_adapter.inventory_source(
+        source_path,
+        run_dir,
+        _policy((revision_id,), decision_id=f"pol_{tag}"),
+        occurrence_id=f"occ_{tag}",
+        revision_id=revision_id,
+        content_id=content_id,
+        selected_stream_index=0,
+        now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
+    )
+
+
 def test_manifest_v1_exactness_and_v1_1_additive_and_inventory_recovery(tmp_path: Path) -> None:
     media_dir = tmp_path / "media"
     media_dir.mkdir()
@@ -227,28 +247,8 @@ def test_manifest_v1_exactness_and_v1_1_additive_and_inventory_recovery(tmp_path
     p1.write_bytes(payload_bytes)
     p2.write_bytes(payload_bytes)
 
-    b1 = source_adapter.inventory_source(
-        p1,
-        tmp_path / "inv1",
-        _policy(("rev_1",), decision_id="pol_1"),
-        occurrence_id="occ_1",
-        revision_id="rev_1",
-        content_id="cnt_1",
-        selected_stream_index=0,
-        now="2026-01-01T00:00:00Z",
-        expected_egress_manifest_digest="a" * 64,
-    )
-    b2 = source_adapter.inventory_source(
-        p2,
-        tmp_path / "inv2",
-        _policy(("rev_2",), decision_id="pol_2"),
-        occurrence_id="occ_2",
-        revision_id="rev_2",
-        content_id="cnt_1",
-        selected_stream_index=0,
-        now="2026-01-01T00:00:00Z",
-        expected_egress_manifest_digest="a" * 64,
-    )
+    b1 = _inventory_test_source(p1, tmp_path / "inv1", "1", "cnt_1")
+    b2 = _inventory_test_source(p2, tmp_path / "inv2", "2", "cnt_1")
 
     # Default build_multi_source_manifest emits exact 11-field v1 manifest.
     m_v1 = source_adapter.build_multi_source_manifest((b1, b2))
@@ -337,37 +337,16 @@ def test_source_adapter_and_index_link_hardlink_and_containment_guards(tmp_path:
     hl = media_dir / "clip_hl.mp4"
     os.link(src, hl)
     with pytest.raises(ValueError, match="HARDLINK|LINK"):
-        source_adapter.inventory_source(
-            src,
-            tmp_path / "inv_hl",
-            _policy(("rev_hl",)),
-            occurrence_id="occ_hl",
-            revision_id="rev_hl",
-            expected_egress_manifest_digest="a" * 64,
-        )
+        _inventory_test_source(src, tmp_path / "inv_hl", "hl")
     hl.unlink()
 
     # Symlinked source refused by inventory_source.
     sym = media_dir / "clip_sym.mp4"
     sym.symlink_to(src)
     with pytest.raises(ValueError, match="SYMLINK|LINK"):
-        source_adapter.inventory_source(
-            sym,
-            tmp_path / "inv_sym",
-            _policy(("rev_sym",)),
-            occurrence_id="occ_sym",
-            revision_id="rev_sym",
-            expected_egress_manifest_digest="a" * 64,
-        )
+        _inventory_test_source(sym, tmp_path / "inv_sym", "sym")
 
-    binding = source_adapter.inventory_source(
-        src,
-        tmp_path / "inv",
-        _policy(("rev_1",)),
-        occurrence_id="occ_1",
-        revision_id="rev_1",
-        expected_egress_manifest_digest="a" * 64,
-    )
+    binding = _inventory_test_source(src, tmp_path / "inv", "1")
     manifest = source_adapter.build_multi_source_manifest((binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA)
 
     # Path escape outside authorized_output_root refused.
@@ -395,26 +374,6 @@ def test_source_adapter_and_index_link_hardlink_and_containment_guards(tmp_path:
         output_root=tmp_path / "idx",
         manifest_digest=manifest.manifest_digest,
         schema_version=manifest.schema_version,
-    )
-
-
-def _inventory_test_source(
-    source_path: Path,
-    run_dir: Path,
-    tag: str,
-    content_id: str,
-) -> source_adapter.SourceBinding:
-    revision_id = f"rev_{tag}"
-    return source_adapter.inventory_source(
-        source_path,
-        run_dir,
-        _policy((revision_id,), decision_id=f"pol_{tag}"),
-        occurrence_id=f"occ_{tag}",
-        revision_id=revision_id,
-        content_id=content_id,
-        selected_stream_index=0,
-        now="2026-01-01T00:00:00Z",
-        expected_egress_manifest_digest="a" * 64,
     )
 
 
@@ -601,15 +560,7 @@ def test_index_multi_source_manifest_refuses_symlinked_index_root_before_any_wri
     media_dir.mkdir()
     src = media_dir / "clip.mp4"
     src.write_bytes(b"clip-bytes")
-    binding = source_adapter.inventory_source(
-        src,
-        tmp_path / "inv",
-        _policy(("rev_1",)),
-        occurrence_id="occ_1",
-        revision_id="rev_1",
-        now="2026-01-01T00:00:00Z",
-        expected_egress_manifest_digest="a" * 64,
-    )
+    binding = _inventory_test_source(src, tmp_path / "inv", "1")
     manifest = source_adapter.build_multi_source_manifest(
         (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
     )
@@ -704,15 +655,7 @@ def test_source_adapter_refuses_symlinked_ancestors_and_supports_relative_allowe
     media_dir.mkdir()
     src = media_dir / "clip.mp4"
     src.write_bytes(b"clip-bytes")
-    binding = source_adapter.inventory_source(
-        src,
-        tmp_path / "inv",
-        _policy(("rev_1",)),
-        occurrence_id="occ_1",
-        revision_id="rev_1",
-        now="2026-01-01T00:00:00Z",
-        expected_egress_manifest_digest="a" * 64,
-    )
+    binding = _inventory_test_source(src, tmp_path / "inv", "1")
     manifest = source_adapter.build_multi_source_manifest(
         (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
     )
@@ -782,16 +725,7 @@ def test_source_manifest_recovery_propagates_link_hardlink_and_escape_errors(
     media_dir.mkdir()
     p1 = media_dir / "one.mp4"
     p1.write_bytes(b"one-bytes")
-    b1 = source_adapter.inventory_source(
-        p1,
-        tmp_path / "inv1",
-        _policy(("rev_1",)),
-        occurrence_id="occ_1",
-        revision_id="rev_1",
-        selected_stream_index=0,
-        now="2026-01-01T00:00:00Z",
-        expected_egress_manifest_digest="a" * 64,
-    )
+    b1 = _inventory_test_source(p1, tmp_path / "inv1", "1")
     m_v1 = source_adapter.build_multi_source_manifest((b1,))
     real_sm = tmp_path / "inv1" / "source_manifest.json"
 

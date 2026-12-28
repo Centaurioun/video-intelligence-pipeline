@@ -60,6 +60,20 @@ def _deny_source_io(monkeypatch, source):
     return original_read_bytes
 
 
+def _guarded_source(tmp_path, monkeypatch):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    _deny_source_io(monkeypatch, source)
+    return source
+
+
+def _assert_refused_before_io(tmp_path, monkeypatch, call_kwargs: dict, match: str) -> None:
+    source = _guarded_source(tmp_path, monkeypatch)
+    with pytest.raises(PolicyDenied, match=match):
+        inventory_source(source, tmp_path / "run", **call_kwargs)
+    assert not (tmp_path / "run").exists()
+
+
 @pytest.mark.parametrize(
     ("field", "value", "revision_id", "now"),
     [
@@ -95,64 +109,23 @@ def test_invalid_discovery_policy_is_refused_before_source_io(tmp_path, monkeypa
 
 
 def test_naive_use_time_is_refused_before_source_io(tmp_path, monkeypatch):
-    source = tmp_path / "synthetic.mp4"
-    source.write_bytes(b"synthetic source bytes")
-    _deny_source_io(monkeypatch, source)
-
-    with pytest.raises(PolicyDenied, match="timezone-aware"):
-        inventory_source(
-            source,
-            tmp_path / "run",
-            _policy(),
-            now="2026-11-15T12:00:00",
-            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
-        )
-
-    assert not (tmp_path / "run").exists()
+    kwargs = {"policy": _policy(), "now": "2026-11-15T12:00:00", "expected_egress_manifest_digest": _EXPECTED_EGRESS_DIGEST}
+    _assert_refused_before_io(tmp_path, monkeypatch, kwargs, "timezone-aware")
 
 
 def test_egress_digest_mismatch_is_refused_before_source_io(tmp_path, monkeypatch):
-    source = tmp_path / "synthetic.mp4"
-    source.write_bytes(b"synthetic source bytes")
-    _deny_source_io(monkeypatch, source)
-
-    with pytest.raises(PolicyDenied, match="egress manifest mismatch"):
-        inventory_source(
-            source,
-            tmp_path / "run",
-            _policy(),
-            expected_egress_manifest_digest="b" * 64,
-        )
-
-    assert not (tmp_path / "run").exists()
+    kwargs = {"policy": _policy(), "expected_egress_manifest_digest": "b" * 64}
+    _assert_refused_before_io(tmp_path, monkeypatch, kwargs, "egress manifest mismatch")
 
 
 def test_missing_discovery_policy_is_refused_before_source_io(tmp_path, monkeypatch):
-    source = tmp_path / "synthetic.mp4"
-    source.write_bytes(b"synthetic source bytes")
-    _deny_source_io(monkeypatch, source)
-
-    with pytest.raises(PolicyDenied, match="missing discovery policy"):
-        inventory_source(source, tmp_path / "run", None)  # type: ignore[arg-type]
-
-    assert not (tmp_path / "run").exists()
+    _assert_refused_before_io(tmp_path, monkeypatch, {"policy": None}, "missing discovery policy")
 
 
 def test_naive_expiry_is_refused_at_use_before_source_io(tmp_path, monkeypatch):
-    source = tmp_path / "synthetic.mp4"
-    source.write_bytes(b"synthetic source bytes")
-    _deny_source_io(monkeypatch, source)
     policy = replace(_policy(), expires_at="2099-01-01T00:00:00")
-
-    with pytest.raises(PolicyDenied, match="timezone-aware"):
-        inventory_source(
-            source,
-            tmp_path / "run",
-            policy,
-            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
-        )
-
-    assert not (tmp_path / "run").exists()
+    kwargs = {"policy": policy, "expected_egress_manifest_digest": _EXPECTED_EGRESS_DIGEST}
+    _assert_refused_before_io(tmp_path, monkeypatch, kwargs, "timezone-aware")
 
 
 def test_explicit_fixture_time_remains_deterministic_for_synthetic_inventory(tmp_path):
@@ -449,30 +422,10 @@ def test_manifest_rejects_mutated_inventory_record_digest(tmp_path):
         build_multi_source_manifest((binding,))
 
 
-def _guarded_source(tmp_path, monkeypatch):
-    source = tmp_path / "synthetic.mp4"
-    source.write_bytes(b"synthetic source bytes")
-    _deny_source_io(monkeypatch, source)
-    return source
-
-
-def _assert_refused_before_io(tmp_path, monkeypatch, call_kwargs: dict, match: str) -> None:
-    source = _guarded_source(tmp_path, monkeypatch)
-    with pytest.raises(PolicyDenied, match=match):
-        inventory_source(source, tmp_path / "run", **call_kwargs)
-    assert not (tmp_path / "run").exists()
-
-
 @pytest.mark.parametrize("omitted_digest", [None, "", "   "])
-def test_omitted_or_blank_egress_digest_is_refused_before_source_io(
-    tmp_path, monkeypatch, omitted_digest
-):
-    _assert_refused_before_io(
-        tmp_path,
-        monkeypatch,
-        {"policy": _policy(), "expected_egress_manifest_digest": omitted_digest},
-        "expected_egress_manifest_digest is required",
-    )
+def test_omitted_or_blank_egress_digest_is_refused_before_source_io(tmp_path, monkeypatch, omitted_digest):
+    kwargs = {"policy": _policy(), "expected_egress_manifest_digest": omitted_digest}
+    _assert_refused_before_io(tmp_path, monkeypatch, kwargs, "expected_egress_manifest_digest is required")
 
 
 @pytest.mark.parametrize(
@@ -485,30 +438,15 @@ def test_omitted_or_blank_egress_digest_is_refused_before_source_io(
 def test_hostile_policy_boundary_and_retention_are_refused_before_source_io(
     tmp_path, monkeypatch, field, value, expected_match
 ):
-    _assert_refused_before_io(
-        tmp_path,
-        monkeypatch,
-        {
-            "policy": replace(_policy(), **{field: value}),
-            "expected_egress_manifest_digest": _EXPECTED_EGRESS_DIGEST,
-        },
-        expected_match,
-    )
+    kwargs = {"policy": replace(_policy(), **{field: value}), "expected_egress_manifest_digest": _EXPECTED_EGRESS_DIGEST}
+    _assert_refused_before_io(tmp_path, monkeypatch, kwargs, expected_match)
 
 
-def test_precheck_refuses_hostile_policy_even_if_gate0_validator_is_bypassed(
-    tmp_path, monkeypatch
-):
+def test_precheck_refuses_hostile_policy_even_if_gate0_validator_is_bypassed(tmp_path, monkeypatch):
     monkeypatch.setattr(source_adapter, "validate_inventory_authorization", lambda *a, **kw: None)
-    _assert_refused_before_io(
-        tmp_path,
-        monkeypatch,
-        {
-            "policy": replace(_policy(), provider_model_boundary="cloud_exfil_untrusted"),
-            "expected_egress_manifest_digest": _EXPECTED_EGRESS_DIGEST,
-        },
-        "provider boundary mismatch",
-    )
+    policy = replace(_policy(), provider_model_boundary="cloud_exfil_untrusted")
+    kwargs = {"policy": policy, "expected_egress_manifest_digest": _EXPECTED_EGRESS_DIGEST}
+    _assert_refused_before_io(tmp_path, monkeypatch, kwargs, "provider boundary mismatch")
 
 
 def _build_unsorted_multi_revision_payload(tmp_path):
