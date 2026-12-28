@@ -1272,6 +1272,11 @@
       "shard": "vip-fvs-unit"
     },
     {
+      "test_path": "tests/vip_fvs/unit/test_review_bundle_validators.py",
+      "tier": "linux-synthetic-fast",
+      "shard": "vip-fvs-unit"
+    },
+    {
       "test_path": "tests/vip_fvs/unit/test_semantic_index.py",
       "tier": "linux-synthetic-fast",
       "shard": "vip-fvs-unit"
