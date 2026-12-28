@@ -39,6 +39,7 @@ def _make_release(workspace: Path, release_id: str, *, staged: bool = False, com
         "config/runtime/eg2-mps-py313-darwin-arm64-v2.json": "{}\n",
         "requirements/vip04-mcp.lock": "# fixture lock\n",
         "requirements/vip04-mcp.in": "# fixture direct requirements\n",
+        "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in": "# fixture direct requirements\n",
         "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock": "# fixture lock\n",
     }.items():
         target = application / name

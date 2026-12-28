@@ -107,6 +107,7 @@ def _create_rehearsal_repo(repo: Path) -> list[tuple[str, str]]:
             "config/runtime/eg2-mps-py313-darwin-arm64-v2.json": "{}\n",
             "requirements/vip04-mcp.in": "# stdlib rehearsal\n",
             "requirements/vip04-mcp.lock": "# stdlib rehearsal\n",
+            "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in": "# stdlib rehearsal\n",
             "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock": "# stdlib rehearsal\n",
             "tests/ignored.py": "DO_NOT_SHIP = True\n",
         }

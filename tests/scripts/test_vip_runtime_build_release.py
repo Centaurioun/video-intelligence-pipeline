@@ -2,12 +2,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from vip_runtime.build_release import ReleaseBuildError, build_release
+from vip_runtime.build_release import ALLOWLIST_EXACT, ReleaseBuildError, build_release
+from vip_runtime.runtime_release import _locked_dependencies
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+_PIN_RE = re.compile(r"^\s*([A-Za-z0-9_.-]+)==([^\\\s;]+)")
+_HASH_RE = re.compile(r"^\s*--hash=sha256:([0-9a-f]{64})(?:\s*\\)?\s*$")
 
 
 def git(root: Path, *args: str) -> str:
@@ -32,6 +38,7 @@ def fixture_repo(root: Path) -> tuple[str, str]:
         "config/runtime/eg2-mps-py313-darwin-arm64-v2.json": "{}\n",
         "requirements/vip04-mcp.lock": "mcp==0\n",
         "requirements/vip04-mcp.in": "mcp==0\n",
+        "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in": "torch==0\n",
         "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock": "torch==0\n",
         "src/vip_fvs/fixtures/secret.py": "DO_NOT_SHIP = True\n",
         "src/vip_fvs/tests/test_only.py": "DO_NOT_SHIP = True\n",
@@ -119,3 +126,115 @@ def test_credential_like_source_is_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(ReleaseBuildError, match="credential-like material"):
         build_release(repo, commit, tree, tmp_path / "release")
+
+
+def test_missing_eg2_direct_requirements_fails_release_build(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    fixture_repo(repo)
+    (repo / "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in").unlink()
+    git(repo, "rm", "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in")
+    git(repo, "commit", "-qm", "drop eg2 direct requirements")
+    commit = git(repo, "rev-parse", "HEAD")
+    tree = git(repo, "rev-parse", "HEAD^{tree}")
+
+    with pytest.raises(ReleaseBuildError, match="vip-eg2-mps-py313-darwin-arm64-v2.in"):
+        build_release(repo, commit, tree, tmp_path / "release")
+
+
+def _normalize_dist(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _parse_pinned_versions(path: Path) -> dict[str, str]:
+    pins: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        match = _PIN_RE.match(line)
+        if match:
+            pins[_normalize_dist(match.group(1))] = match.group(2)
+    return pins
+
+
+def _parse_lockfile_hashes(path: Path) -> dict[str, list[str]]:
+    """Parse pinned packages and their associated --hash=sha256: digests."""
+    entries: dict[str, list[str]] = {}
+    current_pkg: str | None = None
+    in_continuation = False
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            if not in_continuation:
+                current_pkg = None
+            continue
+        if in_continuation:
+            hash_match = _HASH_RE.match(raw_line)
+            assert hash_match, f"{path.name}: expected --hash=sha256: continuation line, got: {raw_line!r}"
+            assert current_pkg is not None
+            entries[current_pkg].append(hash_match.group(1))
+            in_continuation = stripped.endswith("\\")
+            continue
+        pin_match = _PIN_RE.match(raw_line)
+        assert pin_match, f"{path.name}: unexpected non-pin line: {raw_line!r}"
+        current_pkg = f"{_normalize_dist(pin_match.group(1))}=={pin_match.group(2)}"
+        assert current_pkg not in entries, f"{path.name}: duplicate pin {current_pkg}"
+        entries[current_pkg] = []
+        in_continuation = stripped.endswith("\\")
+    assert not in_continuation, f"{path.name}: dangling trailing backslash at EOF"
+    return entries
+
+
+def test_runtime_manifest_and_allowlist_requirement_files_exist() -> None:
+    manifest_path = REPO_ROOT / "config/runtime/eg2-mps-py313-darwin-arm64-v2.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    runtime = manifest["runtime"]
+
+    referenced_paths = {
+        runtime["direct_requirements"],
+        runtime["lock_path"],
+        *(p for p in ALLOWLIST_EXACT if p.endswith((".in", ".lock"))),
+    }
+    for rel_path in sorted(referenced_paths):
+        full_path = REPO_ROOT / rel_path
+        assert full_path.is_file(), f"Missing requirement file referenced by manifest/allowlist: {rel_path}"
+
+    direct_pins = _parse_pinned_versions(REPO_ROOT / runtime["direct_requirements"])
+    lock_pins = _parse_pinned_versions(REPO_ROOT / runtime["lock_path"])
+    manifest_packages = {_normalize_dist(k): v for k, v in runtime["packages"].items()}
+
+    assert direct_pins, "EG2 direct requirements must declare direct pins"
+    for dist, version in direct_pins.items():
+        assert manifest_packages.get(dist) == version, (
+            f"EG2 direct pin {dist}=={version} mismatches manifest package {manifest_packages.get(dist)!r}"
+        )
+        assert lock_pins.get(dist) == version, (
+            f"EG2 direct pin {dist}=={version} mismatches lockfile version {lock_pins.get(dist)!r}"
+        )
+
+
+def test_non_frozen_lockfiles_have_sha256_hashes_and_parse_in_locked_dependencies() -> None:
+    requirements_dir = REPO_ROOT / "requirements"
+    non_frozen_locks = sorted(
+        path for path in requirements_dir.glob("*.lock") if path.name != "gate0.lock"
+    )
+    lock_names = {path.name for path in non_frozen_locks}
+    assert {"ci-synthetic.lock", "vip04-mcp.lock", "vip-eg2-mps-py313-darwin-arm64-v2.lock"} <= lock_names
+
+    for lock_path in non_frozen_locks:
+        entries = _parse_lockfile_hashes(lock_path)
+        assert entries, f"{lock_path.name} has no pinned packages"
+        missing_hashes = [pkg for pkg, hashes in entries.items() if not hashes]
+        assert not missing_hashes, f"{lock_path.name} has packages without --hash=sha256:: {missing_hashes}"
+
+    mcp_pins = _parse_pinned_versions(requirements_dir / "vip04-mcp.lock")
+    assert len(mcp_pins) == 28
+
+    dependencies = _locked_dependencies(REPO_ROOT)
+    resolved = {item["distribution"]: item["version"] for item in dependencies}
+    assert set(mcp_pins).issubset(resolved)
+    assert resolved["mcp"] == mcp_pins["mcp"]
+    assert resolved["mcp-types"] == mcp_pins["mcp-types"]
+    for dist, version in resolved.items():
+        if version is not None:
+            assert "\\" not in version and not any(ch.isspace() for ch in version), (
+                f"Malformed parsed version for {dist}: {version!r}"
+            )
