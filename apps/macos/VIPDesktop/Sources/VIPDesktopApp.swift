@@ -2402,6 +2402,7 @@ final class DiscoveryModel: ObservableObject {
     private let workspacePreferenceStore: WorkspacePreferenceStore
     let bookmarkStore: SecurityScopedBookmarkStore
     let accessManager: SecurityScopedAccessManager
+    let recoveryCoordinator: GuidedRecoveryCoordinator
     private let openPanelPresenter: any OpenPanelPresenting
     private let leaseHolder = ActiveSecurityScopedLeases()
     private var resolvedBookmarkURLs: [SecurityScopedBookmarkSlot: URL] = [:]
@@ -2619,14 +2620,23 @@ final class DiscoveryModel: ObservableObject {
         bookmarkStore: SecurityScopedBookmarkStore? = nil,
         accessManager: SecurityScopedAccessManager = SecurityScopedAccessManager(),
         openPanelPresenter: any OpenPanelPresenting = SystemOpenPanelPresenter(),
-        desktopSettingsStore: DesktopSettingsStore? = nil
+        desktopSettingsStore: DesktopSettingsStore? = nil,
+        recoveryAnnouncer: any GuidedRecoveryAnnouncing = SystemGuidedRecoveryAnnouncer()
     ) {
         let coreStartup = CoreBridgeStartupConfiguration.parse(arguments: launcherArguments)
         self.bridge = bridge
         let preferenceStore = WorkspacePreferenceStore(defaults: workspacePreferenceDefaults)
         self.workspacePreferenceStore = preferenceStore
-        self.bookmarkStore = bookmarkStore ?? SecurityScopedBookmarkStore(defaults: workspacePreferenceDefaults)
+        let resolvedBookmarkStore = bookmarkStore ?? SecurityScopedBookmarkStore(defaults: workspacePreferenceDefaults)
+        self.bookmarkStore = resolvedBookmarkStore
         self.accessManager = accessManager
+        self.recoveryCoordinator = GuidedRecoveryCoordinator(
+            dependencies: GuidedRecoveryDependencies(
+                bookmarkStore: resolvedBookmarkStore,
+                openPanelPresenter: openPanelPresenter,
+                announcer: recoveryAnnouncer
+            )
+        )
         self.openPanelPresenter = openPanelPresenter
         self.desktopSettingsStore = desktopSettingsStore ?? (workspacePreferenceDefaults === UserDefaults.standard
             ? (try? DesktopSettingsStore.applicationDefault()) : nil)
@@ -2662,8 +2672,38 @@ final class DiscoveryModel: ObservableObject {
                 retrievalMode = .video
             }
         }
+        configureRecoveryCoordinator()
         loadDesktopSettings(showStatus: false)
         restorePersistedSecurityScopedBookmarks()
+    }
+
+    private func configureRecoveryCoordinator() {
+        recoveryCoordinator.manageLibraryHandler = { [weak self] operation, arguments in
+            guard let self else { throw BridgeError.notRunning }
+            return try await self.manageLibrary(operation, arguments)
+        }
+        recoveryCoordinator.onSlotAuthorized = { [weak self] slot, url in
+            self?.recordAuthorizedBookmarkURL(url, for: slot)
+        }
+        recoveryCoordinator.onPromptChanged = { [weak self] slot, message in
+            if let slot, let message {
+                self?.reauthorizationPrompt = (slot, message)
+            } else {
+                self?.reauthorizationPrompt = nil
+            }
+        }
+    }
+
+    private func recordAuthorizedBookmarkURL(_ url: URL, for slot: SecurityScopedBookmarkSlot) {
+        resolvedBookmarkURLs[slot] = url
+        slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
+        applyResolvedBookmarkURL(url, for: slot, onlyIfEmpty: false)
+        if case .personalLibrary = slot {
+            ensureBridgeAccessLease()
+        } else {
+            handleStartupSettingsChange()
+            status = "Authorized \(slot.displayName): \(url.lastPathComponent)"
+        }
     }
 
     func saveDesktopSettings() {
@@ -2763,7 +2803,7 @@ final class DiscoveryModel: ObservableObject {
                 let state = bookmarkStore.state(for: slot)
                 slotStates[slot] = state
                 if case .reauthorizationRequired(let reason) = state {
-                    reauthorizationPrompt = (slot, reason)
+                    recoveryCoordinator.enqueueBookmarkFailure(slot: slot, reason: reason)
                     status = reason
                 }
             }
@@ -2782,7 +2822,7 @@ final class DiscoveryModel: ObservableObject {
                 let state = bookmarkStore.state(for: slot)
                 slotStates[slot] = state
                 if case .reauthorizationRequired(let reason) = state {
-                    reauthorizationPrompt = (slot, reason)
+                    recoveryCoordinator.enqueueBookmarkFailure(slot: slot, reason: reason)
                 }
             }
         }
@@ -2851,9 +2891,7 @@ final class DiscoveryModel: ObservableObject {
             _ = try bookmarkStore.saveBookmark(for: url, slot: slot)
             resolvedBookmarkURLs[slot] = url
             slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
-            if reauthorizationPrompt?.slot == slot {
-                reauthorizationPrompt = nil
-            }
+            recoveryCoordinator.markSlotAuthorized(slot)
             applyResolvedBookmarkURL(url, for: slot, onlyIfEmpty: false)
             handleStartupSettingsChange()
             status = "Authorized \(slot.displayName): \(url.lastPathComponent)"
@@ -2864,7 +2902,10 @@ final class DiscoveryModel: ObservableObject {
                 reason: "Could not persist access for \(slot.displayName): \(error.localizedDescription)"
             )
             slotStates[slot] = bookmarkStore.state(for: slot)
-            reauthorizationPrompt = (slot, "Could not persist access for \(slot.displayName).")
+            recoveryCoordinator.enqueueBookmarkFailure(
+                slot: slot,
+                reason: "Could not persist access for \(slot.displayName)."
+            )
             status = "Could not authorize \(slot.displayName)."
             return nil
         }
@@ -2923,17 +2964,48 @@ final class DiscoveryModel: ObservableObject {
             _ = try bookmarkStore.saveBookmark(for: url, slot: slot)
             resolvedBookmarkURLs[slot] = url
             slotStates[slot] = .authorized(path: url.standardizedFileURL.path)
-            if reauthorizationPrompt?.slot == slot {
-                reauthorizationPrompt = nil
-            }
+            recoveryCoordinator.markSlotAuthorized(slot)
             ensureBridgeAccessLease()
         } catch {
-            bookmarkStore.markReauthorizationRequired(
-                for: slot,
-                reason: "Could not persist access for \(url.lastPathComponent)."
-            )
+            let reason = "Could not persist access for \(url.lastPathComponent)."
+            bookmarkStore.markReauthorizationRequired(for: slot, reason: reason)
             slotStates[slot] = bookmarkStore.state(for: slot)
+            recoveryCoordinator.enqueueBookmarkFailure(slot: slot, reason: reason)
         }
+    }
+
+    func migratePersonalLibraryBookmark(fromPath: String, toLibraryID libraryID: String, url: URL) {
+        guard !libraryID.isEmpty else { return }
+        let oldSlot = SecurityScopedBookmarkSlot.personalLibrary(fromPath)
+        let newSlot = SecurityScopedBookmarkSlot.personalLibrary(libraryID)
+        do {
+            _ = try recoveryCoordinator.migratePersonalLibraryBookmark(
+                fromPath: fromPath,
+                toLibraryID: libraryID,
+                url: url
+            )
+            if oldSlot != newSlot {
+                resolvedBookmarkURLs.removeValue(forKey: oldSlot)
+                slotStates[oldSlot] = .notConfigured
+            }
+            resolvedBookmarkURLs[newSlot] = url
+            slotStates[newSlot] = .authorized(path: url.standardizedFileURL.path)
+            ensureBridgeAccessLease()
+        } catch {
+            let reason = "Could not persist access for \(url.lastPathComponent)."
+            bookmarkStore.markReauthorizationRequired(for: newSlot, reason: reason)
+            slotStates[newSlot] = bookmarkStore.state(for: newSlot)
+            recoveryCoordinator.enqueueBookmarkFailure(slot: newSlot, reason: reason)
+        }
+    }
+
+    func removeTemporaryPersonalLibraryBookmark(path: String) {
+        guard !path.isEmpty else { return }
+        let tempSlot = SecurityScopedBookmarkSlot.personalLibrary(path)
+        bookmarkStore.removeBookmark(for: tempSlot)
+        resolvedBookmarkURLs.removeValue(forKey: tempSlot)
+        slotStates[tempSlot] = .notConfigured
+        ensureBridgeAccessLease()
     }
 
     func reauthorizeSlot(_ slot: SecurityScopedBookmarkSlot) {
@@ -2958,13 +3030,9 @@ final class DiscoveryModel: ObservableObject {
                 canChooseDirectories: true
             )
         case .personalLibrary(let id):
-            if let url = presentOpenPanel(
-                title: "Reauthorize Personal Library Folder",
-                prompt: "Authorize",
-                canChooseFiles: false,
-                canChooseDirectories: true
-            ) {
-                authorizePersonalLibraryURL(url, libraryID: id)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                _ = await self.recoveryCoordinator.relinkSlot(.personalLibrary(id))
             }
         }
     }
@@ -6482,27 +6550,11 @@ struct DiscoveryView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             Divider()
-            if let prompt = model.reauthorizationPrompt {
-                HStack(spacing: 12) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                    Text(prompt.message)
-                        .font(.caption)
-                    Spacer()
-                    Button("Reauthorize…") {
-                        model.reauthorizeSlot(prompt.slot)
-                    }
-                    .controlSize(.small)
-                    Button("Dismiss") {
-                        model.reauthorizationPrompt = nil
-                    }
-                    .controlSize(.small)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Color.orange.opacity(0.12))
-                Divider()
-            }
+            GuidedRecoveryBanner(
+                coordinator: model.recoveryCoordinator,
+                isRelinkBlocked: { _ in false },
+                onVerified: { _, _ in }
+            )
             Group {
                 switch model.section {
                 case .search: searchWorkspace

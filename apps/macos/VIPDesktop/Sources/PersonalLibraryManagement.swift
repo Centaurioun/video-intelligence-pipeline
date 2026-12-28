@@ -148,6 +148,9 @@ struct ManagedLibraryReply: Decodable {
     }
     var mayCancel: Bool { state == "PREPARING" || state == "RUNNING" || state == "QUEUED" }
     var mayReconcile: Bool { state == "INTERRUPTED_UNCERTAIN" && job_id?.isEmpty == false }
+    var isRelinkBlockedByIndexingJob: Bool {
+        mayCancel || state == "CANCELLING" || state == "INTERRUPTED_UNCERTAIN"
+    }
     var summary: String {
         var parts = [state == "INTERRUPTED_UNCERTAIN" ? "Indexing interrupted. Waiting for worker confirmation."
                      : (state ?? "Idle").capitalized]
@@ -289,6 +292,12 @@ final class PersonalLibraryManagementModel: ObservableObject {
 
     func clearDetail() {
         detail = nil
+    }
+
+    func applyVerifiedStatus(_ status: ManagedLibraryReply) {
+        guard status.library_id == selection else { return }
+        detail = status
+        message = ""
     }
 
     @discardableResult
@@ -462,6 +471,11 @@ struct PersonalLibraryManagementView: View {
             .padding(.vertical, 10)
             .background(Color(nsColor: .controlBackgroundColor))
             Divider()
+            GuidedRecoveryBanner(
+                coordinator: model.recoveryCoordinator,
+                isRelinkBlocked: isRelinkBlocked(for:),
+                onVerified: handleVerifiedRecovery(libraryID:status:)
+            )
             ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if destination == .discover || destination == .library {
@@ -603,8 +617,7 @@ struct PersonalLibraryManagementView: View {
                                 }.disabled(!detail.mayReconcile)
                             }
                             Button("Relink folder…") { choose(.library_relink) }
-                                .disabled(detail.mayCancel || detail.state == "CANCELLING" ||
-                                          detail.state == "INTERRUPTED_UNCERTAIN")
+                                .disabled(detail.isRelinkBlockedByIndexingJob)
                         }.disabled(libraryModel.busy || model.isWorking)
                     }
                 }
@@ -767,6 +780,12 @@ struct PersonalLibraryManagementView: View {
                     ? "The previous index is unavailable. Check Index & System."
                     : "The index changed. Search again to see current results."
             }
+        }
+        .onChange(of: libraryModel.detail?.availability) { _, _ in
+            syncRecoveryStateWithDetail()
+        }
+        .onChange(of: libraryModel.detail?.library_id) { _, _ in
+            syncRecoveryStateWithDetail()
         }
         .onChange(of: destination) { _, target in
             presentationState.invalidatePlayback()
@@ -1028,7 +1047,11 @@ struct PersonalLibraryManagementView: View {
             } catch {
                 guard presentationState.playbackContext == context, libraryModel.selection == library,
                       presentationState.isCurrentPlayback(library: library, generation: generation, hit: hit.id) else { return }
-                libraryModel.message = personalPlaybackErrorMessage(error)
+                let message = personalPlaybackErrorMessage(error)
+                libraryModel.message = message
+                if case BridgeError.operationFailure("LIBRARY_OFFLINE") = error {
+                    reportLibraryOffline(libraryID: library, reason: message)
+                }
             }
         }
     }
@@ -1051,11 +1074,45 @@ struct PersonalLibraryManagementView: View {
             canChooseDirectories: true,
             initialDirectory: initialDirectory
         ) else { return }
-        model.authorizePersonalLibraryURL(
-            url,
-            libraryID: operation == .library_relink && !libraryModel.selection.isEmpty ? libraryModel.selection : nil
+        let existingLibraryID = operation == .library_relink && !libraryModel.selection.isEmpty
+            ? libraryModel.selection
+            : nil
+        model.authorizePersonalLibraryURL(url, libraryID: existingLibraryID)
+        request(operation, path: url.path, createdURL: operation == .library_create ? url : nil)
+    }
+
+    private func isRelinkBlocked(for libraryID: String?) -> Bool {
+        guard let libraryID, let detail = libraryModel.detail, detail.library_id == libraryID else {
+            return false
+        }
+        return detail.isRelinkBlockedByIndexingJob
+    }
+
+    private func handleVerifiedRecovery(libraryID: String, status: ManagedLibraryReply) {
+        if libraryModel.selection == libraryID {
+            libraryModel.applyVerifiedStatus(status)
+        }
+    }
+
+    private func syncRecoveryStateWithDetail() {
+        guard let detail = libraryModel.detail, let libraryID = detail.library_id else { return }
+        if detail.availability == "OFFLINE" {
+            reportLibraryOffline(
+                libraryID: libraryID,
+                reason: "Folder is offline. Reconnect the volume or relink the folder."
+            )
+        } else if detail.availability == "AVAILABLE" {
+            model.recoveryCoordinator.reportVolumeAvailable(libraryID: libraryID)
+        }
+    }
+
+    private func reportLibraryOffline(libraryID: String, reason: String) {
+        let displayName = libraryModel.libraries.first(where: { $0.id == libraryID })?.name ?? ""
+        model.recoveryCoordinator.reportVolumeOffline(
+            libraryID: libraryID,
+            displayName: displayName,
+            reason: reason
         )
-        request(operation, path: url.path)
     }
 
     private func submitSearch() {
@@ -1068,18 +1125,25 @@ struct PersonalLibraryManagementView: View {
         request(.library_search)
     }
 
-    private func request(_ operation: BridgeOperation, path: String? = nil) {
+    private func request(_ operation: BridgeOperation, path: String? = nil, createdURL: URL? = nil) {
         guard !libraryModel.busy else { return }
         presentationState.selectLibrary(libraryModel.selection)
         let searchToken = operation == .library_search ? presentationState.beginSearch() : nil
         let query = presentationState.query
         Task { @MainActor in
-            _ = await libraryModel.perform(
+            let succeeded = await libraryModel.perform(
                 operation,
                 path: path,
                 query: query,
                 using: model.manageLibrary
             ) { result in
+                if let createdURL, let assignedID = result.library_id, !assignedID.isEmpty {
+                    model.migratePersonalLibraryBookmark(
+                        fromPath: createdURL.standardizedFileURL.path,
+                        toLibraryID: assignedID,
+                        url: createdURL
+                    )
+                }
                 if let searchToken, let generationID = result.generation {
                     let found = result.hits ?? []
                     if presentationState.accept(searchToken, generation: generationID, hits: found) {
@@ -1092,6 +1156,9 @@ struct PersonalLibraryManagementView: View {
                         }
                     }
                 }
+            }
+            if !succeeded, let createdURL {
+                model.removeTemporaryPersonalLibraryBookmark(path: createdURL.standardizedFileURL.path)
             }
         }
     }

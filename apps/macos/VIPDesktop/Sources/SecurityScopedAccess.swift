@@ -220,10 +220,21 @@ final class SecurityScopedBookmarkStore: @unchecked Sendable {
     func state(for slot: SecurityScopedBookmarkSlot) -> SecurityScopedSlotState {
         lock.lock()
         defer { lock.unlock() }
-        if let state = states[slot] {
-            return state
+        return states[slot] ?? .notConfigured
+    }
+
+    @discardableResult
+    func migratePersonalLibraryBookmark(
+        fromTemporaryKey temporaryKey: String,
+        toLibraryID libraryID: String,
+        url: URL
+    ) throws -> Data {
+        let targetSlot = SecurityScopedBookmarkSlot.personalLibrary(libraryID)
+        let saved = try saveBookmark(for: url, slot: targetSlot)
+        if temporaryKey != libraryID, !temporaryKey.isEmpty {
+            removeBookmark(for: .personalLibrary(temporaryKey))
         }
-        return readDataLocked(for: slot) == nil ? .notConfigured : .notConfigured
+        return saved
     }
 
     func markReauthorizationRequired(for slot: SecurityScopedBookmarkSlot, reason: String) {
