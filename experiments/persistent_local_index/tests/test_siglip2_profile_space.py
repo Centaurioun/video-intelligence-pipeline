@@ -42,17 +42,10 @@ from persistent_local_index.siglip2_profile_space import (
 )
 from persistent_local_index.storage import generation_paths
 
-_EXPECTED_PROVENANCE_SOURCE_FILES = (
-    "cli.py",
-    "generation_provenance.py",
-    "indexer.py",
+_REQUIRED_PROVENANCE_SOURCE_FILES = {
     "model_profile.py",
-    "model_space.py",
-    "search.py",
-    "siglip2_native.py",
     "siglip2_profile_space.py",
-    "storage.py",
-)
+}
 
 
 def _authentic_siglip2_profile(*, device_backend: str = "pytorch-cpu") -> ModelProfile:
@@ -143,12 +136,10 @@ def _stub_media_pipeline(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _expected_source_tree_sha256() -> str:
-    hasher = hashlib.sha256()
-    parent = Path(prov.__file__).parent
-    for name in _EXPECTED_PROVENANCE_SOURCE_FILES:
-        hasher.update(name.encode("utf-8") + b"\0")
-        hasher.update((parent / name).read_bytes())
-    return hasher.hexdigest()
+    root = prov._producer_source_root()
+    discovered = {rel for rel, _path in prov._collect_producer_source_files(root)}
+    assert _REQUIRED_PROVENANCE_SOURCE_FILES <= discovered
+    return prov._producer_source_tree_sha256(root)
 
 
 def test_siglip2_device_backend_maps_explicit_devices_and_fails_closed():

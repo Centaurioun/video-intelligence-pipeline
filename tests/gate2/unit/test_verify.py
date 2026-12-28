@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from gate2.preregistration import Preregistration
+from gate2.preregistration import Preregistration, PreregistrationError
 from gate2.verify import (
     _ACCEPTED_DEPENDENCY_HEADS,
     _F01_RESOURCE_POLICY,
@@ -308,7 +308,7 @@ def test_rejects_declarations_that_do_not_cover_the_preregistered_metrics(tmp_pa
 
 def test_preregistration_requires_nonempty_evidence_declarations(tmp_path):
     payload = _payload_with_metrics([F03_TEST_METRIC], {})
-    with pytest.raises(Exception):
+    with pytest.raises(PreregistrationError, match="evidence_declarations must be a nonempty object"):
         Preregistration.from_payload(
             payload,
             consumed_contracts=F01_CONSUMED_CONTRACTS,
