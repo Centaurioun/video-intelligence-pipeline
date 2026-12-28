@@ -21,4 +21,29 @@ final class WorkspaceToolsTests: XCTestCase {
         XCTAssertThrowsError(try JSONDecoder().decode(LocalMCPProfile.self, from: Data(
             #"{"libraries":[],"paths":"yes","frames":true,"playback_library_ids":[]}"#.utf8)))
     }
+
+    func testProfileSummaryKeepsPlaybackSeparateAndNeverInfersDenial() {
+        let profile = LocalMCPProfile(libraries: ["one"], frames: false, paths: false,
+                                      playback_library_ids: ["two"])
+        XCTAssertEqual(profile.summary(for: "one"), "Listed · Playback off")
+        XCTAssertEqual(profile.summary(for: "two"), "Not explicitly listed · Playback configured")
+        XCTAssertEqual(profile.summary(for: "other"), "Not explicitly listed · Playback off")
+    }
+
+    func testLocalProfileCannotReadRedirectedOrOversizedFiles() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let path = root.appendingPathComponent("settings.json")
+        let valid = Data(#"{"libraries":[],"frames":false,"paths":false,"playback_library_ids":[]}"#.utf8)
+        try valid.write(to: path)
+        XCTAssertFalse(try LocalMCPProfile.read(in: root).paths)
+        try (valid + Data(repeating: 32, count: 65536)).write(to: path)
+        XCTAssertThrowsError(try LocalMCPProfile.read(in: root))
+        let other = root.appendingPathComponent("other")
+        try valid.write(to: other)
+        try FileManager.default.removeItem(at: path)
+        try FileManager.default.createSymbolicLink(at: path, withDestinationURL: other)
+        XCTAssertThrowsError(try LocalMCPProfile.read(in: root))
+    }
 }

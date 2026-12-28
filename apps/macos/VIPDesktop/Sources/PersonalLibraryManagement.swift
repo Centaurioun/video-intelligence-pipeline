@@ -569,7 +569,9 @@ struct PersonalLibraryManagementView: View {
                     WorkspaceBrowseControls(presentation: $model.workspacePresentation)
                 }
                 if destination == .connections {
-                    MCPWorkspacePanel(workspace: discoveryWorkspace)
+                    MCPWorkspacePanel(workspace: discoveryWorkspace, libraries: libraryModel.libraries) {
+                        if !libraryModel.busy && !model.isWorking { request(.library_list) }
+                    }
                         .frame(maxWidth: .infinity)
                 }
                 if destination == .settings {

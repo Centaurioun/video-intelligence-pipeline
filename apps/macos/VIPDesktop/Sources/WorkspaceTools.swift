@@ -14,6 +14,12 @@ struct LocalMCPProfile: Decodable, Sendable {
     let paths: Bool
     let playback_library_ids: [String]
 
+    func summary(for libraryID: String) -> String {
+        let listed = libraries.contains(libraryID) ? "Listed" : "Not explicitly listed"
+        let playback = playback_library_ids.contains(libraryID) ? "Playback configured" : "Playback off"
+        return "\(listed) · \(playback)"
+    }
+
     static func read(in directory: URL) throws -> Self {
         let url = directory.appendingPathComponent("settings.json")
         let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
@@ -28,6 +34,9 @@ struct LocalMCPProfile: Decodable, Sendable {
 
 struct MCPWorkspacePanel: View {
     let workspace: String?
+    let libraries: [ManagedLibraryReply.Item]
+    let refreshLibraries: () -> Void
+    @State private var copied = false
     @State private var profile: LocalMCPProfile?
     @State private var launcherFound = false
     @State private var revision = 0
@@ -48,6 +57,8 @@ struct MCPWorkspacePanel: View {
             } else {
                 profileDetails
             }
+            if let profile { libraryAccess(profile) }
+            connectionActions
             DisclosureGroup("How to verify a live connection") {
                 Text("In Codex, ask VIP to list libraries. Confirm the expected library appears, then search for a scene. If the launcher or profile is unavailable, check the workspace installation and restart the client.")
                     .frame(maxWidth: .infinity, alignment: .leading).padding(10)
@@ -74,7 +85,42 @@ struct MCPWorkspacePanel: View {
         }
     }
 
+    private func libraryAccess(_ profile: LocalMCPProfile) -> some View {
+        GroupBox("Desktop libraries") {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(libraries) { library in
+                    LabeledContent(library.name, value: profile.summary(for: library.id))
+                }
+                Text("Managed folders may also be available. A live client request confirms access.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("Refresh library list", action: refreshLibraries)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+        }
+    }
+
+    private var connectionActions: some View {
+        HStack {
+            Button(copied ? "Test prompt copied" : "Copy connection test", systemImage: "doc.on.doc") {
+                let board = NSPasteboard.general
+                board.clearContents()
+                copied = board.setString(
+                    "Use vip_discovery to list libraries and check their indexing status. Report availability and coverage only. Do not modify anything or open a player.",
+                    forType: .string
+                )
+            }
+            if let workspace, profile != nil {
+                Button("Show profile in Finder", systemImage: "folder") {
+                    let file = URL(fileURLWithPath: workspace).appendingPathComponent("codex-mcp/settings.json")
+                    NSWorkspace.shared.activateFileViewerSelecting([file])
+                }
+            }
+        }
+    }
+
     private func refresh() async {
+        copied = false
         checking = true
         defer { checking = false }
         guard let workspace, workspace.hasPrefix("/") else { return }
