@@ -20,6 +20,12 @@ from persistent_local_index.video_persistence import (
     _validate_seal_payload,
     video_revision_paths,
 )
+from ._personal_library_streaming import (
+    load_verified_matrix,
+    ordered_manifest_candidates,
+    read_regular_file,
+    stream_file_digest,
+)
 from .personal_library_generation import (
     inventory_issue_occurrence_id,
     inventory_snapshot_sha256,
@@ -90,20 +96,8 @@ def _fstat_tuple(path: Path) -> tuple[int, int, int, int, int]:
     return (meta.st_dev, meta.st_ino, meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns)
 
 
-def _read(path: Path, limit: int = 8_000_000) -> bytes:
-    if path.is_symlink():
-        raise ValueError("PUBLICATION_LINK")
-    if path.resolve(strict=True) != path.absolute():
-        raise ValueError("PUBLICATION_LINK")
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as f:
-        meta = os.fstat(fd)
-        if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1 or meta.st_size > limit:
-            raise ValueError("PUBLICATION_METADATA")
-        raw = f.read(limit + 1)
-        if len(raw) != meta.st_size:
-            raise ValueError("PUBLICATION_CHANGED")
-        return raw
+def _read(path: Path, limit: int | None = None) -> bytes:
+    return read_regular_file(path, limit)
 
 
 def _directory(index: Path, library_id: str) -> Path:
@@ -302,15 +296,14 @@ def _generation(index: Path, snapshot: InventorySnapshot, generation: str, revis
     artifacts = []
     for kind in ("manifest", "database", "vectors", "finalization_intent", "seal_receipt"):
         path = getattr(paths, kind)
-        raw = _read(path, 1_000_000_000)
+        sha256_hex, byte_count = stream_file_digest(path)
         artifacts.append(dict(
             artifact_id=kind,
             kind=kind,
             relative_path=str(path.relative_to(index)),
-            sha256=hashlib.sha256(raw).hexdigest(),
-            byte_count=len(raw),
+            sha256=sha256_hex,
+            byte_count=byte_count,
         ))
-        del raw
     identity = _identity_from_persisted(paths, generation, revision)
     if identity.generation["qualification_mode"] != "SYNTHETIC":
         from .personal_production import validate_identity
@@ -487,26 +480,12 @@ def reopen_by_manifest(
     library_id: str,
     manifest_sha256: str,
     *,
-    max_records: int = 256,
+    max_records: int | None = None,
 ):
-    """Explicit supported manifest-digest lookup with bounded fail-closed validation."""
+    """Explicit supported manifest-digest lookup with optional fail-closed bound."""
     manifest_sha256 = _digest(manifest_sha256)
-    if type(max_records) is not int or max_records <= 0:
-        raise ValueError("GENERATION_DIRECTORY_BOUND_INVALID")
     directory = _directory(index, library_id)
-    dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        with os.scandir(dir_fd) as entries:
-            candidates = sorted(
-                entry.name
-                for entry in entries
-                if entry.name not in {"current", ".publisher.lock"}
-                and _DIGEST_RE.fullmatch(entry.name) is not None
-            )
-    finally:
-        os.close(dir_fd)
-    if len(candidates) > max_records:
-        raise ValueError("GENERATION_DIRECTORY_TOO_LARGE")
+    candidates = ordered_manifest_candidates(directory, max_records, _DIGEST_RE)
 
     v1_matched = False
     v2_matches: list[str] = []
@@ -615,8 +594,6 @@ def publish(index: Path, root, inventory: InventorySnapshot, jobs, job_id: str, 
         job_id=job_id,
         manifest=json.loads(manifest.canonical_bytes),
     ))
-    if len(raw) > 8_000_000:
-        raise ValueError("GENERATION_RECORD_TOO_LARGE")
     record_sha256 = hashlib.sha256(raw).hexdigest()
     with WriterLock(directory / ".publisher.lock"):
         _store(directory / record_sha256, raw, immutable=True)
@@ -644,8 +621,6 @@ def publish(index: Path, root, inventory: InventorySnapshot, jobs, job_id: str, 
 
 
 def _matrix(index: Path, manifest, identity, *, record_token: str | None = None):
-    import numpy as np
-
     artifact = next(a for a in manifest.artifacts if a.kind == "vectors")
     vec_path = index.resolve() / artifact.relative_path
     token = record_token if record_token is not None else manifest.sha256
@@ -658,11 +633,7 @@ def _matrix(index: Path, manifest, identity, *, record_token: str | None = None)
                     return cached["matrix"]
             except (OSError, ValueError, KeyError):
                 pass
-    raw = _read(vec_path, 1_000_000_000)
-    if hashlib.sha256(raw).hexdigest() != artifact.sha256:
-        raise ValueError("VECTOR_CHANGED")
-    matrix = np.frombuffer(raw, dtype="<f4").reshape(len(identity.expected_coverage), -1).copy()
-    matrix.setflags(write=False)
+    matrix = load_verified_matrix(vec_path, artifact.sha256, len(identity.expected_coverage))
     with _GENERATION_CACHE_LOCK:
         cached = _GENERATION_CACHE.get(cache_key)
         if cached is not None:

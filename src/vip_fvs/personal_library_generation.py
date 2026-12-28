@@ -11,11 +11,15 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
-import stat
 from typing import Any
 import uuid
 
 from gate0.canonical_json import canonical_bytes
+from ._personal_library_streaming import (
+    validate_artifact_bound,
+    validate_manifest_size,
+    verify_artifact_fd,
+)
 
 
 _MANIFEST_SCHEMA = "vip.personal-local.library-generation-manifest.v1"
@@ -128,11 +132,10 @@ class ValidatedLibraryGenerationManifest:
 
 
 def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, inventory: object,
-                                         max_bytes: int = 4_000_000
+                                         max_bytes: int | None = None
                                          ) -> ValidatedLibraryGenerationManifest:
     """Validate a canonical manifest and distinguish valid partial from corrupt."""
-    if type(raw) is not bytes or type(max_bytes) is not int or not 0 < len(raw) <= max_bytes:
-        raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
+    validate_manifest_size(raw, max_bytes)
     expected = _digest(expected_sha256, "LIBRARY_GENERATION_MANIFEST_DIGEST_INVALID")
     actual = hashlib.sha256(raw).hexdigest()
     if actual != expected:
@@ -242,17 +245,16 @@ def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, in
 
 
 def verify_generation_artifacts(root: str | Path, manifest: ValidatedLibraryGenerationManifest,
-                                *, max_artifact_bytes: int = 1_000_000_000) -> None:
+                                *, max_artifact_bytes: int | None = None) -> None:
     """Verify every declared generated artifact beneath root without symlink traversal."""
     if type(manifest) is not ValidatedLibraryGenerationManifest:
         raise TypeError("VALIDATED_LIBRARY_GENERATION_MANIFEST_REQUIRED")
-    if type(max_artifact_bytes) is not int or max_artifact_bytes <= 0:
-        raise ValueError("LIBRARY_GENERATION_ARTIFACT_BOUND_INVALID")
+    validate_artifact_bound(max_artifact_bytes)
     root_path = Path(root)
     root_fd = os.open(root_path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
     try:
         for artifact in manifest.artifacts:
-            if artifact.byte_count > max_artifact_bytes:
+            if max_artifact_bytes is not None and artifact.byte_count > max_artifact_bytes:
                 raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
             parts = artifact.relative_path.split("/")
             parent_fd = os.dup(root_fd)
@@ -265,26 +267,7 @@ def verify_generation_artifacts(root: str | Path, manifest: ValidatedLibraryGene
                 fd = os.open(parts[-1], os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
                              | getattr(os, "O_NONBLOCK", 0), dir_fd=parent_fd)
                 try:
-                    before = os.fstat(fd)
-                    if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
-                            or before.st_size != artifact.byte_count):
-                        raise ValueError("LIBRARY_GENERATION_ARTIFACT_METADATA_MISMATCH")
-                    digest = hashlib.sha256()
-                    total = 0
-                    while True:
-                        block = os.read(fd, min(1024 * 1024, max_artifact_bytes + 1 - total))
-                        if not block:
-                            break
-                        total += len(block)
-                        if total > max_artifact_bytes:
-                            raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
-                        digest.update(block)
-                    after = os.fstat(fd)
-                    if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
-                            != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
-                        raise ValueError("LIBRARY_GENERATION_ARTIFACT_CHANGED_DURING_READ")
-                    if total != artifact.byte_count or digest.hexdigest() != artifact.sha256:
-                        raise ValueError("LIBRARY_GENERATION_ARTIFACT_DIGEST_MISMATCH")
+                    verify_artifact_fd(fd, artifact.byte_count, artifact.sha256, max_artifact_bytes)
                 finally:
                     os.close(fd)
             finally:

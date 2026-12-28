@@ -1,0 +1,340 @@
+"""Synthetic unit tests for streaming artifact verification and configurable bounds."""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from types import SimpleNamespace
+import uuid
+
+import numpy as np
+import pytest
+
+from gate0.canonical_json import canonical_bytes
+from vip_fvs import personal_library_publication as pub
+from vip_fvs._personal_library_streaming import ordered_manifest_candidates
+from vip_fvs.personal_library_generation import (
+    inventory_snapshot_sha256,
+    validate_library_generation_manifest,
+    verify_generation_artifacts,
+)
+from vip_fvs.personal_library_inventory import (
+    InventoryEntry,
+    InventoryRoot,
+    InventorySnapshot,
+    derive_source_revision_id,
+)
+from vip_fvs.personal_library_jobs import JobStore
+
+
+_LIB_ID = "lib_" + "7" * 32
+
+
+def _clear_pub_cache() -> None:
+    with pub._GENERATION_CACHE_LOCK:
+        pub._GENERATION_CACHE.clear()
+
+
+def _synthetic_entries(library_id: str, count: int) -> tuple[InventoryEntry, ...]:
+    ns = uuid.uuid5(uuid.NAMESPACE_URL, library_id)
+    entries: list[InventoryEntry] = []
+    for idx in range(count):
+        rel = f"clips/batch_{idx // 1000:02d}/clip_{idx:05d}.mp4"
+        occ_id = f"occ_{uuid.uuid5(ns, 'path:' + rel).hex}"
+        sha = hashlib.sha256(f"src-{idx}".encode("ascii")).hexdigest()
+        cnt_id = f"cnt_{uuid.uuid5(ns, 'sha256:' + sha).hex}"
+        rev_id = derive_source_revision_id(library_id, occ_id, sha, 1024, 1_700_000_000)
+        entries.append(
+            InventoryEntry(
+                relative_path=rel,
+                occurrence_id=occ_id,
+                content_id=cnt_id,
+                source_revision_id=rev_id,
+                size_bytes=1024,
+                modified_ns=1_700_000_000,
+                sha256=sha,
+                relocation_candidate_for=None,
+            )
+        )
+    return tuple(entries)
+
+
+def _write_revision_files(rev_root: Path, gen_id: str, rev_id: str, vec_bytes: bytes) -> SimpleNamespace:
+    rev_root.mkdir(parents=True, exist_ok=True)
+    paths = SimpleNamespace(
+        root=rev_root,
+        manifest=rev_root / "manifest.json",
+        database=rev_root / "index.sqlite",
+        vectors=rev_root / "vectors.f32",
+        finalization_intent=rev_root / "finalization-intent.json",
+        seal_receipt=rev_root / "seal-receipt.json",
+    )
+    imm_sha = hashlib.sha256(f"{gen_id}:{rev_id}".encode("ascii")).hexdigest()
+    paths.vectors.write_bytes(vec_bytes)
+    paths.database.write_bytes(b"SQLite-synthetic")
+    paths.manifest.write_bytes(
+        canonical_bytes({"schema_id": "vip07.video-manifest.v1", "immutable_manifest_sha256": imm_sha})
+    )
+    paths.finalization_intent.write_bytes(
+        canonical_bytes({"schema_id": "vip07.video-finalization-intent.v1", "immutable_manifest_sha256": imm_sha})
+    )
+    paths.seal_receipt.write_bytes(
+        canonical_bytes(
+            {
+                "schema_id": "vip07.video-seal-receipt.v1",
+                "generation_id": gen_id,
+                "revision_id": rev_id,
+                "qualification_mode": "SYNTHETIC",
+            }
+        )
+    )
+    return paths
+
+
+def _build_identity(entries: tuple[InventoryEntry, ...], gen_id: str, rev_id: str) -> SimpleNamespace:
+    declared = tuple(
+        {
+            "occurrence_id": entry.occurrence_id,
+            "source_revision_id": entry.source_revision_id,
+            "source_sha256": entry.sha256,
+            "relative_path": entry.relative_path,
+        }
+        for entry in entries
+    )
+    bindings = tuple(
+        {"occurrence_id": entry.occurrence_id, "source_revision_id": entry.source_revision_id}
+        for entry in entries
+    )
+    window_fp = hashlib.sha256(f"win-{gen_id}-{rev_id}".encode("ascii")).hexdigest()
+    coverage = (
+        {
+            "window_fingerprint": window_fp,
+            "expected_ordinal": 0,
+            "stream_index": 0,
+            "start_pts": 0,
+            "end_pts_exclusive": 1000,
+            "timebase_num": 1,
+            "timebase_den": 30,
+            "occurrence_bindings": bindings,
+        },
+    )
+    imm_sha = hashlib.sha256(f"{gen_id}:{rev_id}".encode("ascii")).hexdigest()
+    return SimpleNamespace(
+        video_generation_id=gen_id,
+        video_revision_id=rev_id,
+        video_space_id="space-synthetic-v1",
+        video_policy_id="policy-synthetic-v1",
+        runtime_identity="runtime-synthetic-v1",
+        immutable_manifest_sha256=imm_sha,
+        declared_inventory=declared,
+        expected_coverage=coverage,
+        generation={"qualification_mode": "SYNTHETIC"},
+    )
+
+
+def _install_stubs(monkeypatch, paths: SimpleNamespace, identity: SimpleNamespace, snapshot: InventorySnapshot) -> None:
+    def fake_refs(ident):
+        return {
+            item["window_fingerprint"]: f"{ident.immutable_manifest_sha256}:{idx}:{item['window_fingerprint']}"
+            for idx, item in enumerate(ident.expected_coverage)
+        }
+
+    monkeypatch.setattr(pub, "video_revision_paths", lambda *_a: paths)
+    monkeypatch.setattr(pub, "_identity_from_persisted", lambda *_a: identity)
+    monkeypatch.setattr(pub, "_validate_seal_payload", lambda *_a: None)
+    monkeypatch.setattr(pub, "_references", fake_refs)
+    monkeypatch.setattr(pub, "scan_inventory", lambda *_a, **_k: snapshot)
+
+
+def _complete_job(jobs: JobStore, library_id: str, identity: SimpleNamespace) -> str:
+    win_fp = identity.expected_coverage[0]["window_fingerprint"]
+    job = jobs.create_job(library_id, unit_ids=(win_fp,))
+    jobs.transition(job.job_id, "RUNNING", execution_id="exec-large")
+    jobs.checkpoint(job.job_id, win_fp, artifact_ref=f"{identity.immutable_manifest_sha256}:0:{win_fp}")
+    jobs.transition(job.job_id, "COMPLETE")
+    return job.job_id
+
+
+def test_v2_publish_and_reopen_exceed_8mb_record_with_25000_entries(tmp_path: Path, monkeypatch) -> None:
+    _clear_pub_cache()
+    source_root = tmp_path / "src_large"
+    source_root.mkdir()
+    root = InventoryRoot.create(source_root, _LIB_ID)
+    snapshot = InventorySnapshot(_LIB_ID, _synthetic_entries(_LIB_ID, 25_000), ())
+    index = tmp_path / "index"
+    index.mkdir()
+    gen_id = hashlib.sha256(b"gen-25k").hexdigest()
+    rev_id = str(uuid.uuid4())
+    vec_bytes = np.array([[0.6, 0.8]], dtype="<f4").tobytes()
+    paths = _write_revision_files(index / "video_generations" / gen_id / rev_id, gen_id, rev_id, vec_bytes)
+    identity = _build_identity(snapshot.entries, gen_id, rev_id)
+    _install_stubs(monkeypatch, paths, identity, snapshot)
+    jobs = JobStore(tmp_path / "jobs.sqlite3")
+    try:
+        job_id = _complete_job(jobs, _LIB_ID, identity)
+        manifest = pub.publish(index, root, snapshot, jobs, job_id, identity, expected_current=None)
+        token = pub.current_record_token(index, _LIB_ID)
+        assert token is not None
+        record_size = (index / _LIB_ID / token).stat().st_size
+        assert record_size > 10_000_000
+        _clear_pub_cache()
+        assert pub.reopen(index, _LIB_ID) == manifest
+        assert pub.reopen(index, _LIB_ID, token) == manifest
+    finally:
+        jobs.close()
+        _clear_pub_cache()
+
+
+def test_validate_manifest_accepts_over_4mb_by_default_and_enforces_explicit_bound() -> None:
+    entries = _synthetic_entries(_LIB_ID, 110_000)
+    snapshot = InventorySnapshot(_LIB_ID, entries, ())
+    inv_sha = inventory_snapshot_sha256(snapshot)
+    raw = canonical_bytes(
+        {
+            "schema_id": "vip.personal-local.library-generation-manifest.v1",
+            "generation_id": "gen-over-4mb",
+            "library_id": _LIB_ID,
+            "inventory_id": _LIB_ID,
+            "inventory_revision_id": inv_sha,
+            "inventory_sha256": inv_sha,
+            "inventory_state": "VERIFIED",
+            "coverage_state": "COMPLETE",
+            "included_occurrence_ids": [entry.occurrence_id for entry in entries],
+            "excluded_occurrences": [],
+            "artifacts": [
+                {
+                    "artifact_id": "vectors",
+                    "kind": "vectors",
+                    "relative_path": "vectors.f32",
+                    "sha256": "0" * 64,
+                    "byte_count": 16,
+                }
+            ],
+        }
+    )
+    assert len(raw) > 4_000_000
+    digest = hashlib.sha256(raw).hexdigest()
+    validated = validate_library_generation_manifest(raw, expected_sha256=digest, inventory=snapshot)
+    assert validated.sha256 == digest
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_MANIFEST_SIZE_INVALID"):
+        validate_library_generation_manifest(raw, expected_sha256=digest, inventory=snapshot, max_bytes=4_000_000)
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_MANIFEST_SIZE_INVALID"):
+        validate_library_generation_manifest(raw, expected_sha256=digest, inventory=snapshot, max_bytes=True)
+
+
+def _create_sparse_vector_file(path: Path, size_bytes: int) -> str:
+    with open(path, "wb") as handle:
+        handle.truncate(size_bytes)
+    hasher = hashlib.sha256()
+    zero_chunk = b"\x00" * (1024 * 1024)
+    remaining = size_bytes
+    while remaining > 0:
+        step = min(remaining, len(zero_chunk))
+        hasher.update(zero_chunk if step == len(zero_chunk) else b"\x00" * step)
+        remaining -= step
+    return hasher.hexdigest()
+
+
+def test_streaming_over_1gb_vectors_memmap_and_tamper_detection(tmp_path: Path, monkeypatch) -> None:
+    _clear_pub_cache()
+    rows, cols = 245_000, 1024
+    vec_size = rows * cols * 4
+    assert vec_size > 1_000_000_000
+
+    index = tmp_path / "index"
+    index.mkdir()
+    gen_id = hashlib.sha256(b"gen-1gb").hexdigest()
+    rev_id = str(uuid.uuid4())
+    paths = _write_revision_files(index / "video_generations" / gen_id / rev_id, gen_id, rev_id, b"")
+    expected_vec_sha = _create_sparse_vector_file(paths.vectors, vec_size)
+
+    snapshot = InventorySnapshot(_LIB_ID, _synthetic_entries(_LIB_ID, 1), ())
+    identity = _build_identity(snapshot.entries, gen_id, rev_id)
+    _install_stubs(monkeypatch, paths, identity, snapshot)
+
+    manifest, _sealed = pub._generation(index, snapshot, gen_id, rev_id, "job-1gb")
+    vec_artifact = next(a for a in manifest.artifacts if a.kind == "vectors")
+    assert vec_artifact.byte_count == vec_size
+    assert vec_artifact.sha256 == expected_vec_sha
+
+    verify_generation_artifacts(index, manifest)
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT"):
+        verify_generation_artifacts(index, manifest, max_artifact_bytes=1_000_000_000)
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_ARTIFACT_BOUND_INVALID"):
+        verify_generation_artifacts(index, manifest, max_artifact_bytes=0)
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_ARTIFACT_BOUND_INVALID"):
+        verify_generation_artifacts(index, manifest, max_artifact_bytes=True)
+
+    matrix_identity = SimpleNamespace(expected_coverage=[None] * rows)
+    matrix = pub._matrix(index, manifest, matrix_identity)
+    assert isinstance(matrix, np.memmap)
+    assert not matrix.flags.writeable
+    assert matrix.shape == (rows, cols)
+
+    with open(paths.vectors, "r+b") as handle:
+        handle.seek(0)
+        handle.write(b"\x01")
+    with pytest.raises(ValueError, match="VECTOR_CHANGED"):
+        pub._matrix(index, manifest, matrix_identity)
+    with pytest.raises(ValueError, match="LIBRARY_GENERATION_ARTIFACT_DIGEST_MISMATCH"):
+        verify_generation_artifacts(index, manifest)
+
+
+def _write_historical_v2_records(lib_dir: Path, base_record: dict, count: int) -> list[str]:
+    tokens: list[str] = []
+    for idx in range(count):
+        fake_manifest_sha = hashlib.sha256(f"hist-manifest-{idx}".encode("ascii")).hexdigest()
+        rec = dict(base_record, manifest_sha256=fake_manifest_sha, job_id=f"job-hist-{idx}")
+        raw = canonical_bytes(rec)
+        tok = hashlib.sha256(raw).hexdigest()
+        (lib_dir / tok).write_bytes(raw)
+        tokens.append(tok)
+    return tokens
+
+
+def test_reopen_by_manifest_300_records_current_first_and_explicit_bounds(tmp_path: Path, monkeypatch) -> None:
+    _clear_pub_cache()
+    source_root = tmp_path / "src_hist"
+    source_root.mkdir()
+    root = InventoryRoot.create(source_root, _LIB_ID)
+    snapshot = InventorySnapshot(_LIB_ID, _synthetic_entries(_LIB_ID, 1), ())
+    index = tmp_path / "index"
+    index.mkdir()
+    gen_id = hashlib.sha256(b"gen-hist").hexdigest()
+    rev_id = str(uuid.uuid4())
+    paths = _write_revision_files(
+        index / "video_generations" / gen_id / rev_id,
+        gen_id,
+        rev_id,
+        np.array([[1.0, 0.0]], dtype="<f4").tobytes(),
+    )
+    identity = _build_identity(snapshot.entries, gen_id, rev_id)
+    _install_stubs(monkeypatch, paths, identity, snapshot)
+    jobs = JobStore(tmp_path / "jobs.sqlite3")
+    try:
+        job_id = _complete_job(jobs, _LIB_ID, identity)
+        manifest = pub.publish(index, root, snapshot, jobs, job_id, identity, expected_current=None)
+        current_tok = pub.current_record_token(index, _LIB_ID)
+        assert current_tok is not None
+        lib_dir = index / _LIB_ID
+        base_record = json.loads((lib_dir / current_tok).read_bytes())
+        hist_tokens = _write_historical_v2_records(lib_dir, base_record, 300)
+
+        ordered = ordered_manifest_candidates(lib_dir, None, pub._DIGEST_RE)
+        assert len(ordered) == 301
+        assert ordered[0] == current_tok
+
+        assert pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256) == manifest
+        (lib_dir / "current").write_bytes(hist_tokens[0].encode("ascii"))
+        assert ordered_manifest_candidates(lib_dir, None, pub._DIGEST_RE)[0] == hist_tokens[0]
+        assert pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256) == manifest
+        (lib_dir / "current").write_bytes(current_tok.encode("ascii"))
+        with pytest.raises(ValueError, match="GENERATION_DIRECTORY_TOO_LARGE"):
+            pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256, max_records=1)
+        with pytest.raises(ValueError, match="GENERATION_DIRECTORY_BOUND_INVALID"):
+            pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256, max_records=0)
+        with pytest.raises(ValueError, match="GENERATION_DIRECTORY_BOUND_INVALID"):
+            pub.reopen_by_manifest(index, _LIB_ID, manifest.sha256, max_records=True)
+    finally:
+        jobs.close()
+        _clear_pub_cache()
