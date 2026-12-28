@@ -11,6 +11,7 @@ import tempfile
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import NoReturn
 
 from persistent_local_index.model_space import (
     GenerationSpec,
@@ -227,10 +228,50 @@ def _prune_source_dirnames(dirnames: list[str]) -> list[str]:
     return sorted(name for name in dirnames if not _is_excluded_source_entry(name))
 
 
+def _relative_source_error_target(package_root: Path, filename: object) -> str:
+    if not isinstance(filename, (str, os.PathLike)):
+        return "."
+    target = Path(filename)
+    if target.is_relative_to(package_root):
+        return target.relative_to(package_root).as_posix()
+    return target.name or "."
+
+
+def _raise_source_tree_traversal_error(
+    package_root: Path, exc: OSError
+) -> NoReturn:
+    rel_target = _relative_source_error_target(package_root, exc.filename)
+    raise ValueError(f"PRODUCER_SOURCE_TREE_TRAVERSAL_FAILED:{rel_target}") from exc
+
+
+def _lstat_source_mode(path: Path, rel_posix: str) -> int:
+    try:
+        return os.lstat(path).st_mode
+    except OSError as exc:
+        raise ValueError(
+            f"PRODUCER_SOURCE_TREE_TRAVERSAL_FAILED:{rel_posix}"
+        ) from exc
+
+
 def _require_regular_source_file(path: Path, rel_posix: str) -> None:
-    mode = os.lstat(path).st_mode
+    mode = _lstat_source_mode(path, rel_posix)
     if stat.S_ISLNK(mode) or not stat.S_ISREG(mode):
         raise ValueError(f"PRODUCER_SOURCE_TREE_NON_REGULAR_FILE:{rel_posix}")
+
+
+def _require_regular_source_dir(path: Path, rel_posix: str) -> None:
+    mode = _lstat_source_mode(path, rel_posix)
+    if stat.S_ISLNK(mode) or not stat.S_ISDIR(mode):
+        raise ValueError(f"PRODUCER_SOURCE_TREE_SYMLINK_DIR:{rel_posix}")
+
+
+def _validate_source_directories(
+    package_root: Path, directory: Path, dirnames: list[str]
+) -> None:
+    for name in dirnames:
+        full_path = directory / name
+        rel_posix = full_path.relative_to(package_root).as_posix()
+        _require_regular_source_dir(full_path, rel_posix)
 
 
 def _directory_python_entries(
@@ -249,11 +290,17 @@ def _directory_python_entries(
 
 def _collect_producer_source_files(package_root: Path) -> list[tuple[str, Path]]:
     discovered: list[tuple[str, Path]] = []
-    for current_dir, dirnames, filenames in os.walk(package_root, followlinks=False):
+    for current_dir, dirnames, filenames in os.walk(
+        package_root,
+        followlinks=False,
+        onerror=lambda exc: _raise_source_tree_traversal_error(package_root, exc),
+    ):
         dirnames[:] = _prune_source_dirnames(dirnames)
+        current_path = Path(current_dir)
+        _validate_source_directories(package_root, current_path, dirnames)
         discovered.extend(
             _directory_python_entries(
-                package_root, Path(current_dir), filenames + dirnames
+                package_root, current_path, filenames + dirnames
             )
         )
     if not discovered:
