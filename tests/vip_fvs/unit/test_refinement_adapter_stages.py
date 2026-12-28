@@ -13,10 +13,7 @@ import pytest
 
 from gate3.refinement_request import RefinementRequest
 from vip_fvs import refinement_adapter
-from vip_fvs.refinement_adapter import (
-    RefinementRefusal,
-    refine_requested_candidate,
-)
+from vip_fvs.refinement_adapter import RefinementRefusal, refine_requested_candidate
 
 
 @dataclass
@@ -39,39 +36,65 @@ class _StubSpec:
     binding_eligible: bool = True
 
 
+class _StubTimeBase:
+    def __init__(self, num: int, den: int) -> None:
+        self.num = num
+        self.den = den
+
+
+class _StubStreamIdentityUnproven(ValueError):
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
 def _build_container_module(spec: _StubSpec, events: list[str]) -> types.ModuleType:
     container = types.ModuleType("gate3.container")
     container.EXPLICIT_SELECTION_DERIVATION = "explicitly_selected_trak_ordinal"
-
-    def parse(path: Path, selected_stream_index: int | None = None) -> dict[str, Any]:
-        events.append("parse")
-        if spec.on_parse is not None:
-            spec.on_parse(path, selected_stream_index)
-        if spec.parse_error is not None:
-            raise spec.parse_error
-        return dict(spec.measured)
-
-    container.parse_iso_bmff_timing = parse
+    container.parse_iso_bmff_timing = lambda path, selected_stream_index=None: _stub_parse(
+        spec, events, path, selected_stream_index
+    )
     return container
+
+
+def _stub_parse(
+    spec: _StubSpec,
+    events: list[str],
+    path: Path,
+    selected_stream_index: int | None,
+) -> dict[str, Any]:
+    events.append("parse")
+    if spec.on_parse is not None:
+        spec.on_parse(path, selected_stream_index)
+    if spec.parse_error is not None:
+        raise spec.parse_error
+    return dict(spec.measured)
+
+
+def _stub_refine(
+    spec: _StubSpec,
+    events: list[str],
+    call: tuple[Any, tuple[int, int], dict[str, Any]],
+) -> dict[str, Any]:
+    table, requested, kwargs = call
+    events.append("refine")
+    if spec.on_refine is not None:
+        spec.on_refine(table, requested, kwargs)
+    if spec.refinement_record is not None:
+        return dict(spec.refinement_record)
+    return {
+        "evidence_class": "MEASURED",
+        "time_domain": "source_pts",
+        "start_ticks": requested[0],
+        "end_ticks": requested[1],
+    }
 
 
 def _build_refinement_module(spec: _StubSpec, events: list[str]) -> types.ModuleType:
     refinement = types.ModuleType("gate3.refinement")
-
-    def refine(table: Any, requested: tuple[int, int], **kwargs: Any) -> dict[str, Any]:
-        events.append("refine")
-        if spec.on_refine is not None:
-            spec.on_refine(table, requested, kwargs)
-        if spec.refinement_record is not None:
-            return dict(spec.refinement_record)
-        return {
-            "evidence_class": "MEASURED",
-            "time_domain": "source_pts",
-            "start_ticks": requested[0],
-            "end_ticks": requested[1],
-        }
-
-    refinement.refine = refine
+    refinement.refine = lambda table, requested, **kwargs: _stub_refine(
+        spec, events, (table, requested, kwargs)
+    )
     refinement.is_binding_eligible = lambda record: spec.binding_eligible
     return refinement
 
@@ -93,51 +116,43 @@ def _build_ingress_module(spec: _StubSpec, events: list[str]) -> types.ModuleTyp
     return ingress
 
 
+class _StubPtsTable:
+    error: Exception | None = None
+
+    def __init__(self, time_base: Any, ticks: tuple[int, ...]) -> None:
+        if self.error is not None:
+            raise self.error
+        self.time_base = time_base
+        self.ticks = ticks
+
+    def is_boundary_member(self, tick: int) -> bool:
+        return tick in self.ticks
+
+
 def _build_pts_and_rational_modules(spec: _StubSpec) -> tuple[types.ModuleType, types.ModuleType]:
     pts = types.ModuleType("gate3.pts")
-
-    class PtsTable:
-        def __init__(self, time_base: Any, ticks: tuple[int, ...]) -> None:
-            if spec.pts_table_error is not None:
-                raise spec.pts_table_error
-            self.time_base = time_base
-            self.ticks = ticks
-
-        def is_boundary_member(self, tick: int) -> bool:
-            return tick in self.ticks
-
-    pts.PtsTable = PtsTable
+    pts.PtsTable = type("PtsTable", (_StubPtsTable,), {"error": spec.pts_table_error})
     rational = types.ModuleType("gate3.rational")
-
-    class TimeBase:
-        def __init__(self, num: int, den: int) -> None:
-            self.num = num
-            self.den = den
-
-    rational.TimeBase = TimeBase
+    rational.TimeBase = _StubTimeBase
     return pts, rational
+
+
+def _stub_require_identity(spec: _StubSpec, events: list[str]) -> Any:
+    events.append("identity")
+    if spec.identity_error is not None:
+        raise _StubStreamIdentityUnproven(str(spec.identity_error))
+    return spec.identity_result
 
 
 def _build_identity_modules(
     spec: _StubSpec, events: list[str]
 ) -> tuple[types.ModuleType, types.ModuleType]:
     stream_identity = types.ModuleType("gate3.stream_identity")
-
-    class StreamIdentityUnproven(ValueError):
-        def __init__(self, reason: str) -> None:
-            super().__init__(reason)
-            self.reason = reason
-
-    stream_identity.StreamIdentityUnproven = StreamIdentityUnproven
+    stream_identity.StreamIdentityUnproven = _StubStreamIdentityUnproven
     identity_gate = types.ModuleType("vip_fvs.stream_identity_gate")
-
-    def require_identity(**kwargs: Any) -> Any:
-        events.append("identity")
-        if spec.identity_error is not None:
-            raise StreamIdentityUnproven(str(spec.identity_error))
-        return spec.identity_result
-
-    identity_gate.require_bound_stream_identity = require_identity
+    identity_gate.require_bound_stream_identity = lambda **kwargs: _stub_require_identity(
+        spec, events
+    )
     return stream_identity, identity_gate
 
 
@@ -200,6 +215,35 @@ def _hit(source: Path, digest: str) -> dict[str, Any]:
     return {"source_path": str(source), "source_sha256": digest, "pts": 40}
 
 
+def _measured(digest: str, **overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "media_timescale": 1000,
+        "pts_ticks": (0, 40, 80),
+        "stream_index": 0,
+        "source_bytes_sha256": digest,
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _expect_refusal(
+    env: tuple[Path, pytest.MonkeyPatch],
+    spec: _StubSpec,
+    expected_match: str,
+    *,
+    selected_stream_index: int = 0,
+) -> list[str]:
+    tmp_path, monkeypatch = env
+    source, digest = _make_source(tmp_path)
+    if spec.measured.get("source_bytes_sha256") == "<SOURCE_DIGEST>":
+        spec.measured["source_bytes_sha256"] = digest
+    events = _install_stubs(monkeypatch, spec)
+    req = _make_request(source, digest, selected_stream_index=selected_stream_index)
+    with pytest.raises(RefinementRefusal, match=expected_match):
+        refine_requested_candidate(req, _hit(source, digest))
+    return events
+
+
 def test_request_type_check_runs_before_imports_and_digest(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[Path] = []
     monkeypatch.setattr(refinement_adapter, "_sha256", lambda p: calls.append(p) or "0" * 64)
@@ -215,299 +259,272 @@ def test_source_digest_mismatch_refuses_before_ingress_and_uses_sha256_seam(
     events = _install_stubs(monkeypatch)
     seen: list[Path] = []
     monkeypatch.setattr(refinement_adapter, "_sha256", lambda p: seen.append(p) or "f" * 64)
-    req = _make_request(source, digest)
 
     with pytest.raises(
         RefinementRefusal, match=r"^named source digest does not match refinement request$"
     ):
-        refine_requested_candidate(req, _hit(source, digest))
+        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
     assert seen == [source]
     assert events == []
 
 
-def test_ingress_rejected_disposition_includes_reason_codes_before_timing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "case",
+    [
+        (
+            _StubSpec(validation={"disposition": "REJECTED", "reason_codes": ["R1", "R2"]}),
+            r"^Gate-3 ingress rejected candidate: R1,R2$",
+            ["ingress"],
+        ),
+        (
+            _StubSpec(validation={"disposition": "ADMITTED", "record": "not-a-mapping"}),
+            r"^semantic candidate must remain MATCHED and non-binding$",
+            ["ingress"],
+        ),
+        (
+            _StubSpec(
+                validation={
+                    "disposition": "ADMITTED",
+                    "record": {"evidence_class": "MEASURED", "binding_eligible": False},
+                }
+            ),
+            r"^semantic candidate must remain MATCHED and non-binding$",
+            ["ingress"],
+        ),
+        (
+            _StubSpec(
+                validation={
+                    "disposition": "ADMITTED",
+                    "record": {"evidence_class": "MATCHED", "binding_eligible": True},
+                }
+            ),
+            r"^semantic candidate must remain MATCHED and non-binding$",
+            ["ingress"],
+        ),
+        (
+            _StubSpec(
+                validation={
+                    "disposition": "ADMITTED",
+                    "record": {"evidence_class": "MATCHED", "binding_eligible": 0},
+                }
+            ),
+            r"^semantic candidate must remain MATCHED and non-binding$",
+            ["ingress"],
+        ),
+        (
+            _StubSpec(parse_error=OSError("io fail")),
+            r"^named source timing could not be measured$",
+            ["ingress", "parse"],
+        ),
+        (
+            _StubSpec(parse_error=ValueError("bad moov")),
+            r"^named source timing could not be measured$",
+            ["ingress", "parse"],
+        ),
+        (
+            _StubSpec(on_parse=lambda path, _idx: path.write_bytes(b"mutated-during-parse")),
+            r"^source changed during refinement$",
+            ["ingress", "parse"],
+        ),
+        (
+            _StubSpec(pts_table_error=ValueError("unsorted")),
+            r"^measured source PTS table is invalid$",
+            ["ingress", "parse"],
+        ),
+        (
+            _StubSpec(
+                binding_eligible=False,
+                refinement_record={"evidence_class": "MATCHED", "blocked": "rate-mismatch"},
+            ),
+            r"^Gate-3 refinement is not binding-eligible: rate-mismatch$",
+            ["ingress", "parse", "refine"],
+        ),
+        (
+            _StubSpec(binding_eligible=False, refinement_record={"evidence_class": "MATCHED"}),
+            r"^Gate-3 refinement is not binding-eligible: authority predicate refused$",
+            ["ingress", "parse", "refine"],
+        ),
+        (
+            _StubSpec(binding_eligible=True, refinement_record={"evidence_class": "MATCHED"}),
+            r"^binding-eligible refinement lacks MEASURED evidence class$",
+            ["ingress", "parse", "refine"],
+        ),
+    ],
+)
+def test_stage_refusal_contracts_and_event_ordering(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    case: tuple[_StubSpec, str, list[str]],
 ) -> None:
-    source, digest = _make_source(tmp_path)
-    spec = _StubSpec(validation={"disposition": "REJECTED", "reason_codes": ["R1", "R2"]})
-    events = _install_stubs(monkeypatch, spec)
-
-    with pytest.raises(RefinementRefusal, match=r"^Gate-3 ingress rejected candidate: R1,R2$"):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress"]
+    spec, expected, expected_events = case
+    events = _expect_refusal((tmp_path, monkeypatch), spec, expected)
+    assert events == expected_events
 
 
 @pytest.mark.parametrize(
-    "record",
+    "case",
     [
-        "not-a-mapping",
-        {"evidence_class": "MEASURED", "binding_eligible": False},
-        {"evidence_class": "MATCHED", "binding_eligible": True},
-        {"evidence_class": "MATCHED", "binding_eligible": 0},
+        (
+            {
+                "source_bytes_sha256": 123,
+                "stream_identity_derivation": "explicitly_selected_trak_ordinal",
+                "stream_count": 2,
+            },
+            0,
+            r"^measured source digest does not match refinement request$",
+        ),
+        (
+            {
+                "source_bytes_sha256": True,
+                "stream_identity_derivation": "explicitly_selected_trak_ordinal",
+                "stream_count": 2,
+            },
+            0,
+            r"^measured source digest does not match refinement request$",
+        ),
+        (
+            {
+                "source_bytes_sha256": "0" * 64,
+                "stream_identity_derivation": "explicitly_selected_trak_ordinal",
+                "stream_count": 2,
+            },
+            0,
+            r"^measured source digest does not match refinement request$",
+        ),
+        ({"stream_index": False}, 0, r"^measured stream does not match requested stream$"),
+        ({"stream_index": True}, 1, r"^measured stream does not match requested stream$"),
+        ({"stream_index": "0"}, 0, r"^measured stream does not match requested stream$"),
+        ({"stream_index": 1}, 0, r"^measured stream does not match requested stream$"),
+        ({"media_timescale": True}, 0, r"^measured media timebase is invalid$"),
+        ({"media_timescale": False}, 0, r"^measured media timebase is invalid$"),
+        ({"media_timescale": 0}, 0, r"^measured media timebase is invalid$"),
+        ({"media_timescale": -1000}, 0, r"^measured media timebase is invalid$"),
+        ({"media_timescale": 1000.0}, 0, r"^measured media timebase is invalid$"),
+        ({"media_timescale": None}, 0, r"^measured media timebase is invalid$"),
+        (
+            {"media_timescale": 90_000, "pts_ticks": "invalid-not-a-sequence"},
+            0,
+            r"^declared expected timebase contradicts measured source timebase$",
+        ),
+        ({"pts_ticks": None}, 0, r"^measured source PTS table must contain exact integers$"),
+        ({"pts_ticks": "0,40,80"}, 0, r"^measured source PTS table must contain exact integers$"),
+        (
+            {"pts_ticks": (False, 40, 80)},
+            0,
+            r"^measured source PTS table must contain exact integers$",
+        ),
+        (
+            {"pts_ticks": [0, True, 80]},
+            0,
+            r"^measured source PTS table must contain exact integers$",
+        ),
+        (
+            {"pts_ticks": (0, 40.0, 80)},
+            0,
+            r"^measured source PTS table must contain exact integers$",
+        ),
+        (
+            {"pts_ticks": (0, 80, 120)},
+            0,
+            r"^requested start endpoint is not a measured source PTS$",
+        ),
     ],
 )
-def test_ingress_admitted_must_remain_matched_and_non_binding(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, record: Any
+def test_measured_payload_validation_and_ordering(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    case: tuple[dict[str, Any], int, str],
 ) -> None:
-    source, digest = _make_source(tmp_path)
-    spec = _StubSpec(validation={"disposition": "ADMITTED", "record": record})
-    events = _install_stubs(monkeypatch, spec)
-
-    with pytest.raises(
-        RefinementRefusal, match=r"^semantic candidate must remain MATCHED and non-binding$"
-    ):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress"]
-
-
-@pytest.mark.parametrize("error", [OSError("io fail"), ValueError("bad moov")])
-def test_timing_parse_error_refuses_cleanly(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: Exception
-) -> None:
-    source, digest = _make_source(tmp_path)
-    events = _install_stubs(monkeypatch, _StubSpec(parse_error=error))
-
-    with pytest.raises(RefinementRefusal, match=r"^named source timing could not be measured$"):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
+    overrides, selected, expected = case
+    spec = _StubSpec(measured=_measured("<SOURCE_DIGEST>", **overrides))
+    events = _expect_refusal(
+        (tmp_path, monkeypatch),
+        spec,
+        expected,
+        selected_stream_index=selected,
+    )
     assert events == ["ingress", "parse"]
 
 
-@pytest.mark.parametrize("bad_digest", [123, True, "0" * 64])
-def test_measured_source_digest_type_and_value_checked_before_identity(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad_digest: Any
+@pytest.mark.parametrize(
+    ("identity_kwargs", "expected"),
+    [
+        (
+            {"identity_error": ValueError("PROBE-MISSING")},
+            r"^stream identity is unproven: PROBE-MISSING$",
+        ),
+        (
+            {"identity_result": types.SimpleNamespace(state="REFUSED", reason="MISMATCHED-TRACK")},
+            r"^stream identity is unproven: MISMATCHED-TRACK$",
+        ),
+        (
+            {"identity_result": types.SimpleNamespace(state="REFUSED", reason=None)},
+            r"^stream identity is unproven: BOUND-EVIDENCE-UNAVAILABLE$",
+        ),
+    ],
+)
+def test_multistream_identity_refusal_paths_precede_stream_index_check(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    identity_kwargs: dict[str, Any],
+    expected: str,
 ) -> None:
+    measured = _measured(
+        "<SOURCE_DIGEST>",
+        stream_index=99,
+        stream_identity_derivation="explicitly_selected_trak_ordinal",
+        stream_count=2,
+    )
+    spec = _StubSpec(measured=measured, **identity_kwargs)
+    events = _expect_refusal((tmp_path, monkeypatch), spec, expected)
+    assert events == ["ingress", "parse", "identity"]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ({}, {}, ["ingress", "parse", "refine"]),
+        (
+            {
+                "source_bytes_sha256": "<SOURCE_DIGEST>",
+                "stream_identity_derivation": "explicitly_selected_trak_ordinal",
+                "stream_count": 2,
+            },
+            {"identity_result": types.SimpleNamespace(state="PROVEN", reason=None)},
+            ["ingress", "parse", "identity", "refine"],
+        ),
+        (
+            {
+                "source_bytes_sha256": "<SOURCE_DIGEST>",
+                "stream_identity_derivation": "explicitly_selected_trak_ordinal",
+                "stream_count": True,
+            },
+            {"identity_error": ValueError("SHOULD-NOT-RUN")},
+            ["ingress", "parse", "refine"],
+        ),
+    ],
+)
+def test_success_paths_preserve_legacy_digest_proven_identity_and_bool_guard(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    case: tuple[dict[str, Any], dict[str, Any], list[str]],
+) -> None:
+    measured_overrides, identity_kwargs, expected_events = case
     source, digest = _make_source(tmp_path)
-    measured = {
+    measured: dict[str, Any] = {
         "media_timescale": 1000,
         "pts_ticks": (0, 40, 80),
         "stream_index": 0,
-        "source_bytes_sha256": bad_digest,
-        "stream_identity_derivation": "explicitly_selected_trak_ordinal",
-        "stream_count": 2,
+        **measured_overrides,
     }
-    events = _install_stubs(monkeypatch, _StubSpec(measured=measured))
-
-    with pytest.raises(
-        RefinementRefusal, match=r"^measured source digest does not match refinement request$"
-    ):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress", "parse"]
-
-
-def test_legacy_parser_omitting_digest_falls_back_to_sha256_and_detects_mutation(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source, digest = _make_source(tmp_path)
-    spec = _StubSpec(on_parse=lambda path, _idx: path.write_bytes(b"mutated-during-parse"))
-    events = _install_stubs(monkeypatch, spec)
-
-    with pytest.raises(RefinementRefusal, match=r"^source changed during refinement$"):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress", "parse"]
-
-
-def test_legacy_parser_omitting_digest_succeeds_when_bytes_unchanged(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source, digest = _make_source(tmp_path)
-    events = _install_stubs(monkeypatch, _StubSpec())
+    if measured.get("source_bytes_sha256") == "<SOURCE_DIGEST>":
+        measured["source_bytes_sha256"] = digest
+    events = _install_stubs(monkeypatch, _StubSpec(measured=measured, **identity_kwargs))
 
     result = refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
     assert result.binding_eligible is True
     assert result.source_digest_before == result.source_digest_after == digest
-    assert events == ["ingress", "parse", "refine"]
-
-
-def test_multistream_explicit_ordinal_requires_bound_identity_exception_path(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source, digest = _make_source(tmp_path)
-    measured = {
-        "media_timescale": 1000,
-        "pts_ticks": (0, 40, 80),
-        "stream_index": 99,
-        "source_bytes_sha256": digest,
-        "stream_identity_derivation": "explicitly_selected_trak_ordinal",
-        "stream_count": 2,
-    }
-    spec = _StubSpec(measured=measured, identity_error=ValueError("PROBE-MISSING"))
-    events = _install_stubs(monkeypatch, spec)
-
-    with pytest.raises(RefinementRefusal, match=r"^stream identity is unproven: PROBE-MISSING$"):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress", "parse", "identity"]
-
-
-@pytest.mark.parametrize(
-    ("reason", "expected"),
-    [
-        ("MISMATCHED-TRACK", r"^stream identity is unproven: MISMATCHED-TRACK$"),
-        (None, r"^stream identity is unproven: BOUND-EVIDENCE-UNAVAILABLE$"),
-    ],
-)
-def test_multistream_non_proven_identity_refuses_with_reason_or_fallback(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str | None, expected: str
-) -> None:
-    source, digest = _make_source(tmp_path)
-    measured = {
-        "media_timescale": 1000,
-        "pts_ticks": (0, 40, 80),
-        "stream_index": 0,
-        "source_bytes_sha256": digest,
-        "stream_identity_derivation": "explicitly_selected_trak_ordinal",
-        "stream_count": 2,
-    }
-    identity_obj = types.SimpleNamespace(state="REFUSED", reason=reason)
-    events = _install_stubs(monkeypatch, _StubSpec(measured=measured, identity_result=identity_obj))
-
-    with pytest.raises(RefinementRefusal, match=expected):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress", "parse", "identity"]
-
-
-def test_multistream_proven_identity_proceeds_to_refinement(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source, digest = _make_source(tmp_path)
-    measured = {
-        "media_timescale": 1000,
-        "pts_ticks": (0, 40, 80),
-        "stream_index": 0,
-        "source_bytes_sha256": digest,
-        "stream_identity_derivation": "explicitly_selected_trak_ordinal",
-        "stream_count": 2,
-    }
-    identity_obj = types.SimpleNamespace(state="PROVEN", reason=None)
-    events = _install_stubs(monkeypatch, _StubSpec(measured=measured, identity_result=identity_obj))
-
-    result = refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert result.binding_eligible is True
-    assert events == ["ingress", "parse", "identity", "refine"]
-
-
-def test_boolean_stream_count_does_not_trigger_multistream_identity_gate(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source, digest = _make_source(tmp_path)
-    measured = {
-        "media_timescale": 1000,
-        "pts_ticks": (0, 40, 80),
-        "stream_index": 0,
-        "source_bytes_sha256": digest,
-        "stream_identity_derivation": "explicitly_selected_trak_ordinal",
-        "stream_count": True,
-    }
-    events = _install_stubs(
-        monkeypatch, _StubSpec(measured=measured, identity_error=ValueError("SHOULD-NOT-RUN"))
-    )
-
-    result = refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert result.binding_eligible is True
-    assert events == ["ingress", "parse", "refine"]
-
-
-@pytest.mark.parametrize(("selected", "measured_stream"), [(0, False), (1, True), (0, "0"), (0, 1)])
-def test_stream_index_rejects_booleans_and_mismatches(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, selected: int, measured_stream: Any
-) -> None:
-    source, digest = _make_source(tmp_path)
-    measured = {
-        "media_timescale": 1000,
-        "pts_ticks": (0, 40, 80),
-        "stream_index": measured_stream,
-        "source_bytes_sha256": digest,
-    }
-    events = _install_stubs(monkeypatch, _StubSpec(measured=measured))
-    req = _make_request(source, digest, selected_stream_index=selected)
-
-    with pytest.raises(
-        RefinementRefusal, match=r"^measured stream does not match requested stream$"
-    ):
-        refine_requested_candidate(req, _hit(source, digest))
-    assert events == ["ingress", "parse"]
-
-
-@pytest.mark.parametrize("bad_timescale", [True, False, 0, -1000, 1000.0, None])
-def test_media_timescale_rejects_booleans_and_non_positive_values(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad_timescale: Any
-) -> None:
-    source, digest = _make_source(tmp_path)
-    measured = {
-        "media_timescale": bad_timescale,
-        "pts_ticks": (0, 40, 80),
-        "stream_index": 0,
-        "source_bytes_sha256": digest,
-    }
-    events = _install_stubs(monkeypatch, _StubSpec(measured=measured))
-
-    with pytest.raises(RefinementRefusal, match=r"^measured media timebase is invalid$"):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress", "parse"]
-
-
-def test_expected_timebase_contradiction_refuses_before_pts_validation(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source, digest = _make_source(tmp_path)
-    measured = {
-        "media_timescale": 90_000,
-        "pts_ticks": "invalid-not-a-sequence",
-        "stream_index": 0,
-        "source_bytes_sha256": digest,
-    }
-    events = _install_stubs(monkeypatch, _StubSpec(measured=measured))
-
-    with pytest.raises(
-        RefinementRefusal,
-        match=r"^declared expected timebase contradicts measured source timebase$",
-    ):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress", "parse"]
-
-
-@pytest.mark.parametrize(
-    "bad_ticks",
-    [None, "0,40,80", (False, 40, 80), [0, True, 80], (0, 40.0, 80)],
-)
-def test_pts_ticks_rejects_non_sequences_booleans_and_floats(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad_ticks: Any
-) -> None:
-    source, digest = _make_source(tmp_path)
-    measured = {
-        "media_timescale": 1000,
-        "pts_ticks": bad_ticks,
-        "stream_index": 0,
-        "source_bytes_sha256": digest,
-    }
-    events = _install_stubs(monkeypatch, _StubSpec(measured=measured))
-
-    with pytest.raises(
-        RefinementRefusal, match=r"^measured source PTS table must contain exact integers$"
-    ):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress", "parse"]
-
-
-def test_pts_table_value_error_and_start_boundary_membership(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source, digest = _make_source(tmp_path)
-    _install_stubs(monkeypatch, _StubSpec(pts_table_error=ValueError("unsorted")))
-    with pytest.raises(RefinementRefusal, match=r"^measured source PTS table is invalid$"):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-
-    measured = {
-        "media_timescale": 1000,
-        "pts_ticks": (0, 80, 120),
-        "stream_index": 0,
-        "source_bytes_sha256": digest,
-    }
-    events = _install_stubs(monkeypatch, _StubSpec(measured=measured))
-    with pytest.raises(
-        RefinementRefusal, match=r"^requested start endpoint is not a measured source PTS$"
-    ):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress", "parse"]
+    assert events == expected_events
 
 
 def test_post_refinement_mid_run_mutation_runs_before_binding_check(
@@ -522,45 +539,5 @@ def test_post_refinement_mid_run_mutation_runs_before_binding_check(
     events = _install_stubs(monkeypatch, spec)
 
     with pytest.raises(RefinementRefusal, match=r"^source changed during refinement$"):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress", "parse", "refine"]
-
-
-@pytest.mark.parametrize(
-    ("record", "expected"),
-    [
-        (
-            {"evidence_class": "MATCHED", "blocked": "rate-mismatch"},
-            r"^Gate-3 refinement is not binding-eligible: rate-mismatch$",
-        ),
-        (
-            {"evidence_class": "MATCHED"},
-            r"^Gate-3 refinement is not binding-eligible: authority predicate refused$",
-        ),
-    ],
-)
-def test_post_refinement_binding_eligibility_refusal_messages(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, record: dict[str, Any], expected: str
-) -> None:
-    source, digest = _make_source(tmp_path)
-    spec = _StubSpec(binding_eligible=False, refinement_record=record)
-    events = _install_stubs(monkeypatch, spec)
-
-    with pytest.raises(RefinementRefusal, match=expected):
-        refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
-    assert events == ["ingress", "parse", "refine"]
-
-
-def test_post_refinement_requires_measured_evidence_class(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source, digest = _make_source(tmp_path)
-    spec = _StubSpec(binding_eligible=True, refinement_record={"evidence_class": "MATCHED"})
-    events = _install_stubs(monkeypatch, spec)
-
-    with pytest.raises(
-        RefinementRefusal,
-        match=r"^binding-eligible refinement lacks MEASURED evidence class$",
-    ):
         refine_requested_candidate(_make_request(source, digest), _hit(source, digest))
     assert events == ["ingress", "parse", "refine"]
