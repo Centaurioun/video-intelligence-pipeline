@@ -252,6 +252,148 @@ def canonical_digest(value: Any) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def _check_metric_definitions(metrics, errors) -> None:
+    for name, definition in metrics.items():
+        if not isinstance(definition, Mapping):
+            errors.append(f"invalid definition for {name}")
+            continue
+        unit = definition.get("unit")
+        if not isinstance(unit, str) or not unit:
+            errors.append(f"invalid unit for {name}")
+        reps = definition.get("repetitions")
+        if isinstance(reps, bool) or not isinstance(reps, int) or reps < 1:
+            errors.append(f"invalid repetitions for {name}")
+        limits = [definition.get(k) for k in ("min", "max") if k in definition]
+        if not limits or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in limits):
+            errors.append(f"invalid numeric bounds for {name}")
+
+
+def _check_reason_provenance(item, errors) -> None:
+    reason_provenance = item.get("reason_provenance")
+    if not isinstance(reason_provenance, Mapping):
+        errors.append("v2 reason provenance is required")
+    elif set(reason_provenance) != _REASON_PROVENANCE_FIELDS:
+        errors.append("reason provenance has missing or unknown fields")
+    else:
+        state = reason_provenance.get("state")
+        if reason_provenance.get("schema_version") != "gate2.reason-provenance.v1":
+            errors.append("unsupported reason provenance schema version")
+        if not isinstance(state, str) or state not in _REASON_CODES or reason_provenance.get("reason_code") != _REASON_CODES.get(state):
+            errors.append("reason provenance state and reason code conflict")
+        expected_identity = {
+            key: item.get(key)
+            for key in ("metric_id", "repetition", "status", "value", "unit", "dependency_id",
+                        "evidence_class", "carrier_path", "carrier_sha256",
+                        "dependency_heads", "candidate",
+                        "preregistration_digest", "freeze_digest", "workload_digest",
+                        "config_digest", "fault_schedule_digest")
+        }
+        if reason_provenance.get("evidence_identity") != expected_identity:
+            errors.append("reason provenance evidence identity is stale or conflicting")
+        if item.get("status") == "NOT_OBSERVED" and state not in _NOT_OBSERVED_PROVENANCE_STATES:
+            errors.append(
+                "NOT_OBSERVED reason provenance must be UNAVAILABLE or CONTEXT_INFERENCE-derived"
+            )
+        if item.get("status") == "MEASURED" and state != "MEASURED":
+            errors.append("MEASURED evidence requires MEASURED reason provenance")
+
+
+def _check_observation_class(item, metric, declarations, errors) -> None:
+    reported_class = item.get("evidence_class")
+    if reported_class is not None and (
+        not isinstance(reported_class, str) or reported_class not in _EVIDENCE_CLASSES
+    ):
+        errors.append(f"invalid evidence class for {metric}")
+    if item.get("status") == "MEASURED" and item.get("evidence_class") != "MEASURED":
+        errors.append(f"non-measured evidence class for measured carrier {metric}")
+    if isinstance(declarations, Mapping) and item.get("status") == "MEASURED":
+        declared_class = declarations.get(metric)
+        if declared_class is None:
+            errors.append(f"measured carrier has no preregistered evidence declaration for {metric}")
+        elif declared_class != item.get("evidence_class"):
+            errors.append(
+                f"measured evidence class does not match the preregistered declaration for {metric}"
+            )
+    if item.get("status") == "NOT_OBSERVED" and item.get("evidence_class") is not None:
+        errors.append(f"NOT_OBSERVED must not claim an evidence class for {metric}")
+
+
+def _check_observation_binding(item, metric, expected_contract, errors) -> None:
+    for key in ("preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest"):
+        if item.get(key) != expected_contract.get(key):
+            errors.append(f"carrier {key} mismatch for {metric}")
+    if item.get("dependency_heads") != expected_contract.get("dependency_heads"):
+        errors.append(f"carrier dependency heads mismatch for {metric}")
+    if item.get("candidate") != expected_contract.get("candidate"):
+        errors.append(f"candidate identity mismatch for {metric}")
+    dependency_id = item.get("dependency_id")
+    dependency_heads = expected_contract.get("dependency_heads", {})
+    if dependency_id not in {"F01", "F02", "F01+F02"}:
+        errors.append(f"unknown dependency source for {metric}")
+    elif ("F01" in dependency_id and "F01" not in dependency_heads) or (
+            "F02" in dependency_id and "F02" not in dependency_heads):
+        errors.append(f"dependency source is not pinned for {metric}")
+    if item.get("candidate") != expected_contract.get("candidate"):
+        errors.append(f"dependency source/candidate mismatch for {metric}")
+    carrier_path = item.get("carrier_path")
+    if isinstance(dependency_id, str) and _ATTEMPT_4.search(_normalize_attempt_token(dependency_id)):
+        errors.append(f"historical Attempt-4 cannot provide a current carrier for {metric}")
+    if isinstance(carrier_path, str) and _ATTEMPT_4.search(_normalize_attempt_token(carrier_path)):
+        errors.append(f"historical Attempt-4 path cannot provide a current carrier for {metric}")
+
+
+def _check_carrier_repetition(records, item, metric, errors) -> None:
+    rep = item.get("repetition")
+    matches = [row for row in records if isinstance(row, Mapping) and row.get("repetition") == rep]
+    if len(matches) != 1:
+        errors.append(f"carrier repetition missing or ambiguous for {metric}")
+    else:
+        row = matches[0]
+        if row.get("metric_id") != metric:
+            errors.append(
+                f"carrier observation metric identity mismatch for {metric}"
+            )
+        if row.get("unit") != item.get("unit") or row.get("value") != item.get("value"):
+            errors.append(f"carrier observation mismatch for {metric}")
+
+
+def _check_carrier_records(carrier, item, metric, errors) -> None:
+    records = carrier if isinstance(carrier, list) else carrier.get("observations") if isinstance(carrier, Mapping) else None
+    if not isinstance(records, list):
+        errors.append(f"carrier has no observation records for {metric}")
+    else:
+        _check_carrier_repetition(records, item, metric, errors)
+    if isinstance(carrier, Mapping) and carrier.get("metric_id", metric) != metric:
+        errors.append(f"carrier metric identity mismatch for {metric}")
+
+
+def _valid_carrier_digest(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
+def _check_measured_carrier(item, metric, root, errors) -> None:
+    carrier_hash = item.get("carrier_sha256")
+    if not isinstance(item.get("carrier_path"), str) or not _valid_carrier_digest(carrier_hash):
+        errors.append(f"measured carrier provenance missing for {metric}")
+        return
+    if root is None:
+        errors.append(f"carrier root required for measured carrier {metric}")
+        return
+    rel = Path(item["carrier_path"])
+    candidate_path = (root / rel).resolve()
+    if rel.is_absolute() or not candidate_path.is_relative_to(root):
+        errors.append(f"carrier path escapes evidence root for {metric}")
+        return
+    try:
+        raw = candidate_path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != carrier_hash:
+            errors.append(f"carrier content hash mismatch for {metric}")
+            return
+        _check_carrier_records(json.loads(raw), item, metric, errors)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+        errors.append(f"carrier unavailable or invalid JSON for {metric}")
+
+
 def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str, Any], *, carrier_root: str | Path | None = None,
                     git_root: str | Path | None = None) -> dict[str, Any]:
     """Validate identity, carriers and decision binding; any defect rejects the envelope."""
@@ -304,19 +446,7 @@ def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str,
     if not isinstance(metrics, Mapping) or not metrics:
         errors.append("invalid metric definitions")
     else:
-        for name, definition in metrics.items():
-            if not isinstance(definition, Mapping):
-                errors.append(f"invalid definition for {name}")
-                continue
-            unit = definition.get("unit")
-            if not isinstance(unit, str) or not unit:
-                errors.append(f"invalid unit for {name}")
-            reps = definition.get("repetitions")
-            if isinstance(reps, bool) or not isinstance(reps, int) or reps < 1:
-                errors.append(f"invalid repetitions for {name}")
-            limits = [definition.get(k) for k in ("min", "max") if k in definition]
-            if not limits or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in limits):
-                errors.append(f"invalid numeric bounds for {name}")
+        _check_metric_definitions(metrics, errors)
     root = Path(carrier_root).resolve() if carrier_root is not None else None
     payload: Mapping[str, Any] | None = None
     prereg_path_value = expected_contract.get("preregistration_path")
@@ -434,33 +564,7 @@ def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str,
             errors.append(f"unknown observation fields: {sorted(unknown_fields)}")
             continue
         if envelope_version in _EVIDENCE_VERSIONS:
-            reason_provenance = item.get("reason_provenance")
-            if not isinstance(reason_provenance, Mapping):
-                errors.append("v2 reason provenance is required")
-            elif set(reason_provenance) != _REASON_PROVENANCE_FIELDS:
-                errors.append("reason provenance has missing or unknown fields")
-            else:
-                state = reason_provenance.get("state")
-                if reason_provenance.get("schema_version") != "gate2.reason-provenance.v1":
-                    errors.append("unsupported reason provenance schema version")
-                if not isinstance(state, str) or state not in _REASON_CODES or reason_provenance.get("reason_code") != _REASON_CODES.get(state):
-                    errors.append("reason provenance state and reason code conflict")
-                expected_identity = {
-                    key: item.get(key)
-                    for key in ("metric_id", "repetition", "status", "value", "unit", "dependency_id",
-                                "evidence_class", "carrier_path", "carrier_sha256",
-                                "dependency_heads", "candidate",
-                                "preregistration_digest", "freeze_digest", "workload_digest",
-                                "config_digest", "fault_schedule_digest")
-                }
-                if reason_provenance.get("evidence_identity") != expected_identity:
-                    errors.append("reason provenance evidence identity is stale or conflicting")
-                if item.get("status") == "NOT_OBSERVED" and state not in _NOT_OBSERVED_PROVENANCE_STATES:
-                    errors.append(
-                        "NOT_OBSERVED reason provenance must be UNAVAILABLE or CONTEXT_INFERENCE-derived"
-                    )
-                if item.get("status") == "MEASURED" and state != "MEASURED":
-                    errors.append("MEASURED evidence requires MEASURED reason provenance")
+            _check_reason_provenance(item, errors)
         metric = item.get("metric_id")
         if not isinstance(metric, str):
             errors.append("invalid observation metric identity")
@@ -476,82 +580,10 @@ def verify_evidence(evidence: Mapping[str, Any], expected_contract: Mapping[str,
             errors.append(f"carrier unit mismatch for {metric}")
         if item.get("status") not in {"MEASURED", "NOT_OBSERVED"}:
             errors.append(f"invalid evidence status for {metric}")
-        reported_class = item.get("evidence_class")
-        if reported_class is not None and (
-            not isinstance(reported_class, str) or reported_class not in _EVIDENCE_CLASSES
-        ):
-            errors.append(f"invalid evidence class for {metric}")
-        if item.get("status") == "MEASURED" and item.get("evidence_class") != "MEASURED":
-            errors.append(f"non-measured evidence class for measured carrier {metric}")
-        if isinstance(declarations, Mapping) and item.get("status") == "MEASURED":
-            declared_class = declarations.get(metric)
-            if declared_class is None:
-                errors.append(f"measured carrier has no preregistered evidence declaration for {metric}")
-            elif declared_class != item.get("evidence_class"):
-                errors.append(
-                    f"measured evidence class does not match the preregistered declaration for {metric}"
-                )
-        if item.get("status") == "NOT_OBSERVED" and item.get("evidence_class") is not None:
-            errors.append(f"NOT_OBSERVED must not claim an evidence class for {metric}")
-        for key in ("preregistration_digest", "freeze_digest", "workload_digest", "config_digest", "fault_schedule_digest"):
-            if item.get(key) != expected_contract.get(key):
-                errors.append(f"carrier {key} mismatch for {metric}")
-        if item.get("dependency_heads") != expected_contract.get("dependency_heads"):
-            errors.append(f"carrier dependency heads mismatch for {metric}")
-        if item.get("candidate") != expected_contract.get("candidate"):
-            errors.append(f"candidate identity mismatch for {metric}")
-        dependency_id = item.get("dependency_id")
-        dependency_heads = expected_contract.get("dependency_heads", {})
-        if dependency_id not in {"F01", "F02", "F01+F02"}:
-            errors.append(f"unknown dependency source for {metric}")
-        elif ("F01" in dependency_id and "F01" not in dependency_heads) or (
-                "F02" in dependency_id and "F02" not in dependency_heads):
-            errors.append(f"dependency source is not pinned for {metric}")
-        if item.get("candidate") != expected_contract.get("candidate"):
-            errors.append(f"dependency source/candidate mismatch for {metric}")
-        carrier_path = item.get("carrier_path")
-        if isinstance(dependency_id, str) and _ATTEMPT_4.search(_normalize_attempt_token(dependency_id)):
-            errors.append(f"historical Attempt-4 cannot provide a current carrier for {metric}")
-        if isinstance(carrier_path, str) and _ATTEMPT_4.search(_normalize_attempt_token(carrier_path)):
-            errors.append(f"historical Attempt-4 path cannot provide a current carrier for {metric}")
+        _check_observation_class(item, metric, declarations, errors)
+        _check_observation_binding(item, metric, expected_contract, errors)
         if item.get("status") == "MEASURED":
-            carrier_hash = item.get("carrier_sha256")
-            if not isinstance(item.get("carrier_path"), str) or not isinstance(carrier_hash, str) or len(carrier_hash) != 64 or any(c not in "0123456789abcdef" for c in carrier_hash):
-                errors.append(f"measured carrier provenance missing for {metric}")
-            elif root is None:
-                errors.append(f"carrier root required for measured carrier {metric}")
-            else:
-                rel = Path(item["carrier_path"])
-                candidate_path = (root / rel).resolve()
-                if rel.is_absolute() or not candidate_path.is_relative_to(root):
-                    errors.append(f"carrier path escapes evidence root for {metric}")
-                else:
-                    try:
-                        raw = candidate_path.read_bytes()
-                        if hashlib.sha256(raw).hexdigest() != carrier_hash:
-                            errors.append(f"carrier content hash mismatch for {metric}")
-                        else:
-                            carrier = json.loads(raw)
-                            records = carrier if isinstance(carrier, list) else carrier.get("observations") if isinstance(carrier, Mapping) else None
-                            if not isinstance(records, list):
-                                errors.append(f"carrier has no observation records for {metric}")
-                            else:
-                                rep = item.get("repetition")
-                                matches = [row for row in records if isinstance(row, Mapping) and row.get("repetition") == rep]
-                                if len(matches) != 1:
-                                    errors.append(f"carrier repetition missing or ambiguous for {metric}")
-                                else:
-                                    row = matches[0]
-                                    if row.get("metric_id") != metric:
-                                        errors.append(
-                                            f"carrier observation metric identity mismatch for {metric}"
-                                        )
-                                    if row.get("unit") != item.get("unit") or row.get("value") != item.get("value"):
-                                        errors.append(f"carrier observation mismatch for {metric}")
-                            if isinstance(carrier, Mapping) and carrier.get("metric_id", metric) != metric:
-                                errors.append(f"carrier metric identity mismatch for {metric}")
-                    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
-                        errors.append(f"carrier unavailable or invalid JSON for {metric}")
+            _check_measured_carrier(item, metric, root, errors)
         elif item.get("value") is not None or item.get("carrier_path") is not None or item.get("carrier_sha256") is not None:
             errors.append(f"NOT_OBSERVED carrier contains measured value/provenance for {metric}")
         value = item.get("value")

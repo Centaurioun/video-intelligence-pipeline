@@ -167,6 +167,7 @@ def _check_inventory_binding(entry: SourceManifestEntry, state: _VerifiedSourceM
             state.discovery_records,
             entry.policy_decision_ref,
             entry.inventory_digest,
+            allow_legacy_unsorted_digest=True,
         )
         state.inventory_digest_checks[cache_key] = verified
     if not verified:

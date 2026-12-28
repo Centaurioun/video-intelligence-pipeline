@@ -1180,16 +1180,19 @@ def test_registered_handle_forgery_fails_before_leaf(case):
             candidate = replace(candidate, _registration_token=object()) if hasattr(candidate, "_registration_token") else candidate
     elif mutation == "stale_lifecycle" and hasattr(candidate, "_lifecycle_token"):
         candidate = replace(candidate, _lifecycle_token=object())
-    try:
+    with pytest.raises(EvidenceDagError) as exc_info:
         if kind == "repository_context":
             git_mod._validate_verified_repository_context(candidate)
         elif kind == "anchored_s1":
             anchor_mod._extract_registered_anchored_s1(candidate, ctx)
         else:
             boundary._validate_registered_handle(candidate, ctx)
-    except Exception:
-        return
-    raise AssertionError(f"forged or replayed {case} was accepted")
+    if kind in {"repository_context", "anchored_s1"}:
+        assert exc_info.value.code == EvidenceFailureCode.GENERATION_IDENTITY_COLLISION
+        assert exc_info.value.reason == "repository context is not the exact registered instance"
+    else:
+        assert exc_info.value.code == EvidenceFailureCode.SIGNED_BYTES_NOT_VERIFIER_DERIVED
+        assert exc_info.value.reason == "handle is not the exact current registered instance"
 
 
 @pytest.mark.parametrize("oracle_request", ORACLE_INSPECTION_REQUESTS, ids=lambda x: x.surface_id)
