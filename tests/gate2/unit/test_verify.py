@@ -8,14 +8,19 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
+from gate2 import verify as gate2_verify
 from gate2.preregistration import Preregistration, PreregistrationError
 from gate2.verify import (
     _ACCEPTED_DEPENDENCY_HEADS,
     _F01_RESOURCE_POLICY,
+    ProvenanceError,
+    _check_observation_binding,
+    _resource_policy_lease,
     discover_git_root,
     git_blob_sha,
     resolve_accepted_heads,
     resolve_contract_fingerprints,
+    resolve_gate2_provenance,
     verify_evidence,
 )
 
@@ -730,3 +735,179 @@ def test_rejects_carrier_value_change_when_hash_and_provenance_are_rebound(bound
     result = _verify(evidence, contract, root)
     assert result["verified"] is False
     assert any("carrier observation mismatch" in error for error in result["errors"])
+
+
+# ------------------------------------------------- characterization & QG-002
+
+def test_resolve_gate2_provenance_returns_expected_bundle():
+    provenance = resolve_gate2_provenance(str(REPO_ROOT))
+    assert set(provenance) == {"heads", "consumed", "resource_policy"}
+    assert provenance["heads"] == _ACCEPTED_DEPENDENCY_HEADS
+    assert provenance["consumed"] == F01_CONSUMED_CONTRACTS
+    assert provenance["resource_policy"] == _F01_RESOURCE_POLICY
+
+
+def test_resolve_gate2_provenance_rejects_mismatched_policy_projection(monkeypatch):
+    drifted_yaml = (
+        "schema_version: 5\n"
+        "resource_leases:\n"
+        "  HEAVY_CPU:\n"
+        "    policy: ADAPTIVE_MEASURED_LEASE\n"
+        "    initial_max_concurrent: 99\n"
+    )
+    monkeypatch.setattr(gate2_verify, "_blob_text", lambda _root, _blob: drifted_yaml)
+    with pytest.raises(ProvenanceError, match="do not match the frozen projection"):
+        resolve_gate2_provenance(str(REPO_ROOT))
+
+
+def test_resource_policy_lease_parses_comments_and_rejects_malformed_inputs():
+    parsed = _resource_policy_lease(
+        "# header comment\n"
+        "schema_version: 5\n"
+        "other_section:\n"
+        "  ignored: 1\n"
+        "resource_leases:\n"
+        "  LIGHT_CPU:\n"
+        "    initial_max_concurrent: 4\n"
+        "  HEAVY_CPU:\n"
+        "    # inline comment\n"
+        "    policy: ADAPTIVE_MEASURED_LEASE\n"
+        "    initial_max_concurrent: 2\n"
+    )
+    assert parsed == {
+        "schema_version": 5,
+        "HEAVY_CPU": {"policy": "ADAPTIVE_MEASURED_LEASE", "initial_max_concurrent": 2},
+    }
+
+    with pytest.raises(ProvenanceError, match="schema version is unavailable"):
+        _resource_policy_lease("resource_leases:\n  HEAVY_CPU:\n    initial_max_concurrent: 2\n")
+
+    with pytest.raises(ProvenanceError, match="HEAVY_CPU lease declaration is absent"):
+        _resource_policy_lease("schema_version: 5\nresource_leases:\n  LIGHT_CPU:\n    initial_max_concurrent: 4\n")
+
+    with pytest.raises(ProvenanceError, match="HEAVY_CPU lease declaration is malformed"):
+        _resource_policy_lease("schema_version: 5\nresource_leases:\n  HEAVY_CPU:\n    not_a_key_value\n")
+
+
+def test_check_observation_binding_rejects_unpinned_dependency_and_candidate_mismatch(bound_pair):
+    contract, evidence, _root = bound_pair
+    item = copy.deepcopy(evidence["observations"][0])
+    item["candidate"] = {"sha": "1" * 40, "tree": "2" * 40}
+    errors: list[str] = []
+    _check_observation_binding(item, F03_TEST_METRIC, contract, errors)
+    assert [e for e in errors if "candidate" in e] == [
+        f"candidate identity mismatch for {F03_TEST_METRIC}"
+    ]
+
+    unpinned_contract = copy.deepcopy(contract)
+    del unpinned_contract["dependency_heads"]["F02"]
+    item_unpinned = copy.deepcopy(evidence["observations"][0])
+    item_unpinned["dependency_heads"] = copy.deepcopy(unpinned_contract["dependency_heads"])
+    errors_unpinned: list[str] = []
+    _check_observation_binding(item_unpinned, F03_TEST_METRIC, unpinned_contract, errors_unpinned)
+    assert f"dependency source is not pinned for {F03_TEST_METRIC}" in errors_unpinned
+
+
+def test_verify_evidence_rejects_non_object_inputs_and_missing_git_root():
+    non_obj = verify_evidence([], {})
+    assert non_obj["verified"] is False
+    assert non_obj["errors"] == ["evidence and expected_contract must be objects"]
+
+    missing_root = verify_evidence({}, {})
+    assert missing_root["verified"] is False
+    assert "git-object provenance unavailable: a repository root is required" in missing_root["errors"]
+
+
+def test_verify_evidence_rejects_invalid_contract_fields_and_digests(bound_pair):
+    contract, evidence, root = bound_pair
+
+    incomplete = copy.deepcopy(contract)
+    del incomplete["decision_digest"]
+    res_incomplete = _verify(evidence, incomplete, root)
+    assert res_incomplete["verified"] is False
+    assert "expected contract is incomplete or has unknown fields" in res_incomplete["errors"]
+
+    bad_digest = copy.deepcopy(contract)
+    bad_digest["workload_digest"] = "not-hex"
+    res_digest = _verify(evidence, bad_digest, root)
+    assert res_digest["verified"] is False
+    assert "invalid workload_digest" in res_digest["errors"]
+
+    bad_candidate = copy.deepcopy(contract)
+    bad_candidate["candidate"] = {"sha": "3" * 40, "tree": "4" * 40}
+    res_cand = _verify(evidence, bad_candidate, root)
+    assert res_cand["verified"] is False
+    assert "candidate must match the pinned F02 head" in res_cand["errors"]
+
+    bad_deps = copy.deepcopy(contract)
+    bad_deps["dependency_heads"]["F02"]["sha"] = "5" * 40
+    res_deps = _verify(evidence, bad_deps, root)
+    assert res_deps["verified"] is False
+    assert res_deps["errors"].count(
+        "dependency heads do not match the accepted F01/F02 candidates"
+    ) == 1
+    assert "expected dependency heads do not match accepted F01/F02 candidates" not in res_deps["errors"]
+    assert any(error.startswith("carrier dependency heads mismatch for ") for error in res_deps["errors"])
+
+
+def test_verify_evidence_rejects_preregistration_path_escape_and_noncanonical_bytes(bound_pair, tmp_path):
+    contract, evidence, root = bound_pair
+
+    escaped = copy.deepcopy(contract)
+    escaped["preregistration_path"] = "../escape.json"
+    res_escape = _verify(evidence, escaped, root)
+    assert res_escape["verified"] is False
+    assert "preregistration path escapes evidence root" in res_escape["errors"]
+
+    prereg_path = root / "preregistration.json"
+    raw = prereg_path.read_bytes() + b"\n"
+    prereg_path.write_bytes(raw)
+    rebound_digest = hashlib.sha256(raw).hexdigest()
+    non_canon_contract = copy.deepcopy(contract)
+    non_canon_contract["preregistration_digest"] = rebound_digest
+    non_canon_ev = copy.deepcopy(evidence)
+    non_canon_ev["preregistration_digest"] = rebound_digest
+    for obs in non_canon_ev["observations"]:
+        obs["preregistration_digest"] = rebound_digest
+        obs["reason_provenance"] = _reason_provenance(obs)
+    res_canon = _verify(non_canon_ev, non_canon_contract, root)
+    assert res_canon["verified"] is False
+    assert "preregistration bytes are not canonical F01 schema-v1 bytes" in res_canon["errors"]
+
+
+def test_verify_evidence_rejects_malformed_observations_and_repetition_bounds(bound_pair):
+    contract, evidence, root = bound_pair
+
+    non_list = copy.deepcopy(evidence)
+    non_list["observations"] = "not-a-list"
+    res_list = _verify(non_list, contract, root)
+    assert res_list["verified"] is False
+    assert "observations must be an array" in res_list["errors"]
+
+    non_obj_obs = copy.deepcopy(evidence)
+    non_obj_obs["observations"][0] = "not-an-object"
+    res_obj = _verify(non_obj_obs, contract, root)
+    assert res_obj["verified"] is False
+    assert "observation must be an object" in res_obj["errors"]
+
+    nan_obs = copy.deepcopy(evidence)
+    item = nan_obs["observations"][0]
+    item["value"] = float("nan")
+    res_nan = _verify(nan_obs, contract, root)
+    assert res_nan["verified"] is False
+    assert f"missing numeric carrier for {F03_TEST_METRIC}" in res_nan["errors"]
+
+    oob_rep = copy.deepcopy(evidence)
+    oob_rep["observations"][0]["repetition"] = 99
+    oob_rep["observations"][0]["reason_provenance"] = _reason_provenance(oob_rep["observations"][0])
+    res_rep = _verify(oob_rep, contract, root)
+    assert res_rep["verified"] is False
+    assert f"repetition index outside contract for {F03_TEST_METRIC}" in res_rep["errors"]
+
+    not_obs_leak = copy.deepcopy(evidence)
+    item_leak = not_obs_leak["observations"][0]
+    item_leak.update(status="NOT_OBSERVED", value=None, evidence_class=None, carrier_sha256=None)
+    item_leak["reason_provenance"] = _reason_provenance(item_leak, "UNAVAILABLE", "SOURCE_UNAVAILABLE")
+    res_leak = _verify(not_obs_leak, contract, root)
+    assert res_leak["verified"] is False
+    assert f"NOT_OBSERVED carrier contains measured value/provenance for {F03_TEST_METRIC}" in res_leak["errors"]
