@@ -127,14 +127,26 @@ class ValidatedLibraryGenerationManifest:
         raise TypeError("LIBRARY_GENERATION_MANIFEST_REQUIRES_VALIDATION")
 
 
+def _validate_positive_bound(bound: int | None, code: str) -> None:
+    if bound is None:
+        return
+    if type(bound) is not int or bound <= 0:
+        raise ValueError(code)
+
+
+def _validate_manifest_size(raw: bytes, max_bytes: int | None) -> None:
+    if type(raw) is not bytes or len(raw) == 0:
+        raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
+    _validate_positive_bound(max_bytes, "LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
+    if max_bytes is not None and len(raw) > max_bytes:
+        raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
+
+
 def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, inventory: object,
                                          max_bytes: int | None = None
                                          ) -> ValidatedLibraryGenerationManifest:
     """Validate a canonical manifest and distinguish valid partial from corrupt."""
-    if type(raw) is not bytes or len(raw) == 0:
-        raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
-    if max_bytes is not None and (type(max_bytes) is not int or max_bytes <= 0 or len(raw) > max_bytes):
-        raise ValueError("LIBRARY_GENERATION_MANIFEST_SIZE_INVALID")
+    _validate_manifest_size(raw, max_bytes)
     expected = _digest(expected_sha256, "LIBRARY_GENERATION_MANIFEST_DIGEST_INVALID")
     actual = hashlib.sha256(raw).hexdigest()
     if actual != expected:
@@ -243,56 +255,79 @@ def validate_library_generation_manifest(raw: bytes, *, expected_sha256: str, in
     return result
 
 
+def _artifact_chunk_size(total: int, max_artifact_bytes: int | None) -> int:
+    if max_artifact_bytes is None:
+        return 1024 * 1024
+    return min(1024 * 1024, max_artifact_bytes + 1 - total)
+
+
+def _open_artifact_fd(root_fd: int, relative_path: str) -> int:
+    parts = relative_path.split("/")
+    parent_fd = os.dup(root_fd)
+    try:
+        for component in parts[:-1]:
+            child_fd = os.open(component, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+                               | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd)
+            os.close(parent_fd)
+            parent_fd = child_fd
+        return os.open(parts[-1], os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                       | getattr(os, "O_NONBLOCK", 0), dir_fd=parent_fd)
+    finally:
+        os.close(parent_fd)
+
+
+def _hash_artifact_fd(fd: int, max_artifact_bytes: int | None) -> tuple[str, int]:
+    digest = hashlib.sha256()
+    total = 0
+    while True:
+        block = os.read(fd, _artifact_chunk_size(total, max_artifact_bytes))
+        if not block:
+            break
+        total += len(block)
+        if max_artifact_bytes is not None and total > max_artifact_bytes:
+            raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
+        digest.update(block)
+    return digest.hexdigest(), total
+
+
+def _artifact_stat_tuple(meta: os.stat_result) -> tuple[int, int, int, int, int]:
+    return (meta.st_dev, meta.st_ino, meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns)
+
+
+def _assert_artifact_metadata(before: os.stat_result, expected_size: int) -> None:
+    if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
+        raise ValueError("LIBRARY_GENERATION_ARTIFACT_METADATA_MISMATCH")
+    if before.st_size != expected_size:
+        raise ValueError("LIBRARY_GENERATION_ARTIFACT_METADATA_MISMATCH")
+
+
+def _verify_single_artifact(
+    root_fd: int, artifact: GenerationArtifactReference, max_artifact_bytes: int | None
+) -> None:
+    if max_artifact_bytes is not None and artifact.byte_count > max_artifact_bytes:
+        raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
+    fd = _open_artifact_fd(root_fd, artifact.relative_path)
+    try:
+        before = os.fstat(fd)
+        _assert_artifact_metadata(before, artifact.byte_count)
+        digest_hex, total = _hash_artifact_fd(fd, max_artifact_bytes)
+        if _artifact_stat_tuple(before) != _artifact_stat_tuple(os.fstat(fd)):
+            raise ValueError("LIBRARY_GENERATION_ARTIFACT_CHANGED_DURING_READ")
+        if total != artifact.byte_count or digest_hex != artifact.sha256:
+            raise ValueError("LIBRARY_GENERATION_ARTIFACT_DIGEST_MISMATCH")
+    finally:
+        os.close(fd)
+
+
 def verify_generation_artifacts(root: str | Path, manifest: ValidatedLibraryGenerationManifest,
                                 *, max_artifact_bytes: int | None = None) -> None:
     """Verify every declared generated artifact beneath root without symlink traversal."""
     if type(manifest) is not ValidatedLibraryGenerationManifest:
         raise TypeError("VALIDATED_LIBRARY_GENERATION_MANIFEST_REQUIRED")
-    if max_artifact_bytes is not None and (type(max_artifact_bytes) is not int or max_artifact_bytes <= 0):
-        raise ValueError("LIBRARY_GENERATION_ARTIFACT_BOUND_INVALID")
-    root_path = Path(root)
-    root_fd = os.open(root_path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    _validate_positive_bound(max_artifact_bytes, "LIBRARY_GENERATION_ARTIFACT_BOUND_INVALID")
+    root_fd = os.open(Path(root), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
     try:
         for artifact in manifest.artifacts:
-            if max_artifact_bytes is not None and artifact.byte_count > max_artifact_bytes:
-                raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
-            parts = artifact.relative_path.split("/")
-            parent_fd = os.dup(root_fd)
-            try:
-                for component in parts[:-1]:
-                    child_fd = os.open(component, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-                                       | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd)
-                    os.close(parent_fd)
-                    parent_fd = child_fd
-                fd = os.open(parts[-1], os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-                             | getattr(os, "O_NONBLOCK", 0), dir_fd=parent_fd)
-                try:
-                    before = os.fstat(fd)
-                    if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
-                            or before.st_size != artifact.byte_count):
-                        raise ValueError("LIBRARY_GENERATION_ARTIFACT_METADATA_MISMATCH")
-                    digest = hashlib.sha256()
-                    total = 0
-                    while True:
-                        chunk_size = 1024 * 1024
-                        if max_artifact_bytes is not None:
-                            chunk_size = min(chunk_size, max_artifact_bytes + 1 - total)
-                        block = os.read(fd, chunk_size)
-                        if not block:
-                            break
-                        total += len(block)
-                        if max_artifact_bytes is not None and total > max_artifact_bytes:
-                            raise ValueError("LIBRARY_GENERATION_ARTIFACT_SIZE_LIMIT")
-                        digest.update(block)
-                    after = os.fstat(fd)
-                    if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
-                            != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
-                        raise ValueError("LIBRARY_GENERATION_ARTIFACT_CHANGED_DURING_READ")
-                    if total != artifact.byte_count or digest.hexdigest() != artifact.sha256:
-                        raise ValueError("LIBRARY_GENERATION_ARTIFACT_DIGEST_MISMATCH")
-                finally:
-                    os.close(fd)
-            finally:
-                os.close(parent_fd)
+            _verify_single_artifact(root_fd, artifact, max_artifact_bytes)
     finally:
         os.close(root_fd)

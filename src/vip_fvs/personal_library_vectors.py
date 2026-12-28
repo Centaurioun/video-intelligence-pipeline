@@ -41,18 +41,30 @@ def _stat_tuple(meta: os.stat_result) -> tuple[int, int, int, int, int]:
     return (meta.st_dev, meta.st_ino, meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns)
 
 
-def _open_regular_nofollow(path: Path) -> tuple[int, tuple[int, int, int, int, int]]:
-    if path.is_symlink() or path.resolve(strict=True) != path.absolute():
+def _ensure_no_symlink(path: Path) -> None:
+    if path.is_symlink():
         raise ValueError("PUBLICATION_LINK")
+    if path.resolve(strict=True) != path.absolute():
+        raise ValueError("PUBLICATION_LINK")
+
+
+def _stat_regular_single_link(fd: int) -> tuple[int, int, int, int, int]:
+    meta = os.fstat(fd)
+    if not stat.S_ISREG(meta.st_mode):
+        raise ValueError("PUBLICATION_METADATA")
+    if meta.st_nlink != 1:
+        raise ValueError("PUBLICATION_METADATA")
+    return _stat_tuple(meta)
+
+
+def _open_regular_nofollow(path: Path) -> tuple[int, tuple[int, int, int, int, int]]:
+    _ensure_no_symlink(path)
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
-        meta = os.fstat(fd)
-        if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
-            raise ValueError("PUBLICATION_METADATA")
+        return fd, _stat_regular_single_link(fd)
     except Exception:
         os.close(fd)
         raise
-    return fd, _stat_tuple(meta)
 
 
 def _hash_open_fd(fd: int, expected_size: int) -> tuple[str, int]:
@@ -82,9 +94,12 @@ def stream_file_sha256(path: Path) -> tuple[str, int]:
 
 
 def _vector_geometry(total_bytes: int, num_rows: int) -> int:
-    if num_rows <= 0 or total_bytes <= 0 or total_bytes % (num_rows * 4) != 0:
+    if num_rows <= 0 or total_bytes <= 0:
         raise ValueError("LIBRARY_VECTOR_INVALID")
-    return total_bytes // (num_rows * 4)
+    row_stride = num_rows * 4
+    if total_bytes % row_stride != 0:
+        raise ValueError("LIBRARY_VECTOR_INVALID")
+    return total_bytes // row_stride
 
 
 def _bounded_chunk_rows(dim: int, requested_rows: int) -> int:
@@ -192,12 +207,12 @@ def extract_verified_rows(
 
 
 def _validate_query_vector(query_vec: np.ndarray, dim: int) -> float:
+    if query_vec.shape != (1, dim):
+        raise ValueError("QUERY_VECTOR_INVALID")
+    if not np.isfinite(query_vec).all():
+        raise ValueError("QUERY_VECTOR_INVALID")
     norm = float(np.linalg.norm(query_vec))
-    if (
-        query_vec.shape != (1, dim)
-        or not np.isfinite(query_vec).all()
-        or not np.isclose(norm, 1.0, atol=1e-6)
-    ):
+    if not np.isclose(norm, 1.0, atol=1e-6):
         raise ValueError("QUERY_VECTOR_INVALID")
     return norm
 

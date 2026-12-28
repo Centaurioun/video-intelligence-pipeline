@@ -551,40 +551,69 @@ def _scan_flat_candidates(directory: Path) -> list[str]:
         os.close(dir_fd)
 
 
+def _is_v1_manifest_match(token: str, record: dict, manifest_sha256: str) -> bool:
+    if token == manifest_sha256:
+        return True
+    manifest_obj = record.get("manifest")
+    if type(manifest_obj) is not dict:
+        return False
+    return hashlib.sha256(canonical_bytes(manifest_obj)).hexdigest() == manifest_sha256
+
+
+def _record_manifest_digest(value: object) -> str:
+    if type(value) is not str or _DIGEST_RE.fullmatch(value) is None:
+        raise ValueError("GENERATION_RECORD_INVALID")
+    return value
+
+
+def _validate_v2_flat_record_header(record: dict) -> str:
+    if (frozenset(record) != _PUBLICATION_RECORD_V2_FIELDS
+            or record["schema_id"] != _PUBLICATION_RECORD_V2_SCHEMA):
+        raise ValueError("GENERATION_SCHEMA_UNSUPPORTED")
+    if record["source_revision_derivation_id"] != SOURCE_REVISION_DERIVATION_ID:
+        raise ValueError("SOURCE_REVISION_DERIVATION_UNSUPPORTED")
+    return _record_manifest_digest(record["manifest_sha256"])
+
+
+def _classify_untracked_flat_record(
+    directory: Path, token: str, manifest_sha256: str
+) -> tuple[bool, str | None]:
+    raw = _read(directory / token)
+    if hashlib.sha256(raw).hexdigest() != token:
+        raise ValueError("GENERATION_DIGEST_MISMATCH")
+    record = _parse_canonical_record_json(raw)
+    if set(record) == _PUBLICATION_RECORD_V1_FIELDS:
+        return _is_v1_manifest_match(token, record, manifest_sha256), None
+    if "schema_id" not in record:
+        return _classify_schemaless_flat_record(token, manifest_sha256), None
+    record_manifest_sha = _validate_v2_flat_record_header(record)
+    return False, (token if record_manifest_sha == manifest_sha256 else None)
+
+
+def _classify_schemaless_flat_record(token: str, manifest_sha256: str) -> bool:
+    if token == manifest_sha256:
+        return True
+    raise ValueError("GENERATION_RECORD_INVALID")
+
+
 def _match_untracked_flat_files(
     directory: Path, candidates: list[str], manifest_sha256: str
 ) -> tuple[bool, list[str]]:
     v1_matched = False
     v2_matches: list[str] = []
     for token in candidates:
-        raw = _read(directory / token)
-        if hashlib.sha256(raw).hexdigest() != token:
-            raise ValueError("GENERATION_DIGEST_MISMATCH")
-        record = _parse_canonical_record_json(raw)
-        if set(record) == _PUBLICATION_RECORD_V1_FIELDS:
-            manifest_obj = record.get("manifest")
-            if token == manifest_sha256 or (
-                type(manifest_obj) is dict
-                and hashlib.sha256(canonical_bytes(manifest_obj)).hexdigest() == manifest_sha256
-            ):
-                v1_matched = True
-            continue
-        if "schema_id" not in record:
-            if token == manifest_sha256:
-                v1_matched = True
-                continue
-            raise ValueError("GENERATION_RECORD_INVALID")
-        if (frozenset(record) != _PUBLICATION_RECORD_V2_FIELDS
-                or record["schema_id"] != _PUBLICATION_RECORD_V2_SCHEMA):
-            raise ValueError("GENERATION_SCHEMA_UNSUPPORTED")
-        if record["source_revision_derivation_id"] != SOURCE_REVISION_DERIVATION_ID:
-            raise ValueError("SOURCE_REVISION_DERIVATION_UNSUPPORTED")
-        record_manifest_sha = record["manifest_sha256"]
-        if type(record_manifest_sha) is not str or _DIGEST_RE.fullmatch(record_manifest_sha) is None:
-            raise ValueError("GENERATION_RECORD_INVALID")
-        if record_manifest_sha == manifest_sha256:
-            v2_matches.append(token)
+        is_v1, v2_token = _classify_untracked_flat_record(directory, token, manifest_sha256)
+        v1_matched = v1_matched or is_v1
+        if v2_token is not None:
+            v2_matches.append(v2_token)
     return v1_matched, v2_matches
+
+
+def _validate_max_records(max_records: int | None) -> None:
+    if max_records is None:
+        return
+    if type(max_records) is not int or max_records <= 0:
+        raise ValueError("GENERATION_DIRECTORY_BOUND_INVALID")
 
 
 def reopen_by_manifest(
@@ -596,8 +625,7 @@ def reopen_by_manifest(
 ):
     """Explicit supported manifest-digest lookup via SQLite index with legacy V2 fallback."""
     manifest_sha256 = _digest(manifest_sha256)
-    if max_records is not None and (type(max_records) is not int or max_records <= 0):
-        raise ValueError("GENERATION_DIRECTORY_BOUND_INVALID")
+    _validate_max_records(max_records)
     directory = _directory(index, library_id)
     catalog_matches = find_by_manifest_sha256(directory, manifest_sha256)
     if len(catalog_matches) > 1:
@@ -728,24 +756,37 @@ def _vector_spec(index: Path, manifest, identity) -> VectorReadSpec:
     )
 
 
+def _get_cached_matrix(cache_key: tuple[str, str, str], vec_path: Path):
+    with _GENERATION_CACHE_LOCK:
+        cached = _GENERATION_CACHE.get(cache_key)
+        if cached is None or cached["matrix"] is None:
+            return None
+        try:
+            if _fstat_tuple(vec_path) == cached["artifact_stats"]["vectors"]:
+                return cached["matrix"]
+        except (OSError, ValueError, KeyError):
+            return None
+    return None
+
+
+def _store_cached_matrix(cache_key: tuple[str, str, str], matrix) -> None:
+    if matrix.nbytes > MATRIX_CACHE_LIMIT_BYTES:
+        return
+    with _GENERATION_CACHE_LOCK:
+        cached = _GENERATION_CACHE.get(cache_key)
+        if cached is not None:
+            cached["matrix"] = matrix
+
+
 def _matrix(index: Path, manifest, identity, *, record_token: str | None = None):
     spec = _vector_spec(index, manifest, identity)
     token = record_token if record_token is not None else manifest.sha256
     cache_key = (str(index.resolve()), manifest.library_id, token)
-    with _GENERATION_CACHE_LOCK:
-        cached = _GENERATION_CACHE.get(cache_key)
-        if cached is not None and cached["matrix"] is not None:
-            try:
-                if _fstat_tuple(spec.path) == cached["artifact_stats"]["vectors"]:
-                    return cached["matrix"]
-            except (OSError, ValueError, KeyError):
-                pass
+    cached = _get_cached_matrix(cache_key, spec.path)
+    if cached is not None:
+        return cached
     matrix = load_verified_matrix(spec)
-    if matrix.nbytes <= MATRIX_CACHE_LIMIT_BYTES:
-        with _GENERATION_CACHE_LOCK:
-            cached = _GENERATION_CACHE.get(cache_key)
-            if cached is not None:
-                cached["matrix"] = matrix
+    _store_cached_matrix(cache_key, matrix)
     return matrix
 
 
