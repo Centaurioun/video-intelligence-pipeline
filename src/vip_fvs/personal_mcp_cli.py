@@ -3,9 +3,9 @@ import argparse
 import asyncio
 import json
 import os
-import re
-import tempfile
 from pathlib import Path
+
+from .personal_saved_selection import load_selection, save_selection
 
 
 def _add_management_commands(sub):
@@ -80,42 +80,6 @@ def _route(action, args):
         args.pop("show")
         action = "open_moment"
     return "library_" + action, args
-
-
-def _selection_path(root, name):
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
-        raise ValueError("INVALID_SELECTION_NAME")
-    directory = root / "selections"
-    directory.mkdir(mode=0o700, exist_ok=True)
-    if directory.is_symlink() or directory.stat().st_uid != os.getuid() or directory.stat().st_mode & 0o077:
-        raise ValueError("PRIVATE_SELECTIONS_REQUIRED")
-    return directory / (name + ".json")
-
-
-def load_selection(root, name):
-    path = _selection_path(root, name)
-    if path.is_symlink() or path.stat().st_size > 65536:
-        raise ValueError("INVALID_SELECTION")
-    args = json.loads(path.read_text())
-    if (not isinstance(args, dict) or not args.get("reviewed_refs") or
-            set(args) - {"english_query", "library_ids", "seconds", "alternatives", "reviewed_refs"}):
-        raise ValueError("INVALID_SELECTION")
-    return args
-
-
-def save_selection(root, name, args):
-    path = _selection_path(root, name)
-    if not args.get("reviewed_refs") or "similar_to" in args:
-        raise ValueError("REVIEWED_SELECTION_REQUIRED")
-    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent) as temp:
-        json.dump(args, temp)
-        temp.flush()
-        os.fsync(temp.fileno())
-        try:
-            os.link(temp.name, path)
-        except FileExistsError:
-            if load_selection(root, name) != args:
-                raise
 
 
 def _prepare(root, name, args):
