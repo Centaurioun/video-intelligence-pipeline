@@ -61,39 +61,6 @@ enum PersonalPreviewImageResult {
     case failed(String)
 }
 
-private struct MediaManifestPayload: Decodable {
-    let status: String
-    let scope: MediaScope
-    let samples: [MediaSample]
-    let manifest_commitment_sha256: String
-    let physical_sample_count: Int?
-    let rendition_count: Int?
-    let limit: Int?
-    let offset: Int?
-    let next_offset: Int?
-}
-
-private struct MediaCatalogItemPayload: Decodable {
-    let source_key: SourceKey?
-}
-
-private struct MediaCatalogPayload: Decodable {
-    let status: String
-    let items: [MediaCatalogItemPayload]
-    let filtered_count: Int
-    let offset: Int
-    let next_offset: Int?
-}
-
-private struct MediaImagePayload: Decodable {
-    let status: String
-    let scope: MediaScope
-    let sample: MediaSample
-    let manifest_commitment_sha256: String
-    let image_bytes_base64: String
-    let image_byte_length: Int
-}
-
 private final class BridgeRequestArgumentsBox: @unchecked Sendable {
     let arguments: [String: Any]
     init(_ arguments: [String: Any]) { self.arguments = arguments }
@@ -1237,16 +1204,6 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
-    private func isCurrentPersonalLocalSearch(
-        presentationID: UUID, contextID: UUID, modeContextID: UUID,
-        settings: BridgeStartupSettings, query: String, topK: Int
-    ) -> Bool {
-        !Task.isCancelled && activePersonalLocalPresentationID == presentationID &&
-            startupContextID == contextID && startupSettings == settings &&
-            discoverModeContextID == modeContextID && personalLocalQuery == query &&
-            personalLocalTopK == topK && discoverSearchMode == .personalLocal
-    }
-
     private func restorePersonalLocalStatusAfterInvalidatedSearch(
         presentationID: UUID, contextID: UUID, submittedQuery: String, inputGeneration: UInt64
     ) {
@@ -1270,6 +1227,29 @@ final class DiscoveryModel: ObservableObject {
                 personalLocalLibrarySearchCapability,
               context == contextID, acceptedDigest == digest else { return nil }
         return requestID
+    }
+
+    private func replacePersonalSelection(with acceptedMediaSnapshot: PersonalLocalSearchAcceptance?) {
+        selectedPersonalLocalHit = nil
+        clearPlayer()
+        personalLocalAcceptance = acceptedMediaSnapshot
+        mediaRequestGeneration &+= 1
+        personalLocalCardImageIdentities = [:]
+        selectedPersonalLocalImageIdentity = nil
+        selectedPersonalLocalImageHitID = nil
+        personalLocalMediaSamples = [:]
+        personalLocalMediaSelectionIndex = [:]
+    }
+
+    private func reportSearchFailure(_ response: PersonalLocalSearchResponse) {
+        let message: String
+        switch response.status {
+        case "UNAVAILABLE", "ERROR":
+            message = response.error_code ?? "Personal Local search is unavailable."
+        default:
+            message = "Unexpected Personal Local response: \(response.status)."
+        }
+        personalLocalStatus = personalLocalHits.isEmpty ? message : "Showing previous accepted results. \(message)"
     }
 
     func searchPersonalLocal(using suppliedClient: PersonalLocalDiscoveryClient? = nil) async {
@@ -1312,10 +1292,10 @@ final class DiscoveryModel: ObservableObject {
         }
 
         func searchStillCurrent() -> Bool {
-            guard isCurrentPersonalLocalSearch(
-                presentationID: presentationID, contextID: contextID, modeContextID: modeContextID,
-                settings: settings, query: submittedQuery, topK: submittedTopK
-            ) else {
+            guard !Task.isCancelled, activePersonalLocalPresentationID == presentationID,
+                  startupContextID == contextID, startupSettings == settings,
+                  discoverModeContextID == modeContextID, personalLocalQuery == submittedQuery,
+                  personalLocalTopK == submittedTopK, discoverSearchMode == .personalLocal else {
                 restorePersonalLocalStatusAfterInvalidatedSearch(
                     presentationID: presentationID, contextID: contextID, submittedQuery: submittedQuery,
                     inputGeneration: submittedInputGeneration
@@ -1329,75 +1309,55 @@ final class DiscoveryModel: ObservableObject {
             let response = try await (suppliedClient ?? personalLocalDiscoveryClient)
                 .searchPersonalLocalLibrary(query: submittedQuery, topK: submittedTopK)
             guard searchStillCurrent() else { return }
+            guard ["OK", "NO_MATCH"].contains(response.status) else {
+                reportSearchFailure(response)
+                return
+            }
             var acceptedMediaSnapshot: PersonalLocalSearchAcceptance?
-            if response.status == "OK" || response.status == "NO_MATCH" {
-                guard let identity = SearchResponseIdentity(response, query: submittedQuery) else {
-                    personalLocalStatus = personalLocalHits.isEmpty
-                        ? "Personal Local response did not match the submitted query or snapshot."
-                        : "Showing previous accepted results. The new response did not match the submitted query or snapshot."
+            guard let identity = SearchResponseIdentity(response, query: submittedQuery) else {
+                personalLocalStatus = personalLocalHits.isEmpty
+                    ? "Personal Local response did not match the submitted query or snapshot."
+                    : "Showing previous accepted results. The new response did not match the submitted query or snapshot."
+                return
+            }
+            if let configuration = personalLocalLibrarySearchStartupConfiguration {
+                acceptedMediaSnapshot = PersonalLocalSearchAcceptance(
+                    query: submittedQuery, queryID: identity.id, snapshotSHA256: identity.snapshot,
+                    compatibilitySHA256: identity.compatibility, querySHA256: identity.digest,
+                    topK: submittedTopK, hitCount: response.hits.count,
+                    requestID: acceptedRequestID(contextID: contextID, digest: identity.digest),
+                    startupContextID: contextID, configuration: configuration
+                )
+            }
+            // Acknowledgement establishes the exact hit set used by collection saves. It is
+            // independent from optional visual presentation and never implies availability.
+            livePersonalLocalMediaAcceptance = nil
+            acknowledgedPersonalLocalAcceptance = nil
+            mediaRequestGeneration &+= 1
+            if suppliedClient == nil {
+                guard let acceptedMediaSnapshot,
+                      await acknowledgePersonalLocalSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
+                    guard searchStillCurrent() else { return }
+                    personalLocalStatus = "Showing previous accepted results. Search acknowledgement failed."
                     return
                 }
-                if let configuration = personalLocalLibrarySearchStartupConfiguration {
-                    acceptedMediaSnapshot = PersonalLocalSearchAcceptance(
-                        query: submittedQuery, queryID: identity.id, snapshotSHA256: identity.snapshot,
-                        compatibilitySHA256: identity.compatibility, querySHA256: identity.digest,
-                        topK: submittedTopK, hitCount: response.hits.count,
-                        requestID: acceptedRequestID(contextID: contextID, digest: identity.digest),
-                        startupContextID: contextID, configuration: configuration
-                    )
-                }
-                // Acknowledgement establishes the exact hit set used by collection saves. It is
-                // independent from optional visual presentation and never implies availability.
-                livePersonalLocalMediaAcceptance = nil
-                acknowledgedPersonalLocalAcceptance = nil
-                mediaRequestGeneration &+= 1
-                if suppliedClient == nil {
-                    guard let acceptedMediaSnapshot,
-                          await acknowledgePersonalLocalSnapshot(acceptedMediaSnapshot, settings: settings, contextID: contextID) else {
-                        guard searchStillCurrent() else { return }
-                        personalLocalStatus = "Showing previous accepted results. Search acknowledgement failed."
-                        return
-                    }
-                    acknowledgedPersonalLocalAcceptance = acceptedMediaSnapshot
-                    guard searchStillCurrent() else { return }
-                    livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil ? nil : acceptedMediaSnapshot
-                }
-                selectedPersonalLocalHit = nil
-                clearPlayer()
-                personalLocalAcceptance = acceptedMediaSnapshot
-                mediaRequestGeneration &+= 1
-                personalLocalCardImageIdentities = [:]
-                selectedPersonalLocalImageIdentity = nil
-                selectedPersonalLocalImageHitID = nil
-                personalLocalMediaSamples = [:]
-                personalLocalMediaSelectionIndex = [:]
-            } else {
-                // Keep the prior accepted search and its visuals until a complete, valid replacement arrives.
+                acknowledgedPersonalLocalAcceptance = acceptedMediaSnapshot
+                guard searchStillCurrent() else { return }
+                livePersonalLocalMediaAcceptance = mediaPresentationStartupConfiguration == nil ? nil : acceptedMediaSnapshot
             }
+            replacePersonalSelection(with: acceptedMediaSnapshot)
             guard searchStillCurrent() else { return }
-            switch response.status {
-            case "OK":
-                personalLocalHits = response.hits
-                personalLocalStatus = "Found \(response.hits.count) source-attributed result(s)."
-                if let acceptedMediaSnapshot, mediaPresentationStartupConfiguration != nil {
-                    await requestVisibleMedia(for: response.hits, acceptance: acceptedMediaSnapshot,
-                                              settings: settings, contextID: contextID)
-                }
-            case "NO_MATCH":
+            guard response.status == "OK" else {
                 personalLocalHits = []
-                personalLocalCardImageIdentities = [:]
-                selectedPersonalLocalImageIdentity = nil
-                selectedPersonalLocalImageHitID = nil
-                personalLocalMediaSamples = [:]
-                personalLocalMediaSelectionIndex = [:]
                 personalLocalMediaStatus = "No matching moments have visual samples."
                 personalLocalStatus = "No matching moments were found."
-            case "UNAVAILABLE", "ERROR":
-                let message = response.error_code ?? "Personal Local search is unavailable."
-                personalLocalStatus = personalLocalHits.isEmpty ? message : "Showing previous accepted results. \(message)"
-            default:
-                let message = "Unexpected Personal Local response: \(response.status)."
-                personalLocalStatus = personalLocalHits.isEmpty ? message : "Showing previous accepted results. \(message)"
+                return
+            }
+            personalLocalHits = response.hits
+            personalLocalStatus = "Found \(response.hits.count) source-attributed result(s)."
+            if let acceptedMediaSnapshot, mediaPresentationStartupConfiguration != nil {
+                await requestVisibleMedia(for: response.hits, acceptance: acceptedMediaSnapshot,
+                                          settings: settings, contextID: contextID)
             }
         } catch {
             guard searchStillCurrent() else { return }
@@ -1785,17 +1745,10 @@ final class DiscoveryModel: ObservableObject {
                 "scope": scopeObject, "limit": 8, "offset": 0,
             ], settings: settings, as: MediaManifestPayload.self)
             guard isCurrent, profile == "CARD" || selectedPersonalLocalHit?.id == hit.id else { return }
-            guard manifest.status == "OK", manifest.result?.status == "OK",
-                  manifest.result?.scope == scope, manifest.result?.limit == 8,
-                  manifest.result?.offset == 0,
-                  let manifestCommitment = manifest.result?.manifest_commitment_sha256,
-                  let samples = manifest.result?.samples else {
+            guard manifest.status == "OK", let result = manifest.result,
+                  let admittedSamples = try result.admittedWindows(in: scope) else {
                 reportUnavailable()
                 return
-            }
-            let admittedSamples = samples.filter { $0.profile == "CARD" || $0.profile == "SELECTED" }
-            for sample in admittedSamples {
-                try sample.validate(for: scope)
             }
             personalLocalMediaSamples[hit.id] = admittedSamples
             guard let sample = admittedSamples.first(where: {
@@ -1812,13 +1765,10 @@ final class DiscoveryModel: ObservableObject {
                 "scope": scopeObject, "derivative_id": derivativeID,
             ], settings: settings, as: MediaImagePayload.self)
             guard isCurrent, profile == "CARD" || selectedPersonalLocalHit?.id == hit.id else { return }
-            guard imageResponse.status == "OK", imageResponse.result?.status == "OK",
-                  imageResponse.result?.scope == scope, imageResponse.result?.sample == sample,
-                  imageResponse.result?.manifest_commitment_sha256 == manifestCommitment,
-                  let encoded = imageResponse.result?.image_bytes_base64,
-                  let data = Data(base64Encoded: encoded), let expectedLength = sample.byteLength,
-                  Int64(data.count) == expectedLength,
-                  imageResponse.result?.image_byte_length == data.count,
+            guard imageResponse.status == "OK",
+                  let data = imageResponse.result?.admittedBytes(
+                      scope: scope, sample: sample, commitment: result.manifest_commitment_sha256
+                  ),
                   personalLocalHits.contains(where: { $0.id == hit.id }) else {
                 reportUnavailable()
                 return
@@ -2247,6 +2197,11 @@ final class DiscoveryModel: ObservableObject {
         }
     }
 
+    private func mappedTarget(_ time: CMTime, url: URL, requirePlayable: Bool = false) async throws -> CMTime {
+        let mapper = SourcePlaybackMapper(loadSegments: loadPlaybackTrackSegments)
+        return try await mapper.target(time, url: url, requirePlayable: requirePlayable)
+    }
+
     func playVideoHitOriginalSource(_ hit: BridgeVideoHit) {
         guard selectedVideoHit == hit,
               hit.canRequestOriginalPlayback,
@@ -2298,28 +2253,7 @@ final class DiscoveryModel: ObservableObject {
                 }
                 let assetURL = URL(fileURLWithPath: locator)
                 let playbackLease = acquirePlaybackLease(for: assetURL)
-                let target: CMTime
-                if let loadPlaybackTrackSegments {
-                    let segments = try await loadPlaybackTrackSegments(assetURL)
-                    guard let mapped = PlaybackController.mapPresentationTimeToTarget(
-                        presentationTime, segments: segments
-                    ) else {
-                        throw BridgeError.invalidPayload
-                    }
-                    target = mapped
-                } else {
-                    let asset = AVURLAsset(url: assetURL)
-                    guard let track = try await asset.loadTracks(withMediaType: .video).first else {
-                        throw BridgeError.invalidPayload
-                    }
-                    let segments = try await track.load(.segments)
-                    guard let mapped = PlaybackController.mapPresentationTimeToTarget(
-                        presentationTime, trackSegments: segments
-                    ) else {
-                        throw BridgeError.invalidPayload
-                    }
-                    target = mapped
-                }
+                let target = try await mappedTarget(presentationTime, url: assetURL)
                 guard startupContextID == requestContextID,
                       startupSettings == settings,
                       selectedVideoHit == hit else {
@@ -2811,30 +2745,14 @@ final class DiscoveryModel: ObservableObject {
                    let den = candidate.source_timebase_den,
                    let presentationTime = sourcePTSAsCMTime(pts: pts, timebaseNumerator: num, timebaseDenominator: den) {
                     let target: CMTime
-                    if let loadPlaybackTrackSegments {
-                        let segments = try await loadPlaybackTrackSegments(url)
-                        guard let mapped = PlaybackController.mapPresentationTimeToTarget(
-                            presentationTime, segments: segments
-                        ) else {
-                            setPlaybackFailure("Original source timing unavailable for verified seek.", for: owner)
-                            return
-                        }
-                        target = mapped
-                    } else {
-                        let asset = AVURLAsset(url: url)
-                        guard try await asset.load(.isPlayable),
-                              let track = try await asset.loadTracks(withMediaType: .video).first else {
-                            setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
-                            return
-                        }
-                        let segments = try await track.load(.segments)
-                        guard let mapped = PlaybackController.mapPresentationTimeToTarget(
-                            presentationTime, trackSegments: segments
-                        ) else {
-                            setPlaybackFailure("Original source timing unavailable for verified seek.", for: owner)
-                            return
-                        }
-                        target = mapped
+                    do {
+                        target = try await mappedTarget(presentationTime, url: url, requirePlayable: true)
+                    } catch SourcePlaybackMapper.Failure.unsupported {
+                        setPlaybackFailure("Source is verified at admission, but AVKit cannot play this format.", for: owner)
+                        return
+                    } catch SourcePlaybackMapper.Failure.unmapped {
+                        setPlaybackFailure("Original source timing unavailable for verified seek.", for: owner)
+                        return
                     }
                     guard startupContextID == requestContextID,
                           selectedCandidate?.id == candidate.id else {
@@ -3818,28 +3736,7 @@ final class DiscoveryModel: ObservableObject {
         collectionSeekStatus[selectionID] = "Playback authorized · validating source track segments…"
         let assetURL = URL(fileURLWithPath: locator)
         let playbackLease = acquirePlaybackLease(for: assetURL)
-        let target: CMTime
-        if let loadPlaybackTrackSegments {
-            let segments = try await loadPlaybackTrackSegments(assetURL)
-            guard let mapped = PlaybackController.mapPresentationTimeToTarget(
-                presentationTime, segments: segments
-            ) else {
-                throw BridgeError.invalidPayload
-            }
-            target = mapped
-        } else {
-            let asset = AVURLAsset(url: assetURL)
-            guard let track = try await asset.loadTracks(withMediaType: .video).first else {
-                throw BridgeError.invalidPayload
-            }
-            let segments = try await track.load(.segments)
-            guard let mapped = PlaybackController.mapPresentationTimeToTarget(
-                presentationTime, trackSegments: segments
-            ) else {
-                throw BridgeError.invalidPayload
-            }
-            target = mapped
-        }
+        let target = try await mappedTarget(presentationTime, url: assetURL)
         guard ownsCollectionOperation(operationID, contextID: contextID, settings: settings),
               selectedCollection?.collection_id == collectionID,
               savedSelections.contains(where: { $0.selection_id == selectionID && $0.collection_id == collectionID })
@@ -4364,13 +4261,10 @@ final class DiscoveryModel: ObservableObject {
             ], settings: settings, as: MediaImagePayload.self)
             guard generation == sourceMediaRequestGeneration, contextID == startupContextID,
                   settings == startupSettings, selectedSource?.presentationIdentity == source.presentationIdentity else { return }
-            guard response.status == "OK", response.result?.status == "OK",
-                  response.result?.scope == scope, response.result?.sample == sample,
-                  let manifestCommitment,
-                  response.result?.manifest_commitment_sha256 == manifestCommitment,
-                  let encoded = response.result?.image_bytes_base64,
-                  let bytes = Data(base64Encoded: encoded), let length = sample.byteLength,
-                  Int64(bytes.count) == length, response.result?.image_byte_length == bytes.count else {
+            guard response.status == "OK", let manifestCommitment,
+                  let bytes = response.result?.admittedBytes(
+                      scope: scope, sample: sample, commitment: manifestCommitment
+                  ) else {
                 sourceMediaStatus = "Admitted source image unavailable; previous admitted image remains selected."
                 return
             }
