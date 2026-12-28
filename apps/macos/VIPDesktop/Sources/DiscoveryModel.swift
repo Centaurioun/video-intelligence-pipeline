@@ -1908,9 +1908,37 @@ final class DiscoveryModel: ObservableObject {
                         profile: "SELECTED", sampleID: sampleID, requestedIndex: requestedIndex)
     }
 
+    private func publishMediaImage(
+        _ identity: MediaImageRequestIdentity, for hit: PersonalLocalSearchHit,
+        sample: MediaSample, requestedIndex: Int?
+    ) {
+        if sample.profile == "CARD" {
+            personalLocalCardImageIdentities[hit.id] = identity
+        } else {
+            selectedPersonalLocalImageHitID = hit.id
+            selectedPersonalLocalImageIdentity = identity
+            if let requestedIndex { personalLocalMediaSelectionIndex[hit.id] = requestedIndex }
+            else if let selectedSamples = personalLocalMediaSamples[hit.id]?.filter({ $0.profile == "SELECTED" }),
+                    let admittedIndex = selectedSamples.firstIndex(of: sample) {
+                personalLocalMediaSelectionIndex[hit.id] = admittedIndex
+            }
+            personalLocalMediaStatus = "Admitted selected visual · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen)"
+        }
+    }
+
     private func loadMedia(for hit: PersonalLocalSearchHit, acceptance: PersonalLocalSearchAcceptance,
                            settings: BridgeStartupSettings, contextID: UUID, generation: UInt64,
                            profile: String, sampleID: String? = nil, requestedIndex: Int? = nil) async {
+        var isCurrent: Bool {
+            generation == mediaRequestGeneration && contextID == startupContextID
+                && settings == startupSettings && personalLocalAcceptance == acceptance
+                && livePersonalLocalMediaAcceptance == acceptance
+        }
+        func reportUnavailable() {
+            if profile == "SELECTED" {
+                personalLocalMediaStatus = "Selected visual unavailable; previous admitted image remains selected."
+            }
+        }
         do {
             let scope = try mediaScope(for: hit, acceptance: acceptance)
             let scopeData = try JSONEncoder().encode(scope)
@@ -1918,18 +1946,13 @@ final class DiscoveryModel: ObservableObject {
             let manifest = try await mediaExchange("media_manifest", arguments: [
                 "scope": scopeObject, "limit": 8, "offset": 0,
             ], settings: settings, as: MediaManifestPayload.self)
-            guard generation == mediaRequestGeneration, contextID == startupContextID,
-                  settings == startupSettings, personalLocalAcceptance == acceptance,
-                  livePersonalLocalMediaAcceptance == acceptance,
-                  (profile == "CARD" || selectedPersonalLocalHit?.id == hit.id) else { return }
+            guard isCurrent, profile == "CARD" || selectedPersonalLocalHit?.id == hit.id else { return }
             guard manifest.status == "OK", manifest.result?.status == "OK",
                   manifest.result?.scope == scope, manifest.result?.limit == 8,
                   manifest.result?.offset == 0,
                   let manifestCommitment = manifest.result?.manifest_commitment_sha256,
                   let samples = manifest.result?.samples else {
-                if profile == "SELECTED" {
-                    personalLocalMediaStatus = "Selected visual unavailable; previous admitted image remains selected."
-                }
+                reportUnavailable()
                 return
             }
             let admittedSamples = samples.filter { $0.profile == "CARD" || $0.profile == "SELECTED" }
@@ -1950,10 +1973,7 @@ final class DiscoveryModel: ObservableObject {
             let imageResponse = try await mediaExchange("media_image", arguments: [
                 "scope": scopeObject, "derivative_id": derivativeID,
             ], settings: settings, as: MediaImagePayload.self)
-            guard generation == mediaRequestGeneration, contextID == startupContextID,
-                  settings == startupSettings, personalLocalAcceptance == acceptance,
-                  livePersonalLocalMediaAcceptance == acceptance,
-                  (profile == "CARD" || selectedPersonalLocalHit?.id == hit.id) else { return }
+            guard isCurrent, profile == "CARD" || selectedPersonalLocalHit?.id == hit.id else { return }
             guard imageResponse.status == "OK", imageResponse.result?.status == "OK",
                   imageResponse.result?.scope == scope, imageResponse.result?.sample == sample,
                   imageResponse.result?.manifest_commitment_sha256 == manifestCommitment,
@@ -1962,40 +1982,19 @@ final class DiscoveryModel: ObservableObject {
                   Int64(data.count) == expectedLength,
                   imageResponse.result?.image_byte_length == data.count,
                   personalLocalHits.contains(where: { $0.id == hit.id }) else {
-                if profile == "SELECTED" {
-                    personalLocalMediaStatus = "Selected visual unavailable; previous admitted image remains selected."
-                }
+                reportUnavailable()
                 return
             }
             guard case .window(let key) = scope else { return }
             let identity = MediaImageRequestIdentity(hit: key, sample: sample, generation: generation)
             mediaImageCache.select(identity)
             let decoded = await mediaImageCache.image(for: identity, descriptor: MediaImageDescriptor(sample: sample), data: data)
-            guard generation == mediaRequestGeneration, contextID == startupContextID,
-                  settings == startupSettings, personalLocalAcceptance == acceptance,
-                  livePersonalLocalMediaAcceptance == acceptance else { return }
+            guard isCurrent else { return }
             guard decoded != nil else {
-                if profile == "SELECTED" {
-                    personalLocalMediaStatus = "Selected visual unavailable; previous admitted image remains selected."
-                }
+                reportUnavailable()
                 return
             }
-            if generation == mediaRequestGeneration, contextID == startupContextID,
-               settings == startupSettings, personalLocalAcceptance == acceptance,
-               livePersonalLocalMediaAcceptance == acceptance {
-                if profile == "CARD" {
-                    personalLocalCardImageIdentities[hit.id] = identity
-                } else {
-                    selectedPersonalLocalImageHitID = hit.id
-                    selectedPersonalLocalImageIdentity = identity
-                    if let requestedIndex { personalLocalMediaSelectionIndex[hit.id] = requestedIndex }
-                    else if let selectedSamples = personalLocalMediaSamples[hit.id]?.filter({ $0.profile == "SELECTED" }),
-                            let admittedIndex = selectedSamples.firstIndex(of: sample) {
-                        personalLocalMediaSelectionIndex[hit.id] = admittedIndex
-                    }
-                    personalLocalMediaStatus = "Admitted selected visual · PTS \(sample.pts) · timebase \(sample.timebaseNum)/\(sample.timebaseDen)"
-                }
-            }
+            publishMediaImage(identity, for: hit, sample: sample, requestedIndex: requestedIndex)
         } catch {
             guard generation == mediaRequestGeneration, contextID == startupContextID,
                   settings == startupSettings, selectedPersonalLocalHit?.id == hit.id else { return }
