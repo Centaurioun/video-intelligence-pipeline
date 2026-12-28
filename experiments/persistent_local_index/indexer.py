@@ -879,7 +879,8 @@ def _checkpoint_for_receipt(generation: GenerationPaths, spec: GenerationSpec) -
         busy, frames, checkpointed = conn.execute(
             "PRAGMA wal_checkpoint(TRUNCATE)"
         ).fetchone()
-        if busy or (frames >= 0 and checkpointed != frames):
+        incomplete = frames >= 0 and checkpointed != frames
+        if busy or incomplete:
             raise ValueError("PROVENANCE_SQLITE_CHECKPOINT_INCOMPLETE")
     finally:
         conn.close()
@@ -887,9 +888,9 @@ def _checkpoint_for_receipt(generation: GenerationPaths, spec: GenerationSpec) -
 
 def _discover_bound_inputs(input_path: Path, expected_source_sha256: str | None, expected_stream_index: int | None):
     inputs = discover_inputs(input_path)
-    if (expected_source_sha256 is not None or expected_stream_index is not None) and (
-        len(inputs) != 1 or Path(inputs[0]) != Path(input_path)
-    ):
+    if expected_source_sha256 is None and expected_stream_index is None:
+        return inputs
+    if len(inputs) != 1 or Path(inputs[0]) != Path(input_path):
         raise ValueError("EXPECTED_SOURCE_IDENTITY_REQUIRES_SINGLE_FILE_INPUT")
     return inputs
 
@@ -908,16 +909,19 @@ class _IndexEncoder:
 
     def _bind(self, session) -> None:
         if self._authentic:
-            if not is_loader_issued_authentic_session(session):
-                raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
-            if not authentic_session_matches_space(session, self._spec.space):
-                raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
-            self._embedder = session.embed_images
-        elif self.lazy:
-            if not callable(session):
-                raise ValueError("ENCODER_FACTORY_INVALID_RESULT")
+            self._embedder = self._authenticated_encoder(session)
+        elif self.lazy and not callable(session):
+            raise ValueError("ENCODER_FACTORY_INVALID_RESULT")
+        else:
             self._embedder = session
         self.session = session
+
+    def _authenticated_encoder(self, session):
+        if not is_loader_issued_authentic_session(session):
+            raise ValueError("AUTHENTIC_SESSION_NOT_LOADER_ISSUED")
+        if not authentic_session_matches_space(session, self._spec.space):
+            raise ValueError("AUTHENTIC_SESSION_PROFILE_SPACE_MISMATCH")
+        return session.embed_images
 
     def resolve(self):
         if self.lazy and self.session is None:

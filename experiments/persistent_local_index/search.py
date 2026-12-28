@@ -76,7 +76,7 @@ class MetadataFilter:
     stream_index: int | None = None
 
     def __post_init__(self) -> None:
-        if self.codec is not None and (not isinstance(self.codec, str) or not self.codec.strip()):
+        if self.codec is not None and not _valid_codec(self.codec):
             raise ValueError("INVALID_METADATA_FILTER_CODEC")
         for name in ("min_width", "max_width", "min_height", "max_height", "stream_index"):
             _validate_filter_number(name, getattr(self, name), 0 if name == "stream_index" else 1)
@@ -84,13 +84,21 @@ class MetadataFilter:
         _validate_bounds(self.min_height, self.max_height, "HEIGHT")
 
 
+def _valid_codec(codec: object) -> bool:
+    return isinstance(codec, str) and bool(codec.strip())
+
+
 def _validate_filter_number(name: str, value: int | None, minimum: int) -> None:
-    if value is not None and (type(value) is not int or value < minimum):
+    if value is None:
+        return
+    if type(value) is not int or value < minimum:
         raise ValueError(f"INVALID_METADATA_FILTER_{name.upper()}")
 
 
 def _validate_bounds(low: int | None, high: int | None, axis: str) -> None:
-    if low is not None and high is not None and low > high:
+    if low is None or high is None:
+        return
+    if low > high:
         raise ValueError(f"INVALID_METADATA_FILTER_{axis}_RANGE")
 
 
@@ -1026,7 +1034,9 @@ def _thumbnail_relative_path(relpath: object) -> Path:
     if not isinstance(relpath, str) or "\x00" in relpath:
         raise ValueError("THUMBNAIL_PATH_UNSAFE")
     rel = Path(relpath)
-    if rel.is_absolute() or not rel.parts or any(part in ("", ".", "..") for part in rel.parts):
+    if rel.is_absolute() or not rel.parts:
+        raise ValueError("THUMBNAIL_PATH_UNSAFE")
+    if any(part in ("", ".", "..") for part in rel.parts):
         raise ValueError("THUMBNAIL_PATH_UNSAFE")
     return rel
 
@@ -1081,12 +1091,9 @@ def _source_row_id(row: sqlite3.Row, committed_rows: int) -> int:
     row_id = row["row_id"]
     row_start = row["source_row_start"]
     row_end = row["source_row_end"]
-    if (
-        type(row_id) is not int
-        or type(row_start) is not int
-        or type(row_end) is not int
-        or not (0 <= row_start <= row_id < row_end <= committed_rows)
-    ):
+    if any(type(value) is not int for value in (row_id, row_start, row_end)):
+        raise ValueError("SAMPLE_ROW_OUTSIDE_SOURCE_OBJECT_RANGE")
+    if not 0 <= row_start <= row_id < row_end <= committed_rows:
         raise ValueError("SAMPLE_ROW_OUTSIDE_SOURCE_OBJECT_RANGE")
     return row_id
 
@@ -1094,12 +1101,9 @@ def _source_row_id(row: sqlite3.Row, committed_rows: int) -> int:
 def _source_stream_index(row: sqlite3.Row) -> int:
     stream_index = row["stream_index"]
     source_stream_index = row["source_stream_index"]
-    if (
-        type(stream_index) is not int
-        or stream_index < 0
-        or type(source_stream_index) is not int
-        or source_stream_index != stream_index
-    ):
+    if type(stream_index) is not int or type(source_stream_index) is not int:
+        raise ValueError("SAMPLE_SOURCE_STREAM_MISMATCH")
+    if stream_index < 0 or source_stream_index != stream_index:
         raise ValueError("SAMPLE_SOURCE_STREAM_MISMATCH")
     return stream_index
 
@@ -1321,7 +1325,7 @@ def _read_sibling_manifest(candidate: Path):
         m_info = manifest_path.lstat()
     except FileNotFoundError:
         return None
-    if stat.S_ISLNK(m_info.st_mode) or not stat.S_ISREG(m_info.st_mode) or m_info.st_nlink != 1:
+    if not stat.S_ISREG(m_info.st_mode) or m_info.st_nlink != 1:
         raise ValueError(f"INDEX_LINK_REFUSED:MANIFEST:{manifest_path}")
     with _open_readonly_binary_nofollow(manifest_path, "SIBLING_MANIFEST") as fh:
         existing = json.loads(fh.read().decode("utf-8"))
@@ -1478,21 +1482,16 @@ def _exact_top_k_located_indexed(
 
 def _prepare_located_queries(texts: Sequence[str], direct_query_vectors: np.ndarray | None, live_spec: GenerationSpec):
     queries = [str(text) for text in texts]
-    if direct_query_vectors is not None:
-        if queries:
-            raise ValueError("DIRECT_QUERY_TEXT_MIX_FORBIDDEN")
-        query_matrix = np.asarray(direct_query_vectors)
-        if query_matrix.dtype != np.float32 or query_matrix.shape != (1, live_spec.space.embedding_dim):
-            raise ValueError("DIRECT_QUERY_VECTOR_INVALID")
-        query_labels: tuple[str | None, ...] = (None,)
-    else:
+    if direct_query_vectors is None:
         if not queries:
             raise ValueError("NO_QUERIES")
-        query_matrix = None
-        query_labels = tuple(queries)
-    if not query_labels:
-        raise ValueError("NO_QUERIES")
-    return queries, query_labels, query_matrix
+        return queries, tuple(queries), None
+    if queries:
+        raise ValueError("DIRECT_QUERY_TEXT_MIX_FORBIDDEN")
+    matrix = np.asarray(direct_query_vectors)
+    if matrix.dtype != np.float32 or matrix.shape != (1, live_spec.space.embedding_dim):
+        raise ValueError("DIRECT_QUERY_VECTOR_INVALID")
+    return queries, (None,), matrix
 
 
 def _encode_located_queries(query_matrix, queries, query_labels, text_embedder, live_spec):
@@ -1566,8 +1565,6 @@ def _query_generation_with_locations_locked(
                 coverage_out.append(coverage)
             active_mask = active_mask & eligible
         if committed_rows == 0:
-            if metadata_filter is not None and coverage_out is not None and not coverage_out:
-                coverage_out.append(MetadataFilterCoverage("COMPLETE", 0, 0))
             return {query_text: () for query_text in query_labels}
 
         query_matrix = _encode_located_queries(query_matrix, queries, query_labels, text_embedder, live_spec)
@@ -1647,6 +1644,20 @@ def query_generation_with_locations(
             )
 
 
+def _validate_similarity_request(seed_row_id: int, mode: str, top_k: int) -> None:
+    if type(seed_row_id) is not int or seed_row_id < 0:
+        raise ValueError("SIMILARITY_SEED_ID_INVALID")
+    if mode not in ("MOMENT", "VIDEO"):
+        raise ValueError("SIMILARITY_MODE_INVALID")
+    if type(top_k) is not int or top_k < 1:
+        raise ValueError("INVALID_TOP_K")
+
+
+def _verify_similarity_identity(seed_meta: LocatedSampleMeta, expected: Mapping) -> None:
+    if any(getattr(seed_meta, key) != value for key, value in expected.items() if value is not None):
+        raise ValueError("SIMILARITY_SEED_IDENTITY_MISMATCH")
+
+
 def _query_generation_similar_locked(
     index_root: str | Path, live_spec: GenerationSpec, seed_row_id: int, *,
     mode: Literal["MOMENT", "VIDEO"], top_k: int,
@@ -1658,12 +1669,7 @@ def _query_generation_similar_locked(
     expected_attestation_sha256: str | None = None,
 ) -> tuple[LocatedSearchHit, ...]:
     """Rank committed stored vectors against one exact seed row, without embedding."""
-    if type(seed_row_id) is not int or seed_row_id < 0:
-        raise ValueError("SIMILARITY_SEED_ID_INVALID")
-    if mode not in ("MOMENT", "VIDEO"):
-        raise ValueError("SIMILARITY_MODE_INVALID")
-    if type(top_k) is not int or top_k < 1:
-        raise ValueError("INVALID_TOP_K")
+    _validate_similarity_request(seed_row_id, mode, top_k)
     generation, matrix, active_mask, close = _open_generation_for_located_query(
         index_root, live_spec
     )
@@ -1683,8 +1689,7 @@ def _query_generation_similar_locked(
             "timebase_den": expected_timebase_den,
             "stream_index": expected_stream_index,
         }
-        if any(getattr(seed_meta, key) != value for key, value in expected.items() if value is not None):
-            raise ValueError("SIMILARITY_SEED_IDENTITY_MISMATCH")
+        _verify_similarity_identity(seed_meta, expected)
         if mode == "VIDEO":
             return _best_sample_per_content(generation, live_spec, scores, active_mask)
         hits = _exact_top_k_located_indexed(
@@ -1696,6 +1701,31 @@ def _query_generation_similar_locked(
         return hits
     finally:
         close()
+
+
+def _sample_coordinates(row: sqlite3.Row) -> tuple[int, int, int]:
+    pts, num, den = row["pts"], row["timebase_num"], row["timebase_den"]
+    if any(type(value) is not int for value in (pts, num, den)) or min(num, den) <= 0:
+        raise ValueError("SAMPLE_SOURCE_TIMEBASE_MISMATCH")
+    return pts, num, den
+
+
+def _best_content_rows(rows, scores: np.ndarray, active_mask: np.ndarray):
+    committed_rows = len(active_mask)
+    best: dict[str, tuple[int, float, Fraction, int]] = {}
+    for row in rows:
+        row_id, sha = row["row_id"], row["source_sha256"]
+        if type(row_id) is not int or not 0 <= row_id < committed_rows:
+            continue
+        if not active_mask[row_id] or not isinstance(sha, str):
+            continue
+        pts, num, den = _sample_coordinates(row)
+        score = float(scores[row_id])
+        order = (-score, pts_instant(pts, num, den), row_id)
+        prior = best.get(sha)
+        if prior is None or order < ( -prior[1], prior[2], prior[0]):
+            best[sha] = (row_id, score, order[1], pts)
+    return best
 
 
 def _best_sample_per_content(
@@ -1714,20 +1744,7 @@ def _best_sample_per_content(
         ).fetchall()
     finally:
         conn.close()
-    best: dict[str, tuple[int, float, Fraction, int]] = {}
-    for row in rows:
-        row_id, sha = row["row_id"], row["source_sha256"]
-        if (type(row_id) is not int or not 0 <= row_id < committed_rows
-                or not active_mask[row_id] or not isinstance(sha, str)):
-            continue
-        pts, num, den = row["pts"], row["timebase_num"], row["timebase_den"]
-        if any(type(value) is not int for value in (pts, num, den)) or num <= 0 or den <= 0:
-            raise ValueError("SAMPLE_SOURCE_TIMEBASE_MISMATCH")
-        score = float(scores[row_id])
-        order = (-score, pts_instant(pts, num, den), row_id)
-        prior = best.get(sha)
-        if prior is None or order < ( -prior[1], prior[2], prior[0]):
-            best[sha] = (row_id, score, order[1], pts)
+    best = _best_content_rows(rows, scores, active_mask)
     ids = sorted(value[0] for value in best.values())
     metadata = fetch_located_sample_metadata(
         generation, committed_rows, ids, immutable=live_spec.schema_version == 2

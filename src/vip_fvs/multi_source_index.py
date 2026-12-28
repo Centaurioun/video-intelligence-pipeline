@@ -115,11 +115,24 @@ def _existing_directory_component(fd: int, part: str) -> bool:
     return True
 
 
-def _check_directory_chain(parts: tuple[str, ...]) -> None:
+def _check_sandbox_directory(parts: tuple[str, ...], dir_flags: int, exc: OSError) -> None:
     import errno
     import sys
     from ._sandbox_fs import open_directory_sandbox_fallback_darwin
 
+    if sys.platform == "darwin" and exc.errno in (errno.EPERM, errno.EACCES):
+        try:
+            fb_fd, _ = open_directory_sandbox_fallback_darwin(
+                parts, flags=dir_flags, allow_missing_suffix=True
+            )
+        except OSError as fb_exc:
+            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from fb_exc
+        os.close(fb_fd)
+    else:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+
+
+def _check_directory_chain(parts: tuple[str, ...]) -> None:
     dir_flags = os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC
     fd = -1
     try:
@@ -134,16 +147,7 @@ def _check_directory_chain(parts: tuple[str, ...]) -> None:
         if fd >= 0:
             os.close(fd)
             fd = -1
-        if sys.platform == "darwin" and exc.errno in (errno.EPERM, errno.EACCES):
-            try:
-                fb_fd, _ = open_directory_sandbox_fallback_darwin(
-                    parts, flags=dir_flags, allow_missing_suffix=True
-                )
-            except OSError as fb_exc:
-                raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from fb_exc
-            os.close(fb_fd)
-        else:
-            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+        _check_sandbox_directory(parts, dir_flags, exc)
     finally:
         if fd >= 0:
             os.close(fd)
@@ -205,6 +209,26 @@ def _manifest_binding(manifest: MultiSourceManifest, generation_id: str | None =
     }
 
 
+def _validated_binding(binding: Any) -> dict[str, str]:
+    fields = ("manifest_digest", "generation_id", "space_id")
+    if not isinstance(binding, dict) or set(binding) != {"schema_version", *fields}:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    if binding["schema_version"] != _MANIFEST_BINDING_SCHEMA:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    for key in fields:
+        if not isinstance(binding[key], str) or not binding[key]:
+            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    return binding
+
+
+def _decode_manifest_binding(raw: bytes) -> dict[str, str]:
+    try:
+        binding = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
+    return _validated_binding(binding)
+
+
 def _read_manifest_binding(index_root: str | Path) -> dict[str, str] | None:
     root = Path(index_root)
     try:
@@ -223,19 +247,7 @@ def _read_manifest_binding(index_root: str | Path) -> dict[str, str] | None:
         return None
     except (OSError, ValueError) as exc:
         raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
-    try:
-        binding = json.loads(raw)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID") from exc
-    fields = ("manifest_digest", "generation_id", "space_id")
-    if not isinstance(binding, dict) or set(binding) != {"schema_version", *fields}:
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-    if binding["schema_version"] != _MANIFEST_BINDING_SCHEMA:
-        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-    for key in fields:
-        if not isinstance(binding[key], str) or not binding[key]:
-            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-    return binding
+    return _decode_manifest_binding(raw)
 
 
 def _check_missing_recovery_binding(index_root: str | Path, context: _ValidatedRecoveryContext) -> None:
@@ -245,23 +257,25 @@ def _check_missing_recovery_binding(index_root: str | Path, context: _ValidatedR
     )
     if not has_published_generation:
         return
-    if context.allow_unbound_initial_generation and (
-        not context.previous_manifest.entries
-        or context.previous_manifest.manifest_digest
-        == context.current_manifest.manifest_digest
-    ):
-        return
+    if context.allow_unbound_initial_generation:
+        if not context.previous_manifest.entries:
+            return
+        if context.previous_manifest.manifest_digest == context.current_manifest.manifest_digest:
+            return
     raise ValueError("MULTI_SOURCE_INDEX_BINDING_MISSING")
 
 
-def _check_recovery_binding(index_root, manifest, generation_id, space_id, recovery_context) -> None:
-    context = recovery_context
-    expected = (context.index_root.absolute(), context.generation_id, context.space_id)
-    if (Path(index_root).absolute(), generation_id, space_id) != expected:
-        raise ValueError("MULTI_SOURCE_RECOVERY_CONTEXT_INVALID")
+def _require_recovery_membership(manifest: MultiSourceManifest, context: _ValidatedRecoveryContext) -> None:
     for entry in manifest.entries:
         if entry not in context.current_manifest.entries and entry not in context.previous_manifest.entries:
             raise ValueError("MULTI_SOURCE_RECOVERY_CONTEXT_INVALID")
+
+
+def _check_recovery_binding(index_root, manifest, identity, context) -> None:
+    expected = (context.index_root.absolute(), context.generation_id, context.space_id)
+    if (Path(index_root).absolute(), *identity) != expected:
+        raise ValueError("MULTI_SOURCE_RECOVERY_CONTEXT_INVALID")
+    _require_recovery_membership(manifest, context)
     existing = _read_manifest_binding(index_root)
     expected_previous = _manifest_binding(
         context.previous_manifest, context.generation_id, context.space_id,
@@ -273,25 +287,29 @@ def _check_recovery_binding(index_root, manifest, generation_id, space_id, recov
     return
 
 
+def _reject_unbound_generation(index_root: str | Path) -> None:
+    generations = Path(index_root) / "generations"
+    try:
+        gen_info = generations.lstat()
+    except FileNotFoundError:
+        return
+    if stat.S_ISLNK(gen_info.st_mode):
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
+    if stat.S_ISDIR(gen_info.st_mode) and any((item / "manifest.json").is_file() for item in generations.iterdir()):
+        raise ValueError("MULTI_SOURCE_INDEX_BINDING_MISSING")
+    return  # Injected query seams may not use an on-disk persistent generation.
+
+
 def _check_manifest_binding(index_root: str | Path, manifest: MultiSourceManifest,
                             generation_id: str | None = None,
                             space_id: str | None = None,
                             recovery_context: _ValidatedRecoveryContext | None = None) -> None:
     if recovery_context is not None:
-        return _check_recovery_binding(index_root, manifest, generation_id, space_id, recovery_context)
+        return _check_recovery_binding(index_root, manifest, (generation_id, space_id), recovery_context)
 
     existing = _read_manifest_binding(index_root)
     if existing is None:
-        generations = Path(index_root) / "generations"
-        try:
-            gen_info = generations.lstat()
-        except FileNotFoundError:
-            return
-        if stat.S_ISLNK(gen_info.st_mode):
-            raise ValueError("MULTI_SOURCE_INDEX_BINDING_INVALID")
-        if stat.S_ISDIR(gen_info.st_mode) and any((item / "manifest.json").is_file() for item in generations.iterdir()):
-            raise ValueError("MULTI_SOURCE_INDEX_BINDING_MISSING")
-        return  # Injected query seams may not use an on-disk persistent generation.
+        return _reject_unbound_generation(index_root)
     expected = _manifest_binding(manifest, generation_id, space_id)
     if (existing["manifest_digest"] != manifest.manifest_digest
             or (expected is not None and existing != expected)):
@@ -367,23 +385,24 @@ def _bind_completed_manifest(
 
 
 def _resolve_batch_schema(entries: Sequence[SourceManifestEntry], schema_version: str | None) -> str:
+    from .corpus_admission import CorpusAdmissionError
+
     if schema_version is None:
-        if all(
-            entry.occurrence_id is not None and entry.occurrence_identity_state == "VERIFIED"
-            for entry in entries
-        ):
-            resolved_schema = _MULTI_SOURCE_SCHEMA_V1_1
-        elif all(entry.occurrence_id is None for entry in entries):
-            resolved_schema = _MULTI_SOURCE_SCHEMA
-        else:
-            from .corpus_admission import CorpusAdmissionError
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-    elif schema_version in (_MULTI_SOURCE_SCHEMA, _MULTI_SOURCE_SCHEMA_V1_1):
-        resolved_schema = schema_version
-    else:
-        from .corpus_admission import CorpusAdmissionError
+        return _infer_batch_schema(entries)
+    if schema_version not in (_MULTI_SOURCE_SCHEMA, _MULTI_SOURCE_SCHEMA_V1_1):
         raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-    return resolved_schema
+    return schema_version
+
+
+def _infer_batch_schema(entries: Sequence[SourceManifestEntry]) -> str:
+    from .corpus_admission import CorpusAdmissionError
+
+    if all(entry.occurrence_id is not None and entry.occurrence_identity_state == "VERIFIED"
+           for entry in entries):
+        return _MULTI_SOURCE_SCHEMA_V1_1
+    if all(entry.occurrence_id is None for entry in entries):
+        return _MULTI_SOURCE_SCHEMA
+    raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
 
 
 def _preflight_batch(
