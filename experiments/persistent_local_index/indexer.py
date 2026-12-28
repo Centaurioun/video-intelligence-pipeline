@@ -33,6 +33,7 @@ import shutil
 import stat
 import traceback
 import uuid
+from collections import Counter
 from contextlib import ExitStack, closing, contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -1028,6 +1029,71 @@ def _reconcile_index_tail(generation, spec):
         conn.close()
 
 
+def _can_shortcut_unchanged(
+    lazy: bool,
+    verified_snapshot: VerifiedSourceSnapshot | None,
+    expected_source_sha256: str | None,
+    expected_stream_index: int | None,
+) -> bool:
+    if not lazy or verified_snapshot is not None:
+        return False
+    return expected_source_sha256 is None and expected_stream_index is None
+
+
+def _resolve_bound_inputs(
+    input_path: Path,
+    verified_snapshot: VerifiedSourceSnapshot | None,
+    expected_source_sha256: str | None,
+    expected_stream_index: int | None,
+) -> tuple[Path, ...]:
+    if verified_snapshot is not None:
+        return (Path(input_path),)
+    return _discover_bound_inputs(input_path, expected_source_sha256, expected_stream_index)
+
+
+def _summarize_index_results(
+    generation_id: str, results: tuple[SourceIndexResult, ...]
+) -> IndexSummary:
+    counts = Counter(r.disposition for r in results)
+    return IndexSummary(
+        generation_id=generation_id,
+        indexed=counts["INDEXED"],
+        skipped=counts["SKIPPED_UNCHANGED"],
+        reused=counts["REUSED_DUPLICATE"],
+        failed=counts["FAILED"],
+        results=results,
+    )
+
+
+def _finalize_v2_receipt_if_needed(
+    generation: GenerationPaths,
+    spec: GenerationSpec,
+    prior_attestation: Any,
+    receipt_inputs: tuple[Any, str | None, str | None],
+) -> None:
+    session, base_attestation_sha256, execution_authorization_ref = receipt_inputs
+    _checkpoint_for_receipt(generation, spec)
+    from persistent_local_index.generation_provenance import artifact_set
+    from persistent_local_index.generation_provenance import finalize_generation_receipt
+
+    unchanged = bool(prior_attestation) and (
+        prior_attestation.receipt.get("artifacts") == artifact_set(generation, spec)[0]
+    )
+    if unchanged:
+        return
+    revision = int(prior_attestation.receipt.get("artifact_revision", 0)) + 1 if prior_attestation else 1
+    base_receipt_sha256 = prior_attestation.receipt_sha256 if prior_attestation else None
+    finalize_generation_receipt(
+        generation,
+        spec,
+        session=session,
+        revision=revision,
+        base_receipt_sha256=base_receipt_sha256,
+        base_attestation_sha256=base_attestation_sha256,
+        execution_authorization_ref=execution_authorization_ref,
+    )
+
+
 def index_inputs(
     input_path: Path,
     index_root: Path,
@@ -1048,11 +1114,8 @@ def index_inputs(
         raise ValueError("EXECUTION_AUTHORIZATION_REFERENCE_REQUIRED")
 
     unchanged = None
-    if (
-        encoder.lazy
-        and verified_snapshot is None
-        and expected_source_sha256 is None
-        and expected_stream_index is None
+    if _can_shortcut_unchanged(
+        encoder.lazy, verified_snapshot, expected_source_sha256, expected_stream_index
     ):
         unchanged = _unchanged_inputs(Path(input_path), Path(index_root), spec, base_attestation_sha256)
     if unchanged is not None:
@@ -1065,10 +1128,8 @@ def index_inputs(
         base_attestation_sha256=base_attestation_sha256,
     ) as (generation, prior_attestation):
         _reconcile_index_tail(generation, spec)
-        inputs = (
-            (Path(input_path),)
-            if verified_snapshot is not None
-            else _discover_bound_inputs(input_path, expected_source_sha256, expected_stream_index)
+        inputs = _resolve_bound_inputs(
+            input_path, verified_snapshot, expected_source_sha256, expected_stream_index
         )
         results = tuple(
             index_one_source(
@@ -1081,30 +1142,14 @@ def index_inputs(
             for video in inputs
         )
         if authentic_v2 and not any(result.disposition == "FAILED" for result in results):
-            _checkpoint_for_receipt(generation, spec)
-            from persistent_local_index.generation_provenance import finalize_generation_receipt
-            from persistent_local_index.generation_provenance import artifact_set
-            unchanged = bool(prior_attestation) and (
-                prior_attestation.receipt.get("artifacts") == artifact_set(generation, spec)[0]
+            _finalize_v2_receipt_if_needed(
+                generation,
+                spec,
+                prior_attestation,
+                (encoder.session, base_attestation_sha256, execution_authorization_ref),
             )
-            if not unchanged:
-                finalize_generation_receipt(
-                    generation, spec, session=encoder.session,
-                    revision=(int(prior_attestation.receipt.get("artifact_revision", 0)) + 1
-                              if prior_attestation else 1),
-                    base_receipt_sha256=(prior_attestation.receipt_sha256 if prior_attestation else None),
-                    base_attestation_sha256=base_attestation_sha256,
-                    execution_authorization_ref=execution_authorization_ref,
-                )
 
-    return IndexSummary(
-        generation_id=spec.generation_id,
-        indexed=sum(1 for r in results if r.disposition == "INDEXED"),
-        skipped=sum(1 for r in results if r.disposition == "SKIPPED_UNCHANGED"),
-        reused=sum(1 for r in results if r.disposition == "REUSED_DUPLICATE"),
-        failed=sum(1 for r in results if r.disposition == "FAILED"),
-        results=results,
-    )
+    return _summarize_index_results(spec.generation_id, results)
 
 
 def _require_resume_evidence(target, base_attestation_sha256):
