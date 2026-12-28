@@ -9,21 +9,44 @@ from .personal_desktop_request import desktop_call
 from .personal_folder_access import error, folder_rules, pinned_folder
 
 
+def _is_offline_pin_error(exc):
+    if isinstance(exc, FileNotFoundError):
+        return True
+    return type(exc) is ValueError and exc.args == ("LIBRARY_OFFLINE",)
+
+
+def _pin_authorized_root(service, item, rule):
+    if not service.restore(item):
+        return None
+    try:
+        return pinned_folder(rule, service.state, service.allowed)
+    except (FileNotFoundError, ValueError) as exc:
+        if _is_offline_pin_error(exc):
+            return None
+        raise
+
+
 @dataclass(frozen=True)
 class FolderManager:
     service: object
     policy: object
     path: Path
 
+    def _register_existing(self, item, rule):
+        if not self.policy.allows_library(item.library_id) or not self.service.is_authorized(item):
+            return error("LIBRARY_SCOPE_DENIED")
+        if _pin_authorized_root(self.service, item, rule) is None:
+            return error("LIBRARY_OFFLINE")
+        return dict(status="OK", library_id=item.library_id, created=False)
+
     def register(self, db, rule):
         if rule.get("register") is not True:
             return error("LIBRARY_SCOPE_DENIED")
-        root = pinned_folder(rule, self.service.state, self.service.allowed)
-        item = next((i for i in db.libraries() if Path(i.root_path) == root), None)
+        target = Path(rule["path"])
+        item = next((i for i in db.libraries() if Path(i.root_path) == target), None)
         if item is not None:
-            if not self.policy.allows_library(item.library_id) or not self.service.restore(item):
-                return error("LIBRARY_SCOPE_DENIED")
-            return dict(status="OK", library_id=item.library_id, created=False)
+            return self._register_existing(item, rule)
+        root = pinned_folder(rule, self.service.state, self.service.allowed)
         result = desktop_call(self.service.state, "library_create", {"path": str(root)})
         if result["status"] == "OK":
             result.update(created=True, requires_session_refresh=True)
@@ -45,10 +68,8 @@ class FolderManager:
         rule = next((r for r in folders.values() if r.get("path") == item.root_path), {})
         if rule.get("index") is not True or not self.service.is_authorized(item):
             return error("LIBRARY_SCOPE_DENIED")
-        if operation != "library_cancel":
-            pinned_folder(rule, self.service.state, self.service.allowed)
-            if not self.service.restore(item):
-                return error("LIBRARY_OFFLINE")
+        if operation != "library_cancel" and _pin_authorized_root(self.service, item, rule) is None:
+            return error("LIBRARY_OFFLINE")
         return dispatch_job(self.service.state, operation, args)
 
 
