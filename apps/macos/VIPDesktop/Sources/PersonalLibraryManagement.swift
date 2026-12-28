@@ -583,6 +583,7 @@ struct PersonalLibraryManagementView: View {
                             selectedLibraryName: libraryModel.libraries.first(where: { $0.id == libraryModel.selection })?.name,
                             coverage: libraryModel.detail?.coverage, completedWindows: libraryModel.detail?.completed,
                             totalWindows: libraryModel.detail?.total)
+                        if let workspace = discoveryWorkspace { MCPAccessPanel(workspace: workspace) }
                         GroupBox("Settings file") {
                             DesktopSettingsFileControls(model: model)
                                 .frame(maxWidth: .infinity, alignment: .leading)
