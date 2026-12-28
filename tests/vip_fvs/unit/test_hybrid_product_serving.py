@@ -10,12 +10,12 @@ import pytest
 from persistent_local_index.model_space import build_generation_spec
 from persistent_local_index.search import MetadataFilter
 
-from vip_fvs.discovery_service import DiscoveryExecutionContext
-from vip_fvs.hybrid_product_serving import (
+from vip_fvs._hybrid_lexical_variants import (
     _fuse_lexical_variant_hits,
     _lexical_query_variants,
-    search_admitted_points_hybrid,
 )
+from vip_fvs.discovery_service import DiscoveryExecutionContext
+from vip_fvs.hybrid_product_serving import search_admitted_points_hybrid
 from vip_fvs.hybrid_retrieval import HybridUnavailable
 from vip_fvs.lexical_sidecar import (
     LexicalHit,
