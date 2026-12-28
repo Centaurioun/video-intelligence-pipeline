@@ -20,6 +20,7 @@ from .visual_rag_contracts import (
 )
 
 _ALLOWED_PROFILES = frozenset({"CARD", "SELECTED"})
+_HEX_CHARS = frozenset("0123456789abcdef")
 _PUBLIC_PERMISSION_CODES = frozenset({"DISCLOSURE_NOT_AUTHORIZED"})
 _PUBLIC_VALUE_CODES = frozenset({
     "CANDIDATE_IDENTITY_UNVERIFIED",
@@ -30,6 +31,10 @@ _PUBLIC_VALUE_CODES = frozenset({
     "PREVIEW_SOURCE_UNAVAILABLE",
     "MEDIA_RENDITION_UNAVAILABLE",
 })
+_PUBLIC_ERROR_CODES: dict[type[Exception], frozenset[str]] = {
+    PermissionError: _PUBLIC_PERMISSION_CODES,
+    ValueError: _PUBLIC_VALUE_CODES,
+}
 
 
 @dataclass(frozen=True)
@@ -59,13 +64,36 @@ class PersonalVisualEvidenceContext:
 def _require_sha256_str(value: object) -> str:
     if type(value) is not str or len(value) != 64:
         raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
-    if any(ch not in "0123456789abcdef" for ch in value):
+    if not set(value).issubset(_HEX_CHARS):
         raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
     return value
 
 
+def _is_valid_text_token(value: str) -> bool:
+    if not value.strip():
+        return False
+    if len(value) > 256:
+        return False
+    return "\x00" not in value
+
+
 def _require_nonempty_str(value: object) -> str:
-    if type(value) is not str or not value.strip() or len(value) > 256 or "\x00" in value:
+    if type(value) is not str or not _is_valid_text_token(value):
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
+    return value
+
+
+def _require_library_id(value: object) -> str:
+    lib_id = _require_nonempty_str(value)
+    try:
+        LibraryId(lib_id)
+    except ValueError as exc:
+        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED") from exc
+    return lib_id
+
+
+def _require_profile(value: object) -> str:
+    if type(value) is not str or value not in _ALLOWED_PROFILES:
         raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
     return value
 
@@ -73,20 +101,12 @@ def _require_nonempty_str(value: object) -> str:
 def _parse_single_candidate(item: object) -> PersonalWindowCandidate:
     if not isinstance(item, Mapping) or item.get("candidate_type") != "PERSONAL_WINDOW":
         raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
-    lib_id = _require_nonempty_str(item.get("library_id"))
-    try:
-        LibraryId(lib_id)
-    except ValueError as exc:
-        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED") from exc
-    profile = item.get("profile", "CARD")
-    if type(profile) is not str or profile not in _ALLOWED_PROFILES:
-        raise ValueError("CANDIDATE_IDENTITY_UNVERIFIED")
     return PersonalWindowCandidate(
-        library_id=lib_id,
+        library_id=_require_library_id(item.get("library_id")),
         generation_id=_require_sha256_str(item.get("generation_id")),
         occurrence_id=_require_nonempty_str(item.get("occurrence_id")),
         window_fingerprint=_require_sha256_str(item.get("window_fingerprint")),
-        profile=profile,
+        profile=_require_profile(item.get("profile", "CARD")),
     )
 
 
@@ -119,13 +139,11 @@ def _unavailable_artifact() -> dict[str, Any]:
     }
 
 
-def _metadata_only_artifact(sample: Mapping[str, Any], commitment: str) -> dict[str, Any]:
+def _base_preview_artifact(sample: Mapping[str, Any], commitment: str) -> dict[str, Any]:
     return {
         "artifact_id": sample["derivative_id"],
         "manifest_commitment_sha256": commitment,
         "evidence_scope": "PERSONAL_LIBRARY_PREVIEW_DERIVATIVE",
-        "availability": "METADATA_ONLY",
-        "evidence_class": None,
         "observation_status": "NOT_OBSERVED",
         "timing_basis": "SOURCE_NATIVE_PTS",
         "frame_count": 1,
@@ -133,11 +151,29 @@ def _metadata_only_artifact(sample: Mapping[str, Any], commitment: str) -> dict[
         "timebase_num": int(sample["timebase_num"]),
         "timebase_den": int(sample["timebase_den"]),
         "profile": sample["profile"],
-        "expected_artifact_sha256": sample["artifact_sha256"],
         "mime_type": sample["mime"],
         "width": int(sample["width"]),
         "height": int(sample["height"]),
     }
+
+
+def _metadata_only_artifact(sample: Mapping[str, Any], commitment: str) -> dict[str, Any]:
+    return {
+        **_base_preview_artifact(sample, commitment),
+        "availability": "METADATA_ONLY",
+        "evidence_class": None,
+        "expected_artifact_sha256": sample["artifact_sha256"],
+    }
+
+
+def _decode_preview_b64(img_res: Mapping[str, Any]) -> tuple[bytes, str]:
+    b64 = img_res.get("image_bytes_base64")
+    if type(b64) is not str or not b64:
+        raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
+    raw = base64.b64decode(b64, validate=True)
+    if not (0 < len(raw) <= PERSONAL_MCP_MAX_FRAME_RAW_BYTES):
+        raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+    return raw, b64
 
 
 def _decode_and_verify_preview(
@@ -145,12 +181,7 @@ def _decode_and_verify_preview(
     expected_sha: str,
     accountant: BudgetAccountant,
 ) -> tuple[bytes, str]:
-    b64 = img_res.get("image_bytes_base64")
-    if type(b64) is not str or not b64:
-        raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
-    raw = base64.b64decode(b64, validate=True)
-    if not (0 < len(raw) <= PERSONAL_MCP_MAX_FRAME_RAW_BYTES):
-        raise ValueError("VISUAL_RAG_BUDGET_EXCEEDED")
+    raw, b64 = _decode_preview_b64(img_res)
     if hashlib.sha256(raw).hexdigest() != expected_sha:
         raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
     accountant.reserve_artifact_bytes(len(raw))
@@ -166,22 +197,10 @@ def _available_artifact(
     image_ref: str,
 ) -> dict[str, Any]:
     return {
-        "artifact_id": sample["derivative_id"],
-        "manifest_commitment_sha256": commitment,
-        "evidence_scope": "PERSONAL_LIBRARY_PREVIEW_DERIVATIVE",
+        **_base_preview_artifact(sample, commitment),
         "availability": "AVAILABLE",
         "evidence_class": "MEASURED",
-        "observation_status": "NOT_OBSERVED",
-        "timing_basis": "SOURCE_NATIVE_PTS",
-        "frame_count": 1,
-        "sample_pts": int(sample["pts"]),
-        "timebase_num": int(sample["timebase_num"]),
-        "timebase_den": int(sample["timebase_den"]),
-        "profile": sample["profile"],
         "artifact_sha256": sample["artifact_sha256"],
-        "mime_type": sample["mime"],
-        "width": int(sample["width"]),
-        "height": int(sample["height"]),
         "byte_size": byte_size,
         "image_ref": image_ref,
     }
@@ -331,11 +350,16 @@ def inspect_personal_visual_evidence(
     return {"status": "OK", "bundle": bundle, "images": images_out}
 
 
+def _extract_error_code(exc: Exception) -> str:
+    if len(exc.args) == 1 and type(exc.args[0]) is str:
+        return exc.args[0]
+    return ""
+
+
 def _project_personal_visual_error(exc: Exception) -> dict[str, object]:
-    code = str(exc.args[0]) if len(exc.args) == 1 and type(exc.args[0]) is str else ""
-    if type(exc) is PermissionError and code in _PUBLIC_PERMISSION_CODES:
-        return {"status": "ERROR", "error_code": code}
-    if type(exc) is ValueError and code in _PUBLIC_VALUE_CODES:
+    code = _extract_error_code(exc)
+    allowed_codes = _PUBLIC_ERROR_CODES.get(type(exc), frozenset())
+    if code in allowed_codes:
         return {"status": "ERROR", "error_code": code}
     return {"status": "ERROR", "error_code": "DISCOVERY_FAILED"}
 
