@@ -12,6 +12,7 @@ import pytest
 
 from tests.vip_fvs.unit.test_local_preview import _auth
 from tests.vip_fvs.unit.test_real_plan import _bundle
+from vip_fvs import real_source_probe
 from vip_fvs._real_source_temporal import _frame_presentation_pts, _observed_pts
 from vip_fvs._streaming_hash import stream_file_sha256
 from vip_fvs.human_decision import create_human_decision
@@ -25,6 +26,14 @@ from vip_fvs.real_source_probe import (
     probe_real_source,
 )
 from vip_fvs.review_bundle import ReviewBundle
+
+
+def _write_source(tmp_path: Path, data: bytes, name: str = "source.mp4") -> Path:
+    source_dir = tmp_path / "source"
+    source_dir.mkdir(parents=True, exist_ok=True)
+    source = source_dir / name
+    source.write_bytes(data)
+    return source
 
 
 def _simple_probe_payload() -> bytes:
@@ -176,8 +185,7 @@ def _setup_preview_case(tmp_path: Path, artifact_mode: str) -> SimpleNamespace:
     ],
 )
 def test_probe_real_source_refuses_malformed_raw_probe_streams(tmp_path: Path, raw_text: str) -> None:
-    source = tmp_path / "source.mp4"
-    source.write_bytes(b"synthetic video bytes")
+    source = _write_source(tmp_path, b"synthetic video bytes")
     completed = SimpleNamespace(returncode=0, stdout=raw_text.encode("utf-8"), stderr=b"")
     with pytest.raises(MeasuredProbeRefusal, match="PROBE_INVALID_JSON"):
         probe_real_source(
@@ -204,8 +212,7 @@ def _assert_spooled_pts_tables(binding, index_path: Path, raw_sha: str) -> None:
 
 
 def test_real_subprocess_spools_stdout_to_disk_and_writes_sealed_compact_index(tmp_path: Path) -> None:
-    source = tmp_path / "source.mp4"
-    source.write_bytes(b"synthetic video container bytes for spooling")
+    source = _write_source(tmp_path, b"synthetic video container bytes for spooling")
     fake_ffprobe = tmp_path / "fake-ffprobe"
     _write_fake_ffprobe_script(fake_ffprobe)
 
@@ -277,8 +284,7 @@ def test_legacy_probe_canonical_fallback_verified_in_verifier(tmp_path: Path) ->
 
 
 def test_sealed_probe_artifacts_are_never_mutated_in_place(tmp_path: Path) -> None:
-    source = tmp_path / "source.mp4"
-    source.write_bytes(b"immutable sealed source bytes")
+    source = _write_source(tmp_path, b"immutable sealed source bytes")
     payload = _simple_probe_payload()
     runner = lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout=payload, stderr=b"")
     kwargs = {
@@ -309,8 +315,7 @@ def test_toctou_single_byte_mutation_during_ffprobe_refuses(tmp_path: Path) -> N
     original = bytearray(b"A" * 4096)
     mutated = bytearray(original)
     mutated[2048] ^= 0x01
-    src = tmp_path / "src.mp4"
-    src.write_bytes(bytes(original))
+    src = _write_source(tmp_path, bytes(original), "src.mp4")
     payload = _simple_probe_payload()
 
     def mutating_runner(*args, **kwargs):
@@ -332,18 +337,16 @@ def test_toctou_single_byte_mutation_during_publication_refuses(tmp_path: Path, 
     original = bytearray(b"A" * 4096)
     mutated = bytearray(original)
     mutated[2048] ^= 0x01
-    src = tmp_path / "src.mp4"
-    src.write_bytes(bytes(original))
+    src = _write_source(tmp_path, bytes(original), "src.mp4")
     payload = _simple_probe_payload()
-    orig_write_bytes = Path.write_bytes
+    orig_seal = real_source_probe._seal_probe_artifact
 
-    def write_and_flip(self: Path, data: bytes):
-        res = orig_write_bytes(self, data)
-        if self.name == "probe-pts-index.json":
-            orig_write_bytes(src, bytes(mutated))
-        return res
+    def seal_and_flip(path: Path, data: bytes) -> None:
+        orig_seal(path, data)
+        if path.name == "probe-pts-index.json":
+            src.write_bytes(bytes(mutated))
 
-    monkeypatch.setattr(Path, "write_bytes", write_and_flip)
+    monkeypatch.setattr(real_source_probe, "_seal_probe_artifact", seal_and_flip)
     with pytest.raises(MeasuredProbeRefusal, match="SOURCE_DIGEST_MISMATCH"):
         probe_real_source(
             src,
@@ -359,8 +362,7 @@ def test_toctou_single_byte_mutation_after_probe_refuses_assert_source_unchanged
     original = bytearray(b"A" * 4096)
     mutated = bytearray(original)
     mutated[2048] ^= 0x01
-    src = tmp_path / "src.mp4"
-    src.write_bytes(bytes(original))
+    src = _write_source(tmp_path, bytes(original), "src.mp4")
     payload = _simple_probe_payload()
 
     binding = probe_real_source(

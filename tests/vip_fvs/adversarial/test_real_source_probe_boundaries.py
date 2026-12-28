@@ -11,15 +11,38 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
 import subprocess
-from pathlib import Path
 import sys
 import textwrap
-import time
+from pathlib import Path
 
 import pytest
 
-from vip_fvs.real_source_probe import MeasuredProbeRefusal, assert_source_unchanged, probe_real_source
+from vip_fvs import real_source_probe
+from vip_fvs.probe_pts_index import (
+    build_compact_pts_index,
+    canonical_pts_index_bytes,
+    stream_parse_raw_probe,
+)
+from vip_fvs.real_source_probe import (
+    MeasuredProbeRefusal,
+    assert_source_unchanged,
+    probe_real_source,
+)
+
+
+def _expected_pts_index_digest(tmp_path: Path, payload: str) -> str:
+    raw_bytes = payload.encode("utf-8")
+    staged = tmp_path / "_expected_raw_probe.json"
+    staged.write_bytes(raw_bytes)
+    parsed = stream_parse_raw_probe(staged)
+    index = build_compact_pts_index(
+        raw_probe_sha256=hashlib.sha256(raw_bytes).hexdigest(),
+        raw_probe_byte_count=len(raw_bytes),
+        parsed=parsed,
+    )
+    return hashlib.sha256(canonical_pts_index_bytes(index)).hexdigest()
 
 
 def _probe_json(*streams: dict[str, object]) -> str:
@@ -37,7 +60,9 @@ def _video(*, index: int = 0, time_base: str = "1/1000") -> dict[str, object]:
 
 
 def _source(tmp_path: Path) -> Path:
-    source = tmp_path / "synthetic-source.mp4"
+    source_dir = tmp_path / "source"
+    source_dir.mkdir(parents=True, exist_ok=True)
+    source = source_dir / "synthetic-source.mp4"
     source.write_bytes(b"synthetic source bytes")
     return source
 
@@ -209,7 +234,7 @@ def test_probe_manual_interrupt_kills_and_reaps_ffprobe_child(tmp_path):
     environment = dict(os.environ, VIP_TEST_CHILD_PID_FILE=str(pid_file))
     completed = subprocess.run(
         [sys.executable, "-c", caller, str(source), str(executable), str(pid_file)],
-        env=environment, capture_output=True, text=True, timeout=8,
+        check=False, env=environment, capture_output=True, text=True, timeout=8,
     )
     assert completed.returncode == 23, completed.stderr
     assert pid_file.exists(), "the synthetic FFprobe child did not start"
@@ -342,15 +367,14 @@ def test_source_mutation_during_artifact_publication_fails_closed(tmp_path, monk
         "vip_fvs.real_source_probe.subprocess.run",
         lambda *args, **kwargs: _completed(_probe_json(_video())),
     )
-    original_write_bytes = Path.write_bytes
+    original_seal = real_source_probe._seal_probe_artifact
 
-    def write_and_mutate(path, data):
-        result = original_write_bytes(path, data)
+    def seal_and_mutate(path: Path, data: bytes) -> None:
+        original_seal(path, data)
         if path.name == "probe-pts-index.json":
             source.write_bytes(b"mutated during artifact publication")
-        return result
 
-    monkeypatch.setattr(Path, "write_bytes", write_and_mutate)
+    monkeypatch.setattr(real_source_probe, "_seal_probe_artifact", seal_and_mutate)
     with pytest.raises(MeasuredProbeRefusal, match="SOURCE_DIGEST_MISMATCH"):
         probe_real_source(
             source,
@@ -359,3 +383,263 @@ def test_source_mutation_during_artifact_publication_fails_closed(tmp_path, monk
             policy_identity="policy-publication-mutation",
             run_dir=tmp_path / "run",
         )
+
+
+def test_probe_rejects_symlinked_source_and_ancestor_without_invoking_ffprobe(tmp_path, monkeypatch):
+    real_source = _source(tmp_path)
+    symlink_source = tmp_path / "source-link.mp4"
+    symlink_source.symlink_to(real_source)
+    symlink_dir = tmp_path / "source-dir-link"
+    symlink_dir.symlink_to(real_source.parent)
+    calls: list[object] = []
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+
+    for candidate in (symlink_source, symlink_dir / real_source.name):
+        with pytest.raises(MeasuredProbeRefusal, match="LOCAL_SOURCE_REQUIRED"):
+            probe_real_source(
+                candidate,
+                executable=tmp_path / "ffprobe",
+                source_revision_id="rev-symlink-source",
+                policy_identity="policy-symlink-source",
+                run_dir=tmp_path / "run",
+            )
+    assert calls == []
+
+
+def test_assert_source_unchanged_rejects_symlinked_source_and_ancestor(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda *args, **kwargs: _completed(_probe_json(_video())),
+    )
+    binding = probe_real_source(
+        source,
+        executable=tmp_path / "ffprobe",
+        source_revision_id="rev-unchanged-symlink",
+        policy_identity="policy-unchanged-symlink",
+        run_dir=tmp_path / "run",
+    )
+
+    decoy = tmp_path / "decoy.mp4"
+    decoy.write_bytes(source.read_bytes())
+    source.unlink()
+    source.symlink_to(decoy)
+    with pytest.raises(MeasuredProbeRefusal, match="SOURCE_DIGEST_MISMATCH"):
+        assert_source_unchanged(binding)
+
+    real_dir = tmp_path / "real-dir"
+    real_dir.mkdir()
+    (real_dir / source.name).write_bytes(decoy.read_bytes())
+    source.unlink()
+    source.parent.rmdir()
+    source.parent.symlink_to(real_dir)
+    with pytest.raises(MeasuredProbeRefusal, match="SOURCE_DIGEST_MISMATCH"):
+        assert_source_unchanged(binding)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="FIFO test requires POSIX")
+def test_probe_rejects_fifo_and_directory_sources_without_blocking(tmp_path, monkeypatch):
+    fifo = tmp_path / "source-fifo.mp4"
+    os.mkfifo(fifo)
+    directory = tmp_path / "source-as-dir"
+    directory.mkdir()
+    calls: list[object] = []
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+
+    for candidate in (fifo, directory):
+        with pytest.raises(MeasuredProbeRefusal, match="LOCAL_SOURCE_REQUIRED"):
+            probe_real_source(
+                candidate,
+                executable=tmp_path / "ffprobe",
+                source_revision_id="rev-nonregular",
+                policy_identity="policy-nonregular",
+                run_dir=tmp_path / "run",
+            )
+    assert calls == []
+
+
+def test_probe_default_run_dir_uses_isolated_0700_temp_root_outside_source_parent(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda *args, **kwargs: _completed(_probe_json(_video())),
+    )
+
+    binding = probe_real_source(
+        source,
+        executable=tmp_path / "ffprobe",
+        source_revision_id="rev-default-temp-root",
+        policy_identity="policy-default-temp-root",
+    )
+
+    assert not (source.parent / ".vip-fvs-probes").exists()
+    artifact_root = Path(binding.probe_artifact_ref).parent
+    temp_root = artifact_root.parent.parent
+    assert temp_root.name.startswith("vip-fvs-probe-")
+    assert not temp_root.resolve().is_relative_to(source.parent.resolve())
+    assert Path(binding.raw_probe_artifact_ref).is_file()
+    assert Path(binding.canonical_probe_artifact_ref).is_file()
+    if os.name == "posix":
+        assert stat.S_IMODE(temp_root.stat().st_mode) == 0o700
+        assert stat.S_IMODE(artifact_root.stat().st_mode) == 0o700
+
+
+def test_probe_default_run_dir_refuses_when_temp_root_lands_inside_source_parent(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    monkeypatch.setattr("tempfile.tempdir", str(source.parent))
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda *args, **kwargs: _completed(_probe_json(_video())),
+    )
+
+    with pytest.raises(MeasuredProbeRefusal, match="INVALID_RUN_DIR"):
+        probe_real_source(
+            source,
+            executable=tmp_path / "ffprobe",
+            source_revision_id="rev-temp-in-source",
+            policy_identity="policy-temp-in-source",
+        )
+    assert list(source.parent.iterdir()) == [source]
+
+
+def test_probe_rejects_blank_symlinked_or_source_parent_run_dir_before_ffprobe(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    real_out = tmp_path / "real-out"
+    real_out.mkdir()
+    symlink_root = tmp_path / "symlink-run"
+    symlink_root.symlink_to(real_out)
+    calls: list[object] = []
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+
+    bad_run_dirs: list[str | Path] = [
+        "",
+        "   ",
+        symlink_root,
+        symlink_root / "nested",
+        source.parent,
+        source.parent / "nested",
+    ]
+    for bad_run_dir in bad_run_dirs:
+        with pytest.raises(MeasuredProbeRefusal, match="INVALID_RUN_DIR"):
+            probe_real_source(
+                source,
+                executable=tmp_path / "ffprobe",
+                source_revision_id="rev-bad-run-dir",
+                policy_identity="policy-bad-run-dir",
+                run_dir=bad_run_dir,
+            )
+    assert calls == []
+
+
+@pytest.mark.parametrize("target_kind", ["raw", "canonical", "probe_dir", "digest_dir"])
+def test_probe_refuses_preplaced_output_symlinks_without_modifying_external_target(
+    tmp_path, monkeypatch, target_kind,
+):
+    source = _source(tmp_path)
+    payload = _probe_json(_video())
+    probe_digest = _expected_pts_index_digest(tmp_path, payload)
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda *args, **kwargs: _completed(payload),
+    )
+
+    run_dir = tmp_path / "run"
+    external_dir = tmp_path / "external"
+    external_dir.mkdir()
+    external_file = external_dir / "sentinel.json"
+    sentinel_bytes = b"do-not-overwrite"
+    external_file.write_bytes(sentinel_bytes)
+
+    artifact_root = run_dir / "probe" / probe_digest
+    if target_kind == "probe_dir":
+        run_dir.mkdir(parents=True)
+        (run_dir / "probe").symlink_to(external_dir)
+    elif target_kind == "digest_dir":
+        (run_dir / "probe").mkdir(parents=True)
+        artifact_root.symlink_to(external_dir)
+    elif target_kind == "raw":
+        artifact_root.mkdir(parents=True)
+        (artifact_root / "probe-raw.json").symlink_to(external_file)
+    else:
+        artifact_root.mkdir(parents=True)
+        (artifact_root / "probe-pts-index.json").symlink_to(external_file)
+
+    with pytest.raises(MeasuredProbeRefusal):
+        probe_real_source(
+            source,
+            executable=tmp_path / "ffprobe",
+            source_revision_id="rev-output-symlink",
+            policy_identity="policy-output-symlink",
+            run_dir=run_dir,
+        )
+
+    assert external_file.read_bytes() == sentinel_bytes
+    assert list(external_dir.iterdir()) == [external_file]
+
+
+@pytest.mark.parametrize("filename", ["probe-raw.json", "probe-pts-index.json"])
+def test_probe_refuses_conflicting_sealed_file_without_truncation(tmp_path, monkeypatch, filename):
+    source = _source(tmp_path)
+    payload = _probe_json(_video())
+    probe_digest = _expected_pts_index_digest(tmp_path, payload)
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda *args, **kwargs: _completed(payload),
+    )
+
+    run_dir = tmp_path / "run"
+    artifact_root = run_dir / "probe" / probe_digest
+    artifact_root.mkdir(parents=True)
+    existing_target = artifact_root / filename
+    original_bytes = b'{"sealed":"existing-different-content"}\n'
+    existing_target.write_bytes(original_bytes)
+
+    with pytest.raises(MeasuredProbeRefusal, match="PROBE_ARTIFACT_CONFLICT"):
+        probe_real_source(
+            source,
+            executable=tmp_path / "ffprobe",
+            source_revision_id="rev-conflict",
+            policy_identity="policy-conflict",
+            run_dir=run_dir,
+        )
+
+    assert existing_target.read_bytes() == original_bytes
+
+
+def test_probe_accepts_identical_sealed_files_idempotently(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    payload = _probe_json(_video())
+    monkeypatch.setattr(
+        "vip_fvs.real_source_probe.subprocess.run",
+        lambda *args, **kwargs: _completed(payload),
+    )
+    run_dir = tmp_path / "run"
+
+    first = probe_real_source(
+        source,
+        executable=tmp_path / "ffprobe",
+        source_revision_id="rev-idempotent",
+        policy_identity="policy-idempotent",
+        run_dir=run_dir,
+    )
+    second = probe_real_source(
+        source,
+        executable=tmp_path / "ffprobe",
+        source_revision_id="rev-idempotent",
+        policy_identity="policy-idempotent",
+        run_dir=run_dir,
+    )
+
+    assert first.probe_digest == second.probe_digest
+    assert first.raw_probe_artifact_ref == second.raw_probe_artifact_ref
+    assert first.canonical_probe_artifact_ref == second.canonical_probe_artifact_ref
+    assert Path(second.raw_probe_artifact_ref).read_bytes() == payload.encode("utf-8")

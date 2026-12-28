@@ -7,18 +7,31 @@ and refuses ambiguous or malformed timing evidence.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
-from typing import Any, Callable, Mapping
+import uuid
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
+from ._probe_custody_io import (
+    ProbeCustodyError,
+    _fsync_dir_nofollow,
+    create_isolated_probe_root,
+    ensure_private_directory,
+    reject_symlink_ancestors,
+    seal_probe_artifact,
+    stream_hash_regular_nofollow,
+    validate_explicit_run_dir,
+    validate_regular_source,
+)
 from ._streaming_hash import STREAM_SHA256_CHUNK_SIZE, stream_file_sha256
 from .ffprobe_frame_rows import FfprobePayloadShapeError
 from .probe_pts_index import (
@@ -87,10 +100,42 @@ def _refusal(reason: str, detail: str = "") -> MeasuredProbeRefusal:
     return MeasuredProbeRefusal(f"{label}{(': ' + detail) if detail else ''}")
 
 
+def _validate_local_source(path: Path) -> None:
+    try:
+        validate_regular_source(path, reason="LOCAL_SOURCE_REQUIRED")
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _validate_optional_run_dir(run_dir: str | Path | None, source_parent: Path) -> Path | None:
+    if run_dir is None:
+        return None
+    try:
+        return validate_explicit_run_dir(run_dir, source_parent)
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _resolve_probe_root(validated_run_dir: Path | None, source_parent: Path) -> Path:
+    if validated_run_dir is not None:
+        return validated_run_dir
+    try:
+        return create_isolated_probe_root(source_parent)
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
+def _seal_probe_artifact(path: Path, data: bytes) -> None:
+    try:
+        seal_probe_artifact(path, data)
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+
+
 def _hash_source(path: Path) -> tuple[int, str]:
     try:
-        return stream_file_sha256(path)
-    except (OSError, ValueError) as exc:
+        return stream_hash_regular_nofollow(path, reason="LOCAL_SOURCE_REQUIRED")
+    except (ProbeCustodyError, OSError, ValueError) as exc:
         raise _refusal("LOCAL_SOURCE_REQUIRED", str(exc)) from exc
 
 
@@ -116,6 +161,41 @@ def _run_probe_process(
     return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
+def _create_streamed_sibling_temp(staged_path: Path, dest_path: Path) -> Path:
+    temp_dest = dest_path.parent / f".{dest_path.name}.{uuid.uuid4().hex}.tmp"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = -1
+    try:
+        fd = os.open(os.fspath(temp_dest), flags, 0o600)
+        with staged_path.open("rb") as src, os.fdopen(fd, "wb") as dst:
+            fd = -1
+            shutil.copyfileobj(src, dst, STREAM_SHA256_CHUNK_SIZE)
+            dst.flush()
+            os.fsync(dst.fileno())
+    except OSError as exc:
+        if fd >= 0:
+            os.close(fd)
+        temp_dest.unlink(missing_ok=True)
+        raise _refusal("PROBE_ARTIFACT_REFUSED", str(exc)) from exc
+    return temp_dest
+
+
+def _verify_existing_streamed_artifact(
+    dest_path: Path,
+    *,
+    expected_byte_count: int,
+    expected_sha256: str,
+) -> None:
+    try:
+        existing_size, existing_sha = stream_hash_regular_nofollow(
+            dest_path, reason="PROBE_ARTIFACT_CONFLICT",
+        )
+    except (ProbeCustodyError, OSError) as exc:
+        raise _refusal("PROBE_ARTIFACT_CONFLICT", str(exc)) from exc
+    if existing_size != expected_byte_count or existing_sha != expected_sha256:
+        raise _refusal("PROBE_ARTIFACT_CONFLICT", dest_path.name)
+
+
 def _publish_streamed_file(
     staged_path: Path,
     dest_path: Path,
@@ -123,34 +203,28 @@ def _publish_streamed_file(
     expected_byte_count: int,
     expected_sha256: str,
 ) -> None:
-    """Publish a staged raw probe file without loading it into RAM or mutating existing files."""
-    if dest_path.exists():
-        existing_size, existing_sha = stream_file_sha256(dest_path)
-        if existing_size != expected_byte_count or existing_sha != expected_sha256:
-            raise _refusal("PROBE_ARTIFACT_CONFLICT", dest_path.name)
-        return
-    temp_dest = dest_path.parent / f".{dest_path.name}.{os.getpid()}.tmp"
+    """Publish a staged raw probe file exclusively and atomically without loading it into RAM."""
     try:
-        with staged_path.open("rb") as src, temp_dest.open("wb") as dst:
-            shutil.copyfileobj(src, dst, STREAM_SHA256_CHUNK_SIZE)
-        try:
-            os.link(temp_dest, dest_path)
-        except FileExistsError:
-            existing_size, existing_sha = stream_file_sha256(dest_path)
-            if existing_size != expected_byte_count or existing_sha != expected_sha256:
-                raise _refusal("PROBE_ARTIFACT_CONFLICT", dest_path.name)
+        reject_symlink_ancestors(dest_path, reason="PROBE_ARTIFACT_REFUSED")
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
+    temp_dest = _create_streamed_sibling_temp(staged_path, dest_path)
+    try:
+        os.link(os.fspath(temp_dest), os.fspath(dest_path))
+    except FileExistsError:
+        _verify_existing_streamed_artifact(
+            dest_path,
+            expected_byte_count=expected_byte_count,
+            expected_sha256=expected_sha256,
+        )
+    except OSError as exc:
+        raise _refusal("PROBE_ARTIFACT_REFUSED", str(exc)) from exc
     finally:
         temp_dest.unlink(missing_ok=True)
-
-
-def _publish_canonical_bytes(dest_path: Path, data: bytes, *, expected_sha256: str) -> None:
-    """Publish canonical compact index bytes without mutating an existing sealed artifact."""
-    if dest_path.exists():
-        existing_size, existing_sha = stream_file_sha256(dest_path)
-        if existing_size != len(data) or existing_sha != expected_sha256:
-            raise _refusal("PROBE_ARTIFACT_CONFLICT", dest_path.name)
-        return
-    dest_path.write_bytes(data)
+    try:
+        _fsync_dir_nofollow(dest_path.parent, reason="PROBE_ARTIFACT_REFUSED")
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
 
 
 def _timebase(value: Any) -> tuple[int, int]:
@@ -219,8 +293,7 @@ def _validate_probe_inputs(
     if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw_locator) or "://" in raw_locator:
         raise _refusal("LOCAL_SOURCE_REQUIRED")
     path = Path(source_path)
-    if not path.is_file():
-        raise _refusal("LOCAL_SOURCE_REQUIRED")
+    _validate_local_source(path)
     executable_path = Path(executable)
     # A bare executable name delegates resolution to the ambient PATH.  The
     # measured boundary accepts only a caller-provided path (absolute or
@@ -234,7 +307,6 @@ def _validate_probe_inputs(
     if timeout_seconds is not None and not _is_valid_timeout(timeout_seconds):
         raise _refusal("INVALID_PROBE_TIMEOUT")
     return path, executable_path
-
 
 def _is_valid_timeout(timeout_seconds: float) -> bool:
     if type(timeout_seconds) is int:
@@ -299,7 +371,7 @@ def _publish_staged_probe_artifacts(
     raw_byte_count: int,
     raw_digest: str,
     parsed: Any,
-    run_dir: str | Path | None,
+    validated_run_dir: Path | None,
     source_path: Path,
 ) -> tuple[dict[str, Any], str, Path, Path]:
     pts_index = build_compact_pts_index(
@@ -309,9 +381,12 @@ def _publish_staged_probe_artifacts(
     )
     pts_index_bytes = canonical_pts_index_bytes(pts_index)
     probe_digest = _sha256(pts_index_bytes)
-    root = Path(run_dir) if run_dir is not None else source_path.parent / ".vip-fvs-probes"
+    root = _resolve_probe_root(validated_run_dir, source_path.parent)
     artifact_root = root / "probe" / probe_digest
-    artifact_root.mkdir(parents=True, exist_ok=True)
+    try:
+        ensure_private_directory(artifact_root, reason="PROBE_ARTIFACT_REFUSED")
+    except ProbeCustodyError as exc:
+        raise _refusal(exc.reason, exc.detail) from exc
     raw_ref = artifact_root / "probe-raw.json"
     pts_index_ref = artifact_root / "probe-pts-index.json"
     _publish_streamed_file(
@@ -319,7 +394,7 @@ def _publish_staged_probe_artifacts(
         expected_byte_count=raw_byte_count,
         expected_sha256=raw_digest,
     )
-    _publish_canonical_bytes(pts_index_ref, pts_index_bytes, expected_sha256=probe_digest)
+    _seal_probe_artifact(pts_index_ref, pts_index_bytes)
     return pts_index, probe_digest, raw_ref, pts_index_ref
 
 
@@ -348,6 +423,7 @@ def probe_real_source(
     path, executable_path = _validate_probe_inputs(
         source_path, executable, timeout_seconds, source_revision_id, policy_identity,
     )
+    validated_run_dir = _validate_optional_run_dir(run_dir, path.parent)
     before_count, source_digest = _hash_source(path)
     # Stream metadata alone cannot support a source-native interval.  Request
     # the presentation records in the same measured payload so downstream
@@ -376,7 +452,7 @@ def probe_real_source(
             raw_byte_count=raw_byte_count,
             raw_digest=raw_digest,
             parsed=parsed,
-            run_dir=run_dir,
+            validated_run_dir=validated_run_dir,
             source_path=path,
         )
 
@@ -411,8 +487,10 @@ def probe_real_source(
 def assert_source_unchanged(binding: RealSourceProbeBinding) -> None:
     """Re-hash a measured source in 1 MiB chunks and refuse if its bytes changed."""
     try:
-        current_count, current_digest = stream_file_sha256(binding.source_path)
-    except OSError as exc:
+        current_size, current_digest = stream_hash_regular_nofollow(
+            binding.source_path, reason="SOURCE_DIGEST_MISMATCH",
+        )
+    except (ProbeCustodyError, OSError) as exc:
         raise _refusal("SOURCE_DIGEST_MISMATCH", str(exc)) from exc
-    if current_count != binding.source_byte_count or current_digest != binding.source_sha256:
+    if current_size != binding.source_byte_count or current_digest != binding.source_sha256:
         raise _refusal("SOURCE_DIGEST_MISMATCH")
