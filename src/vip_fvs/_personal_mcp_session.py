@@ -4,7 +4,32 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, Mapping
 
-_PERSONAL_LIBRARY_TARGET_OPS = frozenset({"library_status", "library_search", "library_inspect_frame", "library_open_moment"})
+_TRUSTED_LOCAL_CLIENT_TIER = "TRUSTED_LOCAL"
+_PERSONAL_MANAGEMENT_OPS = frozenset({
+    "library_folders",
+    "library_register",
+    "library_index",
+    "library_cancel",
+    "library_retry",
+})
+_PERSONAL_COLLECTION_OPS = frozenset({
+    "collection_list",
+    "collection_detail",
+    "collection_save",
+})
+_PERSONAL_LIBRARY_TARGET_OPS = frozenset({
+    "library_status",
+    "library_search",
+    "library_inspect_frame",
+    "library_open_moment",
+    "library_index",
+    "library_cancel",
+    "library_retry",
+})
+_PERSONAL_MULTI_LIBRARY_TARGET_OPS = frozenset({
+    "library_shortlist",
+    "collection_save",
+})
 _FRAME_BYTE_FIELDS = frozenset({"frame_bytes", "data_base64", "images"})
 _MAX_SESSION_ID_LEN = 256
 _MAX_CLIENT_TIER_LEN = 64
@@ -93,16 +118,72 @@ def policy_error_payload(operation: str, code: str) -> dict[str, object]:
     return payload
 
 
+def allows_trusted_management(policy: object) -> bool:
+    if not isinstance(policy, PersonalMcpSessionPolicy):
+        return False
+    return (
+        policy.client_tier == _TRUSTED_LOCAL_CLIENT_TIER
+        and policy.allow_all_registered is True
+    )
+
+
+def _check_single_library_id(
+    policy: PersonalMcpSessionPolicy,
+    operation: str,
+    library_id: object,
+) -> dict[str, object] | None:
+    if type(library_id) is not str or not library_id:
+        return policy_error_payload(operation, "BRIDGE_ARGUMENTS_INVALID")
+    if not policy.allows_library(library_id):
+        return policy_error_payload(operation, "LIBRARY_UNAUTHORIZED")
+    return None
+
+
 def _validate_target_library(
     policy: PersonalMcpSessionPolicy,
     operation: str,
     args: Mapping[str, object],
 ) -> dict[str, object] | None:
-    library_id = args.get("library_id")
-    if type(library_id) is not str or not library_id:
+    return _check_single_library_id(policy, operation, args.get("library_id"))
+
+
+def _validate_target_library_ids(
+    policy: PersonalMcpSessionPolicy,
+    operation: str,
+    args: Mapping[str, object],
+) -> dict[str, object] | None:
+    library_ids = args.get("library_ids")
+    if not isinstance(library_ids, (list, tuple)) or not library_ids:
         return policy_error_payload(operation, "BRIDGE_ARGUMENTS_INVALID")
-    if not policy.allows_library(library_id):
-        return policy_error_payload(operation, "LIBRARY_UNAUTHORIZED")
+    for library_id in library_ids:
+        err = _check_single_library_id(policy, operation, library_id)
+        if err is not None:
+            return err
+    return None
+
+
+def _validate_target_scope(
+    policy: PersonalMcpSessionPolicy,
+    operation: str,
+    args: Mapping[str, object],
+) -> dict[str, object] | None:
+    if operation in _PERSONAL_LIBRARY_TARGET_OPS:
+        return _validate_target_library(policy, operation, args)
+    if operation in _PERSONAL_MULTI_LIBRARY_TARGET_OPS:
+        return _validate_target_library_ids(policy, operation, args)
+    return None
+
+
+def _validate_trusted_tier(
+    policy: PersonalMcpSessionPolicy,
+    operation: str,
+) -> dict[str, object] | None:
+    if allows_trusted_management(policy):
+        return None
+    if operation in _PERSONAL_MANAGEMENT_OPS:
+        return policy_error_payload(operation, "LIBRARY_SCOPE_DENIED")
+    if operation in _PERSONAL_COLLECTION_OPS:
+        return policy_error_payload(operation, "COLLECTION_ACCESS_DENIED")
     return None
 
 
@@ -123,9 +204,10 @@ def validate_personal_mcp_policy(
     type_err = _policy_type_error(policy, operation)
     if type_err is not None:
         return type_err
-    if operation not in _PERSONAL_LIBRARY_TARGET_OPS:
-        return None
-    return _validate_target_library(policy, operation, args)
+    target_err = _validate_target_scope(policy, operation, args)
+    if target_err is not None:
+        return target_err
+    return _validate_trusted_tier(policy, operation)
 
 
 def _hidden_hit_fields(policy: PersonalMcpSessionPolicy) -> frozenset[str]:

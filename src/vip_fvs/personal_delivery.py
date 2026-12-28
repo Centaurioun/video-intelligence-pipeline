@@ -1323,6 +1323,16 @@ _PERSONAL_MCP_ERROR_CODES = frozenset({
     "RESPONSE_BUDGET_EXCEEDED",
     "FRAME_EVIDENCE_NOT_FOUND",
     "FRAME_EVIDENCE_UNAVAILABLE",
+    "LIBRARY_OFFLINE",
+    "LIBRARY_BUSY",
+    "LIBRARY_RETRY_DENIED",
+    "LIBRARY_OPERATION_REFUSED",
+    "STALE_JOB",
+    "STALE_REVIEW",
+    "COLLECTION_ACCESS_DENIED",
+    "COLLECTION_NOT_FOUND",
+    "COLLECTION_NAME_IN_USE",
+    "COLLECTION_UNAVAILABLE",
 })
 
 
@@ -1356,6 +1366,19 @@ def _release_moment_opener(workspace, release):
     from .personal_moment import MomentOpener
     opener = MomentOpener(settings, helper)
     return opener if opener.permitted() else None
+
+
+def _launcher_session_policy(
+    allowed: Path | None,
+    settings: dict[str, object],
+) -> PersonalMcpSessionPolicy:
+    trusted_local = allowed is not None
+    return PersonalMcpSessionPolicy(
+        session_id=f"mcp-{uuid.uuid4().hex}",
+        client_tier="TRUSTED_LOCAL" if trusted_local else "RESTRICTED",
+        allow_all_registered=trusted_local,
+        allow_frame_bytes=settings.get("allow_mcp_frame_disclosure") is True,
+    )
 
 
 def main():
@@ -1394,11 +1417,7 @@ def main():
             config,
             allowed,
             moment_opener=_release_moment_opener(workspace, release) if mode == "mcp" else None,
-            session_policy=PersonalMcpSessionPolicy(
-                session_id=f"mcp-{uuid.uuid4().hex}",
-                allow_all_registered=allowed is not None,
-                allow_frame_bytes=settings.get("allow_mcp_frame_disclosure") is True,
-            ),
+            session_policy=_launcher_session_policy(allowed, settings),
             frame_policy=FrameDisclosurePolicy(
                 allow_frame_disclosure=settings.get("allow_mcp_frame_disclosure") is True,
             ),

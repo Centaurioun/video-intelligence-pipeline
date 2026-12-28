@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
 
+from ._personal_mcp_session import allows_trusted_management
 from .personal_folder_access import discover_registered as discover_registered
 from .personal_folder_access import error, folder_rules, settings
 from .personal_index_control import FolderManager, folder_operation
@@ -128,14 +129,24 @@ def collection_call(handler, **args):
         return error("COLLECTION_NOT_FOUND" if "collection_id" in args else "COLLECTION_UNAVAILABLE")
 
 
-def attach_management(handlers, service, policy, path):
-    manager = Management(service, policy, path)
-    if folder_rules(path):
-        folders = FolderManager(service, policy, path)
-        for name in ("library_folders", "library_register", "library_index", "library_cancel", "library_retry"):
-            handlers[name] = partial(folder_operation, folders, name)
+def _attach_folder_handlers(handlers, service, policy, path):
+    if not folder_rules(path):
+        return
+    folders = FolderManager(service, policy, path)
+    for name in ("library_folders", "library_register", "library_index", "library_cancel", "library_retry"):
+        handlers[name] = partial(folder_operation, folders, name)
+
+
+def _attach_collection_handlers(handlers, manager):
     if manager.permitted("collection_read"):
         handlers["collection_list"] = partial(collection_call, manager.read)
         handlers["collection_detail"] = partial(collection_call, manager.read)
     if manager.permitted("collection_write"):
         handlers["collection_save"] = partial(collection_call, partial(manager.write, handlers["library_search"]))
+
+
+def attach_management(handlers, service, policy, path):
+    if not allows_trusted_management(policy):
+        return
+    _attach_folder_handlers(handlers, service, policy, path)
+    _attach_collection_handlers(handlers, Management(service, policy, path))

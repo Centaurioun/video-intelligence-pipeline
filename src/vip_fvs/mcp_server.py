@@ -53,7 +53,20 @@ _ID_ARGUMENT_KEYS = frozenset({
     "source_ref", "source_sha256", "window_fingerprint", "generation", "occurrence_id", "context_generation",
 })
 _PERSONAL_LIBRARY_TOOLS = frozenset({
-    "library_list", "library_status", "library_search", "library_inspect_frame", "library_open_moment", "library_shortlist",
+    "library_list",
+    "library_status",
+    "library_search",
+    "library_inspect_frame",
+    "library_open_moment",
+    "library_shortlist",
+    "library_folders",
+    "library_register",
+    "library_index",
+    "library_cancel",
+    "library_retry",
+    "collection_list",
+    "collection_detail",
+    "collection_save",
 })
 _VISUAL_EVIDENCE_CANDIDATE_PROPERTIES = {
     "candidate_type": {"type": "string", "enum": ["POINT", "VIDEO_WINDOW"]},
@@ -629,6 +642,16 @@ _PERSONAL_MCP_ERROR_CODES_FALLBACK = frozenset({
     "RESPONSE_BUDGET_EXCEEDED",
     "FRAME_EVIDENCE_NOT_FOUND",
     "FRAME_EVIDENCE_UNAVAILABLE",
+    "LIBRARY_OFFLINE",
+    "LIBRARY_BUSY",
+    "LIBRARY_RETRY_DENIED",
+    "LIBRARY_OPERATION_REFUSED",
+    "STALE_JOB",
+    "STALE_REVIEW",
+    "COLLECTION_ACCESS_DENIED",
+    "COLLECTION_NOT_FOUND",
+    "COLLECTION_NAME_IN_USE",
+    "COLLECTION_UNAVAILABLE",
 })
 
 
