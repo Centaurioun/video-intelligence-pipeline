@@ -122,11 +122,13 @@ def test_coverage_limitations_missing_source_empty_result_and_unestablished_stre
         p1, tmp_path / "i1",
         PolicyDecision("p1", ("r1",), "DISCOVER", "SYNTHETIC", ("source_manifest", "discovery_authorization"), "local_only", "SOURCE_REFERENCE", "2099-01-01T00:00:00Z", None, "a" * 64, "ALLOW", True),
         occurrence_id="occ_1", revision_id="r1", now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     b2 = source_adapter.inventory_source(
         p2, tmp_path / "i2",
         PolicyDecision("p2", ("r2",), "DISCOVER", "SYNTHETIC", ("source_manifest", "discovery_authorization"), "local_only", "SOURCE_REFERENCE", "2099-01-01T00:00:00Z", None, "a" * 64, "ALLOW", True),
         occurrence_id="occ_2", revision_id="r2", now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     manifest = source_adapter.build_multi_source_manifest((b1, b2), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA)
 

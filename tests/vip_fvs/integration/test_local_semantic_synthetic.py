@@ -42,7 +42,11 @@ def test_injected_embedder_synthetic_query_is_explicitly_non_fake(
     source = tmp_path / "synthetic.source.json"
     source.write_bytes(b'{"synthetic": true, "frames": [0, 1]}')
     binding = inventory_source(
-        source, tmp_path / "inventory", _discovery_policy(), revision_id="rev-synthetic"
+        source,
+        tmp_path / "inventory",
+        _discovery_policy(),
+        revision_id="rev-synthetic",
+        expected_egress_manifest_digest="a" * 64,
     )
     calls: dict[str, object] = {}
     expected = adapter.SearchHit(
@@ -120,4 +124,5 @@ def test_processing_authorization_cannot_be_used_for_synthetic_discovery(
             tmp_path / "inventory-denied",
             processing_policy,
             revision_id="rev-synthetic",
+            expected_egress_manifest_digest="a" * 64,
         )
