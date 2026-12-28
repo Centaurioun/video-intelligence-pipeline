@@ -295,3 +295,42 @@ def test_proposal_cannot_load_as_authorized_multi_source_manifest(tmp_path):
     assert not isinstance(api.load_selection_proposal(output), MultiSourceManifest)
     with pytest.raises((TypeError, ValueError)):
         load_multi_source_manifest(output)
+
+
+def test_save_selection_proposal_handles_sandbox_eperm_and_preserves_security_checks(
+    tmp_path, monkeypatch
+):
+    import errno
+    import sys
+    import vip_fvs.source_selection as source_selection
+
+    if sys.platform != "darwin":
+        pytest.skip("Darwin-specific App Sandbox ancestor EPERM fallback")
+
+    api = _api()
+    proposal = api.build_selection_proposal(((str(tmp_path / "source-root"), "clip.mp4"),))
+    safe_parent = tmp_path / "safe_out"
+    safe_parent.mkdir(mode=0o700)
+    output = safe_parent / "nested" / "proposal.json"
+    real_open = os.open
+
+    def sandbox_eperm_open(path, flags, *args, **kwargs):
+        if os.fspath(path) == "/" and kwargs.get("dir_fd") is None:
+            raise PermissionError(errno.EPERM, "Operation not permitted", path)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(source_selection.os, "open", sandbox_eperm_open)
+    api.save_selection_proposal(proposal, output)
+    assert output.is_file()
+    assert api.load_selection_proposal(output) == proposal
+
+    symlink_parent = tmp_path / "symlink_out"
+    symlink_parent.symlink_to(safe_parent, target_is_directory=True)
+    with pytest.raises((OSError, ValueError), match="symlink|directory|output"):
+        api.save_selection_proposal(proposal, symlink_parent / "proposal.json")
+
+    unsafe_parent = tmp_path / "unsafe_out"
+    unsafe_parent.mkdir(mode=0o700)
+    unsafe_parent.chmod(0o777)
+    with pytest.raises(ValueError, match="writable|sticky"):
+        api.save_selection_proposal(proposal, unsafe_parent / "nested" / "proposal.json")
