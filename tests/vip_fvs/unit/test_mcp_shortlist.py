@@ -106,3 +106,17 @@ def test_diverse_preserves_sources_and_postpones_lookalikes(monkeypatch):
     ids = [h["occurrence_id"] for h in result["hits"]]
     assert ids[:2] == ["0","2"]
     assert sorted(ids) == ["0","1","2","3"]
+
+
+def test_variety_reaches_later_groups_without_losing_sources(monkeypatch):
+    from vip_fvs import personal_shortlist as pools
+    from PIL import Image
+    hits = list(range(40))
+    def card(_, hit):
+        value = (hit % 8) * 30
+        return Image.new("RGB", (16, 16), (value,)*3), [0]*12, 0
+    monkeypatch.setattr(pools, "_visual_card", card)
+    ranked, compared = pools._diversify(None, hits, alternatives=15)
+    assert compared == 24
+    assert sorted(ranked) == hits and ranked[24:] == hits[24:]
+    assert ranked[8] == 8 and ranked[9] > 9

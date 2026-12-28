@@ -11,15 +11,7 @@ def _visual_card(inspect, hit):
                        window_fingerprint=hit["window_fingerprint"], max_frames=1)
     if response.get("status") != "OK":
         return None
-    bundle = response["bundle"]
-    frame, = bundle["frames"]
-    if (bundle["generation"] != hit["generation"] or frame["source_ref"] != hit["occurrence_id"]
-            or frame["library_id"] != hit["library_id"]
-            or frame["window_fingerprint"] != hit["window_fingerprint"]):
-        return None
-    stamp = Fraction(frame["pts"] * frame["timebase_num"], frame["timebase_den"])
-    unit = Fraction(hit["timebase_num"], hit["timebase_den"])
-    if not hit["start_pts"] * unit <= stamp < hit["end_pts_exclusive"] * unit:
+    if not _matches_window(response["bundle"], hit):
         return None
     raw = base64.b64decode(response["images"][0]["data_base64"], validate=True)
     with Image.open(io.BytesIO(raw)) as img:
@@ -60,3 +52,14 @@ def _rank_by_card(inspect, hits, target):
                            visual_distance=round(combined, 6)))
     ranked.sort(key=lambda item: item["visual_distance"])
     return ranked, len(pool) - len(ranked)
+
+
+def _matches_window(bundle, hit):
+    frame, = bundle["frames"]
+    actual = (bundle["generation"], frame["source_ref"], frame["library_id"], frame["window_fingerprint"])
+    expected = (hit["generation"], hit["occurrence_id"], hit["library_id"], hit["window_fingerprint"])
+    if actual != expected:
+        return False
+    stamp = Fraction(frame["pts"] * frame["timebase_num"], frame["timebase_den"])
+    unit = Fraction(hit["timebase_num"], hit["timebase_den"])
+    return hit["start_pts"] * unit <= stamp < hit["end_pts_exclusive"] * unit

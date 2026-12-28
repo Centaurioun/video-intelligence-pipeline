@@ -36,9 +36,9 @@ def shortlist(search, library_ids, english_query, alternatives=1, seconds=30, re
         visual = dict(visual_unavailable=unavailable_count, reference=similar_to,
                       comparison_limit=8, comparison="RGB_LAYOUT_HUE_V1")
     if diverse:
-        hits, compared = _diversify(inspect, hits)
+        hits, compared = _diversify(inspect, hits, alternatives)
         visual = dict(comparison="RGB_LAYOUT_HUE_V1", compared=compared,
-                      visual_unavailable=min(8, len(hits)) - compared)
+                      visual_unavailable=min(_card_limit(alternatives), len(hits)) - compared)
     groups = _group_hits(hits, seconds, alternatives)
     return dict(status="OK", hits=hits, unavailable=unavailable, selections=groups,
                 shortfall=alternatives - len(groups), requested_seconds=seconds,
@@ -92,7 +92,21 @@ def _group_hits(hits, seconds, alternatives):
     return groups
 
 
-def _diversify(inspect, hits):
+def _card_limit(alternatives):
+    return 8 * min(3, alternatives)
+
+
+def _diversify(inspect, hits, alternatives=1):
+    result = hits.copy()
+    compared = 0
+    for start in range(0, min(len(hits), _card_limit(alternatives)), 8):
+        batch, count = _rank_batch(inspect, hits[start:start + 8])
+        result[start:start + 8] = batch
+        compared += count
+    return result, compared
+
+
+def _rank_batch(inspect, hits):
     # Preserve every source and the leading semantic match. Unavailable cards
     # retain their positions. Limit the effect of outliers and rank displacement.
     cards = {i: card for i, h in enumerate(hits[:8])

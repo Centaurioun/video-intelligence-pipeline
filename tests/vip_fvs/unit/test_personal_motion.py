@@ -47,3 +47,19 @@ def test_peak_review_brackets_change_and_skips_gaps():
     assert pair == [20,25]
     assert peak_samples([frames[0], frames[5]]) == ([], None)
     assert peak_samples(frames[:4]) == ([], None)
+
+
+def test_local_motion_survives_pan_and_beats_uniform_flash():
+    import random
+    from PIL import Image, ImageChops
+    from vip_fvs.personal_motion import alignment, peak_samples
+
+    source = Image.frombytes("L", (64, 64), random.Random(52).randbytes(4096))
+    pan = ImageChops.offset(source, 3, 1)
+    assert alignment(source, pan)["motion_hint"] == "GLOBAL_SHIFT"
+    moved = pan.copy()
+    moved.paste(255, (20, 20, 34, 34))
+    assert alignment(source, moved)["motion_hint"] == "LOCAL_WITH_SHIFT"
+    flash = moved.point(lambda x: min(255, x + 35))
+    assert alignment(moved, flash)["motion_hint"] == "AMBIGUOUS"
+    assert peak_samples([(0, 0, source), (1, 1, moved), (2, 2, flash)])[1] == [0, 1]

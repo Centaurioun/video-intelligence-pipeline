@@ -1,5 +1,15 @@
 """Measure residual motion on decoded samples."""
+from statistics import median
+
 from PIL import Image, ImageChops
+
+
+def _motion_hint(shifted, contrast, residual, initial):
+    if contrast > max(6, residual):
+        return "LOCAL_WITH_SHIFT" if shifted else "LOCAL_CHANGE"
+    if shifted and residual < initial * 0.5:
+        return "GLOBAL_SHIFT"
+    return "AMBIGUOUS" if residual > 1 else "STILL"
 
 
 def alignment(previous, current):
@@ -18,7 +28,13 @@ def alignment(previous, current):
     initial = error(0, 0)
     residual, _, dx, dy = min((error(x, y), abs(x) + abs(y), x, y)
                               for x in range(-4, 5) for y in range(-4, 5))
-    return {"shift_64px": [dx, dy], "residual_luma": round(residual, 3),
+    aligned = other.crop((4 + dx, 4 + dy, 60 + dx, 60 + dy))
+    delta = ImageChops.difference(base, aligned)
+    tiles = sorted(delta.resize((4, 4), Image.Resampling.BOX).tobytes())
+    contrast = sum(tiles[-3:]) / 3 - median(tiles)
+    hint = _motion_hint(bool(dx or dy), contrast, residual, initial)
+    return {"motion_hint": hint, "local_contrast": round(contrast, 3),
+            "shift_64px": [dx, dy], "residual_luma": round(residual, 3),
             "unaligned_luma": round(initial, 3)}
 
 
@@ -28,9 +44,13 @@ def peak_samples(samples):
     for a, b in zip(samples, samples[1:]):
         if b[1] != a[1] + 1:
             continue
-        residual = alignment(a[2], b[2])["residual_luma"]
-        if residual > best:
-            best = residual
+        metrics = alignment(a[2], b[2])
+        # Retain an ambiguous fallback if there is no localized change.
+        score = metrics["residual_luma"] / 255
+        if metrics["motion_hint"].startswith("LOCAL"):
+            score += metrics["local_contrast"]
+        if score > best:
+            best = score
             pair = [a[0], b[0]]
             start = max(0, min(a[1] - 1, samples[-1][1] - 3))
     if pair is None:

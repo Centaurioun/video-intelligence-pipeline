@@ -151,7 +151,7 @@ _TOOLS = (
         "rank for distinct source pools. Selections contain zero-based hits indices, not edits. "
         "Up to 100 candidates. Inspect context_generation for each candidate before recommending. "
         "Available seconds are indexed coverage, not verified action duration. "
-        "For variety set diverse=true to space out lookalikes among the first eight sources. "
+        "For variety set diverse=true to space out lookalikes in batches of eight (up to 24 sources across alternatives). "
         "Do not combine with reviewed_refs or similar_to. Use similar_to with one review_ref to rank up to eight other hits by thumbnail color and "
         "layout distance (lower is closer). This does not identify people or actions. To curate, "
         "repeat the same query with reviewed_refs in preferred order to keep only reviewed candidates."
@@ -181,8 +181,8 @@ _TOOLS = (
         "disclosure authorization. For before/hit/after, pass context_generation from search generation, "
         "source_ref, window_fingerprint and max_frames=3 without timestamp_ms. These are indexed "
         "window samples. For fine motion use the same IDs, max_frames=4 and motion_offset_ms. "
-        "Optionally set motion_peak=true to scan up to 8 seconds and bracket the largest residual "
-        "pixel change, not a confirmed action. Offset is relative to the window start. Four 500ms slots. Pixel change includes camera movement. Check missing_positions and PTS gaps before inferring motion."), inputSchema={
+        "Optionally set motion_peak=true to scan up to 8 seconds and prefer localized change after shift compensation. "
+        "motion_hint is a pixel estimate, never a confirmed action. Offset is relative to the window start. Four 500ms slots. Pixel change includes camera movement. Check missing_positions and PTS gaps before inferring motion."), inputSchema={
         "type": "object",
         "properties": {
             "library_id": {"type": "string"},
