@@ -515,12 +515,30 @@ def fetch_sample_metadata(
     if not wanted:
         return {}
     conn = connect_db(generation, readonly=True, immutable=immutable)
+    in_tx = False
     try:
-        return _fetch_sample_metadata_from_conn(
-            conn, generation, committed_rows, wanted, immutable=immutable
-        )
+        if not immutable:
+            conn.execute("BEGIN")
+            in_tx = True
+        rows: list[sqlite3.Row] = []
+        chunk_size = 500
+        for offset in range(0, len(wanted), chunk_size):
+            batch = wanted[offset : offset + chunk_size]
+            placeholders = ",".join("?" * len(batch))
+            rows.extend(
+                conn.execute(
+                    _ROW_METADATA_SQL.format(placeholders=placeholders),
+                    (committed_rows, *batch),
+                ).fetchall()
+            )
     finally:
+        if in_tx:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
         conn.close()
+    return {int(row["row_id"]): _sample_meta_from_row(generation, row) for row in rows}
 
 
 def load_active_row_mask(
@@ -682,7 +700,7 @@ def _raise_if_sibling_space_conflicts(
 
 def _score_and_select_candidates(matrix, query_matrix, active_mask, top_k):
     """Score once per query and include all ties at the metadata fetch boundary."""
-    scores = _scores_for_batch(matrix, query_matrix)
+    scores = [_scores_for(matrix, vector) for vector in query_matrix]
     union: set[int] = set()
     for values in scores:
         union.update(_select_candidate_rows(values, active_mask, top_k))
@@ -1218,11 +1236,26 @@ def fetch_located_sample_metadata(
         return {}
 
     conn = _connect_db_ro_guarded(generation, immutable=immutable)
+    in_tx = False
     try:
-        return _fetch_located_sample_metadata_from_conn(
-            conn, generation, committed_rows, wanted, immutable=immutable
-        )
+        if not immutable:
+            conn.execute("BEGIN")
+            in_tx = True
+
+        rows = _read_located_rows(conn, wanted, committed_rows)
+        locations_by_sha = _locations_by_digest(conn, rows)
+        return {
+            int(row["row_id"]): _located_sample_meta_from_row(
+                generation, row, committed_rows, locations_by_sha
+            )
+            for row in rows
+        }
     finally:
+        if in_tx:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
         conn.close()
 
 
@@ -1830,11 +1863,6 @@ def resolve_located_canonical_points(
             )
 
 
-from persistent_local_index.search_session import (  # noqa: E402
-    ReadOnlySearchSession,
-    _capture_file_identity,
-    _fetch_located_sample_metadata_from_conn,
-    _fetch_sample_metadata_from_conn,
-    _load_active_row_mask_from_conn,
-    _scores_for_batch,
-)
+from persistent_local_index.search_batch import _scores_for_batch  # noqa: E402
+from persistent_local_index.search_session import ReadOnlySearchSession, SearchSessionOptions  # noqa: E402
+from persistent_local_index.search_session_io import _load_active_row_mask_from_conn  # noqa: E402

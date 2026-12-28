@@ -38,27 +38,19 @@ from conftest import (  # noqa: E402
 ROW_WIDTH = 768 * 4
 
 
-def _meta(
-    row_id: int,
-    *,
-    active: bool = True,
-    sha: str = "a" * 64,
-    pts: int = 0,
-    num: int = 1,
-    den: int = 1000,
-    stream_index: int | None = None,
-) -> SampleMeta:
+def _meta(row_id: int, *, active: bool = True, pts: int = 0) -> SampleMeta:
+    sha = "a" * 64
     return SampleMeta(
         row_id=row_id,
         source_sha256=sha,
         source_path=f"/media/{sha[:4]}.mp4",
         pts=pts,
-        timebase_num=num,
-        timebase_den=den,
-        timestamp_human=f"00:00:{pts * num / den:06.3f}",
+        timebase_num=1,
+        timebase_den=1000,
+        timestamp_human=f"00:00:{pts / 1000:06.3f}",
         thumbnail_path=f"thumbs/{row_id}.jpg",
         active=active,
-        stream_index=stream_index,
+        stream_index=None,
     )
 
 
@@ -165,12 +157,9 @@ def test_scores_for_batch_default_parity_and_opt_in_sgemm(monkeypatch):
 def _write_synthetic_segment(
     generation,
     tmp_path: Path,
-    *,
-    rows: int,
     vectors: np.ndarray,
-    inactive_rows: tuple[int, ...],
-    extra_locations: tuple[str, ...],
 ) -> None:
+    rows = int(vectors.shape[0])
     sha = "a" * 64
     samples = [
         PersistedSample(
@@ -205,7 +194,7 @@ def _write_synthetic_segment(
             expected_dim=768,
             stream_index=0,
         )
-        _register_locations_and_inactive(conn, sha, extra_locations, inactive_rows)
+        _register_locations_and_inactive(conn, sha, (), (0, 5))
     finally:
         conn.close()
 
@@ -228,29 +217,19 @@ def _register_locations_and_inactive(
 def _build_synthetic_generation_for_session(
     tmp_path: Path,
     *,
-    rows: int = 12,
-    inactive_rows: tuple[int, ...] = (0, 5),
-    tied_rows: tuple[int, ...] = (1, 2, 3),
-    extra_locations: tuple[str, ...] = (),
     append_uncommitted_tail: bool = False,
 ):
+    rows = 12
     index_root = tmp_path / "idx"
     spec = make_spec()
     generation = open_or_create_generation(index_root, spec)
     vecs = [deterministic_vector(f"session-row-{row_id}") for row_id in range(rows)]
     tie_vec = deterministic_vector("session-tie-vector")
-    for r in tied_rows:
+    for r in (1, 2, 3):
         vecs[r] = tie_vec
     vectors = np.stack(vecs).astype(np.float32)
 
-    _write_synthetic_segment(
-        generation,
-        tmp_path,
-        rows=rows,
-        vectors=vectors,
-        inactive_rows=inactive_rows,
-        extra_locations=extra_locations,
-    )
+    _write_synthetic_segment(generation, tmp_path, vectors)
     if append_uncommitted_tail:
         with generation.vectors.open("ab") as fh:
             fh.write(tie_vec.astype("<f4", copy=False).tobytes())
