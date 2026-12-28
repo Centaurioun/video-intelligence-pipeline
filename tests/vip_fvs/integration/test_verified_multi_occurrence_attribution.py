@@ -115,6 +115,7 @@ def test_end_to_end_verified_multi_occurrence_attribution_cli_and_python(tmp_pat
                 content_id=f"cnt_{name}",
                 selected_stream_index=0,
                 now=now,
+                expected_egress_manifest_digest="a" * 64,
             )
         )
 
@@ -285,6 +286,7 @@ def test_cli_index_multi_refuses_symlinked_index_root_and_pre_read_profile_links
         content_id="cnt_amber",
         selected_stream_index=0,
         now=now,
+        expected_egress_manifest_digest="a" * 64,
     )
     manifest = source_adapter.build_multi_source_manifest(
         (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA

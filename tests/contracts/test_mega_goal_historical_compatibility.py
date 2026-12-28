@@ -275,6 +275,7 @@ def test_manifest_v1_default_exactness_and_no_revision_id_synthesis(tmp_path: Pa
         content_id="cnt_a",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     b_b = source_adapter.inventory_source(
         src_b,
@@ -285,6 +286,7 @@ def test_manifest_v1_default_exactness_and_no_revision_id_synthesis(tmp_path: Pa
         content_id="cnt_b",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
 
     manifest_v1 = source_adapter.build_multi_source_manifest((b_b, b_a))
@@ -379,6 +381,7 @@ def test_v1_identical_bytes_multi_occurrence_fails_closed_until_verified_recover
         content_id="cnt_dup",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     b2 = source_adapter.inventory_source(
         dup_2,
@@ -389,6 +392,7 @@ def test_v1_identical_bytes_multi_occurrence_fails_closed_until_verified_recover
         content_id="cnt_dup",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
 
     manifest_v1 = source_adapter.build_multi_source_manifest((b1, b2))

@@ -20,6 +20,9 @@ def _manifest_api(name):
     return value
 
 
+_EXPECTED_EGRESS_DIGEST = "a" * 64
+
+
 def _policy(revision: str = "rev_synthetic") -> PolicyDecision:
     return PolicyDecision(
         policy_decision_id="policy_fvs_source",
@@ -31,7 +34,7 @@ def _policy(revision: str = "rev_synthetic") -> PolicyDecision:
         retention_class="SOURCE_REFERENCE",
         expires_at="2099-01-01T00:00:00Z",
         revocation_ref=None,
-        egress_manifest_digest="a" * 64,
+        egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
         decision="ALLOW",
         effective_at_use=True,
     )
@@ -84,6 +87,7 @@ def test_invalid_discovery_policy_is_refused_before_source_io(tmp_path, monkeypa
             policy,
             revision_id=revision_id,
             now=now,
+            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
         )
 
     assert not (tmp_path / "run").exists()
@@ -96,7 +100,13 @@ def test_naive_use_time_is_refused_before_source_io(tmp_path, monkeypatch):
     _deny_source_io(monkeypatch, source)
 
     with pytest.raises(PolicyDenied, match="timezone-aware"):
-        inventory_source(source, tmp_path / "run", _policy(), now="2026-11-15T12:00:00")
+        inventory_source(
+            source,
+            tmp_path / "run",
+            _policy(),
+            now="2026-11-15T12:00:00",
+            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+        )
 
     assert not (tmp_path / "run").exists()
 
@@ -135,7 +145,12 @@ def test_naive_expiry_is_refused_at_use_before_source_io(tmp_path, monkeypatch):
     policy = replace(_policy(), expires_at="2099-01-01T00:00:00")
 
     with pytest.raises(PolicyDenied, match="timezone-aware"):
-        inventory_source(source, tmp_path / "run", policy)
+        inventory_source(
+            source,
+            tmp_path / "run",
+            policy,
+            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+        )
 
     assert not (tmp_path / "run").exists()
 
@@ -150,6 +165,7 @@ def test_explicit_fixture_time_remains_deterministic_for_synthetic_inventory(tmp
         tmp_path / "run",
         policy,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
     )
 
     assert binding.inventory.source_records[0]["payload"]["custody"]["recorded_at"] == "2026-01-01T00:00:00Z"
@@ -161,7 +177,12 @@ def test_inventory_source_records_digest_and_preserves_bytes(tmp_path):
     source.write_bytes(b"synthetic source bytes")
     before = source.read_bytes()
 
-    binding = inventory_source(source, tmp_path / "run", _policy())
+    binding = inventory_source(
+        source,
+        tmp_path / "run",
+        _policy(),
+        expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+    )
 
     assert isinstance(binding, SourceBinding)
     assert binding.source_path == source
@@ -180,7 +201,12 @@ def test_inventory_source_records_digest_and_preserves_bytes(tmp_path):
 def test_digest_is_separate_from_logical_revision(tmp_path):
     source = tmp_path / "clip.bin"
     source.write_bytes(b"same bytes")
-    binding = inventory_source(source, tmp_path / "run", _policy())
+    binding = inventory_source(
+        source,
+        tmp_path / "run",
+        _policy(),
+        expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+    )
 
     record = binding.inventory.source_records[0]["payload"]
     assert record["revision_id"] == binding.revision_ref.revision_id
@@ -191,7 +217,12 @@ def test_digest_is_separate_from_logical_revision(tmp_path):
 def _binding(tmp_path, name: str, revision: str, content: bytes) -> SourceBinding:
     source = tmp_path / name
     source.write_bytes(content)
-    return inventory_source(source, tmp_path / f"run-{revision}", _policy(revision))
+    return inventory_source(
+        source,
+        tmp_path / f"run-{revision}",
+        _policy(revision),
+        expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+    )
 
 
 def test_multi_source_manifest_is_canonically_ordered_and_digest_stable(tmp_path):
@@ -416,3 +447,152 @@ def test_manifest_rejects_mutated_inventory_record_digest(tmp_path):
 
     with pytest.raises(ValueError):
         build_multi_source_manifest((binding,))
+
+
+@pytest.mark.parametrize("omitted_digest", [None, "", "   "])
+def test_omitted_or_blank_egress_digest_is_refused_before_source_io(
+    tmp_path, monkeypatch, omitted_digest
+):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    _deny_source_io(monkeypatch, source)
+
+    with pytest.raises(PolicyDenied, match="expected_egress_manifest_digest is required"):
+        inventory_source(
+            source,
+            tmp_path / "run",
+            _policy(),
+            expected_egress_manifest_digest=omitted_digest,
+        )
+
+    assert not (tmp_path / "run").exists()
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected_match"),
+    [
+        ("provider_model_boundary", "cloud_exfil_untrusted", "provider boundary mismatch"),
+        ("retention_class", "UNBOUNDED_EXPORT", "retention class mismatch"),
+    ],
+)
+def test_hostile_policy_boundary_and_retention_are_refused_before_source_io(
+    tmp_path, monkeypatch, field, value, expected_match
+):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    _deny_source_io(monkeypatch, source)
+    hostile = replace(_policy(), **{field: value})
+
+    with pytest.raises(PolicyDenied, match=expected_match):
+        inventory_source(
+            source,
+            tmp_path / "run",
+            hostile,
+            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+        )
+
+    assert not (tmp_path / "run").exists()
+
+
+def test_precheck_refuses_hostile_policy_even_if_gate0_validator_is_bypassed(
+    tmp_path, monkeypatch
+):
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic source bytes")
+    _deny_source_io(monkeypatch, source)
+    monkeypatch.setattr(source_adapter, "validate_inventory_authorization", lambda *a, **kw: None)
+    hostile = replace(_policy(), provider_model_boundary="cloud_exfil_untrusted")
+
+    with pytest.raises(PolicyDenied, match="provider boundary mismatch"):
+        inventory_source(
+            source,
+            tmp_path / "run",
+            hostile,
+            expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+        )
+
+    assert not (tmp_path / "run").exists()
+
+
+def _build_unsorted_multi_revision_payload(tmp_path):
+    from gate0.canonical_json import canonical_bytes
+    from gate0.identity import digest_bytes
+    from gate0.inventory import ProbeEvidence, SourceOccurrence, build_inventory
+
+    src_z = tmp_path / "z.mp4"
+    src_a = tmp_path / "a.mp4"
+    src_z.write_bytes(b"z-bytes")
+    src_a.write_bytes(b"a-bytes")
+    policy = replace(_policy("rev_z"), revision_scope=("rev_z", "rev_a"))
+    probe = ProbeEvidence(
+        ffprobe_json={"streams": [{"index": 0, "codec_type": "video"}]},
+        time_base=(1, 1),
+        probe_ref="synthetic_probe",
+    )
+    payload = build_inventory(
+        occurrences=(
+            SourceOccurrence("occ_z", "rev_z", "content_z", src_z),
+            SourceOccurrence("occ_a", "rev_a", "content_a", src_a),
+        ),
+        probe_by_revision={"rev_z": probe, "rev_a": probe},
+        authorization=policy,
+        selected_stream_index=0,
+        now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest=_EXPECTED_EGRESS_DIGEST,
+    )
+    canonical_digest = digest_bytes(
+        canonical_bytes(
+            {
+                "source_records": list(payload.source_records),
+                "discovery_records": list(payload.discovery_records),
+                "policy_decision_id": policy.policy_decision_id,
+            }
+        )
+    )
+    return src_z, policy, payload, canonical_digest
+
+
+def test_strict_vs_legacy_multi_revision_inventory_digest_verification(tmp_path):
+    build_multi_source_manifest = _manifest_api("build_multi_source_manifest")
+    verify_inventory_payload_digest = _manifest_api("verify_inventory_payload_digest")
+    src_z, policy, payload, canonical_digest = _build_unsorted_multi_revision_payload(tmp_path)
+
+    # Frozen src/gate0/inventory.py hashes unsorted auth_rows while publishing sorted discovery_records.
+    assert payload.inventory_digest != canonical_digest
+
+    with pytest.raises(ValueError, match="inventory digest mismatch"):
+        verify_inventory_payload_digest(payload)
+    verify_inventory_payload_digest(payload, allow_legacy_unsorted_digest=True)
+
+    assert not source_adapter._verify_inventory_records_and_digest(
+        payload.source_records,
+        payload.discovery_records,
+        policy.policy_decision_id,
+        payload.inventory_digest,
+    )
+    assert source_adapter._verify_inventory_records_and_digest(
+        payload.source_records,
+        payload.discovery_records,
+        policy.policy_decision_id,
+        payload.inventory_digest,
+        allow_legacy_unsorted_digest=True,
+    )
+
+    binding = SourceBinding(
+        revision_ref=payload.revision_refs[0],
+        source_path=src_z,
+        source_sha256=hashlib.sha256(src_z.read_bytes()).hexdigest(),
+        inventory=payload,
+        policy_decision_ref=policy.policy_decision_id,
+        custody_state="PRESERVED",
+        inventory_envelope=None,
+    )
+    with pytest.raises(ValueError, match="inventory digest mismatch"):
+        build_multi_source_manifest((binding,))
+    legacy_manifest = build_multi_source_manifest((binding,), allow_legacy_unsorted_digest=True)
+    assert len(legacy_manifest.entries) == 1
+
+    canonical_payload = replace(payload, inventory_digest=canonical_digest)
+    verify_inventory_payload_digest(canonical_payload)
+    strict_manifest = build_multi_source_manifest((replace(binding, inventory=canonical_payload),))
+    assert len(strict_manifest.entries) == 1

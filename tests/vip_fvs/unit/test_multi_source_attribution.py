@@ -236,6 +236,7 @@ def test_manifest_v1_exactness_and_v1_1_additive_and_inventory_recovery(tmp_path
         content_id="cnt_1",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     b2 = source_adapter.inventory_source(
         p2,
@@ -246,6 +247,7 @@ def test_manifest_v1_exactness_and_v1_1_additive_and_inventory_recovery(tmp_path
         content_id="cnt_1",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
 
     # Default build_multi_source_manifest emits exact 11-field v1 manifest.
@@ -336,7 +338,12 @@ def test_source_adapter_and_index_link_hardlink_and_containment_guards(tmp_path:
     os.link(src, hl)
     with pytest.raises(ValueError, match="HARDLINK|LINK"):
         source_adapter.inventory_source(
-            src, tmp_path / "inv_hl", _policy(("rev_hl",)), occurrence_id="occ_hl", revision_id="rev_hl"
+            src,
+            tmp_path / "inv_hl",
+            _policy(("rev_hl",)),
+            occurrence_id="occ_hl",
+            revision_id="rev_hl",
+            expected_egress_manifest_digest="a" * 64,
         )
     hl.unlink()
 
@@ -345,11 +352,21 @@ def test_source_adapter_and_index_link_hardlink_and_containment_guards(tmp_path:
     sym.symlink_to(src)
     with pytest.raises(ValueError, match="SYMLINK|LINK"):
         source_adapter.inventory_source(
-            sym, tmp_path / "inv_sym", _policy(("rev_sym",)), occurrence_id="occ_sym", revision_id="rev_sym"
+            sym,
+            tmp_path / "inv_sym",
+            _policy(("rev_sym",)),
+            occurrence_id="occ_sym",
+            revision_id="rev_sym",
+            expected_egress_manifest_digest="a" * 64,
         )
 
     binding = source_adapter.inventory_source(
-        src, tmp_path / "inv", _policy(("rev_1",)), occurrence_id="occ_1", revision_id="rev_1"
+        src,
+        tmp_path / "inv",
+        _policy(("rev_1",)),
+        occurrence_id="occ_1",
+        revision_id="rev_1",
+        expected_egress_manifest_digest="a" * 64,
     )
     manifest = source_adapter.build_multi_source_manifest((binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA)
 
@@ -395,16 +412,19 @@ def test_retrieve_multi_source_6way_attribution_and_fake_engine_seams(tmp_path: 
         p_a, tmp_path / "inv_a", _policy(("rev_a",), decision_id="pol_a"),
         occurrence_id="occ_a", revision_id="rev_a", content_id="cnt_ab",
         selected_stream_index=0, now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     b_b = source_adapter.inventory_source(
         p_b, tmp_path / "inv_b", _policy(("rev_b",), decision_id="pol_b"),
         occurrence_id="occ_b", revision_id="rev_b", content_id="cnt_ab",
         selected_stream_index=0, now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     b_c = source_adapter.inventory_source(
         p_c, tmp_path / "inv_c", _policy(("rev_c",), decision_id="pol_c"),
         occurrence_id="occ_c", revision_id="rev_c", content_id="cnt_c",
         selected_stream_index=0, now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
 
     m_v1 = source_adapter.build_multi_source_manifest((b_a, b_b, b_c))
@@ -518,6 +538,7 @@ def test_retrieve_multi_source_6way_attribution_and_fake_engine_seams(tmp_path: 
         p_b, tmp_path / "inv_b_s1", _policy(("rev_b",), decision_id="pol_bs1"),
         occurrence_id="occ_b", revision_id="rev_b", content_id="cnt_ab",
         selected_stream_index=0, now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     entry_a = m_v1_1.entries[0]
     entry_b_conflict = replace(m_v1_1.entries[1], selected_stream_index=1)
@@ -587,6 +608,7 @@ def test_index_multi_source_manifest_refuses_symlinked_index_root_before_any_wri
         occurrence_id="occ_1",
         revision_id="rev_1",
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     manifest = source_adapter.build_multi_source_manifest(
         (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
@@ -689,6 +711,7 @@ def test_source_adapter_refuses_symlinked_ancestors_and_supports_relative_allowe
         occurrence_id="occ_1",
         revision_id="rev_1",
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     manifest = source_adapter.build_multi_source_manifest(
         (binding,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA
@@ -767,6 +790,7 @@ def test_source_manifest_recovery_propagates_link_hardlink_and_escape_errors(
         revision_id="rev_1",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     m_v1 = source_adapter.build_multi_source_manifest((b1,))
     real_sm = tmp_path / "inv1" / "source_manifest.json"
@@ -849,6 +873,7 @@ def _make_single_source_attestation_fixture(tmp_path: Path):
         revision_id="rev_1",
         selected_stream_index=0,
         now="2026-01-01T00:00:00Z",
+        expected_egress_manifest_digest="a" * 64,
     )
     m_v1_1 = source_adapter.build_multi_source_manifest(
         (b1,), schema_version=MULTI_SOURCE_MANIFEST_V1_1_SCHEMA

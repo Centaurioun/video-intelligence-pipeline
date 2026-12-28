@@ -840,6 +840,7 @@ def run_generated_reels_journey(
                 scenario=spec.fixture_id,
             )
 
+            expected_egress = "a" * 64
             policy = PolicyDecision(
                 policy_decision_id=f"pol_{spec.revision_id}",
                 revision_scope=(spec.revision_id,),
@@ -850,7 +851,7 @@ def run_generated_reels_journey(
                 retention_class="SOURCE_REFERENCE",
                 expires_at="2099-01-01T00:00:00Z",
                 revocation_ref=None,
-                egress_manifest_digest="a" * 64,
+                egress_manifest_digest=expected_egress,
                 decision="ALLOW",
                 effective_at_use=True,
             )
@@ -863,6 +864,7 @@ def run_generated_reels_journey(
                 content_id=spec.content_id,
                 selected_stream_index=0,
                 now=_POLICY_TIMESTAMP,
+                expected_egress_manifest_digest=expected_egress,
             )
             bindings.append(binding)
             occ_provenance_rows.append(

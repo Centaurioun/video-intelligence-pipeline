@@ -32,6 +32,14 @@ from gate0.inventory import (
 )
 from gate0.policy import PolicyDecision, PolicyDenied, resolve_policy_use_time
 from gate0.stages.inventory import inventory
+from ._inventory_boundary import (
+    EXPECTED_PROVIDER_MODEL_BOUNDARY,
+    EXPECTED_RETENTION_CLASS,
+    InventoryDigestInput,
+    precheck_discovery_policy_boundary,
+    verify_inventory_digest_input,
+    verify_inventory_payload_digest,
+)
 from .real_source_probe import ProbeFailure, probe_real_source
 from .reels_contracts import (
     MULTI_SOURCE_MANIFEST_V1_1_SCHEMA,
@@ -610,7 +618,10 @@ def _canonical_manifest_bytes(document: dict[str, Any]) -> bytes:
 
 
 def build_multi_source_manifest(
-    bindings: Any, *, schema_version: str = _MULTI_SOURCE_SCHEMA
+    bindings: Any,
+    *,
+    schema_version: str = _MULTI_SOURCE_SCHEMA,
+    allow_legacy_unsorted_digest: bool = False,
 ) -> MultiSourceManifest:
     """Build a snapshot from exact Gate-0 SourceBinding values without source I/O."""
     if schema_version not in _VALID_MANIFEST_SCHEMAS:
@@ -637,44 +648,10 @@ def build_multi_source_manifest(
         policy_ref = inventory_payload.policy_decision.policy_decision_id
         if policy_ref != binding.policy_decision_ref:
             raise ValueError("policy decision reference disagrees with inventory")
-        inventory_records = (*inventory_payload.source_records, *inventory_payload.discovery_records)
-        for row in inventory_records:
-            if not isinstance(row, dict):
-                raise ValueError("inventory record has an invalid type")
-            try:
-                expected_record_digest = record_digest(row)
-            except (TypeError, ValueError) as exc:
-                raise ValueError("inventory record envelope is invalid") from exc
-            if row.get("record_digest") != expected_record_digest:
-                raise ValueError("inventory record digest mismatch")
-        inventory_body = {
-            "source_records": list(inventory_payload.source_records),
-            "discovery_records": list(inventory_payload.discovery_records),
-            "policy_decision_id": policy_ref,
-        }
-        expected_inventory_digest = digest_bytes(canonical_bytes(inventory_body))
-        if inventory_payload.inventory_digest != expected_inventory_digest:
-            # Multi-occurrence Gate-0 inventories sort discovery_records by record_id while
-            # hashing discovery rows in source_records order.
-            auth_by_id = {
-                row.get("payload", {}).get("discovery_authorization_id"): row
-                for row in inventory_payload.discovery_records
-                if isinstance(row, dict) and isinstance(row.get("payload"), dict)
-            }
-            ordered_auth = [
-                auth_by_id.get(row.get("payload", {}).get("discovery_authorization_id"))
-                for row in inventory_payload.source_records
-                if isinstance(row, dict) and isinstance(row.get("payload"), dict)
-            ]
-            alt_digest = digest_bytes(
-                canonical_bytes({
-                    "source_records": list(inventory_payload.source_records),
-                    "discovery_records": ordered_auth,
-                    "policy_decision_id": policy_ref,
-                })
-            )
-            if any(item is None for item in ordered_auth) or inventory_payload.inventory_digest != alt_digest:
-                raise ValueError("inventory digest mismatch")
+        verify_inventory_payload_digest(
+            inventory_payload,
+            allow_legacy_unsorted_digest=allow_legacy_unsorted_digest,
+        )
         records = [
             row.get("payload") for row in inventory_payload.source_records
             if isinstance(row, dict) and isinstance(row.get("payload"), dict)
@@ -912,41 +889,19 @@ def _verify_inventory_records_and_digest(
     discovery_records: Sequence[Any],
     policy_decision_id: str,
     expected_inventory_digest: str,
+    *,
+    allow_legacy_unsorted_digest: bool = False,
 ) -> bool:
-    for row in (*source_records, *discovery_records):
-        if not isinstance(row, dict):
-            return False
-        try:
-            if row.get("record_digest") != record_digest(row):
-                return False
-        except (TypeError, ValueError):
-            return False
-    direct_body = {
-        "source_records": list(source_records),
-        "discovery_records": list(discovery_records),
-        "policy_decision_id": policy_decision_id,
-    }
-    if digest_bytes(canonical_bytes(direct_body)) == expected_inventory_digest:
-        return True
-    auth_by_id = {
-        row.get("payload", {}).get("discovery_authorization_id"): row
-        for row in discovery_records
-        if isinstance(row, dict) and isinstance(row.get("payload"), dict)
-    }
-    ordered_auth = [
-        auth_by_id.get(row.get("payload", {}).get("discovery_authorization_id"))
-        for row in source_records
-        if isinstance(row, dict) and isinstance(row.get("payload"), dict)
-    ]
-    if ordered_auth and not any(item is None for item in ordered_auth):
-        alt_body = {
-            "source_records": list(source_records),
-            "discovery_records": ordered_auth,
-            "policy_decision_id": policy_decision_id,
-        }
-        if digest_bytes(canonical_bytes(alt_body)) == expected_inventory_digest:
-            return True
-    return False
+    digest_input = InventoryDigestInput(
+        source_records=source_records,
+        discovery_records=discovery_records,
+        policy_decision_id=policy_decision_id,
+        inventory_digest=expected_inventory_digest,
+    )
+    return verify_inventory_digest_input(
+        digest_input,
+        allow_legacy_unsorted_digest=allow_legacy_unsorted_digest,
+    )
 
 
 def _extract_verified_occurrence_id(
@@ -1015,6 +970,7 @@ def recover_occurrence_id_from_inventory_payload(
         payload.discovery_records,
         entry.policy_decision_ref,
         entry.inventory_digest,
+        allow_legacy_unsorted_digest=True,
     ):
         raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
     if entry.inventory_payload_digest is not None:
@@ -1128,6 +1084,7 @@ def recover_occurrence_id_from_source_manifest(
             discovery_records,
             entry.policy_decision_ref,
             entry.inventory_digest,
+            allow_legacy_unsorted_digest=True,
         ):
             raise ValueError(OCCURRENCE_IDENTITY_UNPROVEN_IN_V1_MANIFEST)
         has_inventory_binding = True
@@ -1264,9 +1221,20 @@ def inventory_source(
 
     The source is opened only for hashing and Gate-0 inventory.  No copy,
     rewrite, canonicalization, or deletion is performed on the source path.
+
+    Callers must explicitly pass a non-empty ``expected_egress_manifest_digest``;
+    omitted or mismatched digests and hostile policy boundaries fail closed with
+    ``PolicyDenied`` before any source bytes are read.
+
+    Open Gate-0 freeze dependency (Finding OT-2026-014): ``src/gate0/inventory.py``,
+    ``src/gate0/stages/inventory.py``, and ``src/gate0/execution.py`` remain
+    frozen under ``EXPECTED_GATE0_TREE_HASH``.  Direct Gate-0 callers are not
+    protected by this ``vip_fvs`` wrapper.
     """
-    if not isinstance(policy, PolicyDecision):
-        raise PolicyDenied("missing discovery policy")
+    pinned_egress = precheck_discovery_policy_boundary(
+        policy,
+        expected_egress_manifest_digest,
+    )
     now = resolve_policy_use_time(now)
     path = Path(source_path)
 
@@ -1283,9 +1251,9 @@ def inventory_source(
         (revision_id,),
         policy,
         now=now,
-        expected_egress_manifest_digest=expected_egress_manifest_digest,
-        provider_model_boundary="local_only",
-        retention_class="SOURCE_REFERENCE",
+        expected_egress_manifest_digest=pinned_egress,
+        provider_model_boundary=EXPECTED_PROVIDER_MODEL_BOUNDARY,
+        retention_class=EXPECTED_RETENTION_CLASS,
     )
 
     source_sha256, pre_identity = _stream_source_sha256_nofollow(path)
@@ -1300,6 +1268,7 @@ def inventory_source(
     content_id = content_id or opaque_id("content", {"path": str(path), "digest": source_sha256})
     occurrence_id = occurrence_id or opaque_id("occurrence", {"revision": revision_id, "path": str(path)})
     occurrence = SourceOccurrence(occurrence_id, revision_id, content_id, path)
+    precheck_discovery_policy_boundary(policy, pinned_egress)
     payload = inventory(
         occurrences=(occurrence,),
         probe_by_revision={revision_id: _synthetic_probe()},
@@ -1307,8 +1276,9 @@ def inventory_source(
         output_root=run_path,
         selected_stream_index=selected_stream_index,
         now=now,
-        expected_egress_manifest_digest=expected_egress_manifest_digest,
+        expected_egress_manifest_digest=pinned_egress,
     ).payload
+    verify_inventory_payload_digest(payload, allow_legacy_unsorted_digest=False)
     post_sha256, post_identity = _stream_source_sha256_nofollow(path)
     if post_sha256 != source_sha256 or post_identity != pre_identity:
         raise ValueError("SOURCE_MUTATED_DURING_INVENTORY")

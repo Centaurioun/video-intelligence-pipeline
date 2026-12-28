@@ -411,10 +411,17 @@ class SyntheticVerticalSliceServices:
         from gate0.policy import PolicyDecision
         from vip_fvs.source_adapter import inventory_source
         revision_id = descriptor["fixture_id"]
+        expected_egress = "0" * 64
         policy = PolicyDecision(opaque_id("policy", {"revision": revision_id}), (revision_id,), "DISCOVER",
                                 "SYNTHETIC", ("source_manifest", "discovery_authorization"), "local_only", "SOURCE_REFERENCE",
-                                "2099-01-01T00:00:00Z", None, "0" * 64, "ALLOW", True)
-        binding = inventory_source(source, root / "inventory", policy, revision_id=revision_id)
+                                "2099-01-01T00:00:00Z", None, expected_egress, "ALLOW", True)
+        binding = inventory_source(
+            source,
+            root / "inventory",
+            policy,
+            revision_id=revision_id,
+            expected_egress_manifest_digest=expected_egress,
+        )
         source_stage = {"source_sha256": binding.source_sha256, "source_sha256_before": source_digest,
                         "source_sha256_after": source_digest, "custody_state": "PRESERVED",
                         "revision_id": binding.revision_id, "source_path": str(source),
