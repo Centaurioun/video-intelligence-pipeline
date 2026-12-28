@@ -675,15 +675,6 @@ struct PersonalLibraryManagementView: View {
                             )
                         }
                     }
-                    if destination == .index || destination == .library || destination == .discover {
-                        Text(detail.summary).font(.callout)
-                        if ManagedLibraryReply.showsIndexProgress(detail.state),
-                           let total = detail.total, total > 0 {
-                            ProgressView(value: Double(detail.completed ?? 0), total: Double(total)) {
-                                Text("\(detail.completed ?? 0) of \(total) windows")
-                            }
-                        }
-                    }
                     if destination == .discover,
                        PersonalLibraryRelinkPolicy.shouldShowDiscoverInlineRelink(
                            detail: detail,
@@ -806,6 +797,24 @@ struct PersonalLibraryManagementView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            if destination == .index || destination == .library || destination == .discover,
+               let detail = libraryModel.detail, detail.library_id == libraryModel.selection {
+                Divider()
+                HStack(spacing: 16) {
+                    Text(detail.summary).font(.callout).foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    if ManagedLibraryReply.showsIndexProgress(detail.state),
+                       let total = detail.total, total > 0 {
+                        ProgressView(value: Double(detail.completed ?? 0), total: Double(total)) {
+                            Text("\(detail.completed ?? 0) of \(total) windows").font(.caption)
+                        }
+                        .frame(maxWidth: 240)
+                    }
+                }
+                .padding(.horizontal, 24)
+                .frame(minHeight: 54)
+                .background(Color(nsColor: .controlBackgroundColor))
+            }
         }
         .frame(minWidth: WorkspacePresentation.minimumWindowWidth,
                minHeight: WorkspacePresentation.minimumWindowHeight)
