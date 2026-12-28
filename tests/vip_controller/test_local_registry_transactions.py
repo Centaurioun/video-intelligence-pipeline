@@ -1,6 +1,8 @@
 """Characterization tests for Registry transaction and worktree methods."""
 
+import sqlite3
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -372,3 +374,202 @@ def test_reconcile_observations_rolls_back_on_base_exception(tmp_path: Path, mon
 
     assert _count_rows(registry, "threads") == 0
     assert _count_rows(registry, "events") == 0
+
+
+def _create_legacy_controller_registry(tmp_path: Path) -> Registry:
+    path = tmp_path / "legacy-registry.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.executescript("""
+            CREATE TABLE repositories(repo_id TEXT PRIMARY KEY, git_common_dir TEXT NOT NULL,
+                origin_url TEXT NOT NULL, canonical_admin_checkout TEXT NOT NULL, observed_at TEXT NOT NULL);
+            CREATE TABLE events(event_id TEXT PRIMARY KEY, event_type TEXT NOT NULL, object_type TEXT NOT NULL,
+                object_key TEXT NOT NULL, observed_utc TEXT NOT NULL, recorder TEXT NOT NULL,
+                evidence_kind TEXT NOT NULL, details_json TEXT NOT NULL);
+            CREATE TABLE controllers(controller_id TEXT PRIMARY KEY, role TEXT NOT NULL, status TEXT NOT NULL,
+                started_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, run_id TEXT NOT NULL);
+            CREATE TABLE tasks(task_id TEXT PRIMARY KEY, controller_id TEXT NOT NULL, worker_thread_key TEXT,
+                worktree_id TEXT, owned_paths_fingerprint TEXT NOT NULL, status TEXT NOT NULL,
+                candidate_sha TEXT, pr_url TEXT, last_observed_at TEXT NOT NULL);
+            CREATE TABLE admin_leases(lease_id TEXT PRIMARY KEY, resource TEXT NOT NULL, owner_id TEXT NOT NULL,
+                acquired_utc TEXT NOT NULL, expires_utc TEXT NOT NULL, fencing_token INTEGER NOT NULL);
+            CREATE TABLE threads(thread_key TEXT PRIMARY KEY, native_thread_id TEXT UNIQUE,
+                provisional_client_key TEXT, parent_thread_key TEXT, controller_id TEXT NOT NULL,
+                actual_title TEXT, project_id TEXT, host_kind TEXT, worktree_id TEXT,
+                activity_state TEXT NOT NULL, archive_state TEXT NOT NULL, archive_evidence TEXT,
+                last_observed_at TEXT NOT NULL);
+            CREATE TABLE worktrees(worktree_id TEXT PRIMARY KEY, repo_id TEXT NOT NULL,
+                absolute_canonical_path TEXT NOT NULL UNIQUE, git_common_dir TEXT NOT NULL,
+                branch_ref TEXT, base_sha TEXT, head_sha TEXT NOT NULL, kind TEXT NOT NULL,
+                status TEXT NOT NULL, creation_run_id TEXT NOT NULL, disposable_registered INTEGER NOT NULL DEFAULT 0,
+                retention_reason TEXT, bytes_allocated INTEGER, last_observed_at TEXT NOT NULL);
+            PRAGMA user_version=1;
+        """)
+    registry = open_registry(path)
+    common = tmp_path / "repo" / ".git"
+    common.mkdir(parents=True, exist_ok=True)
+    registry.bind_repository("repo-1", common, "origin", common.parent)
+    return registry
+
+
+def test_bind_native_thread_duplicate_native_id_rolls_back_atomically(tmp_path: Path) -> None:
+    registry, _ = _open_bound_registry(tmp_path)
+    registry.bind_native_thread("thread-1", "native-1", "First", "codex", "inventory", observed_utc=OBSERVED_UTC)
+    before_events = _count_rows(registry, "events")
+
+    with pytest.raises(ValueError, match="native thread id already bound"):
+        registry.bind_native_thread("thread-2", "native-1", "Second", "codex", "inventory", observed_utc=OBSERVED_UTC_LATER)
+
+    assert _count_rows(registry, "events") == before_events
+    assert _count_rows(registry, "threads") == 1
+
+
+def test_bind_native_thread_replacement_rejection_rolls_back_atomically(tmp_path: Path) -> None:
+    registry, _ = _open_bound_registry(tmp_path)
+    registry.bind_native_thread("thread-1", "native-1", "First", "codex", "inventory", observed_utc=OBSERVED_UTC)
+    before_events = _count_rows(registry, "events")
+
+    with pytest.raises(ValueError, match="native thread id cannot be replaced"):
+        registry.bind_native_thread("thread-1", "native-2", "Updated", "codex", "inventory", observed_utc=OBSERVED_UTC_LATER)
+
+    assert _count_rows(registry, "events") == before_events
+    with registry._connect() as db:
+        row = db.execute("SELECT native_thread_id, actual_title FROM threads WHERE thread_key='thread-1'").fetchone()
+    assert tuple(row) == ("native-1", "First")
+
+
+def test_bind_native_thread_rolls_back_on_base_exception(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    registry, _ = _open_bound_registry(tmp_path)
+
+    def _interrupt_upsert(db, values):
+        raise KeyboardInterrupt("simulated interrupt during upsert")
+
+    monkeypatch.setattr(registry, "_upsert_thread", _interrupt_upsert)
+
+    with pytest.raises(KeyboardInterrupt, match="simulated interrupt during upsert"):
+        registry.bind_native_thread("thread-1", "native-1", "Title", "codex", "inventory", observed_utc=OBSERVED_UTC)
+
+    assert _count_rows(registry, "events") == 0
+    assert _count_rows(registry, "threads") == 0
+
+
+def test_bind_native_thread_rebind_preserves_activity_and_archive_states(tmp_path: Path) -> None:
+    registry, _ = _open_bound_registry(tmp_path)
+    registry.bind_native_thread("thread-1", "native-1", "Before", "codex", "inventory", observed_utc=OBSERVED_UTC)
+    registry.observe_thread_activity("thread-1", "active", "inventory", observed_utc=OBSERVED_UTC)
+    registry.observe_archive("thread-1", "inventory", "ARCHIVED", observed_utc=OBSERVED_UTC)
+
+    registry.bind_native_thread("thread-1", "native-1", "After", "codex", "inventory", observed_utc=OBSERVED_UTC_LATER)
+
+    with registry._connect() as db:
+        row = db.execute(
+            "SELECT actual_title, activity_state, archive_state FROM threads WHERE thread_key='thread-1'"
+        ).fetchone()
+    assert tuple(row) == ("After", "active", "ARCHIVED")
+
+
+def test_upsert_thread_requires_exactly_one_active_controller_and_rolls_back(tmp_path: Path) -> None:
+    registry = _create_legacy_controller_registry(tmp_path)
+
+    with pytest.raises(ValueError, match="exactly one active H0 controller"):
+        registry.bind_native_thread("thread-1", "native-1", "Title", "codex", "inventory", observed_utc=OBSERVED_UTC)
+    assert _count_rows(registry, "events") == 0
+    assert _count_rows(registry, "threads") == 0
+
+    with registry._connect() as db:
+        db.execute("INSERT INTO controllers VALUES('h0-1','H0','ACTIVE','t1','t1','run-1')")
+        db.execute("INSERT INTO controllers VALUES('h0-2','H0','ACTIVE','t2','t2','run-2')")
+    with pytest.raises(ValueError, match="exactly one active H0 controller"):
+        registry.bind_native_thread("thread-1", "native-1", "Title", "codex", "inventory", observed_utc=OBSERVED_UTC)
+    assert _count_rows(registry, "events") == 0
+    assert _count_rows(registry, "threads") == 0
+
+    with registry._connect() as db:
+        db.execute("UPDATE controllers SET status='STOPPED' WHERE controller_id='h0-2'")
+    registry.bind_native_thread("thread-1", "native-1", "Title", "codex", "inventory", observed_utc=OBSERVED_UTC)
+    with registry._connect() as db:
+        row = db.execute("SELECT controller_id FROM threads WHERE thread_key='thread-1'").fetchone()
+    assert tuple(row) == ("h0-1",)
+
+
+def test_record_thread_create_response_duplicate_provisional_key_rolls_back(tmp_path: Path) -> None:
+    registry, _ = _open_bound_registry(tmp_path)
+    registry.record_thread_create_response("task-1", "client-1", "codex", observed_utc=OBSERVED_UTC)
+    before_events = _count_rows(registry, "events")
+
+    with pytest.raises(ValueError, match="provisional client id already bound"):
+        registry.record_thread_create_response("task-2", "client-1", "codex", observed_utc=OBSERVED_UTC_LATER)
+
+    assert _count_rows(registry, "events") == before_events
+    assert _count_rows(registry, "threads") == 1
+
+
+def test_admin_lease_rejects_stale_owner_and_advances_fencing_token(tmp_path: Path) -> None:
+    registry, _ = _open_bound_registry(tmp_path)
+    token1 = registry.acquire_admin_lease(
+        "worktree-cleanup", "owner-1", "2026-11-17T10:00:00Z", "2026-11-17T10:05:00Z",
+    )
+    assert token1 == 1
+
+    with pytest.raises(RuntimeError, match="leased by another owner"):
+        registry.acquire_admin_lease(
+            "worktree-cleanup", "owner-2", "2026-11-17T10:04:59Z", "2026-11-17T10:10:00Z",
+        )
+
+    token2 = registry.acquire_admin_lease(
+        "worktree-cleanup", "owner-2", "2026-11-17T10:05:00Z", "2026-11-17T10:10:00Z",
+    )
+    assert token2 == 2
+    assert registry.release_admin_lease("worktree-cleanup", "owner-1", token1) is False
+    assert registry.release_admin_lease("worktree-cleanup", "owner-2", token1) is False
+    assert registry.release_admin_lease("worktree-cleanup", "owner-2", token2) is True
+
+
+def test_bind_native_thread_respects_begin_immediate_lock_serialization(tmp_path: Path) -> None:
+    registry, _ = _open_bound_registry(tmp_path)
+    contended = open_registry(registry.path, timeout_seconds=0.05)
+    contended.source_binding = "repo-1"
+
+    locker = sqlite3.connect(registry.path, isolation_level=None)
+    try:
+        locker.execute("BEGIN IMMEDIATE")
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            contended.bind_native_thread("thread-locked", "native-locked", "Locked", "codex", "inventory", observed_utc=OBSERVED_UTC)
+    finally:
+        locker.execute("ROLLBACK")
+        locker.close()
+
+    assert _count_rows(registry, "events") == 0
+    assert _count_rows(registry, "threads") == 0
+
+    contended.bind_native_thread("thread-locked", "native-locked", "Locked", "codex", "inventory", observed_utc=OBSERVED_UTC)
+    assert _count_rows(registry, "events") == 1
+    assert _count_rows(registry, "threads") == 1
+
+
+def _concurrent_bind_worker(path: Path, index: int, barrier: threading.Barrier, errors: list[Exception]) -> None:
+    writer = open_registry(path, timeout_seconds=5.0)
+    writer.source_binding = "repo-1"
+    try:
+        barrier.wait(timeout=5.0)
+        writer.bind_native_thread(
+            f"thread-{index}", f"native-{index}", f"Title {index}", "codex", "inventory",
+            observed_utc=OBSERVED_UTC,
+        )
+    except (sqlite3.Error, ValueError, RuntimeError, threading.BrokenBarrierError) as exc:
+        errors.append(exc)
+
+
+def test_concurrent_bind_native_thread_writers_serialize_cleanly(tmp_path: Path) -> None:
+    registry, _ = _open_bound_registry(tmp_path)
+    barrier = threading.Barrier(2)
+    errors: list[Exception] = []
+    first = threading.Thread(target=_concurrent_bind_worker, args=(registry.path, 0, barrier, errors))
+    second = threading.Thread(target=_concurrent_bind_worker, args=(registry.path, 1, barrier, errors))
+    first.start()
+    second.start()
+    first.join(timeout=10.0)
+    second.join(timeout=10.0)
+
+    assert errors == []
+    assert _count_rows(registry, "threads") == 2
+    assert _count_rows(registry, "events") == 2

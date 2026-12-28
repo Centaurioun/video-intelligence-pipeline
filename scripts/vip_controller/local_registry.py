@@ -60,6 +60,120 @@ class _ObservedWorktreeWrite:
     observed_utc: str
 
 
+@dataclass(frozen=True)
+class _ThreadBindingSpec:
+    thread_key: str
+    native_id: str | None
+    title: str | None
+    host: str | None
+    observed_source: str
+    observed_utc: str
+
+
+def _validate_native_thread_binding(thread_key: str, native_id: str | None,
+                                    observed_source: str) -> None:
+    if not thread_key or not observed_source:
+        raise ValueError("observed thread binding is incomplete")
+    if native_id is not None and not native_id.strip():
+        raise ValueError("observed thread binding is incomplete")
+
+
+def _build_thread_binding_details(spec: _ThreadBindingSpec) -> dict[str, Any]:
+    details: dict[str, Any] = {
+        "native_thread_id": spec.native_id,
+        "observed_source": spec.observed_source,
+    }
+    if spec.title is not None:
+        details["title"] = spec.title
+    if spec.host is not None:
+        details["host"] = spec.host
+    return details
+
+
+def _build_thread_binding_values(spec: _ThreadBindingSpec) -> dict[str, Any]:
+    values: dict[str, Any] = {
+        "thread_key": spec.thread_key,
+        "native_thread_id": spec.native_id,
+        "last_observed_at": spec.observed_utc,
+    }
+    if spec.title is not None:
+        values["actual_title"] = spec.title
+    if spec.host is not None:
+        values["host_kind"] = spec.host
+    return values
+
+
+def _resolve_active_controller_id(db: sqlite3.Connection) -> str:
+    active = db.execute(
+        "SELECT controller_id FROM controllers WHERE status='ACTIVE' ORDER BY started_at DESC"
+    ).fetchall()
+    if len(active) != 1:
+        raise ValueError("exactly one active H0 controller is required to record a thread")
+    return active[0][0]
+
+
+def _column_requires_explicit_value(column: sqlite3.Row) -> bool:
+    if not column[3] or column[5]:
+        return False
+    return column[4] is None
+
+
+def _filter_row_columns(columns: dict[str, sqlite3.Row], values: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in values.items() if key in columns}
+
+
+def _require_observed_columns(columns: dict[str, sqlite3.Row], values: dict[str, Any],
+                              entity_label: str) -> None:
+    for name, column in columns.items():
+        if _column_requires_explicit_value(column) and name not in values:
+            raise ValueError(f"required {entity_label} field {name} is not observed")
+
+
+def _should_update_thread_column(name: str, supplied: set[str]) -> bool:
+    if name == "thread_key":
+        return False
+    return name in supplied or name not in {"activity_state", "archive_state"}
+
+
+def _build_upsert_sql(table: str, key_column: str, names: list[str], updates: list[str]) -> str:
+    placeholders = ",".join(["?"] * len(names))
+    sql = f"INSERT INTO {table}({','.join(names)}) VALUES({placeholders})"
+    if not updates:
+        return sql
+    assignments = ",".join(f"{name}=excluded.{name}" for name in updates)
+    return f"{sql} ON CONFLICT({key_column}) DO UPDATE SET {assignments}"
+
+
+def _assert_native_thread_not_replaced(db: sqlite3.Connection, thread_key: str,
+                                       native_id: str | None) -> None:
+    prior = db.execute("SELECT native_thread_id FROM threads WHERE thread_key=?",
+                       (thread_key,)).fetchone()
+    if prior is None:
+        return
+    existing_id = prior["native_thread_id"]
+    if existing_id is not None and native_id not in (None, existing_id):
+        raise ValueError("native thread id cannot be replaced")
+
+
+def _validate_admin_lease_request(resource: str, owner_id: str, acquired_utc: str,
+                                  expires_utc: str) -> None:
+    if not resource or not owner_id:
+        raise ValueError("admin lease is invalid")
+    if not acquired_utc or expires_utc <= acquired_utc:
+        raise ValueError("admin lease is invalid")
+
+
+def _resolve_admin_lease_token(db: sqlite3.Connection, resource: str, owner_id: str,
+                               acquired_utc: str) -> int:
+    prior = db.execute("SELECT owner_id,expires_utc,fencing_token FROM admin_leases WHERE resource=?",
+                       (resource,)).fetchone()
+    if prior is None:
+        return 1
+    if prior["expires_utc"] > acquired_utc and prior["owner_id"] != owner_id:
+        raise RuntimeError("admin resource is leased by another owner")
+    return prior["fencing_token"] + 1
+
+
 def _worktree_id(repo_id: str, common: Path, canonical: Path) -> str:
     digest = hashlib.sha256(f"{repo_id}\0{common}\0{canonical}".encode()).hexdigest()
     return f"worktree-{digest}"
@@ -263,38 +377,44 @@ class Registry:
     def _upsert_thread(self, db: sqlite3.Connection, values: dict[str, Any]) -> None:
         supplied = set(values)
         columns = self._table_columns(db, "threads")
-        if "controller_id" in columns and "controller_id" not in values:
-            active = db.execute("SELECT controller_id FROM controllers WHERE status='ACTIVE' ORDER BY started_at DESC").fetchall()
-            if len(active) != 1:
-                raise ValueError("exactly one active H0 controller is required to record a thread")
-            values["controller_id"] = active[0][0]
-        values.setdefault("activity_state", "UNKNOWN")
-        values.setdefault("archive_state", "UNKNOWN")
-        values = {key: value for key, value in values.items() if key in columns}
-        for name, column in columns.items():
-            if column[3] and column[4] is None and name not in values and not column[5]:
-                raise ValueError(f"required thread field {name} is not observed")
-        names = list(values)
-        updates = [name for name in names if name != "thread_key" and
-                   (name in supplied or name not in {"activity_state", "archive_state"})]
-        sql = f"INSERT INTO threads({','.join(names)}) VALUES({','.join('?' for _ in names)})"
-        if updates:
-            sql += " ON CONFLICT(thread_key) DO UPDATE SET " + ",".join(f"{name}=excluded.{name}" for name in updates)
-        db.execute(sql, tuple(values[name] for name in names))
+        row_values = dict(values)
+        if "controller_id" in columns and "controller_id" not in row_values:
+            row_values["controller_id"] = _resolve_active_controller_id(db)
+        row_values.setdefault("activity_state", "UNKNOWN")
+        row_values.setdefault("archive_state", "UNKNOWN")
+        filtered = _filter_row_columns(columns, row_values)
+        _require_observed_columns(columns, filtered, "thread")
+        names = list(filtered)
+        updates = [name for name in names if _should_update_thread_column(name, supplied)]
+        sql = _build_upsert_sql("threads", "thread_key", names, updates)
+        db.execute(sql, tuple(filtered.values()))
 
     @staticmethod
     def _upsert_worktree(db: sqlite3.Connection, values: dict[str, Any]) -> None:
-        columns = {row[1]: row for row in db.execute("PRAGMA table_info(worktrees)")}
-        values = {key: value for key, value in values.items() if key in columns}
-        for name, column in columns.items():
-            if column[3] and column[4] is None and name not in values and not column[5]:
-                raise ValueError(f"required worktree field {name} is not observed")
-        names = list(values)
+        columns = Registry._table_columns(db, "worktrees")
+        filtered = _filter_row_columns(columns, values)
+        _require_observed_columns(columns, filtered, "worktree")
+        names = list(filtered)
         updates = [name for name in names if name != "worktree_id"]
-        sql = f"INSERT INTO worktrees({','.join(names)}) VALUES({','.join('?' for _ in names)})"
-        if updates:
-            sql += " ON CONFLICT(worktree_id) DO UPDATE SET " + ",".join(f"{name}=excluded.{name}" for name in updates)
-        db.execute(sql, tuple(values[name] for name in names))
+        sql = _build_upsert_sql("worktrees", "worktree_id", names, updates)
+        db.execute(sql, tuple(filtered.values()))
+
+    def _insert_dispatch_pending_task(self, db: sqlite3.Connection, task_id: str,
+                                      controller_id: str) -> None:
+        columns = self._table_columns(db, "tasks")
+        task = _filter_row_columns(columns, {
+            "task_id": task_id,
+            "controller_id": controller_id,
+            "owned_paths_fingerprint": "sha256:" + hashlib.sha256(b"[]").hexdigest(),
+            "status": "DISPATCH_PENDING",
+            "last_observed_at": "NOT_OBSERVED",
+        })
+        names = list(task)
+        placeholders = ",".join(["?"] * len(names))
+        db.execute(
+            f"INSERT INTO tasks({','.join(names)}) VALUES({placeholders}) ON CONFLICT(task_id) DO NOTHING",
+            tuple(task.values()),
+        )
 
     def record_thread_create_intent(self, run_id: str, task_id: str, event_id: str) -> bool:
         if not run_id or not task_id or not event_id:
@@ -304,29 +424,15 @@ class Registry:
         event = RegistryEvent(event_id, event.event_type, event.object_type, event.object_key,
                               event.observed_utc, event.recorder, event.evidence_kind,
                               event.details, event.source_binding)
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                controller = db.execute("SELECT controller_id FROM controllers WHERE run_id=? AND status='ACTIVE'",
-                                        (run_id,)).fetchone()
-                if controller is None:
-                    raise ValueError("active controller for run is not registered")
-                applied = self._record_in_transaction(db, event)
-                if applied:
-                    columns = self._table_columns(db, "tasks")
-                    task = {"task_id": task_id, "controller_id": controller[0],
-                            "owned_paths_fingerprint": "sha256:" + hashlib.sha256(b"[]").hexdigest(),
-                            "status": "DISPATCH_PENDING", "last_observed_at": "NOT_OBSERVED"}
-                    task = {key: value for key, value in task.items() if key in columns}
-                    names = list(task)
-                    db.execute(f"INSERT INTO tasks({','.join(names)}) VALUES({','.join('?' for _ in names)}) "
-                               "ON CONFLICT(task_id) DO NOTHING", tuple(task[name] for name in names))
-                db.execute("COMMIT")
-                return applied
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        with self._transaction() as db:
+            controller = db.execute("SELECT controller_id FROM controllers WHERE run_id=? AND status='ACTIVE'",
+                                    (run_id,)).fetchone()
+            if controller is None:
+                raise ValueError("active controller for run is not registered")
+            applied = self._record_in_transaction(db, event)
+            if applied:
+                self._insert_dispatch_pending_task(db, task_id, controller[0])
+            return applied
 
     def record_thread_create_response(self, task_id: str, provisional_client_key: str,
                                       observed_source: str, *, observed_utc: str) -> None:
@@ -338,25 +444,16 @@ class Registry:
                    "observed_source": observed_source}
         event = self._observation_event("THREAD_CREATE_RESPONSE", "thread", thread_key,
                                         observed_utc, details)
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                applied = self._record_in_transaction(db, event)
-                if applied:
+        try:
+            with self._transaction() as db:
+                if self._record_in_transaction(db, event):
                     self._upsert_thread(db, {"thread_key": thread_key,
                                              "provisional_client_key": provisional_client_key,
                                              "last_observed_at": observed_utc})
                     db.execute("UPDATE tasks SET worker_thread_key=?,last_observed_at=? WHERE task_id=?",
                                (thread_key, observed_utc, task_id))
-                db.execute("COMMIT")
-            except sqlite3.IntegrityError as exc:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise ValueError("provisional client id already bound") from exc
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("provisional client id already bound") from exc
 
     def reconcile_native_thread(self, provisional_client_key: str, native_id: str | None,
                                 title: str | None, host: str | None, observed_source: str,
@@ -376,41 +473,25 @@ class Registry:
                                 observed_utc=observed_utc)
         return "BOUND"
 
+    def _bind_native_thread_in_transaction(self, db: sqlite3.Connection, spec: _ThreadBindingSpec,
+                                           event: RegistryEvent) -> None:
+        _assert_native_thread_not_replaced(db, spec.thread_key, spec.native_id)
+        if self._record_in_transaction(db, event):
+            self._upsert_thread(db, _build_thread_binding_values(spec))
+
     def bind_native_thread(self, thread_key: str, native_id: str | None, title: str | None,
                            host: str | None, observed_source: str, *, observed_utc: str) -> None:
-        if not thread_key or not observed_source or (native_id is not None and not native_id.strip()):
-            raise ValueError("observed thread binding is incomplete")
+        _validate_native_thread_binding(thread_key, native_id, observed_source)
         observed_utc, observed_source = _observation_time(observed_utc, observed_source)
-        details = {"native_thread_id": native_id, "observed_source": observed_source}
-        if title is not None:
-            details["title"] = title
-        if host is not None:
-            details["host"] = host
-        event = self._observation_event("NATIVE_THREAD_BOUND", "thread", thread_key, observed_utc, details)
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                prior = db.execute("SELECT native_thread_id FROM threads WHERE thread_key=?",
-                                   (thread_key,)).fetchone()
-                if prior is not None and prior["native_thread_id"] is not None and native_id not in (None, prior["native_thread_id"]):
-                    raise ValueError("native thread id cannot be replaced")
-                applied = self._record_in_transaction(db, event)
-                if applied:
-                    values = {"thread_key": thread_key, "native_thread_id": native_id,
-                              "last_observed_at": observed_utc}
-                    if title is not None:
-                        values["actual_title"] = title
-                    if host is not None:
-                        values["host_kind"] = host
-                    self._upsert_thread(db, values)
-                db.execute("COMMIT")
-            except sqlite3.IntegrityError as exc:
-                db.execute("ROLLBACK")
-                raise ValueError("native thread id already bound") from exc
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        spec = _ThreadBindingSpec(thread_key, native_id, title, host, observed_source, observed_utc)
+        event = self._observation_event(
+            "NATIVE_THREAD_BOUND", "thread", thread_key, observed_utc, _build_thread_binding_details(spec),
+        )
+        try:
+            with self._transaction() as db:
+                self._bind_native_thread_in_transaction(db, spec, event)
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("native thread id already bound") from exc
 
     def _require_repo_common_dir(self, db: sqlite3.Connection, common: Path) -> None:
         repo = db.execute("SELECT git_common_dir FROM repositories WHERE repo_id=?",
@@ -569,24 +650,16 @@ class Registry:
                    "observed_source": observed_source}
         event = self._observation_event("THREAD_WORKTREE_ASSOCIATED", "thread", thread_key,
                                         observed_utc, details)
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                thread = db.execute("SELECT thread_key FROM threads WHERE thread_key=?", (thread_key,)).fetchone()
-                worktree = db.execute("SELECT worktree_id FROM worktrees WHERE worktree_id=?", (worktree_id,)).fetchone()
-                if thread is None or worktree is None:
-                    raise ValueError("thread and worktree identities must already exist")
-                applied = self._record_in_transaction(db, event)
-                if applied:
-                    db.execute("UPDATE threads SET worktree_id=?,last_observed_at=? WHERE thread_key=?",
-                               (worktree_id, observed_utc, thread_key))
-                    db.execute("UPDATE tasks SET worktree_id=?,last_observed_at=? WHERE worker_thread_key=?",
-                               (worktree_id, observed_utc, thread_key))
-                db.execute("COMMIT")
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        with self._transaction() as db:
+            thread = db.execute("SELECT thread_key FROM threads WHERE thread_key=?", (thread_key,)).fetchone()
+            worktree = db.execute("SELECT worktree_id FROM worktrees WHERE worktree_id=?", (worktree_id,)).fetchone()
+            if thread is None or worktree is None:
+                raise ValueError("thread and worktree identities must already exist")
+            if self._record_in_transaction(db, event):
+                db.execute("UPDATE threads SET worktree_id=?,last_observed_at=? WHERE thread_key=?",
+                           (worktree_id, observed_utc, thread_key))
+                db.execute("UPDATE tasks SET worktree_id=?,last_observed_at=? WHERE worker_thread_key=?",
+                           (worktree_id, observed_utc, thread_key))
 
     def observe_thread_activity(self, thread_key: str, status: str, observed_source: str,
                                 *, observed_utc: str) -> None:
@@ -596,20 +669,12 @@ class Registry:
         event = self._observation_event("THREAD_ACTIVITY_OBSERVED", "thread", thread_key,
                                         observed_utc, {"activity_state": status,
                                                        "observed_source": observed_source})
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                applied = self._record_in_transaction(db, event)
-                if applied:
-                    cursor = db.execute("UPDATE threads SET activity_state=?,last_observed_at=? WHERE thread_key=?",
-                                        (status, observed_utc, thread_key))
-                    if cursor.rowcount != 1:
-                        raise ValueError("thread must be bound before activity observation")
-                db.execute("COMMIT")
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        with self._transaction() as db:
+            if self._record_in_transaction(db, event):
+                cursor = db.execute("UPDATE threads SET activity_state=?,last_observed_at=? WHERE thread_key=?",
+                                    (status, observed_utc, thread_key))
+                if cursor.rowcount != 1:
+                    raise ValueError("thread must be bound before activity observation")
 
     def observe_archive(self, thread_key: str, source: str, status: str, *, observed_utc: str) -> None:
         observed_utc, source = _observation_time(observed_utc, source)
@@ -617,20 +682,12 @@ class Registry:
             raise ValueError("invalid observed archive status")
         event = self._observation_event("ARCHIVE_OBSERVED", "thread", thread_key, observed_utc,
                                         {"status": status, "observed_source": source})
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                applied = self._record_in_transaction(db, event)
-                if applied:
-                    cursor = db.execute("UPDATE threads SET archive_state=?, archive_evidence=?, last_observed_at=? WHERE thread_key=?",
-                                        (status, source, observed_utc, thread_key))
-                    if cursor.rowcount != 1:
-                        raise ValueError("thread must be bound before archive observation")
-                db.execute("COMMIT")
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        with self._transaction() as db:
+            if self._record_in_transaction(db, event):
+                cursor = db.execute("UPDATE threads SET archive_state=?, archive_evidence=?, last_observed_at=? WHERE thread_key=?",
+                                    (status, source, observed_utc, thread_key))
+                if cursor.rowcount != 1:
+                    raise ValueError("thread must be bound before archive observation")
 
     def reconcile_observations(self, observations: dict[str, Any], *, observed_source: str,
                                observed_utc: str) -> ReconcileReport:
@@ -724,33 +781,18 @@ class Registry:
 
     def _apply_thread_binding(self, db: sqlite3.Connection, obs: _ValidatedObservation,
                               context: _ReconcileContext) -> None:
-        thread_details: dict[str, Any] = {
-            "native_thread_id": obs.native_id,
-            "observed_source": context.observed_source,
-        }
-        if obs.row.get("title") is not None:
-            thread_details["title"] = obs.row["title"]
-        if obs.row.get("hostId") is not None:
-            thread_details["host"] = obs.row["hostId"]
-        event = self._observation_event("NATIVE_THREAD_BOUND", "thread", obs.thread_key,
-                                        context.observed_utc, thread_details)
+        spec = _ThreadBindingSpec(
+            obs.thread_key, obs.native_id, obs.row.get("title"), obs.row.get("hostId"),
+            context.observed_source, context.observed_utc,
+        )
+        event = self._observation_event(
+            "NATIVE_THREAD_BOUND", "thread", obs.thread_key, context.observed_utc,
+            _build_thread_binding_details(spec),
+        )
         applied = self._record_in_transaction(db, event)
-        prior = db.execute("SELECT native_thread_id FROM threads WHERE thread_key=?",
-                           (obs.thread_key,)).fetchone()
-        if prior is not None and prior["native_thread_id"] not in (None, obs.native_id):
-            raise ValueError("native thread id cannot be replaced")
-        if not applied:
-            return
-        values: dict[str, Any] = {
-            "thread_key": obs.thread_key,
-            "native_thread_id": obs.native_id,
-            "last_observed_at": context.observed_utc,
-        }
-        if obs.row.get("title") is not None:
-            values["actual_title"] = obs.row["title"]
-        if obs.row.get("hostId") is not None:
-            values["host_kind"] = obs.row["hostId"]
-        self._upsert_thread(db, values)
+        _assert_native_thread_not_replaced(db, obs.thread_key, obs.native_id)
+        if applied:
+            self._upsert_thread(db, _build_thread_binding_values(spec))
 
     def _apply_thread_activity(self, db: sqlite3.Connection, obs: _ValidatedObservation,
                                context: _ReconcileContext) -> None:
@@ -883,27 +925,15 @@ class Registry:
 
     def acquire_admin_lease(self, resource: str, owner_id: str, acquired_utc: str,
                             expires_utc: str) -> int:
-        if not resource or not owner_id or not acquired_utc or expires_utc <= acquired_utc:
-            raise ValueError("admin lease is invalid")
+        _validate_admin_lease_request(resource, owner_id, acquired_utc, expires_utc)
         lease_id = f"lease:{resource}"
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                prior = db.execute("SELECT owner_id,expires_utc,fencing_token FROM admin_leases WHERE resource=?",
-                                   (resource,)).fetchone()
-                if prior is not None and prior["expires_utc"] > acquired_utc and prior["owner_id"] != owner_id:
-                    raise RuntimeError("admin resource is leased by another owner")
-                token = 1 if prior is None else prior["fencing_token"] + 1
-                db.execute("INSERT INTO admin_leases VALUES(?,?,?,?,?,?) ON CONFLICT(lease_id) DO UPDATE SET "
-                           "owner_id=excluded.owner_id,acquired_utc=excluded.acquired_utc,"
-                           "expires_utc=excluded.expires_utc,fencing_token=excluded.fencing_token",
-                           (lease_id, resource, owner_id, acquired_utc, expires_utc, token))
-                db.execute("COMMIT")
-                return token
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        with self._transaction() as db:
+            token = _resolve_admin_lease_token(db, resource, owner_id, acquired_utc)
+            db.execute("INSERT INTO admin_leases VALUES(?,?,?,?,?,?) ON CONFLICT(lease_id) DO UPDATE SET "
+                       "owner_id=excluded.owner_id,acquired_utc=excluded.acquired_utc,"
+                       "expires_utc=excluded.expires_utc,fencing_token=excluded.fencing_token",
+                       (lease_id, resource, owner_id, acquired_utc, expires_utc, token))
+            return token
 
     def release_admin_lease(self, resource: str, owner_id: str, fencing_token: int) -> bool:
         with self._connect() as db:
@@ -950,16 +980,8 @@ class Registry:
         return True
 
     def record(self, event: RegistryEvent) -> bool:
-        with self._connect() as db:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                applied = self._record_in_transaction(db, event)
-                db.execute("COMMIT")
-                return applied
-            except BaseException:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
-                raise
+        with self._transaction() as db:
+            return self._record_in_transaction(db, event)
 
 def _ensure_schema(db: sqlite3.Connection) -> None:
     version = db.execute("PRAGMA user_version").fetchone()[0]
