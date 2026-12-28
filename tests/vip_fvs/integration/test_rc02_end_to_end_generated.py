@@ -837,7 +837,8 @@ def _build_sealed_generated_library(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         def request(self, _request, *, timeout):
             return {"kind": "result", "result": {"vectors": [[1.0] + [0.0] * 767]}}
 
-    with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
+    sock_parent = "/private/tmp" if Path("/private/tmp").is_dir() else None
+    with tempfile.TemporaryDirectory(dir=sock_parent) as sock_dir:
         sock_path = Path(sock_dir) / "o.sock"
         controller = PersonalModelController(sock_path, _StubWorker(), release)
         try:
@@ -1282,3 +1283,254 @@ def test_personal_catalog_real_surface_isolated_read_only(tmp_path, monkeypatch)
     monkeypatch.setattr(bridge_mod, "run_stdio", inspect)
     delivery_mod.run_surface("desktop", state, config=None, allowed=folder)
     assert hashes() == before
+
+
+def test_published_library_first_view_hits_indexing_preview_cache_without_on_demand_extract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Published library with bound indexing previews serves first view with zero _extract_on_demand calls."""
+    from vip_fvs.media_presentation_contracts import MediaSample, MediaScope
+    from vip_fvs.personal_library_publication import completed_generation_with_inventory
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("ffmpeg/ffprobe unavailable")
+    monkeypatch.setenv("VIP_FFMPEG", ffmpeg)
+    monkeypatch.setenv("VIP_FFPROBE", ffprobe)
+
+    from personal_library_fixture import synthesize_cfr_vfr_media, synthetic_milestone1_surface
+
+    media_dir = tmp_path / "media"
+    synthesize_cfr_vfr_media(media_dir)
+    with synthetic_milestone1_surface(tmp_path, media_dir, with_bridge=False) as env:
+        service = env["service"]
+        preview_service = env["preview_service"]
+        created = service.desktop("library_create", {"path": str(media_dir)})
+        library_id = created["library_id"]
+        service.desktop("library_index", {"library_id": library_id})
+        for thread in list(service.threads):
+            thread.join(timeout=30.0)
+
+        manifest, identity, _snap = completed_generation_with_inventory(
+            env["state"] / "index", library_id, service.jobs
+        )
+        assert identity.expected_coverage
+
+        def _forbidden_extract(*args, **kwargs):
+            raise AssertionError("_extract_on_demand must not run when indexing cache is bound")
+
+        monkeypatch.setattr(preview_service, "_extract_on_demand", _forbidden_extract)
+        for window in identity.expected_coverage:
+            binding = window["occurrence_bindings"][0]
+            scope = MediaScope(
+                kind="RETAINED_WINDOW",
+                selection_id=(
+                    f"personal:{library_id}:{manifest.sha256}"
+                    f":{binding['occurrence_id']}:{window['window_fingerprint']}"
+                ),
+            )
+            res = preview_service.personal_manifest(scope, limit=8, offset=0)
+            assert {s["profile"] for s in res["samples"]} == {"CARD", "SELECTED"}
+            for sample_dict in res["samples"]:
+                parsed = MediaSample.from_dict(sample_dict)
+                assert parsed.media_state.value == "READY"
+                assert parsed.timing_basis == "SOURCE_NATIVE_PTS"
+                assert parsed.requested_position is None
+                assert window["start_pts"] <= parsed.pts < window["end_pts_exclusive"]
+
+
+def test_extract_on_demand_probes_measured_pts_on_vfr_and_nonzero_start_pts_clips(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """_extract_on_demand records exact showinfo integer PTS on VFR and non-zero start_pts clips."""
+    from types import SimpleNamespace
+    from vip_fvs.personal_production import stream_timing
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("ffmpeg/ffprobe unavailable")
+    monkeypatch.setenv("VIP_FFMPEG", ffmpeg)
+    monkeypatch.setenv("VIP_FFPROBE", ffprobe)
+
+    state = tmp_path / "state"
+    state.mkdir(parents=True, mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+    lib_dir = (tmp_path / "library").resolve()
+    lib_dir.mkdir(mode=0o700)
+    library_id = _make_library_id()
+    preview = PersonalPreviewService(state)
+    cache = preview.cache_for(library_id)
+
+    # 1. Non-zero start_pts clip (MPEG-TS with -output_ts_offset 10.5, .mpg suffix for inventory scan)
+    ts_path = lib_dir / "nonzero_start.mpg"
+    subprocess.run(
+        [
+            ffmpeg, "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc=duration=4:size=64x64:rate=5",
+            "-c:v", "mpeg2video", "-f", "mpegts", "-output_ts_offset", "10.5",
+            str(ts_path),
+        ],
+        check=True,
+        timeout=30,
+    )
+    ts_probe = json.loads(
+        subprocess.check_output(
+            [
+                ffprobe, "-v", "error", "-select_streams", "V:0",
+                "-show_entries", "stream=index,time_base,start_pts,duration_ts",
+                "-of", "json", str(ts_path),
+            ],
+            timeout=15,
+        )
+    )["streams"][0]
+    ts_tb, ts_start, _ts_end = stream_timing(ts_probe)
+    assert ts_start > 0
+
+    # Request a window whose start_pts falls strictly between two 5 fps frames (0.2s = 18000 ticks),
+    # so the first decoded frame inside the window has pts > window["start_pts"].
+    ts_win_start = ts_start + 9_000
+    ts_win_end = ts_win_start + 180_000
+    root = InventoryRoot.create(lib_dir, library_id)
+    ts_entry = next(e for e in scan_inventory(root).entries if e.relative_path == "nonzero_start.mpg")
+    fake_manifest = SimpleNamespace(sha256="a" * 64)
+    ts_window = {
+        "window_fingerprint": "f" * 64,
+        "stream_index": int(ts_probe["index"]),
+        "start_pts": ts_win_start,
+        "end_pts_exclusive": ts_win_end,
+        "timebase_num": ts_tb.numerator,
+        "timebase_den": ts_tb.denominator,
+    }
+    ts_records = preview._extract_on_demand(cache, root, fake_manifest, ts_window, ts_entry)
+    assert ts_records is not None
+    assert {r.profile for r in ts_records} == {"CARD", "SELECTED"}
+    for rec in ts_records:
+        assert ts_win_start <= rec.pts < ts_win_end
+        # Must record measured decoded frame PTS, not blindly stamp window["start_pts"].
+        assert rec.pts == ts_start + 18_000
+        assert rec.pts != ts_win_start
+        assert (rec.timebase_num, rec.timebase_den) == (ts_tb.numerator, ts_tb.denominator)
+
+    # 2. Synthetic VFR clip (variable frame intervals in Matroska)
+    from personal_library_fixture import synthesize_cfr_vfr_media
+
+    vfr_dir = (tmp_path / "vfr_lib").resolve()
+    _cfr, vfr_path = synthesize_cfr_vfr_media(vfr_dir)
+    vfr_probe = json.loads(
+        subprocess.check_output(
+            [
+                ffprobe, "-v", "error", "-select_streams", "V:0",
+                "-show_entries", "stream=index,time_base,start_pts,duration_ts",
+                "-of", "json", str(vfr_path),
+            ],
+            timeout=15,
+        )
+    )["streams"][0]
+    vfr_tb, vfr_start, vfr_end = stream_timing(vfr_probe)
+    vfr_frames = json.loads(
+        subprocess.check_output(
+            [
+                ffprobe, "-v", "error", "-select_streams", "V:0",
+                "-show_entries", "frame=pts",
+                "-of", "json", str(vfr_path),
+            ],
+            timeout=15,
+        )
+    )["frames"]
+    actual_vfr_pts = sorted({int(f["pts"]) for f in vfr_frames if f.get("pts") is not None})
+    assert len(actual_vfr_pts) >= 3
+    # Target a window starting strictly after frame 0 so the first decoded frame is actual_vfr_pts[1].
+    vfr_win_start = actual_vfr_pts[0] + 1
+    vfr_win_end = max(vfr_end, actual_vfr_pts[-1] + 1)
+    vfr_root = InventoryRoot.create(vfr_dir, library_id)
+    vfr_entry = next(e for e in scan_inventory(vfr_root).entries if e.relative_path == vfr_path.name)
+    vfr_window = {
+        "window_fingerprint": "b" * 64,
+        "stream_index": int(vfr_probe["index"]),
+        "start_pts": vfr_win_start,
+        "end_pts_exclusive": vfr_win_end,
+        "timebase_num": vfr_tb.numerator,
+        "timebase_den": vfr_tb.denominator,
+    }
+    vfr_records = preview._extract_on_demand(cache, vfr_root, fake_manifest, vfr_window, vfr_entry)
+    assert vfr_records is not None
+    assert {r.profile for r in vfr_records} == {"CARD", "SELECTED"}
+    for rec in vfr_records:
+        assert vfr_win_start <= rec.pts < vfr_win_end
+        assert rec.pts == actual_vfr_pts[1]
+        assert rec.pts in actual_vfr_pts
+
+
+@pytest.mark.parametrize(
+    "case_name,fake_stderr",
+    [
+        ("missing_showinfo", b""),
+        (
+            "mismatched_timebase",
+            b"[Parsed_showinfo_1 @ 0x1] config in time_base: 1/99999, frame_rate: 2/1\n"
+            b"[Parsed_showinfo_1 @ 0x1] n:   0 pts:      0 pts_time:0\n",
+        ),
+        (
+            "pts_out_of_window",
+            b"[Parsed_showinfo_1 @ 0x1] config in time_base: 1/1000, frame_rate: 2/1\n"
+            b"[Parsed_showinfo_1 @ 0x1] n:   0 pts:999999999 pts_time:999999.999\n",
+        ),
+    ],
+)
+def test_extract_on_demand_fails_closed_when_showinfo_validation_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case_name: str, fake_stderr: bytes
+) -> None:
+    """_extract_on_demand returns None and personal_manifest reports UNAVAILABLE on showinfo failure."""
+    import vip_fvs.personal_preview_adapter as preview_adapter
+    from vip_fvs.media_presentation_contracts import MediaSample, MediaScope
+
+    env = _build_sealed_generated_library(tmp_path, monkeypatch)
+    try:
+        preview = PersonalPreviewService(env["state"], service=env["service"])
+        root, manifest, _identity, window, binding, entry = preview._resolve_verified_window(
+            env["library_id"],
+            env["generation"],
+            env["binding"]["occurrence_id"],
+            env["window"]["window_fingerprint"],
+        )
+        # Ensure timebase matches the window for the out-of-window case.
+        if case_name == "pts_out_of_window":
+            tb_str = f"{window['timebase_num']}/{window['timebase_den']}"
+            out_pts = int(window["end_pts_exclusive"]) + 50
+            fake_stderr = (
+                f"[Parsed_showinfo_1 @ 0x1] config in time_base: {tb_str}, frame_rate: 2/1\n"
+                f"[Parsed_showinfo_1 @ 0x1] n:   0 pts:{out_pts} pts_time:999\n"
+            ).encode("utf-8")
+
+        png_buf = io.BytesIO()
+        Image.new("RGB", (32, 24), color=(40, 140, 80)).save(png_buf, format="PNG")
+        png_bytes = png_buf.getvalue()
+
+        def _fake_run(cmd, **kwargs):
+            return subprocess.CompletedProcess(cmd, 0, png_bytes, fake_stderr)
+
+        monkeypatch.setattr(preview_adapter.subprocess, "run", _fake_run)
+        result = preview._extract_on_demand(
+            preview.cache_for(env["library_id"]), root, manifest, window, entry
+        )
+        assert result is None
+
+        scope = MediaScope(
+            kind="RETAINED_WINDOW",
+            selection_id=(
+                f"personal:{env['library_id']}:{env['generation']}"
+                f":{binding['occurrence_id']}:{window['window_fingerprint']}"
+            ),
+        )
+        manifest_res = preview.personal_manifest(scope, limit=8, offset=0)
+        assert len(manifest_res["samples"]) == 2
+        for sample_dict in manifest_res["samples"]:
+            parsed = MediaSample.from_dict(sample_dict)
+            assert parsed.media_state.value == "UNAVAILABLE"
+            assert parsed.derivative_id is None
+    finally:
+        env["jobs"].close()
+        env["registry"].close()
+

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 from dataclasses import dataclass
+from fractions import Fraction
 import hashlib
 import io
 import json
@@ -239,6 +241,9 @@ class PersonalPreviewCache:
                     "derivative_id": derivative_id,
                     "library_id": self.library_id,
                     "generation_id": generation_id,
+                    "source_revision_id": str(source_revision_id),
+                    "source_sha256": str(source_sha256),
+                    "stream_index": int(stream_index),
                     "profile": profile,
                     "render_sha256": render_sha256,
                     "size_bytes": len(encoded),
@@ -288,6 +293,110 @@ class PersonalPreviewCache:
             entry["last_access_ns"] = time.monotonic_ns()
             self._save_manifest(manifest)
             return data
+
+    def _rekey_entry_locked(
+        self,
+        entry: dict,
+        target_generation_id: str,
+    ) -> tuple[str, dict] | None:
+        old_rel = entry.get("rel_path")
+        old_path = self.root / old_rel if isinstance(old_rel, str) and old_rel else None
+        profile = entry.get("profile")
+        has_meta = (
+            old_path is not None
+            and old_path.is_file()
+            and profile in PREVIEW_PROFILE_MAX_DIM
+            and "source_revision_id" in entry
+            and "source_sha256" in entry
+            and "stream_index" in entry
+        )
+        if not has_meta:
+            if old_path is not None:
+                with contextlib.suppress(OSError):
+                    old_path.unlink(missing_ok=True)
+            return None
+        new_derivative_id = compute_derivative_id(
+            library_id=self.library_id,
+            generation_id=target_generation_id,
+            source_revision_id=str(entry["source_revision_id"]),
+            source_sha256=str(entry["source_sha256"]),
+            stream_index=int(entry["stream_index"]),
+            window_fingerprint=str(entry.get("window_fingerprint", "")),
+            sample_id=str(entry.get("sample_id", "")),
+            pts=int(entry.get("pts", 0)),
+            timebase_num=int(entry.get("timebase_num", 1)),
+            timebase_den=int(entry.get("timebase_den", 1)),
+            profile=str(profile),
+            render_sha256=str(entry["render_sha256"]),
+        )
+        new_rel_path = f"{new_derivative_id}.jpg"
+        new_path = self.root / new_rel_path
+        if old_path != new_path:
+            os.replace(old_path, new_path)
+        updated = dict(entry)
+        updated["derivative_id"] = new_derivative_id
+        updated["generation_id"] = target_generation_id
+        updated["rel_path"] = new_rel_path
+        updated["last_access_ns"] = time.monotonic_ns()
+        return new_derivative_id, updated
+
+    def rekey_generation(self, source_generation_id: str, target_generation_id: str) -> int:
+        """Atomically rekey cached derivatives from a staging generation to a sealed generation."""
+        if (not isinstance(source_generation_id, str) or not source_generation_id
+                or not isinstance(target_generation_id, str) or not target_generation_id):
+            raise ValueError("INVALID_PREVIEW_GENERATION")
+        if source_generation_id == target_generation_id:
+            return 0
+        with self._lock:
+            manifest = self._load_manifest()
+            matching = [
+                (key, entry)
+                for key, entry in list(manifest.items())
+                if entry.get("generation_id") == source_generation_id
+            ]
+            if not matching:
+                if source_generation_id in self._generation_order:
+                    self._generation_order.remove(source_generation_id)
+                return 0
+            rekeyed = 0
+            for old_key, entry in matching:
+                manifest.pop(old_key, None)
+                result = self._rekey_entry_locked(entry, target_generation_id)
+                if result is not None:
+                    new_derivative_id, updated = result
+                    manifest[new_derivative_id] = updated
+                    rekeyed += 1
+            if source_generation_id in self._generation_order:
+                self._generation_order.remove(source_generation_id)
+            if rekeyed > 0 and target_generation_id not in self._generation_order:
+                self._generation_order.append(target_generation_id)
+            self._prune_locked(manifest, current_generation=target_generation_id)
+            self._save_manifest(manifest)
+            return rekeyed
+
+    def discard_generation(self, generation_id: str) -> int:
+        """Remove all cached derivatives belonging to generation_id."""
+        if not isinstance(generation_id, str) or not generation_id:
+            raise ValueError("INVALID_PREVIEW_GENERATION")
+        with self._lock:
+            manifest = self._load_manifest()
+            matching = [
+                (key, entry)
+                for key, entry in list(manifest.items())
+                if entry.get("generation_id") == generation_id
+            ]
+            if generation_id in self._generation_order:
+                self._generation_order.remove(generation_id)
+            if not matching:
+                return 0
+            for key, entry in matching:
+                rel_path = entry.get("rel_path")
+                if isinstance(rel_path, str) and rel_path:
+                    with contextlib.suppress(OSError):
+                        (self.root / rel_path).unlink(missing_ok=True)
+                manifest.pop(key, None)
+            self._save_manifest(manifest)
+            return len(matching)
 
     def _prune_locked(self, manifest: dict[str, dict], *, current_generation: str) -> None:
         total = sum(int(e["size_bytes"]) for e in manifest.values())
@@ -348,8 +457,11 @@ class PersonalPreviewService:
                 self._caches[library_id] = cache
             return cache
 
-    def make_sink(self, library_id: str, generation_id: str = "pending"):
+    def make_sink(self, library_id: str, generation_id: str | None = None):
         """Return an optional preview_sink callback for prepare_library."""
+        resolved_generation = f"pending:{uuid.uuid4().hex}" if generation_id is None else generation_id
+        if not isinstance(resolved_generation, str) or not resolved_generation:
+            raise ValueError("INVALID_PREVIEW_GENERATION")
         cache = self.cache_for(library_id)
 
         def sink(*, entry, window, frame, raw_bytes: bytes) -> None:
@@ -361,7 +473,7 @@ class PersonalPreviewService:
             sample_id = getattr(frame, "sample_id", None) or getattr(frame, "frame_id", None)
             for profile in ("CARD", "SELECTED"):
                 cache.put_derivative(
-                    generation_id=generation_id,
+                    generation_id=resolved_generation,
                     source_revision_id=entry.source_revision_id,
                     source_sha256=entry.sha256,
                     stream_index=window.stream_index,
@@ -375,6 +487,28 @@ class PersonalPreviewService:
                 )
 
         return sink
+
+    def bind_generation(
+        self,
+        library_id: str,
+        source_generation_id: str,
+        target_generation_id: str,
+    ) -> int:
+        """Bind staged indexing previews for library_id to a published manifest generation."""
+        return self.cache_for(library_id).rekey_generation(
+            source_generation_id,
+            target_generation_id,
+        )
+
+    def discard_generation(self, library_id: str, generation_id: str) -> int:
+        """Discard staged previews for library_id without creating an empty cache directory."""
+        with self._lock:
+            existing = self._caches.get(library_id)
+        if existing is None:
+            manifest_path = self.state / "preview-cache" / library_id / "manifest.json"
+            if not manifest_path.is_file():
+                return 0
+        return self.cache_for(library_id).discard_generation(generation_id)
 
     @staticmethod
     def _parse_personal_selection_id(selection_id: str) -> tuple[str, str, str, str]:
@@ -432,6 +566,48 @@ class PersonalPreviewService:
                     return root, manifest, identity, window, binding, entry
         raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
 
+    @staticmethod
+    def _parse_single_frame_showinfo(
+        stderr_bytes: bytes,
+        *,
+        expected_tb: Fraction,
+        start_pts: int,
+        end_pts_exclusive: int,
+    ) -> int | None:
+        from persistent_local_index.media import SHOWINFO_CONFIG_TIMEBASE, SHOWINFO_FRAME_TIMING
+
+        lines = "\n".join(
+            line
+            for line in stderr_bytes.decode("utf-8", errors="replace").splitlines()
+            if line.startswith("[Parsed_showinfo_")
+        )
+        if not lines:
+            return None
+        bases = SHOWINFO_CONFIG_TIMEBASE.findall(lines)
+        if not bases:
+            return None
+        for raw_tb in bases:
+            try:
+                if Fraction(raw_tb) != expected_tb:
+                    return None
+            except (ValueError, ZeroDivisionError):
+                return None
+        decoded_pts_list: list[int] = []
+        for match in SHOWINFO_FRAME_TIMING.finditer(lines):
+            raw_pts = match.group("pts")
+            if raw_pts is None:
+                return None
+            try:
+                decoded_pts_list.append(int(raw_pts))
+            except ValueError:
+                return None
+        if len(decoded_pts_list) != 1:
+            return None
+        decoded_pts = decoded_pts_list[0]
+        if not (start_pts <= decoded_pts < end_pts_exclusive):
+            return None
+        return decoded_pts
+
     def _extract_on_demand(
         self,
         cache: PersonalPreviewCache,
@@ -456,10 +632,19 @@ class PersonalPreviewService:
         ffmpeg = os.environ.get("VIP_FFMPEG") or shutil.which("ffmpeg")
         if not ffmpeg:
             return None
+        start_pts = int(window["start_pts"])
+        end_pts_exclusive = int(window["end_pts_exclusive"])
+        tb_num = int(window["timebase_num"])
+        tb_den = int(window["timebase_den"])
+        if tb_num <= 0 or tb_den <= 0 or end_pts_exclusive <= start_pts:
+            return None
+        expected_tb = Fraction(tb_num, tb_den)
+        stream_idx = int(window["stream_index"])
         stage_dir = self.state / "stage"
         stage_dir.mkdir(exist_ok=True, mode=0o700)
 
         raw_png: bytes | None = None
+        decoded_pts: int | None = None
         try:
             with cache._semaphore:
                 fd, before = _open_pinned_source(path)
@@ -469,41 +654,55 @@ class PersonalPreviewService:
                     staged_stat = os.lstat(copy_path)
                     if not stat.S_ISREG(staged_stat.st_mode) or staged_stat.st_nlink != 1:
                         return None
-                    start_pts = int(window["start_pts"])
-                    tb_num = int(window["timebase_num"])
-                    tb_den = int(window["timebase_den"])
-                    seek_sec = max(0.0, (start_pts * tb_num) / float(tb_den))
-                    stream_idx = int(window["stream_index"])
-                    base_opts = [
-                        ffmpeg, "-v", "error",
+                    vf = (
+                        f"select='gte(pts,{start_pts})*lt(pts,{end_pts_exclusive})"
+                        f"*isnan(prev_selected_t)',showinfo"
+                    )
+                    cmd = [
+                        ffmpeg,
+                        "-nostdin",
+                        "-hide_banner",
+                        "-nostats",
+                        "-copyts",
                         "-protocol_whitelist", "file",
                         "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
-                    ]
-                    cmd = [
-                        *base_opts,
-                        "-ss", f"{seek_sec:.6f}",
                         "-i", str(copy_path),
+                    ]
+                    if start_pts >= 0:
+                        seek_sec = ((start_pts * tb_num * 1_000_000) // tb_den) / 1_000_000.0
+                        cmd.extend(["-ss", f"{seek_sec:.6f}"])
+                    cmd.extend([
                         "-map", f"0:{stream_idx}",
+                        "-vf", vf,
+                        "-fps_mode", "passthrough",
                         "-frames:v", "1",
+                        "-threads", "1",
                         "-f", "image2pipe",
                         "-vcodec", "png",
                         "pipe:1",
-                    ]
-                    proc = subprocess.run(cmd, capture_output=True, timeout=15)
+                    ])
+                    proc = subprocess.run(cmd, check=False, capture_output=True, timeout=15)
                     if proc.returncode == 0 and proc.stdout:
-                        raw_png = proc.stdout
+                        decoded_pts = self._parse_single_frame_showinfo(
+                            proc.stderr,
+                            expected_tb=expected_tb,
+                            start_pts=start_pts,
+                            end_pts_exclusive=end_pts_exclusive,
+                        )
+                        if decoded_pts is not None:
+                            raw_png = proc.stdout
                     _assert_source_stable(fd, before)
                 finally:
                     if copy_dir is not None:
                         copy_dir.cleanup()
                     os.close(fd)
-        except Exception:
+        except (OSError, ValueError, subprocess.SubprocessError):
             return None
 
-        if not raw_png:
+        if not raw_png or decoded_pts is None:
             return None
 
-        sample_id = f"w-{window['window_fingerprint'][:16]}-p{int(window['start_pts'])}"
+        sample_id = f"w-{window['window_fingerprint'][:16]}-p{decoded_pts}"
         records: list[PreviewRecord] = []
         try:
             for profile in ("CARD", "SELECTED"):
@@ -511,17 +710,17 @@ class PersonalPreviewService:
                     generation_id=manifest.sha256,
                     source_revision_id=entry.source_revision_id,
                     source_sha256=entry.sha256,
-                    stream_index=int(window["stream_index"]),
+                    stream_index=stream_idx,
                     window_fingerprint=window["window_fingerprint"],
                     sample_id=sample_id,
-                    pts=int(window["start_pts"]),
-                    timebase_num=int(window["timebase_num"]),
-                    timebase_den=int(window["timebase_den"]),
+                    pts=decoded_pts,
+                    timebase_num=tb_num,
+                    timebase_den=tb_den,
                     profile=profile,
                     raw_frame_bytes=raw_png,
                 )
                 records.append(rec)
-        except Exception:
+        except (OSError, ValueError):
             return None
         return records
 
@@ -549,28 +748,38 @@ class PersonalPreviewService:
             generation_id=generation_id,
             window_fingerprint=window_fingerprint,
         )
-        by_profile = {
-            r.profile: r
-            for r in cached
-            if r.width > 0 and r.height > 0 and r.width * r.height <= PREVIEW_MAX_DECODED_PIXELS
-        }
+        win_start = int(window["start_pts"])
+        win_end = int(window["end_pts_exclusive"])
+        win_tb = (int(window["timebase_num"]), int(window["timebase_den"]))
+
+        def _is_verified_record(r: PreviewRecord) -> bool:
+            return (
+                r.width > 0
+                and r.height > 0
+                and r.width * r.height <= PREVIEW_MAX_DECODED_PIXELS
+                and bool(r.sample_id)
+                and (int(r.timebase_num), int(r.timebase_den)) == win_tb
+                and win_start <= int(r.pts) < win_end
+            )
+
+        by_profile = {r.profile: r for r in cached if _is_verified_record(r)}
         if "CARD" not in by_profile or "SELECTED" not in by_profile:
             extracted = self._extract_on_demand(cache, root, manifest, window, entry)
             if extracted:
                 for r in extracted:
-                    if r.width > 0 and r.height > 0 and r.width * r.height <= PREVIEW_MAX_DECODED_PIXELS:
+                    if _is_verified_record(r):
                         by_profile[r.profile] = r
 
-        default_sample_id = f"w-{window_fingerprint[:16]}-p{int(window['start_pts'])}"
+        default_sample_id = f"w-{window_fingerprint[:16]}-p{win_start}"
         all_samples: list[dict] = []
         for profile in ("CARD", "SELECTED"):
             rec = by_profile.get(profile)
             if rec is not None:
                 all_samples.append({
-                    "sample_id": rec.sample_id or default_sample_id,
-                    "pts": int(rec.pts if rec.sample_id else window["start_pts"]),
-                    "timebase_num": int(rec.timebase_num if rec.sample_id else window["timebase_num"]),
-                    "timebase_den": int(rec.timebase_den if rec.sample_id else window["timebase_den"]),
+                    "sample_id": rec.sample_id,
+                    "pts": int(rec.pts),
+                    "timebase_num": int(rec.timebase_num),
+                    "timebase_den": int(rec.timebase_den),
                     "timing_basis": "SOURCE_NATIVE_PTS",
                     "requested_position": None,
                     "media_state": "READY",

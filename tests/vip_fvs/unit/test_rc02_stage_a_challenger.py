@@ -116,7 +116,8 @@ def _build_sealed_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
         def request(self, _request, *, timeout):
             return {"kind": "result", "result": {"vectors": [[1.0] + [0.0] * 767]}}
 
-    with tempfile.TemporaryDirectory(dir="/private/tmp") as sock_dir:
+    sock_parent = "/private/tmp" if Path("/private/tmp").is_dir() else None
+    with tempfile.TemporaryDirectory(dir=sock_parent) as sock_dir:
         sock_path = Path(sock_dir) / "o.sock"
         controller = PersonalModelController(sock_path, _StubWorker(), release)
         try:
@@ -454,3 +455,271 @@ def test_a6_library_cancel_transitions_to_cancelling_before_aborting_in_flight_e
         env["server"].close()
         jobs.close()
         env["registry"].close()
+
+
+def test_preview_cache_rekey_generation_atomic_and_prunes(tmp_path: Path) -> None:
+    """rekey_generation atomically updates derivative_id, filenames, manifest.json, and prunes."""
+    from vip_fvs.personal_preview_adapter import PersonalPreviewCache, compute_derivative_id
+
+    state = tmp_path / "state"
+    state.mkdir(parents=True, mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), color=(10, 120, 200)).save(buf, format="PNG")
+    raw_png = buf.getvalue()
+
+    library_id = "lib_" + "c" * 32
+    cache = PersonalPreviewCache(state, library_id)
+    staging_gen = "pending:job_001"
+    sealed_gen = "e" * 64
+    source_sha = "d" * 64
+
+    staged_card = cache.put_derivative(
+        generation_id=staging_gen,
+        source_revision_id="rev_001",
+        source_sha256=source_sha,
+        stream_index=0,
+        window_fingerprint="fp_001",
+        sample_id="frame_0000",
+        pts=1234,
+        timebase_num=1,
+        timebase_den=1000,
+        profile="CARD",
+        raw_frame_bytes=raw_png,
+    )
+    staged_sel = cache.put_derivative(
+        generation_id=staging_gen,
+        source_revision_id="rev_001",
+        source_sha256=source_sha,
+        stream_index=0,
+        window_fingerprint="fp_001",
+        sample_id="frame_0000",
+        pts=1234,
+        timebase_num=1,
+        timebase_den=1000,
+        profile="SELECTED",
+        raw_frame_bytes=raw_png,
+    )
+    old_card_bytes = cache.get_derivative(staged_card.derivative_id)
+    assert old_card_bytes is not None
+
+    rekeyed = cache.rekey_generation(staging_gen, sealed_gen)
+    assert rekeyed == 2
+
+    # Staging files and manifest entries are gone.
+    assert cache.find_derivatives(generation_id=staging_gen, window_fingerprint="fp_001") == []
+    assert not (cache.root / staged_card.rel_path).exists()
+    assert not (cache.root / staged_sel.rel_path).exists()
+
+    # Sealed entries have recomputed content-addressed derivative_ids and preserved bytes.
+    bound = cache.find_derivatives(generation_id=sealed_gen, window_fingerprint="fp_001")
+    assert {r.profile for r in bound} == {"CARD", "SELECTED"}
+    by_profile = {r.profile: r for r in bound}
+    expected_card_id = compute_derivative_id(
+        library_id=library_id,
+        generation_id=sealed_gen,
+        source_revision_id="rev_001",
+        source_sha256=source_sha,
+        stream_index=0,
+        window_fingerprint="fp_001",
+        sample_id="frame_0000",
+        pts=1234,
+        timebase_num=1,
+        timebase_den=1000,
+        profile="CARD",
+        render_sha256=staged_card.render_sha256,
+    )
+    assert by_profile["CARD"].derivative_id == expected_card_id
+    assert by_profile["CARD"].pts == 1234
+    assert (cache.root / f"{expected_card_id}.jpg").is_file()
+    assert cache.get_derivative(expected_card_id) == old_card_bytes
+
+    manifest_raw = json.loads(cache._manifest_path.read_text(encoding="utf-8"))
+    assert all(entry["generation_id"] == sealed_gen for entry in manifest_raw.values())
+    assert set(manifest_raw) == {r.derivative_id for r in bound}
+
+
+def test_preview_cache_discard_generation_removes_only_target_generation(tmp_path: Path) -> None:
+    """discard_generation purges target staged files and manifest entries while keeping others."""
+    from vip_fvs.personal_preview_adapter import PersonalPreviewCache
+
+    state = tmp_path / "state"
+    state.mkdir(parents=True, mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), color=(180, 40, 40)).save(buf, format="PNG")
+    raw_png = buf.getvalue()
+
+    library_id = "lib_" + "d" * 32
+    cache = PersonalPreviewCache(state, library_id)
+    keep_rec = cache.put_derivative(
+        generation_id="1" * 64,
+        source_revision_id="rev_keep",
+        source_sha256="a" * 64,
+        stream_index=0,
+        window_fingerprint="fp_keep",
+        sample_id="frame_keep",
+        pts=0,
+        timebase_num=1,
+        timebase_den=1000,
+        profile="CARD",
+        raw_frame_bytes=raw_png,
+    )
+    drop_rec = cache.put_derivative(
+        generation_id="pending:job_drop",
+        source_revision_id="rev_drop",
+        source_sha256="b" * 64,
+        stream_index=0,
+        window_fingerprint="fp_drop",
+        sample_id="frame_drop",
+        pts=500,
+        timebase_num=1,
+        timebase_den=1000,
+        profile="CARD",
+        raw_frame_bytes=raw_png,
+    )
+    assert (cache.root / drop_rec.rel_path).is_file()
+
+    removed = cache.discard_generation("pending:job_drop")
+    assert removed == 1
+    assert not (cache.root / drop_rec.rel_path).exists()
+    assert cache.find_derivatives(generation_id="pending:job_drop", window_fingerprint="fp_drop") == []
+    assert cache.get_derivative(keep_rec.derivative_id) is not None
+    assert len(cache.find_derivatives(generation_id="1" * 64, window_fingerprint="fp_keep")) == 1
+
+
+def test_delivery_process_binds_previews_and_discards_on_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DeliveryService.process binds indexing previews to manifest.sha256 and purges on failure."""
+    from vip_fvs.media_presentation_contracts import MediaSample, MediaScope
+    import vip_fvs.personal_delivery as delivery_mod
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if ffmpeg is None or ffprobe is None:
+        pytest.skip("ffmpeg/ffprobe not available")
+    monkeypatch.setenv("VIP_FFMPEG", ffmpeg)
+    monkeypatch.setenv("VIP_FFPROBE", ffprobe)
+
+    state = tmp_path / "state"
+    state.mkdir(parents=True, mode=0o700)
+    (state / "index").mkdir(mode=0o700)
+    lib_dir = (tmp_path / "library").resolve()
+    lib_dir.mkdir(mode=0o700)
+    clip = lib_dir / "clip.mp4"
+    subprocess.run(
+        [
+            ffmpeg, "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=blue:s=64x64:d=2:r=2",
+            "-c:v", "mpeg4", "-pix_fmt", "yuv420p",
+            str(clip),
+        ],
+        check=True,
+        timeout=30,
+    )
+
+    registry = PersonalLibraryRegistry(state / "registry")
+    jobs = JobStore(state / "jobs")
+    service = DeliveryService(state, registry, jobs, object(), allowed=lib_dir, desktop=True)
+    preview_service = PersonalPreviewService(state, service=service)
+    service.preview_service = preview_service
+
+    created = service.desktop("library_create", {"path": str(lib_dir)})
+    library_id = created["library_id"]
+    release = production_release()
+
+    class _StubWorker:
+        def request(self, request, *, timeout):
+            count = len(request.get("video_payloads", ())) or 1
+            return {"kind": "result", "result": {"vectors": [[1.0] + [0.0] * 767 for _ in range(count)]}}
+
+    sock_parent = "/private/tmp" if Path("/private/tmp").is_dir() else None
+    with tempfile.TemporaryDirectory(dir=sock_parent) as sock_dir:
+        sock_path = Path(sock_dir) / "owner.sock"
+        controller = PersonalModelController(sock_path, _StubWorker(), release)
+        real_live_exec = delivery_mod.live_index_execution
+
+        def _redirect_live_exec(job_store, job_id, _socket_path, rel):
+            return real_live_exec(job_store, job_id, sock_path, rel)
+
+        monkeypatch.setattr(delivery_mod, "live_index_execution", _redirect_live_exec)
+        try:
+            source = InventoryRoot.create(lib_dir, library_id)
+            job = jobs.begin_preparation(library_id)
+            service.process(source, job)
+
+            manifest, identity, _snap = completed_generation_with_inventory(
+                state / "index", library_id, jobs
+            )
+            cache = preview_service.cache_for(library_id)
+            manifest_entries = json.loads(cache._manifest_path.read_text(encoding="utf-8"))
+            assert manifest_entries
+            assert all(e["generation_id"] == manifest.sha256 for e in manifest_entries.values())
+            assert not any(e["generation_id"].startswith("pending:") for e in manifest_entries.values())
+
+            # First desktop view must hit indexing cache with ZERO calls to _extract_on_demand.
+            on_demand_calls: list[str] = []
+
+            def _fail_if_called(*args, **kwargs):
+                on_demand_calls.append("called")
+                raise AssertionError("_extract_on_demand must not be called on first view")
+
+            monkeypatch.setattr(preview_service, "_extract_on_demand", _fail_if_called)
+            window = identity.expected_coverage[0]
+            binding = window["occurrence_bindings"][0]
+            scope = MediaScope(
+                kind="RETAINED_WINDOW",
+                selection_id=(
+                    f"personal:{library_id}:{manifest.sha256}"
+                    f":{binding['occurrence_id']}:{window['window_fingerprint']}"
+                ),
+            )
+            res = preview_service.personal_manifest(scope, limit=8, offset=0)
+            assert on_demand_calls == []
+            assert {s["profile"] for s in res["samples"]} == {"CARD", "SELECTED"}
+            for sample_dict in res["samples"]:
+                parsed = MediaSample.from_dict(sample_dict)
+                assert parsed.media_state.value == "READY"
+                assert parsed.timing_basis == "SOURCE_NATIVE_PTS"
+                assert parsed.requested_position is None
+                assert window["start_pts"] <= parsed.pts < window["end_pts_exclusive"]
+
+            # Second job that fails during indexing must discard its staged pending:<job_id> entries.
+            clip2 = lib_dir / "clip2.mp4"
+            subprocess.run(
+                [
+                    ffmpeg, "-v", "error", "-y",
+                    "-f", "lavfi", "-i", "color=c=red:s=64x64:d=2:r=2",
+                    "-c:v", "mpeg4", "-pix_fmt", "yuv420p",
+                    str(clip2),
+                ],
+                check=True,
+                timeout=30,
+            )
+
+            def _boom(*args, **kwargs):
+                raise RuntimeError("SYNTHETIC_EMBED_FAILURE")
+
+            monkeypatch.setattr(delivery_mod, "execute_video_index_job", _boom)
+            failed_job = jobs.begin_preparation(library_id)
+            service.process(source, failed_job)
+            assert jobs.get(failed_job.job_id).state == "FAILED"
+
+            post_fail_manifest = json.loads(cache._manifest_path.read_text(encoding="utf-8"))
+            assert not any(
+                e["generation_id"] == f"pending:{failed_job.job_id}"
+                for e in post_fail_manifest.values()
+            )
+            assert all(e["generation_id"] == manifest.sha256 for e in post_fail_manifest.values())
+            # No orphaned .jpg files on disk outside manifest.json.
+            disk_jpgs = {p.name for p in cache.root.glob("*.jpg")}
+            manifest_jpgs = {e["rel_path"] for e in post_fail_manifest.values()}
+            assert disk_jpgs == manifest_jpgs
+        finally:
+            controller.close()
+            jobs.close()
+            registry.close()
+
