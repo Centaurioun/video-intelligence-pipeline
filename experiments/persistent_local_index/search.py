@@ -55,7 +55,6 @@ from persistent_local_index.embedding import is_deferred_encoder
 
 from persistent_local_index.model_space import (
     GenerationSpec,
-    load_manifest,
     read_manifest_committed_rows,
     validate_manifest_compatibility,
 )
@@ -559,7 +558,7 @@ def load_active_row_mask(
     mask = np.zeros(committed_rows, dtype=bool)
     if committed_rows == 0:
         return mask
-    conn = connect_db(generation, readonly=True, immutable=immutable)
+    conn = _connect_db_ro_guarded(generation, immutable=immutable)
     try:
         rows = conn.execute(
             "SELECT row_id FROM samples WHERE row_id < ? AND active=1",
@@ -593,7 +592,7 @@ def open_generation_for_query(
     except FileNotFoundError as exc:
         # A query for a semantic space with no generation here is a space
         # mismatch, not merely a missing file: name the conflicting space.
-        _raise_if_sibling_space_conflicts_guarded(index_root, live_spec)
+        _raise_if_sibling_space_conflicts(index_root, live_spec)
         raise ValueError(f"MANIFEST_MISSING:{generation.manifest}") from exc
     _, manifest = _read_readonly_json_nofollow(generation.manifest, "MANIFEST")
     validate_manifest_compatibility(manifest, live_spec)
@@ -644,7 +643,7 @@ def open_generation_for_query(
         holder.clear()
         handle.close()
 
-    active_mask = _load_active_row_mask_guarded(
+    active_mask = load_active_row_mask(
         generation, committed_rows, immutable=immutable
     )
     return generation, matrix, active_mask, _close
@@ -698,13 +697,16 @@ def _raise_if_sibling_space_conflicts(
 ) -> None:
     """If another generation in this index root pins a different space, say so."""
     generations = index_root / "generations"
-    if not generations.is_dir():
+    try:
+        info = generations.lstat()
+    except FileNotFoundError:
         return
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        raise ValueError(f"INDEX_SYMLINK_REFUSED:GENERATIONS_DIR:{generations}")
     for candidate in sorted(generations.iterdir()):
-        manifest_path = candidate / "manifest.json"
-        if not manifest_path.is_file():
+        existing = _read_sibling_manifest(candidate)
+        if existing is None:
             continue
-        existing = load_manifest(manifest_path)
         _check_sibling_space(existing, live_spec)
 
 
@@ -1100,25 +1102,6 @@ def fetch_located_sample_metadata(
         conn.close()
 
 
-def _load_active_row_mask_guarded(
-    generation: GenerationPaths, committed_rows: int, *, immutable: bool = False
-) -> np.ndarray:
-    mask = np.zeros(committed_rows, dtype=bool)
-    if committed_rows == 0:
-        return mask
-    conn = _connect_db_ro_guarded(generation, immutable=immutable)
-    try:
-        rows = conn.execute(
-            "SELECT row_id FROM samples WHERE row_id < ? AND active=1",
-            (committed_rows,),
-        ).fetchall()
-    finally:
-        conn.close()
-    if rows:
-        mask[np.fromiter((int(row[0]) for row in rows), dtype=np.int64, count=len(rows))] = True
-    return mask
-
-
 def _metadata_filter_mask(
     generation: GenerationPaths, committed_rows: int, active: np.ndarray,
     metadata_filter: MetadataFilter, *, immutable: bool = False,
@@ -1181,23 +1164,6 @@ def _read_sibling_manifest(candidate: Path):
     return existing
 
 
-def _raise_if_sibling_space_conflicts_guarded(
-    index_root: Path, live_spec: GenerationSpec
-) -> None:
-    generations = index_root / "generations"
-    try:
-        info = generations.lstat()
-    except FileNotFoundError:
-        return
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
-        raise ValueError(f"INDEX_SYMLINK_REFUSED:GENERATIONS_DIR:{generations}")
-    for candidate in sorted(generations.iterdir()):
-        existing = _read_sibling_manifest(candidate)
-        if existing is None:
-            continue
-        _check_sibling_space(existing, live_spec)
-
-
 def _open_generation_for_located_query(
     index_root: Path, live_spec: GenerationSpec
 ) -> tuple[GenerationPaths, np.ndarray, np.ndarray, Callable[[], None]]:
@@ -1206,7 +1172,7 @@ def _open_generation_for_located_query(
     try:
         manifest_lstat = generation.manifest.lstat()
     except FileNotFoundError as exc:
-        _raise_if_sibling_space_conflicts_guarded(index_root, live_spec)
+        _raise_if_sibling_space_conflicts(index_root, live_spec)
         raise ValueError(f"MANIFEST_MISSING:{generation.manifest}") from exc
     if stat.S_ISLNK(manifest_lstat.st_mode) or not stat.S_ISREG(manifest_lstat.st_mode) or manifest_lstat.st_nlink != 1:
         raise ValueError(f"INDEX_LINK_REFUSED:MANIFEST:{generation.manifest}")
@@ -1262,7 +1228,7 @@ def _open_generation_for_located_query(
         holder.clear()
         handle.close()
 
-    active_mask = _load_active_row_mask_guarded(
+    active_mask = load_active_row_mask(
         generation, committed_rows, immutable=immutable
     )
     return generation, matrix, active_mask, _close
