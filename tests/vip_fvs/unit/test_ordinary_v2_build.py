@@ -2083,11 +2083,16 @@ def test_operational_completion_validation_preserves_accounting_before_resource_
         with pytest.raises(OrdinaryV2BuildDenied, match="BUILD_COMPLETION_RESOURCE_OBSERVATION_INVALID"):
             _validate_operational_completion_evidence(over_budget, scope=scope)
 
-    # Helper/operation budget deadlines clip and fail closed on exhaustion or naive timestamps.
+
+def test_build_helper_and_operation_budget_deadlines_clip_and_fail_closed():
     import time
     from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
     from vip_fvs.ordinary_v2_build import (
-        _BuildBudgetTracker, _remaining_build_helper_timeout, _tighten_build_operation_deadline,
+        OrdinaryV2BuildDenied,
+        _BuildBudgetTracker,
+        _remaining_build_helper_timeout,
+        _tighten_build_operation_deadline,
     )
 
     assert _remaining_build_helper_timeout(None) == 5.0

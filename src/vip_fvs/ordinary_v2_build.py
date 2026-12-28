@@ -846,17 +846,14 @@ class _PreparedWorkloadValidator:
     ) -> tuple[list[dict[str, object]], list[str]]:
         from .eg2_runtime import OrderedVideoFrame, OrderedVideoWindow, ordered_video_window_fingerprint
 
-        _require(type(expected) is dict, "BUILD_WORKLOAD_WINDOW_FIELDS_INVALID")
-        _require(set(expected) == _PREPARED_COVERAGE_FIELDS, "BUILD_WORKLOAD_WINDOW_FIELDS_INVALID")
-        _require(type(row) is dict, "BUILD_WORKLOAD_WINDOW_FIELDS_INVALID")
-        _require(set(row) == _PREPARED_WINDOW_FIELDS, "BUILD_WORKLOAD_WINDOW_FIELDS_INVALID")
+        _require((type(expected), type(row)) == (dict, dict), "BUILD_WORKLOAD_WINDOW_FIELDS_INVALID")
+        _require((set(expected), set(row)) == (_PREPARED_COVERAGE_FIELDS, _PREPARED_WINDOW_FIELDS), "BUILD_WORKLOAD_WINDOW_FIELDS_INVALID")
         window = row["window"]
         _require(type(window) is dict, "BUILD_WORKLOAD_WINDOW_IDENTITY_INVALID")
         _require(set(window) == _PREPARED_WINDOW_ID_FIELDS, "BUILD_WORKLOAD_WINDOW_IDENTITY_INVALID")
         _require(expected["expected_ordinal"] == ordinal, "BUILD_WORKLOAD_WINDOW_ORDER_OR_COVERAGE_MISMATCH")
         _require(
-            tuple(map(window.__getitem__, _PREPARED_WINDOW_ID_FIELDS))
-            == tuple(map(expected.__getitem__, _PREPARED_WINDOW_ID_FIELDS)),
+            tuple(map(window.__getitem__, _PREPARED_WINDOW_ID_FIELDS)) == tuple(map(expected.__getitem__, _PREPARED_WINDOW_ID_FIELDS)),
             "BUILD_WORKLOAD_WINDOW_ORDER_OR_COVERAGE_MISMATCH",
         )
         frames = row["frames"]
@@ -869,46 +866,37 @@ class _PreparedWorkloadValidator:
             pts = frame["pts"]
             _require(_BuildPrimitives.is_nonempty_str(frame["frame_id"]), "BUILD_WORKLOAD_FRAME_INVALID")
             _require(type(pts) is int, "BUILD_WORKLOAD_FRAME_INVALID")
-            _require(pts >= 0, "BUILD_WORKLOAD_FRAME_INVALID")
-            _require(window["start_pts"] <= pts < window["end_pts_exclusive"], "BUILD_WORKLOAD_FRAME_INVALID")
-            _require(pts > prior_pts, "BUILD_WORKLOAD_FRAME_INVALID")
+            _require((pts >= 0, window["start_pts"] <= pts < window["end_pts_exclusive"], pts > prior_pts) == (True, True, True),
+                     "BUILD_WORKLOAD_FRAME_INVALID")
             locator = frame["artifact_locator"]
             _require(_BuildPrimitives.is_nonempty_str(locator), "BUILD_WORKLOAD_FRAME_LOCATOR_INVALID")
             _require("\\" not in locator, "BUILD_WORKLOAD_FRAME_LOCATOR_INVALID")
             loc_path = Path(locator)
-            _require(not loc_path.is_absolute(), "BUILD_WORKLOAD_FRAME_LOCATOR_INVALID")
-            _require(str(loc_path) == locator, "BUILD_WORKLOAD_FRAME_LOCATOR_INVALID")
-            _require(bool(loc_path.parts), "BUILD_WORKLOAD_FRAME_LOCATOR_INVALID")
-            _require(not _EMPTY_OR_DOT_PARTS.intersection(loc_path.parts), "BUILD_WORKLOAD_FRAME_LOCATOR_INVALID")
-            _require(_BuildPrimitives.is_hex_digest(frame["artifact_sha256"]), "BUILD_WORKLOAD_FRAME_DIGEST_INVALID")
-            _require(_BuildPrimitives.is_hex_digest(frame["decoded_input_sha256"]), "BUILD_WORKLOAD_FRAME_DIGEST_INVALID")
+            _require((not loc_path.is_absolute(), str(loc_path) == locator, bool(loc_path.parts),
+                      not _EMPTY_OR_DOT_PARTS.intersection(loc_path.parts)) == (True, True, True, True),
+                     "BUILD_WORKLOAD_FRAME_LOCATOR_INVALID")
+            _require(all(map(_BuildPrimitives.is_hex_digest, (frame["artifact_sha256"], frame["decoded_input_sha256"]))),
+                     "BUILD_WORKLOAD_FRAME_DIGEST_INVALID")
             _require(frame["decoded_input_sha256"] == frame["artifact_sha256"], "BUILD_WORKLOAD_FRAME_IDENTITY_MISMATCH")
             width, height, byte_length = frame["width"], frame["height"], frame["byte_length"]
             _require(frame["media_type"] in {"image/png", "image/jpeg"}, "BUILD_WORKLOAD_FRAME_BOUNDS_INVALID")
-            _require(type(width) is int, "BUILD_WORKLOAD_FRAME_BOUNDS_INVALID")
-            _require(1 <= width <= 8192, "BUILD_WORKLOAD_FRAME_BOUNDS_INVALID")
-            _require(type(height) is int, "BUILD_WORKLOAD_FRAME_BOUNDS_INVALID")
-            _require(1 <= height <= 8192, "BUILD_WORKLOAD_FRAME_BOUNDS_INVALID")
-            _require(width * height <= 32_000_000, "BUILD_WORKLOAD_FRAME_BOUNDS_INVALID")
-            _require(type(byte_length) is int, "BUILD_WORKLOAD_FRAME_BOUNDS_INVALID")
-            _require(1 <= byte_length <= 20 * 1024 * 1024, "BUILD_WORKLOAD_FRAME_BOUNDS_INVALID")
+            _require((type(width), type(height), type(byte_length)) == (int, int, int), "BUILD_WORKLOAD_FRAME_BOUNDS_INVALID")
+            _require((1 <= width <= 8192, 1 <= height <= 8192, width * height <= 32_000_000,
+                      1 <= byte_length <= 20 * 1024 * 1024) == (True, True, True, True),
+                     "BUILD_WORKLOAD_FRAME_BOUNDS_INVALID")
             built_frames.append(OrderedVideoFrame(frame["frame_id"], pts, frame["decoded_input_sha256"], None))
             window_frame_ids.append(frame["frame_id"])
             prior_pts = pts
         _require(_BuildPrimitives.is_hex_digest(row["window_fingerprint"]), "BUILD_WORKLOAD_WINDOW_FINGERPRINT_INVALID")
         built = OrderedVideoWindow(
-            source_sha256=window["source_sha256"], stream_index=window["stream_index"],
-            start_pts=window["start_pts"], end_pts_exclusive=window["end_pts_exclusive"],
-            timebase_num=window["timebase_num"], timebase_den=window["timebase_den"],
+            source_sha256=window["source_sha256"], stream_index=window["stream_index"], start_pts=window["start_pts"],
+            end_pts_exclusive=window["end_pts_exclusive"], timebase_num=window["timebase_num"], timebase_den=window["timebase_den"],
             construction_id=window["construction_id"], sampling_policy_id=window["sampling_policy_id"],
             sampling_policy_version=window["sampling_policy_version"], frames=tuple(built_frames),
         )
         fingerprint = ordered_video_window_fingerprint(built)
-        _require(
-            (fingerprint, fingerprint, expected["source_sha256"])
-            == (row["window_fingerprint"], expected["window_fingerprint"], source_sha256),
-            "BUILD_WORKLOAD_WINDOW_FINGERPRINT_MISMATCH",
-        )
+        _require((fingerprint, fingerprint, expected["source_sha256"]) == (row["window_fingerprint"], expected["window_fingerprint"], source_sha256),
+                 "BUILD_WORKLOAD_WINDOW_FINGERPRINT_MISMATCH")
         bindings = expected["occurrence_bindings"]
         _require(type(bindings) is list, "BUILD_WORKLOAD_OCCURRENCE_BINDINGS_INVALID")
         _require(bool(bindings), "BUILD_WORKLOAD_OCCURRENCE_BINDINGS_INVALID")
@@ -2189,16 +2177,11 @@ def _parent_reconcile_and_publish_build_with_helper_budget(
     )
     require_production_ordinary_v2_build_release(release)
     expiry = _build_authority_expiry(release, rights)
-    _require(not rights.test_only, "BUILD_PARENT_FINAL_AUTHORITY_OR_DEADLINE_REFUSED")
-    _require(not release.test_only, "BUILD_PARENT_FINAL_AUTHORITY_OR_DEADLINE_REFUSED")
-    _require_build_publication_window(
-        operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc),
-    )
+    _require(not rights.test_only and not release.test_only, "BUILD_PARENT_FINAL_AUTHORITY_OR_DEADLINE_REFUSED")
+    _require_build_publication_window(operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc))
     scope = release.payload.scope
     _validate_operational_completion_evidence(evidence, scope=scope)
-    expected_ceilings = dict(zip(
-        _EVIDENCE_RESOURCE_CEILINGS_TUPLE, attrgetter(*_EVIDENCE_RESOURCE_CEILINGS_TUPLE)(scope),
-    ))
+    expected_ceilings = dict(zip(_EVIDENCE_RESOURCE_CEILINGS_TUPLE, attrgetter(*_EVIDENCE_RESOURCE_CEILINGS_TUPLE)(scope)))
     _require((
         record["release_sha256"], record["source_rights_sha256"], record["workload_sha256"],
         record["window_fingerprints"], record["prepared_frame_ids"], record["pts_timebase_evidence_sha256"],
@@ -2209,42 +2192,26 @@ def _parent_reconcile_and_publish_build_with_helper_budget(
         expected_ceilings, len(scope.window_fingerprints), 1,
     ), "BUILD_COMPLETION_EXPECTATION_MISMATCH")
     workload_raw = _read_pinned_build_file(
-        Path(config.value["prepared_workload"]["path"]),
-        expected_sha256=config.value["prepared_workload"]["sha256"], max_bytes=8 * 1024 * 1024,
+        Path(config.value["prepared_workload"]["path"]), expected_sha256=config.value["prepared_workload"]["sha256"], max_bytes=8 * 1024 * 1024,
     )
-    _require_build_publication_window(
-        operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc),
-    )
+    _require_build_publication_window(operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc))
     workload = load_ordinary_v2_prepared_workload(
-        workload_raw, expected_workload_sha256=scope.workload_sha256,
-        expected_pts_timebase_evidence_sha256=scope.pts_timebase_evidence_sha256,
+        workload_raw, expected_workload_sha256=scope.workload_sha256, expected_pts_timebase_evidence_sha256=scope.pts_timebase_evidence_sha256,
     )
-    _require_build_publication_window(
-        operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc),
-    )
+    _require_build_publication_window(operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc))
     identity = build_video_identity(workload.video_build_spec)
     _require((identity.video_generation_id, identity.video_revision_id) == (scope.generation_id, scope.revision_id),
              "BUILD_PARENT_WORKLOAD_IDENTITY_MISMATCH")
     reservation = _validated_persisted_reservation(release=release, evidence=evidence)
     binding = OrdinaryV2BuildPrecallBinding.from_verified_authority(release, reservation)
     _require(binding.sha256 == record["precall_binding_sha256"], "BUILD_PARENT_BINDING_RECONCILIATION_FAILED")
-    paths = video_revision_paths(
-        Path(config.value["output"]["index_root"]), identity.video_generation_id, identity.video_revision_id,
-    )
-    _require_build_publication_window(
-        operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc),
-    )
-    seal_raw = _read_pinned_build_file(
-        paths.seal_receipt, expected_sha256=record["seal_raw_sha256"], max_bytes=4 * 1024 * 1024,
-    )
-    _require_build_publication_window(
-        operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc),
-    )
+    paths = video_revision_paths(Path(config.value["output"]["index_root"]), identity.video_generation_id, identity.video_revision_id)
+    _require_build_publication_window(operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc))
+    seal_raw = _read_pinned_build_file(paths.seal_receipt, expected_sha256=record["seal_raw_sha256"], max_bytes=4 * 1024 * 1024)
+    _require_build_publication_window(operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc))
     seal = _parse_canonical_mapping(seal_raw, max_bytes=4 * 1024 * 1024, label="BUILD_SEAL")
     claim_path = Path(reservation.record_path).with_name(reservation.reservation_id + ".constructor-claim.json")
-    claim_raw = _read_pinned_build_file(
-        claim_path, expected_sha256=record["constructor_claim_sha256"], max_bytes=16 * 1024,
-    )
+    claim_raw = _read_pinned_build_file(claim_path, expected_sha256=record["constructor_claim_sha256"], max_bytes=16 * 1024)
     claim = _parse_canonical_mapping(claim_raw, max_bytes=16 * 1024, label="BUILD_CONSTRUCTOR_CLAIM")
     expected_claim = {
         "schema_id": "vip07.ordinary_v2_build_constructor_claim.v1", "purpose": "ORDINARY_V2_BUILD",
@@ -2252,13 +2219,9 @@ def _parent_reconcile_and_publish_build_with_helper_budget(
         "attempt_id": scope.attempt_id, "binding_sha256": binding.sha256,
         "claimed_at": claim.get("claimed_at"), "test_only": False,
     }
-    _require(claim == expected_claim, "BUILD_CONSTRUCTOR_CLAIM_RECONCILIATION_FAILED")
-    _require(type(expected_claim["claimed_at"]) is str, "BUILD_CONSTRUCTOR_CLAIM_RECONCILIATION_FAILED")
-    _require(record["constructor_claim_sha256"] == hashlib.sha256(claim_raw).hexdigest(),
-             "BUILD_CONSTRUCTOR_CLAIM_RECONCILIATION_FAILED")
-    _require_build_publication_window(
-        operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc),
-    )
+    _require(claim == expected_claim and type(expected_claim["claimed_at"]) is str, "BUILD_CONSTRUCTOR_CLAIM_RECONCILIATION_FAILED")
+    _require(record["constructor_claim_sha256"] == hashlib.sha256(claim_raw).hexdigest(), "BUILD_CONSTRUCTOR_CLAIM_RECONCILIATION_FAILED")
+    _require_build_publication_window(operation_deadline=operation_deadline, authority_expiry=expiry, now_utc=datetime.now(timezone.utc))
     validate_final_authority = partial(
         _revalidate_build_binding, binding, expected_digest=binding.sha256,
         expected_scope=scope, release=release, reservation=reservation, test_fixture=False,
