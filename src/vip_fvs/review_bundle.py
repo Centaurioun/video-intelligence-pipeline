@@ -380,6 +380,19 @@ def _verify_request_identity_digest(identity: Mapping[str, Any], request: Mappin
         raise ValueError("request identity digest mismatch")
 
 
+def _match_request_timebases(
+    request: Mapping[str, Any],
+    source: Mapping[str, Any],
+    refinement: Mapping[str, Any],
+) -> None:
+    source_tb = source["timebase"]
+    if source_tb.get("num") != 1 or source_tb != refinement["timebase"]:
+        raise ValueError("v2 source and refinement timebases must be equal canonical 1/timescale pairs")
+    expected_timebase = request["expected_timebase"]
+    if expected_timebase is not None and list(expected_timebase) != [1, source_tb["den"]]:
+        raise ValueError("request timebase must use the byte-measured canonical rational")
+
+
 def _match_request_identity_to_bundle(request: Mapping[str, Any], payload: Mapping[str, Any]) -> None:
     source, refinement = payload["source"], payload["refinement"]
     actual = (
@@ -402,12 +415,7 @@ def _match_request_identity_to_bundle(request: Mapping[str, Any], payload: Mappi
         raise ValueError("request identity does not match bundle source/refinement")
     if "snapshot" in source and request["source_locator"] != source["snapshot"]["snapshot_path"]:
         raise ValueError("request identity must name verified snapshot path")
-    if (source["timebase"].get("num") != 1 or refinement["timebase"].get("num") != 1 or
-            source["timebase"] != refinement["timebase"]):
-        raise ValueError("v2 source and refinement timebases must be equal canonical 1/timescale pairs")
-    expected_timebase = request["expected_timebase"]
-    if expected_timebase is not None and list(expected_timebase) != [1, source["timebase"]["den"]]:
-        raise ValueError("request timebase must use the byte-measured canonical rational")
+    _match_request_timebases(request, source, refinement)
 
 
 def _validate_request_identity(identity: Any, payload: Mapping[str, Any]) -> None:
