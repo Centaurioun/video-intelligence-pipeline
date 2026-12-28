@@ -76,7 +76,7 @@ def _setup_folder_fixture(tmp_path: Path) -> _FolderFixture:
 
 def _allow_policy(lib_id: str) -> personal_delivery.PersonalMcpSessionPolicy:
     return personal_delivery.PersonalMcpSessionPolicy(
-        "fixture", allowed_library_ids=(lib_id,),
+        "fixture", allowed_library_ids=(lib_id,), allow_library_management=True,
     )
 
 

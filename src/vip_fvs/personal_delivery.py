@@ -32,6 +32,7 @@ from .personal_production import prepare_library, production_release
 from ._personal_mcp_session import (
     PersonalMcpSessionPolicy,
     apply_personal_mcp_disclosure,
+    apply_trusted_local_capabilities,
     validate_personal_mcp_policy,
 )
 
@@ -1259,6 +1260,17 @@ def _invoke_personal_mcp_operation(
         db.close()
 
 
+def _effective_personal_mcp_policy(service, session_policy):
+    if session_policy is None:
+        return PersonalMcpSessionPolicy(session_id=f"mcp-{uuid.uuid4().hex}")
+    state = getattr(service, "state", None)
+    if not isinstance(state, Path):
+        return session_policy
+    from .personal_management_settings import session_capabilities
+    caps = session_capabilities(state.parent / "config" / "management.json")
+    return apply_trusted_local_capabilities(session_policy, caps)
+
+
 def _run_personal_mcp_surface(
     service,
     *,
@@ -1269,11 +1281,7 @@ def _run_personal_mcp_surface(
     import asyncio
     from .mcp_server import _make_server, _serve
 
-    policy = (
-        session_policy
-        if session_policy is not None
-        else PersonalMcpSessionPolicy(session_id=f"mcp-{uuid.uuid4().hex}")
-    )
+    policy = _effective_personal_mcp_policy(service, session_policy)
 
     def dynamic(operation):
         def invoke(**args):
@@ -1297,8 +1305,9 @@ def _run_personal_mcp_surface(
         from .personal_shortlist import shortlist
         handlers["library_shortlist"] = lambda **kw: shortlist(
             handlers["library_search"], inspect=handlers.get("library_inspect_frame"), **kw)
-        from .personal_management import attach_management
-        attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
+        if policy.has_any_management_capability():
+            from .personal_management import attach_management
+            attach_management(handlers, service, policy, service.state.parent / "config" / "management.json")
     asyncio.run(_serve(_make_server(handlers, session_policy=policy)))
 
 
@@ -1318,6 +1327,11 @@ _PERSONAL_MCP_ERROR_CODES = frozenset({
     "RESPONSE_BUDGET_EXCEEDED",
     "FRAME_EVIDENCE_NOT_FOUND",
     "FRAME_EVIDENCE_UNAVAILABLE",
+    "COLLECTION_ACCESS_DENIED",
+    "COLLECTION_NOT_FOUND",
+    "COLLECTION_NAME_IN_USE",
+    "LIBRARY_BUSY",
+    "LIBRARY_OFFLINE",
 })
 
 

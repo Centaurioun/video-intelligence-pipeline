@@ -221,31 +221,44 @@ def _setup_folder_manager(tmp_path):
 
     from vip_fvs import personal_index_control as pm
     from vip_fvs._personal_mcp_session import PersonalMcpSessionPolicy
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
 
     state = tmp_path / "state"
     state.mkdir()
     config = tmp_path / "config.json"
     rules = {}
-    for name in ("zebra", "alpha", "middle"):
-        folder = tmp_path / name
-        folder.mkdir()
-        rules[name] = {
-            "path": str(folder),
-            "device": folder.stat().st_dev,
-            "inode": folder.stat().st_ino,
-            "register": True,
-        }
+    registry = PersonalLibraryRegistry(state / "registry")
+    try:
+        ids = {}
+        for name in ("zebra", "alpha", "middle", "omega"):
+            folder = tmp_path / name
+            folder.mkdir()
+            ids[name] = registry.create(name, str(folder)).library_id
+            if name != "omega":
+                rules[name] = {
+                    "path": str(folder),
+                    "device": folder.stat().st_dev,
+                    "inode": folder.stat().st_ino,
+                    "register": True,
+                }
+    finally:
+        registry.close()
     config.write_text(json.dumps({"folders": rules}))
     config.chmod(0o600)
     service = SimpleNamespace(state=state, allowed=None, client=object())
-    policy_a = PersonalMcpSessionPolicy(session_id="client-a", allowed_library_ids=frozenset({"lib_1", "lib_2"}))
-    return config, rules, service, pm.FolderManager(service, policy_a, config)
+    allowed = frozenset(ids.values())
+    policy_a = PersonalMcpSessionPolicy(
+        session_id="client-a",
+        allowed_library_ids=allowed,
+        allow_library_management=True,
+    )
+    return config, rules, service, pm.FolderManager(service, policy_a, config), allowed
 
 
 def test_library_folders_cursor_pagination(tmp_path):
     from vip_fvs import personal_index_control as pm
 
-    _config, _rules, _service, mgr_a = _setup_folder_manager(tmp_path)
+    _config, _rules, _service, mgr_a, _allowed = _setup_folder_manager(tmp_path)
 
     full = pm.folder_operation(mgr_a, "library_folders")
     assert full == {
@@ -279,7 +292,7 @@ def test_library_folders_cursor_invalidation(tmp_path):
     from vip_fvs import personal_index_control as pm
     from vip_fvs._personal_mcp_session import PersonalMcpSessionPolicy
 
-    config, rules, service, mgr_a = _setup_folder_manager(tmp_path)
+    config, rules, service, mgr_a, allowed = _setup_folder_manager(tmp_path)
     cursor = pm.folder_operation(mgr_a, "library_folders", limit=2)["next_cursor"]
 
     assert pm.folder_operation(mgr_a, "library_folders", cursor="bad!!!") == {
@@ -287,20 +300,27 @@ def test_library_folders_cursor_invalidation(tmp_path):
         "error_code": "LIBRARY_CURSOR_INVALID",
     }
 
-    policy_b = PersonalMcpSessionPolicy(session_id="client-b", allowed_library_ids=frozenset({"lib_1", "lib_2"}))
+    policy_b = PersonalMcpSessionPolicy(
+        session_id="client-b",
+        allowed_library_ids=allowed,
+        allow_library_management=True,
+    )
     assert pm.folder_operation(pm.FolderManager(service, policy_b, config), "library_folders", cursor=cursor) == {
         "status": "ERROR",
         "error_code": "LIBRARY_CURSOR_MISMATCH",
     }
 
-    policy_shrunk = PersonalMcpSessionPolicy(session_id="client-a", allowed_library_ids=frozenset({"lib_1"}))
+    policy_shrunk = PersonalMcpSessionPolicy(
+        session_id="client-a",
+        allowed_library_ids=frozenset({sorted(allowed)[0]}),
+        allow_library_management=True,
+    )
     assert pm.folder_operation(pm.FolderManager(service, policy_shrunk, config), "library_folders", cursor=cursor) == {
         "status": "ERROR",
         "error_code": "LIBRARY_CURSOR_MISMATCH",
     }
 
     extra = tmp_path / "omega"
-    extra.mkdir()
     rules["omega"] = {
         "path": str(extra),
         "device": extra.stat().st_dev,
