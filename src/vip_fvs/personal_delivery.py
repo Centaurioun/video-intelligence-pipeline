@@ -77,9 +77,12 @@ class DeliveryService(LibraryManagement):
                          enqueue=self.start if desktop else None,
                          reconcile=self.reconcile_interrupted_execution)
         if restore_on_init:
-            for item in registry.libraries():
-                if session_policy is None or session_policy.allows_library(item.library_id):
-                    self.restore(item)
+            self._restore_initial_libraries(registry, session_policy)
+
+    def _restore_initial_libraries(self, registry, session_policy) -> None:
+        for item in registry.libraries():
+            if session_policy is None or session_policy.allows_library(item.library_id):
+                self.restore(item)
 
     def _job_error_path(self, job_id: str) -> Path:
         safe = re.sub(r"[^A-Za-z0-9_.-]", "_", job_id)
@@ -682,72 +685,10 @@ class DeliveryWindowReferenceVerifier:
     def __init__(self, service: DeliveryService) -> None:
         self._service = service
 
-    def _verify_via_scope(self, request_scope, library_id, target_fp, target_occ, target_rev, candidate):
-        from .collections import VerifiedWindowReference
-
-        gen = request_scope.load_generation(library_id, require_online=True)
-        found = gen.window_map.get((target_fp, target_occ))
-        if found is None:
-            raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
-        _row_idx, _window, binding, _entry = found
-        if target_rev is not None and binding["source_revision_id"] != target_rev:
-            raise ValueError("SOURCE_REVISION_DRIFT")
-        return VerifiedWindowReference(
-            hit_key=candidate.hit_key,
-            original_query=candidate.original_query,
-            original_rank=candidate.original_rank,
-            score=candidate.score,
-            evidence_class=candidate.evidence_class,
-        )
-
     def verify(self, candidate) -> object:
-        from .collections import VerifiedWindowReference
-        from .media_presentation_contracts import HitKey
-        from .personal_library_publication import completed_generation
-        from .personal_production import validate_identity
+        from ._personal_collection_candidate import verify_window_reference_candidate
 
-        hit_key = candidate.hit_key
-        library_id = _resolve_personal_library_id(self._service, hit_key)
-        if not isinstance(library_id, str) or not library_id:
-            raise ValueError("INVALID_LIBRARY_ID")
-        if isinstance(hit_key, HitKey):
-            target_fp = hit_key.window_fingerprint
-            target_occ = hit_key.occurrence_id
-            target_rev = hit_key.source_revision_id
-        elif isinstance(hit_key, dict):
-            target_fp = hit_key.get("window_fingerprint")
-            target_occ = hit_key.get("occurrence_id")
-            target_rev = hit_key.get("source_revision_id")
-        else:
-            raise ValueError("INVALID_HIT_KEY")
-        request_scope = getattr(self._service, "_request_scope", None)
-        if request_scope is not None:
-            return self._verify_via_scope(
-                request_scope, library_id, target_fp, target_occ, target_rev, candidate,
-            )
-        try:
-            item = self._service.registry.get(library_id)
-        except KeyError as exc:
-            raise ValueError("LIBRARY_NOT_FOUND") from exc
-        if not self._service.restore(item):
-            raise ValueError("LIBRARY_OFFLINE")
-        manifest, identity = completed_generation(self._service.index, library_id, self._service.jobs)
-        if not _is_synthetic_identity(identity):
-            validate_identity(identity)
-        for window in identity.expected_coverage:
-            if window["window_fingerprint"] == target_fp:
-                for binding in window["occurrence_bindings"]:
-                    if binding["occurrence_id"] == target_occ:
-                        if target_rev is not None and binding["source_revision_id"] != target_rev:
-                            raise ValueError("SOURCE_REVISION_DRIFT")
-                        return VerifiedWindowReference(
-                            hit_key=candidate.hit_key,
-                            original_query=candidate.original_query,
-                            original_rank=candidate.original_rank,
-                            score=candidate.score,
-                            evidence_class=candidate.evidence_class,
-                        )
-        raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
+        return verify_window_reference_candidate(self._service, candidate)
 
 
 class PersonalCollectionWorkspace:
@@ -865,134 +806,10 @@ class PersonalCollectionWorkspace:
         col = self.store.get(collection_id)
         return {"status": "OK", "collection": col.__dict__, "selections": []}
 
-    def _resolve_candidate_window(
-        self,
-        library_id: str,
-        generation: str,
-        occurrence_id: str,
-        window_fingerprint: str,
-    ):
-        from .personal_library_publication import completed_generation_with_inventory
-        from .personal_production import validate_identity
-
-        request_scope = getattr(self._service, "_request_scope", None)
-        if request_scope is not None:
-            from ._personal_request_scope import WindowLookupKey
-
-            gen, row_idx, window, binding, entry = request_scope.lookup_window(
-                WindowLookupKey(library_id, generation, occurrence_id, window_fingerprint),
-            )
-            return gen.manifest, gen.identity, row_idx, window, binding, entry
-        try:
-            item = self._service.registry.get(library_id)
-        except KeyError as exc:
-            raise ValueError("LIBRARY_NOT_FOUND") from exc
-        if not self._service.restore(item):
-            raise ValueError("LIBRARY_OFFLINE")
-        manifest, identity, snapshot = completed_generation_with_inventory(
-            self._service.index, library_id, self._service.jobs
-        )
-        if not _is_synthetic_identity(identity):
-            validate_identity(identity)
-        if manifest.sha256 != generation:
-            raise ValueError("STALE_GENERATION")
-        entries_by_key = {
-            (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-        }
-        for row_idx, window in enumerate(identity.expected_coverage):
-            if window["window_fingerprint"] != window_fingerprint:
-                continue
-            for binding in window["occurrence_bindings"]:
-                if binding["occurrence_id"] == occurrence_id:
-                    entry = entries_by_key.get(
-                        (binding["occurrence_id"], binding["source_revision_id"])
-                    )
-                    return manifest, identity, row_idx, window, binding, entry
-        raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
-
     def _build_window_reference_candidate(self, hit: object):
-        from .collections import _EVIDENCE_CLASSES, MAX_WINDOW_QUERY_CHARS, WindowReferenceCandidate
-        from .media_presentation_contracts import HitKey
+        from ._personal_collection_candidate import build_window_reference_candidate
 
-        if isinstance(hit, WindowReferenceCandidate):
-            return hit
-        if not isinstance(hit, dict):
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_UNVERIFIED")
-        required = {
-            "library_id", "generation", "occurrence_id", "window_fingerprint",
-            "score", "start_pts", "end_pts_exclusive", "timebase_num", "timebase_den",
-        }
-        if not required.issubset(hit):
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        library_id = hit["library_id"]
-        generation = hit["generation"]
-        occurrence_id = hit["occurrence_id"]
-        window_fingerprint = hit["window_fingerprint"]
-        if (type(library_id) is not str or not library_id
-                or type(generation) is not str or not generation
-                or type(occurrence_id) is not str or not occurrence_id
-                or type(window_fingerprint) is not str or not window_fingerprint):
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        for k in ("start_pts", "end_pts_exclusive", "timebase_num", "timebase_den"):
-            if type(hit[k]) is not int:
-                raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        if (hit["timebase_num"] <= 0
-                or hit["timebase_den"] <= 0
-                or math.gcd(hit["timebase_num"], hit["timebase_den"]) != 1
-                or hit["end_pts_exclusive"] <= hit["start_pts"]):
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        score_raw = hit["score"]
-        if type(score_raw) not in (int, float) or not math.isfinite(score_raw):
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        manifest, identity, row_idx, window, binding, entry = self._resolve_candidate_window(
-            library_id, generation, occurrence_id, window_fingerprint,
-        )
-        if (int(hit["start_pts"]) != int(window["start_pts"])
-                or int(hit["end_pts_exclusive"]) != int(window["end_pts_exclusive"])
-                or int(hit["timebase_num"]) != int(window["timebase_num"])
-                or int(hit["timebase_den"]) != int(window["timebase_den"])):
-            raise ValueError("WINDOW_TIMING_MISMATCH")
-        if entry is None:
-            raise ValueError("WINDOW_REFERENCE_NOT_FOUND")
-        raw_query = hit.get("query")
-        if type(raw_query) is not str or not raw_query.strip() or "\x00" in raw_query:
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        original_query = raw_query.strip()
-        if len(original_query) > MAX_WINDOW_QUERY_CHARS:
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        rank_raw = hit.get("rank")
-        if type(rank_raw) is not int or not 1 <= rank_raw <= (1 << 63) - 1:
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        evidence_class = hit.get("evidence_class")
-        if type(evidence_class) is not str or evidence_class not in _EVIDENCE_CLASSES:
-            raise ValueError("COLLECTION_WINDOW_REFERENCE_INVALID")
-        query_sha256 = hashlib.sha256(original_query.encode("utf-8")).hexdigest()
-        hit_key = HitKey(
-            query_id=f"personal:{library_id}",
-            query_sha256=query_sha256,
-            snapshot_sha256=manifest.sha256,
-            compatibility_sha256=identity.video_generation_id,
-            generation_id=manifest.sha256,
-            revision_id=identity.video_revision_id,
-            row_id=int(row_idx),
-            expected_ordinal=int(window.get("expected_ordinal", row_idx)),
-            window_fingerprint=window["window_fingerprint"],
-            occurrence_id=binding["occurrence_id"],
-            source_revision_id=binding["source_revision_id"],
-            source_sha256=entry.sha256,
-            stream_index=int(window["stream_index"]),
-            start_pts=int(window["start_pts"]),
-            end_pts_exclusive=int(window["end_pts_exclusive"]),
-            timebase_num=int(window["timebase_num"]),
-            timebase_den=int(window["timebase_den"]),
-        )
-        return WindowReferenceCandidate(
-            hit_key=hit_key,
-            original_query=original_query,
-            original_rank=rank_raw,
-            score=float(hit["score"]),
-            evidence_class=evidence_class,
-        )
+        return build_window_reference_candidate(self._service, hit)
 
     def prepare_verified_window_reference(self, hit: object):
         candidate = self._build_window_reference_candidate(hit)
@@ -1349,11 +1166,11 @@ def _run_personal_mcp_surface(
         from .personal_management import attach_management
 
         review_registry = ReviewRefRegistry()
+        service._review_registry = review_registry
         shortlist_ctx = ShortlistContext(service, policy, frame_policy, review_registry)
         handlers["library_shortlist"] = lambda **kw: run_scoped_shortlist(shortlist_ctx, kw)
         attach_management(
             handlers, service, policy, service.state.parent / "config" / "management.json",
-            review_registry=review_registry,
         )
     asyncio.run(_serve(_make_server(handlers, session_policy=policy)))
 

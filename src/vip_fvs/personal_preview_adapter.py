@@ -529,24 +529,6 @@ class PersonalPreviewService:
             raise ValueError("MEDIA_SCOPE_SHAPE_INVALID")
         return parts[1], parts[2], parts[3], parts[4]
 
-    @staticmethod
-    def _find_window_binding(identity, snapshot, occurrence_id: str, window_fingerprint: str):
-        entries_by_key = {
-            (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-        }
-        for window in identity.expected_coverage:
-            if window["window_fingerprint"] != window_fingerprint:
-                continue
-            for binding in window["occurrence_bindings"]:
-                if binding["occurrence_id"] == occurrence_id:
-                    entry = entries_by_key.get(
-                        (binding["occurrence_id"], binding["source_revision_id"])
-                    )
-                    if entry is None:
-                        raise ValueError("PREVIEW_SOURCE_UNAVAILABLE")
-                    return window, binding, entry
-        raise ValueError("PREVIEW_WINDOW_NOT_FOUND")
-
     def _resolve_verified_window(
         self,
         library_id: str,
@@ -554,6 +536,7 @@ class PersonalPreviewService:
         occurrence_id: str,
         window_fingerprint: str,
     ):
+        from ._personal_preview_helpers import find_window_binding
         from .personal_library_inventory import InventoryRoot
         from .personal_library_publication import completed_generation_with_inventory
         from .personal_production import validate_identity
@@ -585,7 +568,7 @@ class PersonalPreviewService:
         root = InventoryRoot.create(Path(item.root_path), item.library_id)
         if not os.path.samestat(root._selected, service._roots[root.path]):
             raise ValueError("LIBRARY_OFFLINE")
-        window, binding, entry = self._find_window_binding(
+        window, binding, entry = find_window_binding(
             identity, snapshot, occurrence_id, window_fingerprint,
         )
         return root, manifest, identity, window, binding, entry
@@ -758,10 +741,14 @@ class PersonalPreviewService:
         scope,
         parsed: tuple[str, str, str, str],
         resolved: tuple,
-        *,
-        limit: int = 8,
-        offset: int = 0,
+        page: tuple[int, int] = (8, 0),
     ) -> dict:
+        from ._personal_preview_helpers import (
+            build_manifest_response,
+            build_manifest_samples,
+            collect_verified_profiles,
+        )
+
         library_id, generation_id, occurrence_id, window_fingerprint = parsed
         root, manifest, _identity, window, _binding, entry = resolved
         parent_commitment = self._commitment_sha256(
@@ -772,84 +759,12 @@ class PersonalPreviewService:
             generation_id=generation_id,
             window_fingerprint=window_fingerprint,
         )
-        win_start = int(window["start_pts"])
-        win_end = int(window["end_pts_exclusive"])
-        win_tb = (int(window["timebase_num"]), int(window["timebase_den"]))
-
-        def _is_verified_record(r: PreviewRecord) -> bool:
-            return (
-                r.width > 0
-                and r.height > 0
-                and r.width * r.height <= PREVIEW_MAX_DECODED_PIXELS
-                and bool(r.sample_id)
-                and (int(r.timebase_num), int(r.timebase_den)) == win_tb
-                and win_start <= int(r.pts) < win_end
-            )
-
-        by_profile = {r.profile: r for r in cached if _is_verified_record(r)}
+        by_profile = collect_verified_profiles(cached, window)
         if "CARD" not in by_profile or "SELECTED" not in by_profile:
             extracted = self._extract_on_demand(cache, root, manifest, window, entry)
-            if extracted:
-                for r in extracted:
-                    if _is_verified_record(r):
-                        by_profile[r.profile] = r
-
-        default_sample_id = f"w-{window_fingerprint[:16]}-p{win_start}"
-        all_samples: list[dict] = []
-        for profile in ("CARD", "SELECTED"):
-            rec = by_profile.get(profile)
-            if rec is not None:
-                all_samples.append({
-                    "sample_id": rec.sample_id,
-                    "pts": int(rec.pts),
-                    "timebase_num": int(rec.timebase_num),
-                    "timebase_den": int(rec.timebase_den),
-                    "timing_basis": "SOURCE_NATIVE_PTS",
-                    "requested_position": None,
-                    "media_state": "READY",
-                    "derivative_id": rec.derivative_id,
-                    "profile": profile,
-                    "artifact_sha256": rec.render_sha256,
-                    "mime": "image/jpeg",
-                    "byte_length": int(rec.size_bytes),
-                    "width": int(rec.width),
-                    "height": int(rec.height),
-                    "parent_commitment_sha256": parent_commitment,
-                })
-            else:
-                all_samples.append({
-                    "sample_id": default_sample_id,
-                    "pts": int(window["start_pts"]),
-                    "timebase_num": int(window["timebase_num"]),
-                    "timebase_den": int(window["timebase_den"]),
-                    "timing_basis": "SOURCE_NATIVE_PTS",
-                    "requested_position": None,
-                    "media_state": "UNAVAILABLE",
-                    "derivative_id": None,
-                    "profile": profile,
-                    "artifact_sha256": None,
-                    "mime": None,
-                    "byte_length": None,
-                    "width": None,
-                    "height": None,
-                    "parent_commitment_sha256": parent_commitment,
-                })
-
-        scope_dict = scope.to_dict()
-        manifest_commitment = self._commitment_sha256({"scope": scope_dict, "samples": all_samples})
-        page = all_samples[offset : offset + limit]
-        next_offset = offset + len(page) if offset + len(page) < len(all_samples) else None
-        return {
-            "status": "OK",
-            "scope": scope_dict,
-            "samples": page,
-            "manifest_commitment_sha256": manifest_commitment,
-            "physical_sample_count": 1,
-            "rendition_count": len(all_samples),
-            "limit": limit,
-            "offset": offset,
-            "next_offset": next_offset,
-        }
+            by_profile.update(collect_verified_profiles(extracted or [], window))
+        all_samples = build_manifest_samples(by_profile, window, window_fingerprint, parent_commitment)
+        return build_manifest_response(scope, all_samples, page[0], page[1])
 
     def personal_manifest(self, scope, *, limit: int = 8, offset: int = 0) -> dict:
         if type(limit) is not int or not 1 <= limit <= 8 or type(offset) is not int or offset < 0:
@@ -858,13 +773,15 @@ class PersonalPreviewService:
             raise ValueError("MEDIA_SCOPE_SHAPE_INVALID")
         parsed = self._parse_personal_selection_id(scope.selection_id)
         resolved = self._resolve_verified_window(*parsed)
-        return self._build_manifest_payload(scope, parsed, resolved, limit=limit, offset=offset)
+        return self._build_manifest_payload(scope, parsed, resolved, (limit, offset))
 
     def _read_verified_image(self, library_id: str, scope, manifest_res: dict, match: dict) -> dict:
-        raw = self.cache_for(library_id).get_derivative(match["derivative_id"])
-        if (type(raw) is not bytes or not 0 < len(raw) <= PREVIEW_MAX_BYTES
-                or hashlib.sha256(raw).hexdigest() != match["artifact_sha256"]):
-            raise ValueError("MEDIA_RENDITION_UNAVAILABLE")
+        from ._personal_preview_helpers import validate_preview_bytes
+
+        raw = validate_preview_bytes(
+            self.cache_for(library_id).get_derivative(match["derivative_id"]),
+            match["artifact_sha256"],
+        )
         return {
             "status": "OK",
             "scope": scope.to_dict(),
@@ -876,20 +793,14 @@ class PersonalPreviewService:
 
     def personal_frame_image(self, scope, *, profile: str) -> tuple[dict, dict] | None:
         """Resolve manifest and image bytes in a single verified pass."""
+        from ._personal_preview_helpers import select_ready_jpeg_sample
+
         if getattr(scope, "kind", None) != "RETAINED_WINDOW":
             raise ValueError("MEDIA_SCOPE_SHAPE_INVALID")
         parsed = self._parse_personal_selection_id(scope.selection_id)
         resolved = self._resolve_verified_window(*parsed)
-        manifest_res = self._build_manifest_payload(scope, parsed, resolved, limit=8, offset=0)
-        sample = next(
-            (
-                s for s in manifest_res["samples"]
-                if s.get("profile") == profile
-                and s.get("media_state") == "READY"
-                and s.get("mime") == "image/jpeg"
-            ),
-            None,
-        )
+        manifest_res = self._build_manifest_payload(scope, parsed, resolved, (8, 0))
+        sample = select_ready_jpeg_sample(manifest_res, profile)
         if sample is None:
             return None
         return sample, self._read_verified_image(parsed[0], scope, manifest_res, sample)

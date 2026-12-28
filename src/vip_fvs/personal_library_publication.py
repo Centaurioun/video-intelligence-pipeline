@@ -719,7 +719,9 @@ class MissingSearchPublication(FileNotFoundError):
     """A publication file was absent while loading the generation."""
 
 
-def _search_generation(index, library_id, jobs):
+def _search_generation(index, library_id, jobs, preloaded=None):
+    if preloaded is not None:
+        return preloaded
     try:
         return _completed_generation_for_caller(index, library_id, jobs)
     except FileNotFoundError as exc:
@@ -736,28 +738,11 @@ def _validate_search_profile(identity, client):
         raise ValueError("LIBRARY_INDEX_PROFILE_MISMATCH")
 
 
-def _query_embedding(client, query, dim, cache_ctx=None):
-    import numpy as np
-
-    cache_key = (cache_ctx[1], query) if cache_ctx is not None else None
-    if cache_key is not None and cache_key in cache_ctx[0]:
-        return cache_ctx[0][cache_key]
-    text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
-    norm = float(np.linalg.norm(text))
-    if (text.shape != (1, dim) or not np.isfinite(text).all()
-            or not np.isclose(norm, 1.0, atol=1e-6)):
-        raise ValueError("QUERY_VECTOR_INVALID")
-    text.setflags(write=False)
-    entry = (text, norm)
-    if cache_key is not None:
-        cache_ctx[0][cache_key] = entry
-    return entry
-
-
 def _similarities(matrix, client, query, cache_ctx=None):
     import numpy as np
+    from ._personal_request_scope import cached_query_embedding
 
-    text, norm = _query_embedding(client, query, matrix.shape[1], cache_ctx)
+    text, norm = cached_query_embedding(client, query, matrix.shape[1], cache_ctx)
     lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
     if not np.isfinite(lengths).all() or np.any(lengths == 0):
         raise ValueError("LIBRARY_VECTOR_INVALID")
@@ -833,23 +818,14 @@ def search(
         raise ValueError("LIBRARY_QUERY_INVALID")
     if type(offset) is not int or offset < 0:
         raise ValueError("LIBRARY_QUERY_INVALID")
-    if preloaded_generation is not None:
-        manifest, identity, record_token = preloaded_generation
-    else:
-        manifest, identity, record_token = _search_generation(index, library_id, jobs)
+    from ._personal_request_scope import build_query_cache_ctx
+
+    manifest, identity, record_token = _search_generation(
+        index, library_id, jobs, preloaded_generation,
+    )
     _validate_search_profile(identity, client)
     matrix = _matrix(index, manifest, identity, record_token=record_token)
-    cache_ctx = None
-    if query_vector_cache is not None:
-        profile_key = (
-            id(client),
-            identity.generation["qualification_mode"],
-            identity.video_space_id,
-            identity.video_policy_id,
-            identity.runtime_identity,
-            int(matrix.shape[1]),
-        )
-        cache_ctx = (query_vector_cache, profile_key)
+    cache_ctx = build_query_cache_ctx(query_vector_cache, client, identity, matrix.shape[1])
     scores = _similarities(matrix, client, query, cache_ctx)
     hits, total = _select_hits(_ranked_windows(identity, scores), top_k, mode, offset=offset)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()

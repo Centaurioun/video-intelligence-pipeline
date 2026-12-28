@@ -131,13 +131,16 @@ class RequestGenerationScope:
             self._restored[library_id] = restored
         return item, restored
 
+    def _resolve_item(self, library_id: str, require_online: bool) -> Any:
+        if not require_online:
+            return self.get_item(library_id)
+        item, restored = self.ensure_restored(library_id)
+        if not restored:
+            raise ValueError("LIBRARY_OFFLINE")
+        return item
+
     def load_generation(self, library_id: str, *, require_online: bool = False) -> GenerationIndex:
-        if require_online:
-            item, restored = self.ensure_restored(library_id)
-            if not restored:
-                raise ValueError("LIBRARY_OFFLINE")
-        else:
-            item = self.get_item(library_id)
+        item = self._resolve_item(library_id, require_online)
         cached = self._generations.get(library_id)
         if cached is not None:
             return cached
@@ -234,12 +237,67 @@ class ReviewRefRegistry:
         while len(self._records) > self._max_entries:
             self._records.popitem(last=False)
 
+    def _lookup_all_locked(self, session_id: str, reviewed_refs: list[str]) -> list[ReviewRefRecord] | None:
+        found: list[ReviewRefRecord] = []
+        for ref in reviewed_refs:
+            record = self._records.get((session_id, ref))
+            if record is None:
+                return None
+            found.append(record)
+        return found
+
     def lookup_all(self, session_id: str, reviewed_refs: list[str]) -> list[ReviewRefRecord] | None:
         with self._lock:
-            found: list[ReviewRefRecord] = []
-            for ref in reviewed_refs:
-                record = self._records.get((session_id, ref))
-                if record is None:
-                    return None
-                found.append(record)
-            return found
+            return self._lookup_all_locked(session_id, reviewed_refs)
+
+
+def build_query_cache_ctx(
+    query_vector_cache: dict | None,
+    client: Any,
+    identity: Any,
+    dim: int,
+) -> tuple[dict, tuple[Any, ...]] | None:
+    """Build a profile-bound cache context for query text embeddings."""
+    if query_vector_cache is None:
+        return None
+    profile_key = (
+        id(client),
+        identity.generation["qualification_mode"],
+        identity.video_space_id,
+        identity.video_policy_id,
+        identity.runtime_identity,
+        int(dim),
+    )
+    return query_vector_cache, profile_key
+
+
+def _validate_query_vector(text: Any, norm: float, dim: int) -> None:
+    import numpy as np
+
+    if text.shape != (1, dim) or not np.isfinite(text).all():
+        raise ValueError("QUERY_VECTOR_INVALID")
+    if not np.isclose(norm, 1.0, atol=1e-6):
+        raise ValueError("QUERY_VECTOR_INVALID")
+
+
+def cached_query_embedding(
+    client: Any,
+    query: str,
+    dim: int,
+    cache_ctx: tuple[dict, tuple[Any, ...]] | None = None,
+) -> tuple[Any, float]:
+    """Compute or reuse an L2-normalized query vector bound to the model profile."""
+    import numpy as np
+
+    if cache_ctx is not None:
+        cached = cache_ctx[0].get((cache_ctx[1], query))
+        if cached is not None:
+            return cached
+    text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
+    norm = float(np.linalg.norm(text))
+    _validate_query_vector(text, norm, dim)
+    text.setflags(write=False)
+    entry = (text, norm)
+    if cache_ctx is not None:
+        cache_ctx[0][(cache_ctx[1], query)] = entry
+    return entry

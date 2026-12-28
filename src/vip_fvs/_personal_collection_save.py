@@ -148,7 +148,9 @@ def _scoped_search_handler(view: Any, authorized_ids: list[str], policy: Any):
 
 
 def _frame_disclosure_allowed(policy: Any, frame_policy: Any) -> bool:
-    return bool(policy.allow_frame_bytes and frame_policy and frame_policy.allow_frame_disclosure is True)
+    if not policy.allow_frame_bytes or frame_policy is None:
+        return False
+    return frame_policy.allow_frame_disclosure is True
 
 
 def _invoke_scoped_inspect(
@@ -178,34 +180,80 @@ def _scoped_inspect_handler(view: Any, authorized_ids: list[str], policy: Any, f
     return lambda **inspect_args: _invoke_scoped_inspect(view, authorized_ids, policies, inspect_args)
 
 
+def _authorized_library_ids(db: Any, view: Any, policy: Any) -> list[str]:
+    return [
+        item.library_id for item in db.libraries()
+        if policy.allows_library(item.library_id) and view.is_authorized(item)
+    ]
+
+
+def _record_shortlist_hits(ctx: ShortlistContext, english_query: str, result: dict[str, Any]) -> None:
+    if result.get("status") != "OK" or ctx.review_registry is None:
+        return
+    ctx.review_registry.record_hits(ctx.policy.session_id, english_query, result["hits"])
+
+
+def _execute_shortlist_in_view(ctx: ShortlistContext, db: Any, store: Any, args: dict[str, Any]) -> dict[str, Any]:
+    from .personal_delivery import DeliveryService
+    from .personal_preview_adapter import PersonalPreviewService
+    from .personal_shortlist import shortlist
+
+    state = ctx.service.state
+    view = DeliveryService(
+        state, db, store, ctx.service.client,
+        allowed=ctx.service.allowed, desktop=False,
+        session_policy=ctx.policy, restore_on_init=False,
+    )
+    view._request_scope = RequestGenerationScope(view)
+    view.preview_service = PersonalPreviewService(state, service=view)
+    authorized_ids = _authorized_library_ids(db, view, ctx.policy)
+    search_fn = _scoped_search_handler(view, authorized_ids, ctx.policy)
+    inspect_fn = _scoped_inspect_handler(view, authorized_ids, ctx.policy, ctx.frame_policy)
+    result = shortlist(search_fn, inspect=inspect_fn, **args)
+    _record_shortlist_hits(ctx, args["english_query"], result)
+    return result
+
+
 def run_scoped_shortlist(ctx: ShortlistContext, args: dict[str, Any]) -> dict[str, Any]:
     """Run library_shortlist reusing one registry, job store, service, and generation cache."""
     from ._personal_mcp_session import validate_personal_mcp_policy
-    from .personal_delivery import DeliveryService
     from .personal_library_jobs import JobStore
     from .personal_library_registry import PersonalLibraryRegistry
-    from .personal_preview_adapter import PersonalPreviewService
-    from .personal_shortlist import shortlist
 
     denied = validate_personal_mcp_policy(ctx.policy, "library_shortlist", args)
     if denied is not None:
         return denied
     state = ctx.service.state
     with closing(PersonalLibraryRegistry(state / "registry")) as db, closing(JobStore(state / "jobs")) as store:
-        view = DeliveryService(
-            state, db, store, ctx.service.client,
-            allowed=ctx.service.allowed, desktop=False,
-            session_policy=ctx.policy, restore_on_init=False,
-        )
-        view._request_scope = RequestGenerationScope(view)
-        view.preview_service = PersonalPreviewService(state, service=view)
-        authorized_ids = [
-            item.library_id for item in db.libraries()
-            if ctx.policy.allows_library(item.library_id) and view.is_authorized(item)
-        ]
-        search_fn = _scoped_search_handler(view, authorized_ids, ctx.policy)
-        inspect_fn = _scoped_inspect_handler(view, authorized_ids, ctx.policy, ctx.frame_policy)
-        result = shortlist(search_fn, inspect=inspect_fn, **args)
-        if result.get("status") == "OK" and ctx.review_registry is not None:
-            ctx.review_registry.record_hits(ctx.policy.session_id, args["english_query"], result["hits"])
+        return _execute_shortlist_in_view(ctx, db, store, args)
+
+
+def prepare_verified_hits(ws: Any, query: str, hits: list[dict[str, Any]]) -> list[Any]:
+    """Pre-verify all hit candidates before entering SQLite atomic_batch()."""
+    return [ws.prepare_verified_window_reference(dict(hit, query=query)) for hit in hits]
+
+
+def resolve_reviewed_hits(
+    scope: tuple[Any, set[str]],
+    manager: Any,
+    search: Any,
+    args: dict[str, Any],
+) -> dict[str, Any]:
+    """Verify reviewed_refs in O(1) via session registry, falling back to scoped shortlist."""
+    from .personal_shortlist import shortlist
+
+    ws, allowed = scope
+    direct_request = DirectReviewRequest(
+        session_id=manager.policy.session_id,
+        english_query=args["english_query"],
+        library_ids=tuple(args["library_ids"]),
+        reviewed_refs=tuple(args["reviewed_refs"]),
+    )
+    registry = manager.review_registry or getattr(manager.service, "_review_registry", None)
+    result = verify_reviewed_refs_direct(ws, allowed, registry, direct_request)
+    if result is not None:
         return result
+    fallback = search if search is not None else _scoped_search_handler(
+        ws._service, sorted(allowed), manager.policy,
+    )
+    return shortlist(fallback, **args)

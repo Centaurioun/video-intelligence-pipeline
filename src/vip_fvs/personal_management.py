@@ -68,13 +68,12 @@ def existing_collection(store, matches, allowed, hits):
 
 
 def save(workspace_scope, title, query, hits):
+    from ._personal_collection_save import prepare_verified_hits
+
     ws, allowed = workspace_scope
     if not hits or any(h["library_id"] not in allowed for h in hits):
         return error("LIBRARY_SCOPE_DENIED")
-    verified_refs = [
-        ws.prepare_verified_window_reference(dict(hit, query=query))
-        for hit in hits
-    ]
+    verified_refs = prepare_verified_hits(ws, query, hits)
     with ws.store.atomic_batch():
         existing = [c for c in _collections(ws.store) if c.title == title.strip()]
         if existing:
@@ -108,25 +107,12 @@ class Management:
         return settings(self.path).get(grant) is True
 
     def write(self, search, title, **args):
-        from ._personal_collection_save import DirectReviewRequest, _scoped_search_handler, verify_reviewed_refs_direct
-        from .personal_shortlist import shortlist
+        from ._personal_collection_save import resolve_reviewed_hits
 
         if not self.permitted("collection_write"):
             return error("COLLECTION_ACCESS_DENIED")
         with workspace(self.service, self.policy, restore_on_init=False) as scope:
-            ws, allowed = scope
-            direct_request = DirectReviewRequest(
-                session_id=self.policy.session_id,
-                english_query=args["english_query"],
-                library_ids=tuple(args["library_ids"]),
-                reviewed_refs=tuple(args["reviewed_refs"]),
-            )
-            result = verify_reviewed_refs_direct(ws, allowed, self.review_registry, direct_request)
-            if result is None:
-                fallback_search = search if search is not None else _scoped_search_handler(
-                    ws._service, sorted(allowed), self.policy,
-                )
-                result = shortlist(fallback_search, **args)
+            result = resolve_reviewed_hits(scope, self, search, args)
             if result["status"] != "OK":
                 return result
             if not self.permitted("collection_write"):
@@ -149,8 +135,8 @@ def collection_call(handler, **args):
         return error("COLLECTION_NOT_FOUND" if "collection_id" in args else "COLLECTION_UNAVAILABLE")
 
 
-def attach_management(handlers, service, policy, path, *, review_registry=None):
-    manager = Management(service, policy, path, review_registry=review_registry)
+def attach_management(handlers, service, policy, path):
+    manager = Management(service, policy, path, review_registry=getattr(service, "_review_registry", None))
     if folder_rules(path):
         folders = FolderManager(service, policy, path)
         for name in ("library_folders", "library_register", "library_index", "library_cancel", "library_retry"):
