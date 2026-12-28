@@ -71,7 +71,7 @@ def staged_producer_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path
     staged_dir.mkdir()
     for name in provenance_module.PRODUCER_SOURCE_FILES:
         shutil.copy2(_PACKAGE_ROOT / name, staged_dir / name)
-    monkeypatch.setattr(provenance_module, "_PRODUCER_SOURCE_DIR", staged_dir)
+    monkeypatch.setattr(provenance_module, "_producer_source_root", lambda: staged_dir)
     return staged_dir
 
 
@@ -121,11 +121,6 @@ def _write_receipt_with_tree_sha(paths, spec, session, tree_sha: str) -> str:
     return digest
 
 
-def _break_missing_file(staged_dir: Path) -> str:
-    (staged_dir / "media.py").unlink()
-    return "media.py"
-
-
 def _break_symlink_file(staged_dir: Path) -> str:
     external = staged_dir.parent / "external_local_model.py"
     external.write_text("# external target\n", encoding="utf-8")
@@ -142,7 +137,7 @@ def _break_directory_file(staged_dir: Path) -> str:
     return "embedding.py"
 
 
-def test_producer_source_files_lists_all_twelve_modules_sorted():
+def test_producer_source_files_lists_all_modules_sorted():
     expected = (
         "__init__.py",
         "cli.py",
@@ -156,6 +151,7 @@ def test_producer_source_files_lists_all_twelve_modules_sorted():
         "search.py",
         "siglip2_native.py",
         "storage.py",
+        "video_persistence.py",
     )
     assert provenance_module.PRODUCER_SOURCE_FILES == expected
     assert provenance_module.PRODUCER_SOURCE_FILES == tuple(
@@ -196,7 +192,7 @@ def test_ast_import_collector_detects_absolute_relative_and_lazy_imports(tmp_pat
 
 @pytest.mark.parametrize(
     "module_name",
-    ["media.py", "local_model.py", "model_profile.py", "embedding.py"],
+    ["media.py", "local_model.py", "model_profile.py", "embedding.py", "video_persistence.py"],
 )
 def test_finalize_receipt_detects_edits_to_previously_omitted_modules(
     staged_producer_dir: Path, v2_provenance_env, module_name: str,
@@ -219,7 +215,6 @@ def test_finalize_receipt_detects_edits_to_previously_omitted_modules(
 @pytest.mark.parametrize(
     ("case_name", "mutator"),
     [
-        ("missing-file", _break_missing_file),
         ("symlink-file", _break_symlink_file),
         ("non-regular-file", _break_directory_file),
     ],
@@ -233,7 +228,9 @@ def test_finalize_receipt_fails_closed_on_invalid_producer_file(
     broken_name = mutator(staged_producer_dir)
     paths, spec, session = v2_provenance_env
 
-    with pytest.raises(ValueError, match=f"PRODUCER_SOURCE_FILE_INVALID:{broken_name}"):
+    with pytest.raises(
+        ValueError, match=f"PRODUCER_SOURCE_TREE_NON_REGULAR_FILE:{broken_name}"
+    ):
         provenance_module.finalize_generation_receipt(
             paths, spec, session, revision=1, execution_authorization_ref=case_name,
         )

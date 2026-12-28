@@ -170,6 +170,44 @@ def test_active_synthetic_fast_reports_skips_without_requiring_ffmpeg() -> None:
     assert "VIP_REQUIRE_FFMPEG" not in fast_section
 
 
+def test_active_synthetic_workflow_uses_ensure_ffmpeg_and_skip_summaries() -> None:
+    text = _read_text(ACTIVE_SYNTHETIC_WORKFLOW_PATH)
+    _assert_no_forbidden_tokens(text, str(ACTIVE_SYNTHETIC_WORKFLOW_PATH))
+    _assert_contains_all(
+        text,
+        (
+            "python-version: ['3.11', '3.14']",
+            "linux-synthetic-fast:",
+            "linux-synthetic-media:",
+            "uses: ./.github/actions/ensure-ffmpeg",
+            'python -m pytest -q -rs "${shard_tests[@]}"',
+        ),
+        str(ACTIVE_SYNTHETIC_WORKFLOW_PATH),
+    )
+
+    _, after_fast = text.split("  linux-synthetic-fast:", 1)
+    fast_section, media_section = after_fast.split("  linux-synthetic-media:", 1)
+
+    for label, section in (
+        ("linux-synthetic-fast", fast_section),
+        ("linux-synthetic-media", media_section),
+    ):
+        assert 'python -m pytest -q -rs "${shard_tests[@]}"' in section, (
+            f"{label} must pass -rs to pytest"
+        )
+        assert 'python -m pytest -q "${shard_tests[@]}"' not in section, (
+            f"{label} must not omit -rs from pytest"
+        )
+
+    assert "uses: ./.github/actions/ensure-ffmpeg" in media_section
+    assert "apt-get" not in media_section, (
+        "linux-synthetic-media must provision FFmpeg via ensure-ffmpeg instead of inline apt-get"
+    )
+    assert media_section.index("uses: ./.github/actions/ensure-ffmpeg") < media_section.index(
+        'python -m pytest -q -rs "${shard_tests[@]}"'
+    )
+
+
 @pytest.mark.parametrize(
     ("require_ffmpeg", "expect_nonzero", "expected_tokens"),
     [
