@@ -390,146 +390,125 @@ def _binding_for(source_path: Path, payload_bytes: bytes) -> RealSourceProbeBind
     )
 
 
-def test_probe_and_assert_unchanged_reject_symlink_source_without_running_ffprobe(tmp_path, monkeypatch):
-    real_file = _source(tmp_path)
-    symlink_source = tmp_path / "links" / "source-link.mp4"
-    symlink_source.parent.mkdir(parents=True)
-    symlink_source.symlink_to(real_file)
+def _make_symlink_source(tmp_path: Path, real_file: Path, symlink_kind: str) -> Path:
+    if symlink_kind == "file":
+        symlink_source = tmp_path / "links" / "source-link.mp4"
+        symlink_source.parent.mkdir(parents=True)
+        symlink_source.symlink_to(real_file)
+        return symlink_source
+    dir_link = tmp_path / "linked-parent"
+    dir_link.symlink_to(real_file.parent)
+    return dir_link / real_file.name
+
+
+def _assert_probe_refused_before_ffprobe(
+    monkeypatch: pytest.MonkeyPatch,
+    source: Path,
+    run_dir: Path | str | None,
+    expected_reason: str,
+) -> None:
     calls: list[object] = []
     monkeypatch.setattr("vip_fvs.real_source_probe.subprocess.run", lambda *a, **kw: calls.append(a))
-
-    with pytest.raises(MeasuredProbeRefusal, match="LOCAL_SOURCE_REQUIRED"):
+    with pytest.raises(MeasuredProbeRefusal, match=expected_reason):
         probe_real_source(
-            symlink_source,
-            executable=tmp_path / "ffprobe",
-            source_revision_id="rev-symlink-source",
-            policy_identity="policy-symlink-source",
-            run_dir=tmp_path / "run",
+            source,
+            executable=source.parent / "ffprobe",
+            source_revision_id="rev-refused-pre-ffprobe",
+            policy_identity="policy-refused-pre-ffprobe",
+            run_dir=run_dir,
         )
     assert calls == []
 
+
+@pytest.mark.parametrize("symlink_kind", ["file", "ancestor"])
+def test_probe_and_assert_unchanged_reject_symlink_source_paths(tmp_path, monkeypatch, symlink_kind):
+    real_file = _source(tmp_path)
+    symlink_source = _make_symlink_source(tmp_path, real_file, symlink_kind)
+    _assert_probe_refused_before_ffprobe(
+        monkeypatch, symlink_source, tmp_path / "run", "LOCAL_SOURCE_REQUIRED",
+    )
     with pytest.raises(MeasuredProbeRefusal, match="SOURCE_DIGEST_MISMATCH"):
         assert_source_unchanged(_binding_for(symlink_source, real_file.read_bytes()))
 
 
-def test_probe_and_assert_unchanged_reject_symlink_ancestor_without_running_ffprobe(tmp_path, monkeypatch):
-    real_file = _source(tmp_path)
-    dir_link = tmp_path / "linked-parent"
-    dir_link.symlink_to(real_file.parent)
-    aliased_source = dir_link / real_file.name
-    calls: list[object] = []
-    monkeypatch.setattr("vip_fvs.real_source_probe.subprocess.run", lambda *a, **kw: calls.append(a))
-
-    with pytest.raises(MeasuredProbeRefusal, match="LOCAL_SOURCE_REQUIRED"):
-        probe_real_source(
-            aliased_source,
-            executable=tmp_path / "ffprobe",
-            source_revision_id="rev-symlink-ancestor",
-            policy_identity="policy-symlink-ancestor",
-            run_dir=tmp_path / "run",
-        )
-    assert calls == []
-
-    with pytest.raises(MeasuredProbeRefusal, match="SOURCE_DIGEST_MISMATCH"):
-        assert_source_unchanged(_binding_for(aliased_source, real_file.read_bytes()))
-
-
-@pytest.mark.parametrize("bad_run_dir", [None, "", "   "])
-def test_probe_rejects_omitted_or_blank_run_dir_without_mutating_source_dir(
-    tmp_path, monkeypatch, bad_run_dir,
-):
-    source = _source(tmp_path)
-    before_entries = sorted(p.name for p in source.parent.iterdir())
-    calls: list[object] = []
-    monkeypatch.setattr("vip_fvs.real_source_probe.subprocess.run", lambda *a, **kw: calls.append(a))
-
-    with pytest.raises(MeasuredProbeRefusal, match="PROBE_RUN_DIR_REQUIRED"):
-        probe_real_source(
-            source,
-            executable=tmp_path / "ffprobe",
-            source_revision_id="rev-no-run-dir",
-            policy_identity="policy-no-run-dir",
-            run_dir=bad_run_dir,
-        )
-    assert calls == []
-    assert sorted(p.name for p in source.parent.iterdir()) == before_entries
-
-
-@pytest.mark.parametrize("subpath", ["", "nested-run"])
-def test_probe_rejects_run_dir_equal_to_or_inside_source_parent(tmp_path, monkeypatch, subpath):
-    source = _source(tmp_path)
-    bad_run_dir = source.parent / subpath if subpath else source.parent
-    before_entries = sorted(p.name for p in source.parent.iterdir())
-    calls: list[object] = []
-    monkeypatch.setattr("vip_fvs.real_source_probe.subprocess.run", lambda *a, **kw: calls.append(a))
-
-    with pytest.raises(MeasuredProbeRefusal, match="PROBE_RUN_DIR_IN_SOURCE_PARENT"):
-        probe_real_source(
-            source,
-            executable=tmp_path / "ffprobe",
-            source_revision_id="rev-in-source-parent",
-            policy_identity="policy-in-source-parent",
-            run_dir=bad_run_dir,
-        )
-    assert calls == []
-    assert sorted(p.name for p in source.parent.iterdir()) == before_entries
-
-
-def _place_output_symlink(
-    run_dir: Path,
-    probe_digest: str,
-    symlink_kind: str,
-    targets: tuple[Path, Path],
-) -> None:
-    external_dir, external_file = targets
-    link_specs = {
-        "run_dir": (run_dir, external_dir),
-        "probe_dir": (run_dir / "probe", external_dir),
-        "digest_dir": (run_dir / "probe" / probe_digest, external_dir),
-        "probe-raw.json": (run_dir / "probe" / probe_digest / "probe-raw.json", external_file),
-        "probe-canonical.json": (run_dir / "probe" / probe_digest / "probe-canonical.json", external_file),
-    }
-    link_path, link_target = link_specs[symlink_kind]
-    link_path.parent.mkdir(parents=True, exist_ok=True)
-    link_path.symlink_to(link_target)
+def _bad_run_dir(source: Path, kind: str) -> Path | str | None:
+    return {
+        "none": None,
+        "empty": "",
+        "blank": "   ",
+        "source_parent": source.parent,
+        "nested_in_source_parent": source.parent / "nested-run",
+    }[kind]
 
 
 @pytest.mark.parametrize(
-    "symlink_kind",
-    ["run_dir", "probe_dir", "digest_dir", "probe-raw.json", "probe-canonical.json"],
+    ("run_dir_kind", "expected_reason"),
+    [
+        ("none", "PROBE_RUN_DIR_REQUIRED"),
+        ("empty", "PROBE_RUN_DIR_REQUIRED"),
+        ("blank", "PROBE_RUN_DIR_REQUIRED"),
+        ("source_parent", "PROBE_RUN_DIR_IN_SOURCE_PARENT"),
+        ("nested_in_source_parent", "PROBE_RUN_DIR_IN_SOURCE_PARENT"),
+    ],
 )
-def test_probe_rejects_preplaced_output_symlinks_without_modifying_external_target(
-    tmp_path, monkeypatch, symlink_kind,
+def test_probe_rejects_invalid_run_dir_without_mutating_source_dir(
+    tmp_path, monkeypatch, run_dir_kind, expected_reason,
 ):
     source = _source(tmp_path)
-    payload_str = _probe_json(_video())
-    _, probe_digest = _canonical_probe_bytes(payload_str)
-    monkeypatch.setattr(
-        "vip_fvs.real_source_probe.subprocess.run",
-        lambda *a, **kw: _completed(payload_str),
+    before_entries = sorted(p.name for p in source.parent.iterdir())
+    _assert_probe_refused_before_ffprobe(
+        monkeypatch, source, _bad_run_dir(source, run_dir_kind), expected_reason,
     )
+    assert sorted(p.name for p in source.parent.iterdir()) == before_entries
+
+
+def _prepare_sealing_obstacle(
+    tmp_path: Path,
+    run_dir: Path,
+    probe_digest: str,
+    obstacle: str,
+) -> tuple[Path, bytes]:
+    kind, target_name = obstacle.split(":", 1)
+    artifact_dir = run_dir / "probe" / probe_digest
+    if kind == "conflict":
+        artifact_dir.mkdir(parents=True)
+        existing = artifact_dir / target_name
+        sentinel_bytes = b"preexisting-conflicting-evidence\n"
+        existing.write_bytes(sentinel_bytes)
+        return existing, sentinel_bytes
 
     external_dir = tmp_path / "external"
     external_dir.mkdir()
     external_file = external_dir / "sentinel.txt"
-    external_file.write_bytes(b"untouched external target")
-    run_dir = tmp_path / "run"
-    _place_output_symlink(run_dir, probe_digest, symlink_kind, (external_dir, external_file))
+    sentinel_bytes = b"untouched external target"
+    external_file.write_bytes(sentinel_bytes)
+    link_specs = {
+        "run_dir": (run_dir, external_dir),
+        "probe_dir": (run_dir / "probe", external_dir),
+        "digest_dir": (artifact_dir, external_dir),
+        "probe-raw.json": (artifact_dir / "probe-raw.json", external_file),
+        "probe-canonical.json": (artifact_dir / "probe-canonical.json", external_file),
+    }
+    link_path, link_target = link_specs[target_name]
+    link_path.parent.mkdir(parents=True, exist_ok=True)
+    link_path.symlink_to(link_target)
+    return external_file, sentinel_bytes
 
-    with pytest.raises(MeasuredProbeRefusal, match="PROBE_ARTIFACT_SEALING_FAILED"):
-        probe_real_source(
-            source,
-            executable=tmp_path / "ffprobe",
-            source_revision_id="rev-output-symlink",
-            policy_identity="policy-output-symlink",
-            run_dir=run_dir,
-        )
-    assert external_file.read_bytes() == b"untouched external target"
 
-
-@pytest.mark.parametrize("artifact_name", ["probe-raw.json", "probe-canonical.json"])
-def test_probe_rejects_conflicting_sealed_artifacts_without_modifying_existing_files(
-    tmp_path, monkeypatch, artifact_name,
+@pytest.mark.parametrize(
+    "obstacle",
+    [
+        "symlink:run_dir",
+        "symlink:probe_dir",
+        "symlink:digest_dir",
+        "symlink:probe-raw.json",
+        "symlink:probe-canonical.json",
+        "conflict:probe-raw.json",
+        "conflict:probe-canonical.json",
+    ],
+)
+def test_probe_rejects_preplaced_output_symlinks_and_conflicting_artifacts(
+    tmp_path, monkeypatch, obstacle,
 ):
     source = _source(tmp_path)
     payload_str = _probe_json(_video())
@@ -540,20 +519,17 @@ def test_probe_rejects_conflicting_sealed_artifacts_without_modifying_existing_f
     )
 
     run_dir = tmp_path / "run"
-    artifact_dir = run_dir / "probe" / probe_digest
-    artifact_dir.mkdir(parents=True)
-    target = artifact_dir / artifact_name
-    target.write_bytes(b"preexisting-conflicting-evidence\n")
+    sentinel_path, expected_bytes = _prepare_sealing_obstacle(tmp_path, run_dir, probe_digest, obstacle)
 
     with pytest.raises(MeasuredProbeRefusal, match="PROBE_ARTIFACT_SEALING_FAILED"):
         probe_real_source(
             source,
             executable=tmp_path / "ffprobe",
-            source_revision_id="rev-conflict",
-            policy_identity="policy-conflict",
+            source_revision_id="rev-sealing-obstacle",
+            policy_identity="policy-sealing-obstacle",
             run_dir=run_dir,
         )
-    assert target.read_bytes() == b"preexisting-conflicting-evidence\n"
+    assert sentinel_path.read_bytes() == expected_bytes
 
 
 def test_probe_accepts_identical_sealed_artifacts_idempotently_and_fsyncs_directory(
