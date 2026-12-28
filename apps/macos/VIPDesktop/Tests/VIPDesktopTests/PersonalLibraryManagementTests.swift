@@ -125,6 +125,99 @@ final class PersonalLibraryManagementTests: XCTestCase {
         XCTAssertThrowsError(try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:]))
     }
 
+    private func assertInvalidPythonEnvironment(
+        _ path: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        XCTAssertThrowsError(try resolveDevelopmentPythonExecutable(path), file: file, line: line) { error in
+            if case BridgeError.invalidPythonEnvironment(let detail) = error {
+                XCTAssertFalse(detail.isEmpty, file: file, line: line)
+            } else {
+                XCTFail("Expected BridgeError.invalidPythonEnvironment, got \(error)", file: file, line: line)
+            }
+        }
+    }
+
+    func testDevelopmentLauncherResolvesSymlinkedVirtualEnvironmentLexically() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("vip-python-venv-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let env = root.appendingPathComponent("venv", isDirectory: true)
+        let bin = env.appendingPathComponent("bin", isDirectory: true)
+        let outside = root.appendingPathComponent("base-python", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try Data("home = \(outside.path)\n".utf8).write(to: env.appendingPathComponent("pyvenv.cfg"))
+        let basePython = outside.appendingPathComponent("python3.12")
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: basePython)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: basePython.path)
+        try FileManager.default.createSymbolicLink(at: bin.appendingPathComponent("python3"),
+                                                   withDestinationURL: basePython)
+
+        var settings = BridgeStartupSettings(pythonPath: env.path, projectRoot: root.path)
+        settings.developmentRuntimeOverride = true
+        let configuration = try makeBridgeLaunchConfiguration(settings: settings, parentEnvironment: [:])
+
+        let expected = env.standardizedFileURL.resolvingSymlinksInPath()
+            .appendingPathComponent("bin/python3").path
+        XCTAssertEqual(configuration.executable, expected)
+    }
+
+    func testDevelopmentLauncherRejectsBrokenAndNonExecutableVenvSymlinksWithDedicatedError() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("vip-python-invalid-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let outside = root.appendingPathComponent("outside", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+
+        let brokenVenv = root.appendingPathComponent("broken-venv", isDirectory: true)
+        try FileManager.default.createDirectory(at: brokenVenv.appendingPathComponent("bin"), withIntermediateDirectories: true)
+        try Data("home = /nonexistent\n".utf8).write(to: brokenVenv.appendingPathComponent("pyvenv.cfg"))
+        try FileManager.default.createSymbolicLink(
+            at: brokenVenv.appendingPathComponent("bin/python3"),
+            withDestinationURL: outside.appendingPathComponent("missing-python3")
+        )
+        assertInvalidPythonEnvironment(brokenVenv.path)
+
+        let nonExecVenv = root.appendingPathComponent("nonexec-venv", isDirectory: true)
+        try FileManager.default.createDirectory(at: nonExecVenv.appendingPathComponent("bin"), withIntermediateDirectories: true)
+        try Data("home = \(outside.path)\n".utf8).write(to: nonExecVenv.appendingPathComponent("pyvenv.cfg"))
+        let nonExecTarget = outside.appendingPathComponent("python3-nonexec")
+        try Data("#!/bin/sh\n".utf8).write(to: nonExecTarget)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: nonExecTarget.path)
+        try FileManager.default.createSymbolicLink(
+            at: nonExecVenv.appendingPathComponent("bin/python3"),
+            withDestinationURL: nonExecTarget
+        )
+        assertInvalidPythonEnvironment(nonExecVenv.path)
+    }
+
+    func testDevelopmentLauncherRejectsEscapingBinAndNonVenvSymlinksWithDedicatedError() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("vip-python-escape-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let outsideBin = root.appendingPathComponent("outside/bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: outsideBin, withIntermediateDirectories: true)
+        let outsideExec = outsideBin.appendingPathComponent("python3")
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: outsideExec)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: outsideExec.path)
+
+        let escapingBinVenv = root.appendingPathComponent("escaping-bin-venv", isDirectory: true)
+        try FileManager.default.createDirectory(at: escapingBinVenv, withIntermediateDirectories: true)
+        try Data("home = \(outsideBin.path)\n".utf8).write(to: escapingBinVenv.appendingPathComponent("pyvenv.cfg"))
+        try FileManager.default.createSymbolicLink(
+            at: escapingBinVenv.appendingPathComponent("bin"),
+            withDestinationURL: outsideBin
+        )
+        assertInvalidPythonEnvironment(escapingBinVenv.path)
+
+        let escapingEnv = root.appendingPathComponent("nonvenv-escaping", isDirectory: true)
+        try FileManager.default.createDirectory(at: escapingEnv.appendingPathComponent("bin"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: escapingEnv.appendingPathComponent("bin/python3"),
+            withDestinationURL: outsideExec
+        )
+        assertInvalidPythonEnvironment(escapingEnv.path)
+    }
+
     func testGeneratedSearchResponsePreservesNativePTS() throws {
         let data = Data(#"{"protocol_version":1,"request_id":"fixture","status":"OK","result":{"status":"OK","hits":[{"occurrence_id":"occ","window_fingerprint":"win","score":1.0000000238418578,"start_pts":0,"end_pts_exclusive":2,"timebase_num":1,"timebase_den":30}]}}"#.utf8)
         let reply = try JSONDecoder().decode(ManagedLibraryEnvelope.self, from: data).result

@@ -157,4 +157,84 @@ extension DesktopSettingsStoreTests {
         model.revealDesktopSettings()
         XCTAssertTrue(model.settingsFileStatus.contains("Save Settings"))
     }
+
+    @MainActor
+    func testSettingsJSONTakesPrecedenceOverUserDefaultsWithoutClobberingDisk() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DesktopSettingsStore(fileURL: directory.appendingPathComponent("settings.json"))
+        let suite = "VIPDesktopSettingsPrecedenceTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let defaultsPresentation = WorkspacePresentation(
+            layout: .gallery, display: .list, inspectorOpen: true, appearance: .light, density: .comfortable
+        )
+        WorkspacePreferenceStore(defaults: defaults).save(defaultsPresentation)
+
+        let diskPresentation = WorkspacePresentation(
+            layout: .research, display: .filmstrip, inspectorOpen: false, appearance: .dark, density: .compact
+        )
+        var diskDoc = DesktopSettingsDocument(manifestPath: "/saved/manifest.json")
+        diskDoc.presentation = WorkspacePreferenceRecord(diskPresentation)
+        try store.save(diskDoc)
+
+        let model = DiscoveryModel(workspacePreferenceDefaults: defaults, desktopSettingsStore: store)
+        XCTAssertEqual(model.workspacePresentation, diskPresentation)
+        XCTAssertEqual(model.savedDesktopPresentation, diskPresentation)
+        XCTAssertFalse(model.hasUnsavedPresentationChanges)
+
+        // Live UI change updates in-memory/UserDefaults state without clobbering settings.json.
+        model.workspacePresentation.appearance = .light
+        XCTAssertTrue(model.hasUnsavedPresentationChanges)
+        XCTAssertEqual(model.savedDesktopPresentation?.appearance, .dark)
+        XCTAssertEqual(try store.load()?.presentation?.appearance, .dark)
+
+        // Restart without explicit Save Settings still respects authoritative settings.json.
+        let reopenedBeforeSave = DiscoveryModel(workspacePreferenceDefaults: defaults, desktopSettingsStore: store)
+        XCTAssertEqual(reopenedBeforeSave.workspacePresentation.appearance, .dark)
+        XCTAssertFalse(reopenedBeforeSave.hasUnsavedPresentationChanges)
+
+        // Explicit Save Settings persists the new appearance to settings.json.
+        model.saveDesktopSettings()
+        XCTAssertFalse(model.hasUnsavedPresentationChanges)
+        XCTAssertEqual(model.savedDesktopPresentation?.appearance, .light)
+        XCTAssertEqual(try store.load()?.presentation?.appearance, .light)
+
+        let reopenedAfterSave = DiscoveryModel(workspacePreferenceDefaults: defaults, desktopSettingsStore: store)
+        XCTAssertEqual(reopenedAfterSave.workspacePresentation.appearance, .light)
+        XCTAssertFalse(reopenedAfterSave.hasUnsavedPresentationChanges)
+    }
+
+    @MainActor
+    func testExternalSettingsJSONEditRespectedOnReloadAndClearPreservesCurrentAppearance() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DesktopSettingsStore(fileURL: directory.appendingPathComponent("settings.json"))
+        let suite = "VIPDesktopSettingsReloadTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let model = DiscoveryModel(workspacePreferenceDefaults: defaults, desktopSettingsStore: store)
+        model.workspacePresentation.appearance = .dark
+        model.saveDesktopSettings()
+
+        var externallyEdited = try XCTUnwrap(try store.load())
+        var externalPresentation = model.workspacePresentation
+        externalPresentation.appearance = .system
+        externallyEdited.presentation = WorkspacePreferenceRecord(externalPresentation)
+        try store.save(externallyEdited)
+
+        model.reloadDesktopSettings()
+        XCTAssertEqual(model.workspacePresentation.appearance, .system)
+        XCTAssertEqual(model.savedDesktopPresentation?.appearance, .system)
+        XCTAssertFalse(model.hasUnsavedPresentationChanges)
+
+        model.clearDesktopSettings()
+        XCTAssertNil(model.savedDesktopPresentation)
+        XCTAssertFalse(model.hasUnsavedPresentationChanges)
+
+        let reopened = DiscoveryModel(workspacePreferenceDefaults: defaults, desktopSettingsStore: store)
+        XCTAssertEqual(reopened.workspacePresentation.appearance, .system)
+    }
 }

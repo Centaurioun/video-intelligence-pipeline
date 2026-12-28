@@ -423,4 +423,60 @@ final class SecurityScopedAccessTests: XCTestCase {
             homeDirectory: containerRoot.path
         ))
     }
+
+    @MainActor
+    func testChoosePythonRuntimeValidatesBeforeSavingBookmarkAndAcceptsSymlinkedVenv() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vip-choose-python-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let emptyDir = root.appendingPathComponent("empty", isDirectory: true)
+        let validVenv = root.appendingPathComponent("venv", isDirectory: true)
+        let outside = root.appendingPathComponent("base", isDirectory: true)
+        let brokenVenv = root.appendingPathComponent("broken-venv", isDirectory: true)
+        try FileManager.default.createDirectory(at: emptyDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: validVenv.appendingPathComponent("bin"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: brokenVenv.appendingPathComponent("bin"), withIntermediateDirectories: true)
+
+        let basePython = outside.appendingPathComponent("python3.12")
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: basePython)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: basePython.path)
+        try Data("home = \(outside.path)\n".utf8).write(to: validVenv.appendingPathComponent("pyvenv.cfg"))
+        try FileManager.default.createSymbolicLink(
+            at: validVenv.appendingPathComponent("bin/python3"),
+            withDestinationURL: basePython
+        )
+        try Data("home = /nonexistent\n".utf8).write(to: brokenVenv.appendingPathComponent("pyvenv.cfg"))
+        try FileManager.default.createSymbolicLink(
+            at: brokenVenv.appendingPathComponent("bin/python3"),
+            withDestinationURL: outside.appendingPathComponent("missing-python")
+        )
+
+        let codec = MockBookmarkCodec()
+        let bookmarkStore = SecurityScopedBookmarkStore(defaults: nil, codec: codec)
+        let openPanel = MockOpenPanelPresenter()
+        let model = DiscoveryModel(bookmarkStore: bookmarkStore, openPanelPresenter: openPanel)
+
+        // Invalid empty folder is rejected before saving bookmark or pythonPath.
+        openPanel.queuedResults = [emptyDir]
+        model.choosePythonRuntime()
+        XCTAssertTrue(model.pythonPath.isEmpty)
+        XCTAssertNil(bookmarkStore.rawBookmarkData(for: .pythonRuntime))
+        XCTAssertTrue(codec.createdURLs.isEmpty)
+        XCTAssertTrue(model.status.localizedCaseInsensitiveContains("invalid"))
+
+        // Valid symlinked virtual environment is accepted and bookmarked.
+        openPanel.queuedResults = [validVenv]
+        model.choosePythonRuntime()
+        XCTAssertEqual(model.pythonPath, validVenv.path)
+        XCTAssertNotNil(bookmarkStore.rawBookmarkData(for: .pythonRuntime))
+        XCTAssertEqual(codec.createdURLs, [validVenv])
+
+        // Subsequent invalid broken-symlink venv leaves existing valid pythonPath and bookmark intact.
+        openPanel.queuedResults = [brokenVenv]
+        model.choosePythonRuntime()
+        XCTAssertEqual(model.pythonPath, validVenv.path)
+        XCTAssertEqual(codec.createdURLs, [validVenv])
+        XCTAssertTrue(model.status.localizedCaseInsensitiveContains("invalid"))
+    }
 }

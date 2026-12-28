@@ -290,34 +290,6 @@ private func isSafeAbsoluteStartupPath(_ path: String) -> Bool {
     return !path.split(separator: "/").contains("..")
 }
 
-func resolveDevelopmentPythonExecutable(_ selectedPath: String) throws -> String {
-    let fileManager = FileManager.default
-    var isDirectory: ObjCBool = false
-    guard fileManager.fileExists(atPath: selectedPath, isDirectory: &isDirectory), isDirectory.boolValue else {
-        return selectedPath
-    }
-
-    let selectedRoot = URL(fileURLWithPath: selectedPath, isDirectory: true)
-        .standardizedFileURL.resolvingSymlinksInPath()
-    let candidates = [
-        "bin/python3", "bin/python", "bin/python3.14", "bin/python3.13",
-        "bin/python3.12", "bin/python3.11", "python3", "python",
-    ]
-    for candidate in candidates {
-        let url = selectedRoot.appendingPathComponent(candidate)
-        guard fileManager.fileExists(atPath: url.path) else { continue }
-        let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
-        let rootComponents = selectedRoot.pathComponents
-        let candidateComponents = resolved.pathComponents
-        guard candidateComponents.count > rootComponents.count,
-              Array(candidateComponents.prefix(rootComponents.count)) == rootComponents,
-              (try? fileManager.attributesOfItem(atPath: resolved.path)[.type] as? FileAttributeType) == .typeRegular,
-              fileManager.isExecutableFile(atPath: resolved.path) else { continue }
-        return resolved.path
-    }
-    throw BridgeError.invalidArguments
-}
-
 // Generated qualification is available only in debug builds.
 func generatedQualificationFixture(in environment: [String: String]) -> String? {
     #if DEBUG
@@ -2177,7 +2149,7 @@ final class PythonBridge: @unchecked Sendable {
     private func isBridgeCorruption(_ error: Error) -> Bool {
         guard let bridgeError = error as? BridgeError else { return true }
         switch bridgeError {
-        case .requestTooLarge, .unsupportedOperation, .invalidArguments,
+        case .requestTooLarge, .unsupportedOperation, .invalidArguments, .invalidPythonEnvironment,
              .transportFailure, .operationFailure, .staleOperation:
             return false
         default:
@@ -2226,7 +2198,7 @@ func encodeBridgeRequest(requestID: String, operation: String, arguments: [Strin
 enum BridgeError: LocalizedError {
     case notRunning, requestTooLarge, responseTooLarge, responseMismatch, processExited
     case invalidEnvelope, invalidPayload, transportFailure(String), transportUncertain(String), operationFailure(String)
-    case unsupportedOperation, invalidArguments
+    case unsupportedOperation, invalidArguments, invalidPythonEnvironment(String)
     case drainTimedOut, childExitTimedOut, staleOperation, lifecycleUnresolved
     var errorDescription: String? {
         switch self {
@@ -2239,6 +2211,7 @@ enum BridgeError: LocalizedError {
         case .invalidPayload: "The Personal Local bridge returned an invalid result."
         case .unsupportedOperation: "The bridge operation is not supported by this client."
         case .invalidArguments: "The bridge request arguments do not match this operation."
+        case .invalidPythonEnvironment(let detail): "The selected Python environment is invalid: \(detail)"
         case .transportFailure(let code): "The bridge transport failed: \(code)."
         case .transportUncertain(let detail): "The bridge transport became uncertain after request I/O began: \(detail)."
         case .operationFailure(let code): "The Personal Local operation failed: \(code)."
@@ -2276,7 +2249,16 @@ final class DiscoveryModel: ObservableObject {
         didSet { if oldValue != discoverSearchMode { handleDiscoverSearchModeChange() } }
     }
     @Published var workspacePresentation = WorkspacePresentation() {
-        didSet { workspacePreferenceStore.save(workspacePresentation) }
+        didSet {
+            guard !isApplyingSavedDesktopSettings else { return }
+            workspacePreferenceStore.save(workspacePresentation)
+        }
+    }
+    @Published private(set) var savedDesktopPresentation: WorkspacePresentation? = nil
+    private var isApplyingSavedDesktopSettings = false
+    var hasUnsavedPresentationChanges: Bool {
+        guard let savedDesktopPresentation else { return false }
+        return savedDesktopPresentation != workspacePresentation
     }
     @Published var projectRoot = "" { didSet { if oldValue != projectRoot { handleStartupSettingsChange() } } }
     @Published var pythonPath = "" { didSet { if oldValue != pythonPath { handleStartupSettingsChange() } } }
@@ -2673,6 +2655,8 @@ final class DiscoveryModel: ObservableObject {
         }
         do {
             try desktopSettingsStore.save(currentDesktopSettingsDocument)
+            savedDesktopPresentation = workspacePresentation
+            workspacePreferenceStore.save(workspacePresentation)
             settingsFileStatus = "Saved. Restart the app to load this file automatically."
         } catch {
             settingsFileStatus = "Could not save settings: \(error.localizedDescription)"
@@ -2690,6 +2674,8 @@ final class DiscoveryModel: ObservableObject {
         }
         do {
             try desktopSettingsStore.clear()
+            savedDesktopPresentation = nil
+            workspacePreferenceStore.save(workspacePresentation)
             settingsFileStatus = "Saved settings cleared. Current values are unchanged."
         } catch {
             settingsFileStatus = "Could not clear settings: \(error.localizedDescription)"
@@ -2722,6 +2708,12 @@ final class DiscoveryModel: ObservableObject {
         return document
     }
 
+    private func applySavedPresentation(_ presentation: WorkspacePresentation) {
+        isApplyingSavedDesktopSettings = true
+        defer { isApplyingSavedDesktopSettings = false }
+        workspacePresentation = presentation
+    }
+
     private func loadDesktopSettings(showStatus: Bool) {
         guard let desktopSettingsStore else {
             if showStatus { settingsFileStatus = "Application settings are disabled for isolated or ephemeral preference runs." }
@@ -2729,10 +2721,16 @@ final class DiscoveryModel: ObservableObject {
         }
         do {
             guard let settings = try desktopSettingsStore.load() else {
+                savedDesktopPresentation = nil
                 if showStatus { settingsFileStatus = "No saved settings file exists yet." }
                 return
             }
-            if let record = settings.presentation { workspacePresentation = record.presentation }
+            if let record = settings.presentation {
+                savedDesktopPresentation = record.presentation
+                applySavedPresentation(record.presentation)
+            } else {
+                savedDesktopPresentation = nil
+            }
             let overrides = coreStartupOverrides
             manifestPath = overrides.flatMap { $0.manifestPath.isEmpty ? nil : $0.manifestPath } ?? settings.manifestPath
             indexRoot = overrides.flatMap { $0.indexRoot.isEmpty ? nil : $0.indexRoot } ?? settings.indexRoot
@@ -2847,6 +2845,11 @@ final class DiscoveryModel: ObservableObject {
             initialDirectory: initialDirectory,
             showsHiddenFiles: showsHiddenFiles
         ) else { return nil }
+        return authorizeSelectedSlotURL(url, for: slot)
+    }
+
+    @discardableResult
+    private func authorizeSelectedSlotURL(_ url: URL, for slot: SecurityScopedBookmarkSlot) -> URL? {
         do {
             _ = try bookmarkStore.saveBookmark(for: url, slot: slot)
             resolvedBookmarkURLs[slot] = url
@@ -2907,13 +2910,20 @@ final class DiscoveryModel: ObservableObject {
     }
 
     func choosePythonRuntime() {
-        _ = selectAndAuthorizeSlot(
-            .pythonRuntime,
+        guard let url = presentOpenPanel(
             title: "Choose Python Environment Folder",
+            prompt: "Authorize",
             canChooseFiles: false,
             canChooseDirectories: true,
             showsHiddenFiles: true
-        )
+        ) else { return }
+        do {
+            _ = try validateDevelopmentPythonEnvironmentDirectory(url)
+        } catch {
+            status = error.localizedDescription
+            return
+        }
+        _ = authorizeSelectedSlotURL(url, for: .pythonRuntime)
     }
 
     func authorizePersonalLibraryURL(_ url: URL, libraryID: String? = nil) {
@@ -6967,6 +6977,10 @@ struct DesktopSettingsFileControls: View {
             }
             .controlSize(.small)
             .disabled(model.isWorking)
+            if model.hasUnsavedPresentationChanges {
+                Text("Unsaved appearance or layout changes differ from settings.json. Choose Save Settings to persist them, or Reload File to restore the saved file.")
+                    .font(.caption2).foregroundStyle(.orange)
+            }
             Text("Save to keep this appearance and any configured paths in JSON. The saved file takes precedence on restart or Reload. Folder access stays separate.")
                 .font(.caption2).foregroundStyle(.secondary)
             Text(model.settingsFileStatus)
