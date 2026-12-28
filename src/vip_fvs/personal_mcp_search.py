@@ -36,6 +36,7 @@ class McpSessionScope:
 
     authorized_ids: frozenset[str] | None
     client_id: str | None = None
+    allow_relative_path: bool = False
 
 
 @dataclass(frozen=True)
@@ -183,6 +184,7 @@ def _format_search_page(
     request: _SearchRequest,
     context: CursorContext,
     decoded,
+    allow_relative_path: bool,
 ) -> dict[str, object]:
     offset = decoded.offset if decoded is not None else 0
     hits = result["hits"]
@@ -192,7 +194,9 @@ def _format_search_page(
         validate_cursor_generation(decoded, generation, total)
     next_offset = offset + len(hits)
     has_more = bool(hits) and next_offset < total
-    body = project_search_result(result, compact=request.compact)
+    body = project_search_result(
+        result, compact=request.compact, allow_relative_path_disclosure=allow_relative_path,
+    )
     return {
         "status": "OK",
         **body,
@@ -217,4 +221,6 @@ def mcp_search(service, scope, search, arguments):
                         request.query, top_k=request.top_k, **options)
     except MissingSearchPublication:
         return _missing_publication(service.index / request.key / "current")
-    return _format_search_page(result, request, context, decoded)
+    return _format_search_page(
+        result, request, context, decoded, isinstance(scope, McpSessionScope) and scope.allow_relative_path,
+    )

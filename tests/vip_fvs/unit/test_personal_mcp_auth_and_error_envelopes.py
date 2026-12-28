@@ -50,6 +50,7 @@ def _personal_mcp_server(state: Path, *, client=None, allowed=None):
     def invoke(op: str):
         return lambda **args: personal_delivery._invoke_personal_mcp_operation(
             state, client, allowed, op, args,
+            session_policy=personal_delivery.PersonalMcpSessionPolicy("fixture", allow_all_registered=True),
         )
 
     return mcp_server._make_server(
@@ -114,7 +115,7 @@ def test_personal_mcp_authorized_offline_library_reports_offline_and_clean_searc
     assert list_online.is_error is False
     assert str(folder) not in list_online.content[0].text
     assert json.loads(list_online.content[0].text) == {
-        "status": "OK",
+        "status": "OK", "total": 1, "has_more": False, "next_cursor": None,
         "libraries": [{"library_id": lib_id, "name": "authorized_drive"}],
     }
     status_online = _call_server_tool(online_server, "library_status", {"library_id": lib_id})
@@ -125,7 +126,7 @@ def test_personal_mcp_authorized_offline_library_reports_offline_and_clean_searc
     offline_server = _personal_mcp_server(state, client=None, allowed=folder)
     list_offline = _call_server_tool(offline_server, "library_list", {})
     assert json.loads(list_offline.content[0].text) == {
-        "status": "OK",
+        "status": "OK", "total": 1, "has_more": False, "next_cursor": None,
         "libraries": [{"library_id": lib_id, "name": "authorized_drive"}],
     }
 
@@ -166,11 +167,11 @@ def test_personal_mcp_rejects_unbound_revoked_and_symlink_bindings_even_with_ope
     open_list = _call_server_tool(open_server, "library_list", {})
     assert open_list.is_error is False
     assert json.loads(open_list.content[0].text) == {
-        "status": "OK",
-        "libraries": [
+        "status": "OK", "total": 2, "has_more": False, "next_cursor": None,
+        "libraries": sorted([
             {"library_id": ids["allowed"], "name": "allowed_lib"},
             {"library_id": ids["foreign"], "name": "secret_foreign_name"},
-        ],
+        ], key=lambda row: row["library_id"]),
     }
     for key in ("unbound", "revoked", "symlink"):
         res = _call_server_tool(open_server, "library_status", {"library_id": ids[key]})
@@ -190,7 +191,7 @@ def test_personal_mcp_rejects_out_of_scope_and_unauthorized_libraries_without_le
     assert list_res.is_error is False
     raw_list = list_res.content[0].text
     assert json.loads(raw_list) == {
-        "status": "OK",
+        "status": "OK", "total": 1, "has_more": False, "next_cursor": None,
         "libraries": [{"library_id": ids["allowed"], "name": "allowed_lib"}],
     }
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 import anyio
 from dataclasses import FrozenInstanceError
 import json
+
+from test_mcp_refusal_codes_and_schemas import _sample_point_candidate
 from pathlib import Path
 from typing import Any
 
@@ -229,7 +231,7 @@ def test_make_server_validates_session_policy_before_touching_handler() -> None:
     assert denied.is_error is True
     assert json.loads(denied.content[0].text)["error_code"] == "LIBRARY_UNAUTHORIZED"
     img_denied = _call_tool(
-        server, "inspect_visual_evidence", {"candidates": [{"a": 1}], "include_images": True},
+        server, "inspect_visual_evidence", {"candidates": [_sample_point_candidate()], "include_images": True},
     )
     assert img_denied.is_error is True
     assert json.loads(img_denied.content[0].text)["error_code"] == "LIBRARY_UNAUTHORIZED"
@@ -330,3 +332,21 @@ def test_session_teardown_clears_session_scoped_history() -> None:
     assert session_history == {}
     assert video_history.resolve(video_history.session_key, _video_identity(hit)).status == "NOT_OBSERVED"
     assert video_history.resolver_projection(video_history.session_key) == {}
+
+
+def test_listing_does_not_restore_foreign_roots(tmp_path, monkeypatch):
+    state, allowed, foreign = _setup_two_libraries(tmp_path)
+    policy = PersonalMcpSessionPolicy("limited", allowed_library_ids=frozenset({allowed}))
+    restored = []
+    original = DeliveryService.restore
+
+    def track(service, item):
+        restored.append(item.library_id)
+        return original(service, item)
+
+    monkeypatch.setattr(DeliveryService, "restore", track)
+    result = personal_delivery._invoke_personal_mcp_operation(
+        state, None, None, "library_list", {}, session_policy=policy,
+    )
+    assert [row["library_id"] for row in result["libraries"]] == [allowed]
+    assert foreign not in restored

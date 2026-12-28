@@ -18,6 +18,7 @@ import uuid
 
 from persistent_local_index.storage import WriterLock
 from persistent_local_index.video_persistence import build_video_identity, open_video_revision, video_revision_paths
+from .personal_frame_evidence import FrameDisclosurePolicy, inspect_personal_frame_evidence
 from .personal_library_inventory import InventoryRoot, scan_inventory
 from .personal_library_jobs import JobStore, ExecutionObservation
 from .personal_library_management import LibraryManagement
@@ -61,7 +62,7 @@ def _is_valid_binding_record(expected: object, expected_path: str) -> bool:
 class DeliveryService(LibraryManagement):
     operations = LibraryManagement.operations | {"library_playback"}
 
-    def __init__(self, state, registry, jobs, client, *, allowed, desktop=True):
+    def __init__(self, state, registry, jobs, client, *, allowed, desktop=True, session_policy=None):
         self.state = state
         self.allowed = allowed
         self._desktop = desktop
@@ -74,7 +75,8 @@ class DeliveryService(LibraryManagement):
                          enqueue=self.start if desktop else None,
                          reconcile=self.reconcile_interrupted_execution)
         for item in registry.libraries():
-            self.restore(item)
+            if session_policy is None or session_policy.allows_library(item.library_id):
+                self.restore(item)
 
     def _job_error_path(self, job_id: str) -> Path:
         safe = re.sub(r"[^A-Za-z0-9_.-]", "_", job_id)
@@ -1067,27 +1069,89 @@ def reconcile_interrupted_execution(
                 store.close()
 
 
-def run_surface(mode, state, config, allowed, *, session_policy=None):
-    import asyncio
+def _close_quietly(action, first_error):
+    try:
+        action()
+    except Exception as exc:
+        if first_error is None:
+            return exc
+    return first_error
+
+
+def _close_personal_desktop_resources(server, collection_store, service) -> None:
+    first_error = None
+    if server is not None:
+        first_error = _close_quietly(server.close, first_error)
+    if collection_store is not None:
+        first_error = _close_quietly(collection_store.close, first_error)
+    for thread in list(service.threads):
+        first_error = _close_quietly(thread.join, first_error)
+    if first_error is not None:
+        raise first_error
+
+
+def _run_personal_desktop_surface(state, service) -> None:
+    from .bridge import BridgeServer, run_stdio
+    from .collections import CollectionStore
+    from .personal_preview_adapter import PersonalPreviewService
+
+    preview_service = PersonalPreviewService(state, service=service)
+    service.preview_service = preview_service
+    verifier = DeliveryWindowReferenceVerifier(service)
+    collection_store = None
+    server = None
+    try:
+        collection_store = CollectionStore(
+            state / "collections.sqlite3",
+            window_reference_verifier=verifier,
+        )
+        workspace = PersonalCollectionWorkspace(collection_store, service, verifier)
+        server = BridgeServer(
+            object(),
+            library_management=service,
+            personal_workspace=workspace,
+            personal_preview_service=preview_service,
+        )
+        run_stdio(server)
+    finally:
+        _close_personal_desktop_resources(server, collection_store, service)
+
+
+def _launch_personal_owner(state) -> None:
     import subprocess
     import sys
     import time
+
+    with _open_owner_log(state / "owner.log") as log:
+        process = subprocess.Popen(
+            [sys.executable, "-P", "-B", "-m", "vip_fvs.personal_delivery", "owner"],
+            cwd=state,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
+        )
+    until = time.monotonic() + 130
+    while True:
+        if _probe_unix_socket(state / "owner.sock", timeout=1.0):
+            return
+        if process.poll() is not None or time.monotonic() >= until:
+            raise RuntimeError("OWNER_START_FAILED")
+        time.sleep(.05)
+
+
+def run_surface(
+    mode,
+    state,
+    config,
+    allowed,
+    *,
+    session_policy=None,
+    frame_policy: FrameDisclosurePolicy | None = None,
+):
     from .personal_model_client import PersonalModelExecutionClient
     from .personal_model_ipc import Operation
     from .personal_library_registry import PersonalLibraryRegistry
-
-    def launch():
-        with _open_owner_log(state / "owner.log") as log:
-            process = subprocess.Popen([sys.executable, "-P", "-B", "-m", "vip_fvs.personal_delivery", "owner"],
-                                       cwd=state, stdin=subprocess.DEVNULL, stdout=log,
-                                       stderr=log, start_new_session=True)
-        until = time.monotonic() + 130
-        while True:
-            if _probe_unix_socket(state / "owner.sock", timeout=1.0):
-                return
-            if process.poll() is not None or time.monotonic() >= until:
-                raise RuntimeError("OWNER_START_FAILED")
-            time.sleep(.05)
 
     with attached(state):
         with WriterLock.blocking_exclusive(state / "init.lock"):
@@ -1097,55 +1161,17 @@ def run_surface(mode, state, config, allowed, *, session_policy=None):
         client = PersonalModelExecutionClient(state / "owner.sock", production_release(),
                                               client_id=mode + "-" + uuid.uuid4().hex)
         try:
-            ensure_owner(state, launch, lambda: client._exchange(Operation.HEALTH, (), timeout=5))
-            service = DeliveryService(state, registry, jobs, client, allowed=allowed, desktop=mode=="desktop")
+            ensure_owner(
+                state,
+                lambda: _launch_personal_owner(state),
+                lambda: client._exchange(Operation.HEALTH, (), timeout=5),
+            )
+            service = DeliveryService(state, registry, jobs, client, allowed=allowed, desktop=mode=="desktop",
+                                      session_policy=session_policy if mode == "mcp" else None)
             if mode == "desktop":
-                from .bridge import BridgeServer, run_stdio
-                from .collections import CollectionStore
-                from .personal_preview_adapter import PersonalPreviewService
-                preview_service = PersonalPreviewService(state, service=service)
-                service.preview_service = preview_service
-                verifier = DeliveryWindowReferenceVerifier(service)
-                collection_store = None
-                server = None
-                try:
-                    collection_store = CollectionStore(
-                        state / "collections.sqlite3",
-                        window_reference_verifier=verifier,
-                    )
-                    workspace = PersonalCollectionWorkspace(collection_store, service, verifier)
-                    server = BridgeServer(
-                        object(),
-                        library_management=service,
-                        personal_workspace=workspace,
-                        personal_preview_service=preview_service,
-                    )
-                    run_stdio(server)
-                finally:
-                    first_error = None
-                    if server is not None:
-                        try:
-                            server.close()
-                        except Exception as exc:
-                            first_error = exc
-                    if collection_store is not None:
-                        try:
-                            collection_store.close()
-                        except Exception as exc:
-                            if first_error is None:
-                                first_error = exc
-                    for thread in list(service.threads):
-                        try:
-                            thread.join()
-                        except Exception as exc:
-                            if first_error is None:
-                                first_error = exc
-                    if first_error is not None:
-                        raise first_error
+                _run_personal_desktop_surface(state, service)
             elif mode == "mcp":
-                _run_personal_mcp_surface(
-                    state, client, allowed, service, session_policy=session_policy,
-                )
+                _run_personal_mcp_surface(service, session_policy=session_policy, frame_policy=frame_policy)
         finally:
             client.close()
             jobs.close()
@@ -1153,7 +1179,7 @@ def run_surface(mode, state, config, allowed, *, session_policy=None):
 
 
 def _invoke_personal_mcp_operation(
-    state, client, allowed, operation, args, *, session_policy=None,
+    state, client, allowed, operation, args, *, session_policy=None, frame_policy=None,
 ):
     from .personal_library_registry import PersonalLibraryRegistry
 
@@ -1162,13 +1188,22 @@ def _invoke_personal_mcp_operation(
         return denied
     if operation == "library_list" and not session_policy.has_any_library_access():
         return {"status": "OK", "libraries": []}
+    effective_policy = frame_policy if frame_policy is not None else FrameDisclosurePolicy()
+    if operation == "library_inspect_frame" and (not session_policy.allow_frame_bytes or effective_policy.allow_frame_disclosure is not True):
+        return {"status": "ERROR", "error_code": "VISUAL_DISCLOSURE_UNAUTHORIZED"}
+
     db = PersonalLibraryRegistry(state / "registry")
     store = JobStore(state / "jobs")
     try:
-        view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False)
+        view = DeliveryService(state, db, store, client, allowed=allowed, desktop=False,
+                               session_policy=session_policy)
         ids = [item.library_id for item in db.libraries()
                if session_policy.allows_library(item.library_id) and view.is_authorized(item)]
-        result = view.mcp_handlers(ids, client_id=session_policy.session_id)[operation](**args)
+        if operation == "library_inspect_frame":
+            return inspect_personal_frame_evidence(view, ids, args, effective_policy)
+        result = view.mcp_handlers(
+            ids, client_id=session_policy.session_id, allow_relative_path=session_policy.allow_relative_path,
+        )[operation](**args)
         return apply_personal_mcp_disclosure(session_policy, operation, result)
     except (ValueError, KeyError) as exc:
         return _personal_mcp_error_response(operation, exc)
@@ -1178,7 +1213,10 @@ def _invoke_personal_mcp_operation(
 
 
 def _run_personal_mcp_surface(
-    state, client, allowed, service, *, session_policy=None,
+    service,
+    *,
+    session_policy=None,
+    frame_policy: FrameDisclosurePolicy | None = None,
 ) -> None:
     import asyncio
     from .mcp_server import _make_server, _serve
@@ -1192,11 +1230,19 @@ def _run_personal_mcp_surface(
     def dynamic(operation):
         def invoke(**args):
             return _invoke_personal_mcp_operation(
-                state, client, allowed, operation, args, session_policy=policy,
+                service.state,
+                service.client,
+                service.allowed,
+                operation,
+                args,
+                session_policy=policy, frame_policy=frame_policy,
             )
         return invoke
 
-    handlers = {op: dynamic(op) for op in service.mcp_handlers([])}
+    ops = tuple(service.mcp_handlers([]))
+    if policy.allow_frame_bytes and frame_policy and frame_policy.allow_frame_disclosure is True:
+        ops += ("library_inspect_frame",)
+    handlers = {op: dynamic(op) for op in ops}
     asyncio.run(_serve(_make_server(handlers, session_policy=policy)))
 
 
@@ -1212,6 +1258,10 @@ _PERSONAL_MCP_ERROR_CODES = frozenset({
     "LIBRARY_CURSOR_MISMATCH",
     "LIBRARY_CURSOR_STALE",
     "BRIDGE_ARGUMENTS_INVALID",
+    "VISUAL_DISCLOSURE_UNAUTHORIZED",
+    "RESPONSE_BUDGET_EXCEEDED",
+    "FRAME_EVIDENCE_NOT_FOUND",
+    "FRAME_EVIDENCE_UNAVAILABLE",
 })
 
 
@@ -1266,7 +1316,20 @@ def main():
     if mode == "owner":
         run_owner(state, config)
     else:
-        run_surface(mode, state, config, allowed)
+        run_surface(
+            mode,
+            state,
+            config,
+            allowed,
+            session_policy=PersonalMcpSessionPolicy(
+                session_id=f"mcp-{uuid.uuid4().hex}",
+                allow_all_registered=allowed is not None,
+                allow_frame_bytes=settings.get("allow_mcp_frame_disclosure") is True,
+            ),
+            frame_policy=FrameDisclosurePolicy(
+                allow_frame_disclosure=settings.get("allow_mcp_frame_disclosure") is True,
+            ),
+        )
 
 
 if __name__ == "__main__":

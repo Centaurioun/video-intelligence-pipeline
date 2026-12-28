@@ -425,36 +425,132 @@ def test_library_search_missing_unknown_and_limit_bounds() -> None:
     ) is False
 
 
-def test_inspect_visual_evidence_nullable_preview_and_non_nullable_fields() -> None:
+def _sample_video_window_candidate() -> dict[str, object]:
+    return {
+        "candidate_type": "VIDEO_WINDOW",
+        "generation_id": "g" * 64,
+        "revision_id": "r" * 64,
+        "video_space_id": "video-space-v1",
+        "profile_fingerprint": "p" * 64,
+        "window_fingerprint": "w" * 64,
+        "source_sha256": "s" * 64,
+        "occurrence_id": "occ-1",
+        "selected_stream_index": 0,
+        "coordinate_domain": "SYNTHETIC_PTS",
+        "start_pts": 0,
+        "end_pts_exclusive": 30,
+        "timebase_num": 1,
+        "timebase_den": 30,
+    }
+
+
+def _sample_point_candidate() -> dict[str, object]:
+    return {
+        "candidate_type": "POINT",
+        "generation_id": "g" * 64,
+        "semantic_space_id": "point-space-v1",
+        "point_key": "pt-1",
+        "source_revision_id": "rev-1",
+        "source_sha256": "s" * 64,
+        "occurrence_id": "occ-1",
+        "selected_stream_index": 0,
+        "coordinate_domain": "SYNTHETIC_PTS",
+        "source_sample_pts": 15,
+        "timebase_num": 1,
+        "timebase_den": 30,
+    }
+
+
+def test_inspect_visual_evidence_strict_schema_and_non_nullable_fields() -> None:
     tool = next(t for t in mcp_server._TOOLS if t.name == "inspect_visual_evidence")
     schema = tool.inputSchema
-    assert schema["properties"]["request_source_context_preview"] == {"type": ["string", "null"]}
+    assert schema["properties"]["request_source_context_preview"] == {"type": "string"}
+    cand_schema = schema["properties"]["candidates"]["items"]
+    assert cand_schema["type"] == "object"
+    assert cand_schema["additionalProperties"] is False
+    assert set(cand_schema["required"]) == {
+        "candidate_type",
+        "generation_id",
+        "source_sha256",
+        "occurrence_id",
+        "selected_stream_index",
+        "coordinate_domain",
+        "timebase_num",
+        "timebase_den",
+    }
 
+    video_cand = _sample_video_window_candidate()
+    point_cand = _sample_point_candidate()
     for args in (
-        {"candidates": [{"id": "c1"}], "request_source_context_preview": None},
-        {"candidates": [{"id": "c1"}], "request_source_context_preview": "source-preview"},
-        {"candidates": [{"id": "c1"}], "include_images": False},
+        {"candidates": [video_cand]},
+        {"candidates": [point_cand], "request_source_context_preview": "source-preview"},
+        {"candidates": [video_cand, point_cand], "include_images": False},
     ):
         jsonschema.validate(instance=args, schema=schema)
         assert mcp_server._valid_arguments("inspect_visual_evidence", args) is True
 
     for bad_args in (
-        {"candidates": [{"id": "c1"}], "request_source_context_preview": 123},
-        {"candidates": [{"id": "c1"}], "request_source_context_preview": True},
+        {"candidates": [video_cand], "request_source_context_preview": None},
+        {"candidates": [video_cand], "request_source_context_preview": 123},
+        {"candidates": [video_cand], "request_source_context_preview": True},
         {"candidates": None},
-        {"candidates": [{"id": "c1"}], "include_images": None},
+        {"candidates": [{"id": "c1"}]},
+        {"candidates": [dict(video_cand, candidate_type="UNKNOWN")]},
+        {"candidates": [dict(video_cand, selected_stream_index=True)]},
+        {"candidates": [dict(video_cand, extra_field="nope")]},
+        {"candidates": [video_cand], "include_images": None},
     ):
         with pytest.raises(jsonschema.ValidationError):
             jsonschema.validate(instance=bad_args, schema=schema)
         assert mcp_server._valid_arguments("inspect_visual_evidence", bad_args) is False
 
 
+def _assert_strict_object_schema(node: dict[str, object], path: str) -> None:
+    assert isinstance(node.get("properties"), dict), f"Untyped object missing properties at {path}"
+    assert node.get("additionalProperties") is False, f"additionalProperties must be False at {path}"
+
+
+def _assert_strict_array_schema(node: dict[str, object], path: str) -> None:
+    items = node.get("items")
+    assert isinstance(items, dict), f"Array missing items schema at {path}"
+    if items.get("type") != "object":
+        return
+    props = items.get("properties")
+    req = items.get("required")
+    assert isinstance(props, dict) and len(props) > 0, f"Untyped object items at {path}.items"
+    assert isinstance(req, list) and len(req) > 0, f"Object items missing required fields at {path}.items"
+
+
+def _assert_strict_schema_node(node: object, path: str) -> None:
+    if isinstance(node, list):
+        for idx, item in enumerate(node):
+            _assert_strict_schema_node(item, f"{path}[{idx}]")
+        return
+    if not isinstance(node, dict):
+        return
+    node_type = node.get("type")
+    assert not isinstance(node_type, list), f"Union type array at {path}: {node_type}"
+    if node_type == "object":
+        _assert_strict_object_schema(node, path)
+    if node_type == "array":
+        _assert_strict_array_schema(node, path)
+    for key, value in node.items():
+        _assert_strict_schema_node(value, f"{path}.{key}")
+
+
+def test_all_mcp_tool_schemas_have_zero_union_types_and_zero_untyped_object_items() -> None:
+    assert len(mcp_server._TOOLS) == 17
+    for tool in mcp_server._TOOLS:
+        _assert_strict_schema_node(tool.inputSchema, tool.name)
+
+
 def test_all_registered_tools_preserve_readonly_annotations_and_schema_parity() -> None:
-    assert len(mcp_server._TOOLS) == 16
+    assert len(mcp_server._TOOLS) == 17
     minimal_valid_args = {
         "library_list": {},
         "library_status": {"library_id": "lib_" + "a" * 32},
         "library_search": {"library_id": "lib_" + "a" * 32, "query": "sunset"},
+        "library_inspect_frame": {"library_id": "lib_" + "a" * 32, "source_ref": "occ-1"},
         "search": {"query": "sunset"},
         "search_intelligence": {"query": "sunset"},
         "similarity": {"candidate_ref": "cand-1", "mode": "MOMENT"},
@@ -468,8 +564,7 @@ def test_all_registered_tools_preserve_readonly_annotations_and_schema_parity() 
         "search_by_image": {"reference_id": "ref-1"},
         "search_by_video": {"reference_id": "ref-1"},
         "inspect_visual_evidence": {
-            "candidates": [{"candidate_ref": "cand-1"}],
-            "request_source_context_preview": None,
+            "candidates": [_sample_video_window_candidate()],
         },
     }
     assert set(minimal_valid_args) == {tool.name for tool in mcp_server._TOOLS}

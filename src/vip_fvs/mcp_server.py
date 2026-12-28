@@ -47,8 +47,49 @@ _MAX_ID_BYTES = 256
 _MAX_CURSOR_BYTES = 512
 DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES = 256 * 1024
 _CURSOR_SCHEMA = {"type": "string", "minLength": 1, "maxLength": _MAX_CURSOR_BYTES}
-_ID_ARGUMENT_KEYS = frozenset({"library_id", "candidate_ref", "reference_id"})
-_PERSONAL_LIBRARY_TOOLS = frozenset({"library_list", "library_status", "library_search"})
+_ID_ARGUMENT_KEYS = frozenset({
+    "library_id", "candidate_ref", "reference_id",
+    "source_ref", "source_sha256", "window_fingerprint",
+})
+_PERSONAL_LIBRARY_TOOLS = frozenset({
+    "library_list", "library_status", "library_search", "library_inspect_frame",
+})
+_VISUAL_EVIDENCE_CANDIDATE_PROPERTIES = {
+    "candidate_type": {"type": "string", "enum": ["POINT", "VIDEO_WINDOW"]},
+    "generation_id": {"type": "string"},
+    "source_sha256": {"type": "string"},
+    "occurrence_id": {"type": "string"},
+    "selected_stream_index": {"type": "integer", "minimum": 0},
+    "coordinate_domain": {"type": "string"},
+    "timebase_num": {"type": "integer", "minimum": 1},
+    "timebase_den": {"type": "integer", "minimum": 1},
+    "semantic_space_id": {"type": "string"},
+    "point_key": {"type": "string"},
+    "source_revision_id": {"type": "string"},
+    "source_sample_pts": {"type": "integer"},
+    "revision_id": {"type": "string"},
+    "video_space_id": {"type": "string"},
+    "profile_fingerprint": {"type": "string"},
+    "window_fingerprint": {"type": "string"},
+    "start_pts": {"type": "integer"},
+    "end_pts_exclusive": {"type": "integer"},
+}
+_VISUAL_EVIDENCE_CANDIDATE_REQUIRED = [
+    "candidate_type",
+    "generation_id",
+    "source_sha256",
+    "occurrence_id",
+    "selected_stream_index",
+    "coordinate_domain",
+    "timebase_num",
+    "timebase_den",
+]
+_VISUAL_EVIDENCE_CANDIDATE_SCHEMA = {
+    "type": "object",
+    "properties": _VISUAL_EVIDENCE_CANDIDATE_PROPERTIES,
+    "required": _VISUAL_EVIDENCE_CANDIDATE_REQUIRED,
+    "additionalProperties": False,
+}
 _IMAGE_REFERENCE_PERMISSION_CODES = frozenset({
     "IMAGE_REFERENCE_DISABLED",
     "REFERENCE_UNKNOWN_OR_EXPIRED",
@@ -75,6 +116,23 @@ _TOOLS = (
         "mode": {"type": "string", "enum": ["MOMENT", "VIDEO"], "default": "MOMENT"}},
         "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
+    types.Tool(name="library_inspect_frame", description=(
+        "Inspect bounded JPEG frame evidence (<= 40,960 B per frame) for an authorized "
+        "personal library using opaque source references. Requires explicit session visual "
+        "disclosure authorization."), inputSchema={
+        "type": "object",
+        "properties": {
+            "library_id": {"type": "string"},
+            "source_ref": {"type": "string"},
+            "source_sha256": {"type": "string"},
+            "window_fingerprint": {"type": "string"},
+            "timestamp_ms": {"type": "integer", "minimum": 0},
+            "max_frames": {"type": "integer", "minimum": 1, "maximum": 4, "default": 1},
+            "profile": {"type": "string", "enum": ["CARD", "SELECTED"], "default": "CARD"},
+        },
+        "required": ["library_id"],
+        "additionalProperties": False,
+    }, annotations=_READ_ONLY),
     types.Tool(name="search", description="Search the trusted local VIP index.", inputSchema={
         "type": "object", "properties": {"query": {"type": "string"}, "top_k": _TOP_K,
         "metadata_filter": _FILTER_SCHEMA}, "required": ["query"], "additionalProperties": False},
@@ -118,9 +176,14 @@ _TOOLS = (
     types.Tool(name="inspect_visual_evidence", description="Inspect bounded candidate-bound native-PTS visual evidence.", inputSchema={
         "type": "object",
         "properties": {
-            "candidates": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 4},
+            "candidates": {
+                "type": "array",
+                "items": _VISUAL_EVIDENCE_CANDIDATE_SCHEMA,
+                "minItems": 1,
+                "maxItems": 4,
+            },
             "include_images": {"type": "boolean"},
-            "request_source_context_preview": {"type": ["string", "null"]},
+            "request_source_context_preview": {"type": "string"},
         },
         "required": ["candidates"],
         "additionalProperties": False,
@@ -128,67 +191,137 @@ _TOOLS = (
 )
 
 
-def _valid_metadata_filter(value: object) -> bool:
-    if type(value) is not dict or set(value) - set(_FILTER_PROPERTIES):
-        return False
-    for field, item in value.items():
-        if field == "codec":
-            if type(item) is not str:
-                return False
-        elif type(item) is not int or item < _FILTER_PROPERTIES[field].get("minimum", 0):
-            return False
-    return True
-
-
 def _is_positive_int(value: object) -> bool:
     return type(value) is int and value > 0
 
 
-def _valid_bounded_int(value: object) -> bool:
-    return type(value) is int and 1 <= value <= 100
+def _valid_str_field(spec: dict[str, Any], value: object) -> bool:
+    if type(value) is not str:
+        return False
+    enum_values = spec.get("enum")
+    return enum_values is None or value in enum_values
 
 
-def _valid_bool(value: object) -> bool:
-    return type(value) is bool
+def _valid_int_field(spec: dict[str, Any], value: object) -> bool:
+    if type(value) is not int:
+        return False
+    minimum = spec.get("minimum")
+    return minimum is None or value >= minimum
 
 
-def _valid_bounded_str(max_bytes: int):
-    return lambda value: type(value) is str and len(value.encode("utf-8")) <= max_bytes
+def _valid_visual_candidate_field(spec: dict[str, Any], value: object) -> bool:
+    field_type = spec["type"]
+    if field_type == "string":
+        return _valid_str_field(spec, value)
+    if field_type == "integer":
+        return _valid_int_field(spec, value)
+    return False
 
 
-_ARGUMENT_VALIDATORS = {
+def _valid_visual_candidate(item: object) -> bool:
+    if type(item) is not dict:
+        return False
+    if set(item) - set(_VISUAL_EVIDENCE_CANDIDATE_PROPERTIES):
+        return False
+    if not set(_VISUAL_EVIDENCE_CANDIDATE_REQUIRED).issubset(item):
+        return False
+    return all(
+        _valid_visual_candidate_field(_VISUAL_EVIDENCE_CANDIDATE_PROPERTIES[field], value)
+        for field, value in item.items()
+    )
+
+
+def _valid_metadata_filter_item(field: str, item: object) -> bool:
+    if field == "codec":
+        return type(item) is str
+    return type(item) is int and item >= _FILTER_PROPERTIES[field].get("minimum", 0)
+
+
+def _valid_metadata_filter(value: object) -> bool:
+    if type(value) is not dict:
+        return False
+    if set(value) - set(_FILTER_PROPERTIES):
+        return False
+    return all(_valid_metadata_filter_item(field, item) for field, item in value.items())
+
+
+def _valid_candidates_list(value: object) -> bool:
+    if type(value) is not list:
+        return False
+    if not 1 <= len(value) <= 4:
+        return False
+    return all(_valid_visual_candidate(item) for item in value)
+
+
+def _valid_id_argument(value: object) -> bool:
+    if type(value) is not str:
+        return False
+    if not value.strip():
+        return False
+    return len(value.encode("utf-8")) <= _MAX_ID_BYTES
+
+
+def _valid_query_argument(value: object) -> bool:
+    return type(value) is str and len(value.encode("utf-8")) <= _MAX_QUERY_BYTES
+
+
+def _valid_int_range(low: int, high: int):
+    return lambda value: type(value) is int and low <= value <= high
+
+
+def _valid_enum_str(allowed: frozenset[str]):
+    return lambda value: type(value) is str and value in allowed
+
+
+_ARGUMENT_VALIDATORS: dict[str, Any] = {
     "metadata_filter": _valid_metadata_filter,
-    "top_k": _valid_bounded_int,
-    "per_query_top_k": _valid_bounded_int,
-    "limit": _valid_bounded_int,
-    "mode": lambda value: type(value) is str and value in {"MOMENT", "VIDEO"},
-    "candidates": lambda value: (
-        type(value) is list and 1 <= len(value) <= 4 and all(type(item) is dict for item in value)
-    ),
-    "include_images": _valid_bool,
-    "compact": _valid_bool,
-    "request_source_context_preview": lambda value: value is None or type(value) is str,
-    "query": _valid_bounded_str(_MAX_QUERY_BYTES),
+    "top_k": _valid_int_range(1, 100),
+    "per_query_top_k": _valid_int_range(1, 100),
+    "mode": _valid_enum_str(frozenset({"MOMENT", "VIDEO"})),
+    "candidates": _valid_candidates_list,
+    "include_images": lambda value: type(value) is bool,
+    "compact": lambda value: type(value) is bool,
+    "request_source_context_preview": lambda value: type(value) is str,
+    "timestamp_ms": lambda value: type(value) is int and value >= 0,
+    "max_frames": _valid_int_range(1, 4),
+    "profile": _valid_enum_str(frozenset({"CARD", "SELECTED"})),
+    "query": _valid_query_argument,
+    "limit": _valid_int_range(1, 100),
     "cursor": lambda value: (
         type(value) is str and bool(value) and len(value.encode("utf-8")) <= _MAX_CURSOR_BYTES
     ),
-    **{key: _valid_bounded_str(_MAX_ID_BYTES) for key in _ID_ARGUMENT_KEYS},
 }
 
 
 def _valid_argument_value(key: str, value: object) -> bool:
     validator = _ARGUMENT_VALIDATORS.get(key)
-    return validator(value) if validator is not None else type(value) is str
+    if validator is not None:
+        return bool(validator(value))
+    if key in _ID_ARGUMENT_KEYS:
+        return _valid_id_argument(value)
+    return type(value) is str
+
+
+_TOOL_SCHEMAS: dict[str, dict[str, Any]] = {tool.name: tool.inputSchema for tool in _TOOLS}
+
+
+def _has_required_tool_locator(name: str, args: dict[str, Any]) -> bool:
+    if name != "library_inspect_frame":
+        return True
+    return bool({"source_ref", "source_sha256"} & set(args))
 
 
 def _valid_arguments(name: str, args: object) -> bool:
     if type(args) is not dict:
         return False
-    schemas = {tool.name: tool.inputSchema for tool in _TOOLS}
-    schema = schemas.get(name)
-    if schema is None or set(args) - set(schema["properties"]):
+    schema = _TOOL_SCHEMAS.get(name)
+    if schema is None:
+        return False
+    if set(args) - set(schema["properties"]):
         return False
     if not set(schema["required"]).issubset(args):
+        return False
+    if not _has_required_tool_locator(name, args):
         return False
     return all(_valid_argument_value(key, value) for key, value in args.items())
 
@@ -409,6 +542,10 @@ _PERSONAL_MCP_ERROR_CODES_FALLBACK = frozenset({
     "LIBRARY_CURSOR_MISMATCH",
     "LIBRARY_CURSOR_STALE",
     "BRIDGE_ARGUMENTS_INVALID",
+    "VISUAL_DISCLOSURE_UNAUTHORIZED",
+    "RESPONSE_BUDGET_EXCEEDED",
+    "FRAME_EVIDENCE_NOT_FOUND",
+    "FRAME_EVIDENCE_UNAVAILABLE",
 })
 
 
@@ -495,6 +632,7 @@ def _response_budget_exceeded_result() -> tuple[list[types.TextContent], bool]:
 def _format_visual_bundle(
     payload: dict[str, Any],
     *,
+    tool_name: str | None = None,
     max_serialized_response_bytes: int = DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES,
 ) -> tuple[list[types.TextContent | types.ImageContent], bool]:
     max_resp = _extract_bundle_budget(payload["bundle"])
@@ -508,6 +646,10 @@ def _format_visual_bundle(
         *image_items,
     ]
     if _serialized_envelope_bytes(content) > effective_cap:
+        if tool_name in _PERSONAL_LIBRARY_TOOLS:
+            return _json_result(
+                {"status": "ERROR", "error_code": "RESPONSE_BUDGET_EXCEEDED"},
+            ), True
         return _json_result(
             {"status": "ERROR", "error_code": "VISUAL_RAG_BUDGET_EXCEEDED", "candidates": []},
         ), True
@@ -547,7 +689,7 @@ def _serialize_handler_payload(
         return _serialize_error_payload(payload, tool_name, max_serialized_response_bytes)
     if "bundle" in payload and "images" in payload:
         return _format_visual_bundle(
-            payload, max_serialized_response_bytes=max_serialized_response_bytes,
+            payload, tool_name=tool_name, max_serialized_response_bytes=max_serialized_response_bytes,
         )
     return _enforce_response_budget(_json_result(payload), False, max_serialized_response_bytes)
 

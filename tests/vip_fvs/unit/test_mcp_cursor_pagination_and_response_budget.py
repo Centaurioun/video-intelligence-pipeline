@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+from test_mcp_refusal_codes_and_schemas import _sample_point_candidate
+
 import anyio
 import pytest
 from mcp.client.session import ClientSession
@@ -144,7 +146,7 @@ def test_central_max_serialized_response_bytes_enforced_across_all_mcp_tools() -
         ("library_search", {"library_id": lib_id, "query": "q"}, "MCP_RESPONSE_BUDGET_EXCEEDED"),
         ("search", {"query": "q"}, "MCP_RESPONSE_BUDGET_EXCEEDED"),
         ("candidate_detail", {"candidate_ref": "c1"}, "MCP_RESPONSE_BUDGET_EXCEEDED"),
-        ("inspect_visual_evidence", {"candidates": [{"id": "c1"}]}, "VISUAL_RAG_BUDGET_EXCEEDED"),
+        ("inspect_visual_evidence", {"candidates": [_sample_point_candidate()]}, "VISUAL_RAG_BUDGET_EXCEEDED"),
     )
     for tool_name, tool_args, expected_code in cases:
         res = _call_server_tool(server, tool_name, tool_args)

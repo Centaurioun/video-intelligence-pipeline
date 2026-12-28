@@ -85,11 +85,11 @@ class LibraryManagement:
     def desktop(self, operation, arguments):
         return self._dispatch(operation, arguments, None)
 
-    def mcp_handlers(self, authorized_ids, *, client_id: str | None = None):
+    def mcp_handlers(self, authorized_ids, *, client_id: str | None = None, allow_relative_path=False):
         scope = frozenset(authorized_ids)
         for key in scope:
             LibraryId(key)
-        session = McpSessionScope(authorized_ids=scope, client_id=client_id)
+        session = McpSessionScope(scope, client_id, allow_relative_path)
         return {
             "library_list": lambda **args: mcp_list_libraries(self, session, args),
             "library_status": lambda **args: self._dispatch("library_status", args, scope),

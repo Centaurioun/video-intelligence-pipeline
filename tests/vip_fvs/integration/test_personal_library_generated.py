@@ -22,7 +22,32 @@ def _assert_mcp_without_paths(mcp_result, desktop_result):
     assert not any(map(lambda h: "relative_path" in h, mcp_result["hits"]))
     expected = list(map(dict, desktop_result["hits"]))
     list(map(lambda h: h.pop("relative_path", None), expected))
-    assert mcp_result == dict(desktop_result, hits=expected)
+    assert mcp_result == dict(desktop_result, hits=expected, has_more=False, next_cursor=None)
+
+
+async def _check_scoped_client(client, own, foreign):
+    listing = await client.call_tool("library_list", {})
+    assert not listing.is_error
+    libraries = json.loads(listing.content[0].text)["libraries"]
+    assert [item["library_id"] for item in libraries] == [own]
+    for tool, args in (("library_status", {}), ("library_search", {"query": "fixture", "mode": "VIDEO", "compact": True})):
+        denied = await client.call_tool(tool, dict(args, library_id=foreign))
+        assert denied.is_error
+        assert json.loads(denied.content[0].text) == {"status": "ERROR", "error_code": "LIBRARY_SCOPE_DENIED"}
+
+
+async def _check_compact_video(client, args, desktop):
+    result = await client.call_tool("library_search", dict(args, mode="VIDEO", compact=True))
+    assert not result.is_error
+    payload = json.loads(result.content[0].text)
+    assert payload["generation"] == desktop["generation"]
+    assert payload["coverage"] == desktop["coverage"]
+    assert len(payload["hits"]) == 2
+    for hit, expected in zip(payload["hits"], desktop["hits"], strict=True):
+        assert "relative_path" not in hit
+        for field in ("rank", "occurrence_id", "source_revision_id", "stream_index", "start_pts",
+                      "end_pts_exclusive", "timebase_num", "timebase_den", "evidence_class"):
+            assert hit[field] == expected[field]
 
 
 def test_shared_generated_library_lifecycle(short_root):
@@ -76,8 +101,32 @@ def test_shared_generated_library_lifecycle(short_root):
                     async with stdio_client(params) as streams:
                         async with ClientSession(*streams) as client:
                             await client.initialize()
-                            denied = await client.call_tool("library_status", {"library_id": other})
-                            assert denied.is_error
+                            peer_params = StdioServerParameters(
+                                command=sys.executable, args=[script, "mcp", str(root), other], env=params.env)
+                            async with stdio_client(peer_params) as peer_streams, ClientSession(*peer_streams) as peer:
+                                await peer.initialize()
+                                await asyncio.gather(_check_scoped_client(client, key, other),
+                                                     _check_scoped_client(peer, other, key))
+                                unpublished = await peer.call_tool("library_search", dict(args, library_id=other))
+                                assert unpublished.is_error
+                                assert json.loads(unpublished.content[0].text)["error_code"] == "LIBRARY_NOT_INDEXED"
+                                await _check_compact_video(client, args, desktop)
+                            first = await client.call_tool("library_search", dict(args, top_k=1))
+                            page = json.loads(first.content[0].text)
+                            assert page["has_more"] and len(page["hits"]) == 1
+                            continuation = dict(args, top_k=1, cursor=page["next_cursor"])
+                            async with stdio_client(params) as other_io, ClientSession(*other_io) as same_scope:
+                                await same_scope.initialize()
+                                rejected = await same_scope.call_tool("library_search", continuation)
+                                assert rejected.is_error
+                                assert json.loads(rejected.content[0].text)["error_code"] == "LIBRARY_CURSOR_MISMATCH"
+                            last = await client.call_tool("library_search", continuation)
+                            end = json.loads(last.content[0].text)
+                            assert not end["has_more"] and end["next_cursor"] is None
+                            assert [h["occurrence_id"] for h in page["hits"] + end["hits"]] == [
+                                h["occurrence_id"] for h in desktop["hits"]
+                            ]
+                            # Closing the peer must leave the first client's scope and results intact.
                             response = await client.call_tool("library_search", args)
                             _assert_mcp_without_paths(json.loads(response.content[0].text), desktop)
                 asyncio.run(independent())

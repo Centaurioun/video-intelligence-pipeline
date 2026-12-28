@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, Mapping
 
-_PERSONAL_LIBRARY_TARGET_OPS = frozenset({"library_status", "library_search"})
+_PERSONAL_LIBRARY_TARGET_OPS = frozenset({"library_status", "library_search", "library_inspect_frame"})
 _FRAME_BYTE_FIELDS = frozenset({"frame_bytes", "data_base64", "images"})
 _MAX_SESSION_ID_LEN = 256
 _MAX_CLIENT_TIER_LEN = 64
