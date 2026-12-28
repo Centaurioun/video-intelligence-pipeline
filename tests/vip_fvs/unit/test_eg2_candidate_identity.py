@@ -11,6 +11,11 @@ from contextvars import copy_context
 
 import pytest
 
+try:
+    from ._fake_torch_seam import build_dummy_frame_payloads, ensure_torch_or_fake_seam
+except ImportError:
+    from _fake_torch_seam import build_dummy_frame_payloads, ensure_torch_or_fake_seam
+
 
 def _record():
     return {
@@ -597,10 +602,6 @@ def test_test_only_operational_scope_without_harness_token_fails_before_construc
 
 
 def _fixed_fake_runtime_inputs(tmp_path, *, record=None):
-    try:
-        from ._fake_torch_seam import build_dummy_frame_payloads
-    except ImportError:
-        from _fake_torch_seam import build_dummy_frame_payloads
     from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
     from vip_fvs.eg2_model_loader import _build_direct_modality_eg2_profiles
     from vip_fvs.eg2_runtime import OrderedVideoFrame, OrderedVideoWindow
@@ -668,12 +669,7 @@ def _run_fixed_fake_runtime(record, proof, reservation_dir, model_root, identity
     return result
 
 
-def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path, monkeypatch):
-    try:
-        from ._fake_torch_seam import ensure_torch_or_fake_seam
-    except ImportError:
-        from _fake_torch_seam import ensure_torch_or_fake_seam
-    from gate0.canonical_json import canonical_bytes
+def _persist_and_verify_provisional_video_revision(tmp_path, profiles, ordered_window, result):
     from vip_fvs.eg2_qualification import prepare_direct_modality_index_identities
     from vip_fvs.video_retrieval import rank_provisional_real_eg2_video_windows
     from persistent_local_index.video_persistence import (
@@ -683,27 +679,7 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path,
         resume_video_finalization, video_revision_paths,
     )
 
-    ensure_torch_or_fake_seam(monkeypatch)
-    record, model_root, identity, profiles, ordered_window, video_identity = _fixed_fake_runtime_inputs(tmp_path)
-    record["operational_execution"]["source_workload"]["evidence_namespace"] = str(tmp_path / "r234-evidence")
-    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(record=record)
-    reservation_dir = _reserve_attempt(record, tmp_path)
-    result = _run_fixed_fake_runtime(record, proof, reservation_dir, model_root, identity, profiles, ordered_window)
-    assert result.constructor_calls == 1
-    assert result.qualifying is False
-    assert result.provenance == "TEST_ONLY_FAKE_CONSTRUCTOR"
-    assert result.shared_loader_pair is True
-    assert result.point_runtime is not result.video_runtime
-    assert result.point_runtime.is_test_double is True
-    assert result.video_runtime.is_test_double is True
-    assert result.video_batch is not None
-    assert result.video_batch.vectors.shape == (1, profiles[1].dimension)
-    assert len(result.processor_observations) == 1
-    video_entries = [row for row in result.model_entry_observations if "video_correspondence" in row]
-    assert len(video_entries) == 1
-    assert video_entries[0]["video_correspondence"]["matched"] is True
-
-    point_spec, video_spec, video_identity = prepare_direct_modality_index_identities(
+    _point_spec, video_spec, video_identity = prepare_direct_modality_index_identities(
         point_profile=profiles[0], video_profile=profiles[1], window=ordered_window,
         video_revision_id="00000000-0000-4000-8000-000000000002",
     )
@@ -733,14 +709,21 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path,
     )
     assert admission["decision"] == "PROVISIONAL_QUALIFICATION"
     assert ranked.hits[0].start_pts == 90
-    assert ranked.hits[0].timebase_num == 1 and ranked.hits[0].timebase_den == 30
+    assert ranked.hits[0].timebase_num == 1
+    assert ranked.hits[0].timebase_den == 30
     persisted = read_provisional_real_eg2_video_revision(video_paths, trust)
     assert persisted.generation_id == video_identity.video_generation_id
     assert persisted.revision_id == video_identity.video_revision_id
     assert len(persisted.records) == 1
     assert len(persisted.vectors) == 1
     assert persisted.vectors[0] == result.video_batch.vectors[0].astype("<f4").tobytes()
+    return video_identity, persisted
+
+
+def _verify_pilot_build_reconciliation(video_identity, persisted):
+    from gate0.canonical_json import canonical_bytes
     from persistent_local_index.video_persistence import _reconcile_pilot_build_to_authenticated_snapshot
+
     build_authority, build_payload, sign_build = _verified_build_for_video_identity(video_identity)
     reconciled = _reconcile_pilot_build_to_authenticated_snapshot(build_authority, persisted)
     assert reconciled["build_authority_sha256"] == build_authority.digest
@@ -766,21 +749,18 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path,
     ).hexdigest()
     assert reconciled["observed_inventory_coverage_sha256"] == independent_coverage
     assert reconciled["execution_output_evidence_sha256"] == expected_output
+    return build_authority, build_payload, sign_build
 
-    # Contradictory authorized commitments and observed persisted identities fail independently.
-    changed_profile = dict(build_payload)
-    changed_profile["representation"] = dict(build_payload["representation"], profile_fingerprint="0" * 64)
-    bad_envelope, bad_trust = sign_build(changed_profile)
+
+def _assert_contradictory_pilot_build_commitments_fail(
+    build_authority, build_payload, sign_build, persisted,
+):
+    from gate0.canonical_json import canonical_bytes
+    from persistent_local_index.video_persistence import _reconcile_pilot_build_to_authenticated_snapshot
     from vip_fvs.pilot_authority import verify_pilot_build_authority
-    bad_build = verify_pilot_build_authority(
-        bad_envelope, expected_digest=hashlib.sha256(canonical_bytes(changed_profile)).hexdigest(),
-        trust_snapshot=bad_trust, now="2026-12-10T12:00:00Z", expected_payload=changed_profile,
-    )
-    with pytest.raises(ValueError, match="PILOT_BUILD_REPRESENTATION_MISMATCH"):
-        _reconcile_pilot_build_to_authenticated_snapshot(bad_build, persisted)
-    with pytest.raises(ValueError, match="PILOT_BUILD_SNAPSHOT_NOT_AUTHENTICATED"):
-        _reconcile_pilot_build_to_authenticated_snapshot(build_authority, replace(persisted, runtime_identity="0" * 64))
+
     for section, key, value, reason in (
+        ("representation", "profile_fingerprint", "0" * 64, "PILOT_BUILD_REPRESENTATION_MISMATCH"),
         ("planned_index", "identity", dict(build_payload["planned_index"]["identity"], revision_id="changed-revision"),
          "PILOT_BUILD_INDEX_IDENTITY_MISMATCH"),
         ("corpus", "assets", [{**build_payload["corpus"]["assets"][0], "authorization_ref": "changed-auth"}],
@@ -799,6 +779,7 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path,
         with pytest.raises(ValueError, match=reason):
             _reconcile_pilot_build_to_authenticated_snapshot(authority, persisted)
     for observed_change in (
+        {"runtime_identity": "0" * 64},
         {"generation": {**dict(persisted.generation), "video_policy_id": "0" * 64}},
         {"declared_inventory": (dict(persisted.declared_inventory[0], authorization_ref="changed-auth"),)},
         {"policy": {**dict(persisted.policy), "sampling_policy_id": "changed-sampling"}},
@@ -807,6 +788,38 @@ def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path,
     ):
         with pytest.raises(ValueError, match="PILOT_BUILD_SNAPSHOT_NOT_AUTHENTICATED"):
             _reconcile_pilot_build_to_authenticated_snapshot(build_authority, replace(persisted, **observed_change))
+
+
+def test_fixed_runtime_harness_uses_one_nonqualifying_fake_constructor(tmp_path, monkeypatch):
+    ensure_torch_or_fake_seam(monkeypatch)
+    record, model_root, identity, profiles, ordered_window, _video_identity = _fixed_fake_runtime_inputs(tmp_path)
+    record["operational_execution"]["source_workload"]["evidence_namespace"] = str(tmp_path / "r234-evidence")
+    record, _payload, _envelope, _digest, _trust, _current, proof = _signed_operational_fixture(record=record)
+    reservation_dir = _reserve_attempt(record, tmp_path)
+    result = _run_fixed_fake_runtime(record, proof, reservation_dir, model_root, identity, profiles, ordered_window)
+    assert result.constructor_calls == 1
+    assert result.qualifying is False
+    assert result.provenance == "TEST_ONLY_FAKE_CONSTRUCTOR"
+    assert result.shared_loader_pair is True
+    assert result.point_runtime is not result.video_runtime
+    assert result.point_runtime.is_test_double is True
+    assert result.video_runtime.is_test_double is True
+    assert result.video_batch is not None
+    assert result.video_batch.vectors.shape == (1, profiles[1].dimension)
+    assert len(result.processor_observations) == 1
+    video_entries = [row for row in result.model_entry_observations if "video_correspondence" in row]
+    assert len(video_entries) == 1
+    assert video_entries[0]["video_correspondence"]["matched"] is True
+
+    video_identity, persisted = _persist_and_verify_provisional_video_revision(
+        tmp_path, profiles, ordered_window, result,
+    )
+    build_authority, build_payload, sign_build = _verify_pilot_build_reconciliation(
+        video_identity, persisted,
+    )
+    _assert_contradictory_pilot_build_commitments_fail(
+        build_authority, build_payload, sign_build, persisted,
+    )
 
 
 @pytest.mark.parametrize("change", ["expiry", "revocation"])
