@@ -747,10 +747,16 @@ def _validate_search_profile(identity, client):
 
 def _similarities(matrix, client, query):
     import numpy as np
+    from ._query_vector_lru import embed_query_vector, evict_query_vector
 
-    text = np.asarray(client.embed_texts([query], timeout=10), dtype=np.float64)
-    if (text.shape != (1, matrix.shape[1]) or not np.isfinite(text).all()
+    expected_dim = int(matrix.shape[1])
+    text = np.asarray(
+        embed_query_vector(client, query, timeout=10, expected_dim=expected_dim),
+        dtype=np.float64,
+    )
+    if (text.shape != (1, expected_dim) or not np.isfinite(text).all()
             or not np.isclose(np.linalg.norm(text), 1.0, atol=1e-6)):
+        evict_query_vector(client, query)
         raise ValueError("QUERY_VECTOR_INVALID")
     lengths = np.linalg.norm(matrix.astype(np.float64), axis=1)
     if not np.isfinite(lengths).all() or np.any(lengths == 0):

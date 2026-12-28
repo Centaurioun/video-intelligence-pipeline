@@ -1,10 +1,11 @@
-"""Session-isolated, entry- and byte-bounded in-memory LRU for query vectors."""
+"""Session-isolated, entry- and payload-byte-bounded in-memory LRU for query vectors."""
 from __future__ import annotations
 
 import hashlib
 import json
 import math
 import threading
+from array import array
 from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -18,8 +19,8 @@ _NORM_ABS_TOL = 1e-6
 
 @dataclass(frozen=True)
 class _CacheEntry:
-    vector: tuple[float, ...]
-    size_bytes: int
+    vector_bytes: bytes
+    payload_bytes: int
 
 
 def _validate_positive_int(value: int, code: str) -> int:
@@ -55,18 +56,51 @@ def _is_unit_norm(values: tuple[float, ...]) -> bool:
     return math.isclose(norm, 1.0, rel_tol=0.0, abs_tol=_NORM_ABS_TOL)
 
 
-def _validated_unit_vector(vector: object) -> tuple[float, ...] | None:
+def _pack_float64(values: Sequence[float]) -> bytes:
+    return array("d", values).tobytes()
+
+
+def _unpack_float64(payload: bytes) -> list[float]:
+    values = array("d")
+    values.frombytes(payload)
+    return values.tolist()
+
+
+def _matches_expected_dim(vector_len: int, expected_dim: int | None) -> bool:
+    if expected_dim is None:
+        return True
+    validated_dim = _validate_positive_int(
+        expected_dim, "QUERY_CACHE_EXPECTED_DIM_INVALID",
+    )
+    return vector_len == validated_dim
+
+
+def _is_valid_vector_sequence(vector: object, expected_dim: int | None) -> bool:
     if type(vector) not in (list, tuple) or not vector:
+        return False
+    return _matches_expected_dim(len(vector), expected_dim)
+
+
+def _validated_unit_vector(
+    vector: object,
+    expected_dim: int | None = None,
+) -> bytes | None:
+    if not _is_valid_vector_sequence(vector, expected_dim):
         return None
     parsed = _parse_vector_floats(vector)
     if parsed is None or not _is_unit_norm(parsed):
         return None
-    return parsed
+    return _pack_float64(parsed)
 
 
-def _estimate_entry_bytes(key: tuple[str, str, str], vector_len: int) -> int:
+def _entry_payload_bytes(key: tuple[str, str, str], vector_bytes: bytes) -> int:
+    """Return exact stored payload bytes (UTF-8 key + packed float64 payload).
+
+    This measures stored entry payload bytes only, distinct from total CPython
+    process memory or container object overhead.
+    """
     key_bytes = sum(len(part.encode("utf-8")) for part in key)
-    return key_bytes + (vector_len * _FLOAT64_BYTES)
+    return key_bytes + len(vector_bytes)
 
 
 def _query_sha256(query: str) -> str:
@@ -113,7 +147,14 @@ def model_config_key(client: Any) -> str:
 
 
 class QueryVectorLRU:
-    """Thread-safe in-memory LRU bounded by both entry count and byte budget."""
+    """Thread-safe in-memory LRU bounded by entry count and payload byte cap.
+
+    ``max_bytes`` / ``max_payload_bytes`` and ``current_bytes`` /
+    ``current_payload_bytes`` bound the exact stored UTF-8 key bytes plus
+    immutable packed float64 payload bytes (``len(vector_bytes)``). This is
+    a payload byte cap and is distinct from total CPython process memory or
+    container object overhead.
+    """
 
     def __init__(
         self,
@@ -144,7 +185,16 @@ class QueryVectorLRU:
         return self._max_bytes
 
     @property
+    def max_payload_bytes(self) -> int:
+        return self._max_bytes
+
+    @property
     def current_bytes(self) -> int:
+        with self._lock:
+            return self._current_bytes
+
+    @property
+    def current_payload_bytes(self) -> int:
         with self._lock:
             return self._current_bytes
 
@@ -157,15 +207,43 @@ class QueryVectorLRU:
             self._entries.clear()
             self._current_bytes = 0
 
-    def get(self, key: tuple[str, str, str]) -> list[float] | None:
+    def _remove_locked(self, key: tuple[str, str, str]) -> bool:
+        existing = self._entries.pop(key, None)
+        if existing is None:
+            return False
+        self._current_bytes -= existing.payload_bytes
+        return True
+
+    def evict(self, key: tuple[str, str, str]) -> bool:
+        with self._lock:
+            return self._remove_locked(key)
+
+    def _entry_matches_dim(
+        self,
+        entry: _CacheEntry,
+        expected_dim: int | None,
+    ) -> bool:
+        entry_dim = len(entry.vector_bytes) // _FLOAT64_BYTES
+        return _matches_expected_dim(entry_dim, expected_dim)
+
+    def get(
+        self,
+        key: tuple[str, str, str],
+        *,
+        expected_dim: int | None = None,
+    ) -> list[float] | None:
         with self._lock:
             entry = self._entries.get(key)
             if entry is None:
                 self.misses += 1
                 return None
+            if not self._entry_matches_dim(entry, expected_dim):
+                self._remove_locked(key)
+                self.misses += 1
+                return None
             self._entries.move_to_end(key)
             self.hits += 1
-            return list(entry.vector)
+            return _unpack_float64(entry.vector_bytes)
 
     def _needs_eviction(self, incoming_bytes: int) -> bool:
         if not self._entries:
@@ -177,7 +255,7 @@ class QueryVectorLRU:
     def _evict_for_insert(self, incoming_bytes: int) -> None:
         while self._needs_eviction(incoming_bytes):
             _, evicted = self._entries.popitem(last=False)
-            self._current_bytes -= evicted.size_bytes
+            self._current_bytes -= evicted.payload_bytes
             self.evictions += 1
 
     def _insert_locked(
@@ -185,24 +263,28 @@ class QueryVectorLRU:
         key: tuple[str, str, str],
         entry: _CacheEntry,
     ) -> bool:
-        if entry.size_bytes > self._max_bytes:
+        if entry.payload_bytes > self._max_bytes:
             self.oversized_rejections += 1
             return False
-        existing = self._entries.pop(key, None)
-        if existing is not None:
-            self._current_bytes -= existing.size_bytes
-        self._evict_for_insert(entry.size_bytes)
+        self._remove_locked(key)
+        self._evict_for_insert(entry.payload_bytes)
         self._entries[key] = entry
-        self._current_bytes += entry.size_bytes
+        self._current_bytes += entry.payload_bytes
         return True
 
-    def put(self, key: tuple[str, str, str], vector: Sequence[float]) -> bool:
-        validated = _validated_unit_vector(vector)
-        if validated is None:
+    def put(
+        self,
+        key: tuple[str, str, str],
+        vector: Sequence[float],
+        *,
+        expected_dim: int | None = None,
+    ) -> bool:
+        packed = _validated_unit_vector(vector, expected_dim)
+        if packed is None:
             return False
         entry = _CacheEntry(
-            vector=validated,
-            size_bytes=_estimate_entry_bytes(key, len(validated)),
+            vector_bytes=packed,
+            payload_bytes=_entry_payload_bytes(key, packed),
         )
         with self._lock:
             return self._insert_locked(key, entry)
@@ -258,9 +340,35 @@ class SessionQueryVectorClient:
             self._last_config_key = current
         return current
 
-    def _cache_single_result(self, key: tuple[str, str, str], vectors: object) -> None:
+    def _cache_single_result(
+        self,
+        key: tuple[str, str, str],
+        vectors: object,
+        expected_dim: int | None = None,
+    ) -> None:
         if type(vectors) is list and len(vectors) == 1:
-            self._cache.put(key, vectors[0])
+            self._cache.put(key, vectors[0], expected_dim=expected_dim)
+
+    def evict_query(self, query: str) -> bool:
+        if type(query) is not str:
+            return False
+        key = (self._session_id, self._current_config_key(), _query_sha256(query))
+        return self._cache.evict(key)
+
+    def embed_single_query(
+        self,
+        query: str,
+        *,
+        timeout: float = 10,
+        expected_dim: int | None = None,
+    ) -> list[list[float]]:
+        key = (self._session_id, self._current_config_key(), _query_sha256(query))
+        cached = self._cache.get(key, expected_dim=expected_dim)
+        if cached is not None:
+            return [cached]
+        vectors = self._client.embed_texts([query], timeout=timeout)
+        self._cache_single_result(key, vectors, expected_dim)
+        return vectors
 
     def embed_texts(
         self,
@@ -270,16 +378,32 @@ class SessionQueryVectorClient:
     ) -> list[list[float]]:
         if not _is_single_query(texts):
             return self._client.embed_texts(texts, timeout=timeout)
-        key = (self._session_id, self._current_config_key(), _query_sha256(texts[0]))
-        cached = self._cache.get(key)
-        if cached is not None:
-            return [cached]
-        vectors = self._client.embed_texts(texts, timeout=timeout)
-        self._cache_single_result(key, vectors)
-        return vectors
+        return self.embed_single_query(texts[0], timeout=timeout)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._client, name)
+
+
+def embed_query_vector(
+    client: Any,
+    query: str,
+    *,
+    timeout: float = 10,
+    expected_dim: int | None = None,
+) -> list[list[float]]:
+    """Embed a single query, validating expected_dim before caching."""
+    if type(client) is SessionQueryVectorClient:
+        return client.embed_single_query(
+            query, timeout=timeout, expected_dim=expected_dim,
+        )
+    return client.embed_texts([query], timeout=timeout)
+
+
+def evict_query_vector(client: Any, query: str) -> bool:
+    """Evict a cached query entry if client is a SessionQueryVectorClient."""
+    if type(client) is SessionQueryVectorClient:
+        return client.evict_query(query)
+    return False
 
 
 def unwrap_query_vector_client(client: Any) -> Any:

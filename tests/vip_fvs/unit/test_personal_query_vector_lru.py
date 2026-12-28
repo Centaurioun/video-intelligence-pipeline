@@ -23,7 +23,8 @@ from vip_fvs._personal_mcp_session import PersonalMcpSessionPolicy
 from vip_fvs._query_vector_lru import (
     QueryVectorLRU,
     SessionQueryVectorClient,
-    _estimate_entry_bytes,
+    _entry_payload_bytes,
+    _pack_float64,
     resolve_session_query_client,
     unwrap_query_vector_client,
 )
@@ -183,7 +184,7 @@ def _decode_tool_result(result) -> dict[str, object]:
 
 
 def test_lru_enforces_entry_and_byte_bounds_and_copy_immutability() -> None:
-    vec_a = _unit_vec([1.0, 0.0, 0.0, 0.0])
+    vec_a = _unit_vec([math.sqrt(0.3), -math.sqrt(0.7), 0.123456789, -0.987654321])
     vec_b = _unit_vec([0.0, 1.0, 0.0, 0.0])
     vec_c = _unit_vec([0.0, 0.0, 1.0, 0.0])
     key_a = ("s1", "cfg", "a" * 64)
@@ -192,6 +193,12 @@ def test_lru_enforces_entry_and_byte_bounds_and_copy_immutability() -> None:
 
     cache = QueryVectorLRU(max_entries=2, max_bytes=4096)
     assert cache.put(key_a, vec_a) is True
+    stored_entry = cache._entries[key_a]
+    assert type(stored_entry.vector_bytes) is bytes
+    assert len(stored_entry.vector_bytes) == len(vec_a) * 8
+    expected_bytes = _entry_payload_bytes(key_a, stored_entry.vector_bytes)
+    assert stored_entry.payload_bytes == expected_bytes
+    assert cache.current_payload_bytes == cache.current_bytes == expected_bytes
     assert cache.put(key_b, vec_b) is True
     hit_a = cache.get(key_a)
     assert hit_a == vec_a
@@ -204,10 +211,11 @@ def test_lru_enforces_entry_and_byte_bounds_and_copy_immutability() -> None:
     assert cache.get(key_a) == vec_a
     assert cache.get(key_c) == vec_c
 
-    single_entry_bytes = _estimate_entry_bytes(key_a, len(vec_a))
+    single_entry_bytes = _entry_payload_bytes(key_a, _pack_float64(vec_a))
     byte_cache = QueryVectorLRU(max_entries=10, max_bytes=single_entry_bytes)
+    assert byte_cache.max_payload_bytes == byte_cache.max_bytes == single_entry_bytes
     assert byte_cache.put(key_a, vec_a) is True
-    assert byte_cache.current_bytes == single_entry_bytes
+    assert byte_cache.current_payload_bytes == single_entry_bytes
     assert byte_cache.put(key_b, vec_b) is True
     assert len(byte_cache) == 1
     assert byte_cache.evictions == 1
@@ -233,6 +241,9 @@ def test_lru_rejects_invalid_vectors_and_bounds() -> None:
     assert cache.put(key, [float("inf"), 0.0]) is False
     assert cache.put(key, [2.0, 0.0]) is False
     assert cache.put(key, [True, False]) is False
+    assert cache.put(key, [1.0], expected_dim=2) is False
+    with pytest.raises(ValueError, match="QUERY_CACHE_EXPECTED_DIM_INVALID"):
+        cache.put(key, [1.0], expected_dim=0)
     assert len(cache) == 0
     assert cache.current_bytes == 0
 
@@ -474,3 +485,66 @@ def test_fresh_auth_revocation_offline_and_digest_checks_remain_enforced(
         "error_code": "LIBRARY_SCOPE_DENIED",
         "hits": [],
     }
+
+
+class _ScriptedTextClient:
+    """Text embedder returning scripted responses per call."""
+
+    def __init__(self, responses: list[list[list[float]]]) -> None:
+        self._release = RELEASE
+        self._responses = list(responses)
+        self.calls: list[tuple[str, ...]] = []
+
+    def embed_texts(self, texts, *, timeout: float = 10) -> list[list[float]]:
+        self.calls.append(tuple(texts))
+        return self._responses.pop(0)
+
+
+def test_wrong_dimension_vector_does_not_poison_cache_and_allows_valid_retry(
+    tmp_path: Path,
+) -> None:
+    state = tmp_path / "state"
+    state.mkdir(mode=0o700)
+    lib1, _ = _publish_synthetic_library(state, tmp_path / "lib1", "a.mp4", [1.0, 0.0])
+    valid_vec = _unit_vec([0.6, 0.8])
+    scripted = _ScriptedTextClient([[[1.0]], [valid_vec], [[1.0]], [valid_vec]])
+    wrapper = SessionQueryVectorClient(scripted, "session-dim")
+    policy = PersonalMcpSessionPolicy("session-dim", allow_all_registered=True)
+    args = {"library_id": lib1, "query": "sunset cliff", "top_k": 5}
+
+    first = personal_delivery._invoke_personal_mcp_operation(
+        state, wrapper, None, "library_search", args, session_policy=policy,
+    )
+    assert first["status"] == "ERROR"
+    assert first["error_code"] == "DISCOVERY_FAILED"
+    assert len(wrapper.query_cache) == 0
+    assert wrapper.query_cache.current_payload_bytes == 0
+
+    retry = personal_delivery._invoke_personal_mcp_operation(
+        state, wrapper, None, "library_search", args, session_policy=policy,
+    )
+    assert retry["status"] == "OK"
+    assert len(retry["hits"]) == 1
+    assert len(scripted.calls) == 2
+    assert len(wrapper.query_cache) == 1
+
+    cached_hit = personal_delivery._invoke_personal_mcp_operation(
+        state, wrapper, None, "library_search", args, session_policy=policy,
+    )
+    assert cached_hit["hits"] == retry["hits"]
+    assert len(scripted.calls) == 2
+    assert wrapper.query_cache.hits == 1
+
+    assert wrapper.embed_texts(["pre-poisoned"]) == [[1.0]]
+    assert len(wrapper.query_cache) == 2
+    recovered = personal_delivery._invoke_personal_mcp_operation(
+        state,
+        wrapper,
+        None,
+        "library_search",
+        {"library_id": lib1, "query": "pre-poisoned", "top_k": 5},
+        session_policy=policy,
+    )
+    assert recovered["status"] == "OK"
+    assert len(scripted.calls) == 4
+    assert len(wrapper.query_cache) == 2
