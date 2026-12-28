@@ -1,8 +1,8 @@
 """Validation rules for docs/testing/ACTIVE_SYNTHETIC_CI_MANIFEST.json."""
 from __future__ import annotations
 
-from pathlib import Path
 import re
+from pathlib import Path
 from typing import Any
 
 VALID_TIERS = (
@@ -205,27 +205,39 @@ def _normalize_package_name(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name.strip().lower())
 
 
+def _resolve_lockfile_path(
+    repo_root: Path,
+    payload: dict[str, Any],
+    errors: list[str],
+) -> Path | None:
+    policy = payload.get("dependency_policy")
+    declared = policy.get("python_lockfile") if isinstance(policy, dict) else None
+    lockfile_rel = declared if is_nonempty_str(declared) else DEFAULT_LOCKFILE_REL
+    lockfile_path = repo_root / lockfile_rel
+    if lockfile_path.is_file():
+        return lockfile_path
+    if is_nonempty_str(declared):
+        errors.append(f"declared python_lockfile not found: {lockfile_rel}")
+    return None
+
+
+def _extract_pinned_packages(lockfile_text: str) -> frozenset[str]:
+    return frozenset(
+        _normalize_package_name(match.group(1))
+        for line in lockfile_text.splitlines()
+        if (match := _LOCKFILE_PIN_RE.match(line)) is not None
+    )
+
+
 def parse_lockfile_packages(
     repo_root: Path,
     payload: dict[str, Any],
     errors: list[str],
 ) -> frozenset[str]:
-    policy = payload.get("dependency_policy")
-    declared = policy.get("python_lockfile") if isinstance(policy, dict) else None
-    lockfile_rel = declared if is_nonempty_str(declared) else DEFAULT_LOCKFILE_REL
-    lockfile_path = repo_root / lockfile_rel
-    if not lockfile_path.is_file():
-        if is_nonempty_str(declared):
-            errors.append(f"declared python_lockfile not found: {lockfile_rel}")
+    lockfile_path = _resolve_lockfile_path(repo_root, payload, errors)
+    if lockfile_path is None:
         return frozenset()
-    packages: set[str] = set()
-    for line in lockfile_path.read_text(encoding="utf-8").splitlines():
-        if not line or line[0].isspace() or line.startswith("#"):
-            continue
-        match = _LOCKFILE_PIN_RE.match(line)
-        if match is not None:
-            packages.add(_normalize_package_name(match.group(1)))
-    return frozenset(packages)
+    return _extract_pinned_packages(lockfile_path.read_text(encoding="utf-8"))
 
 
 def _extract_claimed_missing_packages(rationale: str) -> list[str]:
