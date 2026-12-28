@@ -1341,6 +1341,17 @@ def _personal_mcp_error_response(operation: str, exc: Exception) -> dict[str, ob
     return payload
 
 
+def _release_moment_opener(workspace, release):
+    helper = release / "application" / "bin" / "VIPMomentPlayer"
+    settings = workspace / "config" / "playback.json"
+    if (not helper.is_file() or helper.resolve() != helper or not os.access(helper, os.X_OK)
+            or not settings.is_file() or settings.is_symlink()):
+        return None
+    from .personal_moment import MomentOpener
+    opener = MomentOpener(settings, helper)
+    return opener if opener.permitted() else None
+
+
 def main():
     import sys
     from .personal_production import ProductionConfig
@@ -1376,6 +1387,7 @@ def main():
             state,
             config,
             allowed,
+            moment_opener=_release_moment_opener(workspace, release) if mode == "mcp" else None,
             session_policy=PersonalMcpSessionPolicy(
                 session_id=f"mcp-{uuid.uuid4().hex}",
                 allow_all_registered=allowed is not None,

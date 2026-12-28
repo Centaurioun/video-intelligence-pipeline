@@ -25,3 +25,9 @@ paused and muted initially. Close it before requesting another hit. Search,
 ranking, preview inspection and shortlisting never need the player.
 The receipt concerns the start of the indexed window and a decoded sample.
 It cannot establish the exact start of a movement or visible screen presentation.
+
+For the standard personal MCP entry point, package the executable at
+`application/bin/VIPMomentPlayer` before sealing the release. Use
+`config/playback.json` in the private workspace for the library array, e.g.
+`{"playback_library_ids":["<authorized-library-id>"]}`. No launcher code
+changes are needed there. Never modify a sealed release in place.

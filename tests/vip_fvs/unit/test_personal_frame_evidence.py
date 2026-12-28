@@ -196,3 +196,22 @@ def test_open_busy_denied_timeout_and_bad_receipt(tmp_path):
     assert opener.open(view, ["lib"], args)["error_code"] == "PLAYBACK_TIMEOUT"
     helper.write_text("#!/bin/sh\necho broken\n")
     assert opener.open(view, ["lib"], args)["error_code"] == "PLAYBACK_UNVERIFIED"
+
+
+def test_release_playback_requires_packaged_helper_and_permission(tmp_path):
+    from vip_fvs.personal_delivery import _release_moment_opener
+    config = tmp_path / "config"
+    config.mkdir()
+    settings = config / "playback.json"
+    helper = tmp_path / "application" / "bin" / "VIPMomentPlayer"
+    helper.parent.mkdir(parents=True)
+    assert _release_moment_opener(tmp_path, tmp_path) is None
+    settings.write_text(json.dumps({"playback_library_ids": ["lib"]}))
+    assert _release_moment_opener(tmp_path, tmp_path) is None
+    helper.write_text("fixture")
+    helper.chmod(0o700)
+    opener = _release_moment_opener(tmp_path, tmp_path)
+    assert opener.helper == helper and opener.permitted() == {"lib"}
+    settings.write_text("{}")
+    assert not opener.permitted()
+    assert _release_moment_opener(tmp_path, tmp_path) is None
