@@ -1,0 +1,214 @@
+{
+  "schema_id": "vip07.m6_prep.b12_preflight_readiness_template.v1",
+  "status": "PREFLIGHT_TEMPLATE_ONLY — REAL_MODEL_HELD",
+  "authorization_state": {
+    "real_model_load": "NOT_AUTHORIZED",
+    "mps_execution": "NOT_AUTHORIZED",
+    "weights_download": "NOT_AUTHORIZED",
+    "real_media_access": "NOT_AUTHORIZED",
+    "persistent_index_write": false,
+    "network_egress": false
+  },
+  "bound_contract_sources": [
+    "src/vip_fvs/eg2_model_loader.py",
+    "src/vip_fvs/eg2_runtime.py",
+    "src/vip_fvs/eg2_candidate_identity.py",
+    "src/vip_fvs/eg2_qualification.py",
+    "src/vip_fvs/local_semantic.py",
+    "src/vip_fvs/pilot_trust_config.py",
+    "src/vip_fvs/personal_model_guardian.py",
+    "src/vip_fvs/personal_model_resources.py",
+    "config/runtime/eg2-mps-py313-darwin-arm64-v2.json"
+  ],
+  "model_identity": {
+    "model_id": "google/embeddinggemma-2",
+    "model_revision": "f9972ac22e696a105c482202646979e33e4b5a1e",
+    "model_format": "safetensors-sentence-transformers",
+    "representation_version": "direct-modality-v2",
+    "weights_path": "model.safetensors",
+    "weights_sha256": "197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79",
+    "processor_identity": "EmbeddingGemma2Processor",
+    "processor_config_path": "processor_config.json",
+    "processor_digest": "168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c",
+    "model_inventory_sha256": "2769fd6bf11808a068d036c5acc51a7a245a6dd6e77d00d7a0037960cc1f3e50",
+    "required_artifacts_12": [
+      "config.json",
+      "config_sentence_transformers.json",
+      "model.safetensors",
+      "modules.json",
+      "preprocessor_config.json",
+      "processor_config.json",
+      "sentence_bert_config.json",
+      "tokenizer.json",
+      "tokenizer.model",
+      "tokenizer_config.json",
+      "1_Pooling/config.json",
+      "2_Normalize/config.json"
+    ],
+    "tokenizer_inventory_files": [
+      "tokenizer.json",
+      "tokenizer_config.json",
+      "special_tokens_map.json",
+      "spiece.model",
+      "tokenizer.model",
+      "added_tokens.json"
+    ],
+    "tokenizer_inventory_sha256": "<REQUIRED_AT_PREFLIGHT_64_HEX_SHA256>",
+    "effective_modality_config_sha256": "<REQUIRED_AT_PREFLIGHT_64_HEX_SHA256_EXCLUDING_MESSAGE_KEY>",
+    "prompt_name": "Retrieval-query",
+    "prompt_task": "search result",
+    "prompt_text": "<REQUIRED_FROM_config_sentence_transformers.json>",
+    "point_profile_id": "vip07-real-eg2-point-direct-modality-v2",
+    "point_profile_fingerprint": "<REQUIRED_64_HEX_SHA256>",
+    "video_profile_id": "vip07-real-eg2-video-direct-modality-v2",
+    "video_profile_fingerprint": "<REQUIRED_64_HEX_SHA256>",
+    "dimension": 768,
+    "output_dtype": "<f4",
+    "normalization": "l2",
+    "normalization_tolerance": 1e-6,
+    "video_soft_tokens": 140,
+    "image_max_soft_tokens": 280,
+    "do_sample_frames": false,
+    "add_timestamps": false
+  },
+  "runtime_and_tokenizer_policy": {
+    "runtime_identity": "eg2-mps-py313-macos-arm64-v2-f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",
+    "runtime_lock_path": "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock",
+    "runtime_lock_sha256": "f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",
+    "package_set_sha256": "84e2c0f6bc42133e2b567925e989ba1771f17541f4636871a2a89fb9b220885b",
+    "python_version": "3.13.18",
+    "platform": "darwin-arm64",
+    "device": "mps",
+    "weight_dtype": "bfloat16",
+    "local_files_only": true,
+    "trust_remote_code": false,
+    "offline_environment": {
+      "HF_HUB_OFFLINE": "1",
+      "TRANSFORMERS_OFFLINE": "1",
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "egress_policy": {
+      "network_egress": false,
+      "hf_hub_offline_required": true,
+      "transformers_offline_required": true,
+      "enforce_before_import_or_load": true
+    },
+    "tokenizer_warning_policy": {
+      "tracked_discrepancy": "text_special_token_ids_resolved_49406_49407_discrepancy",
+      "policy": "OBSERVE_AND_RECORD_WITHOUT_RETUNING",
+      "capture_stderr": true,
+      "assert_non_empty_processor_observations": true,
+      "verify_num_frames_per_video_equals_input_frames": true,
+      "verify_model_entry_video_correspondence": true,
+      "notes": "Preserve stderr warnings (including any 49406/49407 config-range warnings) in attempt logs and provenance; never suppress or post-hoc retune embeddings."
+    }
+  },
+  "trust_and_authority_binding": {
+    "trust_config_contract": {
+      "schema_id": "vip_fvs.operational_trust_config.v3",
+      "scope_id": "VIP07-R193-STAGE2",
+      "permitted_roles": ["BUILD", "OUTPUT_ATTESTATION", "RETRIEVAL"],
+      "algorithm": "ECDSA_P256_SHA256",
+      "config_id": "<REQUIRED_AT_AUTHORIZATION>",
+      "issuer_ref": "<REQUIRED_AT_AUTHORIZATION>",
+      "public_key_x963": "<REQUIRED_BASE64_65B_P256_UNCOMPRESSED>",
+      "fingerprint_sha256": "<REQUIRED_64_HEX_SHA256>",
+      "provenance_ref": "<REQUIRED_AT_AUTHORIZATION>",
+      "effective_at": "<YYYY-MM-DDTHH:MM:SSZ>",
+      "expires_at": "<YYYY-MM-DDTHH:MM:SSZ>",
+      "deployment_root_paths": {
+        "config_path": "/Library/Application Support/Centaurioun/VIP/operational-trust.json",
+        "approved_digest_path": "/Library/Application Support/Centaurioun/VIP/operational-trust.sha256",
+        "helper_path": "/Library/Application Support/Centaurioun/VIP/SourceAuthorityHelper"
+      },
+      "helper_identity": {
+        "path": "/Library/Application Support/Centaurioun/VIP/SourceAuthorityHelper",
+        "bundle_identifier": "<REQUIRED_BUNDLE_ID>",
+        "team_identifier": "<REQUIRED_TEAM_ID>",
+        "signer_profile": "APPLE_DEVELOPMENT_LOCAL_V1",
+        "leaf_certificate_sha256": "<REQUIRED_64_HEX_SHA256>",
+        "executable_sha256": "<REQUIRED_64_HEX_SHA256>",
+        "entitlements": {},
+        "code_signing_options": ["CS_REQUIRE_LV", "CS_RUNTIME"]
+      }
+    },
+    "b12_synthetic_qualification_binding_contract": {
+      "schema_id": "vip07.b12-synthetic-qualification-binding.v1",
+      "release_id": "<REQUIRED_AT_B12_GRANT>",
+      "attempt_id": "<REQUIRED_UNIQUE_ONE_SHOT_ATTEMPT_ID>",
+      "authority_binding_sha256": "<REQUIRED_64_HEX_SHA256>",
+      "harness_sha256": "<REQUIRED_64_HEX_SHA256>",
+      "containment_profile_sha256": "<REQUIRED_64_HEX_SHA256>",
+      "workload_id": "b12-synthetic-1text-2rgb",
+      "real_media": false,
+      "persistent_index": false,
+      "network_egress": false,
+      "attempt_marker_path": "<REQUIRED_ABSOLUTE_NON_SYMLINK_SINGLE_USE_PATH>"
+    }
+  },
+  "resource_and_abort_bounds": {
+    "eg2_resource_limits_defaults": {
+      "max_model_loads": 1,
+      "max_encoded_inputs": 16,
+      "max_wall_clock_seconds": 60.0,
+      "max_rss_bytes": 6442450944,
+      "max_mps_driver_bytes": 8589934592,
+      "max_temp_bytes": 67108864
+    },
+    "b12_bounded_synthetic_workload": {
+      "workload_id": "b12-synthetic-1text-2rgb",
+      "queries_count": 1,
+      "images_count": 1,
+      "video_windows_count": 1,
+      "video_frames_per_window": 4,
+      "requires_mps_synchronize": true,
+      "abort_codes": [
+        "EG2_OFFLINE_ENV_REQUIRED",
+        "EG2_MPS_UNAVAILABLE",
+        "EG2_MPS_SYNCHRONIZATION_UNAVAILABLE",
+        "EG2_MODEL_LOAD_LIMIT_EXCEEDED",
+        "EG2_INPUT_BUDGET_EXCEEDED",
+        "EG2_WALL_CLOCK_LIMIT_EXCEEDED",
+        "EG2_WALL_CLOCK_WATCHDOG_EXPIRED",
+        "EG2_WATCHDOG_PROCESS_TIMEOUT",
+        "EG2_RSS_MEMORY_LIMIT_EXCEEDED",
+        "EG2_MPS_MEMORY_LIMIT_EXCEEDED",
+        "EG2_TEMP_STORAGE_LIMIT_EXCEEDED",
+        "EG2_INITIAL_RESOURCE_LIMIT_EXCEEDED",
+        "STAGE_C_RSS_LIMIT_EXCEEDED",
+        "STAGE_C_MPS_DRIVER_LIMIT_EXCEEDED",
+        "STAGE_C_TEMP_DISK_LIMIT_EXCEEDED"
+      ]
+    }
+  },
+  "teardown_and_receipt_checks": {
+    "process_watchdog": {
+      "entrypoint": "vip_fvs.eg2_qualification.run_with_process_watchdog",
+      "timeout_action": "proc.kill() -> proc.wait() -> write stdout/stderr partial logs + eg2_failure_receipt.json",
+      "signal_watchdog": "SIGALRM via signal.setitimer(ITIMER_REAL, max_wall_clock_seconds), cleared in finally"
+    },
+    "worker_guardian": {
+      "entrypoint": "vip_fvs.personal_model_guardian.WorkerGuardian",
+      "grace_wait_seconds": 2.0,
+      "forceful_stop": "stop_owned_worker()",
+      "unreaped_guard": "retain_owner_until_worker_exit() -> emit WORKER_REAP_UNCONFIRMED"
+    },
+    "backbone_hook_restoration": "backbone.forward restored in _call_with_model_entry_capture finally block",
+    "constructor_one_shot_claim": "consume_b12_synthetic_qualification_claim creates O_CREAT|O_EXCL|O_NOFOLLOW marker before model load",
+    "expected_outputs": {
+      "success_receipt_schema": "vip07.real-eg2-direct-modality-qualification-receipt.v2",
+      "failure_receipt_schema": "vip07.real-eg2-direct-modality-failure-receipt.v2",
+      "required_assertions": [
+        "model_loads == 1",
+        "model_loaded is True",
+        "is_qualified_real_eg2 is True",
+        "is_test_double is False",
+        "terminal_stopped is False",
+        "budget_violated is False",
+        "video_entry_correspondence_valid is True",
+        "all 6 required_v2_negative_probes REFUSED",
+        "child process exited and reaped cleanly (returncode == 0)"
+      ]
+    }
+  }
+}

@@ -35,13 +35,7 @@ def _write_json(value: dict[str, Any]) -> None:
     print(json.dumps(value, sort_keys=True, indent=2))
 
 
-def _frozen_inputs(contract: dict[str, Any], rows: list[Any]) -> tuple[
-    dict[str, float], dict[str, int], dict[str, DeficitClass], dict[str, list[dict[str, Any]]]
-]:
-    """Translate a frozen contract and its observation rows for the decision engine."""
-    definitions = contract.get("metric_definitions")
-    if not isinstance(definitions, dict) or not isinstance(rows, list):
-        raise ValueError("contract metric_definitions and evidence observations are required")
+def _metric_limits(definitions: dict[str, Any]):
     bounds: dict[str, float] = {}
     repetitions: dict[str, int] = {}
     classes: dict[str, DeficitClass] = {}
@@ -56,11 +50,27 @@ def _frozen_inputs(contract: dict[str, Any], rows: list[Any]) -> tuple[
             repetitions[metric] = int(definition["repetitions"])
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             raise ValueError(f"invalid frozen definition for {metric}") from exc
+    return bounds, repetitions, classes
+
+
+def _group_observations(definitions, rows):
     by_metric: dict[str, list[dict[str, Any]]] = {metric: [] for metric in definitions}
     for row in rows:
         if not isinstance(row, dict) or row.get("metric_id") not in by_metric:
             raise ValueError("observation references an undeclared metric")
         by_metric[row["metric_id"]].append(row)
+    return by_metric
+
+
+def _frozen_inputs(contract: dict[str, Any], rows: list[Any]) -> tuple[
+    dict[str, float], dict[str, int], dict[str, DeficitClass], dict[str, list[dict[str, Any]]]
+]:
+    """Translate a frozen contract and its observation rows for the decision engine."""
+    definitions = contract.get("metric_definitions")
+    if not isinstance(definitions, dict) or not isinstance(rows, list):
+        raise ValueError("contract metric_definitions and evidence observations are required")
+    bounds, repetitions, classes = _metric_limits(definitions)
+    by_metric = _group_observations(definitions, rows)
     return bounds, repetitions, classes, by_metric
 
 
