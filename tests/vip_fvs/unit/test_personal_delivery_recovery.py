@@ -583,12 +583,10 @@ def test_delivery_service_process_surfaces_post_preparing_errors(
             video_generation_id="b" * 64,
             video_revision_id="11111111-1111-4111-8111-111111111111",
         )
-        monkeypatch.setattr(delivery_mod, "reuse_current", lambda *_a, **_kw: False, raising=False)
         import vip_fvs.personal_library_publication as pub_mod
-        monkeypatch.setattr(pub_mod, "reuse_current", lambda *_a, **_kw: False)
         monkeypatch.setattr(delivery_mod, "prepare_library", lambda *_a, **_kw: (fake_spec, (_FakeUnit(),)))
         monkeypatch.setattr(delivery_mod, "build_video_identity", lambda _s: fake_identity)
-        monkeypatch.setattr(delivery_mod, "current_record_token", lambda *_a: None)
+        monkeypatch.setattr(pub_mod, "current_record_token", lambda *_a: None)
         monkeypatch.setattr(delivery_mod, "production_release", lambda: "rel")
 
         @contextmanager

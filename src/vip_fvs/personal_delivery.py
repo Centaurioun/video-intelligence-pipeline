@@ -26,7 +26,7 @@ from .personal_library_management import LibraryManagement
 from .personal_library_indexing import (
     IndexingCancelled, execute_video_index_job, finish_video_index_job, live_index_execution,
 )
-from .personal_library_publication import current_record_token, reopen, publish
+from .personal_library_publication import publish
 from .personal_model_client import PersonalModelExecutionError
 from .personal_production import prepare_library, production_release
 from ._personal_mcp_session import (
@@ -342,8 +342,9 @@ class DeliveryService(LibraryManagement):
                 def cancelled():
                     return jobs.get(key).state != "PREPARING"
                 inventory = scan_inventory(source)
-                from .personal_library_publication import reuse_current
-                if reuse_current(self.index, source, inventory, jobs, job):
+                from .personal_library_publication import plan_index_refresh
+                refresh = plan_index_refresh(self.index, source, inventory, jobs, job)
+                if refresh.reused:
                     return
                 preview_sink = None
                 if self.preview_service is not None:
@@ -360,12 +361,6 @@ class DeliveryService(LibraryManagement):
                     raise ValueError("SOURCE_REVISION_CHANGED")
                 identity = build_video_identity(spec)
                 paths = video_revision_paths(self.index, identity.video_generation_id, identity.video_revision_id)
-                expected_current = current_record_token(self.index, job.library_id)
-                prior = (
-                    reopen(self.index, job.library_id, expected_current).sha256
-                    if expected_current is not None
-                    else None
-                )
                 queued = jobs.finish_preparation(key, job.execution_id, tuple(u.fingerprint for u in units))
                 if queued.state != "QUEUED":
                     return
@@ -377,7 +372,7 @@ class DeliveryService(LibraryManagement):
                             execute_video_index_job(
                                 inventory_root=source, inventory=inventory, job_store=jobs,
                                 job_id=key, execution_owner=live, video_store=store, units=units,
-                                client=live.client, batch_size=1, prior_generation=prior,
+                                client=live.client, batch_size=1, prior_generation=refresh.prior_generation,
                                 cancellation_requested=lambda: jobs.get(key).state == "CANCELLING")
                         finish_video_index_job(paths, identity, source, inventory, jobs, key, live)
                     except IndexingCancelled:
@@ -415,7 +410,7 @@ class DeliveryService(LibraryManagement):
                 try:
                     manifest = publish(
                         self.index, source, inventory, jobs, key, identity,
-                        expected_current=expected_current,
+                        expected_current=refresh.expected_current,
                     )
                 except Exception as exc:
                     code = _bounded_job_error_code(exc, "PUBLICATION_FAILED")

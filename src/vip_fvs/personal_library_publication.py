@@ -1,7 +1,7 @@
 """Generated CP05 publication. A single sealed revision can cover many sources."""
 from __future__ import annotations
 
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 import hashlib
 import json
 import os
@@ -872,3 +872,33 @@ def reuse_current(index: Path, root, inventory: InventorySnapshot, jobs, pending
             raise ValueError("SOURCE_REVISION_CHANGED")
         jobs.complete_reuse(pending, _references(identity))
         return True
+
+
+@dataclass(frozen=True)
+class IndexRefresh:
+    expected_current: str | None
+    prior_generation: str | None = None
+    reused: bool = False
+
+
+def plan_index_refresh(index, root, inventory, jobs, pending) -> IndexRefresh:
+    """Only an explicit indexing job may supersede an unreadable publication.
+
+    Pin the pointer before decoding. A legacy manifest-addressed record cannot
+    supply vectors, source bindings or JSON to the new generation. Publication
+    still verifies the replacement and compares the pinned pointer under lock.
+    """
+    key = root.library_id
+    if pending.library_id != key or inventory.library_id != key:
+        raise ValueError("PUBLICATION_JOB_MISMATCH")
+    expected = current_record_token(index, key)
+    if expected is None:
+        return IndexRefresh(None)
+    try:
+        if reuse_current(index, root, inventory, jobs, pending):
+            return IndexRefresh(expected, reused=True)
+        return IndexRefresh(expected, reopen(index, key, expected).sha256)
+    except PublicationDigestMismatch:
+        if current_record_token(index, key) != expected:
+            raise ValueError("PUBLICATION_STALE") from None
+        return IndexRefresh(expected)

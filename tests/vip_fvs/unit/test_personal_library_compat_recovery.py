@@ -842,3 +842,31 @@ def test_reuse_current_enforces_validate_identity_for_non_synthetic(tmp_path, mo
     finally:
         fx["jobs"].close()
         _clear_pub_cache()
+
+
+def test_explicit_index_rebuild_pins_legacy_pointer_without_reusing_unverified_bytes(tmp_path, monkeypatch):
+    fx = _make_generation_fixture(tmp_path)
+    try:
+        index, key = fx["index"], fx["library_id"]
+        directory = index / key
+        directory.mkdir(parents=True, exist_ok=True)
+        manifest = canonical_bytes({"library_id": key})
+        token = hashlib.sha256(manifest).hexdigest()
+        old = canonical_bytes({"manifest": {"library_id": key}, "inventory": {}})
+        (directory / token).write_bytes(old)
+        (directory / "current").write_text(token)
+        pending = fx["jobs"].begin_preparation(key)
+        with monkeypatch.context() as m:
+            m.setattr(pub, "_parse_canonical_record_json", lambda *_: pytest.fail("unverified JSON"))
+            plan = pub.plan_index_refresh(index, fx["root"], fx["inventory"], fx["jobs"], pending)
+        assert not plan.reused
+        assert plan.expected_current == token
+        assert plan.prior_generation is None
+        assert pub.current_record_token(index, key) == token
+        assert (directory / token).read_bytes() == old
+        assert fx["jobs"].get(pending.job_id).state == "PREPARING"
+        with pytest.raises(pub.PublicationDigestMismatch):
+            pub.reopen(index, key)
+    finally:
+        fx["jobs"].close()
+        _clear_pub_cache()
