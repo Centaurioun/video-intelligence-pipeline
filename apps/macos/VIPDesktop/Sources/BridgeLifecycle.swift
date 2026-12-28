@@ -401,7 +401,10 @@ final class BridgeLifecycleCoordinator: @unchecked Sendable {
             stopRequested = false
         }
         condition.broadcast()
-        return terminal || (!unresolved && token.presentationGeneration == presentationGeneration)
+        // A pending stop wakes on terminalization and owns recovery for a
+        // standalone exchange. Do not race it with caller-side quarantine.
+        if terminal { return !stopRequested || activeTransition != nil }
+        return !unresolved && token.presentationGeneration == presentationGeneration
     }
 
     func invalidatePresentation() {
