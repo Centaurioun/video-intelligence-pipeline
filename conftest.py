@@ -4,9 +4,11 @@ Contract (opt-in via ``VIP_REQUIRE_FFMPEG=1``):
 - Tool availability: when enabled, ``ffmpeg`` and ``ffprobe`` must both be
   discoverable on ``PATH`` at session start; otherwise pytest exits nonzero.
 - Mandatory execution & unexpected skips: within an enabled session (currently
-  the Linux ``vip-mega-goal-synthetic.yml`` and
-  ``gate0-broad-synthetic-regressions.yml`` workflows, which expect zero skips
-  on ``ubuntu-latest``), any non-xfail skip during collection
+  the Linux ``vip-mega-goal-synthetic.yml``,
+  ``gate0-broad-synthetic-regressions.yml``, and
+  ``active-synthetic-regressions.yml`` (``linux-synthetic-media``) workflows,
+  which expect zero skips on ``ubuntu-latest``), any non-xfail skip during
+  collection
   (``pytest.skip(..., allow_module_level=True)``) or runtest
   (setup/call/teardown) fails closed with ``ExitCode.TESTS_FAILED`` if the
   session would otherwise exit ``0``. Nonzero failure exits are preserved.
