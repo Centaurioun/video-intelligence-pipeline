@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 import hashlib
 import json
+import math
 import shutil
 import subprocess
 
@@ -68,15 +69,47 @@ def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def observe_sandbox(config: dict[str, Any], *, argv: tuple[str, ...] = (), mount_policy: tuple[str, ...] = ()) -> tuple[SandboxAttestation | None, str | None]:
+_VERSION_PROBE_TIMEOUT_SECONDS = 10.0
+
+
+def _resolve_probe_timeout(timeout: float | None) -> float | None:
+    effective = _VERSION_PROBE_TIMEOUT_SECONDS if timeout is None else timeout
+    if not isinstance(effective, (int, float)) or isinstance(effective, bool):
+        return None
+    value = float(effective)
+    return value if math.isfinite(value) and value > 0 else None
+
+
+def _probe_binary_version(executable: Path, *, timeout: float) -> str:
+    return subprocess.run(
+        [str(executable), "--version"],
+        check=True,
+        capture_output=True,
+        text=False,
+        timeout=timeout,
+    ).stdout.decode("utf-8", "replace").strip()
+
+
+def observe_sandbox(
+    config: dict[str, Any],
+    *,
+    argv: tuple[str, ...] = (),
+    mount_policy: tuple[str, ...] = (),
+    timeout: float | None = None,
+) -> tuple[SandboxAttestation | None, str | None]:
     """Observe the launcher boundary; absence is a block, never a fallback."""
+    effective_timeout_f = _resolve_probe_timeout(timeout)
+    if effective_timeout_f is None:
+        return None, "SANDBOX_ATTESTATION"
     bwrap = Path(str(config.get("bwrap_path", "/usr/bin/bwrap")))
     interpreter = Path(str(config.get("interpreter_path", "/usr/bin/python3.11")))
     if not (bwrap.is_file() and interpreter.is_file()):
         return None, "SANDBOX_ATTESTATION"
     try:
-        bwrap_version = subprocess.run([str(bwrap), "--version"], check=True, capture_output=True, text=False).stdout.decode("utf-8", "replace").strip()
-        interpreter_version = subprocess.run([str(interpreter), "--version"], check=True, capture_output=True, text=False).stdout.decode("utf-8", "replace").strip().removeprefix("Python ")
+        bwrap_version = _probe_binary_version(bwrap, timeout=effective_timeout_f)
+        interpreter_version = _probe_binary_version(
+            interpreter, timeout=effective_timeout_f
+        ).removeprefix("Python ")
         ro = tuple(config.get("read_only_mounts", ()))
         writable = tuple(config.get("writable_mounts", ()))
         policy = tuple(mount_policy) or ro + writable
@@ -84,6 +117,8 @@ def observe_sandbox(config: dict[str, Any], *, argv: tuple[str, ...] = (), mount
             _sha256_file(interpreter), ro, writable, bool(config.get("clearenv")), bool(config.get("net_unshared")),
             bool(config.get("child_network_sentinel")), digest_json(list(argv)), digest_json(list(policy)))
         return attestation, None
+    except subprocess.TimeoutExpired:
+        return None, "SANDBOX_ATTESTATION"
     except (OSError, subprocess.SubprocessError, UnicodeError):
         return None, "SANDBOX_ATTESTATION"
 

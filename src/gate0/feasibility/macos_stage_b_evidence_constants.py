@@ -276,7 +276,10 @@ class PlanContractFixture:
         if block_id in ('FV1_PY','FV_DRIVER_PY'):
             return self._stdin_block_bytes_in(self.text,block_id)
         if block_id=='PRETASK_BASELINE_PY':
-            historical=subprocess.run(["git","cat-file","-p","8f324fe3951b307b4f634346cff37552d2ef38d8"],check=True,capture_output=True,text=True).stdout
+            try:
+                historical=subprocess.run(["git","cat-file","-p","8f324fe3951b307b4f634346cff37552d2ef38d8"],check=True,capture_output=True,text=True,timeout=15.0).stdout
+            except subprocess.TimeoutExpired as exc:
+                raise TestContractError(f"git cat-file timed out for stdin block:{block_id}") from exc
             return self._stdin_block_bytes_in(historical,block_id)
         raise TestContractError(f"unknown stdin block:{block_id}")
     def effect_scanner_source_contract_bytes(self): return _scanner_region(self.text)
