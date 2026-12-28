@@ -504,6 +504,7 @@ struct PersonalLibraryManagementView: View {
     @State private var previewCache = PersonalPreviewCache()
     @State private var previewStates: [String: PersonalPreviewCardState] = [:]
     @State private var collectionMessage = ""
+    @State private var showCollectionActions = false
     @State private var newCollectionTitle = ""
     @State private var selectedCollectionID = ""
     @State private var visiblePreviewIDs: Set<String> = []
@@ -796,7 +797,7 @@ struct PersonalLibraryManagementView: View {
                     CollectionsWorkspaceView(model: model).frame(minHeight: 420)
                 }
                 if destination == .discover, !presentationState.hits.isEmpty {
-                    DisclosureGroup("Save to collection") {
+                    DisclosureGroup("Save to collection", isExpanded: $showCollectionActions) {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
                                 TextField("New collection title", text: $newCollectionTitle)
@@ -1117,6 +1118,7 @@ struct PersonalLibraryManagementView: View {
     }
 
     private func saveToCollection(_ hit: ManagedLibraryReply.Hit) {
+        showCollectionActions = true
         guard let generation = presentationState.generation else { return }
         let validatedQuery: String
         let rank: Int
