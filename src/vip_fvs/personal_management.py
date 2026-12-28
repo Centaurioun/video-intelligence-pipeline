@@ -2,6 +2,7 @@
 from contextlib import closing, contextmanager
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 
@@ -114,8 +115,142 @@ def attach_management(handlers, service, policy, path):
             return error("COLLECTION_NOT_FOUND" if operation == "collection_detail" else "COLLECTION_UNAVAILABLE")
 
     cfg = settings(path)
+    if isinstance(cfg.get("folders"), dict) and cfg["folders"]:
+        def folder_handler(operation):
+            return lambda **kw: folder_operation(service, policy, path, operation, **kw)
+        for name in ("library_folders", "library_register", "library_index", "library_cancel", "library_retry"):
+            handlers[name] = folder_handler(name)
     if cfg.get("collection_read") is True:
         handlers["collection_list"] = lambda **kw: invoke("collection_list", **kw)
         handlers["collection_detail"] = lambda **kw: invoke("collection_detail", **kw)
     if cfg.get("collection_write") is True:
         handlers["collection_save"] = lambda **kw: invoke("collection_save", **kw)
+
+
+def pinned_folder(rule, state, allowed):
+    path = Path(rule["path"])
+    if (not path.is_absolute() or path.resolve(strict=True) != path or not path.is_dir()
+            or path.is_relative_to(state) or state.is_relative_to(path)
+            or (allowed is not None and path != allowed)):
+        raise ValueError("LIBRARY_SCOPE_DENIED")
+    info = path.lstat()
+    if (info.st_dev, info.st_ino) != (rule["device"], rule["inode"]):
+        raise ValueError("LIBRARY_OFFLINE")
+    return path
+
+
+def desktop_call(state, operation, args):
+    """One private request. The installed desktop bridge owns and joins index workers."""
+    import selectors
+    import subprocess
+    import threading
+    import uuid
+
+    root = state.parent
+    launcher = root / "runtime/current/launchers/vip-runtime.sh"
+    request_id = uuid.uuid4().hex
+    data = dict(protocol_version=1, request_id=request_id, operation=operation, arguments=args)
+    proc = subprocess.Popen(["/bin/sh", str(launcher), "personal-desktop"],
+                            env=dict(os.environ, VIP_WORKSPACE=str(root)), start_new_session=True,
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        proc.stdin.write((json.dumps(data) + "\n").encode())
+        proc.stdin.close()
+        with selectors.DefaultSelector() as selector:
+            selector.register(proc.stdout, selectors.EVENT_READ)
+            if not selector.select(30):
+                return error("BRIDGE_STATUS_UNKNOWN")
+            raw = os.read(proc.stdout.fileno(), 16384)
+        if not raw:
+            return error("BRIDGE_UNAVAILABLE")
+        reply = json.loads(raw)
+        if reply.get("request_id") != request_id or reply.get("protocol_version") != 1:
+            return error("BRIDGE_RESPONSE_INVALID")
+        result = reply.get("result", {})
+        if reply.get("status") != "OK" or result.get("status") != "OK":
+            return error("LIBRARY_OPERATION_REFUSED")
+        return {k: result[k] for k in ("status", "library_id", "job_id", "state") if k in result}
+    finally:
+        proc.stdin.close()
+        proc.stdout.close()
+        threading.Thread(target=proc.wait, daemon=True).start()
+
+
+def folder_operation(service, policy, config, operation, **args):
+    import fcntl
+    from .personal_library_registry import PersonalLibraryRegistry
+    from .personal_library_jobs import JobStore
+
+    state = service.state
+    try:
+        with (state / "mcp-management.lock").open("a") as lock, closing(
+                PersonalLibraryRegistry(state / "registry")) as db:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            cfg = settings(config)
+            folders = cfg.get("folders", {})
+            if not isinstance(folders, dict) or not folders:
+                return error("LIBRARY_SCOPE_DENIED")
+            if not all(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", alias) and isinstance(rule, dict)
+                       for alias, rule in folders.items()):
+                return error("LIBRARY_SCOPE_DENIED")
+            if operation == "library_folders":
+                return dict(status="OK", folders=sorted(folders))
+            if operation == "library_register":
+                rule = folders[args["folder"]]
+                if rule.get("register") is not True:
+                    return error("LIBRARY_SCOPE_DENIED")
+                root = pinned_folder(rule, state, service.allowed)
+                for item in db.libraries():
+                    if Path(item.root_path) == root:
+                        if not policy.allows_library(item.library_id) or not service.restore(item):
+                            return error("LIBRARY_SCOPE_DENIED")
+                        return dict(status="OK", library_id=item.library_id, created=False)
+                result = desktop_call(state, "library_create", {"path": str(root)})
+                if result["status"] == "OK":
+                    result.update(created=True, requires_session_refresh=True)
+                return result
+            key = args["library_id"]
+            if not policy.allows_library(key):
+                return error("LIBRARY_SCOPE_DENIED")
+            item = db.get(key)
+            rule = next((r for r in folders.values() if r.get("path") == item.root_path), None)
+            if not rule or rule.get("index") is not True or not service.is_authorized(item):
+                return error("LIBRARY_SCOPE_DENIED")
+            if operation != "library_cancel":
+                pinned_folder(rule, state, service.allowed)
+                if not service.restore(item):
+                    return error("LIBRARY_OFFLINE")
+            with closing(JobStore(state / "jobs")) as jobs:
+                latest = jobs.latest(key)
+                if operation in ("library_cancel", "library_retry"):
+                    if not latest or latest.job_id != args["job_id"]:
+                        return error("STALE_JOB")
+                    if operation == "library_retry" and latest.state not in ("CANCELLED", "FAILED"):
+                        return error("LIBRARY_RETRY_DENIED")
+                elif latest and latest.state in ("PREPARING", "QUEUED", "RUNNING", "CANCELLING"):
+                    return dict(status="OK", state=latest.state, job_id=latest.job_id, existing=True)
+            return desktop_call(state, operation, args)
+    except BlockingIOError:
+        return error("LIBRARY_BUSY")
+    except (KeyError, ValueError, TypeError, OSError, sqlite3.Error):
+        return error("LIBRARY_SCOPE_DENIED")
+
+
+def discover_registered(state, config, allowed):
+    """Private launcher opt-in. Never expand a running MCP session."""
+    from .personal_library_registry import PersonalLibraryRegistry
+
+    folders = settings(config).get("folders", {})
+    if not isinstance(folders, dict):
+        return set()
+    roots = set()
+    for rule in folders.values():
+        if isinstance(rule, dict) and rule.get("discover") is True:
+            try:
+                roots.add(pinned_folder(rule, state, allowed))
+            except (KeyError, ValueError, OSError, TypeError):
+                continue
+    if not roots:
+        return set()
+    with closing(PersonalLibraryRegistry(state / "registry")) as db:
+        return {item.library_id for item in db.libraries() if Path(item.root_path) in roots}

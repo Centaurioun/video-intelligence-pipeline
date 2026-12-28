@@ -98,3 +98,58 @@ collections or grant any MCP write authority.
 - Scale. Measure cold and warm latency, memory, incremental indexing and storage
   before drawing conclusions about 400 hours or 1,000 videos. Evaluate rank
   interleaving against independent relevance labels. Keep editing parked.
+
+## Sharing selections and managing local libraries
+
+The private workspace file `config/management.json` is optional, owned by the
+current user and mode 0600. Missing grants disable management. Restart the MCP
+session after adding capabilities. Revocation is checked on each management call.
+
+```json
+{
+  "collection_read": true,
+  "collection_write": true,
+  "folders": {
+    "studio": {
+      "path": "/absolute/approved/directory",
+      "device": 123,
+      "inode": 456,
+      "register": true,
+      "discover": true,
+      "index": true
+    }
+  }
+}
+```
+
+Use the actual directory device and inode. Registration accepts only a configured
+alias. The private launcher can use personal_management.discover_registered at
+startup to include explicitly opted-in roots within the installation boundary.
+Freshly registered libraries require a new session and a discovery grant.
+Index and job controls require both session access and a matching folder grant.
+They use the installed personal-desktop stdio backend. No graphical window is
+needed. Poll library_status after starting or retrying. On an unknown bridge
+response, check status before retrying. Active job cancellation is cooperative.
+Never infer completion from acceptance of a request.
+
+- collection_save replays library_ids, english_query and ordered reviewed_refs
+  with a title. Repeating the same selection is idempotent. No overwrite.
+  The shared desktop database commits all references together.
+- collection_list returns pages of 50, with offset. collection_detail accepts
+  collection_id. Only collections with 1–100 authorized personal window
+  references are exposed. Legacy selections and raw paths are not returned.
+- library_folders lists aliases. library_register takes folder. library_index
+  takes library_id. library_cancel and library_retry require library_id and
+  the latest job_id. Registration and indexing are separate actions.
+
+```sh
+vip-discovery collect trial --title 'Practice'
+vip-discovery collections
+vip-discovery collection "$COLLECTION_ID"
+vip-discovery folders
+vip-discovery register studio
+vip-discovery index "$LIB"
+vip-discovery status "$LIB"
+vip-discovery cancel "$LIB" "$JOB"
+vip-discovery retry "$LIB" "$JOB"
+```

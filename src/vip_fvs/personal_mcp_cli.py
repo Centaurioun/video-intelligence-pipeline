@@ -12,6 +12,18 @@ def parse(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("recall").add_argument("selection")
+    sub.add_parser("folders")
+    sub.add_parser("register").add_argument("folder")
+    for name in ("index", "cancel", "retry"):
+        command = sub.add_parser(name)
+        command.add_argument("library_id")
+        if name != "index":
+            command.add_argument("job_id")
+    sub.add_parser("collections").add_argument("--offset", type=int, default=0)
+    sub.add_parser("collection").add_argument("collection_id")
+    publish = sub.add_parser("collect", help="Share a saved selection with desktop Collections")
+    publish.add_argument("selection")
+    publish.add_argument("--title", required=True)
     listing = sub.add_parser("list")
     listing.add_argument("--page", type=int, default=1)
     sub.add_parser("status").add_argument("library_id")
@@ -44,6 +56,10 @@ def parse(argv=None):
                                  help="Show a muted player only at explicit user request.")
     args = {k: v for k, v in vars(parser.parse_args(argv)).items() if v is not None}
     action = args.pop("action")
+    collection_ops = {"collections": "collection_list", "collection": "collection_detail",
+                      "collect": "collection_save"}
+    if action in collection_ops:
+        return collection_ops[action], args
     if action == "search":
         args["query"] = args.pop("english_query")
     if action in ("context", "inspect", "motion"):
@@ -100,6 +116,9 @@ async def request(name, args):
     from mcp.client.stdio import stdio_client
 
     root = Path(os.environ.get("VIP_WORKSPACE", Path.home() / "VIP-Discovery"))
+    if name == "collection_save":
+        saved = load_selection(root, args.pop("selection"))
+        args.update({k: saved[k] for k in ("library_ids", "english_query", "reviewed_refs")})
     if name == "library_recall":
         args = load_selection(root, args["selection"])
         name = "library_shortlist"

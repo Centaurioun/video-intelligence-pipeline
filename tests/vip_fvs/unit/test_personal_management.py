@@ -20,3 +20,64 @@ def test_atomic_collection_failure(tmp_path):
         assert not store.list_collections()
     finally:
         store.close()
+
+
+def test_registered_folder_is_pinned_and_denies_replacement(tmp_path):
+    from vip_fvs.personal_management import pinned_folder
+    root = tmp_path / "media"
+    root.mkdir()
+    rule = {"path": str(root), "device": root.stat().st_dev, "inode": root.stat().st_ino}
+    assert pinned_folder(rule, tmp_path/"state", None) == root
+    root.rename(tmp_path/"former")
+    root.mkdir()
+    with pytest.raises(ValueError):
+        pinned_folder(rule, tmp_path/"state", None)
+
+
+def test_index_tools_reject_client_paths_and_missing_job():
+    assert mcp_server._valid_arguments("library_register", dict(folder="studio"))
+    assert not mcp_server._valid_arguments("library_register", dict(folder="../studio"))
+    assert not mcp_server._valid_arguments("library_index", dict(library_id="x", path="/tmp"))
+    assert not mcp_server._valid_arguments("library_cancel", dict(library_id="x"))
+
+
+def test_management_cli_routes():
+    from vip_fvs.personal_mcp_cli import parse
+    assert parse(["folders"]) == ("library_folders", {})
+    assert parse(["register", "studio"]) == ("library_register", {"folder": "studio"})
+    assert parse(["collections"]) == ("collection_list", {"offset": 0})
+    assert parse(["collection", "id"]) == ("collection_detail", {"collection_id": "id"})
+    assert parse(["cancel", "lib", "job"]) == ("library_cancel", {"library_id":"lib","job_id":"job"})
+
+
+def test_registration_revoked_without_calling_bridge(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from vip_fvs import personal_management as pm
+    from vip_fvs.personal_library_registry import PersonalLibraryRegistry
+
+    state = tmp_path / "state"
+    state.mkdir()
+    media = tmp_path / "media"
+    media.mkdir()
+    config = tmp_path / "config.json"
+    rule = dict(path=str(media), device=media.stat().st_dev, inode=media.stat().st_ino, register=True)
+    config.write_text(json.dumps({"folders":{"studio":rule}}))
+    config.chmod(0o600)
+    service = SimpleNamespace(state=state, allowed=None)
+    calls = []
+    def create(root, operation, args):
+        calls.append((operation,args))
+        db=PersonalLibraryRegistry(root/"registry")
+        try:
+            item=db.create("studio",args["path"])
+            return dict(status="OK",library_id=item.library_id)
+        finally:
+            db.close()
+    monkeypatch.setattr(pm, "desktop_call", create)
+    result = pm.folder_operation(service, None, config, "library_register", folder="studio")
+    assert result["created"] and result["requires_session_refresh"]
+    assert calls == [("library_create", {"path":str(media)})]
+    config.write_text("{}")
+    assert pm.folder_operation(service, None, config, "library_register", folder="studio")["status"] == "ERROR"
+    assert len(calls)==1

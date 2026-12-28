@@ -6,6 +6,7 @@ import asyncio
 from contextlib import asynccontextmanager
 import json
 import logging
+import re
 import os
 import sys
 from pathlib import Path
@@ -118,6 +119,19 @@ _TOOLS = (
         "mode": {"type": "string", "enum": ["MOMENT", "VIDEO"], "default": "MOMENT"}},
         "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
+    types.Tool(name="library_folders", description="List pre-approved local folder aliases only.",
+        inputSchema={"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+        annotations=_READ_ONLY),
+    *(types.Tool(name=name, description=description, inputSchema={
+        "type": "object", "properties": {k: {"type": "string"} for k in keys},
+        "required": list(keys), "additionalProperties": False},
+        annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=name=="library_cancel",
+                                          openWorldHint=False))
+      for name, keys, description in (
+        ("library_register", ("folder",), "Register one approved folder alias without starting indexing."),
+        ("library_index", ("library_id",), "Start or reuse an authorized local index. Poll library_status."),
+        ("library_cancel", ("library_id","job_id"), "Request cancellation of the matching current index job."),
+        ("library_retry", ("library_id","job_id"), "Retry the latest failed or cancelled local job."))),
     types.Tool(name="collection_list", description="List shared desktop collections with 1-100 authorized windows, 50 per page.",
         inputSchema={"type": "object", "properties": {"offset": {"type": "integer", "minimum": 0}},
                      "required": [], "additionalProperties": False}, annotations=_READ_ONLY),
@@ -338,6 +352,8 @@ _ARGUMENT_VALIDATORS: dict[str, Any] = {
     "offset": _valid_int_range(0, 1000000),
     "title": lambda v: type(v) is str and bool(v.strip()) and len(v) <= 100 and v.isprintable(),
     "collection_id": _valid_id_argument,
+    "folder": lambda v: type(v) is str and bool(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", v)),
+    "job_id": _valid_id_argument,
     "english_query": lambda v: _valid_query_argument(v) and bool(v.strip()),
     "alternatives": _valid_int_range(1, 15),
     "similar_to": lambda v: type(v) is str and len(v) == 32 and v.isalnum(),
