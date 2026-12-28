@@ -576,4 +576,3 @@ def test_real_receipt_immutable_provenance_and_sealed_tamper_rejection(tmp_path:
     tampered_digest.write_bytes(original_bytes.replace(original_digest.encode("utf-8"), b"0" * 64))
     with pytest.raises(ValueError, match="real receipt digest or canonical encoding mismatch"):
         load_real_receipt(tampered_digest)
-
