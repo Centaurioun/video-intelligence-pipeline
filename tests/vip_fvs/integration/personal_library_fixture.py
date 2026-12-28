@@ -484,3 +484,20 @@ def synthetic_milestone1_surface(
             controller.close()
             jobs.close()
             registry.close()
+
+
+def _has_relative_path(hit):
+    return "relative_path" in hit
+
+
+def _strip_relative_path(hit):
+    cleaned = dict(hit)
+    cleaned.pop("relative_path", None)
+    return cleaned
+
+
+def assert_mcp_search_redacts_relative_path(mcp_result, desktop_result):
+    assert all(map(_has_relative_path, desktop_result["hits"]))
+    assert not any(map(_has_relative_path, mcp_result["hits"]))
+    expected_hits = list(map(_strip_relative_path, desktop_result["hits"]))
+    assert mcp_result == dict(desktop_result, hits=expected_hits)

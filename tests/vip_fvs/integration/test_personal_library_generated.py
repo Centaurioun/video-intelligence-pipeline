@@ -18,21 +18,8 @@ def short_root():
         yield Path(folder)
 
 
-def _strip_relative_path(hit):
-    cleaned = dict(hit)
-    cleaned.pop("relative_path", None)
-    return cleaned
-
-
-def _assert_mcp_search_redacts_relative_path(mcp_result, desktop_result):
-    assert all("relative_path" in hit for hit in desktop_result["hits"])
-    assert all("relative_path" not in hit for hit in mcp_result["hits"])
-    expected_hits = list(map(_strip_relative_path, desktop_result["hits"]))
-    assert mcp_result == dict(desktop_result, hits=expected_hits)
-
-
 def test_shared_generated_library_lifecycle(short_root):
-    from personal_library_fixture import fixture_owner, prepare
+    from personal_library_fixture import assert_mcp_search_redacts_relative_path, fixture_owner, prepare
 
     script = str(Path(__file__).with_name("personal_library_fixture.py"))
     root = prepare(short_root)
@@ -85,7 +72,7 @@ def test_shared_generated_library_lifecycle(short_root):
                             denied = await client.call_tool("library_status", {"library_id": other})
                             assert denied.is_error
                             response = await client.call_tool("library_search", args)
-                            _assert_mcp_search_redacts_relative_path(json.loads(response.content[0].text), desktop)
+                            assert_mcp_search_redacts_relative_path(json.loads(response.content[0].text), desktop)
                 asyncio.run(independent())
                 count = lambda: len((root / "video-calls").read_text().splitlines())
                 original_count = count()
