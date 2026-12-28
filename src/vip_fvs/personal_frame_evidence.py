@@ -201,14 +201,25 @@ def _authorize_frame_library(
     return bool(view.restore(item))
 
 
+def _finalize_generation_entry(
+    library_id: str,
+    loaded: tuple[Any, Any, Any],
+) -> Any:
+    from .personal_delivery import _is_synthetic_identity
+    from .personal_production import validate_identity
+    from .personal_read_cache import build_generation_entry
+
+    manifest, identity, _snapshot = loaded
+    if not _is_synthetic_identity(identity):
+        validate_identity(identity)
+    return build_generation_entry(library_id, manifest.sha256, loaded, validated=True)
+
+
 def _load_verified_generation_entry(
     view: Any,
     library_id: str,
 ) -> Any | dict[str, object]:
-    from .personal_delivery import _is_synthetic_identity
     from .personal_library_publication import completed_generation_with_inventory
-    from .personal_production import validate_identity
-    from .personal_read_cache import build_generation_entry
 
     cache = getattr(view, "generation_cache", None)
     try:
@@ -222,10 +233,7 @@ def _load_verified_generation_entry(
     except (ValueError, OSError, TypeError, KeyError):
         return {"status": "ERROR", "error_code": "LIBRARY_GENERATION_INVALID"}
 
-    manifest, identity, _snapshot = loaded
-    if not _is_synthetic_identity(identity):
-        validate_identity(identity)
-    return build_generation_entry(library_id, manifest.sha256, loaded, validated=True)
+    return _finalize_generation_entry(library_id, loaded)
 
 
 def _load_verified_generation(
@@ -275,42 +283,72 @@ def _matching_window_bindings(
     return matched
 
 
+def _entries_by_occurrence_revision(
+    snapshot: Any,
+    cached_entry: Any,
+) -> dict[tuple[str, str], Any]:
+    if cached_entry is not None:
+        return cached_entry.entry_by_occ_rev
+    return {(e.occurrence_id, e.source_revision_id): e for e in snapshot.entries}
+
+
+def _cached_window_key(
+    cached_entry: Any,
+    selector: _SourceSelector,
+) -> tuple[str, str] | None:
+    if cached_entry is None:
+        return None
+    if selector.window_fingerprint is None:
+        return None
+    if selector.source_ref is None:
+        return None
+    return selector.window_fingerprint, selector.source_ref
+
+
+def _lookup_cached_window_candidate(
+    cached_entry: Any,
+    entries_by_key: dict[tuple[str, str], Any],
+    selector: _SourceSelector,
+) -> list[_MatchedWindowCandidate] | None:
+    cache_key = _cached_window_key(cached_entry, selector)
+    if cache_key is None:
+        return None
+    matched = cached_entry.window_by_fp_occ.get(cache_key)
+    if matched is None:
+        return []
+    _row_idx, window, binding = matched
+    entry = _binding_entry_if_matched(binding, entries_by_key, selector)
+    if entry is None:
+        return []
+    start_ms, end_ms = _window_time_bounds_ms(window)
+    return [_MatchedWindowCandidate(start_ms, end_ms, window, binding, entry)]
+
+
+def _scan_matching_windows(
+    identity: Any,
+    entries_by_key: dict[tuple[str, str], Any],
+    selector: _SourceSelector,
+) -> list[_MatchedWindowCandidate]:
+    candidates: list[_MatchedWindowCandidate] = []
+    target_fp = selector.window_fingerprint
+    for window in identity.expected_coverage:
+        if target_fp is not None and window["window_fingerprint"] != target_fp:
+            continue
+        candidates.extend(_matching_window_bindings(window, entries_by_key, selector))
+    return candidates
+
+
 def _collect_matching_windows(
     identity: Any,
     snapshot: Any,
     selector: _SourceSelector,
     cached_entry: Any = None,
 ) -> list[_MatchedWindowCandidate]:
-    entries_by_key = (
-        cached_entry.entry_by_occ_rev
-        if cached_entry is not None
-        else {(e.occurrence_id, e.source_revision_id): e for e in snapshot.entries}
-    )
-    if (
-        cached_entry is not None
-        and selector.window_fingerprint is not None
-        and selector.source_ref is not None
-    ):
-        matched = cached_entry.window_by_fp_occ.get(
-            (selector.window_fingerprint, selector.source_ref),
-        )
-        if matched is None:
-            return []
-        _row_idx, window, binding = matched
-        entry = _binding_entry_if_matched(binding, entries_by_key, selector)
-        if entry is None:
-            return []
-        start_ms, end_ms = _window_time_bounds_ms(window)
-        return [_MatchedWindowCandidate(start_ms, end_ms, window, binding, entry)]
-    candidates: list[_MatchedWindowCandidate] = []
-    for window in identity.expected_coverage:
-        if (
-            selector.window_fingerprint is not None
-            and window["window_fingerprint"] != selector.window_fingerprint
-        ):
-            continue
-        candidates.extend(_matching_window_bindings(window, entries_by_key, selector))
-    return candidates
+    entries_by_key = _entries_by_occurrence_revision(snapshot, cached_entry)
+    cached_match = _lookup_cached_window_candidate(cached_entry, entries_by_key, selector)
+    if cached_match is not None:
+        return cached_match
+    return _scan_matching_windows(identity, entries_by_key, selector)
 
 
 def _sort_window_candidates(
@@ -384,6 +422,35 @@ def _select_ready_sample(
     return None
 
 
+def _load_legacy_preview_image(
+    preview_service: Any,
+    scope_obj: Any,
+    profile: str,
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    sample = _select_ready_sample(preview_service, scope_obj, profile)
+    if sample is None or sample.get("mime") != "image/jpeg":
+        return None
+    try:
+        img_res = preview_service.personal_image(scope_obj, sample["derivative_id"])
+    except ValueError:
+        return None
+    return sample, img_res
+
+
+def _load_ready_preview_image(
+    preview_service: Any,
+    scope_obj: Any,
+    profile: str,
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    ready_loader = getattr(preview_service, "personal_ready_image", None)
+    if callable(ready_loader):
+        try:
+            return ready_loader(scope_obj, profile)
+        except ValueError:
+            return None
+    return _load_legacy_preview_image(preview_service, scope_obj, profile)
+
+
 def _load_window_frame_sample(
     preview_service: Any,
     ctx: _FrameLookupContext,
@@ -399,23 +466,10 @@ def _load_window_frame_sample(
             f"{candidate.binding['occurrence_id']}:{candidate.window['window_fingerprint']}"
         ),
     })
-    ready_loader = getattr(preview_service, "personal_ready_image", None)
-    if callable(ready_loader):
-        try:
-            loaded_image = ready_loader(scope_obj, ctx.profile)
-        except ValueError:
-            return None
-        if loaded_image is None:
-            return None
-        sample, img_res = loaded_image
-    else:
-        sample = _select_ready_sample(preview_service, scope_obj, ctx.profile)
-        if sample is None or sample.get("mime") != "image/jpeg":
-            return None
-        try:
-            img_res = preview_service.personal_image(scope_obj, sample["derivative_id"])
-        except ValueError:
-            return None
+    loaded_image = _load_ready_preview_image(preview_service, scope_obj, ctx.profile)
+    if loaded_image is None:
+        return None
+    sample, img_res = loaded_image
     byte_len = int(img_res["image_byte_length"])
     if not 0 < byte_len <= PREVIEW_MAX_BYTES:
         return None
