@@ -257,3 +257,75 @@ def test_library_reconcile_transitions_interrupted_uncertain_to_failed_and_unblo
     finally:
         registry.close()
         jobs.close()
+
+
+def test_library_status_masks_pre_unit_totals_and_emits_error_code_for_desktop_and_mcp(management):
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    mcp_status = service.mcp_handlers(frozenset({key}))["library_status"]
+
+    def assert_both(expected_state, expected_total, expected_error=None):
+        for status in (
+            service.desktop("library_status", {"library_id": key}),
+            mcp_status(library_id=key),
+        ):
+            assert status["state"] == expected_state
+            assert status["completed"] == 0
+            assert status["total"] == expected_total
+            assert type(status["total"]) is int
+            if expected_error is None:
+                assert "error_code" not in status
+            else:
+                assert status["error_code"] == expected_error
+
+    # IDLE omits error_code and reports total == 0.
+    assert_both("IDLE", 0, None)
+
+    # Pre-unit FAILED masks placeholder total_units=1 to 0 and emits error_code.
+    prep_failed = service.jobs.begin_preparation(key)
+    assert_both("PREPARING", 0, None)
+    service.jobs.transition(prep_failed.job_id, "FAILED", error_code="STAGING_EXHAUSTED")
+    assert_both("FAILED", 0, "STAGING_EXHAUSTED")
+
+    # Pre-unit CANCELLED masks placeholder total_units=1 to 0 and omits error_code.
+    prep_cancelled = service.jobs.begin_preparation(key)
+    cancelled = service.desktop("library_cancel", {"library_id": key, "job_id": prep_cancelled.job_id})
+    assert cancelled["state"] == "CANCELLED"
+    assert_both("CANCELLED", 0, None)
+
+    # Pre-unit INTERRUPTED_UNCERTAIN masks placeholder total_units=1 to 0 and emits LIVE_OWNERSHIP_UNCONFIRMED.
+    prep_interrupted = service.jobs.begin_preparation(key)
+    service.jobs.transition(prep_interrupted.job_id, "INTERRUPTED_UNCERTAIN")
+    assert_both("INTERRUPTED_UNCERTAIN", 0, "LIVE_OWNERSHIP_UNCONFIRMED")
+
+
+def test_library_status_preserves_single_unit_post_preparation_failure_and_omits_none_error(management):
+    service, folder = management
+    key = service.desktop("library_create", {"path": str(folder)})["library_id"]
+    mcp_status = service.mcp_handlers(frozenset({key}))["library_status"]
+
+    # Genuine 1-unit post-preparation FAILED job preserves total == 1 and emits error_code.
+    job_with_error = service.jobs.create_job(key, unit_ids=("u-1",))
+    service.jobs.transition(job_with_error.job_id, "RUNNING", execution_id="exec-1")
+    service.jobs.transition(job_with_error.job_id, "FAILED", error_code="INDEXING_FAILED")
+    for status in (
+        service.desktop("library_status", {"library_id": key}),
+        mcp_status(library_id=key),
+    ):
+        assert status["state"] == "FAILED"
+        assert status["completed"] == 0
+        assert status["total"] == 1
+        assert status["error_code"] == "INDEXING_FAILED"
+
+    # Post-preparation FAILED job with error_code=None omits error_code and preserves total == 1.
+    job_no_error = service.jobs.create_job(key, unit_ids=("u-2",))
+    service.jobs.transition(job_no_error.job_id, "RUNNING", execution_id="exec-2")
+    service.jobs.transition(job_no_error.job_id, "FAILED", error_code=None)
+    for status in (
+        service.desktop("library_status", {"library_id": key}),
+        mcp_status(library_id=key),
+    ):
+        assert status["state"] == "FAILED"
+        assert status["completed"] == 0
+        assert status["total"] == 1
+        assert "error_code" not in status
