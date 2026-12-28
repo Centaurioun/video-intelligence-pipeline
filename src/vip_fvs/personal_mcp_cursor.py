@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import base64
-import binascii
 import hashlib
 import json
 import re
@@ -98,16 +97,21 @@ def _is_valid_digest(value: object) -> bool:
     return type(value) is str and _DIGEST_RE.fullmatch(value) is not None
 
 
-def _decode_cursor_json(cursor: object) -> dict[str, object]:
+def _encode_cursor_bytes(cursor: object) -> bytes:
     if type(cursor) is not str or not cursor:
         raise ValueError("LIBRARY_CURSOR_INVALID")
     raw_bytes = cursor.encode("utf-8")
     if len(raw_bytes) > MAX_CURSOR_BYTES:
         raise ValueError("LIBRARY_CURSOR_INVALID")
+    return raw_bytes
+
+
+def _decode_cursor_json(cursor: object) -> dict[str, object]:
+    raw_bytes = _encode_cursor_bytes(cursor)
     try:
         decoded_bytes = base64.urlsafe_b64decode(raw_bytes)
         data = json.loads(decoded_bytes.decode("utf-8"))
-    except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+    except ValueError as exc:
         raise ValueError("LIBRARY_CURSOR_INVALID") from exc
     if type(data) is not dict or frozenset(data) != _CURSOR_KEYS:
         raise ValueError("LIBRARY_CURSOR_INVALID")
