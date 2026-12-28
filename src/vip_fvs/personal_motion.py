@@ -1,63 +1,175 @@
 """Bounded in-window evidence. No playback, cache mutation or source path in results."""
 import base64
-from fractions import Fraction
 import hashlib
 import io
 import math
 import os
-from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
+from fractions import Fraction
+from pathlib import Path
 
 from PIL import Image, ImageChops, ImageStat
 
 from .personal_motion_analysis import alignment, peak_samples
 
+_MAX_DECODED_SIDE = 320
+_SHOWINFO_FRAME_SIZE = re.compile(r"(?<!\w)s:\s*(?P<width>\d+)x(?P<height>\d+)(?!\w)")
 
-def _decode(path, window, offset_ms, *, slots=4):
-    from persistent_local_index.media import SHOWINFO_CONFIG_TIMEBASE, SHOWINFO_FRAME_TIMING
 
+def _decode_bounds(window, offset_ms, slots):
     tb = Fraction(window["timebase_num"], window["timebase_den"])
     start = window["start_pts"] + math.ceil(Fraction(offset_ms, 1000) / tb)
     step = max(1, round(Fraction(1, 2) / tb))
     end = min(window["end_pts_exclusive"], start + slots * step)
-    if end <= start:
-        return []
+    return tb, start, step, end
+
+
+def _build_vf(start, step, end):
     # Pick only the first actual frame in each half-second bin, including VFR.
     bucket = f"floor((pts-({start}))/{step})"
     previous = f"floor((prev_selected_pts-({start}))/{step})"
-    vf = (f"trim=end_pts={end},select='gte(pts,{start})*lt(pts,{end})*(isnan(prev_selected_pts)+gt({bucket},{previous}))',"
-          "showinfo,scale=320:320:force_original_aspect_ratio=decrease,"
-          "pad=320:320:(ow-iw)/2:(oh-ih)/2")
-    ffmpeg = os.environ.get("VIP_FFMPEG") or shutil.which("ffmpeg")
-    if not ffmpeg:
-        return []
-    cmd = [ffmpeg, "-nostdin", "-hide_banner", "-nostats", "-copyts",
-           "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts"]
+    return (
+        f"trim=end_pts={end},"
+        f"select='gte(pts,{start})*lt(pts,{end})*(isnan(prev_selected_pts)+gt({bucket},{previous}))',"
+        f"scale={_MAX_DECODED_SIDE}:{_MAX_DECODED_SIDE}:force_original_aspect_ratio=decrease,"
+        "showinfo"
+    )
+
+
+def _build_decode_cmd(ffmpeg, path, window, spec):
+    tb, start, step, end, slots = spec
+    vf = _build_vf(start, step, end)
+    cmd = [
+        ffmpeg, "-nostdin", "-hide_banner", "-nostats", "-copyts",
+        "-protocol_whitelist", "file",
+        "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts",
+    ]
     if start > 0:
         cmd += ["-seek_timestamp", "1", "-noaccurate_seek", "-ss", f"{float(start * tb):.6f}"]
-    cmd += ["-i", str(path), "-map", f"0:{window['stream_index']}",
-            "-vf", vf, "-fps_mode", "passthrough", "-frames:v", str(slots), "-threads", "1",
-            "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]
-    result = subprocess.run(cmd, capture_output=True, timeout=18, check=True)
-    lines = "\n".join(line for line in result.stderr.decode(errors="replace").splitlines()
-                      if line.startswith("[Parsed_showinfo_"))
+    cmd += [
+        "-i", str(path), "-map", f"0:{window['stream_index']}",
+        "-vf", vf, "-fps_mode", "passthrough", "-frames:v", str(slots), "-threads", "1",
+        "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",
+    ]
+    return cmd
+
+
+def _parse_fraction(text):
+    try:
+        return Fraction(text)
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def _valid_timebase(lines, tb):
+    from persistent_local_index.media import SHOWINFO_CONFIG_TIMEBASE
+
     bases = SHOWINFO_CONFIG_TIMEBASE.findall(lines)
-    if not bases or any(Fraction(b) != tb for b in bases):
+    return bool(bases) and all(_parse_fraction(base) == tb for base in bases)
+
+
+def _valid_frame_size(line):
+    match = _SHOWINFO_FRAME_SIZE.search(line)
+    if match is None:
+        return None
+    width, height = int(match["width"]), int(match["height"])
+    if 1 <= width <= _MAX_DECODED_SIDE and 1 <= height <= _MAX_DECODED_SIDE:
+        return width, height
+    return None
+
+
+def _parse_frame_entry(line, timing):
+    raw_pts = timing["pts"]
+    dims = _valid_frame_size(line)
+    if not raw_pts or dims is None:
+        return None
+    try:
+        return int(raw_pts), dims[0], dims[1]
+    except ValueError:
+        return None
+
+
+def _timing_lines(showinfo_lines):
+    from persistent_local_index.media import SHOWINFO_FRAME_TIMING
+
+    pairs = []
+    for line in showinfo_lines:
+        timing = SHOWINFO_FRAME_TIMING.search(line)
+        if timing is not None:
+            pairs.append((line, timing))
+    return pairs
+
+
+def _parse_showinfo_frames(showinfo_lines):
+    entries = [_parse_frame_entry(line, timing) for line, timing in _timing_lines(showinfo_lines)]
+    if None in entries:
+        return None
+    return entries
+
+
+def _expected_byte_count(entries):
+    return sum(width * height * 3 for _, width, height in entries)
+
+
+def _all_in_window(entries, start, end):
+    return all(start <= pts < end for pts, _, _ in entries)
+
+
+def _validated_bins(entries, raw_bytes, spec):
+    start, step, end, slots = spec
+    bins = [(pts - start) // step for pts, _, _ in entries]
+    valid = (
+        len(entries) <= slots
+        and len(raw_bytes) == _expected_byte_count(entries)
+        and bins == sorted(set(bins))
+        and _all_in_window(entries, start, end)
+    )
+    return bins if valid else None
+
+
+def _slice_rgb_images(entries, bins, raw_bytes):
+    samples = []
+    offset = 0
+    for (pts, width, height), slot in zip(entries, bins, strict=True):
+        byte_len = width * height * 3
+        frame = Image.frombytes("RGB", (width, height), raw_bytes[offset:offset + byte_len])
+        samples.append((pts, slot, frame))
+        offset += byte_len
+    return samples
+
+
+def _decode_output(result, spec):
+    tb, start, step, end, slots = spec
+    showinfo_lines = [
+        line for line in result.stderr.decode(errors="replace").splitlines()
+        if line.startswith("[Parsed_showinfo_")
+    ]
+    if not _valid_timebase("\n".join(showinfo_lines), tb):
         return []
-    stamps = [int(m["pts"]) for m in SHOWINFO_FRAME_TIMING.finditer(lines) if m["pts"]]
-    size = 320 * 320 * 3
-    bins = [(p - start) // step for p in stamps]
-    if (len(stamps) > slots or len(result.stdout) != size * len(stamps)
-            or bins != sorted(set(bins)) or any(not start <= p < end for p in stamps)):
+    entries = _parse_showinfo_frames(showinfo_lines)
+    bins = _validated_bins(entries, result.stdout, (start, step, end, slots)) if entries is not None else None
+    return _slice_rgb_images(entries, bins, result.stdout) if bins is not None else []
+
+
+def _decode(path, window, offset_ms, *, slots=4):
+    tb, start, step, end = _decode_bounds(window, offset_ms, slots)
+    ffmpeg = os.environ.get("VIP_FFMPEG") or shutil.which("ffmpeg")
+    if end <= start or not ffmpeg:
         return []
-    return [(p, slot, Image.frombytes("RGB", (320, 320), result.stdout[i*size:(i+1)*size]))
-            for i, (p, slot) in enumerate(zip(stamps, bins))]
+    cmd = _build_decode_cmd(ffmpeg, path, window, (tb, start, step, end, slots))
+    result = subprocess.run(cmd, capture_output=True, timeout=18, check=True)
+    return _decode_output(result, (tb, start, step, end, slots))
 
 
 def _verified_samples(service, ctx, anchor, request):
-    from .personal_production import _assert_source_stable, _open_pinned_source, _stage_verified_copy
+    from .personal_production import (
+        _assert_source_stable,
+        _open_pinned_source,
+        _stage_verified_copy,
+    )
 
     root, _, _, window, _, entry = service._resolve_verified_window(
         ctx.library_id, ctx.generation_sha, anchor.binding["occurrence_id"],
@@ -108,9 +220,16 @@ def _encode_sample(ctx, anchor, pts, image):
     jpeg = encode_bounded_preview(buffer.getvalue(), ctx.profile)
     digest = hashlib.sha256(jpeg).hexdigest()
     with Image.open(io.BytesIO(jpeg)) as output:
-        sample = dict(pts=pts, width=output.width, height=output.height, profile=ctx.profile,
-                      timebase_num=window["timebase_num"], timebase_den=window["timebase_den"],
-                      derivative_id=f"motion-{pts}-{digest}", artifact_sha256=digest)
+        sample = {
+            "pts": pts,
+            "width": output.width,
+            "height": output.height,
+            "profile": ctx.profile,
+            "timebase_num": window["timebase_num"],
+            "timebase_den": window["timebase_den"],
+            "derivative_id": f"motion-{pts}-{digest}",
+            "artifact_sha256": digest,
+        }
     meta = _format_frame_metadata(ctx, anchor, sample, len(jpeg))
     return meta, jpeg
 
@@ -133,5 +252,5 @@ def motion_samples(service, ctx, anchor, request):
             meta["mean_rgb_delta"] = round(sum(ImageStat.Stat(diff).mean) / 3, 3)
         previous = image
         frames.append(meta)
-        images.append(dict(data_base64=base64.b64encode(jpeg).decode(), mime_type="image/jpeg"))
+        images.append({"data_base64": base64.b64encode(jpeg).decode(), "mime_type": "image/jpeg"})
     return frames, images
