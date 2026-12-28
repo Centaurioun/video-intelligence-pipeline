@@ -710,6 +710,15 @@ def _raise_if_sibling_space_conflicts(
         )
 
 
+def _score_and_select_candidates(matrix, query_matrix, active_mask, top_k):
+    """Score once per query and include all ties at the metadata fetch boundary."""
+    scores = [_scores_for(matrix, vector) for vector in query_matrix]
+    union: set[int] = set()
+    for values in scores:
+        union.update(_select_candidate_rows(values, active_mask, top_k))
+    return scores, union
+
+
 def _query_generation_locked(
     index_root: Path,
     live_spec: GenerationSpec,
@@ -750,16 +759,9 @@ def _query_generation_locked(
         committed_rows = int(matrix.shape[0])
         # Pass 1: score each query ONCE and keep only the row ids that could be
         # returned (winning rows plus any tie straddling the Top-K cut).
-        scores_per_query = [
-            _scores_for(matrix, query_matrix[index]) for index in range(len(queries))
-        ]
-        selected_per_query = [
-            _select_candidate_rows(scores_per_query[index], active_mask, top_k)
-            for index in range(len(queries))
-        ]
-        union: set[int] = set()
-        for row_ids in selected_per_query:
-            union.update(row_ids)
+        scores_per_query, union = _score_and_select_candidates(
+            matrix, query_matrix, active_mask, top_k
+        )
 
         # Fetch the first winner union together. If missing rows require a
         # lower score cohort, cache every requested id (including missing
@@ -1083,12 +1085,7 @@ def _validate_thumbnail_relpath(generation: GenerationPaths, relpath: object) ->
     return relpath, THUMBNAIL_PRESENT
 
 
-def _located_sample_meta_from_row(
-    generation: GenerationPaths,
-    row: sqlite3.Row,
-    committed_rows: int,
-    locations_by_sha: Mapping[str, tuple[str, ...]],
-) -> LocatedSampleMeta:
+def _active_source_digest(row: sqlite3.Row) -> str:
     sample_active = row["sample_active"]
     if type(sample_active) is not int or sample_active != 1:
         raise ValueError("SAMPLE_NOT_ACTIVE")
@@ -1101,7 +1098,10 @@ def _located_sample_meta_from_row(
     source_active = row["source_active"]
     if type(source_active) is not int or source_active != 1:
         raise ValueError("SOURCE_OBJECT_NOT_ACTIVE")
+    return obj_sha
 
+
+def _source_row_id(row: sqlite3.Row, committed_rows: int) -> int:
     row_id = row["row_id"]
     row_start = row["source_row_start"]
     row_end = row["source_row_end"]
@@ -1112,7 +1112,10 @@ def _located_sample_meta_from_row(
         or not (0 <= row_start <= row_id < row_end <= committed_rows)
     ):
         raise ValueError("SAMPLE_ROW_OUTSIDE_SOURCE_OBJECT_RANGE")
+    return row_id
 
+
+def _source_stream_index(row: sqlite3.Row) -> int:
     stream_index = row["stream_index"]
     source_stream_index = row["source_stream_index"]
     if (
@@ -1122,23 +1125,34 @@ def _located_sample_meta_from_row(
         or source_stream_index != stream_index
     ):
         raise ValueError("SAMPLE_SOURCE_STREAM_MISMATCH")
+    return stream_index
 
+
+def _source_timebase(row: sqlite3.Row) -> tuple[int, int]:
     tb_num = row["timebase_num"]
     tb_den = row["timebase_den"]
     src_tb_num = row["source_timebase_num"]
     src_tb_den = row["source_timebase_den"]
-    if (
-        type(tb_num) is not int
-        or type(tb_den) is not int
-        or type(src_tb_num) is not int
-        or type(src_tb_den) is not int
-    ):
+    values = (tb_num, tb_den, src_tb_num, src_tb_den)
+    if any(type(value) is not int for value in values):
         raise ValueError("SAMPLE_SOURCE_TIMEBASE_MISMATCH")
     if tb_den == 0 or src_tb_den == 0:
         raise ValueError("ZERO_TIMEBASE_DENOMINATOR")
-    if tb_num <= 0 or tb_den <= 0 or src_tb_num <= 0 or src_tb_den <= 0 or (tb_num, tb_den) != (src_tb_num, src_tb_den):
+    if min(values) <= 0 or (tb_num, tb_den) != (src_tb_num, src_tb_den):
         raise ValueError("SAMPLE_SOURCE_TIMEBASE_MISMATCH")
+    return tb_num, tb_den
 
+
+def _located_sample_meta_from_row(
+    generation: GenerationPaths,
+    row: sqlite3.Row,
+    committed_rows: int,
+    locations_by_sha: Mapping[str, tuple[str, ...]],
+) -> LocatedSampleMeta:
+    obj_sha = _active_source_digest(row)
+    row_id = _source_row_id(row, committed_rows)
+    stream_index = _source_stream_index(row)
+    tb_num, tb_den = _source_timebase(row)
     pts = row["pts"]
     if type(pts) is not int:
         raise ValueError("SAMPLE_PTS_INVALID")
@@ -1566,16 +1580,9 @@ def _query_generation_with_locations_locked(
             )
 
         immutable = live_spec.schema_version == 2
-        scores_per_query = [
-            _scores_for(matrix, query_matrix[index]) for index in range(len(query_labels))
-        ]
-        selected_per_query = [
-            _select_candidate_rows(scores_per_query[index], active_mask, top_k)
-            for index in range(len(query_labels))
-        ]
-        union: set[int] = set()
-        for row_ids in selected_per_query:
-            union.update(row_ids)
+        scores_per_query, union = _score_and_select_candidates(
+            matrix, query_matrix, active_mask, top_k
+        )
 
         metadata = fetch_located_sample_metadata(
             generation,
