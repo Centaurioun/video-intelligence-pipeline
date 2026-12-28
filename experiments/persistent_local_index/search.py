@@ -79,13 +79,19 @@ class MetadataFilter:
         if self.codec is not None and (not isinstance(self.codec, str) or not self.codec.strip()):
             raise ValueError("INVALID_METADATA_FILTER_CODEC")
         for name in ("min_width", "max_width", "min_height", "max_height", "stream_index"):
-            value = getattr(self, name)
-            if value is not None and (type(value) is not int or value < (0 if name == "stream_index" else 1)):
-                raise ValueError(f"INVALID_METADATA_FILTER_{name.upper()}")
-        if self.min_width is not None and self.max_width is not None and self.min_width > self.max_width:
-            raise ValueError("INVALID_METADATA_FILTER_WIDTH_RANGE")
-        if self.min_height is not None and self.max_height is not None and self.min_height > self.max_height:
-            raise ValueError("INVALID_METADATA_FILTER_HEIGHT_RANGE")
+            _validate_filter_number(name, getattr(self, name), 0 if name == "stream_index" else 1)
+        _validate_bounds(self.min_width, self.max_width, "WIDTH")
+        _validate_bounds(self.min_height, self.max_height, "HEIGHT")
+
+
+def _validate_filter_number(name: str, value: int | None, minimum: int) -> None:
+    if value is not None and (type(value) is not int or value < minimum):
+        raise ValueError(f"INVALID_METADATA_FILTER_{name.upper()}")
+
+
+def _validate_bounds(low: int | None, high: int | None, axis: str) -> None:
+    if low is not None and high is not None and low > high:
+        raise ValueError(f"INVALID_METADATA_FILTER_{axis}_RANGE")
 
 
 @dataclass(frozen=True)
@@ -240,21 +246,7 @@ def exact_top_k(
     candidates.sort(key=_sort_key)
     ordered = candidates[:top_k]
     return tuple(
-        SearchHit(
-            query=hit.query,
-            rank=index,
-            score=hit.score,
-            row_id=hit.row_id,
-            source_path=hit.source_path,
-            source_sha256=hit.source_sha256,
-            pts=hit.pts,
-            timebase_num=hit.timebase_num,
-            timebase_den=hit.timebase_den,
-            timestamp_human=hit.timestamp_human,
-            thumbnail_path=hit.thumbnail_path,
-            thumbnail_status=hit.thumbnail_status,
-            stream_index=hit.stream_index,
-        )
+        replace(hit, rank=index)
         for index, hit in enumerate(ordered, start=1)
     )
 
@@ -397,21 +389,7 @@ def exact_top_k_indexed(
     candidates.sort(key=_sort_key)
     ordered = candidates[:top_k]
     return tuple(
-        SearchHit(
-            query=hit.query,
-            rank=index,
-            score=hit.score,
-            row_id=hit.row_id,
-            source_path=hit.source_path,
-            source_sha256=hit.source_sha256,
-            pts=hit.pts,
-            timebase_num=hit.timebase_num,
-            timebase_den=hit.timebase_den,
-            timestamp_human=hit.timestamp_human,
-            thumbnail_path=hit.thumbnail_path,
-            thumbnail_status=hit.thumbnail_status,
-            stream_index=hit.stream_index,
-        )
+        replace(hit, rank=index)
         for index, hit in enumerate(ordered, start=1)
     )
 
@@ -678,12 +656,31 @@ def _metadata_lookup(
     return lookup
 
 
+def _check_sibling_space(existing: Mapping, live_spec: GenerationSpec) -> None:
+    from persistent_local_index.model_space import _SPACE_FIELDS
+
+    if existing.get("generation_id") == live_spec.generation_id:
+        return
+    existing_space = existing.get("space")
+    if not isinstance(existing_space, Mapping):
+        return
+    for field in _SPACE_FIELDS:
+        if existing_space.get(field) != getattr(live_spec.space, field):
+            raise ValueError(
+                f"SEMANTIC_SPACE_MISMATCH:{field}:"
+                f"expected={getattr(live_spec.space, field)!r}:"
+                f"existing={existing_space.get(field)!r}"
+            )
+    raise ValueError(
+        f"GENERATION_MISMATCH:generation_id:expected={live_spec.generation_id!r}:"
+        f"existing={existing.get('generation_id')!r}"
+    )
+
+
 def _raise_if_sibling_space_conflicts(
     index_root: Path, live_spec: GenerationSpec
 ) -> None:
     """If another generation in this index root pins a different space, say so."""
-    from persistent_local_index.model_space import _SPACE_FIELDS
-
     generations = index_root / "generations"
     if not generations.is_dir():
         return
@@ -692,22 +689,7 @@ def _raise_if_sibling_space_conflicts(
         if not manifest_path.is_file():
             continue
         existing = load_manifest(manifest_path)
-        if existing.get("generation_id") == live_spec.generation_id:
-            continue
-        existing_space = existing.get("space")
-        if not isinstance(existing_space, Mapping):
-            continue
-        for field in _SPACE_FIELDS:
-            if existing_space.get(field) != getattr(live_spec.space, field):
-                raise ValueError(
-                    f"SEMANTIC_SPACE_MISMATCH:{field}:"
-                    f"expected={getattr(live_spec.space, field)!r}:"
-                    f"existing={existing_space.get(field)!r}"
-                )
-        raise ValueError(
-            f"GENERATION_MISMATCH:generation_id:expected={live_spec.generation_id!r}:"
-            f"existing={existing.get('generation_id')!r}"
-        )
+        _check_sibling_space(existing, live_spec)
 
 
 def _score_and_select_candidates(matrix, query_matrix, active_mask, top_k):
@@ -795,21 +777,7 @@ def _query_generation_locked(
                 scores=scores_per_query[index],
             )
             results[query_text] = tuple(
-                SearchHit(
-                    query=query_text,
-                    rank=hit.rank,
-                    score=hit.score,
-                    row_id=hit.row_id,
-                    source_path=hit.source_path,
-                    source_sha256=hit.source_sha256,
-                    pts=hit.pts,
-                    timebase_num=hit.timebase_num,
-                    timebase_den=hit.timebase_den,
-                    timestamp_human=hit.timestamp_human,
-                    thumbnail_path=hit.thumbnail_path,
-                    thumbnail_status=hit.thumbnail_status,
-                    stream_index=hit.stream_index,
-                )
+                replace(hit, query=query_text)
                 for hit in hits
             )
         return results
@@ -1054,32 +1022,40 @@ def _connect_db_ro_guarded(generation: GenerationPaths, *, immutable: bool = Fal
         raise
 
 
-def _validate_thumbnail_relpath(generation: GenerationPaths, relpath: object) -> tuple[str | None, str]:
-    if not relpath:
-        return None, THUMBNAIL_MISSING
+def _thumbnail_relative_path(relpath: object) -> Path:
     if not isinstance(relpath, str) or "\x00" in relpath:
         raise ValueError("THUMBNAIL_PATH_UNSAFE")
     rel = Path(relpath)
     if rel.is_absolute() or not rel.parts or any(part in ("", ".", "..") for part in rel.parts):
         raise ValueError("THUMBNAIL_PATH_UNSAFE")
+    return rel
+
+
+def _thumbnail_stat(path: Path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise ValueError("THUMBNAIL_PATH_UNSAFE") from exc
+
+
+def _validate_thumbnail_relpath(generation: GenerationPaths, relpath: object) -> tuple[str | None, str]:
+    if not relpath:
+        return None, THUMBNAIL_MISSING
+    rel = _thumbnail_relative_path(relpath)
     cursor = generation.root
     for part in rel.parts[:-1]:
         cursor = cursor / part
-        try:
-            info = cursor.lstat()
-        except FileNotFoundError:
+        info = _thumbnail_stat(cursor)
+        if info is None:
             return None, THUMBNAIL_MISSING
-        except OSError as exc:
-            raise ValueError("THUMBNAIL_PATH_UNSAFE") from exc
         if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
             raise ValueError("THUMBNAIL_PATH_UNSAFE")
     leaf = cursor / rel.parts[-1]
-    try:
-        info = leaf.lstat()
-    except FileNotFoundError:
+    info = _thumbnail_stat(leaf)
+    if info is None:
         return None, THUMBNAIL_MISSING
-    except OSError as exc:
-        raise ValueError("THUMBNAIL_PATH_UNSAFE") from exc
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         raise ValueError("THUMBNAIL_PATH_UNSAFE")
     return relpath, THUMBNAIL_PRESENT
@@ -1334,11 +1310,27 @@ def _metadata_filter_mask(
     return mask, MetadataFilterCoverage("PARTIAL" if unknown else "COMPLETE", evaluated, unknown)
 
 
+def _read_sibling_manifest(candidate: Path):
+    cand_info = candidate.lstat()
+    if stat.S_ISLNK(cand_info.st_mode):
+        raise ValueError(f"INDEX_SYMLINK_REFUSED:GENERATION_DIR:{candidate}")
+    if not stat.S_ISDIR(cand_info.st_mode):
+        return None
+    manifest_path = candidate / "manifest.json"
+    try:
+        m_info = manifest_path.lstat()
+    except FileNotFoundError:
+        return None
+    if stat.S_ISLNK(m_info.st_mode) or not stat.S_ISREG(m_info.st_mode) or m_info.st_nlink != 1:
+        raise ValueError(f"INDEX_LINK_REFUSED:MANIFEST:{manifest_path}")
+    with _open_readonly_binary_nofollow(manifest_path, "SIBLING_MANIFEST") as fh:
+        existing = json.loads(fh.read().decode("utf-8"))
+    return existing
+
+
 def _raise_if_sibling_space_conflicts_guarded(
     index_root: Path, live_spec: GenerationSpec
 ) -> None:
-    from persistent_local_index.model_space import _SPACE_FIELDS
-
     generations = index_root / "generations"
     try:
         info = generations.lstat()
@@ -1347,36 +1339,10 @@ def _raise_if_sibling_space_conflicts_guarded(
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
         raise ValueError(f"INDEX_SYMLINK_REFUSED:GENERATIONS_DIR:{generations}")
     for candidate in sorted(generations.iterdir()):
-        cand_info = candidate.lstat()
-        if stat.S_ISLNK(cand_info.st_mode):
-            raise ValueError(f"INDEX_SYMLINK_REFUSED:GENERATION_DIR:{candidate}")
-        if not stat.S_ISDIR(cand_info.st_mode):
+        existing = _read_sibling_manifest(candidate)
+        if existing is None:
             continue
-        manifest_path = candidate / "manifest.json"
-        try:
-            m_info = manifest_path.lstat()
-        except FileNotFoundError:
-            continue
-        if stat.S_ISLNK(m_info.st_mode) or not stat.S_ISREG(m_info.st_mode) or m_info.st_nlink != 1:
-            raise ValueError(f"INDEX_LINK_REFUSED:MANIFEST:{manifest_path}")
-        with _open_readonly_binary_nofollow(manifest_path, "SIBLING_MANIFEST") as fh:
-            existing = json.loads(fh.read().decode("utf-8"))
-        if existing.get("generation_id") == live_spec.generation_id:
-            continue
-        existing_space = existing.get("space")
-        if not isinstance(existing_space, Mapping):
-            continue
-        for field in _SPACE_FIELDS:
-            if existing_space.get(field) != getattr(live_spec.space, field):
-                raise ValueError(
-                    f"SEMANTIC_SPACE_MISMATCH:{field}:"
-                    f"expected={getattr(live_spec.space, field)!r}:"
-                    f"existing={existing_space.get(field)!r}"
-                )
-        raise ValueError(
-            f"GENERATION_MISMATCH:generation_id:expected={live_spec.generation_id!r}:"
-            f"existing={existing.get('generation_id')!r}"
-        )
+        _check_sibling_space(existing, live_spec)
 
 
 def _open_generation_for_located_query(
@@ -1505,39 +1471,12 @@ def _exact_top_k_located_indexed(
     candidates.sort(key=_sort_key)  # type: ignore[arg-type]
     ordered = candidates[:top_k]
     return tuple(
-        LocatedSearchHit(
-            query=hit.query,
-            rank=index,
-            score=hit.score,
-            row_id=hit.row_id,
-            source_path=hit.source_path,
-            registered_locations=hit.registered_locations,
-            source_sha256=hit.source_sha256,
-            pts=hit.pts,
-            timebase_num=hit.timebase_num,
-            timebase_den=hit.timebase_den,
-            timestamp_human=hit.timestamp_human,
-            thumbnail_path=hit.thumbnail_path,
-            thumbnail_status=hit.thumbnail_status,
-            stream_index=hit.stream_index,
-        )
+        replace(hit, rank=index)
         for index, hit in enumerate(ordered, start=1)
     )
 
 
-def _query_generation_with_locations_locked(
-    index_root: Path,
-    live_spec: GenerationSpec,
-    texts: Sequence[str],
-    text_embedder: Callable[[Sequence[str]], np.ndarray],
-    *,
-    top_k: int,
-    metadata_filter: MetadataFilter | None = None,
-    coverage_out: list[MetadataFilterCoverage] | None = None,
-    direct_query_vectors: np.ndarray | None = None,
-) -> dict[str | None, tuple[LocatedSearchHit, ...]]:
-    if type(top_k) is not int or top_k < 1:
-        raise ValueError(f"INVALID_TOP_K:{top_k}")
+def _prepare_located_queries(texts: Sequence[str], direct_query_vectors: np.ndarray | None, live_spec: GenerationSpec):
     queries = [str(text) for text in texts]
     if direct_query_vectors is not None:
         if queries:
@@ -1553,7 +1492,66 @@ def _query_generation_with_locations_locked(
         query_labels = tuple(queries)
     if not query_labels:
         raise ValueError("NO_QUERIES")
+    return queries, query_labels, query_matrix
 
+
+def _encode_located_queries(query_matrix, queries, query_labels, text_embedder, live_spec):
+    if query_matrix is None:
+        encoder = _resolve_verified_encoder(text_embedder)
+        query_matrix = np.asarray(encoder(queries))
+        if query_matrix.ndim == 1:
+            query_matrix = query_matrix.reshape(1, -1)
+    if query_matrix.shape[0] != len(query_labels):
+        raise ValueError(
+            f"QUERY_EMBED_COUNT_MISMATCH:{query_matrix.shape[0]}!={len(query_labels)}"
+        )
+    expected_dim = live_spec.space.embedding_dim
+    if query_matrix.shape[1] != expected_dim:
+        raise ValueError(
+            f"QUERY_DIMENSION_MISMATCH:{query_matrix.shape[1]}!={expected_dim}"
+        )
+    return query_matrix
+
+
+def _located_metadata_cache(generation: GenerationPaths, committed_rows: int, union: set[int], immutable: bool):
+    metadata = fetch_located_sample_metadata(
+        generation,
+        committed_rows,
+        sorted(union),
+        immutable=immutable,
+    )
+    fetched = set(union)
+
+    def cached_fetch(row_ids: Sequence[int]) -> Mapping[int, LocatedSampleMeta]:
+        missing = sorted(set(row_ids) - fetched)
+        if missing:
+            metadata.update(
+                fetch_located_sample_metadata(
+                    generation,
+                    committed_rows,
+                    missing,
+                    immutable=immutable,
+                )
+            )
+            fetched.update(missing)
+        return {row_id: metadata[row_id] for row_id in row_ids if row_id in metadata}
+    return cached_fetch
+
+
+def _query_generation_with_locations_locked(
+    index_root: Path,
+    live_spec: GenerationSpec,
+    texts: Sequence[str],
+    text_embedder: Callable[[Sequence[str]], np.ndarray],
+    *,
+    top_k: int,
+    metadata_filter: MetadataFilter | None = None,
+    coverage_out: list[MetadataFilterCoverage] | None = None,
+    direct_query_vectors: np.ndarray | None = None,
+) -> dict[str | None, tuple[LocatedSearchHit, ...]]:
+    if type(top_k) is not int or top_k < 1:
+        raise ValueError(f"INVALID_TOP_K:{top_k}")
+    queries, query_labels, query_matrix = _prepare_located_queries(texts, direct_query_vectors, live_spec)
     generation, matrix, active_mask, close = _open_generation_for_located_query(
         index_root, live_spec
     )
@@ -1572,48 +1570,13 @@ def _query_generation_with_locations_locked(
                 coverage_out.append(MetadataFilterCoverage("COMPLETE", 0, 0))
             return {query_text: () for query_text in query_labels}
 
-        if query_matrix is None:
-            encoder = _resolve_verified_encoder(text_embedder)
-            query_matrix = np.asarray(encoder(queries))
-            if query_matrix.ndim == 1:
-                query_matrix = query_matrix.reshape(1, -1)
-        if query_matrix.shape[0] != len(query_labels):
-            raise ValueError(
-                f"QUERY_EMBED_COUNT_MISMATCH:{query_matrix.shape[0]}!={len(query_labels)}"
-            )
-        expected_dim = live_spec.space.embedding_dim
-        if query_matrix.shape[1] != expected_dim:
-            raise ValueError(
-                f"QUERY_DIMENSION_MISMATCH:{query_matrix.shape[1]}!={expected_dim}"
-            )
-
+        query_matrix = _encode_located_queries(query_matrix, queries, query_labels, text_embedder, live_spec)
         immutable = live_spec.schema_version == 2
         scores_per_query, union = _score_and_select_candidates(
             matrix, query_matrix, active_mask, top_k
         )
 
-        metadata = fetch_located_sample_metadata(
-            generation,
-            committed_rows,
-            sorted(union),
-            immutable=immutable,
-        )
-        fetched = set(union)
-
-        def cached_fetch(row_ids: Sequence[int]) -> Mapping[int, LocatedSampleMeta]:
-            missing = sorted(set(row_ids) - fetched)
-            if missing:
-                metadata.update(
-                    fetch_located_sample_metadata(
-                        generation,
-                        committed_rows,
-                        missing,
-                        immutable=immutable,
-                    )
-                )
-                fetched.update(missing)
-            return {row_id: metadata[row_id] for row_id in row_ids if row_id in metadata}
-
+        cached_fetch = _located_metadata_cache(generation, committed_rows, union, immutable)
         results: dict[str | None, tuple[LocatedSearchHit, ...]] = {}
         for index, query_text in enumerate(query_labels):
             hits = _exact_top_k_located_indexed(
@@ -1625,22 +1588,7 @@ def _query_generation_with_locations_locked(
                 scores=scores_per_query[index],
             )
             results[query_text] = tuple(
-                LocatedSearchHit(
-                    query=query_text,
-                    rank=hit.rank,
-                    score=hit.score,
-                    row_id=hit.row_id,
-                    source_path=hit.source_path,
-                    registered_locations=hit.registered_locations,
-                    source_sha256=hit.source_sha256,
-                    pts=hit.pts,
-                    timebase_num=hit.timebase_num,
-                    timebase_den=hit.timebase_den,
-                    timestamp_human=hit.timestamp_human,
-                    thumbnail_path=hit.thumbnail_path,
-                    thumbnail_status=hit.thumbnail_status,
-                    stream_index=hit.stream_index,
-                )
+                replace(hit, query=query_text)
                 for hit in hits
             )
         return results
@@ -1728,11 +1676,14 @@ def _query_generation_similar_locked(
         ).get(seed_row_id)
         if seed_meta is None:
             raise ValueError("SIMILARITY_SEED_UNAVAILABLE")
-        if (expected_source_sha256 is not None and seed_meta.source_sha256 != expected_source_sha256
-                or expected_pts is not None and seed_meta.pts != expected_pts
-                or expected_timebase_num is not None and seed_meta.timebase_num != expected_timebase_num
-                or expected_timebase_den is not None and seed_meta.timebase_den != expected_timebase_den
-                or expected_stream_index is not None and seed_meta.stream_index != expected_stream_index):
+        expected = {
+            "source_sha256": expected_source_sha256,
+            "pts": expected_pts,
+            "timebase_num": expected_timebase_num,
+            "timebase_den": expected_timebase_den,
+            "stream_index": expected_stream_index,
+        }
+        if any(getattr(seed_meta, key) != value for key, value in expected.items() if value is not None):
             raise ValueError("SIMILARITY_SEED_IDENTITY_MISMATCH")
         if mode == "VIDEO":
             return _best_sample_per_content(generation, live_spec, scores, active_mask)

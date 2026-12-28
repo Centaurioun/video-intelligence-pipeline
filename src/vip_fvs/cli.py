@@ -51,6 +51,36 @@ def _cli_preview_status(receipt_status: str) -> str:
     return "FAIL"
 
 
+def _check_preview_binding(binding: AdmissionBinding, authorization, source: Path, output_root: Path) -> None:
+    if (not isinstance(binding.authorization, Mapping)
+            or binding.revision_id != authorization.source_revision_id
+            or binding.source_sha256 != authorization.source_sha256
+            or binding.locator != str(source)
+            or binding.authorization.get("source_revision_id", binding.revision_id) != binding.revision_id
+            or binding.authorization.get("source_sha256", binding.source_sha256) != binding.source_sha256
+            or binding.authorization.get("output_root", str(output_root)) != str(output_root)):
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+
+
+def _check_preview_preflight(synthetic_preflight, admission_bindings, authorization, artifacts, source, output_root) -> None:
+    if synthetic_preflight is None or admission_bindings is None or len(admission_bindings) != 1:
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+    binding = admission_bindings[0]
+    try:
+        preview_authorization_digest = authorization.compute_digest()
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
+    if authorization.record_digest != preview_authorization_digest:
+        raise CorpusAdmissionError("CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH")
+    require_synthetic_preflight(
+        synthetic_preflight, bindings=admission_bindings,
+        operation="local_preview.render_preview", output_root=output_root,
+        plan_digest=artifacts.plan.digest,
+        preview_authorization_digest=preview_authorization_digest,
+    )
+    _check_preview_binding(binding, authorization, source, output_root)
+
+
 def _preview_real(
     args: Any, *, synthetic_preflight: SyntheticPreflightContext | None = None,
     admission_bindings: Sequence[AdmissionBinding] | None = None,
@@ -76,29 +106,7 @@ def _preview_real(
     if authorization.output_root != output_root:
         raise ValueError("preview authorization output root mismatch")
     if synthetic_preflight is not None or admission_bindings is not None:
-        if synthetic_preflight is None or admission_bindings is None or len(admission_bindings) != 1:
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
-        binding = admission_bindings[0]
-        try:
-            preview_authorization_digest = authorization.compute_digest()
-        except (AttributeError, TypeError, ValueError) as exc:
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID") from exc
-        if authorization.record_digest != preview_authorization_digest:
-            raise CorpusAdmissionError("CORPUS_SEPARATION_ATTESTATION_DIGEST_MISMATCH")
-        require_synthetic_preflight(
-            synthetic_preflight, bindings=admission_bindings,
-            operation="local_preview.render_preview", output_root=output_root,
-            plan_digest=artifacts.plan.digest,
-            preview_authorization_digest=preview_authorization_digest,
-        )
-        if (not isinstance(binding.authorization, Mapping)
-                or binding.revision_id != authorization.source_revision_id
-                or binding.source_sha256 != authorization.source_sha256
-                or binding.locator != str(source)
-                or binding.authorization.get("source_revision_id", binding.revision_id) != binding.revision_id
-                or binding.authorization.get("source_sha256", binding.source_sha256) != binding.source_sha256
-                or binding.authorization.get("output_root", str(output_root)) != str(output_root)):
-            raise CorpusAdmissionError("CORPUS_SEPARATION_DECLARATION_INVALID")
+        _check_preview_preflight(synthetic_preflight, admission_bindings, authorization, artifacts, source, output_root)
     preview_kwargs = {
         "authorization": authorization, "source_path": source, "output_root": output_root,
         "ffprobe_executable": Path(args.ffprobe_executable).resolve(),
@@ -1523,76 +1531,98 @@ def _validate_product_runtime_identity(args: Any, runtime: Any) -> None:
         raise ValueError("LOCAL_RUNTIME_IDENTITY_MISMATCH")
 
 
+def _image_reference_runtime(args: Any) -> Any:
+    if (getattr(args, "model_profile_json", None) is not None
+            or any(getattr(args, name, None) is not None for name in (
+                "model_root", "model_identity", "model_revision", "weights_sha256",
+                "pilot_authorization", "output_root", "real_eg2_model_root",
+                "real_eg2_receipt_json", "expected_real_eg2_receipt_sha256",
+                "real_eg2_precall_binding_json", "expected_real_eg2_precall_binding_sha256",
+            ))):
+        raise ValueError("IMAGE_REFERENCE_SYNTHETIC_STARTUP_INPUTS_AMBIGUOUS")
+    from .trusted_discovery_context import resolve_synthetic_image_reference_runtime
+    return resolve_synthetic_image_reference_runtime(), None
+
+
+def _video_query_runtime(args: Any) -> Any:
+    from .local_semantic import (
+        SyntheticEG2Profile,
+        resolve_synthetic_eg2_runtime,
+    )
+    from .retrieval_adapter import fake_text_embedder
+    from .trusted_discovery_context import (
+        resolve_process_local_real_eg2_bundle,
+        validate_real_eg2_startup_flags,
+    )
+
+    real_eg2_cfg = validate_real_eg2_startup_flags(
+        model_root=getattr(args, "real_eg2_model_root", None),
+        receipt_path=getattr(args, "real_eg2_receipt_json", None),
+        expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
+        representation_version=("direct-modality-v2" if getattr(args, "runtime_profile", None)
+                                == "vip07-real-eg2-video-direct-modality-v2" else "p13-v1"),
+        precall_binding_path=getattr(args, "real_eg2_precall_binding_json", None),
+        expected_precall_binding_sha256=getattr(args, "expected_real_eg2_precall_binding_sha256", None),
+    )
+    real_inputs = (
+        getattr(args, "model_root", None), getattr(args, "model_identity", None),
+        getattr(args, "model_revision", None), getattr(args, "weights_sha256", None),
+        getattr(args, "pilot_authorization", None), getattr(args, "output_root", None),
+    )
+    if getattr(args, "runtime_profile", None) in {
+        "vip07-real-eg2-video-v1", "vip07-real-eg2-video-direct-modality-v2",
+    }:
+        if any(value is not None for value in real_inputs):
+            raise ValueError("VIDEO_QUERY_SYNTHETIC_REAL_INPUTS_AMBIGUOUS")
+        if real_eg2_cfg is None:
+            raise ValueError("REAL_EG2_STARTUP_FLAGS_INCOMPLETE")
+        bundle = resolve_process_local_real_eg2_bundle(real_eg2_cfg)
+        return bundle.video_runtime, None
+    if any(value is not None for value in real_inputs) or real_eg2_cfg is not None:
+        raise ValueError("VIDEO_QUERY_SYNTHETIC_REAL_INPUTS_AMBIGUOUS")
+    if getattr(args, "runtime_profile", None) != "vip07-query-video-synthetic-v1":
+        raise ValueError("VIDEO_QUERY_SYNTHETIC_PROFILE_REQUIRED")
+
+    def query_only_video_encoder(_windows):
+        raise ValueError("VIDEO_QUERY_PROFILE_IS_READ_ONLY")
+
+    profile = SyntheticEG2Profile(
+        profile_id="vip07-query-video-synthetic-v1",
+        model_identity="vip07-query-video-model-synthetic-v1",
+        processor_identity="vip07-query-video-processor-synthetic-v1",
+        encoder_contract_id="vip07-query-video-encoder-contract-v1",
+        preprocessing_id="vip07-query-video-preprocessing-v1",
+        dimension=768,
+        normalization_tolerance=1e-6,
+        runtime_identity="vip07-query-video-runtime-v1",
+    )
+    return resolve_synthetic_eg2_runtime(
+        profile=profile, text_encoder=fake_text_embedder,
+        video_encoder=query_only_video_encoder,
+    ), None
+
+
+def _authorized_product_runtime(args: Any, authorization_path, *, index_operation: bool) -> Any:
+    authorization = _load_product_authorization(authorization_path)
+    if authorization is not None:
+        _apply_authorized_model_defaults(args, authorization)
+    model_contract = _require_product_model_inputs(args, index_operation=index_operation)
+    if authorization is not None:
+        if index_operation:
+            _validate_index_product_authorization(args, authorization, model_contract)
+        else:
+            _validate_query_product_authorization(args, authorization, model_contract)
+    runtime = _real_runtime(args)
+    _validate_product_runtime_identity(args, runtime)
+    return runtime, authorization
+
+
 def _product_runtime(args: Any, *, index_operation: bool) -> Any:
     """Resolve an explicit fake runtime or a fully specified local one."""
     if getattr(args, "image_reference_mode", False):
-        if (getattr(args, "model_profile_json", None) is not None
-                or any(getattr(args, name, None) is not None for name in (
-                    "model_root", "model_identity", "model_revision", "weights_sha256",
-                    "pilot_authorization", "output_root", "real_eg2_model_root",
-                    "real_eg2_receipt_json", "expected_real_eg2_receipt_sha256",
-                    "real_eg2_precall_binding_json", "expected_real_eg2_precall_binding_sha256",
-                ))):
-            raise ValueError("IMAGE_REFERENCE_SYNTHETIC_STARTUP_INPUTS_AMBIGUOUS")
-        from .trusted_discovery_context import resolve_synthetic_image_reference_runtime
-        return resolve_synthetic_image_reference_runtime(), None
+        return _image_reference_runtime(args)
     if getattr(args, "command", None) == "query-video":
-        from .local_semantic import (
-            SyntheticEG2Profile,
-            resolve_synthetic_eg2_runtime,
-        )
-        from .retrieval_adapter import fake_text_embedder
-        from .trusted_discovery_context import (
-            resolve_process_local_real_eg2_bundle,
-            validate_real_eg2_startup_flags,
-        )
-
-        real_eg2_cfg = validate_real_eg2_startup_flags(
-            model_root=getattr(args, "real_eg2_model_root", None),
-            receipt_path=getattr(args, "real_eg2_receipt_json", None),
-            expected_receipt_sha256=getattr(args, "expected_real_eg2_receipt_sha256", None),
-            representation_version=("direct-modality-v2" if getattr(args, "runtime_profile", None)
-                                    == "vip07-real-eg2-video-direct-modality-v2" else "p13-v1"),
-            precall_binding_path=getattr(args, "real_eg2_precall_binding_json", None),
-            expected_precall_binding_sha256=getattr(args, "expected_real_eg2_precall_binding_sha256", None),
-        )
-        real_inputs = (
-            getattr(args, "model_root", None), getattr(args, "model_identity", None),
-            getattr(args, "model_revision", None), getattr(args, "weights_sha256", None),
-            getattr(args, "pilot_authorization", None), getattr(args, "output_root", None),
-        )
-        if getattr(args, "runtime_profile", None) in {
-            "vip07-real-eg2-video-v1", "vip07-real-eg2-video-direct-modality-v2",
-        }:
-            if any(value is not None for value in real_inputs):
-                raise ValueError("VIDEO_QUERY_SYNTHETIC_REAL_INPUTS_AMBIGUOUS")
-            if real_eg2_cfg is None:
-                raise ValueError("REAL_EG2_STARTUP_FLAGS_INCOMPLETE")
-            bundle = resolve_process_local_real_eg2_bundle(real_eg2_cfg)
-            return bundle.video_runtime, None
-        if any(value is not None for value in real_inputs) or real_eg2_cfg is not None:
-            raise ValueError("VIDEO_QUERY_SYNTHETIC_REAL_INPUTS_AMBIGUOUS")
-        if getattr(args, "runtime_profile", None) != "vip07-query-video-synthetic-v1":
-            raise ValueError("VIDEO_QUERY_SYNTHETIC_PROFILE_REQUIRED")
-
-        def query_only_video_encoder(_windows):
-            raise ValueError("VIDEO_QUERY_PROFILE_IS_READ_ONLY")
-
-        profile = SyntheticEG2Profile(
-            profile_id="vip07-query-video-synthetic-v1",
-            model_identity="vip07-query-video-model-synthetic-v1",
-            processor_identity="vip07-query-video-processor-synthetic-v1",
-            encoder_contract_id="vip07-query-video-encoder-contract-v1",
-            preprocessing_id="vip07-query-video-preprocessing-v1",
-            dimension=768,
-            normalization_tolerance=1e-6,
-            runtime_identity="vip07-query-video-runtime-v1",
-        )
-        return resolve_synthetic_eg2_runtime(
-            profile=profile, text_encoder=fake_text_embedder,
-            video_encoder=query_only_video_encoder,
-        ), None
-
+        return _video_query_runtime(args)
     authorization_path = getattr(args, "pilot_authorization", None)
     output_root = getattr(args, "output_root", None)
     profile_path = getattr(args, "model_profile_json", None)
@@ -1629,18 +1659,7 @@ def _product_runtime(args: Any, *, index_operation: bool) -> Any:
             raise ValueError("EXPLICIT_FAKE_RUNTIME_REQUIRED")
         return runtime, None
 
-    authorization = _load_product_authorization(authorization_path)
-    if authorization is not None:
-        _apply_authorized_model_defaults(args, authorization)
-    model_contract = _require_product_model_inputs(args, index_operation=index_operation)
-    if authorization is not None:
-        if index_operation:
-            _validate_index_product_authorization(args, authorization, model_contract)
-        else:
-            _validate_query_product_authorization(args, authorization, model_contract)
-    runtime = _real_runtime(args)
-    _validate_product_runtime_identity(args, runtime)
-    return runtime, authorization
+    return _authorized_product_runtime(args, authorization_path, index_operation=index_operation)
 
 
 def _build_real_model_spec_and_space(args: Any) -> tuple[Any, Any]:
@@ -2165,6 +2184,93 @@ def _validate_cli_dir_nofollow(path: Path, code: str) -> None:
         raise ValueError(f"{code}_NOT_DIRECTORY")
 
 
+def _discovery_response(result: Any) -> Mapping[str, Any]:
+    return {
+        "operation": "query-multi",
+        "response_version": "discovery-v1",
+        "status": result.status,
+        "index_availability": result.index_availability,
+        "error_code": result.error_code,
+        "metadata_filter_state": result.metadata_filter_state,
+        "metadata_unknown_rows": result.metadata_unknown_rows,
+        "candidates": [
+            {
+                "candidate_ref": candidate.candidate_ref,
+                "generation_ref": candidate.generation_ref,
+                "semantic_space_ref": candidate.semantic_space_ref,
+                "source_revision_ref": candidate.source_revision_ref,
+                "source_occurrence_ref": candidate.source_occurrence_ref,
+                "query": candidate.query,
+                "rank": candidate.rank,
+                "score": candidate.score,
+                "candidate_type": candidate.candidate_type,
+                "interval_availability": getattr(candidate, "interval_availability", "UNAVAILABLE"),
+                "interval_start_pts": getattr(candidate, "interval_start_pts", None),
+                "interval_end_pts_exclusive": getattr(candidate, "interval_end_pts_exclusive", None),
+                "interval_timebase_num": getattr(candidate, "interval_timebase_num", None),
+                "interval_timebase_den": getattr(candidate, "interval_timebase_den", None),
+                "interval_provenance": getattr(candidate, "interval_provenance", None),
+                "evidence_class": candidate.evidence_class,
+                "binding_eligible": candidate.binding_eligible,
+                "source_sample_pts": candidate.source_sample_pts,
+                "source_timebase_num": candidate.source_timebase_num,
+                "source_timebase_den": candidate.source_timebase_den,
+                "selected_stream_index": candidate.selected_stream_index,
+                "stream_attribution_state": candidate.stream_attribution_state,
+                "occurrence_identity_state": candidate.occurrence_identity_state,
+                "source_availability": candidate.source_availability,
+                "preview_availability": candidate.preview_availability,
+            }
+            for candidate in result.candidates
+        ],
+    }
+
+
+def _cli_metadata_filter(args: Any):
+    from persistent_local_index.search import MetadataFilter
+
+    active_filter = MetadataFilter(
+        codec=args.codec, min_width=args.min_width, max_width=args.max_width,
+        min_height=args.min_height, max_height=args.max_height,
+        stream_index=args.stream_index,
+    )
+    return active_filter if any(value is not None for value in vars(active_filter).values()) else None
+
+
+def _dispatch_discovery(args, envelope, context, active_filter):
+    from .discovery_service import DiscoveryRequest, discover
+
+    if args.command == "similar-multi":
+        if getattr(args, "expand_terminology", False) or getattr(args, "hybrid", False):
+            return {"operation": "similar-multi", "status": "ERROR",
+                    "error_code": "INVALID_QUERY_MODE_COMBINATION", "candidates": []}
+        return _similar_multi_discovery(args, envelope.text, context=context)
+    if getattr(args, "hybrid", False):
+        if envelope.text is None:
+            return {"operation": "query-point-hybrid", "status": "ERROR",
+                    "error_code": "TEXT_QUERY_REQUIRED", "candidates": []}
+        from .hybrid_product_serving import search_admitted_points_hybrid
+        return search_admitted_points_hybrid(
+            query=envelope.text,
+            context=context,
+            top_k=args.top_k,
+            per_query_top_k=args.per_query_top_k,
+            metadata_filter=active_filter,
+        )
+    if getattr(args, "expand_terminology", False):
+        if envelope.text is None:
+            return {"operation": "terminology-search", "status": "ERROR",
+                    "error_code": "TEXT_QUERY_REQUIRED", "candidates": []}
+        return _multi_query_discovery(
+            envelope.text, top_k=args.top_k, per_query_top_k=args.per_query_top_k,
+            context=context,
+            metadata_filter=active_filter,
+        )
+    request = DiscoveryRequest(envelope.text, args.top_k, active_filter)
+    result = discover(request, context=context)
+    return _discovery_response(result)
+
+
 def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) -> Mapping[str, Any]:
     from .multi_source_retrieval import retrieve_multi_source
     from .source_adapter import load_multi_source_manifest
@@ -2185,10 +2291,7 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
             or getattr(args, "expand_terminology", False)
             or getattr(args, "hybrid", False)
             or os.environ.get("VIP_FVS_ACTIVATION_SLOT")):
-        from .discovery_service import DiscoveryRequest, discover
         from .trusted_discovery_context import build_trusted_discovery_context
-        from persistent_local_index.search import MetadataFilter
-
         from .local_semantic import CheckedRealEG2Runtime, semantic_space_for_real_eg2_profile
         runtime_space = (
             semantic_space_for_real_eg2_profile(runtime.profile)
@@ -2207,80 +2310,8 @@ def _query_multi_product(args: Any, runtime: Any, envelope: Any, engine: Any) ->
             source_manifest_paths=source_manifests,
             hybrid_config_path=getattr(args, "hybrid_config_json", None),
         )
-        active_filter = MetadataFilter(
-            codec=args.codec, min_width=args.min_width, max_width=args.max_width,
-            min_height=args.min_height, max_height=args.max_height,
-            stream_index=args.stream_index,
-        )
-        if args.command == "similar-multi":
-            if getattr(args, "expand_terminology", False) or getattr(args, "hybrid", False):
-                return {"operation": "similar-multi", "status": "ERROR",
-                        "error_code": "INVALID_QUERY_MODE_COMBINATION", "candidates": []}
-            return _similar_multi_discovery(args, envelope.text, context=context)
-        if getattr(args, "hybrid", False):
-            if envelope.text is None:
-                return {"operation": "query-point-hybrid", "status": "ERROR",
-                        "error_code": "TEXT_QUERY_REQUIRED", "candidates": []}
-            from .hybrid_product_serving import search_admitted_points_hybrid
-            has_filter = any(value is not None for value in vars(active_filter).values())
-            return search_admitted_points_hybrid(
-                query=envelope.text,
-                context=context,
-                top_k=args.top_k,
-                per_query_top_k=args.per_query_top_k,
-                metadata_filter=active_filter if has_filter else None,
-            )
-        if getattr(args, "expand_terminology", False):
-            if envelope.text is None:
-                return {"operation": "terminology-search", "status": "ERROR",
-                        "error_code": "TEXT_QUERY_REQUIRED", "candidates": []}
-            return _multi_query_discovery(
-                envelope.text, top_k=args.top_k, per_query_top_k=args.per_query_top_k,
-                context=context,
-                metadata_filter=active_filter if any(vars(active_filter).values()) else None,
-            )
-        result = discover(DiscoveryRequest(envelope.text, args.top_k,
-                                           active_filter if any(vars(active_filter).values()) else None),
-                          context=context)
-        return {
-            "operation": "query-multi",
-            "response_version": "discovery-v1",
-            "status": result.status,
-            "index_availability": result.index_availability,
-            "error_code": result.error_code,
-            "metadata_filter_state": result.metadata_filter_state,
-            "metadata_unknown_rows": result.metadata_unknown_rows,
-            "candidates": [
-                {
-                    "candidate_ref": candidate.candidate_ref,
-                    "generation_ref": candidate.generation_ref,
-                    "semantic_space_ref": candidate.semantic_space_ref,
-                    "source_revision_ref": candidate.source_revision_ref,
-                    "source_occurrence_ref": candidate.source_occurrence_ref,
-                    "query": candidate.query,
-                    "rank": candidate.rank,
-                    "score": candidate.score,
-                    "candidate_type": candidate.candidate_type,
-                    "interval_availability": getattr(candidate, "interval_availability", "UNAVAILABLE"),
-                    "interval_start_pts": getattr(candidate, "interval_start_pts", None),
-                    "interval_end_pts_exclusive": getattr(candidate, "interval_end_pts_exclusive", None),
-                    "interval_timebase_num": getattr(candidate, "interval_timebase_num", None),
-                    "interval_timebase_den": getattr(candidate, "interval_timebase_den", None),
-                    "interval_provenance": getattr(candidate, "interval_provenance", None),
-                    "evidence_class": candidate.evidence_class,
-                    "binding_eligible": candidate.binding_eligible,
-                    "source_sample_pts": candidate.source_sample_pts,
-                    "source_timebase_num": candidate.source_timebase_num,
-                    "source_timebase_den": candidate.source_timebase_den,
-                    "selected_stream_index": candidate.selected_stream_index,
-                    "stream_attribution_state": candidate.stream_attribution_state,
-                    "occurrence_identity_state": candidate.occurrence_identity_state,
-                    "source_availability": candidate.source_availability,
-                    "preview_availability": candidate.preview_availability,
-                }
-                for candidate in result.candidates
-            ],
-        }
+        active_filter = _cli_metadata_filter(args)
+        return _dispatch_discovery(args, envelope, context, active_filter)
     from dataclasses import asdict
     query_texts = [envelope.text] if isinstance(envelope.text, str) else list(envelope.text)
     result = asdict(retrieve_multi_source(
@@ -2897,74 +2928,67 @@ def _parse_product_cli_error(exc: Exception) -> tuple[str, str | None]:
     return candidate, detail
 
 
+def _personal_commands():
+    workflow = (_handle_personal_local_run, "PERSONAL_LOCAL_WORKFLOW_FAILED")
+    return {
+        "personal-local-prepare-authorization": (
+            _handle_personal_local_prepare_authorization, "PERSONAL_LOCAL_AUTHORIZATION_PREPARATION_FAILED",
+        ),
+        "personal-local-preview": (
+            _handle_personal_local_preview, "PERSONAL_LOCAL_PREVIEW_FAILED",
+        ),
+        "personal-local-run": workflow,
+        "personal-local-query": workflow,
+        "personal-local-search": (
+            _handle_personal_local_persistent_search, "PERSONAL_LOCAL_SEARCH_FAILED",
+        ),
+        "personal-local-search-prepare-authorization": (
+            _handle_personal_local_search_prepare_authorization, "PERSONAL_LOCAL_SEARCH_AUTHORIZATION_PREPARATION_FAILED",
+        ),
+    }
+
+
+def _run_personal_command(args: Any, handler, fallback: str) -> int:
+    try:
+        return handler(args)
+    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+        code = str(exc).partition(":")[0]
+        safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else fallback
+        print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
+                         sort_keys=True, separators=(",", ":")))
+        return 1
+
+
+def _query_video_v2(args: Any) -> int:
+    from .local_v2_session import open_local_v2_from_transport_args
+    session = None
+    try:
+        session = open_local_v2_from_transport_args(args)
+        if session is None:
+            raise ValueError("LOCAL_V2_OPERATOR_SELECTION_REQUIRED")
+        result = dict(session.search(args.query, top_k=args.top_k))
+        print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+        return 0 if result.get("status") in {"OK", "NO_MATCH"} else 1
+    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+        code = str(exc).partition(":")[0]
+        safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "LOCAL_V2_SEARCH_FAILED"
+        print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
+                         sort_keys=True, separators=(",", ":")))
+        return 1
+    finally:
+        if session is not None:
+            session.close()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Parse ``argv``, dispatch one command, and emit its JSON summary."""
 
     args = _parser().parse_args(argv)
-    if args.command == "personal-local-prepare-authorization":
-        try:
-            return _handle_personal_local_prepare_authorization(args)
-        except (OSError, TypeError, ValueError, RuntimeError) as exc:
-            code = str(exc).partition(":")[0]
-            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "PERSONAL_LOCAL_AUTHORIZATION_PREPARATION_FAILED"
-            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
-                             sort_keys=True, separators=(",", ":")))
-            return 1
-    if args.command == "personal-local-preview":
-        try:
-            return _handle_personal_local_preview(args)
-        except (OSError, TypeError, ValueError, RuntimeError) as exc:
-            code = str(exc).partition(":")[0]
-            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "PERSONAL_LOCAL_PREVIEW_FAILED"
-            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
-                             sort_keys=True, separators=(",", ":")))
-            return 1
-    if args.command in {"personal-local-run", "personal-local-query"}:
-        try:
-            return _handle_personal_local_run(args)
-        except (OSError, TypeError, ValueError, RuntimeError) as exc:
-            code = str(exc).partition(":")[0]
-            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "PERSONAL_LOCAL_WORKFLOW_FAILED"
-            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
-                             sort_keys=True, separators=(",", ":")))
-            return 1
-    if args.command == "personal-local-search":
-        try:
-            return _handle_personal_local_persistent_search(args)
-        except (OSError, TypeError, ValueError, RuntimeError) as exc:
-            code = str(exc).partition(":")[0]
-            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "PERSONAL_LOCAL_SEARCH_FAILED"
-            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
-                             sort_keys=True, separators=(",", ":")))
-            return 1
-    if args.command == "personal-local-search-prepare-authorization":
-        try:
-            return _handle_personal_local_search_prepare_authorization(args)
-        except (OSError, TypeError, ValueError, RuntimeError) as exc:
-            code = str(exc).partition(":")[0]
-            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "PERSONAL_LOCAL_SEARCH_AUTHORIZATION_PREPARATION_FAILED"
-            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
-                             sort_keys=True, separators=(",", ":")))
-            return 1
+    personal = _personal_commands().get(args.command)
+    if personal is not None:
+        return _run_personal_command(args, *personal)
     if args.command == "query-video-v2":
-        from .local_v2_session import open_local_v2_from_transport_args
-        session = None
-        try:
-            session = open_local_v2_from_transport_args(args)
-            if session is None:
-                raise ValueError("LOCAL_V2_OPERATOR_SELECTION_REQUIRED")
-            result = dict(session.search(args.query, top_k=args.top_k))
-            print(json.dumps(result, sort_keys=True, separators=(",", ":")))
-            return 0 if result.get("status") in {"OK", "NO_MATCH"} else 1
-        except (OSError, TypeError, ValueError, RuntimeError) as exc:
-            code = str(exc).partition(":")[0]
-            safe_code = code if re.fullmatch(r"[A-Z][A-Z0-9_:-]{0,119}", code) else "LOCAL_V2_SEARCH_FAILED"
-            print(json.dumps({"command": args.command, "status": "ERROR", "error_code": safe_code},
-                             sort_keys=True, separators=(",", ":")))
-            return 1
-        finally:
-            if session is not None:
-                session.close()
+        return _query_video_v2(args)
     if args.command == "source-select":
         return _handle_source_select_command(args)
     if args.command == "inspect-visual-evidence":
