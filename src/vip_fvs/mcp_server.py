@@ -39,6 +39,9 @@ _READ_ONLY = types.ToolAnnotations(readOnlyHint=True, destructiveHint=False, ope
 _LOGGER = logging.getLogger(__name__)
 _MAX_QUERY_BYTES = 1024
 _MAX_ID_BYTES = 256
+_MAX_CURSOR_BYTES = 512
+DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES = 256 * 1024
+_CURSOR_SCHEMA = {"type": "string", "minLength": 1, "maxLength": _MAX_CURSOR_BYTES}
 _ID_ARGUMENT_KEYS = frozenset({"library_id", "candidate_ref", "reference_id"})
 _PERSONAL_LIBRARY_TOOLS = frozenset({"library_list", "library_status", "library_search"})
 _IMAGE_REFERENCE_PERMISSION_CODES = frozenset({
@@ -49,7 +52,8 @@ _IMAGE_REFERENCE_PERMISSION_CODES = frozenset({
 _IMAGE_REFERENCE_EXTRA_VALUE_CODES = frozenset({"REFERENCE_ADMISSION_FAILED", "INVALID_TOP_K"})
 _TOOLS = (
     types.Tool(name="library_list", description="List authorized personal libraries.", inputSchema={
-        "type": "object", "properties": {}, "required": [], "additionalProperties": False},
+        "type": "object", "properties": {"limit": _TOP_K, "cursor": _CURSOR_SCHEMA},
+        "required": [], "additionalProperties": False},
         annotations=_READ_ONLY),
     types.Tool(name="library_status", description="Check job progress and verified coverage.", inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"}},
@@ -59,6 +63,7 @@ _TOOLS = (
         "for ranked time windows. Matches are candidates, not verified frames."), inputSchema={
         "type": "object", "properties": {"library_id": {"type": "string"},
         "query": {"type": "string"}, "top_k": _TOP_K,
+        "cursor": _CURSOR_SCHEMA,
         "compact": {"type": "boolean", "default": False,
                     "description": "Omit paths, hashes and repeated index metadata from hits. "
                                    "Keep native PTS, evidence and opaque source references."},
@@ -118,6 +123,59 @@ _TOOLS = (
 )
 
 
+def _valid_metadata_filter(value: object) -> bool:
+    if type(value) is not dict or set(value) - set(_FILTER_PROPERTIES):
+        return False
+    for field, item in value.items():
+        if field == "codec":
+            if type(item) is not str:
+                return False
+        elif type(item) is not int or item < _FILTER_PROPERTIES[field].get("minimum", 0):
+            return False
+    return True
+
+
+def _is_positive_int(value: object) -> bool:
+    return type(value) is int and value > 0
+
+
+def _valid_bounded_int(value: object) -> bool:
+    return type(value) is int and 1 <= value <= 100
+
+
+def _valid_bool(value: object) -> bool:
+    return type(value) is bool
+
+
+def _valid_bounded_str(max_bytes: int):
+    return lambda value: type(value) is str and len(value.encode("utf-8")) <= max_bytes
+
+
+_ARGUMENT_VALIDATORS = {
+    "metadata_filter": _valid_metadata_filter,
+    "top_k": _valid_bounded_int,
+    "per_query_top_k": _valid_bounded_int,
+    "limit": _valid_bounded_int,
+    "mode": lambda value: type(value) is str and value in {"MOMENT", "VIDEO"},
+    "candidates": lambda value: (
+        type(value) is list and 1 <= len(value) <= 4 and all(type(item) is dict for item in value)
+    ),
+    "include_images": _valid_bool,
+    "compact": _valid_bool,
+    "request_source_context_preview": lambda value: value is None or type(value) is str,
+    "query": _valid_bounded_str(_MAX_QUERY_BYTES),
+    "cursor": lambda value: (
+        type(value) is str and bool(value) and len(value.encode("utf-8")) <= _MAX_CURSOR_BYTES
+    ),
+    **{key: _valid_bounded_str(_MAX_ID_BYTES) for key in _ID_ARGUMENT_KEYS},
+}
+
+
+def _valid_argument_value(key: str, value: object) -> bool:
+    validator = _ARGUMENT_VALIDATORS.get(key)
+    return validator(value) if validator is not None else type(value) is str
+
+
 def _valid_arguments(name: str, args: object) -> bool:
     if type(args) is not dict:
         return False
@@ -127,40 +185,7 @@ def _valid_arguments(name: str, args: object) -> bool:
         return False
     if not set(schema["required"]).issubset(args):
         return False
-    for key, value in args.items():
-        if key == "metadata_filter":
-            if type(value) is not dict or set(value) - set(_FILTER_PROPERTIES):
-                return False
-            if any(type(item) is not str for field, item in value.items()
-                   if field == "codec"):
-                return False
-            if any(type(item) is not int or item < _FILTER_PROPERTIES[field].get("minimum", 0)
-                   for field, item in value.items() if field != "codec"):
-                return False
-        elif key in {"top_k", "per_query_top_k"}:
-            if type(value) is not int or not 1 <= value <= 100:
-                return False
-        elif key == "mode":
-            if type(value) is not str or value not in {"MOMENT", "VIDEO"}:
-                return False
-        elif key == "candidates":
-            if type(value) is not list or not (1 <= len(value) <= 4) or any(type(item) is not dict for item in value):
-                return False
-        elif key in {"include_images", "compact"}:
-            if type(value) is not bool:
-                return False
-        elif key == "request_source_context_preview":
-            if value is not None and type(value) is not str:
-                return False
-        elif key == "query":
-            if type(value) is not str or len(value.encode("utf-8")) > _MAX_QUERY_BYTES:
-                return False
-        elif key in _ID_ARGUMENT_KEYS:
-            if type(value) is not str or len(value.encode("utf-8")) > _MAX_ID_BYTES:
-                return False
-        elif type(value) is not str:
-            return False
-    return True
+    return all(_valid_argument_value(key, value) for key, value in args.items())
 
 
 def _enabled_tool_specs(handlers: dict[str, Any]) -> tuple[types.Tool, ...]:
@@ -171,15 +196,10 @@ def _enabled_tool_specs(handlers: dict[str, Any]) -> tuple[types.Tool, ...]:
 _SUPPORTED_HISTORY_TRANSPORT = "single_peer_stdio"
 
 
-def _make_server(
+def _prepare_active_handlers(
     handlers: dict[str, Any],
-    *,
-    session_transport: str | None = None,
-    personal_local_search_session: object | None = None,
-    personal_local_library_search_session: object | None = None,
-    actual_pilot_retrieval_session: object | None = None,
-) -> Server:
-    """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
+    session_transport: str | None,
+) -> dict[str, Any]:
     active_handlers = dict(handlers)
     if session_transport != _SUPPORTED_HISTORY_TRANSPORT:
         active_handlers.pop("search_by_video", None)
@@ -187,8 +207,60 @@ def _make_server(
         disable_refresh = getattr(inspector, "set_video_history_refresh", None)
         if callable(disable_refresh):
             disable_refresh(None)
+    return active_handlers
+
+
+def _close_sessions(*sessions: object) -> None:
+    for session in sessions:
+        close = getattr(session, "close", None)
+        if callable(close):
+            close()
+
+
+def _execute_tool_call(
+    handler: Any,
+    args_dict: dict[str, Any],
+    name: str,
+    max_serialized_response_bytes: int,
+) -> types.CallToolResult:
+    discard = getattr(handler, "discard_session_history", None)
+    if callable(discard):
+        discard()
+    content, is_err = _invoke_handler(
+        handler,
+        args_dict,
+        tool_name=name,
+        max_serialized_response_bytes=max_serialized_response_bytes,
+    )
+    commit = getattr(handler, "commit_session_history", None)
+    if not is_err and callable(commit):
+        try:
+            commit()
+        except Exception:
+            _LOGGER.warning("commit_session_history failed for tool %s", name, exc_info=True)
+    return types.CallToolResult(content=content, isError=is_err)
+
+
+def _make_server(
+    handlers: dict[str, Any],
+    *,
+    session_transport: str | None = None,
+    personal_local_search_session: object | None = None,
+    personal_local_library_search_session: object | None = None,
+    actual_pilot_retrieval_session: object | None = None,
+    max_serialized_response_bytes: int = DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES,
+) -> Server:
+    """Construct MCP dispatch, disabling shared history outside one-peer stdio."""
+    if not _is_positive_int(max_serialized_response_bytes):
+        raise ValueError("INVALID_MAX_SERIALIZED_RESPONSE_BYTES")
+    active_handlers = _prepare_active_handlers(handlers, session_transport)
     enabled_tools = list(_enabled_tool_specs(active_handlers))
     discovery_lock = asyncio.Lock()
+    sessions = (
+        personal_local_search_session,
+        personal_local_library_search_session,
+        actual_pilot_retrieval_session,
+    )
 
     async def list_tools(_request_context: Any, _params: types.PaginatedRequestParams | None) -> types.ListToolsResult:
         return types.ListToolsResult(tools=list(enabled_tools))
@@ -207,33 +279,16 @@ def _make_server(
                 isError=True,
             )
         async with discovery_lock:
-            handler = active_handlers[name]
-            discard = getattr(handler, "discard_session_history", None)
-            if callable(discard):
-                discard()
-            content, is_err = _invoke_handler(handler, args_dict, tool_name=name)
-            commit = getattr(handler, "commit_session_history", None)
-            if not is_err and callable(commit):
-                try:
-                    commit()
-                except Exception:
-                    _LOGGER.warning("commit_session_history failed for tool %s", name, exc_info=True)
-            return types.CallToolResult(content=content, isError=is_err)
+            return _execute_tool_call(
+                active_handlers[name], args_dict, name, max_serialized_response_bytes,
+            )
 
     @asynccontextmanager
     async def lifespan(_server: Server):
         try:
             yield None
         finally:
-            close = getattr(personal_local_search_session, "close", None)
-            if callable(close):
-                close()
-            close_library = getattr(personal_local_library_search_session, "close", None)
-            if callable(close_library):
-                close_library()
-            close_actual_pilot = getattr(actual_pilot_retrieval_session, "close", None)
-            if callable(close_actual_pilot):
-                close_actual_pilot()
+            _close_sessions(*sessions)
 
     return Server(
         "vip-fvs", version="1", on_list_tools=list_tools, on_call_tool=call_tool,
@@ -275,6 +330,9 @@ _PERSONAL_MCP_ERROR_CODES_FALLBACK = frozenset({
     "LIBRARY_QUERY_TOO_LONG",
     "LIBRARY_CLIENT_PROFILE_MISMATCH",
     "LIBRARY_INDEX_PROFILE_MISMATCH",
+    "LIBRARY_CURSOR_INVALID",
+    "LIBRARY_CURSOR_MISMATCH",
+    "LIBRARY_CURSOR_STALE",
     "BRIDGE_ARGUMENTS_INVALID",
 })
 
@@ -340,19 +398,10 @@ def _build_image_contents(images: object) -> list[types.ImageContent] | None:
     return result
 
 
-def _format_visual_bundle(
-    payload: dict[str, Any],
-) -> tuple[list[types.TextContent | types.ImageContent], bool]:
-    max_resp = _extract_bundle_budget(payload["bundle"])
-    image_items = _build_image_contents(payload["images"])
-    if max_resp is None or image_items is None:
-        return _unexpected_error_result()
-    bundle_text = json.dumps(payload["bundle"], ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    content: list[types.TextContent | types.ImageContent] = [
-        types.TextContent(type="text", text=bundle_text),
-        *image_items,
-    ]
-    envelope_bytes = len(
+def _serialized_envelope_bytes(
+    content: list[types.TextContent | types.ImageContent],
+) -> int:
+    return len(
         json.dumps(
             [item.model_dump(mode="json") for item in content],
             ensure_ascii=False,
@@ -360,28 +409,72 @@ def _format_visual_bundle(
             allow_nan=False,
         ).encode("utf-8")
     )
-    if envelope_bytes > max_resp:
+
+
+def _response_budget_exceeded_result() -> tuple[list[types.TextContent], bool]:
+    return _json_result(
+        {"status": "ERROR", "error_code": "MCP_RESPONSE_BUDGET_EXCEEDED"},
+    ), True
+
+
+def _format_visual_bundle(
+    payload: dict[str, Any],
+    *,
+    max_serialized_response_bytes: int = DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES,
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    max_resp = _extract_bundle_budget(payload["bundle"])
+    image_items = _build_image_contents(payload["images"])
+    if max_resp is None or image_items is None:
+        return _unexpected_error_result()
+    effective_cap = min(max_resp, max_serialized_response_bytes)
+    bundle_text = json.dumps(payload["bundle"], ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    content: list[types.TextContent | types.ImageContent] = [
+        types.TextContent(type="text", text=bundle_text),
+        *image_items,
+    ]
+    if _serialized_envelope_bytes(content) > effective_cap:
         return _json_result(
             {"status": "ERROR", "error_code": "VISUAL_RAG_BUDGET_EXCEEDED", "candidates": []},
         ), True
     return content, False
 
 
+def _enforce_response_budget(
+    content: list[types.TextContent | types.ImageContent],
+    is_error: bool,
+    max_serialized_response_bytes: int,
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    if _serialized_envelope_bytes(content) > max_serialized_response_bytes:
+        return _response_budget_exceeded_result()
+    return content, is_error
+
+
+def _serialize_error_payload(
+    payload: dict[str, Any],
+    tool_name: str | None,
+    max_serialized_response_bytes: int,
+) -> tuple[list[types.TextContent | types.ImageContent], bool]:
+    error_code = payload.get("error_code")
+    if type(error_code) is not str or not error_code.strip():
+        return _unexpected_error_result(tool_name)
+    return _enforce_response_budget(_json_result(payload), True, max_serialized_response_bytes)
+
+
 def _serialize_handler_payload(
     payload: object,
     *,
     tool_name: str | None = None,
+    max_serialized_response_bytes: int = DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES,
 ) -> tuple[list[types.TextContent | types.ImageContent], bool]:
-    if not isinstance(payload, dict):
+    if not _is_positive_int(max_serialized_response_bytes) or not isinstance(payload, dict):
         return _unexpected_error_result(tool_name)
     if payload.get("status") == "ERROR":
-        error_code = payload.get("error_code")
-        if type(error_code) is not str or not error_code.strip():
-            return _unexpected_error_result(tool_name)
-        return _json_result(payload), True
+        return _serialize_error_payload(payload, tool_name, max_serialized_response_bytes)
     if "bundle" in payload and "images" in payload:
-        return _format_visual_bundle(payload)
-    return _json_result(payload), False
+        return _format_visual_bundle(
+            payload, max_serialized_response_bytes=max_serialized_response_bytes,
+        )
+    return _enforce_response_budget(_json_result(payload), False, max_serialized_response_bytes)
 
 
 def _invoke_handler(
@@ -389,6 +482,7 @@ def _invoke_handler(
     arguments: dict[str, Any],
     *,
     tool_name: str | None = None,
+    max_serialized_response_bytes: int = DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES,
 ) -> tuple[list[types.TextContent | types.ImageContent], bool]:
     try:
         payload = handler(**arguments)
@@ -398,7 +492,9 @@ def _invoke_handler(
             return _json_result({"status": "ERROR", "error_code": code}), True
         return _unexpected_error_result(tool_name)
     try:
-        return _serialize_handler_payload(payload, tool_name=tool_name)
+        return _serialize_handler_payload(
+            payload, tool_name=tool_name, max_serialized_response_bytes=max_serialized_response_bytes,
+        )
     except Exception:
         return _unexpected_error_result(tool_name)
 

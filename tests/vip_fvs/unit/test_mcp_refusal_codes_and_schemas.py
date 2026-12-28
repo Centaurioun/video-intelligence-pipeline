@@ -260,7 +260,12 @@ def test_personal_library_mcp_transport_refusals_and_top_k_defaults(
             ok_result = _call_server_tool(server, "library_search", args)
             assert ok_result.is_error is False
             assert json.loads(ok_result.content[0].text) == {
-                "status": "OK", "generation": "a" * 64, "hits": [],
+                "status": "OK",
+                "generation": "a" * 64,
+                "hits": [],
+                "total": 0,
+                "has_more": False,
+                "next_cursor": None,
             }
             assert captured[-1]["top_k"] == expected_top_k
 
@@ -560,8 +565,9 @@ def test_compact_library_search_omits_paths_and_preserves_evidence(tmp_path, mon
             return json.loads(result.content[0].text)
 
         compact = call(compact=True)
-        assert compact == dict(full, status="OK", hits=[evidence])
-        assert call() == call(compact=False) == dict(full, status="OK", hits=[redacted_hit])
+        expected_page = {"status": "OK", "total": 1, "has_more": False, "next_cursor": None}
+        assert compact == dict(full, **expected_page, hits=[evidence])
+        assert call() == call(compact=False) == dict(full, **expected_page, hits=[redacted_hit])
         assert hit["relative_path"] == "private.mov"
         assert call(compact=1)["error_code"] == "MCP_ARGUMENTS_INVALID"
     finally:

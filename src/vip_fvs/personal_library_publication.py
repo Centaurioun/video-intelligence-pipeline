@@ -704,13 +704,13 @@ def validate_library_query(query, top_k):
         raise ValueError("LIBRARY_QUERY_TOO_LONG")
 
 
-def _best_per_video(ranked, limit):
+def _best_per_video(ranked, limit: int | None = None):
     """Keep the first ranked window for each occurrence and revision."""
     best = {}
     for hit in ranked:
         key = (hit["occurrence_id"], hit["source_revision_id"])
         best.setdefault(key, hit)
-        if len(best) == limit:
+        if limit is not None and len(best) == limit:
             break
     return list(best.values())
 
@@ -790,24 +790,37 @@ def _ranked_windows(identity, scores):
     return raw_hits
 
 
-def _select_hits(raw_hits, top_k, mode):
-    hits = _best_per_video(raw_hits, top_k) if mode == "VIDEO" else raw_hits[:top_k]
-    for rank, h in enumerate(hits, start=1):
-        h["rank"] = rank
-    return hits
+def _select_hits(raw_hits, top_k, mode, *, offset: int = 0):
+    ordered = _best_per_video(raw_hits) if mode == "VIDEO" else raw_hits
+    total = len(ordered)
+    page = ordered[offset:offset + top_k]
+    hits = [{**hit, "rank": rank} for rank, hit in enumerate(page, start=offset + 1)]
+    return hits, total
 
 
-def search(index: Path, library_id: str, jobs, client, query: str, *, top_k: int, mode: str = "MOMENT"):
+def search(
+    index: Path,
+    library_id: str,
+    jobs,
+    client,
+    query: str,
+    *,
+    top_k: int,
+    mode: str = "MOMENT",
+    offset: int = 0,
+):
     """Rank profile-bound sealed windows using the shared CP04 text client."""
 
     validate_library_query(query, top_k)
     if type(mode) is not str or mode not in ("MOMENT", "VIDEO"):
         raise ValueError("LIBRARY_QUERY_INVALID")
+    if type(offset) is not int or offset < 0:
+        raise ValueError("LIBRARY_QUERY_INVALID")
     manifest, identity, record_token = _search_generation(index, library_id, jobs)
     _validate_search_profile(identity, client)
     matrix = _matrix(index, manifest, identity, record_token=record_token)
     scores = _similarities(matrix, client, query)
-    hits = _select_hits(_ranked_windows(identity, scores), top_k, mode)
+    hits, total = _select_hits(_ranked_windows(identity, scores), top_k, mode, offset=offset)
     query_sha256 = hashlib.sha256(query.encode("utf-8")).hexdigest()
     query_id = f"q-{query_sha256[:16]}"
     compatibility_sha256 = hashlib.sha256(
@@ -817,19 +830,20 @@ def search(index: Path, library_id: str, jobs, client, query: str, *, top_k: int
             "runtime_identity": identity.runtime_identity,
         })
     ).hexdigest()
-    return dict(
-        generation=manifest.sha256,
-        generation_id=identity.video_generation_id,
-        revision_id=identity.video_revision_id,
-        library_id=library_id,
-        query_id=query_id,
-        query_sha256=query_sha256,
-        snapshot_sha256=manifest.sha256,
-        compatibility_sha256=compatibility_sha256,
-        coverage=manifest.coverage_state,
-        excluded=len(manifest.excluded_occurrences),
-        hits=hits,
-    )
+    return {
+        "generation": manifest.sha256,
+        "generation_id": identity.video_generation_id,
+        "revision_id": identity.video_revision_id,
+        "library_id": library_id,
+        "query_id": query_id,
+        "query_sha256": query_sha256,
+        "snapshot_sha256": manifest.sha256,
+        "compatibility_sha256": compatibility_sha256,
+        "coverage": manifest.coverage_state,
+        "excluded": len(manifest.excluded_occurrences),
+        "total": total,
+        "hits": hits,
+    }
 
 
 def reuse_current(index: Path, root, inventory: InventorySnapshot, jobs, pending) -> bool:
