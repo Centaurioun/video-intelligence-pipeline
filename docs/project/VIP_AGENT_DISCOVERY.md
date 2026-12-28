@@ -48,14 +48,48 @@ Use --reviewed-refs with shortlist to filter. Page navigation replays the
 preceding pages in a single session. The explicit open subcommand takes the
 same identifiers as context plus --show.
 
+## Motion and similarity
+
+For fine inspection call library_inspect_frame with the same identifiers as
+context, max_frames=4 and motion_offset_ms relative to the indexed window
+start. Omit timestamp_ms. Repeat at offsets 0, 2000, 4000 as needed while
+within bounds. The server samples up to four half-second slots from a verified
+staged source and returns actual decoded PTS. Check missing_slots. A short or
+variable-rate source can have fewer samples. Do not interpolate missing frames.
+
+For adjacent samples, mean_rgb_delta measures pixel change. shift_64px is
+the estimated horizontal and vertical translation on a padded 64x64 grid
+within +/-4 pixels. Compare unaligned_luma and residual_luma on the same
+central crop. Camera rotation, zoom, occlusion, lighting or a large moving
+subject can confound the estimate. Inspect the images before describing action.
+
+For library_shortlist, pass similar_to equal to a review_ref from the same
+query and libraries. With frame access the server ranks up to eight other
+candidates using thumbnail layout and saturation-weighted hue. Lower
+visual_distance means closer appearance. The example is excluded.
+visual_unavailable counts missing comparisons. Use reviewed_refs to restrict
+the comparison pool. Similarity is not an identity, duplication or action label.
+
+CLI examples:
+
+```sh
+vip-discovery motion "$LIB" "$GEN" "$OCC" "$WINDOW" --motion-offset-ms 2000
+vip-discovery shortlist "$LIB" --english-query "$QUERY" --similar-to "$REF"
+vip-discovery shortlist "$LIB" --english-query "$QUERY" --reviewed-refs "$A" "$B" --save trial
+vip-discovery recall trial
+```
+
+CLI saves reviewed query arguments locally in the private workspace selections
+directory. No frame bytes are persisted by this command. Recall repeats the
+authorized search, so changed generations can invalidate references. Existing
+names cannot be overwritten with different data. This does not write desktop
+collections or grant any MCP write authority.
+
 ## Remaining implementation and acceptance work
 
-- Fine timing and action verification. Decode closely spaced samples inside a
-  hit, measure actual PTS gaps and compare with independent movement labels.
-  Distinguish camera movement and subject movement. Keep the sparse option.
-- Reference similarity and comparison. Use authorized example frame IDs with
-  generation checks. Measure near-duplicate suppression separately from exact
-  file duplication. Provide side-by-side inspection with revocation tests.
+- Evaluate fine timing and action relevance on independently labelled clips,
+  including camera pans, zooms and occlusion. Compare visual rankings on held-out
+  examples and measure near-duplicate precision before automatic suppression.
 - Persistent selection and folder management. Give write operations separate
   capabilities. Qualify idempotent collection saves, index cancellation and
   retry, offline recovery, and revocation without modifying originals.

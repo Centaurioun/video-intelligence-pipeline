@@ -235,3 +235,16 @@ def test_context_is_chronological_bound_and_explicit_about_missing_side(tmp_path
     assert inspect(context_generation="0"*64)["error_code"] == "STALE_FRAME_GENERATION"
     for change in (dict(max_frames=1), dict(timestamp_ms=0), dict(source_ref="unknown")):
         assert inspect(**change)["status"] == "ERROR"
+
+
+def test_dense_inspection_requires_bound_window_and_four_samples():
+    from vip_fvs.personal_frame_evidence import _validate_personal_frame_args
+    import pytest
+    args = dict(library_id="lib", source_ref="occ", window_fingerprint="wf",
+                context_generation="gen", max_frames=4, motion_offset_ms=2000)
+    assert mcp_server._valid_arguments("library_inspect_frame", args)
+    assert _validate_personal_frame_args(args)["motion_offset_ms"] == 2000
+    for change in (dict(context_generation=None), dict(max_frames=3),
+                   dict(motion_offset_ms=True), dict(motion_offset_ms=-1)):
+        with pytest.raises(ValueError):
+            _validate_personal_frame_args(args | change)

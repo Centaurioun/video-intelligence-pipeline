@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 import json
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ _PERSONAL_FRAME_ALLOWED_ARGS = frozenset({
     "source_ref",
     "source_sha256",
     "window_fingerprint",
+    "motion_offset_ms",
     "context_generation",
     "timestamp_ms",
     "max_frames",
@@ -119,12 +121,17 @@ def _validate_personal_frame_args(args: object) -> dict[str, object]:
     library_id = _validate_required_opaque_id(args.get("library_id"))
     selector = _validate_source_selectors(args)
     timestamp_ms, max_frames, profile = _validate_frame_bounds(args)
+    offset = args.get("motion_offset_ms")
+    if "motion_offset_ms" in args and (type(offset) is not int or not 0 <= offset <= 86400000
+                                       or "context_generation" not in args):
+        raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     generation = None
     if "context_generation" in args:
         generation = _validate_required_opaque_id(args["context_generation"])
-        if not selector.source_ref or not selector.window_fingerprint or timestamp_ms is not None or max_frames != 3:
+        if not selector.source_ref or not selector.window_fingerprint or timestamp_ms is not None or max_frames != (4 if offset is not None else 3):
             raise ValueError("BRIDGE_ARGUMENTS_INVALID")
     return {
+        "motion_offset_ms": offset,
         "context_generation": generation,
         "library_id": library_id,
         "selector": selector,
@@ -416,6 +423,8 @@ def _build_frame_evidence_response(
             "max_serialized_response_bytes": max_serialized_response_bytes,
         },
     }
+    if frames and "slot" in frames[0]:
+        bundle["missing_slots"] = sorted(set(range(4)) - {f["slot"] for f in frames})
     if frames and "position" in frames[0]:
         present = {frame["position"] for frame in frames}
         bundle["missing_positions"] = [p for p in ("before", "after") if p not in present]
@@ -482,7 +491,15 @@ def inspect_personal_frame_evidence(
     selected = ordered[:int(validated["max_frames"])]
     preview_service = view.preview_service or PersonalPreviewService(view.state, service=view)
     ctx = _FrameLookupContext(library_id, manifest.sha256, str(validated["profile"]))
-    if generation:
+    if validated["motion_offset_ms"] is not None:
+        from .personal_motion import motion_samples
+        if len(candidates) != 1:
+            return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
+        try:
+            frames, images = motion_samples(preview_service, ctx, candidates[0], validated["motion_offset_ms"])
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_UNAVAILABLE"}
+    elif generation:
         if len(candidates) != 1:
             return {"status": "ERROR", "error_code": "FRAME_EVIDENCE_NOT_FOUND"}
         peers = _collect_matching_windows(identity, snapshot, _SourceSelector(

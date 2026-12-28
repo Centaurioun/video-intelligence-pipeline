@@ -3,12 +3,15 @@ import argparse
 import asyncio
 import json
 import os
+import re
+import tempfile
 from pathlib import Path
 
 
 def parse(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("recall").add_argument("selection")
     listing = sub.add_parser("list")
     listing.add_argument("--page", type=int, default=1)
     sub.add_parser("status").add_argument("library_id")
@@ -19,19 +22,23 @@ def parse(argv=None):
     query.add_argument("--page", type=int, default=1)
     pools = sub.add_parser("shortlist")
     pools.add_argument("library_ids", nargs="+")
+    pools.add_argument("--save", help="Save only explicitly reviewed candidates locally")
+    pools.add_argument("--similar-to", help="Rank by color and layout of this review_ref")
     pools.add_argument("--reviewed-refs", nargs="+", help="Keep only these review_ref values in order")
     pools.add_argument("--seconds", type=int, choices=[30, 45], default=30)
     pools.add_argument("--alternatives", type=int, default=1)
     for command in (query, pools):
         command.add_argument("--english-query", required=True,
                              help="Translate visual intent to English first. Keep names and constraints.")
-    for name in ("context", "inspect", "open"):
+    for name in ("context", "inspect", "motion", "open"):
         command = sub.add_parser(name)
         command.add_argument("library_id")
         if name != "inspect":
             command.add_argument("generation")
         command.add_argument("occurrence_id")
         command.add_argument("window_fingerprint")
+        if name == "motion":
+            command.add_argument("--motion-offset-ms", type=int, default=0)
         if name == "open":
             command.add_argument("--show", action="store_true", required=True,
                                  help="Show a muted player only at explicit user request.")
@@ -39,8 +46,10 @@ def parse(argv=None):
     action = args.pop("action")
     if action == "search":
         args["query"] = args.pop("english_query")
-    if action in ("context", "inspect"):
+    if action in ("context", "inspect", "motion"):
         args["source_ref"] = args.pop("occurrence_id")
+        if action == "motion":
+            args.update(context_generation=args.pop("generation"), max_frames=4)
         if action == "context":
             args.update(context_generation=args.pop("generation"), max_frames=3)
         action = "inspect_frame"
@@ -50,16 +59,63 @@ def parse(argv=None):
     return "library_" + action, args
 
 
+def _selection_path(root, name):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
+        raise ValueError("INVALID_SELECTION_NAME")
+    directory = root / "selections"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    if directory.is_symlink() or directory.stat().st_uid != os.getuid() or directory.stat().st_mode & 0o077:
+        raise ValueError("PRIVATE_SELECTIONS_REQUIRED")
+    return directory / (name + ".json")
+
+
+def load_selection(root, name):
+    path = _selection_path(root, name)
+    if path.is_symlink() or path.stat().st_size > 65536:
+        raise ValueError("INVALID_SELECTION")
+    args = json.loads(path.read_text())
+    if (not isinstance(args, dict) or not args.get("reviewed_refs") or
+            set(args) - {"english_query", "library_ids", "seconds", "alternatives", "reviewed_refs"}):
+        raise ValueError("INVALID_SELECTION")
+    return args
+
+
+def save_selection(root, name, args):
+    path = _selection_path(root, name)
+    if not args.get("reviewed_refs") or "similar_to" in args:
+        raise ValueError("REVIEWED_SELECTION_REQUIRED")
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent) as temp:
+        json.dump(args, temp)
+        temp.flush()
+        os.fsync(temp.fileno())
+        try:
+            os.link(temp.name, path)
+        except FileExistsError:
+            if load_selection(root, name) != args:
+                raise
+
+
 async def request(name, args):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
     root = Path(os.environ.get("VIP_WORKSPACE", Path.home() / "VIP-Discovery"))
+    if name == "library_recall":
+        args = load_selection(root, args["selection"])
+        name = "library_shortlist"
+    save = args.pop("save", None)
+    if save and (not args.get("reviewed_refs") or args.get("similar_to")):
+        raise ValueError("REVIEWED_SELECTION_REQUIRED")
     server = StdioServerParameters(command="/bin/sh", args=[str(root / "codex-mcp/vip.sh")],
                                   env={"VIP_WORKSPACE": str(root)})
     async with stdio_client(server) as streams, ClientSession(*streams) as session:
         await session.initialize()
-        return await fetch_page(session, name, args, args.pop("page", 1))
+        page = args.pop("page", 1)
+        result = await fetch_page(session, name, args, page)
+    if save and result.get("status") == "OK":
+        save_selection(root, save, args)
+        result["saved"] = save
+    return result
 
 
 async def fetch_page(session, name, args, page):
@@ -81,6 +137,11 @@ async def fetch_page(session, name, args, page):
 
 
 if __name__ == "__main__":
-    result = asyncio.run(request(*parse()))
+    try:
+        result = asyncio.run(request(*parse()))
+    except FileExistsError:
+        result = dict(status="ERROR", error_code="SELECTION_NAME_IN_USE")
+    except (ValueError, OSError):
+        result = dict(status="ERROR", error_code="SELECTION_INVALID_OR_UNAVAILABLE")
     print(json.dumps(result, ensure_ascii=False, allow_nan=False))
     raise SystemExit(int(result.get("status") == "ERROR"))

@@ -53,3 +53,34 @@ def test_reviewed_refs_require_current_generation_and_never_backfill():
     assert result["shortfall"] == 1 and not result["selections"]
     generation = "g2"
     assert shortlist(search, ["a"], "dance", reviewed_refs=refs)["error_code"] == "STALE_REVIEW"
+
+
+def test_visual_reference_is_scoped_and_excluded():
+    import base64
+    import io
+    from PIL import Image
+    from vip_fvs.personal_shortlist import shortlist
+
+    def search(**kwargs):
+        return dict(status="OK", generation="g", hits=[
+            dict(source_sha256=str(i), occurrence_id=str(i), window_fingerprint=str(i),
+                 start_pts=0, end_pts_exclusive=8, timebase_num=1, timebase_den=1)
+            for i in range(4)])
+
+    def inspect(**kw):
+        i = kw["source_ref"]
+        if i == "3":
+            return dict(status="ERROR")
+        buf = io.BytesIO()
+        Image.new("RGB", (16, 16), ["red", "blue", "tomato"][int(i)]).save(buf, "JPEG")
+        return dict(status="OK", bundle=dict(generation="g", frames=[dict(
+            source_ref=i, window_fingerprint=i, library_id="lib", pts=0, timebase_num=1, timebase_den=1)]),
+            images=[dict(data_base64=base64.b64encode(buf.getvalue()))])
+
+    args = (search, ["lib"], "dance")
+    ref = shortlist(*args)["hits"][0]["review_ref"]
+    assert shortlist(*args, similar_to=ref)["error_code"] == "VISUAL_DISCLOSURE_UNAUTHORIZED"
+    ranked = shortlist(*args, similar_to=ref, inspect=inspect)
+    assert [h["occurrence_id"] for h in ranked["hits"]] == ["2", "1"]
+    assert ranked["visual_unavailable"] == 1
+    assert shortlist(*args, similar_to="x"*32, inspect=inspect)["error_code"] == "STALE_REVIEW"

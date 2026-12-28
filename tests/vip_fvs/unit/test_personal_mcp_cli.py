@@ -26,3 +26,17 @@ def test_cli_paging_uses_same_session():
 
     assert asyncio.run(fetch_page(Fake(), "library_list", {}, 2))["page"] == 2
     assert asyncio.run(fetch_page(Fake(), "library_list", {}, 3))["error_code"] == "PAGE_NOT_FOUND"
+
+
+def test_saved_selection_only_stores_replay_arguments(tmp_path):
+    import json
+    from vip_fvs.personal_mcp_cli import save_selection, load_selection
+    args = dict(library_ids=["a"], english_query="barre", reviewed_refs=["a"*32])
+    save_selection(tmp_path, "trial", args)
+    assert load_selection(tmp_path, "trial") == args
+    save_selection(tmp_path, "trial", args)
+    with pytest.raises(FileExistsError):
+        save_selection(tmp_path, "trial", dict(args, english_query="other"))
+    with pytest.raises(ValueError):
+        load_selection(tmp_path, "../trial")
+    assert not any("images" in json.loads(p.read_text()) for p in tmp_path.rglob("*.json"))
