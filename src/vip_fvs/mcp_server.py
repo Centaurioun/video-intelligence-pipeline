@@ -49,10 +49,10 @@ DEFAULT_MAX_SERIALIZED_RESPONSE_BYTES = 256 * 1024
 _CURSOR_SCHEMA = {"type": "string", "minLength": 1, "maxLength": _MAX_CURSOR_BYTES}
 _ID_ARGUMENT_KEYS = frozenset({
     "library_id", "candidate_ref", "reference_id",
-    "source_ref", "source_sha256", "window_fingerprint",
+    "source_ref", "source_sha256", "window_fingerprint", "generation", "occurrence_id",
 })
 _PERSONAL_LIBRARY_TOOLS = frozenset({
-    "library_list", "library_status", "library_search", "library_inspect_frame",
+    "library_list", "library_status", "library_search", "library_inspect_frame", "library_open_moment",
 })
 _VISUAL_EVIDENCE_CANDIDATE_PROPERTIES = {
     "candidate_type": {"type": "string", "enum": ["POINT", "VIDEO_WINDOW"]},
@@ -116,6 +116,17 @@ _TOOLS = (
         "mode": {"type": "string", "enum": ["MOMENT", "VIDEO"], "default": "MOMENT"}},
         "required": ["library_id", "query"], "additionalProperties": False},
         annotations=_READ_ONLY),
+    types.Tool(name="library_open_moment", description=(
+        "Open a paused, muted local player ONLY on an explicit request to show a specific hit. "
+        "Never invoke for search, visual analysis, recommendations or Reels preparation. "
+        "Use generation from the search response and occurrence_id and window_fingerprint from the hit."
+    ), inputSchema={
+        "type": "object",
+        "properties": {key: {"type": "string", "minLength": 1}
+                       for key in ("library_id", "generation", "occurrence_id", "window_fingerprint")},
+        "required": ["library_id", "generation", "occurrence_id", "window_fingerprint"],
+        "additionalProperties": False,
+    }, annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False)),
     types.Tool(name="library_inspect_frame", description=(
         "Inspect bounded JPEG frame evidence (<= 40,960 B per frame) for an authorized "
         "personal library using opaque source references. Requires explicit session visual "

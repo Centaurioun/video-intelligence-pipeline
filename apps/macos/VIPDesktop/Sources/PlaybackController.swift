@@ -21,6 +21,7 @@ struct PlaybackSegmentMapping: Equatable, Sendable {
 
 @MainActor
 final class PlaybackController {
+    #if !VIP_MOMENT_HELPER
     private(set) var playbackToken: UInt64 = 0
     private(set) var currentOwner: PlaybackPresentationOwner?
 
@@ -40,6 +41,7 @@ final class PlaybackController {
         playbackToken == token && currentOwner == owner
     }
 
+    #endif
     nonisolated static func isBindingEligible(_ bindingEligible: Bool?) -> Bool {
         bindingEligible == true
     }

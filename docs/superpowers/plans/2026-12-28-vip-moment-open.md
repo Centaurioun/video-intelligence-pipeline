@@ -21,10 +21,10 @@ No path argument, editing, export, public media or unsolicited window. Preserve 
 
 ## Tasks
 
-- [ ] Native. In apps/macos/VIPMomentPlayer build a standalone helper with a JSON stdin contract. Check hidden mode with prepared VFR, edit-list and nonzero fixtures. Confirm paused state and observed sample. Reject malformed or unplayable inputs. Commit only source and tests.
-- [ ] MCP. Extend tests/vip_fvs/unit/test_personal_frame_evidence.py to require a gated library_open_moment with four required IDs and no path. Confirm failure, then wire mcp_server.py, _personal_mcp_session.py and personal_delivery.py to a private playback adapter. Cover revocation, stale input, concurrent use and timeout. Run focused pytest and commit.
-- [ ] Install the verified helper and Python modules in the private Codex adapter. Retain rollback. Test without windows using the actual MCP client, including read-only regression checks.
-- [ ] Freeze discovery queries “Ayna önünde bale barına tutunarak çalışan öğrenciler” and “Ballet students holding the barre in front of a mirror”. Hold out “Aynaya dönük, elleri barda yan yana dizilmiş bale öğrencileri” and “A line of ballet students facing the mirror with hands on the barre”. Compare first five per mode on mirror, contact and unobstructed framing. No inference of age or motion from a still. Publish aggregate observations only.
+- [x] Native. In apps/macos/VIPMomentPlayer build a standalone helper with a JSON stdin contract. Check hidden mode with prepared VFR, edit-list and nonzero fixtures. Confirm paused state and observed sample. Reject malformed or unplayable inputs. Commit only source and tests.
+- [x] MCP. Extend tests/vip_fvs/unit/test_personal_frame_evidence.py to require a gated library_open_moment with four required IDs and no path. Confirm failure, then wire mcp_server.py, _personal_mcp_session.py and personal_delivery.py to a private playback adapter. Cover revocation, stale input, concurrent use and timeout. Run focused pytest and commit.
+- [x] Install the verified helper and Python modules in the private Codex adapter. Retain rollback. Test without windows using the actual MCP client, including read-only regression checks.
+- [x] Freeze discovery queries “Ayna önünde bale barına tutunarak çalışan öğrenciler” and “Ballet students holding the barre in front of a mirror”. Hold out “Aynaya dönük, elleri barda yan yana dizilmiş bale öğrencileri” and “A line of ballet students facing the mirror with hands on the barre”. Compare first five per mode on mirror, contact and unobstructed framing. No inference of age or motion from a still. Publish aggregate observations only.
 
 ## Acceptance trace and dependencies
 

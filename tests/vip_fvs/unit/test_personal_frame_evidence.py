@@ -143,3 +143,56 @@ def test_frame_tool_requires_both_disclosure_grants(monkeypatch):
             frame_policy=personal_delivery.FrameDisclosurePolicy(allow_frame_disclosure=frames),
         )
     assert exposed == [False, False, False, True]
+
+
+def test_explicit_open_requires_bound_hit_and_rechecks_permission(tmp_path):
+    from vip_fvs.personal_moment import MomentOpener
+    from types import SimpleNamespace
+    settings = tmp_path / "settings.json"
+    key = LibraryId.new().value
+    args = dict(library_id=key, generation="a"*64, occurrence_id="occ-1", window_fingerprint="b"*64)
+    calls = []
+
+    def resolve(request):
+        calls.append("library_playback")
+        raise ValueError("STALE_PLAYBACK_GENERATION")
+
+    view = SimpleNamespace(resolve_moment=resolve)
+    opener = MomentOpener(settings, tmp_path / "helper")
+    server = mcp_server._make_server({
+        "library_open_moment": lambda **kw: opener.open(view, [key], kw),
+    })
+
+    def code(**kw):
+        res = _call_server_tool(server, "library_open_moment", kw)
+        assert res.is_error
+        return json.loads(res.content[0].text)["error_code"]
+
+    assert code(**args) == "PLAYBACK_DENIED"
+    settings.write_text(json.dumps({"playback_library_ids": [key]}))
+    assert code(**args, path="/tmp/other") == "MCP_ARGUMENTS_INVALID"
+    assert code(**args) == "STALE_PLAYBACK_GENERATION"
+    settings.write_text("{}")
+    assert code(**args) == "PLAYBACK_DENIED"
+    assert calls == ["library_playback"]
+
+
+def test_open_busy_denied_timeout_and_bad_receipt(tmp_path):
+    import fcntl
+    from types import SimpleNamespace
+    from vip_fvs.personal_moment import MomentOpener
+    settings = tmp_path / "settings.json"
+    settings.write_text(json.dumps({"playback_library_ids": ["lib"]}))
+    helper = tmp_path / "helper"
+    opener = MomentOpener(settings, helper, hidden=True, timeout=.2)
+    view = SimpleNamespace(resolve_moment=lambda _: {})
+    args = {"library_id": "lib"}
+    assert opener.open(view, [], args)["error_code"] == "PLAYBACK_DENIED"
+    with settings.with_suffix(".playback.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert opener.open(view, ["lib"], args)["error_code"] == "PLAYBACK_BUSY"
+    helper.write_text("#!/bin/sh\nexec /bin/sleep 2\n")
+    helper.chmod(0o700)
+    assert opener.open(view, ["lib"], args)["error_code"] == "PLAYBACK_TIMEOUT"
+    helper.write_text("#!/bin/sh\necho broken\n")
+    assert opener.open(view, ["lib"], args)["error_code"] == "PLAYBACK_UNVERIFIED"

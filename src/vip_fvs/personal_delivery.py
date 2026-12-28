@@ -184,6 +184,63 @@ class DeliveryService(LibraryManagement):
         self._roots.pop(path, None)
         return False
 
+    def resolve_moment(self, arguments, *, explicit=True):
+        item = self.registry.get(arguments["library_id"])
+        if not self.restore(item):
+            raise ValueError("LIBRARY_OFFLINE")
+        from .personal_library_publication import completed_generation_with_inventory
+        from .personal_production import validate_identity
+        if set(arguments) != {"library_id", "occurrence_id", "window_fingerprint", "generation"}:
+            raise ValueError("INVALID_PLAYBACK_ARGUMENTS")
+        manifest, identity, snapshot = completed_generation_with_inventory(
+            self.index, item.library_id, self.jobs
+        )
+        if not _is_synthetic_identity(identity):
+            validate_identity(identity)
+        if manifest.sha256 != arguments["generation"]:
+            raise ValueError("STALE_PLAYBACK_GENERATION")
+        root = InventoryRoot.create(Path(item.root_path), item.library_id)
+        if not os.path.samestat(root._selected, self._roots[root.path]):
+            raise ValueError("LIBRARY_OFFLINE")
+        entries_by_key = {
+            (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
+        }
+        stage_dir = self.state / "stage"
+        stage_dir.mkdir(exist_ok=True, mode=0o700)
+        for window in identity.expected_coverage:
+            if window["window_fingerprint"] == arguments["window_fingerprint"]:
+                for binding in window["occurrence_bindings"]:
+                    if binding["occurrence_id"] == arguments["occurrence_id"]:
+                        enriched = dict(window)
+                        entry = entries_by_key.get(
+                            (binding["occurrence_id"], binding["source_revision_id"])
+                        )
+                        if explicit and (entry is None
+                                or enriched.get("relative_path") not in (None, "", entry.relative_path)
+                                or enriched.get("source_sha256") not in (None, "", entry.sha256)):
+                            raise ValueError("STALE_PLAYBACK_SOURCE")
+                        if not enriched.get("relative_path"):
+                            if entry is None:
+                                raise ValueError("STALE_PLAYBACK_SOURCE")
+                            enriched["relative_path"] = entry.relative_path
+                        if not enriched.get("source_sha256"):
+                            if entry is None:
+                                raise ValueError("STALE_PLAYBACK_SOURCE")
+                            enriched["source_sha256"] = entry.sha256
+                        if explicit and len(window["occurrence_bindings"]) != 1:
+                            raise ValueError("PLAYBACK_AMBIGUOUS")
+                        result = resolve_playback(
+                            root,
+                            binding["occurrence_id"],
+                            binding["source_revision_id"],
+                            enriched,
+                            stage=stage_dir, include_identity=explicit,
+                        )
+                        if explicit:
+                            result["end_pts_exclusive"] = window["end_pts_exclusive"]
+                        return result
+        raise ValueError("PLAYBACK_NOT_FOUND")
+
     def desktop(self, operation, arguments):
         if not self._desktop:
             raise ValueError("DESKTOP_REQUIRED")
@@ -227,49 +284,7 @@ class DeliveryService(LibraryManagement):
                 if operation not in ("library_status", "library_cancel", "library_reconcile"):
                     raise ValueError("LIBRARY_OFFLINE")
         if operation == "library_playback":
-            from .personal_library_publication import completed_generation_with_inventory
-            from .personal_production import validate_identity
-            if set(arguments) != {"library_id", "occurrence_id", "window_fingerprint", "generation"}:
-                raise ValueError("INVALID_PLAYBACK_ARGUMENTS")
-            manifest, identity, snapshot = completed_generation_with_inventory(
-                self.index, item.library_id, self.jobs
-            )
-            if not _is_synthetic_identity(identity):
-                validate_identity(identity)
-            if manifest.sha256 != arguments["generation"]:
-                raise ValueError("STALE_PLAYBACK_GENERATION")
-            root = InventoryRoot.create(Path(item.root_path), item.library_id)
-            if not os.path.samestat(root._selected, self._roots[root.path]):
-                raise ValueError("LIBRARY_OFFLINE")
-            entries_by_key = {
-                (e.occurrence_id, e.source_revision_id): e for e in snapshot.entries
-            }
-            stage_dir = self.state / "stage"
-            stage_dir.mkdir(exist_ok=True, mode=0o700)
-            for window in identity.expected_coverage:
-                if window["window_fingerprint"] == arguments["window_fingerprint"]:
-                    for binding in window["occurrence_bindings"]:
-                        if binding["occurrence_id"] == arguments["occurrence_id"]:
-                            enriched = dict(window)
-                            entry = entries_by_key.get(
-                                (binding["occurrence_id"], binding["source_revision_id"])
-                            )
-                            if not enriched.get("relative_path"):
-                                if entry is None:
-                                    raise ValueError("STALE_PLAYBACK_SOURCE")
-                                enriched["relative_path"] = entry.relative_path
-                            if not enriched.get("source_sha256"):
-                                if entry is None:
-                                    raise ValueError("STALE_PLAYBACK_SOURCE")
-                                enriched["source_sha256"] = entry.sha256
-                            return resolve_playback(
-                                root,
-                                binding["occurrence_id"],
-                                binding["source_revision_id"],
-                                enriched,
-                                stage=stage_dir,
-                            )
-            raise ValueError("PLAYBACK_NOT_FOUND")
+            return self.resolve_moment(arguments, explicit=False)
         if operation == "library_retry":
             self.validate_arguments(operation, arguments, values=True)
             job = self.jobs.latest(arguments["library_id"])
@@ -455,7 +470,7 @@ class DeliveryService(LibraryManagement):
             jobs.close()
 
 
-def resolve_playback(root, occurrence, revision, window, *, stage: Path | None = None):
+def resolve_playback(root, occurrence, revision, window, *, stage: Path | None = None, include_identity=False):
     import subprocess
     from .personal_production import (
         _assert_source_stable, _open_pinned_source, _stage_verified_copy, stream_timing,
@@ -494,6 +509,7 @@ def resolve_playback(root, occurrence, revision, window, *, stage: Path | None =
             raise ValueError("PLAYBACK_TIMING_MISMATCH")
         _assert_source_stable(fd, before)
         return dict(status="OK", source_path=str(path),
+                    **({"file_identity": list(before)} if include_identity else {}),
                     source_pts=window["start_pts"], stream_start_pts=start,
                     relative_pts=window["start_pts"] - start,
                     timebase_num=tb.numerator, timebase_den=tb.denominator)
@@ -1178,6 +1194,7 @@ def run_surface(
     *,
     session_policy=None,
     frame_policy: FrameDisclosurePolicy | None = None,
+    moment_opener=None,
 ):
     from .personal_model_client import PersonalModelExecutionClient
     from .personal_model_ipc import Operation
@@ -1201,7 +1218,8 @@ def run_surface(
             if mode == "desktop":
                 _run_personal_desktop_surface(state, service)
             elif mode == "mcp":
-                _run_personal_mcp_surface(service, session_policy=session_policy, frame_policy=frame_policy)
+                _run_personal_mcp_surface(service, session_policy=session_policy, frame_policy=frame_policy,
+                                          moment_opener=moment_opener)
         finally:
             client.close()
             jobs.close()
@@ -1209,7 +1227,7 @@ def run_surface(
 
 
 def _invoke_personal_mcp_operation(
-    state, client, allowed, operation, args, *, session_policy=None, frame_policy=None,
+    state, client, allowed, operation, args, *, session_policy=None, frame_policy=None, moment_opener=None,
 ):
     from .personal_library_registry import PersonalLibraryRegistry
 
@@ -1229,6 +1247,10 @@ def _invoke_personal_mcp_operation(
                                session_policy=session_policy)
         ids = [item.library_id for item in db.libraries()
                if session_policy.allows_library(item.library_id) and view.is_authorized(item)]
+        if operation == "library_open_moment":
+            if moment_opener is None:
+                return {"status": "ERROR", "error_code": "PLAYBACK_DENIED"}
+            return moment_opener.open(view, ids, args)
         if operation == "library_inspect_frame":
             return inspect_personal_frame_evidence(view, ids, args, effective_policy)
         result = view.mcp_handlers(
@@ -1247,6 +1269,7 @@ def _run_personal_mcp_surface(
     *,
     session_policy=None,
     frame_policy: FrameDisclosurePolicy | None = None,
+    moment_opener=None,
 ) -> None:
     import asyncio
     from .mcp_server import _make_server, _serve
@@ -1265,13 +1288,15 @@ def _run_personal_mcp_surface(
                 service.allowed,
                 operation,
                 args,
-                session_policy=policy, frame_policy=frame_policy,
+                session_policy=policy, frame_policy=frame_policy, moment_opener=moment_opener,
             )
         return invoke
 
     ops = tuple(service.mcp_handlers([]))
     if policy.allow_frame_bytes and frame_policy and frame_policy.allow_frame_disclosure is True:
         ops += ("library_inspect_frame",)
+    if moment_opener and any(policy.allows_library(k) for k in moment_opener.permitted()):
+        ops += ("library_open_moment",)
     handlers = {op: dynamic(op) for op in ops}
     asyncio.run(_serve(_make_server(handlers, session_policy=policy)))
 
