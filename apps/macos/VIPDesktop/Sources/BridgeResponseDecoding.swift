@@ -3,116 +3,6 @@ import AVKit
 import CryptoKit
 import CoreFoundation
 
-private enum BridgeJSONValidationError: Error {
-    case duplicateKey
-    case malformed
-}
-
-struct BridgeJSONSpanScanner {
-    private static let maximumNestingDepth = 64
-    private let bytes: [UInt8]
-    private var index = 0
-
-    init(_ data: Data) { bytes = Array(data) }
-
-    mutating func resultSpan(required: Bool = true) throws -> Range<Int>? {
-        skipWhitespace()
-        guard peek == 0x7b else { throw BridgeJSONValidationError.malformed }
-        let span = try object(capturingResult: true, depth: 0).result
-        skipWhitespace()
-        guard index == bytes.count else { throw BridgeJSONValidationError.malformed }
-        if required && span == nil { throw BridgeJSONValidationError.malformed }
-        return span
-    }
-
-    private var peek: UInt8? { index < bytes.count ? bytes[index] : nil }
-
-    private static let whitespace: [UInt8] = [0x20, 0x09, 0x0a, 0x0d]
-    private static let scalarDelimiters = whitespace + [0x2c, 0x5d, 0x7d]
-
-    private mutating func skipWhitespace() {
-        while let byte = peek, Self.whitespace.contains(byte) { index += 1 }
-    }
-
-    private mutating func object(capturingResult: Bool = false, depth: Int) throws -> (end: Int, result: Range<Int>?) {
-        guard depth <= Self.maximumNestingDepth else { throw BridgeJSONValidationError.malformed }
-        guard consume(0x7b) else { throw BridgeJSONValidationError.malformed }
-        skipWhitespace()
-        var keys = Set<String>()
-        var resultSpan: Range<Int>?
-        if consume(0x7d) { return (index, nil) }
-        while true {
-            skipWhitespace()
-            let keyBytes = try stringToken()
-            let key = try JSONDecoder().decode(String.self, from: Data(keyBytes))
-            guard keys.insert(key).inserted else { throw BridgeJSONValidationError.duplicateKey }
-            skipWhitespace()
-            guard consume(0x3a) else { throw BridgeJSONValidationError.malformed }
-            skipWhitespace()
-            let start = index
-            let end = try value(depth: depth + 1)
-            if capturingResult && key == "result" { resultSpan = start..<end }
-            skipWhitespace()
-            if consume(0x7d) { return (index, resultSpan) }
-            guard consume(0x2c) else { throw BridgeJSONValidationError.malformed }
-        }
-    }
-
-    private mutating func array(depth: Int) throws -> Int {
-        guard depth <= Self.maximumNestingDepth else { throw BridgeJSONValidationError.malformed }
-        guard consume(0x5b) else { throw BridgeJSONValidationError.malformed }
-        skipWhitespace()
-        if consume(0x5d) { return index }
-        while true {
-            _ = try value(depth: depth + 1)
-            skipWhitespace()
-            if consume(0x5d) { return index }
-            guard consume(0x2c) else { throw BridgeJSONValidationError.malformed }
-        }
-    }
-
-    private mutating func value(depth: Int) throws -> Int {
-        skipWhitespace()
-        switch peek {
-        case 0x7b: return try object(depth: depth).end
-        case 0x5b: return try array(depth: depth)
-        case 0x22: _ = try stringToken(); return index
-        case nil: throw BridgeJSONValidationError.malformed
-        default:
-            let start = index
-            while let byte = peek, !Self.scalarDelimiters.contains(byte) { index += 1 }
-            guard index > start,
-                  (try? JSONDecoder().decode(PersonalLocalJSONValue.self, from: Data(bytes[start..<index]))) != nil else {
-                throw BridgeJSONValidationError.malformed
-            }
-            return index
-        }
-    }
-
-    private mutating func stringToken() throws -> [UInt8] {
-        let start = index
-        guard consume(0x22) else { throw BridgeJSONValidationError.malformed }
-        while let byte = peek {
-            index += 1
-            if byte == 0x5c {
-                guard peek != nil else { throw BridgeJSONValidationError.malformed }
-                index += 1
-            } else if byte == 0x22 {
-                return Array(bytes[start..<index])
-            } else if byte < 0x20 {
-                throw BridgeJSONValidationError.malformed
-            }
-        }
-        throw BridgeJSONValidationError.malformed
-    }
-
-    private mutating func consume(_ byte: UInt8) -> Bool {
-        guard peek == byte else { return false }
-        index += 1
-        return true
-    }
-}
-
 private struct PersonalLocalB22SearchPayload: Decodable {
     let query_id: String
     let snapshot_sha256: String
@@ -150,8 +40,13 @@ func decodePersonalLocalSearchResponse(
         query_sha256: payload.query_sha256, compatibility_sha256: payload.compatibility_sha256,
         hits: payload.hits
     )
-    let submittedDigest = SHA256.hash(data: Data(submittedQuery.utf8))
-        .map { String(format: "%02x", $0) }.joined()
+    try validateSearchResponse(response, submittedDigest: querySHA256(submittedQuery), requestedTopK: requestedTopK)
+    return response
+}
+
+private func validateSearchResponse(
+    _ response: PersonalLocalSearchResponse, submittedDigest: String, requestedTopK: Int?
+) throws {
     guard response.status == "OK",
           let queryID = response.query_id, !queryID.isEmpty,
           isValidSHA256(response.snapshot_sha256 ?? ""),
@@ -173,7 +68,6 @@ func decodePersonalLocalSearchResponse(
             throw BridgeError.invalidPayload
         }
     }
-    return response
 }
 
 private func searchHits(in resultData: Data) throws -> [[String: Any]] {
@@ -275,7 +169,14 @@ func decodePersonalLocalPlaybackResponse(
     let response = try JSONDecoder().decode(
         PersonalLocalPlaybackResponse.self, from: Data(Array(data)[resultSpan])
     )
-    guard response.status == envelope.status else { throw BridgeError.invalidPayload }
+    try validatePlayback(response, status: envelope.status, occurrenceID: occurrenceID, revision: sourceRevisionID)
+    return response
+}
+
+private func validatePlayback(
+    _ response: PersonalLocalPlaybackResponse, status: String, occurrenceID: String, revision: String
+) throws {
+    guard response.status == status else { throw BridgeError.invalidPayload }
     if response.status == "ERROR" || response.status == "UNAVAILABLE" {
         throw BridgeError.operationFailure(response.error_code ?? response.status)
     }
@@ -284,12 +185,11 @@ func decodePersonalLocalPlaybackResponse(
           response.occurrence_id == occurrenceID,
           response.occurrence_identity_state == "VERIFIED",
           response.custody_state == "PRESERVED",
-          response.source_revision_id == sourceRevisionID,
+          response.source_revision_id == revision,
           response.playback_identity_continuity == "NOT_ESTABLISHED",
           let locator = response.source_locator, locator.hasPrefix("/") else {
         throw BridgeError.invalidPayload
     }
-    return response
 }
 
 func sourceIdentityPlaybackArguments(occurrenceID: String, sourceRevisionID: String) -> [String: String] {
@@ -389,8 +289,10 @@ private func checkSearchStatus(_ envelope: RawBridgeTransportEnvelope, allowEmpt
           case let .string(status)? = result["status"], status == envelope.status else {
         throw BridgeError.transportFailure(envelope.status)
     }
-    if case let .string(code)? = result["error_code"], allowEmptyCode || !code.isEmpty {
-        throw BridgeError.operationFailure(code)
-    }
-    throw BridgeError.operationFailure(status)
+    throw BridgeError.operationFailure(searchErrorCode(result["error_code"], fallback: status, allowEmpty: allowEmptyCode))
+}
+
+private func searchErrorCode(_ value: PersonalLocalJSONValue?, fallback: String, allowEmpty: Bool) -> String {
+    guard case let .string(code)? = value, allowEmpty || !code.isEmpty else { return fallback }
+    return code
 }
