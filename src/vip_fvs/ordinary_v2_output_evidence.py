@@ -403,28 +403,32 @@ def _open_regular_nofollow(path: Path) -> tuple[int, os.stat_result]:
     return fd, info
 
 
-def _read_fd_unbounded(fd: int) -> tuple[bytes, os.stat_result]:
-    before = os.fstat(fd)
+def _read_fd_unbounded(
+    fd: int, *, before: os.stat_result | None = None,
+) -> tuple[bytes, os.stat_result]:
+    baseline = os.fstat(fd) if before is None else before
     os.lseek(fd, 0, os.SEEK_SET)
     chunks: list[bytes] = []
     while chunk := os.read(fd, _CHUNK_BYTES):
         chunks.append(chunk)
     after = os.fstat(fd)
     _require(
-        _stat_identity(before, include_ctime=False) == _stat_identity(after, include_ctime=False),
+        _stat_identity(baseline, include_ctime=False) == _stat_identity(after, include_ctime=False),
         "OUTPUT_FILE_CHANGED_DURING_READ",
     )
     return b"".join(chunks), after
 
 
-def _read_fd_bounded(fd: int, budget: _ReadBudget) -> tuple[bytes, os.stat_result]:
-    before = os.fstat(fd)
-    _require(0 <= before.st_size <= budget.max_member, "PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
+def _read_fd_bounded(
+    fd: int, budget: _ReadBudget, *, before: os.stat_result | None = None,
+) -> tuple[bytes, os.stat_result]:
+    baseline = os.fstat(fd) if before is None else before
+    _require(0 <= baseline.st_size <= budget.max_member, "PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
     os.lseek(fd, 0, os.SEEK_SET)
     chunks: list[bytes] = []
     read_size = 0
-    while read_size < before.st_size:
-        request_size = min(_CHUNK_BYTES, before.st_size - read_size, budget.max_total - budget.meter[0])
+    while read_size < baseline.st_size:
+        request_size = min(_CHUNK_BYTES, baseline.st_size - read_size, budget.max_total - budget.meter[0])
         _require(request_size > 0, "PERSONAL_LOCAL_AGGREGATE_ARTIFACT_BYTES_EXCEEDED")
         chunk = os.read(fd, request_size)
         if not chunk:
@@ -435,16 +439,16 @@ def _read_fd_bounded(fd: int, budget: _ReadBudget) -> tuple[bytes, os.stat_resul
         chunks.append(chunk)
     after = os.fstat(fd)
     _require(
-        _stat_identity(before, include_ctime=True) == _stat_identity(after, include_ctime=True),
+        _stat_identity(baseline, include_ctime=True) == _stat_identity(after, include_ctime=True),
         "OUTPUT_FILE_CHANGED_DURING_READ",
     )
     return b"".join(chunks), after
 
 
 def _read_stable(path: Path) -> tuple[bytes, os.stat_result]:
-    fd, _ = _open_regular_nofollow(path)
+    fd, before = _open_regular_nofollow(path)
     try:
-        return _read_fd_unbounded(fd)
+        return _read_fd_unbounded(fd, before=before)
     finally:
         os.close(fd)
 
@@ -468,9 +472,11 @@ def _bounded_artifact_size(path: Path, maximum: int) -> int:
 def _read_stable_bounded(
     path: Path, maximum: int, *, meter: list[int], max_total: int,
 ) -> tuple[bytes, os.stat_result]:
-    fd, _ = _open_regular_nofollow(path)
+    fd, before = _open_regular_nofollow(path)
     try:
-        return _read_fd_bounded(fd, _ReadBudget(max_member=maximum, max_total=max_total, meter=meter))
+        return _read_fd_bounded(
+            fd, _ReadBudget(max_member=maximum, max_total=max_total, meter=meter), before=before,
+        )
     finally:
         os.close(fd)
 

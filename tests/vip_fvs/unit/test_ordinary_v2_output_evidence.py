@@ -516,3 +516,25 @@ def test_observation_cannot_be_caller_constructed():
             "a" * 64, "rev", "attempt", "reservation", "b" * 64,
             {}, "c" * 64, "d" * 64, "e" * 64, "f" * 64, "COMPLETE", True,
         )
+
+
+def test_read_stable_helpers_detect_file_change_between_open_and_read(monkeypatch, tmp_path):
+    from vip_fvs import ordinary_v2_output_evidence as evidence
+
+    target = tmp_path / "artifact.bin"
+    real_open = evidence._open_regular_nofollow
+
+    def _open_then_mutate(path):
+        fd, info = real_open(path)
+        target.write_bytes(b"changed-after-open")
+        return fd, info
+
+    monkeypatch.setattr(evidence, "_open_regular_nofollow", _open_then_mutate)
+
+    target.write_bytes(b"initial")
+    with pytest.raises(evidence.OrdinaryV2OutputInspectionDenied, match="OUTPUT_FILE_CHANGED_DURING_READ"):
+        evidence._read_stable(target)
+
+    target.write_bytes(b"initial")
+    with pytest.raises(evidence.OrdinaryV2OutputInspectionDenied, match="OUTPUT_FILE_CHANGED_DURING_READ"):
+        evidence._read_stable_bounded(target, 64, meter=[0], max_total=64)
