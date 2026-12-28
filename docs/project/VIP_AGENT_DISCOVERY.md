@@ -115,10 +115,17 @@ collections or grant any MCP write authority.
 
 The private workspace file `config/management.json` is optional, owned by the
 current user and mode 0600. Missing grants disable management. Restart the MCP
-session after adding capabilities. Revocation is checked on each management call.
+session after adding capabilities. Existing files without session_capabilities
+keep management disabled until explicitly configured. Each session flag also
+requires the matching folder or collection grant. Revocation is checked on each management call.
 
 ```json
 {
+  "session_capabilities": {
+    "allow_library_management": true,
+    "allow_collection_read": true,
+    "allow_collection_write": true
+  },
   "collection_read": true,
   "collection_write": true,
   "folders": {
