@@ -112,7 +112,6 @@
   "runtime": {
     "architecture": "arm64",
     "backend": "mps",
-    "direct_requirements": "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in",
     "id": "eg2-mps-py313-macos-arm64-v2-f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",
     "lock_path": "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock",
     "lock_sha256": "f2cc0cf598d2f9c27d193a6f8717612687e3d5b2a7990da1e554475254628b8b",

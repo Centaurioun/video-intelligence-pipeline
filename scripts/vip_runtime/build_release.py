@@ -25,7 +25,6 @@ ALLOWLIST_PREFIXES = (
 ALLOWLIST_EXACT = (
     "schemas/gate0/config.json", "config/runtime/eg2-mps-py313-darwin-arm64-v2.json",
     "requirements/vip04-mcp.in", "requirements/vip04-mcp.lock",
-    "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in",
     "requirements/vip-eg2-mps-py313-darwin-arm64-v2.lock",
     "src/vip_fvs/data/ballet_terminology_v1.json",
     "LICENSE", "NOTICE",

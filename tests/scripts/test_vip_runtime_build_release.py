@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from vip_runtime.build_release import ReleaseBuildError, build_release
+from vip_runtime.build_release import ALLOWLIST_EXACT, ReleaseBuildError, build_release
+from vip_runtime.runtime_release import _locked_dependencies
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def git(root: Path, *args: str) -> str:
@@ -119,3 +123,99 @@ def test_credential_like_source_is_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(ReleaseBuildError, match="credential-like material"):
         build_release(repo, commit, tree, tmp_path / "release")
+
+
+def _iter_requirement_paths(value: object) -> list[str]:
+    paths: list[str] = []
+    if isinstance(value, dict):
+        for item in value.values():
+            paths.extend(_iter_requirement_paths(item))
+    elif isinstance(value, list):
+        for item in value:
+            paths.extend(_iter_requirement_paths(item))
+    elif isinstance(value, str) and value.endswith((".in", ".lock")):
+        paths.append(value)
+    return paths
+
+
+def _parse_logical_lock_entries(lock_path: Path) -> list[str]:
+    entries: list[str] = []
+    buffer: list[str] = []
+    for raw_line in lock_path.read_text(encoding="utf-8").splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            if buffer:
+                entries.append(" ".join(buffer))
+                buffer = []
+            continue
+        if stripped.endswith("\\"):
+            buffer.append(stripped[:-1].rstrip())
+        else:
+            buffer.append(stripped)
+            entries.append(" ".join(buffer))
+            buffer = []
+    if buffer:
+        entries.append(" ".join(buffer))
+    return entries
+
+
+def test_runtime_config_and_allowlist_requirement_paths_exist() -> None:
+    runtime_config_path = REPO_ROOT / "config/runtime/eg2-mps-py313-darwin-arm64-v2.json"
+    runtime_config = json.loads(runtime_config_path.read_text(encoding="utf-8"))
+    assert runtime_config["runtime"].get("direct_requirements") is None
+
+    config_req_paths = _iter_requirement_paths(runtime_config)
+    assert config_req_paths, "Expected at least one .in/.lock reference in EG2 runtime config"
+    for rel_path in config_req_paths:
+        target = REPO_ROOT / rel_path
+        assert target.parent == REPO_ROOT / "requirements", f"Expected path under requirements/: {rel_path}"
+        assert target.is_file(), f"Dangling requirement path in runtime config: {rel_path}"
+
+    allowlist_req_paths = [
+        path for path in ALLOWLIST_EXACT if path.startswith("requirements/") or path.endswith((".in", ".lock"))
+    ]
+    assert allowlist_req_paths, "Expected requirement files in ALLOWLIST_EXACT"
+    assert "requirements/vip-eg2-mps-py313-darwin-arm64-v2.in" not in ALLOWLIST_EXACT
+    for rel_path in allowlist_req_paths:
+        target = REPO_ROOT / rel_path
+        assert target.parent == REPO_ROOT / "requirements", f"Expected path under requirements/: {rel_path}"
+        assert target.is_file(), f"Dangling requirement path in ALLOWLIST_EXACT: {rel_path}"
+
+
+def test_non_frozen_lockfiles_have_sha256_hashes_and_parse_cleanly() -> None:
+    requirements_dir = REPO_ROOT / "requirements"
+    non_frozen_locks = sorted(
+        path for path in requirements_dir.glob("*.lock") if path.name != "gate0.lock"
+    )
+    lock_names = {path.name for path in non_frozen_locks}
+    assert {
+        "ci-synthetic.lock",
+        "vip-eg2-mps-py313-darwin-arm64-v2.lock",
+        "vip04-mcp.lock",
+    }.issubset(lock_names)
+
+    parsed_by_lock: dict[str, dict[str, str]] = {}
+    for lock_path in non_frozen_locks:
+        entries = _parse_logical_lock_entries(lock_path)
+        assert entries, f"Lockfile is empty: {lock_path.name}"
+        pinned: dict[str, str] = {}
+        for entry in entries:
+            pin_match = re.match(r"^([A-Za-z0-9_.-]+)==([^\s;]+)", entry)
+            assert pin_match is not None, f"Unexpected non-pinned entry in {lock_path.name}: {entry}"
+            hashes = re.findall(r"--hash=sha256:[0-9a-f]{64}", entry)
+            assert hashes, f"Missing --hash=sha256 digest for {pin_match.group(0)} in {lock_path.name}"
+            normalized = re.sub(r"[-_.]+", "-", pin_match.group(1)).lower()
+            pinned[normalized] = pin_match.group(2)
+        parsed_by_lock[lock_path.name] = pinned
+
+    assert len(parsed_by_lock["vip04-mcp.lock"]) == 28
+
+    locked = _locked_dependencies(REPO_ROOT)
+    locked_map = {item["distribution"]: item["version"] for item in locked}
+    for name in parsed_by_lock["vip04-mcp.lock"]:
+        assert name in locked_map, f"Missing MCP lock distribution in _locked_dependencies: {name}"
+    assert locked_map["mcp"] == parsed_by_lock["vip04-mcp.lock"]["mcp"]
+    assert locked_map["mcp-types"] == parsed_by_lock["vip04-mcp.lock"]["mcp-types"]
+    for name, version in parsed_by_lock["vip-eg2-mps-py313-darwin-arm64-v2.lock"].items():
+        assert locked_map.get(name) == version, f"EG2 lock version mismatch for {name}"
+
