@@ -7,6 +7,7 @@ import sqlite3
 from .personal_job_admission import check_job, writer_busy
 from .personal_desktop_request import desktop_call
 from .personal_folder_access import error, folder_rules, pinned_folder
+from .personal_mcp_cursor import cursor_error_code, folder_list_page
 
 
 def _is_offline_pin_error(exc):
@@ -80,7 +81,7 @@ class FolderManager:
     def manage(self, db, operation, args):
         folders = folder_rules(self.path)
         if operation == "library_folders":
-            return dict(status="OK", folders=sorted(folders))
+            return folder_list_page(self, db, folders, args)
         if operation == "library_register":
             return self.register(db, folders[args["folder"]])
         return self._index(db, (operation, args), folders)
@@ -142,5 +143,5 @@ def folder_operation(manager, operation, **args):
             return manager.manage(db, operation, args)
     except BlockingIOError:
         return error("LIBRARY_BUSY")
-    except (KeyError, ValueError, TypeError, OSError, sqlite3.Error):
-        return error("LIBRARY_SCOPE_DENIED")
+    except (KeyError, ValueError, TypeError, OSError, sqlite3.Error) as exc:
+        return error(cursor_error_code(exc) or "LIBRARY_SCOPE_DENIED")

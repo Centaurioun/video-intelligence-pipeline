@@ -9,14 +9,17 @@ from .personal_saved_selection import load_selection, save_selection
 
 
 def _add_management_commands(sub):
-    sub.add_parser("folders")
+    sub.add_parser("folders").add_argument("--page", type=int, default=None)
     sub.add_parser("register").add_argument("folder")
     for name in ("index", "cancel", "retry"):
         command = sub.add_parser(name)
         command.add_argument("library_id")
         if name != "index":
             command.add_argument("job_id")
-    sub.add_parser("collections").add_argument("--offset", type=int, default=0)
+    collections = sub.add_parser("collections")
+    paging = collections.add_mutually_exclusive_group()
+    paging.add_argument("--offset", type=int, default=None)
+    paging.add_argument("--page", type=int, default=None)
     sub.add_parser("collection").add_argument("collection_id")
     publish = sub.add_parser("collect", help="Share a saved selection with desktop Collections")
     publish.add_argument("selection")
@@ -64,11 +67,22 @@ def parse(argv=None):
     action = args.pop("action")
     return _route(action, args)
 
+_COLLECTION_OPS = {
+    "collections": "collection_list",
+    "collection": "collection_detail",
+    "collect": "collection_save",
+}
+
+
+def _route_collection(action, args):
+    if action == "collections" and "page" not in args:
+        args.setdefault("offset", 0)
+    return _COLLECTION_OPS[action], args
+
+
 def _route(action, args):
-    collection_ops = {"collections": "collection_list", "collection": "collection_detail",
-                      "collect": "collection_save"}
-    if action in collection_ops:
-        return collection_ops[action], args
+    if action in _COLLECTION_OPS:
+        return _route_collection(action, args)
     if action == "search":
         args["query"] = args.pop("english_query")
     if action in ("context", "inspect", "motion"):
@@ -107,12 +121,77 @@ async def request(name, args):
                                   env={"VIP_WORKSPACE": str(root)})
     async with stdio_client(server) as streams, ClientSession(*streams) as session:
         await session.initialize()
-        page = args.pop("page", 1)
-        result = await fetch_page(session, name, args, page)
+        result = await fetch_request(session, name, args)
     if save and result.get("status") == "OK":
         save_selection(root, save, args)
         result["saved"] = save
     return result
+
+
+_DEFAULT_COLLECTIONS_PAGE_SIZE = 50
+_MAX_CLI_OFFSET = 5000
+_MAX_CURSOR_STEP = 100
+
+
+async def _call_tool_payload(session, name, args):
+    result = await session.call_tool(name, args)
+    return result, json.loads(result.content[0].text)
+
+
+def _offset_step_args(args, remaining, cursor):
+    step_args = dict(args, limit=min(_MAX_CURSOR_STEP, remaining))
+    if cursor is not None:
+        step_args["cursor"] = cursor
+    return step_args
+
+
+async def _advance_to_offset(session, name, args, offset):
+    cursor = None
+    remaining = offset
+    while remaining > 0:
+        _, payload = await _call_tool_payload(session, name, _offset_step_args(args, remaining, cursor))
+        if payload.get("status") != "OK":
+            return None, payload
+        count = len(payload.get("collections", ()))
+        remaining -= count
+        cursor = payload.get("next_cursor") if count > 0 else None
+        if not cursor:
+            return None, dict(status="OK", collections=[], has_more=False, total=payload.get("total", 0))
+    return cursor, None
+
+
+def _strip_next_cursor(payload):
+    if payload.get("status") == "OK":
+        payload.pop("next_cursor", None)
+    return payload
+
+
+def _valid_offset(offset):
+    return type(offset) is int and 0 <= offset <= _MAX_CLI_OFFSET
+
+
+async def fetch_offset(session, name, args, offset):
+    if not _valid_offset(offset):
+        return dict(status="ERROR", error_code="PAGE_OUT_OF_RANGE")
+    if offset == 0:
+        return await fetch_page(session, name, args, 1)
+    cursor, done = await _advance_to_offset(session, name, args, offset)
+    if done is not None:
+        return done
+    _, payload = await _call_tool_payload(
+        session, name, dict(args, limit=_DEFAULT_COLLECTIONS_PAGE_SIZE, cursor=cursor)
+    )
+    return _strip_next_cursor(payload)
+
+
+async def fetch_request(session, name, args):
+    if "offset" in args and "page" in args:
+        return dict(status="ERROR", error_code="BRIDGE_ARGUMENTS_INVALID")
+    if "offset" in args:
+        offset = args.pop("offset")
+        return await fetch_offset(session, name, args, offset)
+    page = args.pop("page", 1)
+    return await fetch_page(session, name, args, page)
 
 
 async def fetch_page(session, name, args, page):
